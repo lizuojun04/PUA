@@ -1,4 +1,5 @@
 use crate::{
+    palette,
     render::editor,
     sessions::clip,
     state::{Menu, string},
@@ -14,14 +15,14 @@ type Lines = Vec<Line<'static>>;
 
 fn host_color(device: &Value) -> Color {
     const PALETTE: [Color; 8] = [
-        Color::Rgb(110, 198, 255),
-        Color::Rgb(198, 166, 255),
-        Color::Rgb(255, 182, 124),
-        Color::Rgb(106, 224, 210),
-        Color::Rgb(250, 156, 195),
-        Color::Rgb(159, 180, 255),
-        Color::Rgb(238, 212, 131),
-        Color::Rgb(167, 219, 162),
+        palette::SAPPHIRE,
+        palette::AQUA,
+        palette::SKY,
+        palette::MINT,
+        palette::TEAL,
+        Color::from_u32(0x4db4eb),
+        Color::from_u32(0x6ad9c2),
+        palette::GREEN,
     ];
     PALETTE[device["color"].as_u64().unwrap_or_default() as usize % PALETTE.len()]
 }
@@ -81,15 +82,21 @@ fn device_list(f: &mut Frame, area: Rect, m: &Menu, accent: Color, hit: &mut Vec
         f.render_widget(text, row(y));
         if step == 2 {
             let detail = clip(string(&rows[index]["detail"]), area.width - 2, false);
-            f.render_widget(format!("  {detail}").gray(), row(y + 1));
+            let dc = if i == m.select {
+                palette::SUBTEXT1
+            } else {
+                Color::Gray
+            };
+            f.render_widget(format!("  {detail}").fg(dc), row(y + 1));
         }
-        hit.push((
-            Rect {
-                height: step as u16,
-                ..row(y)
-            },
-            i,
-        ));
+        let item_rect = Rect {
+            height: step as u16,
+            ..row(y)
+        };
+        if i == m.select {
+            palette::select_row(f, item_rect);
+        }
+        hit.push((item_rect, i));
     }
     if m.matches.is_empty() {
         f.render_widget("No matching devices".gray(), row(2));
@@ -127,7 +134,7 @@ pub fn draw(f: &mut Frame, m: &mut Menu, accent: Color, hit: &mut Vec<(Rect, usi
         .gray(),
     ]);
     let legend = Line::from(vec![
-        " Ready   ".fg(accent),
+        " Ready   ".fg(palette::TEAL),
         " Working   ".light_green(),
         " Waiting".light_yellow(),
     ]);
@@ -230,6 +237,9 @@ pub fn draw(f: &mut Frame, m: &mut Menu, accent: Color, hit: &mut Vec<(Rect, usi
     } else {
         format!("v layout   i {info}{page}   j/k move   / filter   Esc back")
     };
-    f.render_widget(hint.gray(), Rect::new(a.x, a.bottom() - 1, a.width, 1));
+    f.render_widget(
+        palette::hint_line(&hint),
+        Rect::new(a.x, a.bottom() - 1, a.width, 1),
+    );
     max
 }

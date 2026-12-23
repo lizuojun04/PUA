@@ -1,5 +1,8 @@
 use super::{Lines, Row, clean, wrap};
-use crate::details::{duration, elapsed};
+use crate::{
+    details::{duration, elapsed},
+    palette,
+};
 use ratatui::prelude::*;
 
 #[derive(Default)]
@@ -58,10 +61,10 @@ impl Row {
             } else {
                 "󰔟 ".cyan()
             };
-            let mut line = Line::from(vec![mark, "Thinking".fg(Color::from_u32(0x96b4fa)).bold()]);
+            let mut line = Line::from(vec![mark, "Thinking".fg(palette::SAPPHIRE).bold()]);
             if let Some(ms) = self.duration.or_else(|| self.since.map(elapsed)) {
                 line.push_span(" · ".dark_gray());
-                line.push_span(duration(ms).light_yellow());
+                line.push_span(duration(ms).fg(palette::AQUA));
             }
             return line;
         }
@@ -77,7 +80,7 @@ impl Row {
         } else {
             "  │ "
         };
-        let mut line = body[index - 1].clone().fg(Color::from_u32(0x8299bc));
+        let mut line = body[index - 1].clone().fg(palette::SUBTEXT0);
         line.spans.insert(0, branch.dark_gray());
         line
     }

@@ -1,4 +1,5 @@
 use crate::{
+    palette,
     sessions::clip,
     state::{State, string},
 };
@@ -327,27 +328,27 @@ impl State {
 }
 
 impl State {
-    fn session_item(&self, i: usize) -> (String, String, bool, Option<Color>) {
+    fn session_item(&self, i: usize, accent: Color) -> (String, String, bool, Option<Color>) {
         let item = &self.recent[i];
         let current = self.is_current(item);
         if let Some(action) = item["value"]["action"].as_str() {
-            let prefix = match action {
-                "agent" if current => " ",
-                "agent" => " ",
-                "host" => " ",
-                "hive" => " ",
-                "menu" => " ",
-                "workspace" => " ",
-                "new" => " ",
-                "resume" => " ",
-                "archives" => " ",
-                _ => "",
+            let (prefix, color) = match action {
+                "agent" if current => (" ", Some(accent)),
+                "agent" => (" ", Some(palette::TEAL)),
+                "host" => (" ", Some(palette::SAPPHIRE)),
+                "hive" => (" ", Some(palette::MINT)),
+                "menu" => (" ", Some(palette::SKY)),
+                "workspace" => (" ", Some(palette::TEAL)),
+                "new" => (" ", Some(palette::AQUA)),
+                "resume" => (" ", Some(palette::SKY)),
+                "archives" => (" ", Some(palette::SUBTEXT1)),
+                _ => ("", None),
             };
             return (
                 format!("{prefix}{}", string(&item["title"])),
                 string(&item["detail"]),
                 current,
-                None,
+                color,
             );
         }
         let status = if current {
@@ -398,20 +399,38 @@ impl State {
             if a.is_empty() {
                 continue;
             }
-            let color = if focused { accent } else { Color::DarkGray };
-            let (label, border, dx) = match side {
-                Sessions => ("F2 Agents · Sessions", Borders::RIGHT, 1),
-                Details => ("F3 Details", Borders::LEFT, 2),
+            let border_color = if focused {
+                palette::SAPPHIRE
+            } else {
+                Color::DarkGray
+            };
+            let (key, title, border, dx) = match side {
+                Sessions => ("F2", " Agents · Sessions", Borders::RIGHT, 1),
+                Details => ("F3", " Details", Borders::LEFT, 2),
             };
             f.render_widget(
                 Block::new()
                     .borders(border)
-                    .border_style(Style::new().fg(color)),
+                    .border_style(Style::new().fg(border_color)),
                 a,
             );
             let row = |y| Rect::new(a.x + dx, y, a.width - 3, 1);
-            f.render_widget(label.bold().fg(color), row(0));
-            f.render_widget("×".fg(color), Rect::new(a.right() - 3, 0, 1, 1));
+            let header = if focused {
+                Line::from(vec![
+                    key.fg(palette::SAPPHIRE).bold(),
+                    title.fg(accent).bold(),
+                ])
+            } else {
+                Line::from(vec![
+                    key.fg(palette::SKY).bold(),
+                    title.fg(palette::SUBTEXT1).bold(),
+                ])
+            };
+            f.render_widget(header, row(0));
+            f.render_widget(
+                "×".fg(if focused { accent } else { Color::DarkGray }),
+                Rect::new(a.right() - 3, 0, 1, 1),
+            );
             f.render_widget(
                 Line::from("─".repeat((a.width - 3) as usize)).dark_gray(),
                 row(1),
@@ -425,7 +444,7 @@ impl State {
             } else {
                 "Tab focus"
             };
-            f.render_widget(hint.gray(), row(a.height - 1));
+            f.render_widget(palette::hint_line(hint), row(a.height - 1));
             if side == Details {
                 p.page = 1;
                 let trajectory = p.selected == 1;
@@ -453,7 +472,7 @@ impl State {
             }
             for (i, y, step) in layout.items {
                 let active = i == selected && focused;
-                let (title, detail, current, status) = self.session_item(i);
+                let (title, detail, current, status) = self.session_item(i, accent);
                 let width = row(y).width - 2;
                 let mut text = Line::from(vec![
                     if active {
@@ -464,10 +483,10 @@ impl State {
                     clip(title, width, false).into(),
                 ]);
                 if let Some(color) = status {
-                    text = text.fg(color);
-                    if current {
+                    text = text.fg(if active && i < controls { accent } else { color });
+                    if current && i >= controls {
                         text = text.bold().underlined();
-                    } else if active {
+                    } else if active || current {
                         text = text.bold();
                     }
                 } else if active || current {
@@ -485,18 +504,45 @@ impl State {
                         clip(detail, space, false)
                     };
                     let padding = row(y).width as usize - text.width() - hint.width();
-                    text.push_span((" ".repeat(padding) + &hint).gray());
+                    let hint_color = if hint.starts_with("↑ ") {
+                        palette::MINT
+                    } else if active {
+                        palette::SUBTEXT1
+                    } else {
+                        Color::Gray
+                    };
+                    text.push_span((" ".repeat(padding) + &hint).fg(hint_color));
                 } else if step == 2 && !detail.is_empty() {
                     let offset = 4;
-                    f.render_widget(
-                        Line::from(
-                            " ".repeat(offset) + &clip(detail, row(y).width - offset as u16, false),
-                        )
-                        .gray(),
-                        row(y + 1),
-                    );
+                    let sub = clip(detail, row(y).width - offset as u16, false);
+                    let sub_line = if let Some((ag, fld)) = sub.split_once(" · ") {
+                        Line::from(vec![
+                            " ".repeat(offset).into(),
+                            ag.to_owned().fg(palette::TEAL),
+                            " · ".dark_gray(),
+                            fld.to_owned().fg(if current {
+                                palette::AQUA
+                            } else if active {
+                                palette::SUBTEXT1
+                            } else {
+                                Color::Gray
+                            }),
+                        ])
+                    } else {
+                        Line::from(" ".repeat(offset) + &sub).gray()
+                    };
+                    f.render_widget(sub_line, row(y + 1));
                 }
                 f.render_widget(text, row(y));
+                if active {
+                    palette::select_row(
+                        f,
+                        Rect {
+                            height: step.min(a.height.saturating_sub(y)),
+                            ..row(y)
+                        },
+                    );
+                }
             }
         }
         chat

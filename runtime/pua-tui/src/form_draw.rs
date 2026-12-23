@@ -1,5 +1,6 @@
 use crate::{
     form::{Field, Form},
+    palette,
     render::editor,
     sessions::clip,
     state::string,
@@ -40,8 +41,11 @@ impl Form {
         f.render_widget(
             Block::bordered()
                 .border_type(BorderType::Rounded)
-                .title(format!(" {} ", clip(title, a.width - 4, false)))
-                .border_style(accent),
+                .title(Span::styled(
+                    format!(" {} ", clip(title, a.width - 4, false)),
+                    Style::new().fg(accent).bold(),
+                ))
+                .border_style(palette::SAPPHIRE),
             a,
         );
         let area = a.inner(Margin::new(2, 1));
@@ -72,10 +76,10 @@ impl Form {
         let status = if !self.error.is_empty() {
             self.error.as_str().red()
         } else {
-            self.message.as_str().fg(accent)
+            self.message.as_str().fg(palette::MINT)
         };
         let footer = area.bottom() - 1;
-        f.render_widget(format!("{hint}{tip}").gray(), row(footer));
+        f.render_widget(palette::hint_line(&format!("{hint}{tip}")), row(footer));
         let mut bottom = footer;
         if !status.content.is_empty() {
             bottom -= 1;
@@ -143,7 +147,7 @@ impl Form {
                 f.render_widget("─".repeat(area.width as usize).dark_gray(), line);
                 f.render_widget(
                     clip(field.label.clone(), area.width, false)
-                        .fg(accent)
+                        .fg(palette::SAPPHIRE)
                         .bold(),
                     row(y + 1),
                 );
@@ -171,7 +175,7 @@ impl Form {
                 self.hits.push((r, i));
                 let name = clip(field.label.clone(), width.saturating_sub(8), false);
                 let check = if value == true {
-                    "[✓]".fg(accent)
+                    "[✓]".fg(palette::MINT).bold()
                 } else {
                     "[ ]".dark_gray()
                 };
@@ -189,15 +193,16 @@ impl Form {
                         ..r
                     },
                 );
+                if focused {
+                    palette::select_row(f, r);
+                }
                 continue;
             }
-            self.hits.push((
-                Rect {
-                    height: count,
-                    ..line
-                },
-                i,
-            ));
+            let row_rect = Rect {
+                height: count,
+                ..line
+            };
+            self.hits.push((row_rect, i));
             let label = match field.kind.as_str() {
                 "button" => format!("[ {} ]", field.label),
                 "toggle" => format!(
@@ -208,15 +213,25 @@ impl Form {
                 _ => field.label.clone(),
             };
             let label = clip(label, column - 3, false);
-            f.render_widget(Span::styled(format!("{mark}{label}"), style), line);
+            let label_style = if focused {
+                style
+            } else if field.kind == "button" {
+                Style::default().fg(palette::SAPPHIRE).bold()
+            } else if field.kind == "toggle" && value == true {
+                Style::default().fg(palette::MINT)
+            } else {
+                Style::default().fg(palette::SUBTEXT1)
+            };
+            f.render_widget(Span::styled(format!("{mark}{label}"), label_style), line);
             match field.kind.as_str() {
                 "choice" => f.render_widget(options(field, value, available, accent), cell),
                 "" => {
                     if focused && let Some(edit) = &self.edit {
                         editor(f, cell, edit, field.secret, "│ ", accent, active);
                     } else {
-                        let text = if field.secret && value.as_str().is_some_and(|s| !s.is_empty())
-                        {
+                        let is_secret =
+                            field.secret && value.as_str().is_some_and(|s| !s.is_empty());
+                        let text = if is_secret {
                             "••••••••".to_string()
                         } else if !field.preview.is_empty() {
                             field.preview.clone()
@@ -225,6 +240,10 @@ impl Form {
                         };
                         let preview = if text.is_empty() {
                             field.placeholder.clone().gray()
+                        } else if is_secret {
+                            clip(text, available - 2, false).fg(palette::AQUA)
+                        } else if text.starts_with("http://") || text.starts_with("https://") || text.starts_with("~/") || text.starts_with('/') {
+                            clip(text, available - 2, false).fg(palette::TEAL)
                         } else {
                             clip(text, available - 2, false).into()
                         };
@@ -232,6 +251,9 @@ impl Form {
                     }
                 }
                 _ => {}
+            }
+            if focused {
+                palette::select_row(f, row_rect);
             }
         }
         if total > height {

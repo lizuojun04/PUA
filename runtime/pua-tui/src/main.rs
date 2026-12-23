@@ -6,6 +6,7 @@ mod form_draw;
 mod grid;
 mod hive;
 mod image_input;
+mod palette;
 mod panel_rows;
 mod panels;
 mod previews;

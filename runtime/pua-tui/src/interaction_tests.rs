@@ -345,7 +345,7 @@ fn session_colors_survive_focus_and_separators_are_not_clickable() {
     let buf = screen(&mut s, 152, 34);
     for y in [4, 6, 9] {
         assert_eq!(buf[(2, y)].symbol(), "─");
-        assert_eq!(buf[(2, y)].fg, Color::from_u32(0x5a6e96));
+        assert_eq!(buf[(2, y)].fg, crate::palette::OVERLAY1);
         s.event(Event::Mouse(MouseEvent {
             kind: MouseEventKind::Down(crossterm::event::MouseButton::Left),
             column: 4,
@@ -354,11 +354,13 @@ fn session_colors_survive_focus_and_separators_are_not_clickable() {
         }));
         assert_eq!(s.out.len(), 1);
     }
+    assert_eq!(buf[(3, 2)].bg, Color::Reset);
+    assert_eq!(buf[(3, 5)].bg, crate::palette::SELECT_BG);
     for (i, (icon, color)) in [
-        ("", Color::Reset),
-        ("󰍡", Color::from_u32(0x63c7ff)),
-        ("󰐊", Color::from_u32(0x37ddb1)),
-        ("󰏤", Color::from_u32(0xff9e64)),
+        ("", crate::palette::TEXT),
+        ("󰍡", crate::palette::SAPPHIRE),
+        ("󰐊", crate::palette::MINT),
+        ("󰏤", crate::palette::PEACH),
     ]
     .into_iter()
     .enumerate()
@@ -497,7 +499,7 @@ fn user_and_code_frames_have_distinct_foregrounds_and_no_background() {
         let (user, code) = if theme == "plain" {
             (Color::Reset, Color::Reset)
         } else {
-            (Color::from_u32(0x0781e5), Color::from_u32(0x27a1b9))
+            (crate::palette::SAPPHIRE, crate::palette::SKY)
         };
         assert_eq!(borders, [[user; 6], [code; 6]].concat());
         assert!(buf.content.iter().all(|cell| cell.bg == Color::Reset));
@@ -546,9 +548,9 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
             .unwrap()
             .fg
     };
-    assert_eq!(fg("╭"), Color::from_u32(0x27a1b9));
-    assert_eq!(fg("┼"), Color::Rgb(77, 193, 186));
-    assert_eq!(fg("+"), Color::from_u32(0x15c292));
+    assert_eq!(fg("╭"), crate::palette::SKY);
+    assert_eq!(fg("┼"), crate::palette::TEAL);
+    assert_eq!(fg("+"), crate::palette::GREEN);
     key(&mut s, 't');
     let expanded = rows(&screen(&mut s, 160, 34));
     assert!(expanded.contains("check.lua") && expanded.contains("stderr"));
@@ -1063,7 +1065,7 @@ fn image_marks_follow_draft_edits_send_rejection_and_session_switches() {
     assert!(
         pic.content
             .iter()
-            .any(|c| c.symbol() == "[" && c.fg == Color::from_u32(0x2ad2dd))
+            .any(|c| c.symbol() == "[" && c.fg == crate::palette::AQUA)
     );
     assert!(
         pic.content
@@ -1477,4 +1479,44 @@ fn thinking_preview_tracks_visual_lines_and_folds_before_the_reply() {
     );
     key(&mut state, 't');
     assert!(!rows(&screen(&mut state, 92, 24)).contains("first"));
+}
+
+#[test]
+fn only_active_selection_rows_paint_a_background_while_cards_stay_transparent() {
+    let mut s = home();
+    let home_buf = screen(&mut s, 96, 22);
+    assert!(home_buf.content.iter().all(|c| c.bg == Color::Reset));
+
+    // Slash suggestion highlight: only the selected suggestion row has SELECT_BG.
+    press(&mut s, Char('/'));
+    let slash_buf = screen(&mut s, 96, 22);
+    let bg_rows: Vec<_> = (0..22)
+        .filter(|&y| (0..96).any(|x| slash_buf[(x, y)].bg != Color::Reset))
+        .collect();
+    assert_eq!(bg_rows.len(), 1);
+    let sy = bg_rows[0];
+    assert_eq!(slash_buf[(3, sy)].bg, crate::palette::SELECT_BG);
+
+    // Overlay menu: border and unselected rows remain transparent; only selected row has SELECT_BG.
+    s.receive(json!({"menu":{"id":20,"title":"Menu","rows":[{"label":"First","detail":"one"},{"label":"Second","detail":"two"}]}}))
+        .unwrap();
+    let menu_buf = screen(&mut s, 80, 16);
+    let menu_bg_rows: Vec<_> = (0..16)
+        .filter(|&y| (0..80).any(|x| menu_buf[(x, y)].bg != Color::Reset))
+        .collect();
+    assert_eq!(menu_bg_rows.len(), 1);
+    assert_eq!(menu_buf[(20, menu_bg_rows[0])].bg, crate::palette::SELECT_BG);
+
+    // Form: only the focused field row gets SELECT_BG.
+    s.receive(json!({"menu":{"id":21,"title":"Channel","form":{
+        "fields":[{"name":"a","label":"Preset","kind":"choice","choices":[{"label":"DeepSeek","value":"ds"},{"label":"OpenAI","value":"oa"}]},{"name":"b","label":"Name"}],
+        "values":{"a":"ds","b":"Gateway"}
+    }}}))
+    .unwrap();
+    let form_buf = screen(&mut s, 88, 14);
+    let form_bg_rows: Vec<_> = (0..14)
+        .filter(|&y| (0..88).any(|x| form_buf[(x, y)].bg != Color::Reset))
+        .collect();
+    assert_eq!(form_bg_rows.len(), 1);
+    assert_eq!(form_buf[(10, form_bg_rows[0])].bg, crate::palette::SELECT_BG);
 }

@@ -1,4 +1,4 @@
-use crate::{rich, sessions::clip, state::string};
+use crate::{palette, rich, sessions::clip, state::string};
 use ratatui::{
     prelude::*,
     widgets::{Block, BorderType},
@@ -34,11 +34,19 @@ pub fn draw(
         .collect::<Vec<_>>();
     let h = a.height.min((lines.len() + 6).clamp(9, 22) as u16);
     let rect = Rect::new((a.width - w) / 2, (a.height - h) / 2, w, h);
+    let border_color = if p["failed"] == true || done {
+        color
+    } else {
+        palette::SAPPHIRE
+    };
     f.render_widget(
         Block::bordered()
             .border_type(BorderType::Rounded)
-            .border_style(color)
-            .title(format!(" {} ", clip(string(&data["title"]), w - 4, false))),
+            .border_style(border_color)
+            .title(Span::styled(
+                format!(" {} ", clip(string(&data["title"]), w - 4, false)),
+                Style::new().fg(color).bold(),
+            )),
         rect,
     );
     let row = |n| Rect::new(rect.x + 2, rect.y + n, w - 4, 1);
@@ -95,5 +103,5 @@ pub fn draw(
     } else {
         "Esc hide · operation continues on host"
     };
-    f.render_widget(tip.gray(), row(h - 2));
+    f.render_widget(palette::hint_line(tip), row(h - 2));
 }
