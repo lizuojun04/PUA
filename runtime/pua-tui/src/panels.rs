@@ -328,27 +328,32 @@ impl State {
 }
 
 impl State {
-    fn session_item(&self, i: usize, accent: Color) -> (String, String, bool, Option<Color>) {
+    fn session_item(
+        &self,
+        i: usize,
+        accent: Color,
+    ) -> (Option<(&'static str, Color)>, String, String, bool, Option<Color>) {
         let item = &self.recent[i];
         let current = self.is_current(item);
         if let Some(action) = item["value"]["action"].as_str() {
-            let (prefix, color) = match action {
-                "agent" if current => (" ", Some(accent)),
-                "agent" => (" ", Some(palette::TEAL)),
-                "host" => (" ", Some(palette::SAPPHIRE)),
-                "hive" => (" ", Some(palette::MINT)),
-                "menu" => (" ", Some(palette::SKY)),
-                "workspace" => (" ", Some(palette::TEAL)),
-                "new" => (" ", Some(palette::AQUA)),
-                "resume" => (" ", Some(palette::SKY)),
-                "archives" => (" ", Some(palette::SUBTEXT1)),
-                _ => ("", None),
+            let (icon, row_color) = match action {
+                "agent" if current => (Some((" ", accent)), Some(accent)),
+                "agent" => (Some((" ", palette::MINT)), None),
+                "host" => (Some((" ", palette::SAPPHIRE)), Some(palette::SAPPHIRE)),
+                "hive" => (Some((" ", palette::MINT)), None),
+                "menu" => (Some((" ", palette::AQUA)), None),
+                "workspace" => (Some((" ", palette::MINT)), None),
+                "new" => (Some((" ", accent)), None),
+                "resume" => (Some((" ", palette::SAPPHIRE)), None),
+                "archives" => (Some((" ", palette::SUBTEXT0)), None),
+                _ => (None, None),
             };
             return (
-                format!("{prefix}{}", string(&item["title"])),
+                icon,
+                string(&item["title"]),
                 string(&item["detail"]),
                 current,
-                color,
+                row_color,
             );
         }
         let status = if current {
@@ -370,7 +375,7 @@ impl State {
         } else {
             format!("{agent} · {folder}")
         };
-        (title, detail, current, Some(color))
+        (None, title, detail, current, Some(color))
     }
 
     pub fn draw_panels(&mut self, f: &mut Frame, accent: Color) -> Rect {
@@ -472,21 +477,26 @@ impl State {
             }
             for (i, y, step) in layout.items {
                 let active = i == selected && focused;
-                let (title, detail, current, status) = self.session_item(i, accent);
+                let (icon, title, detail, current, status) = self.session_item(i, accent);
                 let width = row(y).width - 2;
-                let mut text = Line::from(vec![
-                    if active {
-                        "› ".fg(accent).bold()
-                    } else {
-                        "  ".into()
-                    },
-                    clip(title, width, false).into(),
-                ]);
+                let mut spans = vec![if active {
+                    "› ".fg(accent).bold()
+                } else {
+                    "  ".into()
+                }];
+                let rest_width = if let Some((prefix, ic_color)) = icon {
+                    spans.push(prefix.fg(if active { accent } else { ic_color }));
+                    width.saturating_sub(prefix.width() as u16)
+                } else {
+                    width
+                };
+                spans.push(clip(title, rest_width, false).into());
+                let mut text = Line::from(spans);
                 if let Some(color) = status {
                     text = text.fg(if active && i < controls { accent } else { color });
                     if current && i >= controls {
                         text = text.bold().underlined();
-                    } else if active || current {
+                    } else if active || current || i < controls {
                         text = text.bold();
                     }
                 } else if active || current {
@@ -506,6 +516,8 @@ impl State {
                     let padding = row(y).width as usize - text.width() - hint.width();
                     let hint_color = if hint.starts_with("↑ ") {
                         palette::MINT
+                    } else if hint.contains("Gateway") || hint.contains("Direct") {
+                        palette::AQUA
                     } else if active {
                         palette::SUBTEXT1
                     } else {
@@ -514,34 +526,17 @@ impl State {
                     text.push_span((" ".repeat(padding) + &hint).fg(hint_color));
                 } else if step == 2 && !detail.is_empty() {
                     let offset = 4;
-                    let sub = clip(detail, row(y).width - offset as u16, false);
-                    let sub_line = if let Some((ag, fld)) = sub.split_once(" · ") {
-                        Line::from(vec![
-                            " ".repeat(offset).into(),
-                            ag.to_owned().fg(palette::TEAL),
-                            " · ".dark_gray(),
-                            fld.to_owned().fg(if current {
-                                palette::AQUA
-                            } else if active {
-                                palette::SUBTEXT1
-                            } else {
-                                Color::Gray
-                            }),
-                        ])
-                    } else {
-                        Line::from(" ".repeat(offset) + &sub).gray()
-                    };
-                    f.render_widget(sub_line, row(y + 1));
+                    f.render_widget(
+                        Line::from(
+                            " ".repeat(offset) + &clip(detail, row(y).width - offset as u16, false),
+                        )
+                        .dark_gray(),
+                        row(y + 1),
+                    );
                 }
                 f.render_widget(text, row(y));
                 if active {
-                    palette::select_row(
-                        f,
-                        Rect {
-                            height: step.min(a.height.saturating_sub(y)),
-                            ..row(y)
-                        },
-                    );
+                    palette::select_row(f, row(y));
                 }
             }
         }

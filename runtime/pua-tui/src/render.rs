@@ -245,7 +245,7 @@ impl State {
             let mut first = true;
             for (part, color) in [
                 (h("host"), palette::SAPPHIRE),
-                (h("cwd"), palette::TEAL),
+                (h("cwd"), palette::MINT),
                 (h("git"), palette::AQUA),
             ] {
                 if !part.is_empty() {
@@ -467,8 +467,8 @@ impl State {
                 for (part, color, bold) in [
                     (h("agent"), accent, true),
                     (h("model"), palette::SAPPHIRE, false),
-                    (h("effort"), palette::AQUA, false),
-                    (h("channel"), palette::TEAL, false),
+                    (h("effort"), palette::MINT, false),
+                    (h("channel"), palette::AQUA, false),
                 ] {
                     if !part.is_empty() {
                         if !first {
@@ -504,7 +504,7 @@ impl State {
                         } else if cwd.is_empty() {
                             "Select before sending".gray()
                         } else {
-                            cwd.fg(palette::TEAL)
+                            cwd.fg(palette::MINT)
                         },
                     ]),
                 );

@@ -499,7 +499,7 @@ fn user_and_code_frames_have_distinct_foregrounds_and_no_background() {
         let (user, code) = if theme == "plain" {
             (Color::Reset, Color::Reset)
         } else {
-            (crate::palette::SAPPHIRE, crate::palette::SKY)
+            (crate::palette::SAPPHIRE, crate::palette::AQUA)
         };
         assert_eq!(borders, [[user; 6], [code; 6]].concat());
         assert!(buf.content.iter().all(|cell| cell.bg == Color::Reset));
@@ -548,8 +548,10 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
             .unwrap()
             .fg
     };
-    assert_eq!(fg("╭"), crate::palette::SKY);
-    assert_eq!(fg("┼"), crate::palette::TEAL);
+    assert_eq!(fg("╭"), crate::palette::AQUA);
+    assert_eq!(fg("┼"), crate::palette::AQUA);
+    assert_eq!(fg("K"), crate::palette::TEXT);
+    assert_eq!(fg("B"), crate::palette::TEXT);
     assert_eq!(fg("+"), crate::palette::GREEN);
     key(&mut s, 't');
     let expanded = rows(&screen(&mut s, 160, 34));
@@ -1519,4 +1521,17 @@ fn only_active_selection_rows_paint_a_background_while_cards_stay_transparent() 
         .collect();
     assert_eq!(form_bg_rows.len(), 1);
     assert_eq!(form_buf[(10, form_bg_rows[0])].bg, crate::palette::SELECT_BG);
+
+    // F2 2-line session item: only the title row gets SELECT_BG; the subtitle row stays transparent.
+    let mut f2 = home();
+    press(&mut f2, F(2));
+    press(&mut f2, Char('G'));
+    let f2_buf = screen(&mut f2, 152, 34);
+    let f2_bg_rows: Vec<_> = (0..34)
+        .filter(|&y| (0..152).any(|x| f2_buf[(x, y)].bg != Color::Reset))
+        .collect();
+    assert_eq!(f2_bg_rows.len(), 1);
+    let ty = f2_bg_rows[0];
+    assert_eq!(f2_buf[(3, ty)].bg, crate::palette::SELECT_BG);
+    assert_eq!(f2_buf[(5, ty + 1)].bg, Color::Reset);
 }

@@ -253,7 +253,7 @@ impl Form {
                 _ => {}
             }
             if focused {
-                palette::select_row(f, row_rect);
+                palette::select_row(f, line);
             }
         }
         if total > height {

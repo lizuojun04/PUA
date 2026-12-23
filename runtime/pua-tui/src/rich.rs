@@ -17,11 +17,11 @@ use unicode_width::UnicodeWidthStr;
 
 pub type Lines = Vec<Line<'static>>;
 const USER_RULE: Color = palette::SAPPHIRE;
-const CODE_RULE: Color = palette::SKY;
+const CODE_RULE: Color = palette::AQUA;
 const HEADING: Color = palette::SAPPHIRE;
 const INLINE_CODE: Color = palette::AQUA;
 const LINK: Color = palette::SAPPHIRE;
-const TABLE_RULE: Color = palette::TEAL;
+const TABLE_RULE: Color = palette::AQUA;
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub struct Row {
@@ -84,31 +84,31 @@ static SYNTAX: LazyLock<SyntaxSet> = LazyLock::new(SyntaxSet::load_defaults_newl
 static THEME: LazyLock<Theme> = LazyLock::new(|| {
     let mut theme = Theme::default();
     theme.settings.foreground = Some(syntect::highlighting::Color {
-        r: 226,
-        g: 241,
-        b: 248,
+        r: 245,
+        g: 249,
+        b: 252,
         a: 255,
     });
     for (scope, (r, g, b)) in [
-        ("source, text", (226, 241, 248)),
-        ("comment", (94, 137, 160)),
-        ("string", (148, 226, 213)),
-        ("keyword, storage", (99, 197, 248)),
-        ("constant, variable.parameter", (250, 179, 135)),
+        ("source, text", (245, 249, 252)),
+        ("comment", (96, 133, 156)),
+        ("string", (55, 221, 177)),
+        ("keyword, storage", (82, 189, 255)),
+        ("constant, variable.parameter", (255, 148, 82)),
         (
             "entity.name.function, support.function, variable.function",
-            (139, 227, 245),
+            (0, 229, 255),
         ),
         (
             "entity.name.type, support.class, support.type",
-            (92, 234, 216),
+            (36, 220, 212),
         ),
-        ("keyword.operator", (92, 234, 216)),
+        ("keyword.operator", (0, 229, 255)),
         (
             "variable.other.shell, variable.other.readwrite.shell",
-            (118, 232, 176),
+            (36, 220, 212),
         ),
-        ("punctuation.definition.string.shell", (148, 226, 213)),
+        ("punctuation.definition.string.shell", (55, 221, 177)),
     ] {
         theme.scopes.push(ThemeItem {
             scope: scope.parse().unwrap(),
@@ -233,11 +233,7 @@ fn draw_table(rows: &[Vec<String>], sizes: &[usize], out: &mut Lines) {
                 let pad = size.saturating_sub(value.width());
                 line.push_span(value + &" ".repeat(pad));
             }
-            out.push(if i == 0 {
-                line.fg(palette::SKY).bold()
-            } else {
-                line
-            });
+            out.push(if i == 0 { line.bold() } else { line });
         }
         if i == 0 {
             out.push(
@@ -512,7 +508,7 @@ impl Row {
         let (icon, status) = if self.failed {
             ("× ".red(), "failed".red())
         } else if self.done {
-            ("✓ ".green(), "done".fg(palette::TEAL))
+            ("✓ ".green(), "done".fg(palette::MINT))
         } else {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

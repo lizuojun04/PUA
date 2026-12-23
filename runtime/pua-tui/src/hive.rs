@@ -16,12 +16,12 @@ type Lines = Vec<Line<'static>>;
 fn host_color(device: &Value) -> Color {
     const PALETTE: [Color; 8] = [
         palette::SAPPHIRE,
-        palette::AQUA,
-        palette::SKY,
         palette::MINT,
+        palette::SKY,
+        palette::AQUA,
         palette::TEAL,
-        Color::from_u32(0x4db4eb),
-        Color::from_u32(0x6ad9c2),
+        Color::from_u32(0x78ceff),
+        Color::from_u32(0x22cfa7),
         palette::GREEN,
     ];
     PALETTE[device["color"].as_u64().unwrap_or_default() as usize % PALETTE.len()]
@@ -82,19 +82,14 @@ fn device_list(f: &mut Frame, area: Rect, m: &Menu, accent: Color, hit: &mut Vec
         f.render_widget(text, row(y));
         if step == 2 {
             let detail = clip(string(&rows[index]["detail"]), area.width - 2, false);
-            let dc = if i == m.select {
-                palette::SUBTEXT1
-            } else {
-                Color::Gray
-            };
-            f.render_widget(format!("  {detail}").fg(dc), row(y + 1));
+            f.render_widget(format!("  {detail}").gray(), row(y + 1));
         }
         let item_rect = Rect {
             height: step as u16,
             ..row(y)
         };
         if i == m.select {
-            palette::select_row(f, item_rect);
+            palette::select_row(f, row(y));
         }
         hit.push((item_rect, i));
     }

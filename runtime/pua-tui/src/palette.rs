@@ -1,23 +1,23 @@
 use ratatui::prelude::*;
 
-// Sapphire-led cyan-blue-green pastel spectrum (Catppuccin-Mocha luminance, hue 201°..111°).
-pub const SAPPHIRE: Color = Color::from_u32(0x63c5f8);
-pub const SKY: Color = Color::from_u32(0x8be3f5);
-pub const AQUA: Color = Color::from_u32(0x5cead8);
-pub const TEAL: Color = Color::from_u32(0x94e2d5);
-pub const MINT: Color = Color::from_u32(0x76e8b0);
-pub const GREEN: Color = Color::from_u32(0xa6e89b);
+// High-saturation Sky-Sapphire Blue, Electric Cyan, Lagoon Aqua & Cool Mint-Jade (#37DDB1) spectrum.
+pub const SAPPHIRE: Color = Color::from_u32(0x52bdff);
+pub const SKY: Color = Color::from_u32(0x00e5ff);
+pub const AQUA: Color = Color::from_u32(0x24dcd4);
+pub const TEAL: Color = Color::from_u32(0x45e3d8);
+pub const MINT: Color = Color::from_u32(0x37ddb1);
+pub const GREEN: Color = Color::from_u32(0x1ac79c);
 
-pub const PEACH: Color = Color::from_u32(0xfab387);
-pub const CORAL: Color = Color::from_u32(0xf28b82);
+pub const PEACH: Color = Color::from_u32(0xff9452);
+pub const CORAL: Color = Color::from_u32(0xff646a);
 
-pub const TEXT: Color = Color::from_u32(0xe2f1f8);
-pub const SUBTEXT1: Color = Color::from_u32(0xbbd7e6);
-pub const SUBTEXT0: Color = Color::from_u32(0x8bb2c7);
-pub const OVERLAY1: Color = Color::from_u32(0x5e89a0);
+pub const TEXT: Color = Color::from_u32(0xf5f9fc);
+pub const SUBTEXT1: Color = Color::from_u32(0xc4d6e2);
+pub const SUBTEXT0: Color = Color::from_u32(0x8ca6b8);
+pub const OVERLAY1: Color = Color::from_u32(0x60859c);
 
-// Only active list/menu/form selection rows paint a background; frames and cards stay transparent.
-pub const SELECT_BG: Color = Color::from_u32(0x152b3b);
+// Only active item title rows paint a subtle selection background; subtitles, frames and cards stay transparent.
+pub const SELECT_BG: Color = Color::from_u32(0x112533);
 
 pub fn select_row(f: &mut Frame, area: Rect) {
     let area = area.intersection(f.area());
@@ -87,7 +87,7 @@ pub fn hint_spans(tip: &str) -> Vec<Span<'static>> {
             .iter()
             .find_map(|&(w, s)| (!w).then_some(s));
         if is_key_token(seg, next_word) {
-            spans.push(seg.to_owned().fg(SKY));
+            spans.push(seg.to_owned().fg(SKY).bold());
         } else {
             spans.push(seg.to_owned().gray());
         }

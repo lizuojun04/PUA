@@ -4,7 +4,7 @@ use ratatui::prelude::*;
 use unicode_width::UnicodeWidthStr;
 
 const COMMAND: Color = palette::SAPPHIRE;
-const VERB: Color = palette::SKY;
+const VERB: Color = palette::MINT;
 
 fn shell_lines(text: &str, width: usize, lines: &mut Lines) {
     let mut line = Line::default();
@@ -12,7 +12,7 @@ fn shell_lines(text: &str, width: usize, lines: &mut Lines) {
     for token in text.split_whitespace() {
         let operator = matches!(token, ";" | "|" | "&&" | "||" | "&" | "|&");
         let color = if operator {
-            palette::AQUA
+            palette::SKY
         } else if command {
             COMMAND
         } else {
@@ -51,12 +51,12 @@ impl Row {
                         let color = match mark {
                             "A" => Color::Green,
                             "D" => Color::Red,
-                            _ => palette::AQUA,
+                            _ => palette::SKY,
                         };
                         line.push_span(format!("{mark}  ").fg(color));
-                        line.push_span(path.to_owned().fg(palette::TEAL));
+                        line.push_span(path.to_owned().fg(palette::MINT));
                     } else {
-                        line.push_span(text.fg(palette::TEAL));
+                        line.push_span(text.fg(palette::MINT));
                     }
                     lines.push(line);
                 }

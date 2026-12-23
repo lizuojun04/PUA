@@ -115,7 +115,7 @@ pub fn draw<'a>(
             } else if j == 0 {
                 line = line.fg(palette::SAPPHIRE);
             } else if j == 1 {
-                line = line.fg(palette::TEAL);
+                line = line.fg(palette::MINT);
             }
             if j == 2
                 && let Some(color) = status

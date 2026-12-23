@@ -58,9 +58,9 @@ impl State {
         let status_color = match status_name.as_str() {
             "Working" => palette::MINT,
             "Waiting" => palette::PEACH,
-            "Sending" => palette::AQUA,
+            "Sending" => palette::SKY,
             "Closed" | "Disconnected" => Color::Gray,
-            _ => palette::TEAL,
+            _ => palette::MINT,
         };
         let mut right = Line::from(self.activity_label().fg(status_color).bold());
         if let Some(q) = self.head["queued"].as_u64().filter(|n| *n > 0) {
@@ -71,7 +71,7 @@ impl State {
             if left <= 15 {
                 palette::PEACH
             } else {
-                palette::AQUA
+                palette::MINT
             }
         };
         if let Some(left) = weekly {
@@ -88,7 +88,7 @@ impl State {
             let ctx_color = if left <= 15 {
                 palette::PEACH
             } else {
-                palette::TEAL
+                palette::SKY
             };
             right.push_span(" · ".dark_gray());
             right.push_span(format!("Context {left}% left").fg(ctx_color));
@@ -140,9 +140,9 @@ impl State {
         }
         for (part, color, separator) in [
             (model, palette::SAPPHIRE, " · "),
-            (effort, palette::AQUA, " "),
+            (effort, palette::MINT, " "),
             (active, palette::MINT, " · "),
-            (channel, palette::TEAL, " · "),
+            (channel, palette::AQUA, " · "),
         ] {
             if !part.is_empty() {
                 if label.width() > 0 {
@@ -251,12 +251,11 @@ impl State {
                 palette::MINT
             } else {
                 match label {
-                    "Weekly limit" => palette::MINT,
-                    "Resets in" | "Workspace" | "Channel" => palette::TEAL,
-                    "Files changed" if value != "0" => palette::AQUA,
-                    "Tokens/sec" => palette::SKY,
-                    "Context" | "Host" | "Model" => palette::SAPPHIRE,
-                    "Cached" | "Effort" => palette::AQUA,
+                    "Weekly limit" | "Workspace" | "Effort" => palette::MINT,
+                    "Resets in" | "Channel" | "Cached" => palette::AQUA,
+                    "Files changed" if value != "0" => palette::MINT,
+                    "Tokens/sec" | "Context" => palette::SKY,
+                    "Host" | "Model" => palette::SAPPHIRE,
                     "Agent" => accent,
                     "Diagnostics" => palette::PEACH,
                     "Version" => Color::Gray,
