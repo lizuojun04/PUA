@@ -54,14 +54,10 @@ impl Row {
 
     pub(super) fn thinking_line(&self, index: usize) -> Line<'static> {
         if index == 0 {
-            let mark = if self.failed {
-                "× ".red()
-            } else if self.done {
-                "✓ ".green()
-            } else {
-                "󰔟 ".cyan()
-            };
-            let mut line = Line::from(vec![mark, "Thinking".fg(palette::SAPPHIRE).bold()]);
+            let mut line = Line::from(vec![
+                self.activity_icon(),
+                "Thinking".fg(palette::SAPPHIRE).bold(),
+            ]);
             if let Some(ms) = self.duration.or_else(|| self.since.map(elapsed)) {
                 line.push_span(" · ".dark_gray());
                 line.push_span(duration(ms).fg(palette::AQUA));

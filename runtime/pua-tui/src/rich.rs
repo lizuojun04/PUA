@@ -504,26 +504,38 @@ impl Row {
         lines
     }
 
-    fn tool_line(&self) -> Line<'static> {
-        let (icon, status) = if self.failed {
-            ("× ".red(), "failed".red())
+    fn activity_icon(&self) -> Span<'static> {
+        if self.failed {
+            "× ".red()
         } else if self.done {
-            ("✓ ".green(), "done".fg(palette::MINT))
+            "✓ ".green()
         } else {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default();
-            (
-                format!("{} ", crate::details::spinner(now.as_millis())).cyan(),
-                "running".cyan(),
-            )
+            format!("{} ", crate::details::spinner(now.as_millis())).cyan()
+        }
+    }
+
+    fn tool_line(&self) -> Line<'static> {
+        let status = if self.failed {
+            "failed".red()
+        } else if self.done {
+            "done".fg(palette::MINT)
+        } else {
+            "running".cyan()
         };
         let name = if self.name.is_empty() {
             "Tool".to_owned()
         } else {
             clean(&self.name)
         };
-        Line::from(vec![icon, name.bold(), " · ".dark_gray(), status])
+        Line::from(vec![
+            self.activity_icon(),
+            name.bold(),
+            " · ".dark_gray(),
+            status,
+        ])
     }
 
     pub fn is_activity(&self) -> bool {
@@ -548,7 +560,7 @@ impl Row {
         };
         let mut line = Line::from(mark);
         if count < tools.len() {
-            line.push_span("Thinking".fg(palette::SAPPHIRE).bold());
+            line.push_span("Thinking".gray());
             let elapsed: Option<u64> = tools
                 .iter()
                 .filter(|r| r.kind == "thinking")
@@ -572,8 +584,7 @@ impl Row {
             line.push_span(format!(" · {running} running").yellow());
         }
         line.push_span("  ·  ".dark_gray());
-        line.push_span("Ctrl+T".fg(palette::SKY));
-        line.push_span(" expand".gray());
+        line.push_span("Ctrl+T expand".gray());
         line
     }
 
@@ -590,10 +601,7 @@ impl Row {
             let text = clean(&self.text);
             let mut raw = match self.kind.as_str() {
                 "user" => {
-                    let body = text
-                        .split('\n')
-                        .map(|s| Line::from(s.to_owned().bold()))
-                        .collect();
+                    let body = text.split('\n').map(|s| Line::from(s.to_owned())).collect();
                     framed_block(body, "User", width, USER_RULE)
                 }
                 "assistant" => markdown(&text, width),
@@ -667,7 +675,7 @@ mod tests {
         assert_eq!(lines[0].style.fg, Some(USER_RULE));
         assert_eq!(lines[1].spans[0].style.fg, Some(USER_RULE));
         assert!(
-            lines[1].spans[1]
+            !lines[1].spans[1]
                 .style
                 .add_modifier
                 .contains(Modifier::BOLD)
