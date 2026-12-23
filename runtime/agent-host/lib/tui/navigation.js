@@ -1,4 +1,3 @@
-import { sessionTools } from './session-tools.js';
 import { option } from './ui.js';
 import { orderSessions } from './sessions.js';
 import { tableRows } from './catalog.js';
@@ -10,7 +9,7 @@ export function sidebar(app) {
   const showArchive = app.archived && archived.length > 0;
   const sessions = showArchive ? archived : all.filter((s) => !s.archived);
   const actions = [
-    ['host', app.host, 'Switch host'],
+    ['host', app.host, '↵ switch · l manage'],
     ['hive', 'Hive', 'Agent status'],
     ['menu', 'Menu', 'Settings & more'],
     ...app.agents
@@ -45,40 +44,31 @@ export function sidebar(app) {
   ];
 }
 
-const groups = {
-  'Agents & connections': ['agents', 'channel', 'mcp', 'hosts'],
-  Chat: ['switch', 'search', 'model', 'effort', 'permissions', 'images', 'files', 'open'],
-  'Current session': [
-    'status',
-    'trajectory',
-    'answer',
-    'stop',
-    'queue',
-    'usage',
-    ...Object.keys(sessionTools),
-    'rename',
-    'fork',
-    'compact',
-    'copy',
-    'export',
-    'handoff',
-    'skills',
-    'instructions',
-    'tools',
-    'diff',
-  ],
-  'Settings & windows': ['settings', 'profile', 'layout', 'restore', 'doctor', 'update', 'help'],
-};
+const menu = [
+  option('  Agents', 'agents'),
+  option('󰒍  Model channels', 'channel'),
+  option('  MCP', 'mcp'),
+  option('  Profiles', 'profile'),
+  option('  Windows', 'windows'),
+  option('  Settings', 'settings'),
+  option('󰒓  Maintenance', 'maintenance'),
+  option('  Help', 'help'),
+  option('󰈆  Exit', 'exit'),
+];
 
 export function navigation(ui, commands, run = (name) => name) {
-  const rows = [...Object.keys(groups).map((g) => option(g, g)), option('Exit', 'exit')];
-  return ui.menu('PUA', rows, (group) => {
-    if (group === 'exit') return run(group);
-    return ui.menu(
-      group,
-      groups[group].map((key) => option(commands[key], key)),
-      run,
-    );
+  return ui.menu('PUA', menu, (key) => {
+    if (key === 'windows') return ui.menu('Windows', [
+      option(commands.open, 'open'),
+      option(commands.layout, 'layout'),
+      option(commands.restore, 'restore'),
+      option(commands.titles, 'titles'),
+    ], run);
+    if (key === 'maintenance') return ui.menu('Maintenance', [
+      option(commands.doctor, 'doctor'),
+      option(commands.update, 'update'),
+    ], run);
+    return run(key);
   });
 }
 

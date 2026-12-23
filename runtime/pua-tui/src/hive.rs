@@ -12,6 +12,20 @@ mod layouts;
 
 type Lines = Vec<Line<'static>>;
 
+fn host_color(device: &Value) -> Color {
+    const PALETTE: [Color; 8] = [
+        Color::Rgb(110, 198, 255),
+        Color::Rgb(198, 166, 255),
+        Color::Rgb(255, 182, 124),
+        Color::Rgb(106, 224, 210),
+        Color::Rgb(250, 156, 195),
+        Color::Rgb(159, 180, 255),
+        Color::Rgb(238, 212, 131),
+        Color::Rgb(167, 219, 162),
+    ];
+    PALETTE[device["color"].as_u64().unwrap_or_default() as usize % PALETTE.len()]
+}
+
 fn count(n: usize, noun: &str) -> String {
     format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
 }
@@ -19,7 +33,10 @@ fn count(n: usize, noun: &str) -> String {
 fn activity(data: &Value, selected: &Value, width: u16, accent: Color) -> Lines {
     let mut lines = vec![
         Line::from("Activity".bold().fg(accent)),
-        string(&selected["label"]).gray().into(),
+        string(&selected["label"])
+            .fg(host_color(selected))
+            .bold()
+            .into(),
         Line::default(),
     ];
     if let Some(error) = selected["error"].as_str() {
@@ -55,10 +72,12 @@ fn device_list(f: &mut Frame, area: Rect, m: &Menu, accent: Color, hit: &mut Vec
     for (i, &index) in m.matches.iter().enumerate().skip(first).take(visible) {
         let y = (2 + (i - first) * step) as u16;
         let label = clip(string(&rows[index]["label"]), area.width - 2, false);
-        let mut text = format!("  {label}").into();
-        if i == m.select {
-            text = format!("› {label}").fg(accent).bold();
-        }
+        let name = label.fg(host_color(&rows[index]));
+        let text = if i == m.select {
+            Line::from(vec!["› ".fg(accent).bold(), name.bold()])
+        } else {
+            Line::from(vec!["  ".into(), name])
+        };
         f.render_widget(text, row(y));
         if step == 2 {
             let detail = clip(string(&rows[index]["detail"]), area.width - 2, false);

@@ -45,12 +45,15 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 | 切换焦点、浏览列表 | Tab 或 Shift+Tab 切换栏目，j/k 或 Ctrl+N/P 移动，g/G 跳至首尾 |
 | 浏览 F2 菜单 | Enter 或 `l` 进入，`h` 返回上一级，`/` 筛选。MCP 授权页选 Save 才会保存更改 |
 | 查看对话操作 | 在对话上按 l，可重命名、置顶、分支、交接或归档 |
+| 切换或管理主机 | 在 F2 主机行按 Enter 切换，按 `l` 管理。选中当前主机可设置对话上限或关闭运行中的对话。Keep Hive connected 让本机 Host 在后台维持 SSH 链接，直到断开或本机 Host 重启 |
+| 查看当前模型 | 打开 `/model`，勾号标出当前模型，箭头跟随光标移动 |
 | 切换对话 | Ctrl+K 切换，Ctrl+R 查找当前主机的历史 |
 | 发送、换行、排队 | Enter 发送，Ctrl+J 换行，Ctrl+S 排到下一轮 |
 | 移动光标 | Ctrl+B/F 前后移动一个字符，Alt+B/F 前后移动一个词。Ctrl+A/E 跳到行首或行尾，再按一次跳到上一行行首或下一行行尾。使用 tmux 默认前缀时，连按两次 Ctrl+B 才能把它传给 PUA |
 | 查看快捷键 | 输入 `/help` 查看快捷键表和命令表。用 j/k 滚动，g/G 跳到首尾 |
 | 选择命令 | 输入 `/` 和部分命令名，按 Enter 执行高亮项。要补充参数，按 Tab 补全后继续输入 |
-| 调整思考强度 | 输入 `/effort` 或进入 F2 → Menu → Chat → Thinking effort。当前档位前有勾号。支持的档位由当前 Agent 和模型决定 |
+| 管理对话 | F2 选中对话，按 `l`，选择 Model & effort 或 Permission mode。用量、对话内搜索和导出在 More 中。加载历史对话或切换输入框前会提示确认 |
+| 调整思考强度 | 输入 `/effort` 或进入 F2 → 选中对话 → `l` → Model & effort → Thinking effort。当前档位前有勾号。支持的档位由当前 Agent 和模型决定 |
 | 检查进度和审批 | F3 查看 Info 和 Trajectory，Ctrl+T 展开工具并高亮 Shell 命令，Ctrl+Y 回答请求 |
 | 阅读历史 | F4 进入阅读模式，j/k 逐行，b/f 翻整页，u/d 翻半页，g/G 跳至首尾。用 F2、F3 开关侧栏，Tab 切换焦点。再按 F4 回到输入框，正文中也可按 q 或 Esc |
 | 定位提问 | 阅读时按 `[` 或 `]` 跳到上一条或下一条提问，提问框对齐正文顶部 |
@@ -59,9 +62,9 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 | 添加图片 | Ctrl+V 粘贴剪贴板图片。删除高亮的 `[Image #1]` 会同时移除对应的附件和预览。多图预览自动换行，放不下时跟随光标滚动。发送前按当前对话的尺寸和字节限制调整图片 |
 | 查看周额度 | Agent 提供周额度时，状态栏和 F3 → Info 显示剩余百分比 |
 | 释放空闲对话 | F2 选中已打开且空闲的对话，按 `l` → Close idle session。确认后所有设备断开该对话，已保存的历史仍可重新打开 |
-| 配置工具 | Menu → Agents & connections → Connectors and MCP，选择服务，勾选 Agent 后选 Save |
-| 上传本地文件 | 打开对话后选 Menu → Current session → Upload a local file，确认目标主机后把文件路径插入草稿 |
-| 查看已连接主机上的 Agent 状态 | F2 → Hive |
+| 配置工具 | Menu → MCP，选择服务，勾选 Agent 后选 Save |
+| 上传本地文件 | F2 选中对话，按 `l` → More → Upload a local file，确认目标主机后把文件路径插入草稿 |
+| 查看已连接主机上的 Agent 状态 | F2 → Hive，按 `v` 切换布局 |
 
 工具调用期间，每行显示工具名和运行、成功或失败状态。Agent 继续回复或结束本轮后，同一组调用折叠为汇总。按 Ctrl+T 查看参数与输出，再按一次收起。
 
@@ -73,17 +76,17 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 
 ### 安装 Agent 和配置渠道
 
-在 F2 的 Menu → Agents & connections 里打开 Manage agents，选择 Agent 后选 Install 或 Update package，确认后可查看阶段、耗时和安装器输出。下载总量已知时进度条按字节数填充。npm 等未提供总量时，显示已完成的阶段数和转圈提示。按 Esc 收起进度页，Host 会继续安装或卸载。安装失败时可用上下键查看详情。
+在 F2 中打开 Menu → Agents，选择 Agent 后选 Install 或 Update package，确认后可查看阶段、耗时和安装器输出。下载总量已知时进度条按字节数填充。npm 等未提供总量时，显示已完成的阶段数和转圈提示。按 Esc 收起进度页，Host 会继续安装或卸载。安装失败时可用上下键查看详情。
 
 列表里的 ↑ 表示有更新。用 Check for updates 重新检查，确认当前版本和目标版本后再更新。PUA 只使用一个当前版本。由 PUA 管理的安装和支持的独立安装可以直接更新。若页面提示使用原安装工具，请在主机上更新，再选 Reload runtime。
 
 更新或重新登录前，先等该主机上的这个 Agent 完成任务，并处理审批和排队消息。若检测到同一安装的独立 Codex 客户端，请先退出它。维护期间其他 Agent 仍可使用。空闲对话会自动重连，已经运行的 Codex daemon 也会同步。在 PUA 外登录后，选 Reload runtime 让主机重新加载账号。
 
-在同一菜单打开 Model channels → + Add channel。用 `h/l` 或左右键切换预设，或选 Custom。按 Tab 和 Shift+Tab 在字段和按钮间移动，按 Enter 或 `l` 编辑或操作。输入文字时可以正常键入 `h` 和 `l`。按 Esc 结束编辑，再按 Esc 返回上页。目录字段按 Ctrl+F 补全路径。填写名称、需要的协议地址和 API Key，可用 Fetch models 获取模型，在 Choose models 下勾选，或直接输入模型 ID。编辑已有渠道时留空 API Key 会保留原密钥。
+打开 Menu → Model channels → + Add channel。用 `h/l` 或左右键切换预设，或选 Custom。按 Tab 和 Shift+Tab 在字段和按钮间移动，按 Enter 或 `l` 编辑或操作。输入文字时可以正常键入 `h` 和 `l`。按 Esc 结束编辑，再按 Esc 返回上页。目录字段按 Ctrl+F 补全路径。填写名称、需要的协议地址和 API Key，可用 Fetch models 获取模型，在 Choose models 下勾选，或直接输入模型 ID。编辑已有渠道时留空 API Key 会保留原密钥。
 
 在 Choose models 表格里用方向键移动，按空格或 Enter 勾选。Select all 选中全部候选，Clear all 取消这些勾选。Default model 可更改渠道默认模型。模型列表可能含有嵌入和重排模型，请选对话模型并用 Test chat 发送一条简短的测试请求。未选模型时，Test connection 只检查模型列表。在 DSH 对话中也可以用 `/model` 单独切换模型。
 
-在渠道菜单中选择 Saved models 可滚动查看完整表格。进入 Assign to agent 后，按 Enter 逐个切换绑定，每次选择立即生效。按 `h` 或 Esc 返回。
+在渠道菜单中选择 Saved models 可滚动查看完整表格。要为单个 Agent 选择渠道，在 F2 选中该 Agent，按 `l` 打开 Channel binding。进入 Assign to agent 后，按 Enter 逐个切换绑定，每次选择立即生效。按 `h` 或 Esc 返回。
 
 DSH 自定义渠道未声明思考档位时，状态栏显示 `effort n/a`。在该对话输入 `/effort`，或在渠道编辑页打开 Advanced settings → DSH thinking effort。选择模型，只勾选服务商明确支持的档位。为当前模型保存一个档位时会直接应用，保存多个时再选一个。PUA 会在需要时按原 ID 重新加载当前对话，状态栏显示 DSH 确认的档位。如果对话正在工作或还有其他窗口连接，先等工作结束并断开其他窗口，再用 `/effort` 应用已保存的档位。
 
@@ -116,7 +119,7 @@ DSH 自定义渠道未声明思考档位时，状态栏显示 `effort n/a`。在
 在「设置 → Agent」里打开对应的 Agent，可以检查更新或重新加载运行环境。先核对当前主机，连接电脑或服务器时，更新在那台主机上执行。
 
 - 直连服务器时，从侧栏顶部的主机选择器添加 SSH 主机。填手机能访问的地址、端口和用户名，选择密码或私钥。首次连接要核对服务器指纹。电脑里的 `qh01` 别名通常只在电脑上有效。服务器缺少 Node 时，可先从桌面端部署或使用上面的 CLI 安装包。
-- 连接电脑时，在电脑上打开「连接手机」。也可以在 TUI 中选 F2 → Menu → Agents & connections → Manage SSH hosts → Paired devices → Show pairing QR code。在手机上选「扫码配对电脑」，扫描自己信任的电脑显示的二维码。
+- 连接电脑时，在电脑上打开「连接手机」。也可以在 TUI 中选 F2 → 主机行 → `l` → Paired devices → Show pairing QR code。在手机上选「扫码配对电脑」，扫描自己信任的电脑显示的二维码。
 - 连接后，确认侧栏顶部显示目标主机，选择 Agent 并打开原对话。可以查看最新回复、处理审批、追加指令。长按对话可重命名、置顶或归档。离开手机应用后，远程任务仍由目标主机执行。
 
 例如任务运行在 `qh01`，手机应选择 `qh01` 上的同一账号和对话。若找不到，先检查主机、用户名、Agent 和归档列表。要恢复某个终端内尚未发送的草稿，请重连原来的 tmux 窗口。

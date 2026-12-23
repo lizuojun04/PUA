@@ -89,7 +89,7 @@ async function agentDetails(app, b, list) {
 function agentActions(b) {
   const actions = {};
   if (b.installed)
-    Object.assign(actions, { use: 'New chat', default: 'Set as default', login: 'Login', channel: 'Model channels' });
+    Object.assign(actions, { default: 'Set as default', login: 'Login', channel: 'Channel binding' });
   if (['claude', 'codex', 'acp:agy', 'acp:pi'].includes(b.id)) actions.keys = 'API keys';
   actions.args = 'Launch arguments';
   if (b.install || (b.uninstallTarget && b.installed)) actions.install = b.installed ? 'Update package' : 'Install';
@@ -112,15 +112,13 @@ async function agentAction(app, b, list, choice) {
       return apiKeys(app, backend);
     case 'args':
       return launchArgs(app, backend);
-    case 'use':
-      return app.newChat(backend, app.cwd);
     case 'default':
       update(app.prefs, { defaultAgent: backend });
       return;
     case 'login':
       return login(app, backend);
     case 'channel':
-      return channels(app, backend);
+      return bindChannel(app, b);
     case 'check':
     case 'reload':
       return maintenance(app, b, list, choice === 'reload');
@@ -217,23 +215,49 @@ export async function login(app, backend = app.agent) {
   }
 }
 
-export async function channels(app, backend = app.agent) {
+async function bindChannel(app, agent) {
+  const backend = agent.id;
+  const { channels, targets } = await app.call('channels');
+  const target = targets.find(t => t.backend === backend);
+  if (!target) throw Error(agent.label + ' does not support model channels');
+  const bound = new Set(channels.filter(c => c.uses.includes(backend)).map(c => c.id));
+  const available = channels.filter(c => c.fits.includes(backend) || bound.has(c.id));
+  const rows = [
+    option('Official login', null),
+    ...available.map(c => option(c.name, c.id, c.hasKey === false ? 'API key required' : '')),
+  ];
+  const selected = rows.findIndex(r => r.value === target.active);
+  for (const row of rows) {
+    const active = row.value === target.active || bound.has(row.value);
+    row.label = (active ? '✓ ' : '  ') + row.label;
+  }
+  const multiple = target.mode === 'many';
+  const detail = multiple ? 'Enter toggles a channel. Official login clears all bindings.'
+    : selected < 0 ? 'Using a separate API key.' : '';
+  const channelId = await app.ui.choose('Channel binding · ' + agent.label, rows,
+    [detail, 'Applies to new sessions on ' + app.host].filter(Boolean).join(' '), { selected: Math.max(0, selected) });
+  if (channelId === target.active && !multiple) return;
+  const on = channelId !== null && !(multiple && bound.has(channelId));
+  await app.call('channel-use', { backend, channelId, on });
+  await app.refresh();
+  app.ui.notice('Updated for new sessions');
+}
+
+export async function channels(app) {
   const { ui } = app;
   const cursor = {};
   for (;;) {
     const all = await app.call('channels');
-    const current = () => all.targets.find((t) => t.backend === backend)?.active;
     const refresh = await ui.menu(
-      'Channels · ' + (backend || app.host),
+      'Model channels · ' + app.host,
       () => [
-        option('Official login', null, current() ? '' : '✓'),
         ...all.channels.map((c) =>
-          option((c.id === current() ? '✓ ' : '') + c.name, c, c.hasKey === false ? 'API key required' : agentSummary(c.uses)),
+          option(c.name, c, c.hasKey === false ? 'API key required' : agentSummary(c.uses)),
         ),
         option('+ Add channel', 'new'),
         option('Gateway status', 'gateway'),
       ],
-      (c) => channelOptions(app, backend, c, all),
+      (c) => channelOptions(app, c, all),
       '',
       cursor,
     );
@@ -262,7 +286,7 @@ async function assignChannel(app, all, channel) {
   }
 }
 
-async function channelOptions(app, backend, c, all) {
+async function channelOptions(app, c, all) {
   const { ui } = app;
   if (c === 'gateway') return ui.view('Gateway status', await app.call('gateway-status'), 'code:json');
   if (c === 'new') {
@@ -270,16 +294,10 @@ async function channelOptions(app, backend, c, all) {
     await app.refresh();
     return true;
   }
-  if (!c) {
-    await app.call('channel-use', { backend, channelId: null });
-    await app.refresh();
-    return;
-  }
   const model = c.modelSlots?.default || c.models[0];
   return ui.menu(
     c.name,
     items({
-      use: 'Use for ' + backend,
       assign: 'Assign to agent',
       test: model ? 'Test chat · ' + model : 'Test connection',
       ...(c.models.length ? { saved: 'Saved models · ' + c.models.length } : {}),
@@ -312,9 +330,6 @@ async function channelOptions(app, backend, c, all) {
         throw cancel;
       }
       if (op === 'assign') return assignChannel(app, all, current);
-      await app.call('channel-use', { channelId, backend, on: true });
-      await app.refresh();
-      ui.notice('Updated for new sessions');
     },
     '',
     {},
@@ -427,7 +442,6 @@ export async function mcp(app) {
     'Connectors and MCP',
     [
       option('Servers and agent access', ':access'),
-      ...(app.key ? [option('Current session', ':session')] : []),
       option('+ Add MCP server', ':add'),
       option('Import from CLI', ':import'),
       option('Official connectors', ':official'),
@@ -436,7 +450,6 @@ export async function mcp(app) {
   );
 }
 async function openMcp(app, choice) {
-  if (choice === ':session') return (await import('./session-tools.js')).sessionTool(app, 'servers');
   if (choice === ':import') return importMcp(app);
   if (choice === ':add') return access(app, await mcpForm(app));
   if (choice === ':official')

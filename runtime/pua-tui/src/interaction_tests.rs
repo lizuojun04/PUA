@@ -204,6 +204,26 @@ fn menu_keys_cycle_through_visible_items_only() {
 }
 
 #[test]
+fn model_menu_keeps_current_marker_and_description_prefix() {
+    let mut state = home();
+    state.receive(json!({"menu":{"id":1,"title":"Model","selected":1,"rows":[
+        {"label":"  Thinking effort","detail":"high"},
+        {"label":"✓ GPT-6","detail":"Best model for coding and everyday work with a long description"}
+    ]}})).unwrap();
+    let narrow = rows(&screen(&mut state, 54, 15));
+    assert!(narrow.contains("› ✓ GPT-6"), "{narrow}");
+    assert!(
+        narrow.contains("Best model") && narrow.contains('…'),
+        "{narrow}"
+    );
+    let wide = rows(&screen(&mut state, 140, 15));
+    assert!(
+        wide.contains("Best model for coding and everyday work with a long description"),
+        "{wide}"
+    );
+}
+
+#[test]
 fn popup_borders_survive_wide_text_and_menu_selection() {
     let mut state = State::default();
     state
@@ -1178,6 +1198,84 @@ fn tool_tree_limits_branches_and_completion_has_no_meta_prefix() {
 }
 
 #[test]
+fn session_menu_divider_skips_navigation_and_collapses_on_small_screens() {
+    let mut s = home();
+    s.receive(json!({"menu":{"id":10,"dividerAfter":3,"rows":[
+        {"label":"Model & effort"},{"label":"Permission mode"},{"label":"More"},
+        {"label":"Rename"},{"label":"Pin"},{"label":"Delete"}
+    ]}}))
+    .unwrap();
+    let view = rows(&screen(&mut s, 80, 18));
+    let mut lines = view.lines().skip_while(|r| !r.contains("More")).skip(1);
+    assert!(lines.next().unwrap().contains("─────"));
+    assert!(lines.next().unwrap().contains("Rename"));
+    for _ in 0..3 {
+        press(&mut s, Char('j'));
+    }
+    assert!(rows(&screen(&mut s, 38, 7)).contains("› Rename"));
+    press(&mut s, Char('/'));
+    press(&mut s, Char('p'));
+    assert!(rows(&screen(&mut s, 80, 18)).contains("Pin"));
+}
+
+#[test]
+fn hive_has_one_hub_and_consistent_host_colors_after_resize() {
+    let mut s = home();
+    let mut devices = vec![];
+    let mut entries = vec![];
+    for (color, name) in ["localpc", "infini", "qh01", "lab4", "lab5"]
+        .iter()
+        .enumerate()
+    {
+        let count = [4, 1, 3, 2, 1][color];
+        let agents = (0..count)
+            .map(|i| json!({"label":format!("Agent{i}"),"state":"Ready"}))
+            .collect::<Vec<_>>();
+        devices.push(json!({"name":name, "color":color, "local":color == 0, "agents":agents}));
+        entries.push(json!({"label":name, "value":name, "color":color}));
+    }
+    for n in [3, 4, 5] {
+        s.receive(json!({"menu":{"id":8,"rows":entries[..n],"hive":{"layout":"B","devices":devices[..n],"activity":[]}}})).unwrap();
+        for width in [76, 116, 180] {
+            let view = rows(&screen(&mut s, width, 90));
+            assert_eq!(view.matches("Hive").count(), 2, "{view}");
+            assert_eq!(view.matches("").count(), n - 1, "{view}");
+            if n == 3 && width == 180 {
+                let column = |line: &str, c: char| line.chars().position(|x| x == c).unwrap();
+                let mut map = view
+                    .lines()
+                    .skip_while(|s| !s.contains("────────┬────────"));
+                let center = column(map.next().unwrap(), '┬');
+                for line in map {
+                    if line.contains('┴') {
+                        assert_eq!(column(line, '┴'), center);
+                        break;
+                    }
+                    assert_eq!(line.chars().nth(center), Some('│'), "{line}");
+                }
+            }
+        }
+    }
+    for layout in ["A", "B", "D", "E"] {
+        s.receive(json!({"update":8, "hiveLayout":layout})).unwrap();
+        let buf = screen(&mut s, 180, 90);
+        let mut colors = std::collections::HashSet::new();
+        for name in ["localpc", "infini", "qh01", "lab4", "lab5"] {
+            let mut matches = buf
+                .content
+                .chunks(180)
+                .flat_map(|row| row.windows(name.len()))
+                .filter(|cells| cells.iter().map(|c| c.symbol()).collect::<String>() == name)
+                .map(|cells| cells[0].fg);
+            let color = matches.next().unwrap();
+            assert!(colors.insert(color));
+            assert_eq!(matches.next(), Some(color), "{layout} {name}");
+            assert!(matches.all(|c| c == color));
+        }
+    }
+}
+
+#[test]
 fn sidebar_cycles_between_host_and_last_chat_and_opens_live_hive() {
     let mut s = home();
     let mut recent = vec![
@@ -1194,6 +1292,8 @@ fn sidebar_cycles_between_host_and_last_chat_and_opens_live_hive() {
     press(&mut s, Down);
     press(&mut s, Enter);
     assert_eq!(s.out.last().unwrap()["name"], "host");
+    press(&mut s, Char('l'));
+    assert_eq!(s.out.last().unwrap()["name"], "hosts");
     key(&mut s, 'n');
     press(&mut s, Char('l'));
     assert_eq!(s.out.last().unwrap()["name"], "hive");

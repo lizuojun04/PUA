@@ -16,21 +16,7 @@ import { sessionOptions } from './session-options.js';
 import { refreshCatalog, refreshTitles } from './catalog.js';
 import { commands, command, openTarget } from './commands.js';
 
-export class App {
-  links = new Map();
-  log = new Transcript();
-  agents = [];
-  recent = [];
-  live = [];
-  images = new Map();
-  imageId = 0;
-  settings = read('settings');
-  generation = 0;
-  constructor(send, version, renderer) {
-    this.ui = new UI(send);
-    this.version = version;
-    this.renderer = renderer;
-  }
+class SessionContext {
   get host() {
     return this.link.alias || this.link.info.hostname;
   }
@@ -58,16 +44,6 @@ export class App {
   get current() {
     return this.agents.find((b) => b.id === this.agent);
   }
-  async connection(alias = '') {
-    let link = this.links.get(alias);
-    if (!link || link.closed) {
-      const lastChats = link?.lastChats;
-      link = await connect(alias);
-      link.lastChats = lastChats;
-      this.links.set(alias, link);
-    }
-    return link;
-  }
   call(op, data = {}, onProgress) {
     const scoped =
       [
@@ -93,6 +69,46 @@ export class App {
       ].includes(op) ||
       (op === 'auth' && !data.backend);
     return this.link.call({ op, ...(scoped ? { key: this.key } : {}), ...data }, undefined, onProgress);
+  }
+  command(name, arg = '') {
+    return command(this, name, arg);
+  }
+}
+
+export class App extends SessionContext {
+  links = new Map();
+  log = new Transcript();
+  agents = [];
+  recent = [];
+  live = [];
+  images = new Map();
+  imageId = 0;
+  settings = read('settings');
+  generation = 0;
+  constructor(send, version, renderer) {
+    super();
+    this.ui = new UI(send);
+    this.version = version;
+    this.renderer = renderer;
+  }
+  sessionView(target, snapshot) {
+    const log = new Transcript();
+    if (snapshot) log.apply(snapshot);
+    return Object.assign(new SessionContext(), {
+      foreground: this, ui: this.ui, link: this.link, agents: this.agents,
+      agent: target.agent, session: target.session, key: target.key, cwd: snapshot?.cwd ?? target.cwd,
+      log, caps: snapshot?.capabilities, header: () => this.header(),
+    });
+  }
+  async connection(alias = '') {
+    let link = this.links.get(alias);
+    if (!link || link.closed) {
+      const lastChats = link?.lastChats;
+      link = await connect(alias);
+      link.lastChats = lastChats;
+      this.links.set(alias, link);
+    }
+    return link;
   }
   path(cwd) {
     return this.call('path', { cwd });
@@ -635,14 +651,14 @@ export class App {
       if (event.action === 'sessionOptions') return sessionOptions(this, event.value);
       if (event.action === 'recent') return openTarget(this, event.value, event.open);
       if (event.action === 'paste') return this.clipboard();
-      if (event.action === 'files') return command(this, 'files', '');
+      if (event.action === 'files') return this.command('files');
       if (event.action === 'quick') {
         if (event.name === 'archives' || (event.name === 'resume' && event.arg && this.archived)) {
           this.archived = event.name === 'archives';
           return this.showRecent();
         }
-        if (event.name === 'menu') return navigation(this.ui, commands, (name) => command(this, name, ''));
-        return command(this, event.name, event.arg || '');
+        if (event.name === 'menu') return navigation(this.ui, commands, (name) => this.command(name));
+        return this.command(event.name, event.arg);
       }
       const { text, queue, imageIds } = event;
       if (imageIds?.length) {
@@ -653,7 +669,7 @@ export class App {
       if (match) {
         if (Object.hasOwn(commands, match[1])) {
           this.ui.send({ accepted: event.ticket });
-          return command(this, match[1], match[2]);
+          return this.command(match[1], match[2]);
         }
         await this.send(text.replace(/^\/agent:/, '/'), queue, imageIds);
         this.ui.send({ accepted: event.ticket });

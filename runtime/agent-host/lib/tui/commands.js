@@ -3,7 +3,7 @@ import { defaultKeys, help } from './help.js';
 import { effortLabel, permissionOption } from './labels.js';
 import { editChannel } from './channel-form.js';
 import { applyChannelEffort } from './dsh-effort.js';
-import { form, choice, field } from './form.js';
+import { form, field } from './form.js';
 import { sessionTool, sessionTools } from './session-tools.js';
 import { changeSession, sessionOptions } from './session-options.js';
 import { pickSession } from './catalog.js';
@@ -52,12 +52,14 @@ export const commands = {
   diff: 'Inspect changes',
   tools: 'Expand or collapse tools',
   host: 'Switch host',
-  hosts: 'Manage SSH hosts',
+  hosts: 'Manage hosts and devices',
   hive: 'Agent status across devices',
   ...sessionTools,
+  release: 'Close live sessions',
   open: 'Open window or split',
   layout: 'Save tmux layout',
   restore: 'Restore layout',
+  titles: 'tmux window titles',
   profile: 'Save and open profiles',
   settings: 'Preferences',
   theme: 'Colors',
@@ -138,17 +140,12 @@ async function preference(app, key) {
       items({
         startup: '  Startup',
         theme: '  Colors',
-        hiveLayout: '  Hive layout',
         keys: '  Key bindings',
         mouse: '󰍽  Mouse capture',
-        titles: '  tmux window titles',
-        limits: '  Host session limits',
-        sessionOrder: '  Session order',
       }),
       (selected) => preference(app, selected),
     );
   }
-  if (key === 'hiveLayout') return setHiveLayout(app);
   if (key === 'startup') {
     const id = await ui.choose('Start in', [
       option('New chat', null),
@@ -156,26 +153,6 @@ async function preference(app, key) {
     ]);
     update(app.prefs, { auto: !!id, defaultAgent: id });
     return;
-  }
-  if (key === 'limits') {
-    const { maxLive, idleMinutes } = await app.call('settings');
-    return form(ui, {
-      title: 'Host session limits · ' + app.host,
-      values: { max: String(maxLive), idle: String(idleMinutes) },
-      fields: [
-        choice(
-          'max',
-          'Maximum live sessions',
-          Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, String(i + 1)])),
-        ),
-        choice('idle', 'Idle minutes', { 0: 'Never', 5: '5', 10: '10', 30: '30', 60: '60' }),
-      ],
-      submit: (v) => app.call('settings', { maxLive: Number(v.max), idleMinutes: Number(v.idle) }),
-    });
-  }
-  if (key === 'sessionOrder') {
-    patch.sessionOrder = await ui.choose('Session order', items({ recent: 'Recent first', name: 'Name (A–Z)' }),
-      'Pinned sessions stay first.', { selected: settings.sessionOrder === 'name' ? 1 : 0 });
   }
   if (key === 'theme')
     patch.theme = await ui.choose('Colors', items({ terminal: 'Terminal', night: 'Tokyo Night', plain: 'Monochrome' }));
@@ -198,10 +175,9 @@ async function preference(app, key) {
     });
   }
   if (key === 'titles' || key === 'mouse')
-    patch[key] = await ui.choose(key, [option('Enabled', true), option('Disabled', false)]);
+    patch[key] = await ui.choose(key === 'titles' ? commands.titles : 'Mouse capture', [option('Enabled', true), option('Disabled', false)]);
   update('settings', patch);
   Object.assign(settings, patch);
-  if (key === 'sessionOrder') app.showRecent();
 }
 async function tune(app, name, arg) {
   const { ui } = app;
@@ -211,6 +187,11 @@ async function tune(app, name, arg) {
   const options = kind === 'effort' ? caps.effort?.levels : caps[kind + 's']?.options;
   if (kind === 'effort' && !options?.length) {
     if (app.agent === 'acp:dsh' && app.current?.activeChannel) {
+      if (app.foreground) {
+        await ui.confirm('Open this DSH session?', 'Changing channel effort may reload the selected session.');
+        await app.foreground.open(app.target);
+        return tune(app.foreground, name, arg);
+      }
       const all = await app.call('channels');
       const channel = all.channels.find((c) => c.id === app.current.activeChannel.id);
       if (!all.dshEffortLevels) throw Error('Update PUA Host to configure DSH thinking effort');
@@ -230,17 +211,26 @@ async function tune(app, name, arg) {
     }
     return option(o.label || o.name || id, id, o.description);
   });
-  if (kind === 'effort') {
-    const current = caps.effort.current ?? '';
+  if (!arg) {
+    const current = kind === 'effort' ? caps.effort.current ?? '' : caps[kind + 's']?.current;
+    if (kind === 'model' && (caps.effort?.levels?.length || (app.agent === 'acp:dsh' && app.current?.activeChannel)))
+      rows.unshift(option('Thinking effort', null, caps.effort?.current));
+    const selected = rows.findIndex(row => row.value !== null && row.value === current);
     for (const row of rows) {
-      row.label = (row.value === current ? '✓ ' : '  ') + effortLabel(row.value, row.label);
-      row.detail = '';
+      if (kind === 'effort') {
+        row.label = effortLabel(row.value, row.label);
+        row.detail = '';
+      }
+      if (selected >= 0) row.label = (row.value === current ? '✓ ' : '  ') + row.label;
     }
-    if (!arg) return ui.menu(name, rows, apply, '', { selected: Math.max(0, rows.findIndex(row => row.value === current)) });
+    let detail = '';
+    if (selected < 0 && kind === 'mode') detail = 'Current mode: ' + (current ? permissionOption(current)[0] : 'Not reported');
+    if (selected < 0 && kind === 'model') {
+      detail = 'Current model: ' + (current || app.modelName || 'Not reported');
+      if (!rows.length) return ui.view('Model', detail + '\n\nNo models available to select.');
+    }
+    return ui.menu(name, rows, apply, detail, { selected: Math.max(0, selected) });
   }
-  if (kind === 'model' && caps.effort?.levels?.length)
-    rows.unshift(option('Thinking effort', null, caps.effort.current));
-  if (!arg) return ui.menu(name, rows, apply);
   return apply(arg);
   async function apply(choice) {
     if (choice === null) return tune(app, 'effort');
@@ -268,6 +258,7 @@ export async function command(app, name, arg) {
       return ui.ask({ title: 'Commands and shortcuts', view: { kind: 'shortcuts', tables: help(commands, app.settings.keys) } });
     case 'settings':
     case 'theme':
+    case 'titles':
     case 'keys':
       return preference(app, name);
     case 'new':
@@ -378,7 +369,7 @@ export async function command(app, name, arg) {
       );
   }
   if (!app.key && name !== 'release') throw Error('Open a session first');
-  if (Object.hasOwn(sessionTools, name)) return sessionTool(app, name, arg);
+  if (name === 'release' || Object.hasOwn(sessionTools, name)) return sessionTool(app, name, arg);
   switch (name) {
     case 'answer':
       return respond(app);

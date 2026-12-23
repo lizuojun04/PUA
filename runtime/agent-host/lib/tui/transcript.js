@@ -229,8 +229,9 @@ export class Transcript {
       .filter((r) => r.text.trim() && ['user', 'assistant'].includes(r.kind))
       .map((r) => ({ role: r.kind, text: r.text }));
   }
-  markdown() {
+  markdown(query) {
     return this.messages()
+      .filter(m => !query || m.text.toLowerCase().includes(query))
       .map((m) => '## ' + (m.role === 'user' ? 'You' : 'Assistant') + '\n\n' + m.text)
       .join('\n\n');
   }

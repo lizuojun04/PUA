@@ -43,7 +43,8 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
     let right = if detail.is_empty() {
         0
     } else {
-        (detail.width() as u16).min(r.width / 2)
+        let available = usize::from(r.width).saturating_sub(label.width() + 4);
+        detail.width().min(available.max(usize::from(r.width / 2))) as u16
     };
     let left = r.width.saturating_sub(right);
     let mut l = Line::from(vec![
@@ -62,7 +63,9 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
     );
     if right > 0 {
         f.render_widget(
-            Line::from(detail).gray().right_aligned(),
+            Line::from(sessions::clip(detail.to_owned(), right, false))
+                .gray()
+                .right_aligned(),
             Rect {
                 x: r.x + left,
                 width: right,
@@ -447,12 +450,13 @@ impl State {
             .flat_map(|s| rich::wrap(Line::from(s.to_owned()), usize::from(w - 4)))
             .collect();
         let actions = m.data["rows"].as_array().map_or(0, Vec::len);
+        let divider = m.data["dividerAfter"].as_u64().map(|n| n as usize);
         let height = if full || sessions {
             usize::from(a.height)
         } else if let Some(lines) = &grid {
             (lines.len() + actions + detail.len() + 6).min(32)
         } else {
-            (actions.min(19) + detail.len() + 5).max(7)
+            (actions.min(19) + detail.len() + usize::from(divider.is_some()) + 5).max(7)
         };
         let h = height.min(usize::from(a.height)) as u16;
         let rect = Rect::new((a.width - w) / 2, (a.height - h) / 2, w, h);
@@ -595,10 +599,20 @@ impl State {
                 );
                 return;
             }
+            let divider = divider.filter(|_| m.matches.len() == actions && count > actions);
             let offset = (m.select + 1).saturating_sub(count);
+            let mut y = r.y + info + 1;
             for (i, &index) in m.matches.iter().enumerate().skip(offset).take(count) {
+                if divider == Some(index) {
+                    f.render_widget(
+                        "─".repeat(r.width as usize).dark_gray(),
+                        Rect::new(r.x, y, r.width, 1),
+                    );
+                    y += 1;
+                }
                 let entry = &m.data["rows"][index];
-                let row = Rect::new(r.x, r.y + info + 1 + (i - offset) as u16, r.width, 1);
+                let row = Rect::new(r.x, y, r.width, 1);
+                y += 1;
                 choice(
                     f,
                     row,

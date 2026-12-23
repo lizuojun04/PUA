@@ -304,15 +304,41 @@ test('uninstall waits for the host and rescan, and reports rejection', async () 
 
 test('a shared Codex chat keeps its no-sandbox warning in the English permissions menu', async () => {
   const { app, current, back } = fixture(async () => ({
-    modes: { options: [{ id: 'auto', label: '审批（无沙箱）', description: '无系统隔离' }] },
+    modes: { current: 'custom', options: [{ id: 'auto', label: '审批（无沙箱）', description: '无系统隔离' }] },
   }));
   app.key = 'codex/t';
   const run = app.input({ text: '/permissions', ticket: 1 });
   await tick();
+  assert.equal(current().detail, 'Current mode: Custom');
   assert.equal(current().rows[0].label, 'Approval (no sandbox)');
   assert.match(current().rows[0].detail, /No system sandbox/);
   await back();
   await run;
+});
+
+test('permissions focus and mark only the active Host mode, retaining its warning and id', async () => {
+  let mode = 'full-access';
+  const options = ['read-only', 'auto', 'full-access', 'plan'].map(id => ({ id }));
+  const { app, current, choose, back } = fixture(async request => {
+    if (request.op === 'mode') mode = request.mode;
+    return { modes: { current: mode, options } };
+  });
+  app.key = 'codex/t';
+  const run = app.input({ text: '/permissions', ticket: 1 });
+  await tick();
+  assert.equal(current().selected, 2);
+  assert.deepEqual(current().rows.map(r => r.label), ['  Read only', '  Default', '✓ Full access', '  Plan']);
+  assert.match(current().rows[2].detail, /Disable sandbox and approvals/);
+  await choose('  Default');
+  await run;
+  assert.equal(mode, 'auto');
+  const again = app.input({ text: '/permissions', ticket: 2 });
+  await tick();
+  assert.equal(current().selected, 1);
+  assert.equal(current().rows[1].label, '✓ Default');
+  assert.equal(current().rows[2].label, '  Full access');
+  await back();
+  await again;
 });
 
 test('effort picker shows English labels for shared sessions and sends the original level id', async () => {
@@ -504,6 +530,100 @@ test('channel assignments stay open, preserve filter and refresh bindings after 
   assert.deepEqual([...uses], ['codex']);
   await back();
   await back();
-  assert.equal(current().rows[1].detail, 'codex');
+  assert.equal(current().rows[0].detail, 'codex');
   await Promise.all([assert.rejects(run, (e) => e === cancel), back()]);
+});
+
+test('model picker marks the Host model by id even with an effort action and an unlisted model', async () => {
+  const options = [{ id: 'first', label: 'First' }, { model: 'second', name: 'Second', description: 'Coding' }];
+  let model = 'second';
+  const { app, current, choose, back } = fixture(async m => {
+    if (m.op === 'model') model = m.model;
+    return { models: { current: model, options }, effort: { current: 'high', levels: ['high'] } };
+  });
+  app.key = 'codex/t';
+  const run = app.command('model');
+  await tick();
+  assert.equal(current().selected, 2);
+  assert.deepEqual(current().rows.map(r => r.label), ['  Thinking effort', '  First', '✓ Second']);
+  assert.equal(current().rows[2].detail, 'Coding');
+  await choose('  First');
+  await run;
+  assert.equal(model, 'first');
+  model = 'unlisted';
+  const again = app.command('model');
+  await tick();
+  assert.equal(current().detail, 'Current model: unlisted');
+  assert.ok(current().rows.every(r => !r.label.includes('✓')));
+  await Promise.all([assert.rejects(again, e => e === cancel), back()]);
+});
+
+test('agent channel binding only offers compatible channels and uses the chosen agent', async () => {
+  const requests = [];
+  const { app, current, choose } = fixture(async m => {
+    if (m.op === 'channels') return {
+      targets: [{ backend: 'other', active: 'old', mode: 'one' }],
+      channels: [
+        { id: 'old', name: 'Old', fits: [], uses: ['other'] },
+        { id: 'new', name: 'New', fits: ['other'], uses: [] },
+        { id: 'skip', name: 'Incompatible', fits: ['codex'], uses: [] },
+      ],
+    };
+    requests.push(m);
+  });
+  app.agents.push({ id: 'other', label: 'Other', installed: true });
+  const run = agents(app, 'other');
+  assert.ok(!current().rows.some(row => row.label === 'New chat'));
+  await choose('Channel binding');
+  assert.deepEqual(current().rows.map(r => r.label), ['  Official login', '✓ Old', '  New']);
+  assert.equal(current().selected, 1);
+  await choose('  New');
+  await run;
+  assert.deepEqual(requests, [{ op: 'channel-use', backend: 'other', channelId: 'new', on: true }]);
+  assert.equal(app.agent, 'codex');
+  const reset = agents(app, 'other');
+  await choose('Channel binding');
+  await choose('  Official login');
+  await reset;
+  assert.deepEqual(requests[1], { op: 'channel-use', backend: 'other', channelId: null, on: false });
+});
+
+test('host management scopes live sessions to the active host and toggles background links locally', async () => {
+  const changes = [];
+  let linked = false;
+  const { app, current, choose, back } = fixture(async m => {
+    assert.equal(m.op, 'settings');
+    return { maxLive: 6, idleMinutes: 10 };
+  });
+  app.connection = async alias => {
+    assert.equal(alias, '');
+    return { call: async m => {
+      if (m.op === 'devices') return { devices: [] };
+      if (m.action === 'list') return { hosts: [{ alias: 'lab' }, { alias: 'other', linked, saved: true }] };
+      changes.push(m);
+      linked = m.action === 'link';
+    } };
+  };
+  const setup = app.command('hosts');
+  await tick();
+  assert.equal(current().selected, 1);
+  await choose('✓ lab');
+  assert.ok(current().rows.some(r => r.label === 'Close live sessions'));
+  await choose('Session limits');
+  assert.equal(current().title, 'Host session limits · lab');
+  assert.equal(current().form.values.max, '6');
+  await back();
+  await back();
+  await choose('other');
+  assert.deepEqual(current().rows.map(r => r.label), ['Connect', '  Keep Hive connected', 'Remove saved alias']);
+  await choose('  Keep Hive connected');
+  await choose('Confirm');
+  await setup;
+  const unlink = app.command('hosts', 'other');
+  await tick();
+  await choose('✓ Keep Hive connected');
+  await choose('Confirm');
+  await unlink;
+  assert.deepEqual(changes, ['link', 'unlink'].map(action => ({ op: 'hosts', action, alias: 'other' })));
+  assert.equal(app.host, 'lab');
 });

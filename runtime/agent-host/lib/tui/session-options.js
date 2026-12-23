@@ -1,13 +1,34 @@
-import { option } from './ui.js';
-import { handoff } from './sessions.js';
-import { Transcript } from './transcript.js';
+import { items, option } from './ui.js';
+import { sessionTools } from './session-tools.js';
+import { handoff, target as sessionTarget } from './sessions.js';
+
+const more = items({
+  status: 'Session details',
+  usage: 'Usage & limits',
+  trajectory: 'Trajectory',
+  search: 'Search this conversation',
+  queue: 'Pending inputs',
+  compact: 'Compact context',
+  copy: 'Copy last reply',
+  export: 'Export Markdown',
+  skills: 'Skills & subagents',
+  instructions: 'Instruction files',
+  diff: 'Inspect changes',
+  ...sessionTools,
+});
 
 export async function sessionOptions(app, target) {
   const row = app.recent.find((s) => s.backendId === target.agent && s.sessionId === target.session);
-  if (!row) throw Error('Session no longer available');
+  if (!row || (target.host !== undefined && target.host !== app.link.alias)) throw Error('Session no longer available');
+  const selected = { ...sessionTarget(row), title: row.title, pinned: row.pinned, archived: row.archived };
+  const title = row.title || 'Untitled';
+  const configure = (action) => sessionAction(app, selected, action);
   return app.ui.menu(
-    row.title || 'Untitled',
+    title,
     [
+      option('󰚩  Model & effort', 'model'),
+      option('󰒃  Permission mode', 'permissions'),
+      option('󰋽  More', 'more', '›'),
       option('󰏫  Rename', 'rename'),
       option(row.pinned ? '󰐄  Unpin' : '󰐃  Pin', 'pinned'),
       option('  Fork conversation', 'fork'),
@@ -18,10 +39,29 @@ export async function sessionOptions(app, target) {
       option(row.archived ? '󰀼  Unarchive' : '󰀻  Archive', 'archived'),
       option('󰆴  Delete', 'delete'),
     ],
-    (action) => action === 'release'
-      ? releaseIdle(app, row)
-      : changeSession(app, { ...target, title: row.title, pinned: row.pinned, archived: row.archived }, action),
+    (action) => {
+      if (action === 'more') return app.ui.menu('More · ' + title, more, configure);
+      if (action === 'model' || action === 'permissions') return configure(action);
+      if (action === 'release') return releaseIdle(app, row);
+      return changeSession(app, selected, action);
+    },
+    '', {}, { dividerAfter: 3 },
   );
+}
+
+async function sessionAction(app, target, action) {
+  if ((action === 'native' || action === 'upload') && (!app.key || app.key !== target.key)) {
+    await app.ui.confirm('Open the selected session?', (target.title || target.session) + ' · This action uses its prompt. Your current draft will be kept.');
+    await app.open(target);
+    return app.command(action);
+  }
+  const selected = await sourceOf(app, target, action !== 'model' && action !== 'permissions');
+  if (action === 'search') {
+    const query = (await app.ui.prompt('Search this conversation')).trim().toLowerCase();
+    if (!query) return;
+    return app.ui.view('Search · ' + (target.title || target.session), selected.log.markdown(query) || 'No matches');
+  }
+  return selected.command(action);
 }
 
 async function releaseIdle(app, { key, instanceId, title, sessionId, backendId }) {
@@ -35,21 +75,19 @@ async function releaseIdle(app, { key, instanceId, title, sessionId, backendId }
   await app.refreshRecent();
 }
 
-async function sourceOf(app, target) {
+async function sourceOf(app, target, readLog = true) {
   if (app.key && app.key === target.key) return app;
-  const key =
-    target.key ||
-    (
-      await app.call('open', {
-        backend: target.agent,
-        feed: true,
-        target: { kind: 'resume', sessionId: target.session, cwd: target.cwd },
-      })
-    ).key;
-  const snapshot = await app.call('attach', { key });
-  const log = new Transcript();
-  log.apply(snapshot);
-  return { agent: target.agent, cwd: snapshot.cwd, key, log };
+  if (!target.key) {
+    await app.ui.confirm('Load this session in the background?', target.title || target.session);
+    const { key } = await app.call('open', {
+      backend: target.agent,
+      feed: true,
+      target: { kind: 'resume', sessionId: target.session, cwd: target.cwd },
+    });
+    target.key = key;
+  }
+  const snapshot = readLog ? await app.call('attach', { key: target.key }) : undefined;
+  return app.sessionView(target, snapshot);
 }
 
 export async function changeSession(app, target, action, value) {

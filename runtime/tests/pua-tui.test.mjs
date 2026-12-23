@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { callHost, findHost } from '../agent-host/lib/instance.js';
+import { sessionOptions } from '../agent-host/lib/tui/session-options.js';
 import { hive } from '../agent-host/lib/tui/hive.js';
 import { App } from '../agent-host/lib/tui/app.js';
 import { decodeImages } from '../agent-host/lib/agents/image-input.js';
@@ -35,9 +36,13 @@ test('Hive keeps switched hosts, prefers direct status and identifies failures p
   assert.equal(rows[2].detail, 'Unavailable');
   assert.match(rows[2].error, /Update PUA Host/);
   assert.equal(data.activity.length, 3);
+  const colors = Object.fromEntries(rows.map(row => [row.label, row.color]));
+  assert.equal(new Set(Object.values(colors)).size, rows.length);
+  assert.deepEqual(data.devices.map(d => d.color), rows.map(r => r.color));
   app.link = stale;
   await hive(app);
   assert.equal(rows[0].detail, 'Unavailable');
+  for (const row of rows) assert.equal(row.color, colors[row.label]);
   assert.deepEqual(data.activity.map(row => row.name), ['Home', 'lab']);
 });
 
@@ -501,12 +506,27 @@ test(
     await expect('%0', '›  Test Echo');
     await send('%0', 'l');
     await expect('%0', 'Launch arguments');
-    await send('%0', 'j', 'j', 'j', 'j', 'l');
+    await send('%0', 'j', 'j', 'j', 'l');
     await expect('%0', 'Next process on');
     await send('%0', '--arg "hello world"', 'Enter');
     await expect('%0', 'Launch arguments saved');
     assert.deepEqual(await rpc({ op: 'backend-launch-args', backend: agent.id }), { args: '--arg "hello world"' });
-    await send('%0', 'G', 'j', 'j', 'l');
+    await send('%0', 'G', 'j', 'l');
+    await expect('%0', 'Manage hosts');
+    await expect('%0', '✓ This computer');
+    await send('%0', 'Enter');
+    await expect('%0', 'Session limits');
+    await expect('%0', 'Close live sessions');
+    await send('%0', 'h');
+    await expect('%0', 'Manage hosts');
+    await send('%0', 'h');
+    await expect('%0', 'F2 Agents');
+    await send('%0', 'Enter');
+    await expect('%0', 'Switch host');
+    await expect('%0', '✓ This computer');
+    await send('%0', 'h');
+    await expect('%0', 'F2 Agents');
+    await send('%0', 'j', 'l');
     await expect('%0', 'Devices');
     await expect('%0', 'Activity');
     await expect('%0', 'Honeycomb');
@@ -517,16 +537,15 @@ test(
     await send('%0', 'h');
     await expect('%0', 'F2 Agents');
     await send('%0', 'j', 'l');
-    await expect('%0', 'Agents & connections');
-    await send('%0', 'l');
-    await expect('%0', 'Manage agents');
+    await expect('%0', '  Agents');
+    await expect('%0', '󰒓  Maintenance');
     await send('%0', 'j', 'j', 'Enter');
     await expect('%0', 'Servers and agent access');
     await send('%0', 'h');
-    await expect('%0', '› Connectors and MCP');
+    await expect('%0', '›   MCP');
     await send('%0', 'k', 'l');
     await expect('%0', '+ Add channel');
-    await send('%0', 'j', 'l');
+    await send('%0', 'l');
     await expect('%0', 'Add a channel');
     await expect('%0', 'OpenAI Responses');
     await send('%0', 'l');
@@ -542,9 +561,11 @@ test(
     await send('%0', 'Escape');
     await expect('%0', '› + Add channel');
     await send('%0', 'h');
-    await expect('%0', '› Model channels');
+    await expect('%0', '› 󰒍  Model channels');
+    await send('%0', 'j', 'j', 'j', 'l');
+    await expect('%0', 'tmux window titles');
     await send('%0', 'h');
-    await expect('%0', 'Settings & windows');
+    await expect('%0', '›   Windows');
     await send('%0', 'h');
     await expect('%0', 'F2 Agents');
     await send('%0', 'F2', 'F3');
@@ -558,10 +579,12 @@ test(
     await send('%0', 'Escape');
     await expect('%0', 'Select before sending');
     await send('%0', '/settings', 'Enter');
-    await expect('%0', 'Hive layout');
-    await send('%0', 'j', 'j', 'Enter');
-    await expect('%0', '✓ Honeycomb');
-    await send('%0', 'k', 'Enter');
+    await expect('%0', 'Mouse capture');
+    await send('%0', 'h');
+    await expect('%0', 'Select before sending');
+    await send('%0', '/hive agent matrix', 'Enter');
+    await expect('%0', 'Agent matrix');
+    await send('%0', 'Escape');
     await expect('%0', 'Select before sending');
     const settings = join(home, '.pua/config/tui/settings.json');
     assert.equal(JSON.parse(await readFile(settings, 'utf8')).hiveLayout, 'D');
@@ -594,29 +617,35 @@ test(
     await expect('%0', 's Sort by name');
     await send('%0', 'l');
     await expect('%0', 'Move to another agent');
-    await send('%0', 'Enter');
+    await expect('%0', 'Model & effort');
+    await expect('%0', 'Permission mode');
+    await send('%0', 'jjl');
+    await expect('%0', 'Search this conversation');
+    await send('%0', 'h');
+    await expect('%0', 'Move to another agent');
+    await send('%0', 'j', 'Enter');
     await expect('%0', 'Title');
     await send('%0', 'C-u', 'first-chat', 'Enter');
     await expect('%0', '󰍡 first-chat');
     await send('%0', 'l');
     await expect('%0', 'Fork conversation');
-    await send('%0', 'j', 'Enter');
+    await send('%0', 'jjjj', 'Enter');
     await expect('%0', '󰐃 first-chat');
     await send('%0', 'l');
     await expect('%0', 'Unpin');
     await expect('%0', 'Close idle session');
-    await send('%0', 'jjjjj', 'Enter');
+    await send('%0', 'jjjjjjjj', 'Enter');
     await expect('%0', 'Archived · 1');
     assert.doesNotMatch(await screen('%0'), /󰐃 first-chat/);
     await send('%0', 'G', 'Enter');
     await expect('%0', '󰐃 first-chat');
     await send('%0', 'G', 'l');
     await expect('%0', 'Unarchive');
-    await send('%0', 'jjjjj', 'Enter');
+    await send('%0', 'jjjjjjjj', 'Enter');
     await expect('%0', 'Recent · 1');
     await send('%0', 'G', 'l');
     await expect('%0', 'Unpin');
-    await send('%0', 'j', 'Enter');
+    await send('%0', 'jjjj', 'Enter');
     await expect('%0', '󰍡 first-chat');
     await send('%0', 'h', 'F2', 'C-r');
     await expect('%0', 'Resume session');
@@ -634,7 +663,19 @@ test(
     await expect('%0', 'New tmux window');
     await send('%0', 'C-n', 'Enter');
     await expect('%1', 'forked');
-    await send('%0', 'unsent');
+    await send('%0', 'unsent', 'F2');
+    await expect('%0', 'first-chat');
+    await send('%0', 'G', 'l');
+    await expect('%0', 'Model & effort');
+    await send('%0', 'jjl');
+    await expect('%0', 'More · first-chat');
+    await send('%0', 'Enter');
+    await expect('%0', 'Status ·');
+    await send('%0', 'Escape');
+    await expect('%0', 'More · first-chat');
+    await send('%0', 'h', 'h');
+    await expect('%0', 'unsent');
+    await send('%0', 'h', 'F2');
     await send('%1', 'another window', 'Enter');
     await expect('%0', 'another window');
     assert.ok((await screen('%0')).includes('unsent'));
@@ -810,6 +851,9 @@ function terminalMenu(choices, call) {
   const app = new App(() => {});
   app.link = { alias: 'host', call };
   app.key = 'active';
+  app.agent = 'codex';
+  app.session = 'a';
+  app.recent = [{ key: app.key, sessionId: app.session, backendId: app.agent }];
   app.ui.choose = async (title, rows) => {
     const value = choices.shift();
     const row = rows.find((item) => item.value === value || item.label === value);
@@ -820,6 +864,21 @@ function terminalMenu(choices, call) {
   return app;
 }
 
+test('F2 groups global actions by purpose and leaves host controls on the sidebar', async () => {
+  const app = terminalMenu(['windows', 'open', 'maintenance', 'doctor', 'help'], async () => {});
+  const choose = app.ui.choose;
+  app.ui.choose = (title, rows) => {
+    if (title === 'PUA') assert.deepEqual(rows.map(r => r.value),
+      ['agents', 'channel', 'mcp', 'profile', 'windows', 'settings', 'maintenance', 'help', 'exit']);
+    if (title === 'Windows') assert.deepEqual(rows.map(r => r.value), ['open', 'layout', 'restore', 'titles']);
+    if (title === 'Maintenance') assert.deepEqual(rows.map(r => r.value), ['doctor', 'update']);
+    return choose(title, rows);
+  };
+  assert.equal(await navigation(app.ui, commands), 'open');
+  assert.equal(await navigation(app.ui, commands), 'doctor');
+  assert.equal(await navigation(app.ui, commands), 'help');
+});
+
 test('F2 discovers Agent commands and uploads local files through the selected remote session', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'pua-files-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -828,7 +887,7 @@ test('F2 discovers Agent commands and uploads local files through the selected r
   await writeFile(file, bytes);
   const chunks = [],
     drafts = [];
-  const app = terminalMenu(['Current session', 'native', '/status', 'Current session', 'upload'], async (m) => {
+  const app = terminalMenu(['more', 'native', '/status', 'more', 'upload'], async (m) => {
     assert.equal(m.key, 'active');
     if (m.op === 'commands') return { commands: [{ name: '/status', description: 'Agent status' }] };
     assert.equal(m.op, 'put-file');
@@ -841,9 +900,9 @@ test('F2 discovers Agent commands and uploads local files through the selected r
   app.cwd = '/work';
   app.ui.send = ({ insert }) => drafts.push(insert);
   app.ui.prompt = async () => file;
-  await command(app, await navigation(app.ui, commands));
+  await sessionOptions(app, app.target);
   app.ui.confirm = async (title) => assert.match(title, /host/);
-  await command(app, await navigation(app.ui, commands));
+  await sessionOptions(app, app.target);
   assert.equal(chunks.length, 2);
   assert.deepEqual(Buffer.concat(chunks), bytes);
   assert.deepEqual(drafts, ['/agent:status ', '@"/work/.pua/uploads/local note-2.txt" ']);
@@ -852,7 +911,7 @@ test('F2 discovers Agent commands and uploads local files through the selected r
 test('F2 controls the current session MCP server, goal and worker by unique identifier', async () => {
   const calls = [];
   const app = terminalMenu(
-    ['Agents & connections', 'mcp', ':session', 'docs', 'disable', 'Build', 'stop'],
+    ['more', 'servers', 'docs', 'disable', 'Build', 'stop'],
     async (request) => {
       calls.push(request);
       if (request.op === 'inventory') return { mcpServers: [{ name: 'docs' }] };
@@ -861,7 +920,7 @@ test('F2 controls the current session MCP server, goal and worker by unique iden
   app.caps = { mcpToggle: true };
   app.log.workers.set('background', { taskId: 'job-1', description: 'Build', status: 'running' });
   app.ui.prompt = async () => '1500';
-  await command(app, await navigation(app.ui, commands));
+  await sessionOptions(app, app.target);
   await command(app, 'goal', 'Review');
   await command(app, 'workers');
   assert.deepEqual(calls, [
@@ -895,8 +954,7 @@ test('F2 switches MCP pages without closing the overlay and goes back one level 
     await app.input({ id, index });
     await delay(0);
   }
-  await select('Agents & connections');
-  await select('Connectors and MCP');
+  await select('  MCP');
   await select('Servers and agent access');
   assert.equal(current()?.title, 'Connectors and MCP');
   loading.resolve();
@@ -911,8 +969,7 @@ test('F2 switches MCP pages without closing the overlay and goes back one level 
   for (const [title, selected] of [
     ['Servers and agent access', 0],
     ['Connectors and MCP', 0],
-    ['Agents & connections', 2],
-    ['PUA', 0],
+    ['PUA', 2],
   ]) {
     await app.input({ id: current().id, cancel: true });
     await delay(0);

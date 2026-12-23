@@ -13,7 +13,6 @@ export const sessionTools = {
   account: 'Account & limits',
   init: 'Initialize workspace instructions',
   servers: 'Session MCP servers',
-  release: 'Close live sessions',
 };
 
 async function uploadFile(app, input) {

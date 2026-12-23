@@ -5,15 +5,9 @@ const layouts = { A: 'Device clusters', B: 'Device hub', D: 'Agent matrix', E: '
 const layoutOf = app => app.settings.hiveLayout || 'E';
 
 export async function setHiveLayout(app, name) {
-  const current = layoutOf(app);
   const choices = Object.keys(layouts);
-  if (name === undefined) {
-    name = await app.ui.choose('Hive layout', choices.map(id =>
-      option((current === id ? '✓ ' : '  ') + layouts[id], id)),
-      '', { selected: choices.indexOf(current) });
-  }
   if (!Object.hasOwn(layouts, name)) name = choices.find(id => layouts[id].toUpperCase() === name);
-  if (!name) throw Error('Choose a Hive layout in /settings');
+  if (!name) throw Error('Press v in Hive to cycle layouts');
   update('settings', { hiveLayout: name });
   app.settings.hiveLayout = name;
 }
@@ -45,7 +39,10 @@ async function overview(app) {
   for (const { here } of results) hosts.set(here.id, here);
   for (const peer of results[0].peers) if (!hosts.has(peer.id)) hosts.set(peer.id, peer);
   const rows = [], activity = [], groups = [];
+  const colors = app.hiveColors ??= new Map();
   for (const { id, name, local, agents, sessions, error } of hosts.values()) {
+    if (!local && !colors.has(name)) colors.set(name, colors.size + 1);
+    const color = local ? 0 : colors.get(name);
     const group = agents.map(({ id: backend, label }) => {
       const live = sessions.filter(s => s.agent === backend);
       const state = live.some(s => s.waiting) ? 'Waiting' : live.some(s => s.busy) ? 'Working' : 'Ready';
@@ -53,8 +50,8 @@ async function overview(app) {
       return { id: id + '/' + backend, backend, label, state };
     });
     const detail = error ? 'Unavailable' : group.filter(a => a.state !== 'Ready').length + ' active · ' + group.length + (group.length === 1 ? ' agent' : ' agents');
-    rows.push({ ...option(name, id, detail), error });
-    groups.push({ name, local, agents: group, error });
+    rows.push({ ...option(name, id, detail), color, error });
+    groups.push({ name, local, color, agents: group, error });
   }
   return { rows, hive: { devices: groups, activity, layout: layoutOf(app) } };
 }

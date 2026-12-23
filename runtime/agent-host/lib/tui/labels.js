@@ -17,6 +17,7 @@ export const effortLabel = (id, fallback) => effortLabels.get(id) ?? english(fal
 const english = text => /\p{Script=Han}/u.test(text) ? undefined : text;
 
 const modes = new Map([
+  ['custom', 'Custom'],
   ['default', 'Default'],
   ['plan', 'Plan'],
   ['read-only', 'Read only'],

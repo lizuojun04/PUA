@@ -56,6 +56,89 @@ test('live status, catalog pin and sleeping sessions coexist in F2', () => {
   );
 });
 
+test('F2 settings change the selected live session without attaching or changing the open chat', async () => {
+  const { app, target, calls, opened } = fixture();
+  app.caps = { models: { current: 'original' } };
+  app.log.metrics.effort = 'low';
+  const draft = app.id;
+  const caps = {
+    modes: { current: 'auto', options: [{ id: 'auto' }, { id: 'read-only' }] },
+    models: { current: 'one', options: [{ id: 'one' }, { id: 'two' }] },
+    effort: { current: 'low', levels: [{ id: 'low' }, { id: 'high' }] },
+  };
+  app.link.call = async request => {
+    calls.push(request);
+    assert.equal(request.key, 'codex/b');
+    if (request.op === 'capabilities') return caps;
+  };
+  const choices = ['model', 'two', 'model', null, 'high', 'permissions', 'read-only'];
+  app.ui.choose = async (title, options) => {
+    const next = choices.shift();
+    assert.ok(options.some(row => row.value === next), title);
+    return next;
+  };
+  for (let i = 0; i < 3; i++) await sessionOptions(app, target);
+  assert.deepEqual(calls.filter(c => c.op !== 'capabilities'), [
+    { op: 'model', key: 'codex/b', model: 'two' },
+    { op: 'effort', key: 'codex/b', effort: 'high' },
+    { op: 'mode', key: 'codex/b', mode: 'read-only' },
+  ]);
+  assert.equal(app.id, draft);
+  assert.equal(app.modelName, 'original');
+  assert.equal(app.effortName, 'low');
+  assert.deepEqual(opened, []);
+});
+
+test('More searches the selected transcript and keeps prompt actions behind a switch confirmation', async () => {
+  const { app, target, calls, opened } = fixture();
+  const choices = ['more', 'search', 'more', 'upload'];
+  app.ui.choose = async (_, options) => {
+    const next = choices.shift();
+    assert.ok(options.some(row => row.value === next));
+    return next;
+  };
+  app.ui.prompt = async () => 'SELECTED';
+  let result;
+  app.ui.view = async (_, text) => { result = text; };
+  await sessionOptions(app, target);
+  assert.match(result, /selected/);
+  assert.doesNotMatch(result, /foreground/);
+  assert.deepEqual(calls, [{ op: 'attach', key: 'codex/b' }]);
+  app.ui.confirm = async (_, detail) => {
+    assert.match(detail, /Chosen/);
+    throw Error('declined');
+  };
+  await assert.rejects(sessionOptions(app, target), /declined/);
+  assert.deepEqual(opened, []);
+  assert.equal(app.key, 'codex/a');
+});
+
+test('F2 only resumes an unloaded target after confirmation and never applies settings to the foreground', async () => {
+  const { app, rows, calls, opened } = fixture();
+  const target = rows[2].value;
+  let accepted = false;
+  app.ui.confirm = async (title, detail) => {
+    assert.match(title, /background/);
+    assert.equal(detail, 'Sleeping');
+    if (!accepted) throw Error('declined');
+  };
+  const choices = ['permissions', 'permissions', 'plan'];
+  app.ui.choose = async () => choices.shift();
+  app.link.call = async request => {
+    calls.push(request);
+    if (request.op === 'open') return { key: 'codex/c' };
+    if (request.op === 'capabilities') return { modes: { current: 'auto', options: [{ id: 'plan' }] } };
+  };
+  await assert.rejects(sessionOptions(app, target), /declined/);
+  assert.deepEqual(calls, []);
+  accepted = true;
+  await sessionOptions(app, target);
+  assert.equal(calls[0].target.sessionId, 'c');
+  assert.deepEqual(calls[2], { op: 'mode', key: 'codex/c', mode: 'plan' });
+  assert.equal(app.key, 'codex/a');
+  assert.deepEqual(opened, []);
+});
+
 test('fork and handoff read the targeted conversation without taking over the foreground watch', async () => {
   for (const action of ['fork', 'handoff']) {
     const { app, calls, opened, sent, target } = fixture();
