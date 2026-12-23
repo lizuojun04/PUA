@@ -4,7 +4,7 @@ import { setImmediate as tick } from 'node:timers/promises';
 import { App } from '../agent-host/lib/tui/app.js';
 import { connect } from '../agent-host/lib/tui/link.js';
 import { installation } from '../agent-host/lib/tui/installation.js';
-import { agents, channels } from '../agent-host/lib/tui/manage.js';
+import { agents, channels, login } from '../agent-host/lib/tui/manage.js';
 import { mcpForm } from '../agent-host/lib/tui/provider-tools.js';
 import { hive } from '../agent-host/lib/tui/hive.js';
 import { cancel } from '../agent-host/lib/tui/ui.js';
@@ -31,6 +31,68 @@ function fixture(call) {
     answer({ action, focus, values: { ...current().form.values, ...values }, first: 2 });
   return { app, frames, current, answer, choose, back, change };
 }
+
+test('remote Antigravity login opens and copies the original URL locally and submits to the same login', async t => {
+  const { SSH_TTY, TMUX } = process.env;
+  t.after(() => {
+    for (const [key, value] of Object.entries({ SSH_TTY, TMUX })) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  process.env.SSH_TTY = '/dev/pts/1';
+  delete process.env.TMUX;
+  const url = 'https://accounts.google.com/o/oauth2/auth?scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.profile+openid&state=sample%2Bstate';
+  const requests = [];
+  const { app, frames, current, choose, answer, back } = fixture(async request => {
+    requests.push(request);
+    return request.action === 'submit' ? { state: 'success' } : { state: 'waiting', loginId: 'flow', url, input: 'code' };
+  });
+  const opened = [];
+  app.external = async link => { opened.push(link); };
+  const run = login(app, 'acp:agy').catch(e => e);
+  await tick();
+  assert.equal(current().detail, 'https://accounts.google.com');
+  await choose('Open in browser', 'browser');
+  assert.deepEqual(opened, [url]);
+  assert.equal(current().rows[current().selected].label, 'Submit code');
+  assert.equal(current().value, '');
+  await choose('Copy login URL');
+  assert.deepEqual(frames.filter(f => f.terminalCopy).map(f => f.terminalCopy), [url]);
+  assert.equal(requests.length, 1);
+  await choose('Submit code');
+  assert.equal(current().secret, true);
+  await answer({ text: 'example' });
+  assert.deepEqual(requests[1], { op: 'auth', backend: 'acp:agy', action: 'submit', loginId: 'flow', code: 'example' });
+  assert.ok(!current().rows.some(row => row.label === 'Copy login URL'));
+  await back();
+  assert.equal(await run, cancel);
+});
+
+test('login waits for an HTTPS link and keeps device login available if the local opener fails', async () => {
+  const states = [
+    { state: 'starting' },
+    { state: 'waiting', url: 'file:///tmp/untrusted' },
+    { state: 'waiting', url: 'https://auth.openai.com/codex/device', code: 'ABCD-1234' },
+    { state: 'cancelled' },
+  ];
+  const { app, current, choose, back } = fixture(async () => states.shift());
+  app.external = async () => { throw Error('private launcher arguments'); };
+  const run = login(app).catch(e => e);
+  await tick();
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(current().rows.map(row => row.label), ['Check again', 'Cancel login']);
+    await choose('Check again');
+  }
+  await choose('Open in browser');
+  assert.match(current().detail, /ABCD-1234/);
+  assert.doesNotMatch(current().detail, /private launcher/);
+  assert.equal(current().rows[current().selected].label, 'Copy login URL');
+  assert.ok(!current().rows.some(row => row.label === 'Submit code'));
+  await choose('Cancel login');
+  await back();
+  assert.equal(await run, cancel);
+});
 
 test('install pushes go to the requesting window, independently of the foreground chat', async (t) => {
   const requests = [];

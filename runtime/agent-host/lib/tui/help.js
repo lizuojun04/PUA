@@ -39,7 +39,7 @@ const shortcuts = [
   ['', '[ / ]', 'Previous / next user prompt'],
   ['', 'c', 'Copy the reply to this prompt'],
   ['', 'g / G', 'First / last line'],
-  ['', 'Ctrl+T', 'Toggle tool calls'],
+  ['', 'Ctrl+T', 'Toggle tools and thinking'],
   ['', 'Shift+drag', 'Select text'],
   ['', 'q, Esc or F4', 'Return to prompt'],
 ];

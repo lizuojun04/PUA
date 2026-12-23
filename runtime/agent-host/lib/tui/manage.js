@@ -1,5 +1,6 @@
 import { checkUpdates, maintenance } from './harness-updates.js';
 import { editChannel } from './channel-form.js';
+import { copyText } from './clipboard.js';
 import { field, form, jsonField } from './form.js';
 import { apiKeys, importMcp, mcpService, mcpForm } from './provider-tools.js';
 import { connectorIds } from '../managed/connector-packages.js';
@@ -168,7 +169,7 @@ async function agentAction(app, b, list, choice) {
 export async function login(app, backend = app.agent) {
   const { ui } = app;
   const auth = (action, opts) => app.call('auth', { backend, action, ...opts });
-  let state;
+  let state, feedback;
   const cursor = {};
   try {
     state = await auth('status');
@@ -182,9 +183,13 @@ export async function login(app, backend = app.agent) {
   for (;;) {
     const { loginId, providers, url, code, state: phase, prompt } = state;
     const active = ['waiting', 'starting'].includes(phase);
+    const target = active && typeof url === 'string' && url.startsWith('https://') && URL.canParse(url)
+      ? new URL(url) : null;
+    const canSubmit = state.input === 'code' || prompt;
     const actions = active
       ? {
-          ...(state.input === 'code' || prompt ? { submit: 'Submit code' } : {}),
+          ...(target ? { open: 'Open in browser', copy: 'Copy login URL' } : {}),
+          ...(canSubmit ? { submit: 'Submit code' } : {}),
           status: 'Check again',
           cancel: 'Cancel login',
         }
@@ -193,6 +198,25 @@ export async function login(app, backend = app.agent) {
       (app.agents.find((b) => b.id === backend)?.label || backend) + ' · ' + (phase || state.auth || 'Login'),
       items(actions),
       async (action) => {
+        feedback = undefined;
+        if (action === 'open' || action === 'copy') {
+          if (action === 'copy') {
+            feedback = await copyText(ui, url, 'login URL');
+          } else {
+            try {
+              await app.external(url);
+              feedback = 'Opened login URL in local browser';
+            } catch {
+              feedback = 'Could not open local browser. Use Copy login URL instead.';
+              cursor.anchor = 'copy';
+              cursor.value = '';
+              return state;
+            }
+          }
+          cursor.anchor = canSubmit ? 'submit' : 'status';
+          cursor.value = '';
+          return state;
+        }
         const opts = active ? { loginId } : {};
         if (action === 'logout') await ui.confirm('Sign out on ' + app.host + '?');
         if (providers?.length && ['login', 'logout'].includes(action))
@@ -209,7 +233,8 @@ export async function login(app, backend = app.agent) {
         }
         return auth(action, opts);
       },
-      [state.command, url, code, prompt?.message, state.message, state.error?.message || state.error]
+      [state.command, target && (target.search || target.hash ? target.origin : url), code,
+        prompt?.message, state.message, state.error?.message || state.error, feedback]
         .filter(Boolean)
         .join('\n'),
       cursor,

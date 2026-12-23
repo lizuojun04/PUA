@@ -2,6 +2,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use ratatui::{prelude::*, style::Stylize};
 use serde::Deserialize;
+mod thinking;
 mod tool_layout;
 mod tool_tree;
 use std::sync::LazyLock;
@@ -32,6 +33,10 @@ pub struct Row {
     pub summary: Vec<String>,
     pub done: bool,
     pub failed: bool,
+    since: Option<u64>,
+    duration: Option<u64>,
+    #[serde(skip)]
+    thinking_layout: Option<Box<thinking::Layout>>,
     #[serde(skip)]
     cache: Option<(usize, bool, Lines)>,
     #[serde(skip)]
@@ -440,6 +445,9 @@ pub fn half_blocks(thumb: &image::RgbImage) -> Lines {
 }
 impl Row {
     pub fn height(&mut self, width: usize, expanded: bool) -> usize {
+        if self.kind == "thinking" {
+            return self.thinking_height(width, expanded);
+        }
         if self.kind != "tool" || !expanded {
             return self.lines(width, expanded).len();
         }
@@ -454,6 +462,9 @@ impl Row {
     }
 
     pub fn transcript_line(&mut self, width: usize, expanded: bool, index: usize) -> Line<'static> {
+        if self.kind == "thinking" {
+            return self.thinking_line(index);
+        }
         if expanded && let Some(layout) = &mut self.tool_layout {
             return layout.line(index, self.shell, self.done, self.failed);
         }

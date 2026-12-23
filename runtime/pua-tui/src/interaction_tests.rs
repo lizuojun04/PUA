@@ -1420,3 +1420,61 @@ fn sidebar_cycles_between_host_and_last_chat_and_opens_live_hive() {
     press(&mut s, Enter);
     assert!(s.out.is_empty());
 }
+
+#[test]
+fn thinking_preview_tracks_visual_lines_and_folds_before_the_reply() {
+    let mut state = home();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64;
+    let mut head = json!({"session":true,"id":"chat","status":"Working","activity":"Thinking",
+        "since":now-67000,"canStop":true,"agent":"DSH"});
+    state
+        .receive(json!({"head":head,"commands":[],"rows":[
+            {"kind":"user","text":"Check"},
+            {"kind":"thinking","text":"first\nsecond\nthird\nfourth","since":now-32000},
+        ]}))
+        .unwrap();
+    let live = rows(&screen(&mut state, 92, 24));
+    assert!(
+        live.contains("Thinking · 32s") && live.contains("Thinking (1m 07s · esc to interrupt)"),
+        "{live}"
+    );
+    assert!(!live.contains("first"));
+    assert!(live.contains("│ second") && live.contains("│ third") && live.contains("╰ fourth"));
+    state
+        .receive(json!({"edits":[[1,{"append":"\n01234567890123456789012345678901完成\n"}]]}))
+        .unwrap();
+    let narrow = rows(&screen(&mut state, 40, 24));
+    assert!(
+        !narrow.contains("third") && narrow.contains("│ fourth") && narrow.contains("╰ 完"),
+        "{narrow}"
+    );
+    let wide = rows(&screen(&mut state, 92, 24));
+    assert!(
+        wide.contains("│ third") && wide.contains("╰ 0123456789"),
+        "{wide}"
+    );
+    head["activity"] = json!("Generating");
+    state.receive(json!({"head":head,"commands":[],"edits":[
+        [1,{"kind":"thinking","done":true,"duration":33000,"text":"first\nsecond\nthird\nfourth"}],
+        [2,{"kind":"assistant","text":"Ready!"}]
+    ]})).unwrap();
+    let folded = rows(&screen(&mut state, 92, 24));
+    assert!(
+        folded.contains("✓ Thinking · 33s")
+            && folded.contains("Generating (1m")
+            && folded.contains("Ready!")
+    );
+    assert!(!folded.contains("fourth"));
+    press(&mut state, F(4));
+    key(&mut state, 't');
+    let expanded = rows(&screen(&mut state, 92, 24));
+    assert!(
+        expanded.contains("│ first") && expanded.contains("╰ fourth"),
+        "{expanded}"
+    );
+    key(&mut state, 't');
+    assert!(!rows(&screen(&mut state, 92, 24)).contains("first"));
+}

@@ -197,7 +197,12 @@ impl State {
         if let Some(changes) = v["edits"].as_array_mut() {
             self.transcript.invalidate();
             for item in changes {
-                let (i, row): (usize, Row) = serde_json::from_value(item.take())?;
+                let (i, change): (usize, Value) = serde_json::from_value(item.take())?;
+                if let Some(chunk) = change["append"].as_str() {
+                    self.rows[i].text.push_str(chunk);
+                    continue;
+                }
+                let row: Row = serde_json::from_value(change)?;
                 if i == self.rows.len() {
                     self.rows.push(row);
                 } else if let Some(old) = self.rows.get_mut(i) {

@@ -12,15 +12,30 @@ function usage(app, refresh = false) {
   cache.pending = read.then(buckets => {
     const now = Date.now();
     cache.buckets = buckets.filter(b => !(b.resetsAt <= now));
-    cache.until = Math.min(now + 120000, ...cache.buckets.map(b => b.resetsAt ?? Infinity));
+    cache.until = Math.min(now + 30000, ...cache.buckets.map(b => b.resetsAt ?? Infinity));
   }).catch(() => {
-    cache.buckets = [];
     cache.until = Date.now() + 30000;
   }).finally(() => {
     delete cache.pending;
     if (app.link === link && !link.closed && officialAgy(app)) app.header();
   });
   return cache;
+}
+
+export function refreshUsage(app, finished = false) {
+  if (officialAgy(app)) {
+    if (finished) usage(app, true);
+    return;
+  }
+  if (app.agent !== 'codex' || !app.key || app.current?.activeChannel || app.current?.apiKey) return;
+  const log = app.log;
+  if (finished || !log.nextLimitsRead) {
+    log.nextLimitsRead = Date.now() + 30000;
+    return;
+  }
+  if (Date.now() < log.nextLimitsRead) return;
+  log.nextLimitsRead = Date.now() + 30000;
+  void app.call('harness-usage').catch(() => {});
 }
 
 export function weeklyLimit(app) {

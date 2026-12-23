@@ -7,14 +7,14 @@ use ratatui::prelude::*;
 use std::time::{SystemTime, UNIX_EPOCH};
 use unicode_width::UnicodeWidthStr;
 
-fn elapsed(start: u64) -> u64 {
+pub(crate) fn elapsed(start: u64) -> u64 {
     (SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64)
         .saturating_sub(start)
 }
-fn duration(ms: u64) -> String {
+pub(crate) fn duration(ms: u64) -> String {
     let seconds = ms / 1000;
     if seconds >= 60 {
         format!("{}m {:02}s", seconds / 60, seconds % 60)
@@ -36,6 +36,13 @@ pub fn spinner(ms: u128) -> &'static str {
 }
 
 impl State {
+    fn activity_label(&self) -> String {
+        self.head["activity"]
+            .as_str()
+            .map(clean)
+            .unwrap_or_else(|| string(&self.head["status"]))
+    }
+
     fn command_states(&self) -> impl Iterator<Item = (&str, bool)> {
         self.head["commandStates"]
             .as_object()
@@ -46,7 +53,7 @@ impl State {
 
     pub fn status_line(&self, f: &mut Frame, area: Rect, accent: Color) {
         let h = |name: &str| string(&self.head[name]);
-        let mut right = Line::from(h("status").fg(Color::Rgb(226, 137, 169)));
+        let mut right = Line::from(self.activity_label().fg(Color::Rgb(226, 137, 169)));
         if let Some(q) = self.head["queued"].as_u64().filter(|n| *n > 0) {
             right.push_span(format!(" · {q} queued").yellow());
         }
@@ -145,8 +152,6 @@ impl State {
     pub fn activity(&self, width: u16, accent: Color) -> Option<Line<'static>> {
         let start = self.head["since"].as_u64()?;
         let age = elapsed(start);
-        let status = string(&self.head["status"]);
-        let tool = string(&self.head["stats"]["tool"]);
         let stop = if self.head["canStop"] == true && width >= 38 {
             " · esc to interrupt"
         } else {
@@ -154,11 +159,7 @@ impl State {
         };
         let time = format!(" ({}{stop})", duration(age));
         let limit = width.saturating_sub(time.width() as u16 + 2);
-        let label = if !tool.is_empty() && status == "Working" {
-            format!("{status} · {tool}")
-        } else {
-            status
-        };
+        let label = self.activity_label();
         Some(Line::from(vec![
             format!("{} ", spinner(age.into())).fg(accent),
             clip(label, limit, false).bold(),

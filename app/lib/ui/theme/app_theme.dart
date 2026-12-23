@@ -479,8 +479,15 @@ ThemeData _build(
     ),
 
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: scheme.inverseSurface, borderRadius: AppShape.radiusSm),
-      textStyle: textTheme.bodySmall?.copyWith(color: scheme.onInverseSurface),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: AppShape.radiusSm,
+        boxShadow: [
+          BoxShadow(color: scheme.shadow.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 3)),
+        ],
+      ),
+      textStyle: textTheme.bodySmall?.copyWith(color: scheme.onSurface),
       waitDuration: const Duration(milliseconds: 400),
     ),
 

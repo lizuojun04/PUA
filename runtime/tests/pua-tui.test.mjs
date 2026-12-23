@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { callHost, findHost } from '../agent-host/lib/instance.js';
 import { sessionOptions } from '../agent-host/lib/tui/session-options.js';
 import { hive } from '../agent-host/lib/tui/hive.js';
+import { refreshUsage } from '../agent-host/lib/tui/usage.js';
 import { App } from '../agent-host/lib/tui/app.js';
 import { decodeImages } from '../agent-host/lib/agents/image-input.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
@@ -418,7 +419,8 @@ test('shared Codex notices are English without translating conversation text or 
 });
 
 test('questions, approvals and a decision from another window settle by request ID', async () => {
-  const a = new App(() => {});
+  const frames = [];
+  const a = new App(frame => frames.push(frame));
   const log = a.log;
   const req = (id) => ({ requestId: id, questions: [{ question: 'Select', id: 'q', options: [{ label: 'Yes' }] }] });
   log.apply({
@@ -434,6 +436,7 @@ test('questions, approvals and a decision from another window settle by request 
   a.call = async (op, data) => calls.push({ op, ...data });
   for (let i = 0; i < 2; i++) {
     const pending = respond(a);
+    assert.equal(frames.at(-1).menu.detailDivider, true);
     a.ui.answer({ id: a.ui.active.id, index: 0 });
     await pending;
   }
@@ -496,16 +499,25 @@ test(
         }
         if(method==='session/prompt'){
           const answer=params.prompt.at(-1).text==='scroll-test'?Array.from({length:80},(_,i)=>'scrollback-row-'+i).join('\\n'):'echo '+params.prompt.at(-1).text;
-          const update={sessionUpdate:'agent_message_chunk',content:{type:'text',text:answer}};
-          console.log(JSON.stringify({jsonrpc:'2.0',method:'session/update',params:{sessionId:params.sessionId,update}}));
+          const chunk = (sessionUpdate, text) => {
+            const update = {sessionUpdate,content:{type:'text',text}};
+            console.log(JSON.stringify({jsonrpc:'2.0',method:'session/update',params:{sessionId:params.sessionId,update}}));
+          };
           if (answer === 'echo slow-turn') {
+            chunk('agent_thought_chunk', 'phase-one\\nphase-two\\nphase-three\\nphase-four');
+            let generating = false;
             const check = setInterval(() => {
+              if (!generating && require('node:fs').existsSync(process.env.HOME+'/generate')) {
+                generating = true;
+                chunk('agent_message_chunk', answer);
+              }
               if (!require('node:fs').existsSync(process.env.HOME+'/done')) return;
               clearInterval(check);
               reply({stopReason:'end_turn'});
             }, 50);
             return;
           }
+          chunk('agent_message_chunk', answer);
           return reply({stopReason:'end_turn'});
         }
         if(id!=null)reply({});
@@ -736,7 +748,17 @@ test(
     await send('%1', '/restore my-layout', 'Enter');
     await expect('%5', 'forked');
     await send('%1', 'slow-turn', 'Enter');
+    await expect('%1', 'Thinking (');
+    await expect('%1', '╰ phase-four');
+    assert.doesNotMatch(await screen('%1'), /phase-one/);
+    await writeFile(join(home, 'generate'), '');
     await expect('%1', 'echo slow-turn');
+    await expect('%1', 'Generating (');
+    await expect('%1', '✓ Thinking');
+    assert.doesNotMatch(await screen('%1'), /phase-four/);
+    await send('%1', 'C-t');
+    await expect('%1', 'phase-one');
+    await send('%1', 'C-t');
     await send('%1', 'F2');
     await expect('%1', '󰐊 forked');
     await send('%1', 'G', 'Enter');
@@ -1129,6 +1151,33 @@ test('slow actions get a spinner and never leave it on a waiting menu', async ()
     assert.equal(frames.at(-1).pending, true);
   });
   assert.equal(frames.at(-2).pending, false);
+});
+
+test('active Codex chats check usage periodically and Antigravity invalidates the cache at turn end', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const app = new App(() => {});
+  let requests = 0;
+  app.agent = 'codex';
+  app.key = 'chat';
+  app.link = { alias: 'box', call: async ({ op }) => {
+    assert.equal(op, 'harness-usage');
+    requests++;
+    return { allowances: [{ window: 'weekly', left: 42 }] };
+  }};
+  refreshUsage(app);
+  t.mock.timers.tick(29000);
+  refreshUsage(app);
+  assert.equal(requests, 0);
+  t.mock.timers.tick(1000);
+  refreshUsage(app);
+  assert.equal(requests, 1);
+  app.agent = 'acp:agy';
+  app.agents = [{ id: app.agent }];
+  app.link.agyUsage = { buckets: [], until: Date.now() + 30000 };
+  refreshUsage(app, true);
+  await app.link.agyUsage.pending;
+  assert.equal(requests, 2);
+  assert.equal(app.link.agyUsage.buckets[0].left, 42);
 });
 
 test('weekly allowance uses only the seven-day window and expires without inventing a new balance', () => {

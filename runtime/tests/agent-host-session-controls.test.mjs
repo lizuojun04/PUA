@@ -57,6 +57,23 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
     assert.deepEqual(ok(await call('commands')).commands, [{ name: 'status', argumentHint: 'id' }, { name: 'fast', active: false }]);
   });
 
+  test(`${name}: native quota refresh follows completed turns and explicit usage reads`, async t => {
+    const f = fixture(t, Hub, commands, run);
+    const key = await f.open('codex', 'limits');
+    const session = f.sessions.get(key);
+    let reads = 0;
+    session.capabilities.refreshLimits = async () => {
+      await tick();
+      const utilization = ++reads / 10;
+      session.emit([{ type: 'rate-limit', info: { windows: [{ name: 'seven_day', utilization }] } }]);
+    };
+    session.emit([{ type: 'turn.start', turn: 1 }, { type: 'turn.end', turn: 1 }]);
+    await tick();
+    assert.equal(ok(await f.call({ op: 'capabilities', key })).weekly.left, 90);
+    assert.equal(ok(await f.call({ op: 'harness-usage', key })).weekly.left, 80);
+    assert.equal(reads, 2);
+  });
+
   test(`${name}: live status reports instance start, activity and attached observer count`, async t => {
     t.mock.timers.enable({ apis: ['Date'], now: 1000 });
     const f = fixture(t, Hub, commands, run);

@@ -7,6 +7,8 @@ import 'package:dsh_app/ui/chat/render/code_block.dart';
 import 'package:dsh_app/ui/files/table_view.dart';
 import 'package:dsh_app/ui/session/workspace_files.dart';
 import 'package:dsh_client/dsh_client.dart';
+import 'package:dsh_app/ui/theme/app_theme.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +40,37 @@ String _lines(int n) => [for (var i = 1; i <= n; i++) 'line $i'].join('\n');
 
 void main() {
   setUpAll(loadTestFonts);
+
+  test('tooltips follow the active surface and foreground', () {
+    for (final theme in [buildDarkTheme(), buildLightTheme()]) {
+      final decoration = theme.tooltipTheme.decoration as BoxDecoration;
+      expect(decoration.color, theme.colorScheme.surfaceContainerHigh);
+      expect(theme.tooltipTheme.textStyle!.color, theme.colorScheme.onSurface);
+    }
+  });
+
+  testWidgets('CSV mouse drag scrolls header and body together and resizes one column', (tester) async {
+    final header = List.generate(15, (i) => 'column-$i').join(',');
+    final data = List.generate(15, (i) => 'value-$i').join(',');
+    final ws = sampleWorkspace()..write('wide.csv', '$header\n$data');
+    await _open(tester, 'wide.csv', workspace: ws);
+    final first = find.text('column-0');
+    final second = find.text('column-1');
+    final cell = find.text('value-1');
+    double x(Finder f) => tester.getTopLeft(f).dx;
+    final before = x(second);
+    await tester.drag(find.byKey(const ValueKey('sheet-resize-0')), const Offset(92, 0), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(x(second) - before, closeTo(92, 1));
+    expect(x(cell), closeTo(x(second), 1));
+    final fixed = x(find.text('1'));
+    await tester.drag(cell, const Offset(-108, 0), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(x(second), lessThan(before + 40));
+    expect(x(cell), closeTo(x(second), 1));
+    expect(x(find.text('1')), fixed);
+    expect(x(first), lessThan(fixed));
+  });
 
   testWidgets('code: syntax colours, line numbers, pages as you scroll', (tester) async {
     final ws = sampleWorkspace()..write('big.log', _lines(1200));

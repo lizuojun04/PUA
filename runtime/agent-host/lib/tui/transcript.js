@@ -38,6 +38,7 @@ function startupDiagnostic({ key, text, level }) {
 export class Transcript {
   rows = [];
   attempts = new Map();
+  thoughts = new Map();
   tools = new Map();
   workers = new Map();
   pending = new Map();
@@ -47,12 +48,25 @@ export class Transcript {
   notices = new Map();
   diagnostics = new Map();
   turnRow = 0;
+  get activity() {
+    if (this.thinking !== undefined) return 'Thinking';
+    if (this.generating !== undefined) return 'Generating';
+    const tool = this.metrics.tools.values().next().value;
+    if (tool) return 'Running ' + tool;
+  }
   apply(frame) {
     const edits = new Map();
     const put = (kind, text, index = this.rows.length, extra = {}) => {
       this.rows[index] = { kind, text, ...extra };
       edits.set(index, this.rows[index]);
       return index;
+    };
+    const finishThought = (time, failed = false) => {
+      if (this.thinking === undefined) return;
+      const { text, since } = this.rows[this.thinking];
+      const duration = time >= since ? time - since : undefined;
+      put('thinking', text, this.thinking, { done: true, failed, duration });
+      this.thinking = undefined;
     };
     for (const e of frame.events || []) {
       if (e.type === 'goal.change') this.goal = e.operation === 'clear' ? null : e.goal;
@@ -77,6 +91,7 @@ export class Transcript {
       if (e.parentCallId) continue;
       this.metrics.apply(e);
       const attempt = this.attempts.get(e.attemptId);
+      const thought = this.thoughts.get(e.attemptId);
       switch (e.type) {
         case 'user.message':
           this.outbox.delete(e.id);
@@ -84,12 +99,38 @@ export class Transcript {
           put('user', textOf(e) + (e.images?.length ? '  [' + e.images.length + ' images]' : ''));
           break;
         case 'assistant.delta':
-          if (e.delta?.kind === 'text') {
+          if (!e.delta?.text) break;
+          if (e.delta.kind === 'reasoning') {
+            if (thought !== undefined && this.thinking === thought) {
+              const row = this.rows[thought];
+              const update = { ...row, text: row.text + e.delta.text };
+              this.rows[thought] = update;
+              const change = edits.get(thought);
+              edits.set(thought, change?.kind ? update : { append: (change?.append || '') + e.delta.text });
+              break;
+            }
+            if (!e.delta.text.trim()) break;
+            finishThought(e.time);
+            this.generating = undefined;
+            this.thinking = put('thinking', e.delta.text, undefined, { since: e.time ?? Date.now() });
+            this.thoughts.set(e.attemptId, this.thinking);
+          } else if (e.delta.kind === 'text') {
+            finishThought(e.time);
             const index = put('assistant', (this.rows[attempt]?.text || '') + e.delta.text, attempt);
             this.attempts.set(e.attemptId, index);
+            this.generating = index;
           }
           break;
         case 'assistant.message': {
+          if (this.thinking === thought) finishThought(e.time, !!e.interrupted);
+          if (this.generating === attempt) this.generating = undefined;
+          const reasoning = e.blocks?.filter(b => b.type === 'reasoning').map(b => b.text).join('\n');
+          if (reasoning?.trim() && (thought !== undefined || attempt === undefined)) {
+            const index = put('thinking', reasoning, thought, {
+              done: true, failed: !!e.interrupted, duration: this.rows[thought]?.duration,
+            });
+            if (e.attemptId != null) this.thoughts.set(e.attemptId, index);
+          }
           const text = textOf(e);
           if (text || attempt !== undefined) {
             const index = put('assistant', text, attempt);
@@ -97,10 +138,21 @@ export class Transcript {
           }
           break;
         }
-        case 'assistant.attempt.end':
-          if (attempt !== undefined && e.outcome && e.outcome !== 'committed') put('meta', '', attempt);
+        case 'assistant.attempt.end': {
+          const discarded = e.outcome && e.outcome !== 'committed';
+          if (this.thinking === thought) finishThought(e.time, discarded);
+          if (this.generating === attempt) this.generating = undefined;
+          if (discarded) {
+            if (attempt !== undefined) put('meta', '', attempt);
+            if (thought !== undefined) put('meta', '', thought);
+            this.thoughts.delete(e.attemptId);
+            this.attempts.delete(e.attemptId);
+          }
           break;
+        }
         case 'tool.call': {
+          finishThought(e.time);
+          this.generating = undefined;
           const detail = e.presentation?.command || aboutOf(e.argsJson) || e.presentation?.title;
           const name = toolName(e);
           const shell = e.presentation?.command || /^(?:bash|sh|shell|user_shell|shell_command|exec_command|run_command|run_shell_command|terminal)$/i.test(name);
@@ -148,6 +200,10 @@ export class Transcript {
           }
           break;
         case 'turn.start':
+          finishThought(e.time, true);
+          this.generating = undefined;
+          this.thoughts.clear();
+          this.attempts.clear();
           this.turnRow = this.rows.length;
           this.notices.clear();
           this.finished = false;
@@ -188,6 +244,8 @@ export class Transcript {
           const kind = reason.kind || e.outcome || 'completed';
           const stopped = ['interrupted', 'aborted', 'cancelled'].includes(kind);
           const success = ['completed', 'done', 'success'].includes(kind);
+          finishThought(e.time, !success);
+          this.generating = undefined;
           const reply = this.rows.slice(this.turnRow).some((r) => r.kind === 'assistant' && r.text.trim());
           this.failed = !stopped && (!success || !reply);
           if (stopped) put('meta', 'Stopped');

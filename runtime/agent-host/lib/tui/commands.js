@@ -50,7 +50,7 @@ export const commands = {
   files: 'Browse and reference files',
   images: 'Attach or remove images',
   diff: 'Inspect changes',
-  tools: 'Expand or collapse tools',
+  tools: 'Expand or collapse tools and thinking',
   host: 'Switch host',
   hosts: 'Manage hosts and devices',
   hive: 'Agent status across devices',

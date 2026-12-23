@@ -1,6 +1,7 @@
 import { inspectAgy } from './native-agent.js';
 import { SharedAcp } from './shared-acp.js';
 import { replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
+import { agyHistory } from './agy-history.js';
 import { agyUsage } from './agy-usage.js';
 import { HarnessUpdates, versionTarget } from './harness-updates.js';
 import { sharedCodex, daemonEnv } from './codex-runtime.js';
@@ -1475,6 +1476,7 @@ export class AgentHub {
       let append = batch => batch;
       live.unsubscribe = session.subscribe(batch => (buffered ? buffered.push(batch) : this.#receive(live, append(batch))));
       let seed = await session.history();
+      if (backendId === 'acp:agy' && target.kind === 'resume') seed = await agyHistory(seed, session.ref.sessionId);
       if (backendId === 'acp:dsh' && target.kind === 'resume' && this.#inbox && !seed.some(e => e.type === 'user.message')) {
         const replay = await dshReplay(this.#inbox, session.ref.sessionId);
         seed = seed.concat(replay.events);
@@ -1951,6 +1953,7 @@ export class AgentHub {
   async usage(key, detail) {
     const live = this.#require(key);
     const { capabilities } = live.session;
+    await capabilities.refreshLimits?.();
     const data = this.#usage(live);
     if (capabilities.context && detail === 'full') {
       try { data.contextUsage = await this.contextUsage(key, detail); }
@@ -2198,6 +2201,7 @@ export class AgentHub {
       this.#publish(live, this.#withContext(live, batch));
       this.hive?.look();
       if (batch.some(event => CONTEXT_MOVES.has(event.type))) this.#readContext(live);
+      if (!disposed && batch.some(e => e.type === 'turn.end' && !e.parentCallId)) void live.session.capabilities.refreshLimits?.();
     }
     if (!disposed) return this.#drain(live);
     if (this.#live.get(live.key) === live) {

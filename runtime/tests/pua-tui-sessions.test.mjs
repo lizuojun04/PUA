@@ -534,3 +534,73 @@ test('image and patch trees include basenames and change kinds, including result
     [['screen shot.png'], ['M  update.js', 'A  add.js', 'D  delete.js'], ['A  file.txt']],
   );
 });
+
+test('thinking, tools, approval and answer streaming share the turn clock', () => {
+  const { app, sent } = fixture();
+  const { log } = app;
+  const push = (...events) => {
+    app.header(log.apply({ status: 'running', activeTurn: { turnToken: 'turn' }, events }));
+    return sent.findLast(frame => frame.head).head;
+  };
+  const delta = (time, kind, text, attemptId = 'a') => ({
+    type: 'assistant.delta', attemptId, time, delta: { kind, text },
+  });
+  assert.equal(push({ type: 'turn.start', time: 1000 }).status, 'Working');
+  assert.equal(push(delta(2000, 'reasoning', 'one'), delta(2100, 'reasoning', ' two')).activity, 'Thinking');
+  assert.deepEqual(log.rows[1], { kind: 'thinking', text: 'one two', since: 2000 });
+  push(delta(2200, 'reasoning', '\n三'), delta(2300, 'reasoning', '四'));
+  assert.deepEqual(sent.at(-1).edits, [[1, { append: '\n三四' }]]);
+  assert.equal(log.reply(), undefined);
+  assert.equal(push({ type: 'tool.call', callId: 'tool', name: 'shell', time: 9000 }).activity, 'Running shell');
+  assert.equal(log.rows[1].duration, 7000);
+  assert.equal(log.rows[1].text, 'one two\n三四');
+  const wait = push({ type: 'permission.request', request: { requestId: 'p' } });
+  assert.equal(wait.status, 'Waiting');
+  assert.equal(wait.activity, undefined);
+  assert.equal(push({ type: 'permission.settled', requestId: 'p' }).activity, 'Running shell');
+  assert.equal(push({ type: 'tool.result', callId: 'tool' }).activity, undefined);
+  assert.equal(push(delta(10000, 'reasoning', 'checking', 'b')).activity, 'Thinking');
+  const answer = push(delta(14000, 'text', 'ye', 'b'));
+  assert.equal(answer.activity, 'Generating');
+  assert.equal(answer.since, 1000);
+  assert.equal(log.rows[3].duration, 4000);
+  app.header(log.apply({ status: 'idle', events: [
+    { type: 'assistant.message', time: 16000, attemptId: 'b', blocks: [
+      { type: 'reasoning', text: 'checked' }, { type: 'text', text: 'yes' },
+    ] },
+    { type: 'assistant.attempt.end', attemptId: 'b', outcome: 'committed' },
+    { type: 'turn.end', time: 17000 },
+  ] }));
+  assert.equal(sent.at(-1).head.activity, undefined);
+  assert.equal(log.rows[3].duration, 4000);
+  assert.equal(log.rows[3].text, 'checked');
+  assert.deepEqual(log.rows.map(r => r.kind), ['user', 'thinking', 'tool', 'thinking', 'assistant', 'completion']);
+  assert.equal(log.reply(0), 'yes');
+  assert.equal(log.reply(), 'yes');
+  assert.doesNotMatch(log.markdown(), /checked|one two/);
+  assert.match(log.rows.at(-1).text, /^Worked for 16s/);
+});
+
+test('replayed thoughts are folded without invented timings and aborted streams leave no preview', () => {
+  const { log } = new App(() => {});
+  const delta = { type: 'assistant.delta', attemptId: 'a', time: 2000, delta: { kind: 'reasoning', text: 'draft' } };
+  log.apply({ events: [
+    { type: 'assistant.message', blocks: [{ type: 'reasoning', text: 'summary' }, { type: 'text', text: 'reply' }] },
+    { ...delta, parentCallId: 'child' },
+    { type: 'turn.start', time: 1000 }, delta,
+    { type: 'assistant.attempt.end', attemptId: 'a', outcome: 'aborted' },
+  ] });
+  assert.equal(log.activity, undefined);
+  assert.equal(log.rows[0].done, true);
+  assert.equal(log.rows[0].duration, undefined);
+  assert.equal(log.rows.filter(r => r.kind === 'thinking').length, 1);
+  assert.equal(log.reply(), 'reply');
+  log.apply({ events: [
+    { ...delta, attemptId: 'retry' },
+    { type: 'turn.end', time: 6000, reason: { kind: 'interrupted' } },
+  ] });
+  assert.equal(log.activity, undefined);
+  assert.equal(log.rows.at(-2).failed, true);
+  assert.equal(log.rows.at(-2).duration, 4000);
+  assert.equal(log.rows.at(-1).text, 'Stopped');
+});

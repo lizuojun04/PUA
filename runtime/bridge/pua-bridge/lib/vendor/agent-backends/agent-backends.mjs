@@ -26277,7 +26277,23 @@ async function openCodexSession(deps) {
     if (seenTurns.get(id)?.ended !== true) input.onReviewStarted(id);
   };
   const accountUsage = deps.auth?.source !== "channel";
-  let limitsUpdated = false;
+  let limitsRevision = 0;
+  let limitsRead;
+  let lastLimits;
+  function refreshLimits() {
+    if (limitsRead) return limitsRead;
+    const revision = limitsRevision;
+    limitsRead = hub.call(CLIENT.accountRateLimitsRead, {}, { timeoutMs: 10000 }).then(answer => {
+      if (disposing || permanentlyLost || revision !== limitsRevision) return;
+      const snapshot = answer?.rateLimitsByLimitId?.codex ?? answer?.rateLimits;
+      const { view } = rateLimitOf({ rateLimits: snapshot });
+      if (!view || JSON.stringify(view) === lastLimits) return;
+      lastLimits = JSON.stringify(view);
+      emit([{ type: "rate-limit", info: view }], "none");
+    }).catch(() => debug("codex: account limits unavailable")).finally(() => { limitsRead = void 0; });
+    return limitsRead;
+  }
+  const officialLimits = ["codex-login", "dsh-auth"].includes(deps.auth?.source);
   const commands = createCodexCommands({
     hub,
     ctx,
@@ -26623,9 +26639,12 @@ ${plan}`);
     commands.note(method);
     controls.note(method, params);
     if (method === NOTIFY.accountRateLimitsUpdated) {
-      limitsUpdated = true;
       if (!accountUsage) return;
       const { view, reached } = rateLimitOf(params);
+      if (view) {
+        limitsRevision++;
+        lastLimits = JSON.stringify(view);
+      }
       const events = [];
       if (view !== void 0) events.push({ type: "rate-limit", info: view });
       if (reached !== void 0) events.push({ type: "notice", level: "warning", key: "codex-rate-limit", text: codexText("codex-rate-limit-reached", { kind: reached }) });
@@ -26662,14 +26681,7 @@ ${plan}`);
   for (const notice of deps.startNotices ?? []) emit([{ type: "notice", level: "warning", text: notice }]);
   if (drift !== void 0) emit([{ type: "notice", level: "warning", key: "codex-drift", text: codexText("codex-version-drift", { version: drift, validated: VALIDATED_CODEX_VERSIONS.join(", ") }) }]);
   emit([{ type: "mode.changed", modeId: opened.modeId }], "none");
-  if (["codex-login", "dsh-auth"].includes(deps.auth?.source)) {
-    hub.call(CLIENT.accountRateLimitsRead, {}, { timeoutMs: 10000 }).then(answer => {
-      if (disposing || permanentlyLost || limitsUpdated) return;
-      const snapshot = answer?.rateLimits ?? answer?.rateLimitsByLimitId?.codex;
-      const { view } = rateLimitOf({ rateLimits: snapshot });
-      if (view) emit([{ type: "rate-limit", info: view }], "none");
-    }).catch(() => debug("codex: account limits unavailable"));
-  }
+  if (officialLimits) void refreshLimits();
   const rememberedColor = deps.prefs.read().colors?.[threadId];
   if (rememberedColor !== void 0) emit([{ type: "session.color", color: rememberedColor }], "none");
   if (opened.effort !== null) emit([{ type: "effort.changed", effort: opened.effort }], "none");
@@ -26686,6 +26698,7 @@ ${plan}`);
     },
     capabilities: {
       inventory: createCodexInventory({ hub, cwd: opened.cwd, codexHome, threadId: () => threadId }),
+      ...officialLimits ? { refreshLimits } : {},
       native: {},
       ...controls.capabilities,
       commands: commands.capability,

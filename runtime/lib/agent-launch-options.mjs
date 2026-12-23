@@ -70,20 +70,35 @@ export function withLaunchOptions(bundle) {
     ['if (busy) await input.interrupt(false)', 'if (busy && !deps.sharedDaemon) await input.interrupt(false)'],
     ['const accountUsage = deps.auth?.source !== "channel";',
       `const accountUsage = deps.auth?.source !== "channel";
-  let limitsUpdated = false;`],
-    ['if (method === NOTIFY.accountRateLimitsUpdated) {',
-      `if (method === NOTIFY.accountRateLimitsUpdated) {
-      limitsUpdated = true;`],
-    ['const rememberedColor = deps.prefs.read().colors?.[threadId];',
-      `if (["codex-login", "dsh-auth"].includes(deps.auth?.source)) {
-    hub.call(CLIENT.accountRateLimitsRead, {}, { timeoutMs: 10000 }).then(answer => {
-      if (disposing || permanentlyLost || limitsUpdated) return;
-      const snapshot = answer?.rateLimits ?? answer?.rateLimitsByLimitId?.codex;
+  let limitsRevision = 0;
+  let limitsRead;
+  let lastLimits;
+  function refreshLimits() {
+    if (limitsRead) return limitsRead;
+    const revision = limitsRevision;
+    limitsRead = hub.call(CLIENT.accountRateLimitsRead, {}, { timeoutMs: 10000 }).then(answer => {
+      if (disposing || permanentlyLost || revision !== limitsRevision) return;
+      const snapshot = answer?.rateLimitsByLimitId?.codex ?? answer?.rateLimits;
       const { view } = rateLimitOf({ rateLimits: snapshot });
-      if (view) emit([{ type: "rate-limit", info: view }], "none");
-    }).catch(() => debug("codex: account limits unavailable"));
+      if (!view || JSON.stringify(view) === lastLimits) return;
+      lastLimits = JSON.stringify(view);
+      emit([{ type: "rate-limit", info: view }], "none");
+    }).catch(() => debug("codex: account limits unavailable")).finally(() => { limitsRead = void 0; });
+    return limitsRead;
   }
+  const officialLimits = ["codex-login", "dsh-auth"].includes(deps.auth?.source);`],
+    ['const { view, reached } = rateLimitOf(params);',
+      `const { view, reached } = rateLimitOf(params);
+      if (view) {
+        limitsRevision++;
+        lastLimits = JSON.stringify(view);
+      }`],
+    ['const rememberedColor = deps.prefs.read().colors?.[threadId];',
+      `if (officialLimits) void refreshLimits();
   const rememberedColor = deps.prefs.read().colors?.[threadId];`],
+    ['inventory: createCodexInventory({ hub, cwd: opened.cwd, codexHome, threadId: () => threadId }),',
+      `inventory: createCodexInventory({ hub, cwd: opened.cwd, codexHome, threadId: () => threadId }),
+      ...officialLimits ? { refreshLimits } : {},`],
     ['const startOverrides = resolveCodexStartOptions(startPrefs, deps.config, deps.host.sandboxAvailable, deps.host.mcpServers);',
       `const startOverrides = resolveCodexStartOptions(startPrefs, deps.config, deps.host.sandboxAvailable, deps.host.mcpServers);
   if (deps.sharedSandbox && !startPrefs.mode) startOverrides.sandbox = deps.sharedSandbox;`],

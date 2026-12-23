@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../desktop/platform.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/sheet_files.dart';
@@ -43,7 +45,6 @@ class SheetTable extends StatefulWidget {
 }
 
 class _SheetTableState extends State<SheetTable> {
-  final _headerH = ScrollController();
   final _bodyH = ScrollController();
   final _gutterV = ScrollController();
   final _bodyV = ScrollController();
@@ -56,11 +57,6 @@ class _SheetTableState extends State<SheetTable> {
   @override
   void initState() {
     super.initState();
-    _bodyH.addListener(() {
-      if (_headerH.hasClients && _headerH.offset != _bodyH.offset) {
-        _headerH.jumpTo(_bodyH.offset);
-      }
-    });
     _bodyV.addListener(() {
       if (_gutterV.hasClients && _gutterV.offset != _bodyV.offset) {
         _gutterV.jumpTo(_bodyV.offset);
@@ -71,7 +67,7 @@ class _SheetTableState extends State<SheetTable> {
   @override
   void didUpdateWidget(SheetTable old) {
     super.didUpdateWidget(old);
-    if (!identical(old.grid, widget.grid)) {
+    if (!identical(old.grid, widget.grid) || old.maxColumns != widget.maxColumns) {
       _widths = null;
       _selected = null;
     }
@@ -79,7 +75,6 @@ class _SheetTableState extends State<SheetTable> {
 
   @override
   void dispose() {
-    _headerH.dispose();
     _bodyH.dispose();
     _gutterV.dispose();
     _bodyV.dispose();
@@ -191,35 +186,43 @@ class _SheetTableState extends State<SheetTable> {
       child: Text(label, maxLines: 1, style: numberStyle),
     );
 
-    final header = rows.isEmpty
-        ? const SizedBox.shrink()
-        : Row(children: [for (var c = 0; c < widths.length; c++) cell(0, c, header: true)]);
-
-    final table = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    Widget heading(int c) => Stack(
       children: [
-        ColoredBox(
-          color: headerFill,
-          child: Row(
-            children: [
-              numberCell('1'),
-              Expanded(
-                child: SingleChildScrollView(
-                  controller: _headerH,
-                  scrollDirection: Axis.horizontal,
-                  physics: const NeverScrollableScrollPhysics(),
-                  child: header,
-                ),
+        cell(0, c, header: true),
+        Positioned(
+          top: 0,
+          bottom: 0,
+          right: 0,
+          width: SheetTable.cellInset,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.resizeColumn,
+            child: GestureDetector(
+              key: ValueKey('sheet-resize-$c'),
+              behavior: HitTestBehavior.opaque,
+              dragStartBehavior: DragStartBehavior.down,
+              onHorizontalDragUpdate: (event) {
+                setState(() => widths[c] = math.max(SheetTable.minColumn, widths[c] + event.delta.dx));
+              },
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Container(width: 2, height: 16, color: scheme.outline),
               ),
-            ],
+            ),
           ),
         ),
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      ],
+    );
+
+    final behavior = ScrollConfiguration.of(context);
+    final table = Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: gutter,
+          child: Column(
             children: [
-              SizedBox(
-                width: gutter,
+              numberCell('1', fill: headerFill),
+              Expanded(
                 child: ListView.builder(
                   controller: _gutterV,
                   physics: const NeverScrollableScrollPhysics(),
@@ -229,24 +232,52 @@ class _SheetTableState extends State<SheetTable> {
                   itemBuilder: (context, i) => numberCell('${i + 2}', fill: headerFill),
                 ),
               ),
-              Expanded(
+            ],
+          ),
+        ),
+        Expanded(
+          child: ScrollConfiguration(
+            behavior: behavior.copyWith(
+              scrollbars: false,
+              dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+            ),
+            child: Scrollbar(
+              controller: _bodyV,
+              notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+              child: Scrollbar(
+                controller: _bodyH,
+                thumbVisibility: isDesktop,
+                interactive: true,
+                thickness: isDesktop ? 9 : null,
+                notificationPredicate: (n) => n.metrics.axis == Axis.horizontal,
                 child: SingleChildScrollView(
                   controller: _bodyH,
                   scrollDirection: Axis.horizontal,
                   child: SizedBox(
                     width: total,
-                    child: ListView.builder(
-                      controller: _bodyV,
-                      padding: EdgeInsets.zero,
-                      itemExtent: SheetTable.rowHeight,
-                      itemCount: body,
-                      itemBuilder: (context, i) =>
-                          Row(children: [for (var c = 0; c < widths.length; c++) cell(i + 1, c)]),
+                    child: Column(
+                      children: [
+                        if (rows.isNotEmpty)
+                          ColoredBox(
+                            color: headerFill,
+                            child: Row(children: [for (var c = 0; c < widths.length; c++) heading(c)]),
+                          ),
+                        Expanded(
+                          child: ListView.builder(
+                            controller: _bodyV,
+                            padding: EdgeInsets.zero,
+                            itemExtent: SheetTable.rowHeight,
+                            itemCount: body,
+                            itemBuilder: (context, i) =>
+                                Row(children: [for (var c = 0; c < widths.length; c++) cell(i + 1, c)]),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ],

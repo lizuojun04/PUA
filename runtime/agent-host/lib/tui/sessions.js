@@ -208,6 +208,7 @@ export async function respond(app) {
         p.title,
         p.options.map((o) => option(o.label, { kind: o.kind, optionId: o.id })),
         p.text || JSON.stringify(e.request.input ?? {}),
+        { detailDivider: true },
       );
       await app.call('permission', { requestId: id, decision });
     } else if (e.type === 'question.request') {

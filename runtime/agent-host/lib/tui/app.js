@@ -1,6 +1,6 @@
 import { nativeCommandHint } from './labels.js';
 import { cycleHiveLayout } from './hive.js';
-import { weeklyLimit } from './usage.js';
+import { refreshUsage, weeklyLimit } from './usage.js';
 import { checkUpdates } from './harness-updates.js';
 import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
@@ -308,6 +308,7 @@ export class App extends SessionContext {
         }).catch(() => {});
       }
     }
+    refreshUsage(this);
     const active = this.key && this.live.find(s => s.key === this.key);
     if (active?.title) this.log.title = active.title;
     if (this.sidebarVisible || this.key) void refreshTitles(this).catch(e => this.ui.notice(e.message));
@@ -356,6 +357,7 @@ export class App extends SessionContext {
       sending: [...log.outbox.values()],
       title: log.title || this.recent.find(s => this.key && s.key === this.key)?.title || log.firstPrompt,
       status,
+      activity: status === 'Working' ? log.activity : undefined,
       pending: log.pending.size,
       queued: log.queued.length,
       git: this.git,
@@ -496,6 +498,7 @@ export class App extends SessionContext {
         }
         const before = this.log.firstPrompt;
         const edits = this.log.apply(frame);
+        if (!initial && frame.events?.some(e => e.type === 'turn.end' && !e.parentCallId)) refreshUsage(this, true);
         if (!initial) for (const event of frame.events || []) {
           if (event.type === 'commands.changed') this.caps.commands = event.commands;
         }

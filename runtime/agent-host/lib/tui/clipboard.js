@@ -18,15 +18,20 @@ async function write(text, command, ...args) {
 export async function copyReply({ log, ui }, prompt) {
   const text = log.reply(prompt);
   if (!text) return ui.notice(prompt === undefined ? 'No reply to copy' : 'No reply for this prompt');
+  ui.notice(await copyText(ui, text, 'reply'));
+}
+
+export async function copyText(ui, text, label) {
   const env = process.env;
   if (!env.SSH_CONNECTION && !env.SSH_TTY && !env.SSH_CLIENT) {
-    if (process.platform === 'darwin' && await write(text, 'pbcopy')) return ui.notice('Copied reply');
+    if (process.platform === 'darwin' && await write(text, 'pbcopy')) return 'Copied ' + label;
     if (env.WAYLAND_DISPLAY && await write(text, 'wl-copy', '--type', 'text/plain;charset=utf-8'))
-      return ui.notice('Copied reply');
+      return 'Copied ' + label;
     if (env.DISPLAY && await write(text, 'xclip', '-selection', 'clipboard', '-in'))
-      return ui.notice('Copied reply');
+      return 'Copied ' + label;
   }
   if (env.TMUX && await write(text, 'tmux', 'load-buffer', '-w', '-'))
-    return ui.notice('Copied reply via tmux');
-  ui.send({ terminalCopy: text, notice: 'Sent reply to terminal clipboard' });
+    return 'Copied ' + label + ' via tmux';
+  ui.send({ terminalCopy: text });
+  return 'Sent ' + label + ' to terminal clipboard';
 }
