@@ -413,6 +413,7 @@ fn live_status_echo_and_inline_details_follow_the_host() {
         "Steps",
         "Files changed",
         "24%",
+        "━─",
         "Workspace",
         "Permissions",
         "1.2.3",
@@ -810,14 +811,24 @@ fn progress_fill_matches_bytes_and_does_not_bounce() {
     let mut s = home();
     s.receive(json!({"menu":{"id":1,"title":"Install","progress":{"stage":"Starting","step":1}}}))
         .unwrap();
-    assert_eq!(rows(&screen(&mut s, 66, 15)).matches('━').count(), 20);
-    for percent in [0, 25, 50, 75, 100] {
+    let starting = rows(&screen(&mut s, 66, 15));
+    assert!(starting.contains(&format!("[{}{}]", "━".repeat(19), "─".repeat(40))));
+    for (percent, filled) in [(0, 0), (1, 1), (25, 15), (50, 30), (75, 45), (100, 60)] {
         s.receive(json!({"update":1,"progress":{"stage":"Downloading","percent":percent}}))
             .unwrap();
         let page = rows(&screen(&mut s, 66, 15));
-        assert_eq!(page.matches('━').count(), percent * 60 / 100);
-        assert!(!page.contains("◉"));
+        let active = if filled == 0 {
+            String::new()
+        } else {
+            format!("{}", "━".repeat(filled - 1))
+        };
+        let bar = format!("[{active}{}]", "─".repeat(60 - filled));
+        assert!(page.contains(&bar), "{page}");
     }
+    s.receive(json!({"update":1,"progress":{"stage":"Reloaded","percent":100,"done":true}}))
+        .unwrap();
+    let done = rows(&screen(&mut s, 66, 15));
+    assert!(done.contains("Reloaded") && done.contains("━]"), "{done}");
 }
 
 #[test]

@@ -330,11 +330,12 @@ impl State {
                     "Context",
                     format!("{percent}% {}/{}", units(used), units(max)),
                 ));
-                let len = (pct.min(100) * w as u64 / 100) as usize;
-                line(Line::from(vec![
-                    "━".repeat(len).fg(palette::SAPPHIRE),
-                    "─".repeat(w as usize - len).dark_gray(),
-                ]));
+                line(crate::progress::bar(
+                    w as usize,
+                    used,
+                    max,
+                    palette::SAPPHIRE,
+                ));
             }
             if stat("tokens") > 0 {
                 let label = if stats["partial"] == true {
