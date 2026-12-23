@@ -3,10 +3,7 @@ use crate::{
     rich, sessions,
     state::{State, string},
 };
-use ratatui::{
-    prelude::*,
-    widgets::{Block, Paragraph, Wrap},
-};
+use ratatui::{prelude::*, widgets::Block};
 use unicode_width::UnicodeWidthStr;
 
 fn line(f: &mut Frame, area: Rect, n: u16, l: Line) {
@@ -65,7 +62,7 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
     );
     if right > 0 {
         f.render_widget(
-            Line::from(detail).dark_gray().right_aligned(),
+            Line::from(detail).gray().right_aligned(),
             Rect {
                 x: r.x + left,
                 width: right,
@@ -75,7 +72,21 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
     }
 }
 pub fn apply_theme(buffer: &mut Buffer, theme: &str) {
-    if theme == "night" {
+    if matches!(theme, "" | "terminal") {
+        // Use explicit foreground colors so the same status stays legible across terminal palettes.
+        for cell in &mut buffer.content {
+            cell.fg = match cell.fg {
+                Color::DarkGray => Color::from_u32(0x5a6e96),
+                Color::Gray => Color::from_u32(0x91a5c4),
+                Color::Cyan => Color::from_u32(0x2ad2dd),
+                Color::LightBlue => Color::from_u32(0x63c7ff),
+                Color::LightGreen => Color::from_u32(0x37ddb1),
+                Color::LightYellow => Color::from_u32(0xff9e64),
+                Color::Green => Color::from_u32(0x15c292),
+                other => other,
+            };
+        }
+    } else if theme == "night" {
         for cell in buffer.content.iter_mut() {
             if cell.fg == Color::Reset {
                 cell.fg = Color::Rgb(192, 202, 245);
@@ -83,8 +94,7 @@ pub fn apply_theme(buffer: &mut Buffer, theme: &str) {
                 cell.fg = Color::Rgb(113, 124, 160);
             }
         }
-    }
-    if theme == "plain" {
+    } else if theme == "plain" {
         for cell in buffer.content.iter_mut() {
             cell.fg = Color::Reset;
             cell.bg = Color::Reset;
@@ -103,7 +113,7 @@ impl State {
         let accent = if self.head["theme"] == "night" {
             Color::Rgb(122, 162, 247)
         } else {
-            Color::Cyan
+            Color::from_u32(0x19e1eb)
         };
         // Painting a border over the trailing cell of a wide glyph leaves a gap.
         if self.menu.is_some() {
@@ -207,7 +217,7 @@ impl State {
                     f,
                     r,
                     input.y,
-                    Line::from("  Ask anything, @ file, ! shell or / commands").dark_gray(),
+                    Line::from("  Ask anything, @ file, ! shell or / commands").gray(),
                 );
             }
             editor(
@@ -363,7 +373,7 @@ impl State {
                     f,
                     inner,
                     1,
-                    Line::from(vec!["Agent       ".dark_gray(), label.into()]),
+                    Line::from(vec!["Agent       ".gray(), label.into()]),
                 );
                 let cwd = h("cwd");
                 line(
@@ -371,11 +381,11 @@ impl State {
                     inner,
                     2,
                     Line::from(vec![
-                        "Workspace   ".dark_gray(),
+                        "Workspace   ".gray(),
                         if self.head.is_null() {
                             "…".dark_gray()
                         } else if cwd.is_empty() {
-                            "Select before sending".dark_gray()
+                            "Select before sending".gray()
                         } else {
                             cwd.into()
                         },
@@ -391,7 +401,7 @@ impl State {
                 } else {
                     "F2 Agents & Sessions   F3 Details   Ctrl+L Agent"
                 };
-                line(f, r, y, Line::from(text).dark_gray());
+                line(f, r, y, Line::from(text).gray());
             }
         }
     }
@@ -400,6 +410,10 @@ impl State {
         let m = self.menu.as_mut().unwrap();
         self.hit.clear();
         self.placements.clear();
+        if m.data["hive"].is_object() {
+            self.max_scroll = crate::hive::draw(f, m, accent, &mut self.hit);
+            return;
+        }
         if let Some(form) = &mut m.form {
             return form.draw(f, string(&m.data["title"]), accent);
         }
@@ -425,23 +439,26 @@ impl State {
                 let names: Vec<_> = values.iter().map(String::as_str).collect();
                 crate::grid::table(&names, usize::from(grid_width - 4))
             });
-        let (w, h) = if full || sessions {
-            (a.width, a.height)
-        } else if let Some(lines) = &grid {
-            let actions = m.data["rows"].as_array().unwrap().len();
-            let detail = string(&m.data["detail"]).lines().count();
-            let height = (lines.len() + actions + detail + 6).min(32) as u16;
-            (grid_width, a.height.min(height))
+        let w = if full || sessions {
+            a.width
+        } else if grid.is_some() {
+            grid_width
         } else {
-            let height = if m.data["detail"].as_str().unwrap_or("").is_empty() {
-                m.data["rows"]
-                    .as_array()
-                    .map_or(7, |rows| (rows.len().min(19) as u16 + 5).max(7))
-            } else {
-                24
-            };
-            (a.width.min(96), a.height.min(height))
+            a.width.min(96)
         };
+        let detail: Vec<_> = rich::clean(m.data["detail"].as_str().unwrap_or(""))
+            .lines()
+            .flat_map(|s| rich::wrap(Line::from(s.to_owned()), usize::from(w - 4)))
+            .collect();
+        let actions = m.data["rows"].as_array().map_or(0, Vec::len);
+        let height = if full || sessions {
+            usize::from(a.height)
+        } else if let Some(lines) = &grid {
+            (lines.len() + actions + detail.len() + 6).min(32)
+        } else {
+            (actions.min(19) + detail.len() + 5).max(7)
+        };
+        let h = height.min(usize::from(a.height)) as u16;
         let rect = Rect::new((a.width - w) / 2, (a.height - h) / 2, w, h);
 
         let title = string(&m.data["title"]);
@@ -452,7 +469,19 @@ impl State {
         f.render_widget(block, rect);
         let r = rect.inner(Margin::new(2, 1));
         self.page = (r.height - 1) as usize;
-        let tip = if m.vim && full {
+        // Keep choices and the answer field reachable even on a short terminal.
+        let available = usize::from(r.height - 2);
+        let reserved = actions.min(4).min(available / 2);
+        let mut info = detail.len().min(available - reserved) as u16;
+        self.max_scroll = detail.len() - usize::from(info);
+        m.detail_page = if self.max_scroll > 0 {
+            usize::from(info)
+        } else {
+            0
+        };
+        let tip = if m.detail_page > 0 {
+            "PgUp/PgDn text   Enter select   Esc back"
+        } else if m.vim && full {
             "j/k scroll   h back"
         } else if m.vim && m.data["sessionOptions"] == true {
             "j/k move   Enter resume   l options   h back   / filter"
@@ -483,7 +512,7 @@ impl State {
                 .unwrap_or_default();
             hint.push_span(format!("{} ", crate::details::spinner(now.as_millis())).fg(accent));
         }
-        hint.push_span(rich::clean(tip).dark_gray());
+        hint.push_span(rich::clean(tip).gray());
         line(f, r, r.height - 1, hint);
         if let Some(view) = &mut m.view {
             let lines = view.lines(r.width as usize, false);
@@ -502,16 +531,15 @@ impl State {
             }
             return;
         }
-        let detail = rich::clean(m.data["detail"].as_str().unwrap_or(""));
-        let mut info = detail
-            .lines()
-            .map(|s| s.width().div_ceil(r.width as usize).max(1))
-            .sum::<usize>()
-            .min((r.height - 3) as usize) as u16;
-        f.render_widget(
-            Paragraph::new(detail).wrap(Wrap { trim: false }),
-            Rect { height: info, ..r },
-        );
+        m.scroll = m.scroll.min(self.max_scroll);
+        for (i, text) in detail
+            .into_iter()
+            .skip(m.scroll)
+            .take(info.into())
+            .enumerate()
+        {
+            line(f, r, i as u16, text);
+        }
         if let Some(lines) = grid {
             let room = (r.height - info - 2)
                 .saturating_sub(m.data["rows"].as_array().unwrap().len() as u16);
@@ -551,7 +579,7 @@ impl State {
             Rect::new(r.x, r.y + info, r.width, height),
             &m.edit,
             m.data["secret"] == true,
-            if input { "› " } else { "/ " },
+            if input { "› " } else { " " },
             accent,
             !m.vim,
         );

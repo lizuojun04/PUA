@@ -48,6 +48,15 @@ export async function history(link, backends, live, agent) {
   );
 }
 
+export function orderSessions(rows, order) {
+  if (order !== 'name') return rows;
+  const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  const title = row => (row.title?.trim() || 'Untitled').toLowerCase();
+  const id = row => row.sessionId || row.id || row.key;
+  return rows.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned)
+    || compare(title(a), title(b)) || compare(id(a), id(b)));
+}
+
 export function mergeSessions(live, saved, includeArchived = false) {
   const rows = new Map(live.map((s) => [s.key, s]));
   for (const s of saved) {
@@ -108,14 +117,14 @@ export async function browse(app, folders = false) {
     const ls = await link.call({ op: 'dir', cwd: folder.cwd });
     const rows = ls.files
       .filter((f) => !folders || f.dir || f.link)
-      .map((f) => option((f.dir ? '▸ ' : '  ') + f.name, f, f.link ? 'link' : ''));
+      .map((f) => option((f.dir ? '  ' : f.link ? '  ' : '  ') + f.name, f, f.link ? 'link' : ''));
     let choice;
     try {
       choice = await ui.choose(
         ls.cwd,
         [
-          ...(folders ? [option('Select this folder', null)] : []),
-          option('..', { dir: true, path: ls.parent }),
+          option(folders ? 'Select this folder' : 'Reference this folder', null),
+          option('  ..', { dir: true, path: ls.parent }),
           ...rows,
         ],
         '',
@@ -126,7 +135,7 @@ export async function browse(app, folders = false) {
       folder = stack.pop();
       continue;
     }
-    if (!choice) return ls.cwd;
+    if (choice === null) return folders ? ls.cwd : reference(ui, ls.cwd);
     if (
       choice.dir ||
       (choice.link &&
@@ -153,6 +162,10 @@ export async function browse(app, folders = false) {
   }
 }
 
+function reference(ui, path) {
+  ui.send({ insert: '@' + JSON.stringify(path) + ' ' });
+}
+
 async function fileOptions(app, { path, name }) {
   const { ui, link } = app;
   const image = /\.(png|jpe?g|webp|gif)$/i.test(name);
@@ -165,7 +178,7 @@ async function fileOptions(app, { path, name }) {
       ...(!link.alias ? [option('Open externally', 'external')] : []),
     ],
     async (how) => {
-      if (how === 'ref') return ui.send({ insert: '@' + JSON.stringify(path) + ' ' });
+      if (how === 'ref') return reference(ui, path);
       if (how === 'external') return app.external(path);
       if (how === 'image') return app.image(path);
       if (/\.(pdf|mp4|mov|mkv|webm|avi)$/i.test(name)) {
@@ -197,8 +210,12 @@ export async function respond(app) {
       await app.call('permission', { requestId: id, decision });
     } else if (e.type === 'question.request') {
       const answers = [];
-      for (const part of e.request.questions) {
-        const title = part.question || part.header;
+      const { questions } = e.request;
+      for (const [index, part] of questions.entries()) {
+        const title = questions.length === 1 ? 'Question' : `Question ${index + 1} of ${questions.length}`;
+        const detail = [...new Set([part.header, part.question, part.detail, part.link?.url ?? part.link])]
+          .filter(Boolean)
+          .join('\n');
         const picked = new Set();
         const cursor = {};
         let custom;
@@ -208,16 +225,11 @@ export async function respond(app) {
           );
           if (!rows.length || !part.hideCustomInput) rows.push(option('Type an answer', null));
           if (picked.size) rows.unshift(option('Submit selection', false));
-          const choice = await ui.choose(
-            title,
-            rows,
-            [part.detail, part.link?.url ?? part.link].filter(Boolean).join('\n'),
-            { cursor },
-          );
+          const choice = await ui.choose(title, rows, detail, { cursor });
           if (choice === false) break;
           if (choice === null) {
             try {
-              custom = await ui.prompt(title, '', { secret: !!part.secret });
+              custom = await ui.prompt(title, '', { detail, secret: !!part.secret });
             } catch (e) {
               if (e !== cancel) throw e;
               continue;
@@ -232,7 +244,7 @@ export async function respond(app) {
       }
       await app.call('question', { requestId: id, answers: { answers } });
     } else {
-      const text = await ui.prompt(e.question || e.text || e.title || 'Reply');
+      const text = await ui.prompt('Reply', '', { detail: e.question || e.text || e.title });
       await app.call('ask-answer', { ask: id, text });
     }
     log.pending.delete(id);

@@ -1,3 +1,5 @@
+import { noticeText } from './labels.js';
+
 export const cancel = Symbol('cancel');
 export const option = (label, value, detail = '') => ({ label: String(label), value, detail: String(detail || '') });
 export const items = (object) => Object.entries(object).map(([id, label]) => option(label, id));
@@ -14,7 +16,7 @@ export class UI {
     this.send = send;
   }
   notice(text) {
-    this.send({ notice: String(text) });
+    this.send({ notice: noticeText(String(text)) });
   }
   // Keep fast transitions silent and never spin while waiting for a choice.
   wait() {
@@ -64,13 +66,18 @@ export class UI {
       const found = rows.findIndex((row) => identity(row) === anchor);
       position.selected = found < 0 ? Math.min(position.selected, rows.length - 1) : found;
     }
-    const { index, open, filter } = await this.ask({
+    const { index, open, filter, value } = await this.ask({
       title,
       detail,
-      rows: rows.map(({ label, detail }) => ({ label, detail })),
+      rows: extras.hive ? rows : rows.map(({ label, detail }) => ({ label, detail })),
       ...position,
       ...extras,
     });
+    // Live rows may have changed between drawing a frame and receiving Enter.
+    if (extras.hive && value !== undefined) {
+      Object.assign(cursor, { anchor: value, value: filter });
+      return value;
+    }
     if (cursor) Object.assign(cursor, { selected: index, value: filter, anchor: identity(rows[index]) });
     return extras.allowOpen ? { value: rows[index].value, open } : rows[index].value;
   }

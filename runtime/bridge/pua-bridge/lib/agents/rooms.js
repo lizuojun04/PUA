@@ -128,6 +128,7 @@ export class Rooms {
   #files;
   #logger;
   #loaded;
+  #deleted = new Set();
   #rooms = new Map(); // id -> { id, log, seats: Map(id -> seat), ctx, tried, nudged, told }
   #writing = Promise.resolve();
   #stateWriting = Promise.resolve();
@@ -176,6 +177,8 @@ export class Rooms {
     const rawCount = [...rooms.values()].reduce((sum, list) => sum + list.length, 0);
     // Deduplicate records by id and keep only the latest seat binding per seat so restarts compact rooms.jsonl.
     const compacted = live.map(([id, list]) => {
+      const deletion = list.find(row => row.record?.deleted);
+      if (deletion) return [id, [deletion]];
       const seen = new Set(), records = [], bindings = new Map();
       for (const row of list) {
         if (row.record) {
@@ -188,6 +191,10 @@ export class Rooms {
     let savedState = {};
     try { savedState = JSON.parse(state) || {}; } catch { /* absent or corrupt: start fresh */ }
     for (const [id, list] of compacted) {
+      if (list[0].record?.deleted) {
+        this.#publishDeletion(id, list[0].record);
+        continue;
+      }
       const room = this.#room(id);
       for (const { record, seat, handle, cwd } of list) {
         if (record) this.#take(room, record); else if (room.seats.has(seat)) Object.assign(room.seats.get(seat), { handle, at: cwd });
@@ -204,7 +211,7 @@ export class Rooms {
       room.resting = true;
       this.#index(room);
     }
-    await this.#files.keepOnly(new Set(compacted.map(([id]) => id)))
+    await this.#files.keepOnly(new Set(this.#rooms.keys()))
       .catch(error => this.#logger?.warn?.(`rooms: cannot clean up attachments (${error.message})`));
     // A line the host was cut off in would take the next one written with it.
     if (live.length < rooms.size || compactCount < rawCount || (stored && !stored.endsWith('\n'))) {
@@ -218,6 +225,10 @@ export class Rooms {
     if (this.#disposed) return Promise.resolve();
     const writing = this.#writing.then(async () => {
       await this.#loaded;
+      if (name === 'rooms.jsonl') {
+        if (rows[0].record?.deleted) return this.#erase(rows[0]);
+        if (this.#deleted.has(rows[0].room)) return;
+      }
       await appendFile(join(this.#dir, name), lines(rows), { mode: 0o600 });
     });
     this.#writing = writing.catch(error => this.#logger?.warn?.(`rooms: ${name} not kept (${error.message})`));
@@ -297,8 +308,11 @@ export class Rooms {
     const op = this.#writing.then(async () => {
       await this.#loaded;
       if (this.#disposed) throw new AgentError('disposed', 'rooms are closed');
+      if (room && this.#deleted.has(room.id)) throw new AgentError('not-found', 'Room was deleted');
       const { target, tx, result } = prepare();
-      if (tx.rows.length > 0) {
+      if (tx.rows[0]?.record?.deleted) {
+        await this.#erase(tx.rows[0]);
+      } else if (tx.rows.length > 0) {
         await appendBatch(join(this.#dir, 'rooms.jsonl'), tx.rows);
       }
       if (this.#disposed) throw new AgentError('disposed', 'rooms are closed');
@@ -387,6 +401,50 @@ export class Rooms {
     return room;
   }
 
+  // A disconnected member may still advertise the old room. Keep only its
+  // deletion and routing information, never replay its old messages on join.
+  async #erase(entry) {
+    const file = join(this.#dir, 'rooms.jsonl');
+    // A peer may see only the deletion when it first connects.
+    const history = await readFile(file, 'utf8').catch(error => {
+      if (error.code === 'ENOENT') return '';
+      throw error;
+    });
+    const kept = rows(history).filter(row => row.room !== entry.room);
+    await replace(file, lines([...kept, entry]));
+  }
+
+  #publishDeletion(id, record) {
+    this.#deleted.add(id);
+    const feed = this.#node.feed(`t/${id}`);
+    feed.trim(feed.head);
+    feed.append(record);
+    this.#node.feed('hive').append({ room: id, deleted: true, nodes: record.nodes }, { k: `r/${id}`, x: `r/${id}` });
+  }
+
+  #retire(room, record) {
+    this.#rooms.delete(room.id);
+    this.#publishDeletion(room.id, record);
+    room.haltSeq++;
+    room.resting = true;
+    room.deferred.length = 0;
+    room.later.length = 0;
+    for (const sub of room.read.values()) sub.close();
+    room.read.clear();
+    this.#notifyWaiters(room);
+    for (const seat of room.seats.values()) {
+      if (seat.node === this.#self && seat.key) this.#peers.halt(seat.key, room.ctx);
+    }
+    this.#saveState();
+    this.look();
+    if (/^[\w-]+$/.test(room.id)) {
+      room.cleanup = this.#files.remove(room.id).catch(error => {
+        this.#logger?.warn?.(`rooms: attachments not removed (${error.message})`);
+        return error;
+      });
+    }
+  }
+
   /** False when it was known. */
   #take(room, record) {
     if (!room.log.know(record)) return false;
@@ -421,12 +479,19 @@ export class Rooms {
 
   /** A new record, ours or another host's: kept, passed on and acted on. */
   #write(room, record, { applyMode = true, persist = true } = {}) {
-    if (this.#disposed) return;
+    if (this.#disposed || this.#deleted.has(room.id)) return;
+    if (record.deleted) {
+      room.log.know(record);
+      if (persist) this.#store('rooms.jsonl', [{ room: room.id, record }]);
+      this.#retire(room, record);
+      return;
+    }
     const here = [...room.seats.values()].filter(seat => seat.node === this.#self).map(seat => [seat, this.#holds(room, seat)]);
     const prevMode = record.seatMode ? room.seats.get(record.seatMode.seat)?.mode : undefined;
     if (!this.#take(room, record)) return;
     if (persist) this.#store('rooms.jsonl', [{ room: room.id, record }]);
-    if (record.seat || record.open) this.#index(room);
+    if (record.seat || record.open || record.rename) this.#index(room);
+    if (record.rename) return;
     if (record.seatMode) {
       const seat = room.seats.get(record.seatMode.seat);
       if (seat && seat.mode !== prevMode) {
@@ -482,7 +547,7 @@ export class Rooms {
       const task = room.log.board().get(taskId), seat = mine.find(each => each.id === task?.who);
       if (by === YOU && seat && task.state === 'doing') {
         this.#wake(room, seat, change.answer === undefined && room.log.about.each
-          ? `The person asks everybody in ${this.#address(room)} the same, each on their own. Work it out by yourself: do not ask the others, and change no files unless you are asked to. What they come to is kept from you until all are done. Finish with work (done): your conclusion in one sentence, then what it rests on.`
+          ? `The person asks everybody in ${this.#address(room)} the same, each on their own. Work it out by yourself: do not ask the others, and change no files unless you are asked to. What they come to is kept from you until all are done. Finish with work (done): call the work tool with room="${this.#address(room)}" and done containing your conclusion in one sentence, then what it rests on.`
           : change.answer === undefined
           ? `The person gives you ${task.id} "${task.title}" in ${this.#address(room)}. It is yours: do it, and finish it (work with done).`
           : `You asked the person about ${task.id} "${task.title}": ${headline(task.question)}\nThe answer: ${change.answer}\n\nGo on with it.`);
@@ -523,7 +588,7 @@ export class Rooms {
 
   /** The host at `node` keeps a room one of ours is in: read what it has of it. */
   join(id, node) {
-    if (this.#disposed) return;
+    if (this.#disposed || this.#deleted.has(id)) return;
     const room = this.#rooms.get(id) ?? this.#room(id);
     if (room.read.has(node)) return;
     let head;
@@ -579,7 +644,7 @@ export class Rooms {
 
   /** Another host about a room both keep. */
   told(host, body) {
-    if (this.#disposed) return;
+    if (this.#disposed || this.#deleted.has(body.id)) return;
     const node = this.others?.nodeOf(host);
     if (node) this.join(body.id, node);
     const room = this.#rooms.get(body.id) ?? this.#room(body.id), told = { host, ...body };
@@ -893,6 +958,7 @@ export class Rooms {
   }
 
   #bind(room, seat, key) {
+    if (this.#deleted.has(room.id)) return;
     // Where it works goes with it: a session is opened again in its folder.
     const cwd = this.#peers.describe(key)?.cwd;
     Object.assign(seat, { key, handle: key, at: cwd });
@@ -1023,7 +1089,7 @@ export class Rooms {
       const [seat] = idle.splice(at, 1);
       room.passed.add(`${task.id} ${seat.id}`);
       room.offers.set(task.id, seat.id);
-      this.#wake(room, seat, `${this.#address(room)} has work nobody is doing: ${task.id} "${task.title}". Take it (work with take: "${task.id}") and do it, or end your turn and it goes to another.`, { offer: task.id });
+      this.#wake(room, seat, `${this.#address(room)} has work nobody is doing: ${task.id} "${task.title}". Take it (work with take: "${task.id}") and do it, or end your turn to pass. You are the worker ${seat.id}. The lead already delegated this task. Use the work tool with room="${this.#address(room)}" and take="${task.id}", then submit your result with done. Do not assign it again.`, { offer: task.id });
     }
     this.#finish(room);
   }
@@ -1096,8 +1162,13 @@ export class Rooms {
     }
     const others = able.filter(seat => seat !== first).map(({ id }) => id), opening = `The person opened a room and wants this:\n\n${openingText}\n\n`;
     const also = along.length > 0 ? ` ${along.map(({ id }) => id).join(' and ')} ${along.length > 1 ? 'start' : 'starts'} on it with you and will take parts as soon as the list has some, so put them there first thing.` : '';
-    const split = others.length > 0 ? ` If it splits into parts that touch different files, put them on the list (work with add) and take one; ${others.join(' and ')} will be woken for the rest.${also} If it does not, do it yourself, and before you finish have one of them look over what you did (send to ${this.#address(room)}/${others[0]}): fresh eyes see more.` : '';
-    if (fresh.includes(first)) this.#wake(room, first, `${opening}Start on it.${split} Say last how you go about it or what came of it: the point in one short sentence on a line of its own, then what the person has to know.`, { reply: true });
+    const split = others.length > 0 ? [
+      `You are the lead ${first.id}. Use the existing room for all work calls (room="${this.#address(room)}"). A top-level title creates a different room.`,
+      `To delegate, call work with add=[{"title":"…","details":"…","for":"<seat id>"}]. ${others.join(' and ')} will be woken for the rest.${also}`,
+      'Take your own part if needed. End your turn after assigning work. The room will wake you for review automatically. Do not poll or call wait_agent.',
+      `If the task needs no split, do it yourself and ask ${this.#address(room)}/${others[0]} for a review using send.`,
+    ].join(' ') : '';
+    if (fresh.includes(first)) this.#wake(room, first, `${opening}Start on it. ${split} Say last how you go about it or what came of it: the point in one short sentence on a line of its own, then what the person has to know.`, { reply: true });
     for (const seat of fresh) {
       if (seat !== first) this.#wake(room, seat, `${opening}${first.id} works out its parts and puts them on the list. You start on it at the same time: read up on it now, and take a part as soon as the list has one for you (work), or add one that is missing. Change no files before you have taken a part. Say last what you took and what came of it; if there was nothing for you, say only PASS.`, { reply: true });
     }
@@ -1573,10 +1644,15 @@ export class Rooms {
   }
 
   async #keep(room, files) {
+    if (files.length && !/^[\w-]+$/.test(room.id)) throw new AgentError('bad-request', 'Invalid room ID');
     const kept = [];
     for (const { bytes, ...file } of files) {
       const own = { id: `f${shortId()}`, ...file, size: bytes.length, host: this.#self };
       await this.#files.put(room.id, { ...own, bytes });
+      if (this.#deleted.has(room.id)) {
+        await this.#files.remove(room.id);
+        throw new AgentError('not-found', 'Room was deleted');
+      }
       kept.push(own);
     }
     return kept;
@@ -1689,6 +1765,30 @@ export class Rooms {
       tx.change(YOU, task, { state: 'doing', answer: kept(text) });
       return { target: room, tx };
     });
+  }
+
+  async rename({ room: id, title }) {
+    await this.#loaded;
+    const room = this.#rooms.get(id);
+    if (!room) throw new AgentError('not-found', 'Room no longer available');
+    await this.#transact(room, () => {
+      const tx = this.#stage(id, room);
+      tx.put(YOU, { rename: title });
+      return { target: room, tx };
+    });
+  }
+
+  async delete({ room: id }) {
+    await this.#loaded;
+    const room = this.#rooms.get(id);
+    if (!room) throw new AgentError('not-found', 'Room no longer available');
+    await this.#transact(room, () => {
+      const tx = this.#stage(id, room);
+      const nodes = [...new Set([...room.seats.values()].map(seat => seat.node))];
+      tx.put(YOU, { deleted: true, paused: true, nodes });
+      return { target: room, tx };
+    });
+    if (await room.cleanup) throw new AgentError('cleanup-failed', 'Room deleted, but attachments could not be removed');
   }
 
   /** Everybody stops what they do for this room, until the person speaks again. */

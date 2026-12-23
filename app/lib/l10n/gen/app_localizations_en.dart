@@ -12778,6 +12778,24 @@ class L10nEn extends L10n {
   String get roomAddTask => 'Add a task';
 
   @override
+  String get hiveRoomRename => 'Rename room';
+
+  @override
+  String get hiveRoomNameRequired => 'Enter a room name';
+
+  @override
+  String get hiveRoomDelete => 'Delete room';
+
+  @override
+  String hiveRoomDeleteTitle(String title) {
+    return 'Delete “$title”?';
+  }
+
+  @override
+  String get hiveRoomDeleteBody =>
+      'This stops work in the room and deletes its messages, tasks and attachments across devices. Workspace files are kept.';
+
+  @override
   String get roomStopAll => 'Stop everybody';
 
   @override

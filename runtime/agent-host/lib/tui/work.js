@@ -109,6 +109,16 @@ async function hostOptions(app, local, known, devices, manage, alias) {
   }
 }
 
+export async function changeHiveLink(ui, link, { alias, linked }) {
+  await ui.confirm(
+    (linked ? 'Disconnect ' : 'Link ') + alias + (linked ? ' from Hive?' : ' to Hive?'),
+    linked
+      ? 'This affects all attached devices.'
+      : 'Only link a trusted host. PUA can install its service and exchange tasks and messages after this window closes.',
+  );
+  await link.call({ op: 'hosts', action: linked ? 'unlink' : 'link', alias });
+}
+
 export async function hiveLinks(app) {
   const { ui } = app;
   const cursor = {};
@@ -117,15 +127,7 @@ export async function hiveLinks(app) {
     await ui.menu(
       'Background Hive links · ' + app.host,
       hosts.map((h) => option(h.alias, h, h.linked ? 'Connected' : 'Connect')),
-      async (row) => {
-        await ui.confirm(
-          app.host + (row.linked ? ' · Disconnect ' : ' · Connect ') + row.alias + '?',
-          row.linked
-            ? 'This affects all attached devices.'
-            : 'Use only trusted hosts. PUA can install its service and exchange tasks and messages after this window closes.',
-        );
-        await app.call('hosts', { action: row.linked ? 'unlink' : 'link', alias: row.alias });
-      },
+      (row) => changeHiveLink(ui, app.link, row),
       'SSH aliases on this host · ~/.ssh/config',
       cursor,
     );

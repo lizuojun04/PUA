@@ -23,6 +23,7 @@ pub struct Menu {
     pub edit: Edit,
     pub view: Option<Row>,
     pub scroll: usize,
+    pub detail_page: usize,
     pub select: usize,
     pub matches: Vec<usize>,
     pub vim: bool,
@@ -240,7 +241,11 @@ impl State {
         }
         if let Some(m) = &mut self.menu {
             if v["update"] == m.data["id"] {
-                if v["progress"].is_object() {
+                if v["hiveLayout"].is_string() {
+                    m.data["hive"]["layout"] = v["hiveLayout"].take();
+                    m.scroll = 0;
+                    m.data["showActivity"] = Value::Bool(false);
+                } else if v["progress"].is_object() {
                     if v["progress"]["failed"] == true {
                         m.scroll = usize::MAX;
                     }
@@ -248,6 +253,9 @@ impl State {
                 } else if v["view"].is_object() {
                     m.view = Some(serde_json::from_value(v["view"].take())?);
                 } else {
+                    if v["hive"].is_object() {
+                        m.data["hive"] = v["hive"].take();
+                    }
                     m.update_sessions(&mut v);
                 }
             }
@@ -336,7 +344,7 @@ impl State {
         } else if m.view.is_some() {
             self.out.push(json!({"id":id}));
         } else if let Some(&index) = m.matches.get(m.select) {
-            if m.data["sessions"] == true {
+            if m.data["sessions"] == true || m.data["hive"].is_object() {
                 self.out
                     .push(json!({"id":id,"value":m.data["rows"][index]["value"],"open":open,"filter":m.edit.text}));
                 return;
@@ -455,6 +463,21 @@ impl State {
             && !ctrl
         {
             k.code = match k.code {
+                Char('v') if m.data["hive"].is_object() => {
+                    self.out
+                        .push(json!({"action":"hiveLayout", "menu":m.data["id"]}));
+                    return;
+                }
+                Char('i') if m.data["hive"].is_object() => {
+                    m.data["showActivity"] = Value::Bool(m.data["showActivity"] != true);
+                    m.scroll = 0;
+                    return;
+                }
+                Char('n') if m.data["hive"].is_object() => {
+                    self.out
+                        .push(json!({"id":m.data["id"],"value":null, "filter":m.edit.text}));
+                    return;
+                }
                 Char('g' | 'G') if m.view.is_some() => {
                     m.scroll = if k.code == Char('g') {
                         0
@@ -484,9 +507,18 @@ impl State {
                 other => other,
             };
         }
-        if self.menu.is_some() && matches!(k.code, PageUp | PageDown) {
-            let page = self.page.max(1) as isize;
-            self.navigate(if k.code == PageUp { -page } else { page }, false);
+        if let Some(m) = &mut self.menu
+            && matches!(k.code, PageUp | PageDown)
+        {
+            let direction = if k.code == PageUp { -1 } else { 1 };
+            if m.detail_page > 0 {
+                m.scroll = m
+                    .scroll
+                    .saturating_add_signed(direction * m.detail_page as isize)
+                    .min(self.max_scroll);
+            } else {
+                self.navigate(direction * self.page.max(1) as isize, false);
+            }
             return;
         }
         let navigation = ctrl && matches!(k.code, Char('n' | 'p'));

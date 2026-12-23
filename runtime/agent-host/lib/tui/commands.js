@@ -1,3 +1,4 @@
+import { officialAgy, showUsage } from './usage.js';
 import { defaultKeys, help } from './help.js';
 import { effortLabel, permissionOption } from './labels.js';
 import { editChannel } from './channel-form.js';
@@ -12,7 +13,7 @@ import { update, openPane, saveLayout, restore, pane } from './config.js';
 import { history, sessionRows, pickWorkspace, browse, handoff, respond } from './sessions.js';
 import { trajectory } from './navigation.js';
 import { agents, channels, mcp, login, launchArgs } from './manage.js';
-import { hive } from './hive.js';
+import { hive, setHiveLayout } from './hive.js';
 import { hosts, hiveLinks, dashboard, jobs, profiles } from './work.js';
 
 export const commands = {
@@ -34,7 +35,7 @@ export const commands = {
   status: 'Session details',
   trajectory: 'Trajectory',
   args: 'Launch arguments',
-  usage: 'Context and cost',
+  usage: 'Limits, context and cost',
   fork: 'Branch this conversation',
   rename: 'Rename session',
   compact: 'Compact context',
@@ -140,16 +141,19 @@ async function preference(app, key) {
     return ui.menu(
       'Settings',
       items({
-        startup: 'Startup',
-        theme: 'Colors',
-        keys: 'Key bindings',
-        mouse: 'Mouse capture',
-        titles: 'tmux window titles',
-        limits: 'Host session limits',
+        startup: '  Startup',
+        theme: '  Colors',
+        hiveLayout: '  Hive layout',
+        keys: '  Key bindings',
+        mouse: '󰍽  Mouse capture',
+        titles: '  tmux window titles',
+        limits: '  Host session limits',
+        sessionOrder: '  Session order',
       }),
       (selected) => preference(app, selected),
     );
   }
+  if (key === 'hiveLayout') return setHiveLayout(app);
   if (key === 'startup') {
     const id = await ui.choose('Start in', [
       option('New chat', null),
@@ -173,6 +177,10 @@ async function preference(app, key) {
       ],
       submit: (v) => app.call('settings', { maxLive: Number(v.max), idleMinutes: Number(v.idle) }),
     });
+  }
+  if (key === 'sessionOrder') {
+    patch.sessionOrder = await ui.choose('Session order', items({ recent: 'Recent first', name: 'Name (A–Z)' }),
+      'Pinned sessions stay first.', { selected: settings.sessionOrder === 'name' ? 1 : 0 });
   }
   if (key === 'theme')
     patch.theme = await ui.choose('Colors', items({ terminal: 'Terminal', night: 'Tokyo Night', plain: 'Monochrome' }));
@@ -198,6 +206,7 @@ async function preference(app, key) {
     patch[key] = await ui.choose(key, [option('Enabled', true), option('Disabled', false)]);
   update('settings', patch);
   Object.assign(settings, patch);
+  if (key === 'sessionOrder') app.showRecent();
 }
 async function tune(app, name, arg) {
   const { ui } = app;
@@ -250,6 +259,9 @@ export async function command(app, name, arg) {
   const { ui, log } = app;
   if (!Object.hasOwn(commands, name)) return false;
   switch (name) {
+    case 'usage':
+      if (!app.key && !officialAgy(app)) throw Error('Open a session first');
+      return showUsage(app);
     case 'copy':
       return copyReply(app);
     case 'exit':
@@ -307,6 +319,7 @@ export async function command(app, name, arg) {
       return jobs(app, arg);
     case 'tasks':
     case 'hive':
+      if (name === 'hive' && arg) await setHiveLayout(app, arg.trim().toUpperCase());
       return hive(app, name === 'tasks');
     case 'files':
       return browse(app);
@@ -388,12 +401,6 @@ export async function command(app, name, arg) {
       return app.stop();
     case 'compact':
       return app.call('compact');
-    case 'usage':
-      return ui.view(
-        'Usage',
-        { cost: log.cost, context: app.caps.context ? await app.call('context', { detail: 'full' }) : log.context },
-        'code:json',
-      );
     case 'handoff':
       return handoff(app, arg);
     case 'export': {

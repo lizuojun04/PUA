@@ -72,8 +72,8 @@ pub fn title(item: &Value, status: &str, resuming: Option<&Resume>) -> (String, 
         (frames[frame], Color::Cyan)
     } else {
         match status {
-            "running" => ("󰐊", Color::Green),
-            "waiting" => ("󰏤", Color::Green),
+            "running" => ("󰐊", Color::LightGreen),
+            "waiting" => ("󰏤", Color::LightYellow),
             "active" => ("󰍡", Color::LightBlue),
             _ => ("", Color::Reset),
         }
@@ -110,11 +110,11 @@ pub fn draw<'a>(
         for (j, (cell, w)) in cells.into_iter().zip(widths).enumerate() {
             let mut line = Line::from(clip(cell, w, j == 1));
             if status.is_none() {
-                line = line.dark_gray().bold();
+                line = line.gray().bold();
             } else if active {
                 line = line.fg(accent).bold();
             } else if j == 1 {
-                line = line.dark_gray();
+                line = line.gray();
             }
             if j == 2
                 && let Some(color) = status

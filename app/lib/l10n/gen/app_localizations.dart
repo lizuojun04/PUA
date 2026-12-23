@@ -22370,6 +22370,36 @@ abstract class L10n {
   /// **'加一件事'**
   String get roomAddTask;
 
+  /// No description provided for @hiveRoomRename.
+  ///
+  /// In zh, this message translates to:
+  /// **'重命名房间'**
+  String get hiveRoomRename;
+
+  /// No description provided for @hiveRoomNameRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入房间名称'**
+  String get hiveRoomNameRequired;
+
+  /// No description provided for @hiveRoomDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除房间'**
+  String get hiveRoomDelete;
+
+  /// No description provided for @hiveRoomDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除“{title}”？'**
+  String hiveRoomDeleteTitle(String title);
+
+  /// No description provided for @hiveRoomDeleteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'将停止房间内的工作，并从各设备删除该房间的消息、任务和附件。工作目录中的文件会保留。'**
+  String get hiveRoomDeleteBody;
+
   /// No description provided for @roomStopAll.
   ///
   /// In zh, this message translates to:

@@ -106,7 +106,7 @@ impl ToolLayout {
                     [row]
                     .clone()
             } else {
-                Line::from(format!("  {}", self.output[row - headers])).dark_gray()
+                Line::from(format!("  {}", self.output[row - headers])).gray()
             };
             self.wrapped = Some((row, wrap(line, self.width)));
         }

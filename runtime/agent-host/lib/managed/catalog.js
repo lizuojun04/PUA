@@ -71,6 +71,7 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
   // A sleeping or busy harness cannot block tool calls from another one.
   access.refreshSources = catalogs => serialize(() => refreshSources(catalogs));
   access.restrictPeers = true;
+  access.peerAgents = async () => (await access.list()).servers.find(row => row.name === 'peers').agents;
   access.prepare = row => {
     if (!own.some(item => item.service === row.service)) throw new Error('mcp-conflict');
     return services.ensure(row);

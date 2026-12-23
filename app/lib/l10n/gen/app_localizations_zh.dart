@@ -12193,6 +12193,23 @@ class L10nZh extends L10n {
   String get roomAddTask => '加一件事';
 
   @override
+  String get hiveRoomRename => '重命名房间';
+
+  @override
+  String get hiveRoomNameRequired => '请输入房间名称';
+
+  @override
+  String get hiveRoomDelete => '删除房间';
+
+  @override
+  String hiveRoomDeleteTitle(String title) {
+    return '删除“$title”？';
+  }
+
+  @override
+  String get hiveRoomDeleteBody => '将停止房间内的工作，并从各设备删除该房间的消息、任务和附件。工作目录中的文件会保留。';
+
+  @override
   String get roomStopAll => '全部停下';
 
   @override

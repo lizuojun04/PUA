@@ -117,7 +117,7 @@ export class Neighbours {
   /** Who can be asked for something new on a host that can be reached now. */
   agents() {
     return [...this.#hosts.values()].filter(({ id }) => this.reaches(id))
-      .flatMap(({ id: host, name, agents }) => agents.map(({ id, label }) => ({ id: `${id}@${host}`, agent: id, label, host, on: name })));
+      .flatMap(({ id: host, name, agents }) => agents.map(({ id, label, needsPeers }) => ({ id: `${id}@${host}`, agent: id, label, host, on: name, ...(needsPeers && { needsPeers }) })));
   }
 
   /** Known conversations on reachable hosts, for `peers` discovery. */

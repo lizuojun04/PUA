@@ -190,9 +190,16 @@ impl State {
     }
 
     fn move_panel(&mut self, side: Side, by: isize) {
-        let end = self.panel_len(side).saturating_sub(1);
+        let count = self.panel_len(side);
         let panel = self.panels.panel(side);
-        panel.selected = panel.selected.saturating_add_signed(by).min(end);
+        panel.selected = if count > 0 && by.abs() == 1 {
+            (panel.selected as isize + by).rem_euclid(count as isize) as usize
+        } else {
+            panel
+                .selected
+                .saturating_add_signed(by)
+                .min(count.saturating_sub(1))
+        };
     }
 
     pub fn panel_key(&mut self, key: KeyEvent) -> bool {
@@ -257,6 +264,7 @@ impl State {
                 Char('l') | Right => self.open_options(side),
                 Enter => self.activate_panel(side, false),
                 Char('h' | 'i') | Left | Esc => self.panels.focus = None,
+                Char('s') if side == Sessions => self.out.push(json!({"action":"sortSessions"})),
                 Char('/') if side == Sessions => {
                     self.out.push(json!({"action":"quick","name":"resume"}))
                 }
@@ -319,9 +327,15 @@ impl State {
         let current = self.is_current(item);
         if let Some(action) = item["value"]["action"].as_str() {
             let prefix = match action {
-                "agent" if current => "● ",
-                "agent" => " ",
-                "host" => "⌂ ",
+                "agent" if current => " ",
+                "agent" => " ",
+                "host" => " ",
+                "hive" => " ",
+                "menu" => " ",
+                "workspace" => " ",
+                "new" => " ",
+                "resume" => " ",
+                "archives" => " ",
                 _ => "",
             };
             return (
@@ -406,7 +420,7 @@ impl State {
             } else {
                 "Tab focus"
             };
-            f.render_widget(hint.dark_gray(), row(a.height - 1));
+            f.render_widget(hint.gray(), row(a.height - 1));
             if side == Details {
                 p.page = 1;
                 let trajectory = p.selected == 1;
@@ -420,7 +434,7 @@ impl State {
             }
             if n == 0 {
                 p.hits.clear();
-                f.render_widget("No sessions".dark_gray(), row(2));
+                f.render_widget("No sessions".gray(), row(2));
                 continue;
             }
             let selected = p.selected.min(n - 1);
@@ -466,14 +480,14 @@ impl State {
                         clip(detail, space, false)
                     };
                     let padding = row(y).width as usize - text.width() - hint.width();
-                    text.push_span((" ".repeat(padding) + &hint).dark_gray());
+                    text.push_span((" ".repeat(padding) + &hint).gray());
                 } else if step == 2 && !detail.is_empty() {
                     let offset = 4;
                     f.render_widget(
                         Line::from(
                             " ".repeat(offset) + &clip(detail, row(y).width - offset as u16, false),
                         )
-                        .dark_gray(),
+                        .gray(),
                         row(y + 1),
                     );
                 }

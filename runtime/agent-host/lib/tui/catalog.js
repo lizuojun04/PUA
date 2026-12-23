@@ -1,4 +1,4 @@
-import { activity, savedSessions, mergeSessions, target } from './sessions.js';
+import { activity, savedSessions, mergeSessions, orderSessions, target } from './sessions.js';
 
 // Home and the picker share one in-flight enumeration per host.
 function fresh(link) {
@@ -95,7 +95,7 @@ export async function pickSession(app, name, arg, previous) {
   const rows = () =>
     hosts.flatMap(({ link, agents, live }) => {
       const sessions = mergeSessions(live, link.catalog || []).filter((s) => !agent || s.backendId === agent);
-      return tableRows(sessions, agents, multi ? link.alias : undefined);
+      return tableRows(orderSessions(sessions, app.settings.sessionOrder), agents, multi ? link.alias : undefined);
     });
   const initial = rows();
   const prev = previous?.value;

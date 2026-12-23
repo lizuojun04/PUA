@@ -238,6 +238,7 @@ for (const [variant, Hub, makeCommands, runCmd] of [
     const bareSession = fake.sessions.at(-1);
     const bareCaps = await hub.capabilities(bareKey);
     assert.deepEqual(bareCaps.modes.options.map(o => o.id), ['default', 'bypassPermissions']);
+    assert.deepEqual(await hub.setMode(bareKey, 'default'), { mode: 'default' });
     assert.deepEqual(await hub.setMode(bareKey, 'bypassPermissions'), { mode: 'bypassPermissions', synthetic: true });
     bareSession.parkPermission({ requestId: 'p-bare', toolName: 'Shell', options: [{ id: 'allow-once', kind: 'allow-once' }] });
     assert.deepEqual(fake.permissionCalls, [[bareKey, 'p-bare', { kind: 'allow-once' }]]);

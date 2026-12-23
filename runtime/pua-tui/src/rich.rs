@@ -14,7 +14,11 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 pub type Lines = Vec<Line<'static>>;
-const CODE_RULE: Color = Color::Rgb(122, 162, 247);
+const USER_RULE: Color = Color::from_u32(0x0781e5);
+const CODE_RULE: Color = Color::from_u32(0x27a1b9);
+const HEADING: Color = Color::from_u32(0x0bb0e3);
+const INLINE_CODE: Color = Color::from_u32(0x2ab6c6);
+const LINK: Color = Color::from_u32(0x2ac3de);
 const TABLE_RULE: Color = Color::Rgb(77, 193, 186);
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -82,8 +86,8 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
     for (scope, (r, g, b)) in [
         ("source, text", (192, 202, 245)),
         ("comment", (113, 124, 160)),
-        ("string", (158, 206, 106)),
-        ("keyword, storage", (187, 154, 247)),
+        ("string", (32, 192, 128)),
+        ("keyword, storage", (125, 207, 255)),
         ("constant, variable.parameter", (255, 158, 100)),
         (
             "entity.name.function, support.function, variable.function",
@@ -98,7 +102,7 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
             "variable.other.shell, variable.other.readwrite.shell",
             (247, 118, 142),
         ),
-        ("punctuation.definition.string.shell", (158, 206, 106)),
+        ("punctuation.definition.string.shell", (32, 192, 128)),
     ] {
         theme.scopes.push(ThemeItem {
             scope: scope.parse().unwrap(),
@@ -153,16 +157,16 @@ fn code_block(src: &str, lang: &str, width: usize) -> Lines {
     let label = if lang.is_empty() { "text" } else { lang };
     let content = body.iter().map(Line::width).max().unwrap_or(0);
     let natural = (content + 4).max(label.width() + 6);
-    framed_block(body, label, width.min(natural))
+    framed_block(body, label, width.min(natural), CODE_RULE)
 }
-fn framed_block(mut body: Lines, label: &str, width: usize) -> Lines {
+fn framed_block(mut body: Lines, label: &str, width: usize, border: Color) -> Lines {
     if width < 7 {
         return body;
     }
     let label = crate::sessions::clip(label.to_owned(), (width - 6) as u16, false);
     let inner = width - 4;
     let rule = "─".repeat(inner - label.width() - 1);
-    let mut lines = vec![Line::from(format!("╭─ {label} {rule}╮")).fg(CODE_RULE)];
+    let mut lines = vec![Line::from(format!("╭─ {label} {rule}╮")).fg(border)];
     if body.is_empty() {
         body.push(Line::default());
     }
@@ -170,11 +174,11 @@ fn framed_block(mut body: Lines, label: &str, width: usize) -> Lines {
     // close in the same display column, including after wide graphemes.
     for mut row in body.into_iter().flat_map(|l| wrap(l, inner)) {
         let pad = " ".repeat(inner - row.width());
-        row.spans.insert(0, "│ ".fg(CODE_RULE));
-        row.push_span(format!("{pad} │").fg(CODE_RULE));
+        row.spans.insert(0, "│ ".fg(border));
+        row.push_span(format!("{pad} │").fg(border));
         lines.push(row);
     }
-    lines.push(Line::from(format!("╰{}╯", "─".repeat(inner + 2))).fg(CODE_RULE));
+    lines.push(Line::from(format!("╰{}╯", "─".repeat(inner + 2))).fg(border));
     lines
 }
 fn tables(groups: &[Vec<Vec<String>>], width: usize) -> Lines {
@@ -278,7 +282,7 @@ fn markdown(s: &str, width: usize) -> Lines {
             }
             Event::Start(Tag::Heading { .. }) => {
                 flush(&mut out, &mut line);
-                style = style.bold().cyan();
+                style = style.bold().fg(HEADING);
             }
             Event::End(TagEnd::Heading(_)) => {
                 flush(&mut out, &mut line);
@@ -294,7 +298,7 @@ fn markdown(s: &str, width: usize) -> Lines {
             }
             Event::Start(Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. }) => {
                 styles.push(style);
-                style = style.cyan().underlined();
+                style = style.fg(LINK).underlined();
                 link = Some(dest_url.into_string());
             }
             Event::End(TagEnd::Link | TagEnd::Image) => {
@@ -303,7 +307,7 @@ fn markdown(s: &str, width: usize) -> Lines {
                     && cell.is_none()
                     && !line.to_string().ends_with(&dest)
                 {
-                    line.push_span(format!(" ({dest})").cyan());
+                    line.push_span(format!(" ({dest})").fg(LINK));
                 }
             }
             Event::Start(Tag::List(n)) => lists.push(n),
@@ -348,7 +352,7 @@ fn markdown(s: &str, width: usize) -> Lines {
             Event::Text(t) | Event::Html(t) | Event::InlineHtml(t) => {
                 line.push_span(Span::styled(t.into_string(), style))
             }
-            Event::Code(t) => line.push_span(t.into_string().cyan()),
+            Event::Code(t) => line.push_span(t.into_string().fg(INLINE_CODE)),
             Event::TaskListMarker(checked) => line.push_span(if checked { "[x] " } else { "[ ] " }),
             Event::SoftBreak
             | Event::HardBreak
@@ -478,7 +482,7 @@ impl Row {
             highlighted
         } else {
             text.split('\n')
-                .map(|s| Line::from(s.to_owned()).dark_gray())
+                .map(|s| Line::from(s.to_owned()).gray())
                 .collect()
         };
         for (i, line) in lines.iter_mut().enumerate() {
@@ -492,7 +496,7 @@ impl Row {
         let (icon, status) = if self.failed {
             ("× ".red(), "failed".red())
         } else if self.done {
-            ("✓ ".green(), "done".dark_gray())
+            ("✓ ".green(), "done".gray())
         } else {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -526,14 +530,14 @@ impl Row {
         } else {
             "tool calls"
         };
-        let mut line = Line::from(vec![mark, format!("{count} {label}").dark_gray()]);
+        let mut line = Line::from(vec![mark, format!("{count} {label}").gray()]);
         if failed > 0 {
             line.push_span(format!(" · {failed} failed").red());
         }
         if running > 0 {
             line.push_span(format!(" · {running} running").yellow());
         }
-        line.push_span("  ·  Ctrl+T expand".dark_gray());
+        line.push_span("  ·  Ctrl+T expand".gray());
         line
     }
 
@@ -554,11 +558,11 @@ impl Row {
                         .split('\n')
                         .map(|s| Line::from(s.to_owned().bold()))
                         .collect();
-                    framed_block(body, "User", width)
+                    framed_block(body, "User", width, USER_RULE)
                 }
                 "assistant" => markdown(&text, width),
                 "shortcuts" => tables(&self.tables, width),
-                "completion" => vec![Line::from(text).dark_gray()],
+                "completion" => vec![Line::from(text).gray()],
                 "grid" => crate::grid::table(&text.lines().collect::<Vec<_>>(), width),
                 "warning" | "error" => text
                     .lines()
@@ -588,7 +592,7 @@ impl Row {
                 raw.extend(
                     clean(body)
                         .lines()
-                        .map(|line| Line::from(format!("  {line}")).dark_gray()),
+                        .map(|line| Line::from(format!("  {line}")).gray()),
                 );
             }
             gap(&mut raw);
@@ -624,8 +628,8 @@ mod tests {
                 "",
             ]
         );
-        assert_eq!(lines[0].style.fg, Some(CODE_RULE));
-        assert_eq!(lines[1].spans[0].style.fg, Some(CODE_RULE));
+        assert_eq!(lines[0].style.fg, Some(USER_RULE));
+        assert_eq!(lines[1].spans[0].style.fg, Some(USER_RULE));
         assert!(
             lines[1].spans[1]
                 .style
@@ -773,7 +777,7 @@ mod tests {
                 .unwrap()
                 .style
                 .fg,
-            Some(Color::DarkGray)
+            Some(Color::Gray)
         );
     }
 }

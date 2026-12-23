@@ -1,3 +1,4 @@
+import { noticeText } from './labels.js';
 import { Metrics, toolName } from './metrics.js';
 import { aboutOf } from '../agents/asks.js';
 import { toolSummary } from './tool-summary.js';
@@ -142,11 +143,11 @@ export class Transcript {
         case 'notice':
           if (startupDiagnostic(e)) {
             // Older Hosts can still send the upstream name when reattaching.
-            this.diagnostics.set(e.key || e.text, e.text.replace(/dsh-tui/gi, 'PUA'));
+            this.diagnostics.set(e.key || e.text, noticeText(e.text, e.key).replace(/dsh-tui/gi, 'PUA'));
             break;
           }
           if (e.text && ['warning', 'error'].includes(e.level)) {
-            const index = put(e.level, e.text, this.notices.get(e.key));
+            const index = put(e.level, noticeText(e.text, e.key), this.notices.get(e.key));
             if (e.key) this.notices.set(e.key, index);
           }
           break;
@@ -197,13 +198,13 @@ export class Transcript {
           else if (!success) {
             const message =
               reason.message || reason.error?.message || reason.detail || reason.label || e.message || kind;
-            put('error', (kind === 'blocked' ? 'Blocked · ' : 'Failed · ') + message);
+            put('error', (kind === 'blocked' ? 'Blocked · ' : 'Failed · ') + noticeText(message));
           } else if (!reply) put('warning', 'Turn ended without an assistant reply');
           else put('completion', completion(this.metrics.lastDuration, e.time));
           break;
         }
         case 'error':
-          put('error', e.message || e.error?.message || 'Agent error');
+          put('error', noticeText(e.message || e.error?.message || 'Agent error'));
           break;
         case 'pending.changed':
           this.queued = e.items || [];

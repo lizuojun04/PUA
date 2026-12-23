@@ -9,6 +9,8 @@
 //                                  the same on their own, then one puts it together
 //   seat: {id, agent, node, label, name, cwd, mode?} somebody takes part; the first to use an id has it.
 //                                  `name` is what people call this one (room-names.js)
+//   rename: title                 last rename wins in before order
+//   deleted: true, nodes          final record, retained for offline members
 //   seatMode: {seat, mode}         permission mode for a seat; last one in `before` order wins
 //   say: text, to: [seat]          to nobody in particular when `to` is empty; `start` marks
 //                                  what the room was opened for, `about` the task it answers
@@ -56,7 +58,9 @@ export class RoomLog {
   }
 
   get about() {
-    return this.all().find(record => record.open)?.open;
+    const records = this.all(), open = records.find(record => record.open)?.open;
+    const title = records.findLast(record => record.rename)?.rename;
+    return open && title ? { ...open, title } : open;
   }
 
   get paused() {

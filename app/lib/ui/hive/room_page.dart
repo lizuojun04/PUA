@@ -27,6 +27,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/hive_state.dart';
+import '../bots/bot_sheets.dart' show confirmDelete;
+import '../workspace/text_prompt.dart';
 import '../chat/empty_actions.dart' show quietCardRim;
 import '../chat/render/markdown_body.dart';
 import '../common/empty_view.dart';
@@ -388,6 +390,31 @@ class _RoomPageState extends ConsumerState<RoomPage> {
     _line.requestFocus();
   }
 
+  Future<void> _renameRoom(HiveRoom room) async {
+    final l10n = context.l10n;
+    final title = await showTextPrompt(
+      context,
+      title: l10n.hiveRoomRename,
+      initial: room.view.title,
+      maxLength: 120,
+      validate: (text) => text.isEmpty ? l10n.hiveRoomNameRequired : null,
+    );
+    if (!mounted || title == null || title == room.view.title) return;
+    await hiveTry(context, () => room.source.watch!.renameRoom(room.id, title));
+  }
+
+  Future<void> _deleteRoom(HiveRoom room) async {
+    final l10n = context.l10n;
+    final confirmed = await confirmDelete(
+      context,
+      title: l10n.hiveRoomDeleteTitle(room.view.title),
+      body: l10n.hiveRoomDeleteBody,
+    );
+    if (!mounted || !confirmed) return;
+    final removed = await hiveTry(context, () => room.source.watch!.deleteRoom(room.id));
+    if (mounted && removed && ModalRoute.of(context)?.isCurrent == true) Navigator.of(context).pop();
+  }
+
   Widget _header(BuildContext context, HiveRoom room, HiveModel model) {
     final l10n = context.l10n, theme = Theme.of(context), to = room.view.seats[_to];
     return Padding(
@@ -443,6 +470,17 @@ class _RoomPageState extends ConsumerState<RoomPage> {
               ),
             ),
           ),
+          if (room.source.watch != null)
+            PopupMenuButton<VoidCallback>(
+              key: const ValueKey('hive-room-actions'),
+              icon: const Icon(AppIcons.more),
+              tooltip: l10n.commonMore,
+              onSelected: (run) => run(),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: () => _renameRoom(room), child: Text(l10n.hiveRoomRename)),
+                PopupMenuItem(value: () => _deleteRoom(room), child: Text(l10n.hiveRoomDelete)),
+              ],
+            ),
           // Everybody in the room. A tap shows who is at what; held, it is the dial that picks
           // whom the next words are for (hive_recipient.dart).
           HiveDial(

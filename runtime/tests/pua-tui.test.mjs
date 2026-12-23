@@ -11,7 +11,7 @@ import { callHost, findHost } from '../agent-host/lib/instance.js';
 import { App } from '../agent-host/lib/tui/app.js';
 import { decodeImages } from '../agent-host/lib/agents/image-input.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
-import { history, respond } from '../agent-host/lib/tui/sessions.js';
+import { browse, history, respond } from '../agent-host/lib/tui/sessions.js';
 import { launchArgs } from '../agent-host/lib/tui/config.js';
 import { ownerActions } from '../agent-host/lib/service/owner-actions.js';
 import { command, commands } from '../agent-host/lib/tui/commands.js';
@@ -34,6 +34,7 @@ test('F2 switches agent and scopes history while leaving the global session pick
       .filter((row) => row.value.session)
       .map((row) => row.title);
   assert.deepEqual(history(), ['codex title']);
+  assert.deepEqual(sidebar().slice(0, 3).map(row => row.value.action), ['host', 'hive', 'menu']);
   const agents = sidebar().filter((row) => row.value.action === 'agent');
   assert.deepEqual(
     agents.map((row) => row.detail),
@@ -285,6 +286,78 @@ test('a turn can be steered, queued and cancelled by instance and token', async 
   );
   assert.deepEqual(calls[3], { op: 'cancel', target: { instanceId: 'live', turnToken: 5 } });
 });
+test('file browser references the current host folder while workspace mode returns its path', async () => {
+  for (const folders of [false, true]) {
+    const frames = [];
+    const app = new App((frame) => frames.push(frame));
+    app.cwd = '/work';
+    const sub = '/work/A "folder"';
+    app.link = {
+      alias: 'remote',
+      call: async ({ cwd }) => ({
+        cwd,
+        parent: '/work',
+        files: cwd === sub ? [{ name: '1.jpg', path: sub + '/1.jpg' }] : [{ name: 'A "folder"', dir: true, path: sub }],
+      }),
+    };
+    const run = browse(app, folders);
+    await delay(0);
+    const root = frames.at(-1).menu;
+    app.ui.answer({ id: root.id, index: root.rows.findIndex((row) => row.label.endsWith('A "folder"')) });
+    await delay(0);
+    const dir = frames.at(-1).menu;
+    assert.equal(dir.title, sub);
+    assert.equal(dir.rows[0].label, folders ? 'Select this folder' : 'Reference this folder');
+    assert.equal(dir.rows.some((row) => row.label.endsWith('1.jpg')), !folders);
+    app.ui.answer({ id: dir.id, index: 0 });
+    assert.equal(await run, folders ? sub : undefined);
+    if (!folders) assert.equal(frames.at(-1).insert, '@' + JSON.stringify(sub) + ' ');
+  }
+});
+
+test('questions keep the complete prompt visible when switching to a custom answer', async () => {
+  const frames = [];
+  const app = new App((frame) => frames.push(frame));
+  const question = '请复查'.repeat(55);
+  const part = { question, header: 'Check', id: 'q', detail: 'Details', options: [{ label: '确认' }] };
+  app.log.apply({ events: [{ type: 'question.request', request: { requestId: 'a', questions: [part] } }] });
+  app.call = async (op, data) => {
+    assert.equal(op, 'question');
+    assert.equal(data.answers.answers[0].custom, '回答');
+  };
+  const run = respond(app);
+  const menu = frames.at(-1).menu;
+  assert.equal(menu.title, 'Question');
+  assert.equal(menu.detail, ['Check', question, 'Details'].join('\n'));
+  assert.equal(menu.rows[0].label, '确认');
+  app.ui.answer({ id: menu.id, index: 1 });
+  await delay(0);
+  const prompt = frames.at(-1).menu;
+  assert.equal(prompt.title, menu.title);
+  assert.equal(prompt.detail, menu.detail);
+  app.ui.answer({ id: prompt.id, text: '回答' });
+  await run;
+});
+
+test('shared Codex notices are English without translating conversation text or losing server details', () => {
+  const log = new Transcript();
+  const text = '模型长时间无响应，可按 Esc 中断';
+  log.apply({
+    events: [
+      { type: 'user.message', text },
+      { type: 'notice', level: 'warning', key: 'codex-model-stalled', text },
+      { type: 'notice', level: 'warning', key: 'mcp:docs', text: 'MCP 服务器 docs 启动失败：timeout (30s)' },
+      { type: 'notice', level: 'warning', key: 'custom', text: '保留原文' },
+      { type: 'error', message: 'Codex 进程无法启动：ENOENT' },
+    ],
+  });
+  assert.equal(log.rows[0].text, text);
+  assert.match(log.rows[1].text, /Press Esc to interrupt/);
+  assert.equal(log.rows[2].text, 'MCP server docs failed to start: timeout (30s)');
+  assert.equal(log.rows[3].text, '保留原文');
+  assert.equal(log.rows[4].text, 'Could not start Codex: ENOENT');
+});
+
 test('questions, approvals and a decision from another window settle by request ID', async () => {
   const a = new App(() => {});
   const log = a.log;
@@ -402,7 +475,7 @@ test(
     assert.ok(homeScreen.includes('F2 Agents'));
     assert.ok(!homeScreen.includes('Recent sessions'));
     await send('%0', 'F2');
-    await expect('%0', '› ● Test Echo');
+    await expect('%0', '›  Test Echo');
     await send('%0', 'l');
     await expect('%0', 'Launch arguments');
     await send('%0', 'j', 'j', 'j', 'j', 'l');
@@ -410,7 +483,17 @@ test(
     await send('%0', '--arg "hello world"', 'Enter');
     await expect('%0', 'Launch arguments saved');
     assert.deepEqual(await rpc({ op: 'backend-launch-args', backend: agent.id }), { args: '--arg "hello world"' });
-    await send('%0', 'g', 'j', 'l');
+    await send('%0', 'G', 'j', 'j', 'l');
+    await expect('%0', '+ New room');
+    await expect('%0', 'Activity');
+    await expect('%0', 'Honeycomb');
+    for (const name of ['Device clusters', 'Room hub', 'Agent matrix', 'Honeycomb']) {
+      await send('%0', 'v');
+      await expect('%0', name);
+    }
+    await send('%0', 'h');
+    await expect('%0', 'F2 Agents');
+    await send('%0', 'j', 'l');
     await expect('%0', 'Agents & connections');
     await send('%0', 'l');
     await expect('%0', 'Manage agents');
@@ -451,6 +534,22 @@ test(
     await expect('%0', 'Choose agent');
     await send('%0', 'Escape');
     await expect('%0', 'Select before sending');
+    await send('%0', '/settings', 'Enter');
+    await expect('%0', 'Hive layout');
+    await send('%0', 'j', 'j', 'Enter');
+    await expect('%0', '✓ Honeycomb');
+    await send('%0', 'k', 'Enter');
+    await expect('%0', 'Select before sending');
+    const settings = join(home, '.pua/config/tui/settings.json');
+    assert.equal(JSON.parse(await readFile(settings, 'utf8')).hiveLayout, 'D');
+    await send('%0', '/hive', 'Enter');
+    await expect('%0', 'Agent matrix');
+    await send('%0', 'Escape');
+    await expect('%0', 'Select before sending');
+    await send('%0', '/hive device clusters', 'Enter');
+    await expect('%0', 'Device clusters');
+    await send('%0', 'Escape');
+    await expect('%0', 'Select before sending');
     await send('%0', '/help', 'Enter');
     await expect('%0', 'Ctrl+B / Ctrl+F');
     await expect('%0', '─┼─');
@@ -465,6 +564,11 @@ test(
     assert.deepEqual(JSON.parse(await readFile(join(home, 'last-launch'), 'utf8')), ['--arg', 'hello world']);
     await send('%0', 'F2');
     await expect('%0', 'Test Echo · Examp');
+    await send('%0', 's');
+    await expect('%0', 's Sort by time');
+    assert.equal(JSON.parse(await readFile(settings, 'utf8')).sessionOrder, 'name');
+    await send('%0', 's');
+    await expect('%0', 's Sort by name');
     await send('%0', 'l');
     await expect('%0', 'Move to another agent');
     await send('%0', 'Enter');
@@ -1083,4 +1187,66 @@ test('TUI fits images before submit and retains originals on rejection', { skip:
   await assert.rejects(app.send('look', false, [1]), /Retry/);
   assert.equal(delivery[0].height, 2);
   assert.equal(app.images.get(app.id)[0].base64, png.toString('base64'));
+});
+
+test('Antigravity reads official weekly usage from the selected host once, including zero', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'pua-agy-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const resetsAt = Date.now() + 3600000;
+  const executablePath = join(dir, 'agy');
+  const buckets = [
+    { window: 'daily', remaining_fraction: 0.6 },
+    { window: 'weekly', remaining_fraction: 0, reset_time: new Date(resetsAt).toISOString() },
+  ];
+  const result = { status: 'SUCCESS', command: { data: { groups: [{ name: 'Gemini', buckets }] } } };
+  await writeFile(executablePath, `#!/bin/sh
+test "$*" = "usage --json" || exit 1
+cat >/dev/null
+echo '${JSON.stringify(result)}'
+`, { mode: 0o700 });
+  const backend = { id: 'acp:agy', label: 'Antigravity', executablePath };
+  const actions = ownerActions({ list: async () => [backend] });
+  const heads = [];
+  const app = new App(({ head }) => { if (head) heads.push(head); });
+  let requests = 0;
+  app.agent = backend.id;
+  app.agents = [backend];
+  app.link = { alias: 'lab', call: async request => {
+    requests++;
+    assert.deepEqual(request, { op: 'agy-usage' });
+    return actions[request.op]();
+  }};
+  app.header();
+  app.header();
+  app.ui.view = (_, data) => data;
+  const usage = await command(app, 'usage');
+  assert.equal(requests, 1);
+  assert.equal(usage.allowances[0].remaining, '60%');
+  assert.equal(usage.allowances[1].remaining, '0%');
+  assert.equal(heads.at(-1).weekly.left, 0);
+  assert.equal(heads.at(-1).weekly.resetsAt, resetsAt);
+  backend.activeChannel = { name: 'custom' };
+  app.header();
+  assert.equal(heads.at(-1).weekly, undefined);
+  await assert.rejects(actions['agy-usage'](), /official sign-in/);
+  delete backend.activeChannel;
+  backend.apiKey = true;
+  await assert.rejects(actions['agy-usage'](), /official sign-in/);
+  assert.equal(requests, 1);
+});
+
+test('F2 name ordering preserves pins and sorts duplicate titles by session ID', () => {
+  const frames = [];
+  const app = new App(frame => frames.push(frame));
+  app.link = { alias: 'lab', catalog: ['Zulu', 'alpha ', ' Alpha', 'Beta', 'Z pinned'].map((title, i) =>
+    ({ title, backendId: 'codex', sessionId: String(i), updatedAt: i + 1, pinned: i === 4 })) };
+  app.agent = 'codex';
+  app.live = [];
+  const order = sessionOrder => {
+    app.settings.sessionOrder = sessionOrder;
+    app.showRecent();
+    return frames.at(-1).recent.filter(r => r.value.session).map(r => r.value.session);
+  };
+  assert.deepEqual(order('name'), ['4', '1', '2', '3', '0']);
+  assert.deepEqual(order('recent'), ['4', '3', '2', '1', '0']);
 });

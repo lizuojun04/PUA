@@ -2085,7 +2085,7 @@ export class AgentHub {
     } else {
       if (modes !== undefined) {
         await modes.set(mode);
-      } else if (!(wasSynthetic && mode === 'default')) {
+      } else if (!(canSyntheticBypass && mode === 'default')) {
         throw new AgentError('unsupported', 'this session has no modes');
       }
       if (this.#live.get(key) !== live) throw new AgentError('not-live', 'this session is no longer running on the host');
@@ -2611,7 +2611,10 @@ export class AgentHub {
       // A new registration has no cache entry even when other agents have already been probed.
       const missing = rows.filter(row => row.unknown).map(row => row.id);
       if (missing.length) rows = await this.list({ only: missing });
-      return rows.filter(row => row.installed && row.auth !== 'missing').map(({ id, label }) => ({ id, label }));
+      const grants = await this.mcpAccess?.peerAgents?.();
+      return rows.filter(row => row.installed && row.auth !== 'missing').map(({ id, label }) => ({
+        id, label, ...(grants && !grants.includes(id) && { needsPeers: true }),
+      }));
     };
     const resting = ({ session, activeTurn, queue, cancellation }) => session.status === 'idle' && !activeTurn && queue.length === 0 && !cancellation;
     const describe = ({ key, backendId, label, title, session, asks, desiredMode, syntheticBypass }) => {

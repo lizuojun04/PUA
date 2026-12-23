@@ -156,6 +156,8 @@ App 在 Agent 通道上发 `{op:"link", node}`，主机回 `{node}`，之后同�
 | `room-assign` | `room`、`task`、`to` |
 | `room-answer` | `room`、`task`、`text` |
 | `room-stop` | `room` |
+| `room-rename` | `room`、`title`，单行 1–120 字符。按记录顺序采用最后一次改名，保留房间 ID |
+| `room-delete` | `room`。停止房间工作并删除房间历史、任务和附件。保留工作目录、独立会话和供离线成员同步的删除标记。删除优先于迟到的改名和消息 |
 | `ask-answer` | `key`、`ask`、`option?`（`asks` 里选项的 `id`）、`text?`（问题收人的话时）→ `{}`；已经没人问了得 `{already: true}`；选项不对才是 `bad-request` |
 | `peer-defaults` | `defaults`：各 Agent 新会话的模型、模式等，群里叫来的成员沿用 |
 

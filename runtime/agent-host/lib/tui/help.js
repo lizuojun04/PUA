@@ -15,6 +15,7 @@ const shortcuts = [
   ['', 'Tab / Shift+Tab', 'Next / previous panel'],
   ['', 'Enter / l', 'Select / open options'],
   ['', 'Ctrl+O', 'Open in tmux'],
+  ['', 's in F2', 'Sort sessions by name / time'],
   ['Menus', 'j / k', 'Down / up'],
   ['', 'Ctrl+N / Ctrl+P', 'Next / previous'],
   ['', 'Enter or l', 'Open'],

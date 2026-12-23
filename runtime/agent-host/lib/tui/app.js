@@ -1,3 +1,5 @@
+import { cycleHiveLayout } from './hive.js';
+import { weeklyLimit } from './usage.js';
 import { checkUpdates } from './harness-updates.js';
 import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
@@ -341,7 +343,7 @@ export class App {
       queued: log.queued.length,
       git: this.git,
       context: log.context,
-      weekly: log.weekly?.resetsAt <= Date.now() ? undefined : log.weekly,
+      weekly: weeklyLimit(this),
       steer: this.caps?.steer,
       theme: settings.theme,
       keys: settings.keys,
@@ -602,6 +604,13 @@ export class App {
       if (this.working && this.ui.active?.id === event.id) this.ui.wait();
       return this.ui.answer(event);
     }
+    if (event.action === 'sortSessions') {
+      const sessionOrder = this.settings.sessionOrder === 'name' ? 'recent' : 'name';
+      update('settings', { sessionOrder });
+      this.settings.sessionOrder = sessionOrder;
+      return this.showRecent();
+    }
+    if (event.action === 'hiveLayout') return cycleHiveLayout(this, event.menu);
     if (event.action === 'removeImages') return this.removeImages(event.draft, event.ids);
     if (event.action === 'copy') {
       if (event.draft === this.id) await copyReply(this, event.prompt);

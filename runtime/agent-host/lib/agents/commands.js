@@ -164,6 +164,18 @@ export function createAgentCommands(hub, {
       await hub.rooms.answer({ room: str(message.room, 64), task: str(message.task, 64), text });
       return {};
     },
+    async 'room-rename'(message) {
+      const room = str(message.room, 64), title = typeof message.title === 'string' ? message.title.trim() : '';
+      if (!room || !str(title, 120) || /[\r\n]/.test(title)) throw bad('room and a title of 1–120 characters are required');
+      await hub.rooms.rename({ room, title });
+      return {};
+    },
+    async 'room-delete'(message) {
+      const room = str(message.room, 64);
+      if (!room) throw bad('room is required');
+      await hub.rooms.delete({ room });
+      return {};
+    },
     async 'room-stop'(message) {
       await hub.rooms.stop({ room: str(message.room, 64) });
       return {};
@@ -482,7 +494,9 @@ export function createAgentCommands(hub, {
     },
     async 'mcp-access-set'(message) {
       if (!hub.mcpAccess) throw new AgentError('unsupported', 'MCP sharing is unavailable');
-      return hub.mcpAccess.save(message);
+      const saved = await hub.mcpAccess.save(message);
+      if (message.name === 'peers') hub.peers?.rooms.look();
+      return saved;
     },
     async 'mcp-reconnect'(message) {
       await hub.reconnectMcp(str(message.key, 1024) ?? '', serverOf(message));

@@ -4,6 +4,7 @@ mod editor;
 mod form;
 mod form_draw;
 mod grid;
+mod hive;
 mod image_input;
 mod panel_rows;
 mod panels;

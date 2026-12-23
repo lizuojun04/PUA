@@ -205,9 +205,12 @@ class RoomLog {
   int? _viewed;
   RoomView? _view;
 
+  bool get deleted => _records.values.firstOrNull?.json['deleted'] == true;
+
   /// Whether it was news.
   bool know(RoomRecord record) {
-    if (_records.containsKey(record.id)) return false;
+    if (deleted || _records.containsKey(record.id)) return false;
+    if (record.json['deleted'] == true) _records.clear();
     _records[record.id] = record;
     _sorted = _view = null;
     return true;
@@ -250,7 +253,8 @@ class RoomView {
   final List<RoomRecord> records;
 
   late final JsonMap? _open = records.map((record) => asMap(record.json['open'])).nonNulls.firstOrNull;
-  late final String title = asString(_open?['title']) ?? '';
+  late final String title =
+      records.map((record) => asString(record.json['rename'])).nonNulls.lastOrNull ?? asString(_open?['title']) ?? '';
   late final String? cwd = asString(_open?['cwd']);
 
   /// Everybody answers the same on their own, then one puts it together.

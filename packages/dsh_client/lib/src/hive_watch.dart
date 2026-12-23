@@ -75,6 +75,7 @@ class HiveHostView {
     required this.agents,
     required this.sessions,
     required this.rooms,
+    this.deletedRooms = const {},
     required this.talk,
     this.attachments,
     this.isPhone = false,
@@ -93,6 +94,9 @@ class HiveHostView {
 
   /// Rooms by id, the one last spoken in first.
   final Map<String, RoomLog> rooms;
+
+  /// Suppress stale copies on other devices until they have received the deletion.
+  final Set<String> deletedRooms;
   final List<HiveTalk> talk;
 
   /// What this Host takes along with words said in a room; null when it takes none (an older Host).
@@ -384,7 +388,13 @@ class HiveWatch {
               syntheticBypass: session['syntheticBypass'] == true,
             ),
       ],
-      rooms: Map.fromEntries(rooms.entries.toList()..sort((a, b) => last(b.value) - last(a.value))),
+      deletedRooms: {
+        for (final entry in rooms.entries)
+          if (entry.value.deleted) entry.key,
+      },
+      rooms: Map.fromEntries(
+        rooms.entries.where((entry) => !entry.value.deleted).toList()..sort((a, b) => last(b.value) - last(a.value)),
+      ),
       talk: talk,
       attachments: switch (asMap(here['files'])) {
         final files? => (
@@ -521,6 +531,10 @@ class HiveWatch {
       if (trimmed != null && trimmed.isNotEmpty) 'text': trimmed,
     });
   }
+
+  Future<void> renameRoom(String room, String title) => _channel.request('room-rename', {'room': room, 'title': title});
+
+  Future<void> deleteRoom(String room) => _channel.request('room-delete', {'room': room});
 
   /// Everybody in it stops until the person speaks there again.
   Future<void> stopRoom(String room) => _channel.request('room-stop', {'room': room});

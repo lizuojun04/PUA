@@ -528,6 +528,7 @@ class HiveModel {
         host.isEmpty ? null : devices.where((device) => device.source.view.id == host).firstOrNull;
 
     // Every Host a room is on keeps all of it, as far as it has heard.
+    final deleted = {for (final device in devices) ...device.source.view.deletedRooms};
     final copies = <String, List<(_Device, RoomLog)>>{};
     for (final device in devices) {
       device.source.view.rooms.forEach((id, log) => (copies[id] ??= []).add((device, log)));
@@ -543,6 +544,7 @@ class HiveModel {
     }
 
     copies.forEach((id, copies) {
+      if (deleted.contains(id)) return;
       final log = RoomLog.merged([for (final (_, log) in copies) log]), shown = log.view(until: until);
       if (shown.records.isEmpty) return;
       if (shown.each) {

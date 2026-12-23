@@ -47,6 +47,8 @@ impl State {
         if let Some(left) = weekly {
             right.push_span(" · ".dark_gray());
             right.push_span(format!("Weekly {left}% left").fg(pink));
+        } else if let Some(status) = self.head["weekly"]["status"].as_str() {
+            right.push_span(format!(" · Usage {status}").gray());
         }
         if let (Some(used), Some(max)) = (
             self.head["context"]["used"].as_u64(),
@@ -135,7 +137,7 @@ impl State {
         Some(Line::from(vec![
             format!("{} ", spinner(age.into())).fg(accent),
             clip(label, limit, false).bold(),
-            time.dark_gray(),
+            time.gray(),
         ]))
     }
 
@@ -153,7 +155,7 @@ impl State {
             if on {
                 format!("› {name}").bold().fg(accent)
             } else {
-                format!("  {name}").dark_gray()
+                format!("  {name}").gray()
             }
         };
         line(Line::from(vec![
@@ -171,7 +173,7 @@ impl State {
                 .take(area.height.saturating_sub(2) as usize)
                 .collect();
             if tools.is_empty() {
-                line("No tool calls".dark_gray().into());
+                line("No tool calls".gray().into());
             }
             for tool in tools.into_iter().rev() {
                 let mark = if tool.failed || tool.kind == "error" {
@@ -202,11 +204,7 @@ impl State {
                 label == "Workspace" || label == "Host",
             );
             let gap = w as usize - label.width() - value.width();
-            Line::from(vec![
-                label.dark_gray(),
-                " ".repeat(gap).into(),
-                value.into(),
-            ])
+            Line::from(vec![label.gray(), " ".repeat(gap).into(), value.into()])
         };
         let title = string(&head["title"]);
         let title = if title.is_empty() {
@@ -215,22 +213,24 @@ impl State {
             title
         };
         line(clip(title, w, false).bold().into());
+        if let Some(left) = head["weekly"]["left"].as_u64() {
+            line(pair("Weekly limit", format!("{left}% left")));
+            if let Some(reset) = head["weekly"]["resetsAt"].as_u64() {
+                let now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs();
+                let hours = (reset / 1000).saturating_sub(now).div_ceil(3600);
+                line(pair(
+                    "Resets in",
+                    format!("{}d {}h", hours / 24, hours % 24),
+                ));
+            }
+        } else if let Some(status) = head["weekly"]["status"].as_str() {
+            line(pair("Usage", status.to_owned()));
+        }
         if head["session"] == true {
             let ms = stat("elapsed") + stats["start"].as_u64().map(elapsed).unwrap_or(0);
-            if let Some(left) = head["weekly"]["left"].as_u64() {
-                line(pair("Weekly limit", format!("{left}% left")));
-                if let Some(reset) = head["weekly"]["resetsAt"].as_u64() {
-                    let now = SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_secs();
-                    let hours = (reset / 1000).saturating_sub(now).div_ceil(3600);
-                    line(pair(
-                        "Resets in",
-                        format!("{}d {}h", hours / 24, hours % 24),
-                    ));
-                }
-            }
             line(pair("Turns", stat("turns").to_string()));
             line(pair("Time", duration(ms)));
             line(pair("Steps", stat("steps").to_string()));

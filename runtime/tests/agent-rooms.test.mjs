@@ -19,6 +19,7 @@ test('a person opens a room: one splits the job, the others are woken for the re
   const order = [];
   const s = await stage(t, ['claude', 'codex', 'dsh'], async ({ agent, text, call }) => {
     if (/opened a room/.test(text)) {
+      assert.match(text, /existing room for all work calls .*room="room\/\w+"/);
       assert.match(text, /fix the login/); assert.match(text, /codex and dsh will be woken/);
       const view = await call('work', { add: [{ title: 'find it', steps: ['read', 'try'] }, { title: 'lock it', needs: ['find it'] }, { title: 'timeouts' }] });
       await call('work', { take: idOf(view, 'find it') });
@@ -969,4 +970,83 @@ test('at random: no task is left in idle hands, and nothing runs on for ever', a
   }
   assert.equal(total.done, total.tasks);
   console.log(JSON.stringify(total));
+});
+
+test('room rename preserves history and deletion removes only that room, including across restart', async t => {
+  const { createAgentCommands, runAgentCommand } = await import('../agent-host/lib/agents/commands.js');
+  const play = async () => 'PASS';
+  const s = await stage(undefined, ['a'], play);
+  const ops = createAgentCommands(s);
+  const room = await s.rooms.open({ agents: ['a'], cwd: '/work', text: 'original' });
+  const other = await s.rooms.open({ agents: ['a'], cwd: '/work', text: 'kept' });
+  await s.rooms.say({ room, text: 'attached', files: [{ name: 'a.txt', mediaType: 'text/plain', data: 'YQ==' }] });
+  await s.settle();
+  const rename = title => runAgentCommand(ops,{ op: 'room-rename', room, title });
+  for (const title of ['  ', 'a\nb', 'x'.repeat(121)]) assert.equal((await rename(title)).error.code, 'bad-request');
+  assert.equal((await rename('  新名称  ')).ok, true);
+  assert.equal(s.room(room).about.title, '新名称');
+  assert.equal((await s.rooms.messages(room))[0].say, 'original');
+  await s.rooms.dispose();
+  const again = await stage(undefined, ['a'], play, s.dataRoot);
+  assert.equal(again.room(room).about.title, '新名称');
+  const remove = () => runAgentCommand(createAgentCommands(again), { op: 'room-delete', room });
+  const deleted = remove();
+  const late = assert.rejects(again.rooms.say({ room, text: 'late' }), /deleted|no room/);
+  assert.equal((await deleted).ok, true);
+  await late;
+  assert.equal((await remove()).error.code, 'not-found');
+  assert.deepEqual((await again.rooms.overview()).rooms.map(r => r.id), [other]);
+  await assert.rejects(readdir(join(s.dataRoot, 'rooms', room)), { code: 'ENOENT' });
+  await again.rooms.dispose();
+  const stored = await readFile(join(s.dataRoot, 'hive', 'rooms.jsonl'), 'utf8');
+  assert.doesNotMatch(stored, /original|attached|新名称/);
+  const last = await stage(t, ['a'], play, s.dataRoot);
+  assert.deepEqual((await last.rooms.overview()).rooms.map(r => r.id), [other]);
+  assert.equal(last.room(room).all()[0].deleted, true);
+});
+
+test('room rename and deletion propagate to another Host and stale records cannot reopen it', async t => {
+  const a = await stage(t, ['a'], async () => 'PASS', undefined, 'n1');
+  const b = await stage(t, ['b'], async () => 'PASS', undefined, 'n2');
+  const connect = () => {
+    const w1 = a.node.link(b.node.id, frame => setImmediate(() => w2.receive(structuredClone(frame))));
+    const w2 = b.node.link(a.node.id, frame => setImmediate(() => w1.receive(structuredClone(frame))));
+    return () => { w1.down(); w2.down(); };
+  };
+  const cut = connect();
+  const remote = 'b@' + b.rooms.self;
+  await until(() => a.rooms.others.agents().some(agent => agent.id === remote));
+  const room = await a.rooms.open({ agents: ['a', remote], cwd: '/work', text: 'original' });
+  await a.settle();
+  await until(() => b.room(room).about?.title === 'original');
+  await b.rooms.rename({ room, title: 'updated' });
+  await until(() => a.room(room).about?.title === 'updated');
+  cut();
+  await a.rooms.delete({ room });
+  await b.rooms.rename({ room, title: 'late' });
+  const end = connect();
+  await until(() => b.room(room).all()[0]?.deleted);
+  await b.settle();
+  assert.deepEqual((await b.rooms.overview()).rooms, []);
+  assert.deepEqual((await a.rooms.overview()).rooms, []);
+  end();
+});
+
+test('deletion stops only work for the removed room, even when a late reply arrives', async t => {
+  const gate = Promise.withResolvers();
+  const s = await stage(t, ['a'], async () => { await gate.promise; return 'late reply'; });
+  const room = await s.rooms.open({ agents: ['a'], cwd: '/work', text: 'busy' });
+  await until(() => s.running() === 1);
+  const active = [...s.sessions.values()][0];
+  const other = await s.open('a');
+  try {
+    await s.rooms.delete({ room });
+    assert.equal(active.stop, true);
+    assert.ok(!s.sessions.get(other).stop);
+  } finally {
+    gate.resolve();
+  }
+  await s.settle();
+  assert.deepEqual(s.said(room), []);
+  assert.deepEqual((await s.rooms.overview()).rooms, []);
 });

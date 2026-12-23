@@ -20,7 +20,7 @@ fn options(field: &Field, value: &Value, width: u16, accent: Color) -> Line<'sta
             active = label.clone();
             row.push_span(format!("[{label}] ").fg(accent).bold());
         } else {
-            row.push_span(format!(" {label}  ").dark_gray());
+            row.push_span(format!(" {label}  ").gray());
         }
     }
     if row.width() > width as usize {
@@ -75,7 +75,7 @@ impl Form {
             self.message.as_str().fg(accent)
         };
         let footer = area.bottom() - 1;
-        f.render_widget(format!("{hint}{tip}").dark_gray(), row(footer));
+        f.render_widget(format!("{hint}{tip}").gray(), row(footer));
         let mut bottom = footer;
         if !status.content.is_empty() {
             bottom -= 1;
@@ -226,7 +226,7 @@ impl Form {
                             string(value)
                         };
                         let preview = if text.is_empty() {
-                            field.placeholder.clone().dark_gray()
+                            field.placeholder.clone().gray()
                         } else {
                             clip(text, available - 2, false).into()
                         };

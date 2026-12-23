@@ -105,7 +105,7 @@ fn vim_navigation_preserves_draft_and_session_selection() {
             && wide.contains("Info")
             && !wide.contains("Files")
     );
-    for c in "jjl".chars() {
+    for c in "jjkl".chars() {
         press(&mut s, Char(c));
     }
     assert_eq!(s.out.last().unwrap()["name"], "trajectory");
@@ -151,6 +151,41 @@ fn menu_refresh_keeps_the_selected_filtered_row_and_vim_keys() {
     assert_eq!(state.out.last().unwrap()["index"], 2);
     press(&mut state, Char('h'));
     assert_eq!(state.out.last().unwrap(), &json!({"id":2,"cancel":true}));
+}
+
+#[test]
+fn long_questions_scroll_independently_of_choices_and_custom_answers() {
+    let mut s = home();
+    for input in [false, true] {
+        let detail = format!(
+            "Start {} end of question",
+            "请确认操作是否正确。".repeat(14)
+        );
+        let mut menu = json!({"id":1,"title":"Question","detail":detail,"input":input});
+        if !input {
+            menu["rows"] = json!([{"label":"Yes"},{"label":"No"}]);
+        }
+        s.receive(json!({"menu":menu})).unwrap();
+        let page = rows(&screen(&mut s, 42, 10));
+        assert!(page.contains("Start") && page.contains("PgUp/PgDn"));
+        assert_eq!(page.contains(" "), !input);
+        if input {
+            press(&mut s, Char('x'));
+        } else {
+            assert!(page.contains("› Yes"));
+            press(&mut s, Char('j'));
+        }
+        for _ in 0..5 {
+            press(&mut s, PageDown);
+        }
+        let end = rows(&screen(&mut s, 42, 10));
+        assert!(end.contains("question"), "{end}");
+        assert!(end.contains(if input { "› x" } else { "› No" }), "{end}");
+        press(&mut s, PageUp);
+        assert!(!rows(&screen(&mut s, 42, 10)).contains("end of question"));
+        let resized = rows(&screen(&mut s, 100, 30));
+        assert!(resized.contains("Start") && !resized.contains("PgUp/PgDn"));
+    }
 }
 
 #[test]
@@ -275,6 +310,7 @@ fn session_colors_survive_focus_and_separators_are_not_clickable() {
     let buf = screen(&mut s, 152, 34);
     for y in [4, 6, 9] {
         assert_eq!(buf[(2, y)].symbol(), "─");
+        assert_eq!(buf[(2, y)].fg, Color::from_u32(0x5a6e96));
         s.event(Event::Mouse(MouseEvent {
             kind: MouseEventKind::Down(crossterm::event::MouseButton::Left),
             column: 4,
@@ -285,16 +321,18 @@ fn session_colors_survive_focus_and_separators_are_not_clickable() {
     }
     for (i, (icon, color)) in [
         ("", Color::Reset),
-        ("󰍡", Color::LightBlue),
-        ("󰐊", Color::Green),
-        ("󰏤", Color::Green),
+        ("󰍡", Color::from_u32(0x63c7ff)),
+        ("󰐊", Color::from_u32(0x37ddb1)),
+        ("󰏤", Color::from_u32(0xff9e64)),
     ]
     .into_iter()
     .enumerate()
     {
         let y = 11 + i as u16 * 2;
         assert_eq!(buf[(3, y)].symbol(), icon);
+        assert_eq!(buf[(3, y)].fg, color);
         assert_eq!(buf[(5, y)].fg, color);
+        assert_eq!(buf[(5, y)].bg, Color::Reset);
     }
     for h in 6..21 {
         press(&mut s, Char('g'));
@@ -403,6 +441,35 @@ fn chat_has_two_blank_cells_on_each_side_with_or_without_sidebars() {
 }
 
 #[test]
+fn user_and_code_frames_have_distinct_foregrounds_and_no_background() {
+    let mut s = home();
+    s.receive(
+        json!({"head":{"session":true,"id":"chat"},"commands":[],"rows":[
+            {"kind":"user","text":"Question"},
+            {"kind":"assistant","text":"~~~User\nexample\n~~~"}
+        ]}),
+    )
+    .unwrap();
+    for theme in ["terminal", "night", "plain"] {
+        s.head["theme"] = json!(theme);
+        let buf = screen(&mut s, 96, 24);
+        let borders: Vec<_> = buf
+            .content
+            .iter()
+            .filter(|cell| matches!(cell.symbol(), "╭" | "╮" | "│" | "╰" | "╯"))
+            .map(|cell| cell.fg)
+            .collect();
+        let (user, code) = if theme == "plain" {
+            (Color::Reset, Color::Reset)
+        } else {
+            (Color::from_u32(0x0781e5), Color::from_u32(0x27a1b9))
+        };
+        assert_eq!(borders, [[user; 6], [code; 6]].concat());
+        assert!(buf.content.iter().all(|cell| cell.bg == Color::Reset));
+    }
+}
+
+#[test]
 fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request() {
     let mut s = home();
     s.transcript.tmux = true;
@@ -444,9 +511,9 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
             .unwrap()
             .fg
     };
-    assert_eq!(fg("╭"), Color::Rgb(122, 162, 247));
+    assert_eq!(fg("╭"), Color::from_u32(0x27a1b9));
     assert_eq!(fg("┼"), Color::Rgb(77, 193, 186));
-    assert_eq!(fg("+"), Color::Green);
+    assert_eq!(fg("+"), Color::from_u32(0x15c292));
     key(&mut s, 't');
     let expanded = rows(&screen(&mut s, 160, 34));
     assert!(expanded.contains("check.lua") && expanded.contains("stderr"));
@@ -884,6 +951,11 @@ fn weekly_limit_matches_status_details_and_narrow_chat() {
     );
     press(&mut s, F(3));
     assert!(rows(&screen(&mut s, 48, 16)).contains("Weekly 62%"));
+    s.receive(json!({"head":{"id":"agy","agent":"Antigravity","weekly":{"left":0,"resetsAt":1999999999000u64}},"commands":[]})).unwrap();
+    press(&mut s, F(3));
+    let agy = rows(&screen(&mut s, 162, 31));
+    assert!(agy.contains("Weekly 0% left") && agy.contains("Resets in"));
+    press(&mut s, F(3));
     s.receive(json!({"head":{"id":"b","session":true,"agent":"DSH"},"commands":[]}))
         .unwrap();
     assert!(!rows(&screen(&mut s, 100, 20)).contains("Weekly"));
@@ -907,7 +979,7 @@ fn image_marks_follow_draft_edits_send_rejection_and_session_switches() {
     assert!(
         pic.content
             .iter()
-            .any(|c| c.symbol() == "[" && c.fg == Color::Cyan)
+            .any(|c| c.symbol() == "[" && c.fg == Color::from_u32(0x2ad2dd))
     );
     assert!(
         pic.content
@@ -1103,4 +1175,138 @@ fn tool_tree_limits_branches_and_completion_has_no_meta_prefix() {
         assert!(!page.contains("fourth.js"));
         assert!(page.contains("git status ; rg | cut"));
     }
+}
+
+#[test]
+fn sidebar_cycles_between_host_and_last_chat_and_opens_live_hive() {
+    let mut s = home();
+    let mut recent = vec![
+        json!({"title":"Home","value":{"action":"host"}}),
+        json!({"title":"Hive","value":{"action":"hive"}}),
+        json!({"title":"Menu","value":{"action":"menu"}}),
+    ];
+    recent.extend(s.recent.clone());
+    s.receive(json!({"recent":recent})).unwrap();
+    press(&mut s, F(2));
+    press(&mut s, Char('g'));
+    press(&mut s, Char('k'));
+    assert!(rows(&screen(&mut s, 95, 18)).contains("Title 54"));
+    press(&mut s, Down);
+    press(&mut s, Enter);
+    assert_eq!(s.out.last().unwrap()["name"], "host");
+    key(&mut s, 'n');
+    press(&mut s, Char('l'));
+    assert_eq!(s.out.last().unwrap()["name"], "hive");
+    let data = json!({"devices":[{"name":"Home","agents":[{"label":"Codex","id":"a"}]},{"name":"Lab","agents":[{"label":"Antigravity","id":"b"}]}],"activity":[{"room":"Test","task":"Build","state":"doing"}]});
+    let a = json!({"label":"+ New room","value":null});
+    let b = json!({"label":"Test","value":"room","members":["a"]});
+    s.receive(json!({"menu":{"id":9,"rows":[a,b],"hive":data}}))
+        .unwrap();
+    press(&mut s, Char('j'));
+    for (w, h) in [(20, 6), (55, 14), (86, 28), (132, 36)] {
+        let view = rows(&screen(&mut s, w, h));
+        assert!(view.contains("Hive") && view.contains("Test"));
+        if w > 90 {
+            for text in [
+                "2 devices · 2 agents",
+                "Rooms",
+                "Codex",
+                "Antigravity",
+                "Activity",
+                "Build",
+            ] {
+                assert!(view.contains(text), "{text}");
+            }
+        }
+    }
+    s.receive(
+        json!({"update":9,"hive":data,"sessionRows":[a,{"label":"Other","value":"other"},b]}),
+    )
+    .unwrap();
+    press(&mut s, Enter);
+    assert_eq!(s.out.last().unwrap()["value"], "room");
+}
+
+#[test]
+fn hive_distinguishes_ssh_views_from_agents_available_to_a_room() {
+    let mut s = home();
+    s.receive(
+        json!({"menu":{"id":4,"rows":[{"label":"+ New room","value":null},
+        {"label":"Link lab to Hive","value":":link:lab"}],
+        "hive":{"devices":[{"name":"Home","agents":[{"label":"Codex","id":"a"}]},
+        {"name":"lab","agents":[],"ssh":true}],"activity":[]}}}),
+    )
+    .unwrap();
+    let view = rows(&screen(&mut s, 128, 28));
+    for text in [
+        "2 devices · 1 agent",
+        "Link lab to Hive",
+        "SSH only · Link to Hive",
+    ] {
+        assert!(view.contains(text), "{text}");
+    }
+    press(&mut s, Down);
+    press(&mut s, Enter);
+    assert_eq!(s.out.last().unwrap()["value"], ":link:lab");
+}
+
+#[test]
+fn hive_layout_switches_preserve_room_and_filter_keys() {
+    let mut s = home();
+    let data = json!({"devices":[
+        {"name":"Home","agents":[{"label":"Codex","id":"a","backend":"codex"},{"label":"Antigravity","id":"b","backend":"agy"}]},
+        {"name":"Lab","agents":[{"label":"DSH","id":"c","backend":"dsh"}]}],
+        "activity":[{"room":"Review","task":"Build","state":"doing","by":"Antigravity"}]});
+    s.receive(
+        json!({"menu":{"id":7,"rows":[{"label":"+ New room","value":null},
+        {"label":"Review","value":"r","members":["a","b","c"],"working":["b"],"waiting":["c"]}],
+        "hive":data}}),
+    )
+    .unwrap();
+    press(&mut s, Down);
+    for (id, name) in [
+        ("A", "Device clusters"),
+        ("B", "Room hub"),
+        ("D", "Agent matrix"),
+        ("E", "Honeycomb"),
+    ] {
+        press(&mut s, Char('v'));
+        assert_eq!(
+            s.out.pop().unwrap(),
+            json!({"action":"hiveLayout","menu":7})
+        );
+        s.receive(json!({"update":7,"hiveLayout":id})).unwrap();
+        for (w, h) in [(20, 6), (34, 12), (88, 18), (110, 26), (150, 38)] {
+            let view = rows(&screen(&mut s, w, h));
+            assert!(view.contains("Review"), "{view}");
+            if w >= 110 {
+                for text in [name, "Home", "Lab", "Rooms", "Activity"] {
+                    assert!(view.contains(text), "{view}");
+                }
+                if id == "D" {
+                    for text in ["Lead", "Working", "Waiting"] {
+                        assert!(view.contains(text), "{view}");
+                    }
+                }
+            }
+        }
+        press(&mut s, Char('i'));
+        let expanded = rows(&screen(&mut s, 110, 26));
+        for text in [
+            "Build",
+            "Rooms",
+            "Activity",
+            "Lab",
+            "Home",
+            "shrink activity",
+        ] {
+            assert!(expanded.contains(text), "{expanded}");
+        }
+    }
+    press(&mut s, Char('i'));
+    press(&mut s, Char('/'));
+    press(&mut s, Char('v'));
+    assert!(s.out.is_empty());
+    press(&mut s, Enter);
+    assert_eq!(s.out.last().unwrap()["value"], "r");
 }

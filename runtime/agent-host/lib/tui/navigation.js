@@ -1,14 +1,17 @@
 import { sessionTools } from './session-tools.js';
 import { option } from './ui.js';
+import { orderSessions } from './sessions.js';
 import { tableRows } from './catalog.js';
 
 export function sidebar(app) {
   const all = app.recent.filter((s) => s.backendId === app.agent);
+  const byName = app.settings.sessionOrder === 'name';
   const archived = all.filter((s) => s.archived);
   const showArchive = app.archived && archived.length > 0;
   const sessions = showArchive ? archived : all.filter((s) => !s.archived);
   const actions = [
     ['host', app.host, 'Switch host'],
+    ['hive', 'Hive', 'Rooms & activity'],
     ['menu', 'Menu', 'Settings & more'],
     ...app.agents
       .filter((b) => b.installed)
@@ -25,11 +28,11 @@ export function sidebar(app) {
         return ['agent', b.label, b.maintenance || (available ? '↑ ' : '') + via, b.id];
       }),
     ['workspace', 'Workspace', 'Choose folder'],
-    ['new', '+ New chat', app.current?.label],
+    ['new', 'New chat', app.current?.label],
     [
       'resume',
-      'Recent · ' + (all.length - archived.length),
-      showArchive ? 'Back to recent' : 'Browse sessions',
+      (byName ? 'Name · ' : 'Recent · ') + (all.length - archived.length),
+      showArchive ? 'Back to sessions' : byName ? 's Sort by time' : 's Sort by name',
       app.agent,
     ],
     ...(archived.length
@@ -38,7 +41,7 @@ export function sidebar(app) {
   ];
   return [
     ...actions.map(([action, title, detail, agent]) => ({ title, detail, value: { action, agent } })),
-    ...tableRows(sessions, app.agents),
+    ...tableRows(orderSessions(sessions, app.settings.sessionOrder), app.agents),
   ];
 }
 

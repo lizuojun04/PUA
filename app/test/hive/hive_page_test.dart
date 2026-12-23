@@ -95,6 +95,14 @@ class _Asked extends HiveWatch {
 class _Said extends HiveWatch {
   _Said(this.said, [this.gate]) : super(AgentChannel(() => throw const DshClosedException('a test')));
 
+  final actions = <String>[];
+
+  @override
+  Future<void> renameRoom(String room, String title) async => actions.add('rename $room $title');
+
+  @override
+  Future<void> deleteRoom(String room) async => actions.add('delete $room');
+
   final List<(String, int, String)> said;
   final Completer<void>? gate;
 
@@ -352,6 +360,34 @@ void main() {
         ),
       ),
   ];
+
+  testWidgets('room actions rename by ID and require confirmation to delete', (tester) async {
+    final watch = _Said([]);
+    await open(tester, const HivePage(), sources: withFiles(watch));
+    await reach(tester, find.text('登录重构'));
+    await tester.tap(find.text('登录重构'));
+    await run(tester, 900);
+    Future<void> tap(Finder item) async {
+      await tester.tap(item);
+      await run(tester, 500);
+    }
+
+    final actions = find.byKey(const ValueKey('hive-room-actions'));
+    await tap(actions);
+    await tap(find.text('重命名房间'));
+    await tester.enterText(find.byType(TextField).last, '新名称');
+    await tap(find.text('保存'));
+    expect(watch.actions, ['rename r1 新名称']);
+    await tap(actions);
+    await tap(find.text('删除房间'));
+    await tap(find.text('取消'));
+    expect(watch.actions, hasLength(1));
+    await tap(actions);
+    await tap(find.text('删除房间'));
+    await tap(find.text('删除'));
+    expect(watch.actions, ['rename r1 新名称', 'delete r1']);
+    expect(find.byType(RoomPage), findsNothing);
+  });
 
   testWidgets('pictures go with the words from the + at the composer, and alone too', (tester) async {
     final said = <(String, int, String)>[];

@@ -145,6 +145,30 @@ void main() {
     expect(view.talk, isEmpty);
   });
 
+  test('room management uses room IDs, keeps the latest name and ignores stale copies after deletion', () async {
+    host
+      ..here(false)
+      ..room('r1');
+    await watch.start();
+    await until((view) => view.rooms['r1']?.view().title == 'fix it');
+    await watch.renameRoom('r1', 'Updated');
+    expect(
+      host.asked.last,
+      allOf(containsPair('op', 'room-rename'), containsPair('room', 'r1'), containsPair('title', 'Updated')),
+    );
+    host
+      ..record('r1', 3, {'rename': 'Updated'})
+      ..record('r1', 2, {'rename': 'Earlier'});
+    await until((view) => view.rooms['r1']?.view().title == 'Updated');
+    await watch.deleteRoom('r1');
+    expect(host.asked.last, allOf(containsPair('op', 'room-delete'), containsPair('room', 'r1')));
+    host
+      ..record('r1', 4, {'deleted': true})
+      ..record('r1', 5, {'rename': 'Late'});
+    final view = await until((view) => view.deletedRooms.contains('r1'));
+    expect(view.rooms, isEmpty);
+  });
+
   test('live talk keeps the latest 500 across batches', () async {
     host.here(false);
     void say(int i) => host.node.append('talk', {'time': i, 'from': 'a', 'to': 'b'});

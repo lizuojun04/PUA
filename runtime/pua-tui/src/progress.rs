@@ -95,5 +95,5 @@ pub fn draw(
     } else {
         "Esc hide · operation continues on host"
     };
-    f.render_widget(tip.dark_gray(), row(h - 2));
+    f.render_widget(tip.gray(), row(h - 2));
 }

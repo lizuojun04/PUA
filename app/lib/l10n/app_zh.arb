@@ -7597,6 +7597,18 @@
   },
   "roomPaused": "都停下了，说句话就接着做",
   "roomAddTask": "加一件事",
+  "hiveRoomRename": "重命名房间",
+  "hiveRoomNameRequired": "请输入房间名称",
+  "hiveRoomDelete": "删除房间",
+  "hiveRoomDeleteTitle": "删除“{title}”？",
+  "@hiveRoomDeleteTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "hiveRoomDeleteBody": "将停止房间内的工作，并从各设备删除该房间的消息、任务和附件。工作目录中的文件会保留。",
   "roomStopAll": "全部停下",
   "roomOther": "别的…",
   "roomFailed": "没有送到：{reason}",
