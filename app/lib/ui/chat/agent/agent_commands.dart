@@ -1,4 +1,4 @@
-import 'package:dsh_client/dsh_client.dart' show AgentCommand, AgentSessionCapabilities;
+import 'package:dsh_client/dsh_client.dart' show AgentCommand;
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
@@ -52,11 +52,17 @@ List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required S
     'codex' => 'approvals',
     _ => 'mode',
   };
-  final own = [
+  final own = {
     'new',
     if (caps.canSwitchModel || caps.efforts.isNotEmpty) 'model',
     if (caps.modes.isNotEmpty) mode,
-    if (caps.context || caps.compact || transcript.contextMax != null || transcript.rateLimits.isNotEmpty) 'context',
+    if (caps.context ||
+        caps.compact ||
+        caps.weeklyLeft != null ||
+        view.backendId == 'acp:agy' ||
+        transcript.contextMax != null ||
+        transcript.rateLimits.isNotEmpty)
+      'context',
     if (caps.goals) 'goal',
     if (caps.compact) 'compact',
     if (caps.init) 'init',
@@ -66,7 +72,14 @@ List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required S
     if (channels) 'channel',
     'terminal',
     'settings',
-  ];
+    for (final command in caps.commands)
+      if (switch (command.name) {
+        'cost' || 'usage' || 'agents' || 'mcp' => true,
+        'mode' || 'permissions' || 'approvals' => caps.modes.isNotEmpty,
+        _ => false,
+      })
+        command.name,
+  };
   final group = l10n.agentSlashGroupApp;
   final preferLocalized = !l10n.localeName.startsWith('en');
   return [
@@ -74,31 +87,30 @@ List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required S
       if (_faceOf(l10n, name) case final face?)
         SlashCommand(name: name, label: face.label, description: face.hint, kind: SlashCommandKind.app, group: group),
     for (final command in caps.commands)
-      if (!own.contains(command.name)) _agentRow(l10n, command, caps, group: agent, preferLocalized: preferLocalized),
+      if (own.contains(command.name))
+        SlashCommand(
+          name: 'agent:${command.name}',
+          label: command.name,
+          description: command.description ?? '',
+          hint: command.argumentHint,
+          kind: SlashCommandKind.host,
+          group: agent,
+        )
+      else
+        _agentRow(l10n, command, group: agent, preferLocalized: preferLocalized),
   ];
 }
 
-SlashCommand _agentRow(
-  L10n l10n,
-  AgentCommand command,
-  AgentSessionCapabilities caps, {
-  required String group,
-  required bool preferLocalized,
-}) {
+SlashCommand _agentRow(L10n l10n, AgentCommand command, {required String group, required bool preferLocalized}) {
   final face = _faceOf(l10n, command.name);
   final native = command.description?.trim() ?? '';
-  final opens = switch (command.name) {
-    'cost' || 'usage' || 'agents' || 'mcp' => true,
-    'mode' || 'permissions' || 'approvals' => caps.modes.isNotEmpty,
-    _ => false,
-  };
   final hint = command.argumentHint?.trim();
   return SlashCommand(
     name: command.name,
     label: face?.label ?? command.name,
     description: face != null && (native.isEmpty || (preferLocalized && !_cjk.hasMatch(native))) ? face.hint : native,
-    hint: opens || hint == null || hint.isEmpty ? null : hint,
-    kind: opens ? SlashCommandKind.app : SlashCommandKind.host,
+    hint: hint == null || hint.isEmpty ? null : hint,
+    kind: SlashCommandKind.host,
     group: group,
   );
 }

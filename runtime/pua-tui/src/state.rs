@@ -133,7 +133,11 @@ impl State {
             } else {
                 vec![]
             };
-            self.commands = serde_json::from_value(v["commands"].take())?;
+            let commands = serde_json::from_value(v["commands"].take())?;
+            if self.commands != commands {
+                self.selected = None;
+                self.commands = commands;
+            }
         }
         if let Some(msg) = v["notice"].as_str() {
             self.notice = rich::clean(msg).replace('\n', " ");

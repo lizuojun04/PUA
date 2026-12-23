@@ -14,6 +14,8 @@ class AgentMcpAccess {
       name = row['name'] as String,
       source = row['source'] as String,
       version = row['version'] as String,
+      excludedAgents = (row['excludedAgents'] as List? ?? []).cast<String>().toSet(),
+      shareable = row['shareable'] != false,
       agents = (row['agents'] as List).cast<String>().toSet(),
       localHttp = row['localHttp'] == true,
       supervised = row['supervised'] == true,
@@ -29,6 +31,8 @@ class AgentMcpAccess {
   final String source;
   final String version;
   final Set<String> agents;
+  final Set<String> excludedAgents;
+  final bool shareable;
   final bool localHttp;
   final bool supervised;
   final bool shared;

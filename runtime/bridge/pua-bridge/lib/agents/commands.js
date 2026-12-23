@@ -81,7 +81,7 @@ function channelIdOf(message, optional = false) {
 }
 
 export async function agentSnapshot(hub, key) {
-  const attach = await hub.prepareAttachment(key);
+  const attach = await hub.prepareAttachment(key, true);
   const { detach, ...view } = attach(() => {});
   detach();
   return view;
@@ -216,7 +216,7 @@ export function createAgentCommands(hub, {
     settings(message) {
       const { idleMinutes, maxLive, scanWsl } = message;
       if (idleMinutes !== undefined && ![0, 5, 10, 30, 60].includes(idleMinutes)) throw bad('idleMinutes must be 0, 5, 10, 30 or 60');
-      if (maxLive !== undefined && (!Number.isInteger(maxLive) || maxLive < 1 || maxLive > 8)) throw bad('maxLive must be an integer from 1 to 8');
+      if (maxLive !== undefined && (!Number.isSafeInteger(maxLive) || maxLive < 1)) throw bad('maxLive must be a positive integer');
       if (scanWsl !== undefined && typeof scanWsl !== 'boolean') throw bad('scanWsl must be a boolean');
       return hub.settings({ idleMinutes, maxLive, scanWsl });
     },
@@ -245,10 +245,15 @@ export function createAgentCommands(hub, {
     'backend-updates'(message) {
       return hub.updates(str(message.backend, 128), message.refresh === true, message.ifRevision);
     },
+    'backend-versions'(message) {
+      const backend = str(message.backend, 128);
+      if (!backend) throw bad('backend required');
+      return hub.versions(backend);
+    },
     'backend-update'(message) {
       const backend = str(message.backend, 128), version = str(message.version, 100);
       if (!backend || !version) throw bad('backend and version required');
-      return hub.install(backend, progress => push({ op: 'install-progress', backend, requestId: message.id, ...progress }), 'update', version);
+      return hub.install(backend, progress => push({ op: 'install-progress', backend, requestId: message.id, ...progress }), message.exact === true ? 'version' : 'update', version);
     },
     'backend-reload'(message) {
       const backend = str(message.backend, 128);
@@ -278,7 +283,7 @@ export function createAgentCommands(hub, {
       const backendId = str(message.backend, 128);
       if (!backendId) throw bad('backend is required');
       const mode = str(message.mode, 128) || undefined;
-      const key = await hub.start({ backendId, target: targetOf(message.target), locale: message.lang, ...(mode ? { mode } : {}) });
+      const key = await hub.start({ backendId, opening: true, target: targetOf(message.target), locale: message.lang, ...(mode ? { mode } : {}) });
       return message.feed === true ? hub.view(key) : attach(key);
     },
     async attach(message) {
@@ -346,6 +351,10 @@ export function createAgentCommands(hub, {
       const mode = str(message.mode, 256);
       if (!mode) throw bad('mode is required');
       return hub.setMode(str(message.key, 1024) ?? '', mode);
+    },
+    'harness-usage'(message) {
+      if (message.detail !== undefined && !CONTEXT_DETAILS.has(message.detail)) throw bad('Invalid context detail');
+      return hub.usage(str(message.key, 1024) ?? '', message.detail);
     },
     async effort(message) {
       const effort = message.effort === null ? null : str(message.effort, 256);

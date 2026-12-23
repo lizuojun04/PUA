@@ -230,10 +230,9 @@ class McpAccessSheetState extends ConsumerState<McpAccessSheet> {
                   true);
     final labels = {
       for (final agent in widget.labels.entries)
-        if (agent.key != 'dsh' || const {'mobile', 'builtin', 'official'}.contains(widget.server.source))
-          agent.key: agent.value,
+        if (!widget.server.excludedAgents.contains(agent.key)) agent.key: agent.value,
       for (final id in widget.server.agents)
-        if (id != 'dsh') id: widget.labels[id] ?? mcpAgentName(id),
+        if (!widget.server.excludedAgents.contains(id)) id: widget.labels[id] ?? mcpAgentName(id),
     };
     final preferred = ref.watch(primaryAgentProvider).value;
     final ordered = labels.entries.toList();
@@ -398,7 +397,7 @@ class McpAccessSheetState extends ConsumerState<McpAccessSheet> {
                       },
               ),
             ],
-            if (labels.isNotEmpty && widget.server.source != 'builtin' && widget.server.source != 'official') ...[
+            if (labels.isNotEmpty && widget.server.source != 'builtin' && widget.server.shareable) ...[
               const Divider(indent: 16, endIndent: 16),
               ListPageRow(
                 icon: AppIcons.remoteHosts,

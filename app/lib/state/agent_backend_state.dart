@@ -414,8 +414,7 @@ class AgentChatController extends Notifier<AgentChatView> {
       try {
         final stored = (await SharedPreferences.getInstance()).getString(name);
         _recalled.putIfAbsent(name, () => _decode(stored, backend));
-      } catch (_) {
-      }
+      } catch (_) {}
     }
     if (!ref.mounted || generation != _generation || !identical(channel, _channel)) return;
     final saved = _recalled[name];
@@ -899,7 +898,7 @@ class AgentChatController extends Notifier<AgentChatView> {
       ];
       Future<AgentSubmitReceipt> submit(String key) => channel.submit(
         key,
-        withUploadedFiles(trimmed, files),
+        withUploadedFiles(trimmed.replaceFirst(RegExp(r'^/agent:'), '/'), files),
         clientMessageId: id,
         placement: !state.steersWhileRunning && state.capabilities.queues
             ? 'followup'
@@ -1096,6 +1095,8 @@ class AgentChatController extends Notifier<AgentChatView> {
     if (!await _channel!.setModel(key, model)) return;
     _transcript.model = model;
     state = _view(capabilities: state.capabilities.copyWith(model: model));
+    final caps = await _channel!.capabilities(key);
+    if (ref.mounted && state.session?.key == key) state = _view(capabilities: caps);
   });
 
   void setPendingMode(String? mode) {
@@ -1229,9 +1230,16 @@ class AgentChatController extends Notifier<AgentChatView> {
 
   Future<AgentContextUsage?> contextUsage() async {
     final key = state.session?.key;
-    if (key == null || _channel == null || !state.capabilities.context) return null;
+    if (key == null || _channel == null) return null;
     try {
-      return await _channel!.contextUsage(key, full: true);
+      final usage = await _channel!.harnessUsage(key);
+      if (!ref.mounted || state.session?.key != key) return null;
+      if (usage.weeklyLeft != null) {
+        state = _view(
+          capabilities: state.capabilities.copyWith(weeklyLeft: usage.weeklyLeft, weeklyReset: usage.weeklyReset),
+        );
+      }
+      return usage.context;
     } catch (_) {
       return null;
     }

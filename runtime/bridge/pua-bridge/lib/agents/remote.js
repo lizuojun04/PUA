@@ -6,7 +6,8 @@ import { AgentError, AgentHub } from './hub.js';
 import { agentFailure, agentString, createAgentCommands, runAgentCommand } from './commands.js';
 import { takeFrames, watchFrames } from './link.js';
 import { remoteAgentError, watchAgent } from './watch.js';
-import { McpAccess, mcpEntries, connectMcp } from './mcp-access.js';
+import { mcpEntries } from './dsh-mcp-source.js';
+import { McpAccess, connectMcp } from './mcp-access.js';
 
 import { readAgentImage } from './image-bytes.js';
 

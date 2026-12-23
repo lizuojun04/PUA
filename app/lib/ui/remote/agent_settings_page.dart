@@ -397,8 +397,8 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
               gap,
               _NewChatDefaults(backendId: _id, label: backend.label),
               AgentInventoryCard(backendId: _id),
-              AgentUpdateCard(backend: backend),
             ],
+            if (backend.installed || backend.versioned) AgentUpdateCard(backend: backend),
             if (backend.externalEnabled case final enabled? when connection != null) ...[
               gap,
               ListPageCard(

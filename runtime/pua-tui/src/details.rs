@@ -36,6 +36,14 @@ pub fn spinner(ms: u128) -> &'static str {
 }
 
 impl State {
+    fn command_states(&self) -> impl Iterator<Item = (&str, bool)> {
+        self.head["commandStates"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, active)| Some((name.as_str(), active.as_bool()?)))
+    }
+
     pub fn status_line(&self, f: &mut Frame, area: Rect, accent: Color) {
         let h = |name: &str| string(&self.head[name]);
         let mut right = Line::from(h("status").fg(Color::Rgb(226, 137, 169)));
@@ -73,23 +81,40 @@ impl State {
         let width = (right.width() as u16).min(area.width);
         let left = area.width.saturating_sub(width + 2);
         let mut label = Line::default();
-        let effort = h("effort");
+        let mut effort = h("effort");
         let gold = Color::Rgb(224, 196, 145);
         let mut model = h("model");
         let agent = h("agent");
         let channel = h("channel");
-        let room = left.saturating_sub(2) as usize;
-        let show_agent = model.is_empty() || room >= agent.width() + effort.width() + 12;
+        let active = self
+            .command_states()
+            .filter_map(|(name, on)| on.then_some(name))
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let mut room = left.saturating_sub(2) as usize;
+        if !active.is_empty() {
+            room = room.saturating_sub(active.width() + 3);
+            if room < effort.width() + 2 {
+                effort.clear();
+            }
+        }
+        let show_agent = (model.is_empty() && room >= agent.width())
+            || room >= agent.width() + effort.width() + 12;
         if show_agent {
             label.push_span(agent.fg(accent).bold());
         }
         let gap = if label.width() > 0 { 3 } else { 0 };
         let limit = room
             .saturating_sub(label.width() + gap + effort.width() + usize::from(!effort.is_empty()));
-        model = clip(model, limit as u16, false);
+        if limit == 0 {
+            model.clear();
+        } else {
+            model = clip(model, limit as u16, false);
+        }
         for (part, color, separator) in [
             (model, gold, " · "),
             (effort, gold, " "),
+            (active, accent, " · "),
             (channel, Color::Rgb(143, 188, 184), " · "),
         ] {
             if !part.is_empty() {
@@ -193,7 +218,9 @@ impl State {
         let head = &self.head;
         let stats = &head["stats"];
         let stat = |k: &str| stats[k].as_u64().unwrap_or(0);
-        let pair = |label: &'static str, value: String| {
+        let pair = |label: &str, value: String| {
+            let tail = label == "Workspace" || label == "Host";
+            let label = clip(label.to_owned(), w.saturating_sub(5), false);
             let value = clip(
                 if value.is_empty() {
                     "—".to_string()
@@ -201,7 +228,7 @@ impl State {
                     value
                 },
                 w - label.width() as u16 - 1,
-                label == "Workspace" || label == "Host",
+                tail,
             );
             let gap = w as usize - label.width() - value.width();
             Line::from(vec![label.gray(), " ".repeat(gap).into(), value.into()])
@@ -213,6 +240,9 @@ impl State {
             title
         };
         line(clip(title, w, false).bold().into());
+        for (name, active) in self.command_states() {
+            line(pair(name, if active { "On" } else { "Off" }.into()));
+        }
         if let Some(left) = head["weekly"]["left"].as_u64() {
             line(pair("Weekly limit", format!("{left}% left")));
             if let Some(reset) = head["weekly"]["resetsAt"].as_u64() {

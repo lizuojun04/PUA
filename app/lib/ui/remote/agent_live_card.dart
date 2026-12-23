@@ -195,7 +195,9 @@ class AgentHostLimitsCard extends ConsumerWidget {
                     context,
                     title: l10n.agentLimitsMax,
                     selected: settings.maxLive,
-                    choices: [for (var n = 1; n <= 8; n++) Choice(n, '$n')],
+                    choices: [
+                      for (final n in {1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, settings.maxLive}) Choice(n, '$n'),
+                    ],
                   );
                   if (picked != null && picked != settings.maxLive) await set(maxLive: picked);
                 },

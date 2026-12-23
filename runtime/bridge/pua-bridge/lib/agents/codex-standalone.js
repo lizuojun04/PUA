@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { lstat, mkdtemp, readFile, realpath, rename, rm, symlink, mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -23,7 +23,7 @@ export async function updateStandalone({ file, spec, env }, signal, onProgress) 
     if (!response.ok) throw Error('Codex release download failed (HTTP ' + response.status + ')');
     return response;
   };
-  const release = join(root, 'releases', version + '-' + target);
+  const release = join(root, 'releases', version + '-' + target + '-' + randomUUID());
   const staging = await mkdtemp(join(root, '.pua-'));
   try {
     const sums = await (await download('codex-package_SHA256SUMS')).text();

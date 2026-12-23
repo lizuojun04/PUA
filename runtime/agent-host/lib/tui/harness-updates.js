@@ -10,10 +10,18 @@ export async function checkUpdates(app, refresh = false) {
   return updates;
 }
 
-export async function maintenance(app, b, list, reload = false) {
+export async function maintenance(app, b, list, reload = false, exact = false) {
   const { ui, link } = app;
   let version;
-  if (!reload) {
+  if (exact) {
+    const { versions, current, latest } = await app.call('backend-versions', { backend: b.id });
+    if (link !== app.link) throw cancel;
+    version = await ui.choose('Install version · ' + b.label, versions.map(v =>
+      option((v === current ? '✓ ' : '  ') + v, v, v === latest ? 'Latest' : '')), current && 'Current · ' + current);
+    if (version === current) throw cancel;
+    await ui.confirm('Install ' + b.label + ' on ' + app.host + '?',
+      (current ? current + ' → ' : '') + version + '\nIdle sessions will reconnect. Finish active tasks first.');
+  } else if (!reload) {
     const { updates } = await app.call('backend-updates', { backend: b.id, refresh: true });
     if (link !== app.link) throw cancel;
     const info = updates[0];
@@ -41,7 +49,7 @@ export async function maintenance(app, b, list, reload = false) {
   if (link !== app.link) throw cancel;
   return installation(app, b.label, async report => {
     const result = await app.call(reload ? 'backend-reload' : 'backend-update',
-      { backend: b.id, ...(version && { version }) }, report);
+      { backend: b.id, ...(version && { version }), ...(exact && { exact }) }, report);
     if (app.link === link) {
       link.updates?.delete(b.id);
       await list();
@@ -51,5 +59,5 @@ export async function maintenance(app, b, list, reload = false) {
       }
     }
     return result;
-  }, false, reload ? 'Reload' : 'Update');
+  }, false, reload ? 'Reload' : exact ? 'Install' : 'Update');
 }

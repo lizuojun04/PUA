@@ -192,6 +192,8 @@ async function fileOptions(app, { path, name }) {
   );
 }
 
+const questionTitle = 'Queued question';
+
 export async function respond(app) {
   const { ui, log } = app;
   const next = log.pending.entries().next().value;
@@ -212,8 +214,8 @@ export async function respond(app) {
       const answers = [];
       const { questions } = e.request;
       for (const [index, part] of questions.entries()) {
-        const title = questions.length === 1 ? 'Question' : `Question ${index + 1} of ${questions.length}`;
-        const detail = [...new Set([part.header, part.question, part.detail, part.link?.url ?? part.link])]
+        const progress = questions.length > 1 && `Question ${index + 1} of ${questions.length}`;
+        const detail = [...new Set([progress, part.header, part.question, part.detail, part.link?.url ?? part.link])]
           .filter(Boolean)
           .join('\n');
         const picked = new Set();
@@ -225,11 +227,11 @@ export async function respond(app) {
           );
           if (!rows.length || !part.hideCustomInput) rows.push(option('Type an answer', null));
           if (picked.size) rows.unshift(option('Submit selection', false));
-          const choice = await ui.choose(title, rows, detail, { cursor });
+          const choice = await ui.choose(questionTitle, rows, detail, { cursor, detailDivider: true });
           if (choice === false) break;
           if (choice === null) {
             try {
-              custom = await ui.prompt(title, '', { detail, secret: !!part.secret });
+              custom = await ui.prompt(questionTitle, '', { detail, detailDivider: true, secret: !!part.secret });
             } catch (e) {
               if (e !== cancel) throw e;
               continue;
@@ -244,7 +246,7 @@ export async function respond(app) {
       }
       await app.call('question', { requestId: id, answers: { answers } });
     } else {
-      const text = await ui.prompt('Reply', '', { detail: e.question || e.text || e.title });
+      const text = await ui.prompt(questionTitle, '', { detail: e.question || e.text || e.title, detailDivider: true });
       await app.call('ask-answer', { ask: id, text });
     }
     log.pending.delete(id);

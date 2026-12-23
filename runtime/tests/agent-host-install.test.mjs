@@ -26,7 +26,7 @@ if (args[0] === 'config') {
   console.log(args.at(-1) === 'registry' ? 'https://registry.npmjs.org/' : 'undefined');
   return;
 }
-if (args[0] === 'root') { console.log(path.join(root, 'global', 'node_modules')); return; }
+if (args[0] === 'root') { console.log(path.join(root, 'node', 'lib', 'node_modules')); return; }
 const packages = args.filter(arg => ['@openai/codex@', '@earendil-works/pi-coding-agent@', 'pi-acp@'].some(prefix => arg.startsWith(prefix)));
 const id = packages.some(p => p.startsWith('@openai/')) ? 'codex' : 'pi';
 if (process.env.STUBBORN) {
@@ -42,20 +42,24 @@ for (const spec of packages) {
   const split = spec.lastIndexOf('@');
   const pkg = spec.slice(0, split), version = spec.slice(split + 1);
   if (process.env.SKIP_PACKAGE === pkg) continue;
-  const dir = path.join(root, 'global', 'node_modules', pkg);
+  const dir = path.join(root, 'node', 'lib', 'node_modules', pkg);
   fs.mkdirSync(dir, {recursive:true});
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({name:pkg,version}));
   const command = pkg === '@openai/codex' ? 'codex' : pkg === 'pi-acp' ? 'pi-acp' : 'pi';
   if (process.env.SKIP_COMMAND === command) continue;
-  fs.writeFileSync(path.join(root, 'bin', command + (process.platform === 'win32' ? '.cmd' : '')), '', {mode:0o755});
+  fs.writeFileSync(path.join(process.env.FIXTURE_BIN, command + (process.platform === 'win32' ? '.cmd' : '')), '', {mode:0o755});
 }
 `;
 
 async function fixture(body, options = {}) {
   const root = mkdtempSync(join(tmpdir(), 'agent-install-'));
   try {
-    const bin = join(root, 'bin');
     const nodeBin = join(root, 'node', 'bin');
+    const bin = options.managed ? nodeBin : join(root, 'bin');
+    if (options.managed) {
+      mkdirSync(join(root, 'node', 'pua-tools'), { recursive: true });
+      writeFileSync(join(root, 'node', 'pua-tools', 'package.json'), '{}');
+    }
     const cli = join(root, 'node', 'lib', 'node_modules', 'npm', 'bin');
     mkdirSync(bin, { recursive: true });
     mkdirSync(nodeBin, { recursive: true });
@@ -89,7 +93,9 @@ async function fixture(body, options = {}) {
             return new Promise(resolve => { releaseOld = resolve; enteredOld(); });
           }
           const name = id.startsWith('acp:') ? id === 'acp:pi' ? 'pi-acp' : 'agy' : id;
-          return {installed:fs.existsSync(name === 'agy' ? join(agyDir,'agy') : command(name)), ...(id === 'codex' ? {version:'0.177.4'} : {})};
+          const manifest = join(root,'node','lib','node_modules','@openai','codex','package.json');
+          const version = id === 'codex' && fs.existsSync(manifest) && JSON.parse(fs.readFileSync(manifest,'utf8')).version;
+          return {installed:fs.existsSync(name === 'agy' ? join(agyDir,'agy') : command(name)), ...(version ? {version, executablePath:command(name)} : {})};
         },
         async open() {throw new Error('installation must not open a session');},
       });
@@ -107,7 +113,7 @@ async function fixture(body, options = {}) {
       timeout: 20_000,
       env: {
         ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH')),
-        PATH: bin, FIXTURE_ROOT: root,
+        PATH: bin, FIXTURE_ROOT: root, FIXTURE_BIN: bin, CODEX_HOME: join(root, 'codex-home'),
         SKIP_PACKAGE: options.skipPackage ?? '', SKIP_COMMAND: options.skipCommand ?? '',
         STUBBORN: options.stubborn ? '1' : '', OLD_DETECT: options.oldDetect ? '1' : '',
         EXTRA_OUTPUT: options.output ?? '',
@@ -124,6 +130,30 @@ test('missing Codex and Pi advertise their fixed installation versions', async (
   assert.equal(rows.find(row => row.id === 'codex').install.version, '0.177.4');
   assert.equal(rows.find(row => row.id === 'acp:pi').install.version, '1.10.0');
 });
+
+for (const bridge of [false, true]) {
+  test(`${bridge ? 'bridge' : 'host'} installs and downgrades to the selected release through the command API`, { skip: process.platform !== 'linux' }, async () => {
+    const commands = new URL('commands.js', bridge ? bridgeHubUrl : hubUrl).href;
+    const result = await fixture(`
+      const {createAgentCommands} = await import(${JSON.stringify(commands)});
+      const api = createAgentCommands(hub);
+      const backendId = 'codex';
+      globalThis.fetch = async url => Response.json({
+        name:'@openai/codex', version:url.split('/').at(-1), versions:{'0.175.0':{},'0.176.0':{}}
+      });
+      const {versions} = await api['backend-versions']({backend:backendId});
+      const detected = [];
+      for (const version of versions) {
+        await api['backend-update']({backend:backendId, exact:true, version});
+        detected.push((await hub.list()).find(row => row.id === backendId).version);
+      }
+      console.log(JSON.stringify({detected}));
+    `, { bridge, managed: true });
+    assert.deepEqual(result.detected, ['0.176.0', '0.175.0']);
+    assert.deepEqual(result.calls.flatMap(call => call.args.filter(arg => arg.startsWith('@openai/codex@'))),
+      ['@openai/codex@0.176.0', '@openai/codex@0.175.0']);
+  });
+}
 
 test('per-backend installs coalesce requests and isolate progress while refreshing detection', async () => {
   const result = await fixture(`

@@ -92,6 +92,7 @@
   "harnessExternal": "外部安装",
   "harnessManual": "请用原安装工具更新，然后在这里重新加载运行环境。",
   "harnessBusy": "请等待任务、审批和排队消息处理完毕，关闭该 Agent 的独立客户端后重试。",
+  "harnessVersion": "安装指定版本",
   "harnessReload": "重新加载运行环境",
   "harnessReloadHint": "在 PUA 外更新或重新登录后，重新连接此 Agent",
   "harnessConfirm": "空闲会话将自动重新连接。有任务正在处理时会暂停维护。",

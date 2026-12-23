@@ -1095,6 +1095,7 @@
   "harnessExternal": "External installation",
   "harnessManual": "Update with the original installer, then reload the runtime here.",
   "harnessBusy": "Finish active tasks, approvals and queued messages. Close any separate client for this agent and try again.",
+  "harnessVersion": "Install specific version",
   "harnessReload": "Reload runtime",
   "harnessReloadHint": "Reconnect after updating or signing in outside PUA",
   "harnessConfirm": "Idle sessions will reconnect. Active tasks block maintenance.",

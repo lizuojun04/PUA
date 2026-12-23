@@ -1,7 +1,7 @@
 import { createSessionDeletion } from '../session-deletion.js';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { mcpEntries } from '../agents/mcp-access.js';
+import { mcpEntries } from '../agents/dsh-mcp-source.js';
 import { modelId, sessionEvent, streamEvent } from '../agents/dsh-events.js';
 
 function bindChannel(scope, provider, channel) {

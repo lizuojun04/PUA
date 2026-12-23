@@ -81,7 +81,8 @@ async function agentDetails(app, b, list) {
     b.label,
     () => agentActions(current()),
     (choice) => agentAction(app, current(), list, choice),
-    [release && [origin, versions].filter(Boolean).join(' · '), b.executablePath || b.path || b.hint || b.diagnostic]
+    [app.link?.info?.updatePending && 'Host update pending · New features will be available after active sessions disconnect.',
+      release && [origin, versions].filter(Boolean).join(' · '), b.executablePath || b.path || b.hint || b.diagnostic]
       .filter(Boolean).join('\n'),
   );
 }
@@ -93,10 +94,9 @@ function agentActions(b) {
   if (['claude', 'codex', 'acp:agy', 'acp:pi'].includes(b.id)) actions.keys = 'API keys';
   actions.args = 'Launch arguments';
   if (b.install || (b.uninstallTarget && b.installed)) actions.install = b.installed ? 'Update package' : 'Install';
-  if (b.installed && b.id !== 'dsh') {
-    if (!actions.install) actions.check = 'Check for updates';
-    actions.reload = 'Reload runtime';
-  }
+  if (b.installed && b.id !== 'dsh' && !actions.install) actions.check = 'Check for updates';
+  if (b.versioned) actions.version = 'Install specific version';
+  if (b.installed && b.id !== 'dsh') actions.reload = 'Reload runtime';
   if (b.uninstallTarget) actions.uninstall = 'Uninstall · ' + b.uninstallTarget;
   if (b.externalEnabled !== undefined) actions.enable = b.externalEnabled ? 'Disable in PUA' : 'Enable in PUA';
   if (b.custom) actions.remove = 'Remove from PUA';
@@ -122,6 +122,8 @@ async function agentAction(app, b, list, choice) {
     case 'check':
     case 'reload':
       return maintenance(app, b, list, choice === 'reload');
+    case 'version':
+      return maintenance(app, b, list, false, true);
     case 'install':
       if (b.installed) return maintenance(app, b, list);
     case 'uninstall': {
@@ -400,10 +402,10 @@ async function access(app, name, cursor = {}) {
   let shared = row.shared;
   for (;;) {
     const rows = app.agents
-      .filter((b) => b.installed || grants.has(b.id))
+      .filter((b) => !row.excludedAgents?.includes(b.id) && (b.installed || grants.has(b.id)))
       .map((b) => option((grants.has(b.id) ? '✓ ' : '  ') + b.label, b.id));
     if (row.localHttp) rows.push(option('Local service', ':service', row.supervised ? 'Managed' : 'Manual'));
-    if (row.source !== 'official') rows.push(option((shared ? '✓ ' : '  ') + 'Shared process', ':share'));
+    if (row.shareable !== false) rows.push(option((shared ? '✓ ' : '  ') + 'Shared process', ':share'));
     if (row.source === 'mobile')
       rows.push(...items({ ':edit': 'Edit', ':update': 'Update package', ':delete': 'Delete' }));
     const action = await ui.choose(name + ' · Agent access', [...rows, option('Save', ':save')], row.source, {

@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { McpAccess, mcpEntries, connectMcp } from '../bridge/pua-bridge/lib/agents/mcp-access.js';
+import { mcpEntries } from '../bridge/pua-bridge/lib/agents/dsh-mcp-source.js';
+import { McpAccess, connectMcp } from '../bridge/pua-bridge/lib/agents/mcp-access.js';
 import { PeerServer } from '../bridge/pua-bridge/lib/agents/peer-server.js';
 import { AgentHub } from '../bridge/pua-bridge/lib/agents/hub.js';
 import { createAgentCommands, runAgentCommand } from '../bridge/pua-bridge/lib/agents/commands.js';
@@ -187,4 +188,22 @@ test('managed server handshake never starts the upstream and lazy calls still en
       await assert.rejects(direct.callTool({ name: 'lookup', arguments: { value: 3 } }), /mcp-denied/);
     } finally { await direct.close(); later.end(); }
   } finally { await client.close(); }
+});
+
+test('source restrictions apply to stored grants, new loans and revocation even without a revision change', async t => {
+  const { root } = await setup(t);
+  const row = { name: 'tool', source: 'adapter', revision: 'v', available: true, shareable: false, excludedAgents: [] };
+  const access = new McpAccess(root, () => new Map([['tool', row]]));
+  const current = async () => (await access.list()).servers[0];
+  await assert.rejects(access.save({ ...await current(), agents: ['cli'], shared: true }), { code: 'mcp-invalid' });
+  await access.save({ ...await current(), agents: ['cli'], shared: false });
+  const lease = new AbortController();
+  const loan = await access.lend('cli', lease.signal);
+  assert.ok(await loan.permits('tool'));
+  row.excludedAgents = ['cli'];
+  assert.equal(await loan.permits('tool'), false);
+  assert.deepEqual((await current()).agents, []);
+  assert.deepEqual((await access.lend('cli', lease.signal)).servers, []);
+  await assert.rejects(access.save({ ...await current(), agents: ['cli'] }), { code: 'mcp-invalid' });
+  lease.abort();
 });

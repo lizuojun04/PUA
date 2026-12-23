@@ -25,7 +25,8 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
 
   Future<String?> install(AgentBackendInfo backend) => _run(backend);
 
-  Future<String?> update(AgentBackendInfo backend, String version) => _run(backend, version: version);
+  Future<String?> update(AgentBackendInfo backend, String version, {bool exact = false}) =>
+      _run(backend, version: version, exact: exact);
 
   Future<String?> reload(AgentBackendInfo backend) => _run(backend, reload: true);
 
@@ -39,6 +40,7 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
     bool? enable,
     String? version,
     bool reload = false,
+    bool exact = false,
   }) async {
     final connection = ref.read(activeConnectionProvider).value;
     if (connection == null || state.containsKey(backend.id)) {
@@ -62,6 +64,7 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
           onLine: put,
           version: version,
           reload: reload,
+          exact: exact,
         );
         if (failure == null &&
             version == null &&

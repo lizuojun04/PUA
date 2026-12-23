@@ -1,4 +1,5 @@
-import { findHost } from '../instance.js';
+import { callHost, findHost } from '../instance.js';
+import { SERVICE_PATH } from '../service/install.js';
 
 export async function connect(alias = '', host = findHost()) {
   host = await host;
@@ -81,6 +82,10 @@ export async function connect(alias = '', host = findHost()) {
   }
   await ready.promise;
   const info = await call({ op: 'info' });
+  if (!alias && host.build) {
+    const status = await callHost(host, SERVICE_PATH + '?ping=1').then(r => r.json()).catch(() => null);
+    if (status?.restarting) info.updatePending = true;
+  }
   info.shell = alias ? info.home : process.cwd();
   return {
     alias,

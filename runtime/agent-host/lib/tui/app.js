@@ -1,3 +1,4 @@
+import { nativeCommandHint } from './labels.js';
 import { cycleHiveLayout } from './hive.js';
 import { weeklyLimit } from './usage.js';
 import { checkUpdates } from './harness-updates.js';
@@ -14,7 +15,7 @@ import { mergeSessions, pickWorkspace, respond } from './sessions.js';
 import { sidebar, navigation } from './navigation.js';
 import { sessionOptions } from './session-options.js';
 import { refreshCatalog, refreshTitles } from './catalog.js';
-import { commands, command, openTarget } from './commands.js';
+import { commands, command, nativeName, openTarget } from './commands.js';
 
 class SessionContext {
   get host() {
@@ -59,6 +60,7 @@ class SessionContext {
         'handoff',
         'compact',
         'context',
+        'harness-usage',
         'inventory',
         'commands',
         'put-file',
@@ -314,9 +316,10 @@ export class App extends SessionContext {
   }
   header(edits) {
     const { ui, log, current, settings } = this;
-    const native = (this.caps?.commands || []).map((c) => [
-      'agent:' + c.name.replace(/^\//, ''),
-      c.description || 'Agent command',
+    const nativeCommands = this.caps?.commands || [];
+    const native = nativeCommands.map((c) => [
+      nativeName(c.name),
+      [current?.label || 'Agent', nativeCommandHint(c)].filter(Boolean).join(' · '),
     ]);
     const status =
       log.pending.size || log.status === 'requires-action'
@@ -343,6 +346,9 @@ export class App extends SessionContext {
       channel: current?.activeChannel?.name,
       login: current?.apiKey ? 'API key' : current?.custom ? current.status : 'Official sign-in',
       effort: this.effortName,
+      commandStates: Object.fromEntries(nativeCommands
+        .filter(c => typeof c.active === 'boolean')
+        .map(c => [c.name.replace(/^\//, '').replace(/^./, ch => ch.toUpperCase()), c.active])),
       stats: log.metrics.summary(),
       diagnostics: log.diagnostics.size,
       since: this.since && (log.metrics.start ?? this.since),
@@ -353,7 +359,7 @@ export class App extends SessionContext {
       pending: log.pending.size,
       queued: log.queued.length,
       git: this.git,
-      context: log.context,
+      context: log.context ?? this.caps?.contextUsage,
       weekly: weeklyLimit(this),
       steer: this.caps?.steer,
       theme: settings.theme,
@@ -367,7 +373,7 @@ export class App extends SessionContext {
       const title = tag + ' ' + head.agent + (this.cwd ? '·' + basename(this.cwd) : '');
       this.windowTitle.set(settings.titles === false ? undefined : title);
     }
-    const signature = JSON.stringify(head);
+    const signature = JSON.stringify([head, native]);
     if (signature === this.lastHeader) {
       if (edits?.length) ui.send({ edits });
       return;
@@ -385,7 +391,8 @@ export class App extends SessionContext {
       active.activeTurn = log.activeTurn;
       this.showRecent();
     }
-    ui.send({ head, edits, commands: [...Object.entries(commands), ...native] });
+    const own = Object.entries(commands);
+    ui.send({ head, edits, commands: [...own, ...native] });
     if (pane) {
       const saved = { pid: process.pid, target: this.target };
       if (JSON.stringify(saved) !== this.savedPane) {
@@ -489,6 +496,9 @@ export class App extends SessionContext {
         }
         const before = this.log.firstPrompt;
         const edits = this.log.apply(frame);
+        if (!initial) for (const event of frame.events || []) {
+          if (event.type === 'commands.changed') this.caps.commands = event.commands;
+        }
         if (initial && this.caps?.effort) this.log.metrics.effort = this.caps.effort.current;
         if (!before && this.log.firstPrompt) this.showRecent();
         this.header(edits);
@@ -561,6 +571,13 @@ export class App extends SessionContext {
           this.images.set(this.id, pending);
           this.images.delete(draft);
         }
+      }
+      if (text.startsWith('/agent:')) {
+        const name = text.slice(7).split(/\s/, 1)[0];
+        const matches = c => c.name.replace(/^\//, '') === name;
+        if (!this.caps.commands?.some(matches)) this.caps.commands = (await this.call('commands')).commands;
+        if (!this.caps.commands.some(matches)) throw Error('Unknown agent command. Use /native to refresh.');
+        text = '/' + text.slice(7);
       }
       const images = selected?.length ? await prepareImages(selected, this.caps?.images, this.renderer) : undefined;
       placement = this.busy ? (queue || !this.caps.steer ? 'followup' : 'steer') : 'turn';
@@ -671,7 +688,7 @@ export class App extends SessionContext {
           this.ui.send({ accepted: event.ticket });
           return this.command(match[1], match[2]);
         }
-        await this.send(text.replace(/^\/agent:/, '/'), queue, imageIds);
+        await this.send(text, queue, imageIds);
         this.ui.send({ accepted: event.ticket });
       } else {
         if (text.startsWith('!')) {

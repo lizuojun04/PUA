@@ -45,20 +45,10 @@ async function uploadFile(app, input) {
 }
 
 export async function sessionTool(app, name, arg) {
-  const { ui, log, caps } = app;
+  const { ui, log } = app;
   switch (name) {
     case 'upload':
       return uploadFile(app, arg || (await ui.prompt('Local file · absolute path or relative to ~')));
-    case 'native': {
-      const { commands } = await app.call('commands');
-      caps.commands = commands;
-      const row = await ui.choose(
-        'Agent commands',
-        commands.map((c) => option(c.name, c, c.description || c.argumentHint)),
-      );
-      ui.send({ insert: '/agent:' + row.name.replace(/^\//, '') + ' ' });
-      return;
-    }
     case 'init':
       await ui.confirm('Initialize instructions in ' + app.cwd + '?');
       return app.call('init');

@@ -138,6 +138,16 @@ class _AgentUsageBodyState extends ConsumerState<AgentUsageBody> {
     final view = ref.watch(agentChatProvider);
     final transcript = view.transcript;
     final compacting = transcript.compacting != null;
+    final caps = view.capabilities;
+    final limits = [
+      ...transcript.rateLimits,
+      if (caps.weeklyLeft != null && !transcript.rateLimits.any((w) => w.name == 'seven_day'))
+        AgentRateWindow(
+          name: 'seven_day',
+          utilization: 1 - caps.weeklyLeft! / 100,
+          resetsAt: caps.weeklyReset == null ? null : DateTime.fromMillisecondsSinceEpoch(caps.weeklyReset!),
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -147,8 +157,8 @@ class _AgentUsageBodyState extends ConsumerState<AgentUsageBody> {
           margin: _margin,
           children: [
             _ContextCard(
-              used: transcript.contextUsed ?? _usage?.used,
-              max: transcript.contextMax ?? _usage?.max,
+              used: transcript.contextUsed ?? _usage?.used ?? caps.contextUsed,
+              max: transcript.contextMax ?? _usage?.max ?? caps.contextMax,
               categories: _usage?.categories ?? const [],
               detail: _usage,
             ),
@@ -163,12 +173,12 @@ class _AgentUsageBodyState extends ConsumerState<AgentUsageBody> {
               ),
           ],
         ),
-        if (transcript.rateLimits.isNotEmpty) ...[
+        if (limits.isNotEmpty) ...[
           const SizedBox(height: 16),
           SheetSectionLabel(l10n.agentControlLimits, inset: widget.inset),
           SheetGroup(
             margin: _margin,
-            children: [for (final window in transcript.rateLimits) _LimitRow(window: window)],
+            children: [for (final window in limits) _LimitRow(window: window)],
           ),
         ],
         if (transcript.cost case final cost?) ...[

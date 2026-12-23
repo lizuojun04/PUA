@@ -81,7 +81,13 @@ Ctrl+O 可在新窗口、右侧或下方打开所选会话。连接同一会话�
 
 按 F2 选中会话，按 `l` 可调整模型、思考强度和权限。More 中的搜索只查选中的会话，`/search` 仍可跨会话搜索。
 
-More → Agent commands 会刷新当前 Agent 提供的命令，选中后可在输入框填写参数。选择 Upload a local file 可向当前会话上传终端所在机器的文件。输入绝对路径或相对主目录的路径，核对接收主机和目录后确认。上传完成后，目标工作区 `.pua/uploads/` 内的文件路径会插入草稿，按 Enter 才会发给 Agent。
+输入 `/` 查看 PUA 命令和当前会话上报的原生命令。同名时用 `/agent:命令名` 区分。More → Agent commands 或 `/native` 可主动刷新，选中后填写参数。比如 `/usage` 打开 PUA 用量页，`/agent:usage` 交给支持该命令的 Agent。原生 CLI 独有且未通过会话协议公开的界面操作不会列出。
+
+用 `/usage` 查看可用的每周额度、上下文和费用。模型公开的服务档位会出现在原生命令列表中。例如 Codex 提供 Fast 时，可通过 `/fast on` 和 `/fast off` 切换。状态栏在模型名和推理强度后显示已启用的档位。F3 → Info 显示当前模型支持的档位及各自的 On / Off 状态。
+
+在 `/agents` 选择 Agent 后，支持精确版本的安装会显示 Install specific version。筛选并确认版本可安装、升级或降级。自动检查更新只提示升级。外部管理的安装用原安装工具更新，再选 Reload runtime。
+
+选择 Upload a local file 可向当前会话上传终端所在机器的文件。输入绝对路径或相对主目录的路径，核对接收主机和目录后确认。上传完成后，目标工作区 `.pua/uploads/` 内的文件路径会插入草稿，按 Enter 才会发给 Agent。
 
 ## 从源码验证终端
 

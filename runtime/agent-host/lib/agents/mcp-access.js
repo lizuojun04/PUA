@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { AgentError } from './errors.js';
 
 const fail = (code, text) => new AgentError('mcp-' + code, text);
-const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+export const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export function mcpFailure(error) {
   if (error instanceof AgentError && error.code.startsWith('mcp-')) return error.code;
   const code = error?.cause?.code ?? error?.code;
@@ -16,7 +16,6 @@ export function mcpFailure(error) {
 }
 
 const strings = map => Object.values(map ?? {}).every(value => typeof value === 'string' && !value.includes('${'));
-const namePattern = /^[A-Za-z0-9_-]{1,32}$/;
 
 export function supported(config) {
   if (config.oauth || config.credential || !strings(config.env) || !strings(config.headers)) return false;
@@ -24,29 +23,6 @@ export function supported(config) {
     return !!config.command && strings([config.command, config.cwd ?? '', ...(config.args ?? [])]);
   }
   return config.transport === 'streamable-http' && strings([config.url]) && /^https?:\/\//.test(config.url);
-}
-
-export function mcpEntries(ctx) {
-  const entries = new Map();
-  const add = (name, source, config, dsh) => {
-    if (!namePattern.test(name) || ['peers', 'ask_dsh'].includes(name)) return;
-    if (entries.has(name)) {
-      entries.get(name).available = false;
-      return;
-    }
-    const { enabled, ...settings } = config;
-    entries.set(name, { name, source, dsh, settings, available: supported(settings),
-      revision: fingerprint([source, settings]) });
-  };
-  const hosted = ctx.get('mcpManager')?.config.servers.get() ?? {};
-  for (const [name, config] of Object.entries(hosted)) add(name, 'host', config, config.enabled !== false);
-  for (const { entry } of ctx.get('configEditor')?.configuration() ?? []) {
-    const { name, id, config } = entry.options;
-    if (name === '@deepseek-ai/dsh-mcp-manager/server' && typeof config?.serverName === 'string') {
-      add(config.serverName, id, config, !entry.disabled);
-    }
-  }
-  return entries;
 }
 
 export async function connectMcp(anchor, settings) {
@@ -92,16 +68,18 @@ export class McpAccess {
 
   #policy(row) {
     const grant = this.#grants.get(row.name);
-    if (row.available && grant?.revision === row.revision) return grant;
-    return { agents: row.available && row.initialAgent ? [row.initialAgent] : [], shared: false };
+    if (!row.available) return { agents: [], shared: false };
+    const active = grant?.revision === row.revision ? grant : undefined;
+    const agents = active?.agents ?? (row.initialAgent ? [row.initialAgent] : []);
+    return { agents: agents.filter(id => !row.excludedAgents?.includes(id)), shared: !!active?.shared && row.shareable !== false };
   }
 
   async list() {
     await this.#load();
     return { servers: [...(await this.#read()).values()].map(row => {
-      const { name, source, dsh, revision, available } = row;
+      const { name, source, dsh, revision, available, excludedAgents = [], shareable = true } = row;
       const { agents, shared } = this.#policy(row);
-      return { name, source, dsh, revision, available, agents, shared, ...row.info, version: fingerprint([revision, agents, shared]) };
+      return { name, source, dsh, revision, available, agents, shared, ...row.info, excludedAgents, shareable, version: fingerprint([revision, agents, shared, excludedAgents, shareable]) };
     }) };
   }
 
@@ -125,9 +103,9 @@ export class McpAccess {
     const save = this.mutate(async () => {
       const row = (await this.list()).servers.find(item => item.name === name);
       if (!row?.available || row.version !== version) throw fail('conflict', 'Reload the MCP server before saving');
-      if (!Array.isArray(agents) || !agents.every(id => typeof id === 'string' && id && (id !== 'dsh' || (this.managed && ['mobile','builtin','official'].includes(row.source)))) ||
+      if (!Array.isArray(agents) || !agents.every(id => typeof id === 'string' && id && !row.excludedAgents.includes(id)) ||
           typeof shared !== 'boolean') throw fail('invalid', 'Invalid MCP access settings');
-      if (row.source === 'official' && shared) throw fail('invalid', 'Official connectors own their connection');
+      if (!row.shareable && shared) throw fail('invalid', 'This connector owns its connection');
       const next = new Map(this.#grants);
       if (agents.length || row.origin) next.set(name, { revision: row.revision, agents: [...new Set(agents)], shared });
       else next.delete(name);
@@ -190,7 +168,7 @@ export class McpAccess {
     const servers = [...allowed.keys()];
     const manager = this.manager?.(backend, (name, revision) => allowed.set(name, revision),
       row => allowed.get(row.name) === row.revision);
-    if (manager) servers.push('dsh_go_mcp');
+    if (manager) servers.push(this.managerName);
     if (servers.length) lifetime.addEventListener('abort', () => {
       void this.#release(slot => slot.owner === id);
     }, { once: true });
@@ -198,10 +176,10 @@ export class McpAccess {
       const row = (await this.#read()).get(name);
       return !lifetime.aborted && row && allowed.get(name) === row.revision && this.#policy(row).agents.includes(backend);
     }, request: async (name, method, params, signal) => {
-      if (manager && name === 'dsh_go_mcp') {
+      if (manager && name === this.managerName) {
         lifetime.throwIfAborted();
         return manager(method, params, AbortSignal.any([signal, lifetime]), async (server, op, input) => {
-          if (server === 'dsh_go_mcp' || server === 'peers' || server === 'phone') throw fail('denied', 'Invalid server');
+          if (server === this.managerName || server === 'peers' || server === 'phone') throw fail('denied', 'Invalid server');
           return loan.request(server, op, input, signal);
         });
       }

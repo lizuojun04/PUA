@@ -132,9 +132,9 @@ async function sessionLimits(app) {
       choice(
         'max',
         'Maximum live sessions',
-        Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, String(i + 1)])),
+        Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, maxLive].map(n => [n, String(n)])),
       ),
-      choice('idle', 'Idle minutes', { 0: 'Never', 5: '5', 10: '10', 30: '30', 60: '60' }),
+      choice('idle', 'Idle minutes', { 0: 'Immediately', 5: '5', 10: '10', 30: '30', 60: '60' }),
     ],
     submit: (v) => app.call('settings', { maxLive: Number(v.max), idleMinutes: Number(v.idle) }),
   });

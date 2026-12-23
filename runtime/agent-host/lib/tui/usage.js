@@ -8,7 +8,8 @@ function usage(app, refresh = false) {
   let cache = link.agyUsage;
   if (cache?.pending || (!refresh && cache?.until > Date.now())) return cache;
   cache = link.agyUsage = { buckets: cache?.buckets || [] };
-  cache.pending = app.call('agy-usage').then(buckets => {
+  const read = app.key ? app.call('harness-usage').then(data => data.allowances ?? []) : app.call('agy-usage');
+  cache.pending = read.then(buckets => {
     const now = Date.now();
     cache.buckets = buckets.filter(b => !(b.resetsAt <= now));
     cache.until = Math.min(now + 120000, ...cache.buckets.map(b => b.resetsAt ?? Infinity));
@@ -23,7 +24,10 @@ function usage(app, refresh = false) {
 }
 
 export function weeklyLimit(app) {
-  if (!officialAgy(app)) return app.log.weekly?.resetsAt <= Date.now() ? undefined : app.log.weekly;
+  if (!officialAgy(app)) {
+    const weekly = app.log.weekly ?? app.caps?.weekly;
+    return weekly?.resetsAt <= Date.now() ? undefined : weekly;
+  }
   const cache = usage(app);
   const weekly = cache.buckets.find(b => b.window === 'weekly' && !(b.resetsAt <= Date.now()));
   return weekly || { status: cache.pending ? 'Loading…' : cache.buckets.length ? 'See /usage' : 'Unavailable' };
@@ -31,16 +35,22 @@ export function weeklyLimit(app) {
 
 export async function showUsage(app) {
   const { log, ui } = app;
-  const data = { cost: log.cost, context: log.context };
+  const data = { weekly: weeklyLimit(app), context: log.context ?? app.caps?.contextUsage, cost: log.cost };
   if (officialAgy(app)) {
     const cache = usage(app, true);
     await cache.pending;
+    data.weekly = weeklyLimit(app);
     data.allowances = cache.buckets.length
       ? cache.buckets.map(({ group, window, left, resetsAt }) => ({
           group, window, remaining: left + '%', reset: resetsAt && new Date(resetsAt).toISOString(),
         }))
       : 'Usage unavailable. Check agy usage --json on this host.';
+    if (app.key && app.caps?.context) data.context = await app.call('context', { detail: 'full' });
+  } else if (app.key) {
+    const usage = await app.call('harness-usage', { detail: 'full' });
+    data.context = usage.contextUsage ?? data.context;
+    if (usage.contextError) data.contextError = 'Detailed context unavailable';
+    data.weekly = usage.weekly ?? data.weekly;
   }
-  if (app.key && app.caps?.context) data.context = await app.call('context', { detail: 'full' });
   return ui.view('Usage', data, 'code:json');
 }

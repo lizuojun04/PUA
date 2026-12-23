@@ -451,12 +451,14 @@ impl State {
             .collect();
         let actions = m.data["rows"].as_array().map_or(0, Vec::len);
         let divider = m.data["dividerAfter"].as_u64().map(|n| n as usize);
+        let detail_divider = m.data["detailDivider"] == true && !detail.is_empty();
+        let separators = usize::from(divider.is_some()) + usize::from(detail_divider);
         let height = if full || sessions {
             usize::from(a.height)
         } else if let Some(lines) = &grid {
             (lines.len() + actions + detail.len() + 6).min(32)
         } else {
-            (actions.min(19) + detail.len() + usize::from(divider.is_some()) + 5).max(7)
+            (actions.min(19) + detail.len() + separators + 5).max(7)
         };
         let h = height.min(usize::from(a.height)) as u16;
         let rect = Rect::new((a.width - w) / 2, (a.height - h) / 2, w, h);
@@ -471,7 +473,9 @@ impl State {
         self.page = (r.height - 1) as usize;
         let available = usize::from(r.height - 2);
         let reserved = actions.min(4).min(available / 2);
-        let mut info = detail.len().min(available - reserved) as u16;
+        let detail_divider = detail_divider && available > reserved + 1;
+        let text_rows = available - reserved - usize::from(detail_divider);
+        let mut info = detail.len().min(text_rows) as u16;
         self.max_scroll = detail.len() - usize::from(info);
         m.detail_page = if self.max_scroll > 0 {
             usize::from(info)
@@ -538,6 +542,15 @@ impl State {
             .enumerate()
         {
             line(f, r, i as u16, text);
+        }
+        if detail_divider {
+            line(
+                f,
+                r,
+                info,
+                Line::from("─".repeat(r.width as usize)).dark_gray(),
+            );
+            info += 1;
         }
         if let Some(lines) = grid {
             let room = (r.height - info - 2)

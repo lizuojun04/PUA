@@ -206,7 +206,6 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
 
   void _dismissPalette() => setState(() => _dismissedSlash = _input.text);
 
-
   String _keyOf(String backend, String? session) {
     return agentDraftKey(ref.read(activeHostProvider), backend, session);
   }
@@ -265,7 +264,6 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
   }
 
   AgentChatController get _controller => ref.read(agentChatProvider.notifier);
-
 
   static UserQuestionRequest? _composerQuestion(AgentChatView view) => switch (view.questions) {
     [final request] when request.questions.length == 1 && !request.isPlanReview && !request.isSignIn =>
@@ -453,7 +451,6 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     if (open) _focus.requestFocus();
   }
 
-
   bool _takesPictures(AgentChatView view) {
     if (view.started) return view.capabilities.images;
     return const {'claude', 'codex', 'acp:agy'}.contains(view.backendId) ||
@@ -575,13 +572,12 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     _focus.requestFocus();
   }
 
-
   String _label(String backendId) =>
       ref.read(agentBackendsProvider).value?.backends.where((b) => b.id == backendId).firstOrNull?.label ?? backendId;
 
   List<SlashCommand> _commandsOf(AgentChatView view) {
     final caps = view.capabilities;
-    final shown = caps.commands.isNotEmpty
+    final shown = view.started || caps.commands.isNotEmpty
         ? view
         : view.withCapabilities(caps.copyWith(commands: ref.read(agentChatDefaultsProvider(view.backendId)).commands));
     return agentSlashCommands(

@@ -212,3 +212,65 @@ test('disposing a shared Codex session detaches while the native CLI turn contin
   assert.ok(!calls.includes('turn/interrupt'));
   assert.deepEqual(calls.slice(-2), ['thread/unsubscribe', 'release']);
 });
+
+test('Codex discovers service tier commands and executes them through native submit', async () => {
+  const { codexBackend } = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
+  const calls = [];
+  let skillReads = 0;
+  let client;
+  const hub = {
+    async call(method, args) {
+      if (method === 'thread/resume') return {
+        model: 'test-model', serviceTier: 'priority',
+        thread: { id: 'thread', turns: [] }, initialTurnsPage: { data: [], nextCursor: null },
+      };
+      if (method === 'model/list') return { data: [
+        { model: 'test-model', serviceTiers: [{ id: 'priority', name: 'Fast' }] },
+        { model: 'other', serviceTiers: [{ id: 'test-tier', name: 'Economy' }] },
+      ] };
+      if (method === 'skills/list') skillReads++;
+      if (method === 'thread/settings/update') calls.push(args);
+      return {};
+    },
+    attach(_, sink) { client = sink; return () => {}; },
+    onGlobalRequest() {},
+    onGlobal() { return () => {}; },
+  };
+  const cwd = process.cwd();
+  const session = await codexBackend.open({ kind: 'resume', sessionId: 'thread', cwd }, {
+    cwd, locale: () => 'en', debug() {}, sharedCodex: async () => ({ hub, release() {} }),
+  }, { executable: { path: 'codex', version: '0.180.0' }, env: { HOME: cwd } });
+  try {
+    const { models, commands } = session.capabilities;
+    const changes = [];
+    session.subscribe(events => {
+      for (const event of events) if (event.type === 'commands.changed') changes.push(event.commands);
+    });
+    const latest = async () => {
+      await new Promise(resolve => setImmediate(resolve));
+      return changes.at(-1).filter(c => c.active !== undefined).map(c => [c.name, c.active]);
+    };
+    const run = text => session.submit({ text, clientMessageId: text }, 'turn');
+    const find = async name => (await commands.list()).find(c => c.name === name);
+    assert.match((await find('fast')).description, /^On/);
+    assert.equal((await find('fast')).active, true);
+    assert.equal((await run('/fast invalid')).accepted, false);
+    assert.equal((await run('/fast off')).accepted, true);
+    assert.deepEqual(await latest(), [['fast', false]]);
+    assert.match((await find('fast')).description, /^Off/);
+    assert.equal((await run('/fast on')).accepted, true);
+    assert.deepEqual(await latest(), [['fast', true]]);
+    assert.deepEqual(calls, [{ threadId: 'thread', serviceTier: null }, { threadId: 'thread', serviceTier: 'priority' }]);
+    client.notification('thread/settings/updated', { threadId: 'thread', threadSettings: { serviceTier: null } });
+    assert.deepEqual(await latest(), [['fast', false]]);
+    assert.equal(skillReads, 1);
+    assert.match((await find('fast')).description, /^Off/);
+    await models.set({ model: 'other' });
+    assert.deepEqual(await latest(), [['economy', false]]);
+    assert.equal(await find('fast'), undefined);
+    assert.ok(await find('economy'));
+    assert.equal((await run('/economy')).accepted, true);
+    assert.deepEqual(await latest(), [['economy', true]]);
+    assert.deepEqual(calls.at(-1), { threadId: 'thread', serviceTier: 'test-tier' });
+  } finally { await session.dispose(); }
+});

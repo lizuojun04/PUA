@@ -37,6 +37,7 @@ class AgentBackendInfo {
     this.settingsPage,
     this.auth,
     this.version,
+    this.versioned = false,
     this.hint,
     this.stale = false,
     this.loginInSession = false,
@@ -70,6 +71,7 @@ class AgentBackendInfo {
       settingsPage: asString(map['settingsPage']),
       auth: asString(map['auth']),
       version: asString(map['version']),
+      versioned: map['versioned'] == true,
       hint: asString(map['hint']),
       stale: asBool(map['stale']) ?? false,
       loginInSession: asBool(map['loginInSession']) ?? false,
@@ -103,6 +105,7 @@ class AgentBackendInfo {
 
   final String? auth;
   final String? version;
+  final bool versioned;
 
   final String? hint;
 
@@ -171,6 +174,7 @@ class AgentBackendInfo {
     'settingsPage': ?settingsPage,
     'auth': ?auth,
     'version': ?version,
+    if (versioned) 'versioned': true,
     'hint': ?hint,
     if (stale) 'stale': true,
     if (loginInSession) 'loginInSession': true,
@@ -459,6 +463,10 @@ class AgentSessionCapabilities {
     this.syntheticBypass = false,
     this.effort,
     this.efforts = const [],
+    this.weeklyLeft,
+    this.weeklyReset,
+    this.contextUsed,
+    this.contextMax,
     this.commands = const [],
     this.compact = false,
     this.init = false,
@@ -493,6 +501,10 @@ class AgentSessionCapabilities {
       modes: asListOrEmpty(modes?['options']).map(AgentOption.fromJson).toList(growable: false),
       syntheticBypass: asBool(map['syntheticBypass']) ?? asBool(modes?['syntheticBypass']) ?? false,
       effort: asString(effort?['current']),
+      weeklyLeft: asInt(asMap(map['weekly'])?['left']),
+      weeklyReset: asInt(asMap(map['weekly'])?['resetsAt']),
+      contextUsed: asInt(asMap(map['contextUsage'])?['used']),
+      contextMax: asInt(asMap(map['contextUsage'])?['max']),
       efforts: asListOrEmpty(effort?['levels']).map(AgentOption.fromJson).toList(growable: false),
       commands: asListOrEmpty(map['commands']).map(AgentCommand.fromJson).toList(growable: false),
       compact: asBool(map['compact']) ?? false,
@@ -529,6 +541,7 @@ class AgentSessionCapabilities {
 
   final String? effort;
   final List<AgentOption> efforts;
+  final int? weeklyLeft, weeklyReset, contextUsed, contextMax;
   final List<AgentCommand> commands;
   final bool compact;
   final bool init;
@@ -562,6 +575,8 @@ class AgentSessionCapabilities {
     bool? syntheticBypass,
     Object? effort = _keep,
     List<AgentCommand>? commands,
+    int? weeklyLeft,
+    int? weeklyReset,
   }) => AgentSessionCapabilities(
     permissions: permissions,
     questions: questions,
@@ -574,6 +589,10 @@ class AgentSessionCapabilities {
     effort: identical(effort, _keep) ? this.effort : effort as String?,
     efforts: efforts,
     commands: commands ?? this.commands,
+    weeklyLeft: weeklyLeft ?? this.weeklyLeft,
+    weeklyReset: weeklyReset ?? this.weeklyReset,
+    contextUsed: contextUsed,
+    contextMax: contextMax,
     compact: compact,
     init: init,
     context: context,
@@ -962,6 +981,9 @@ class AgentChannel {
     );
   }
 
+  Future<AgentSessionCapabilities> capabilities(String key) async =>
+      AgentSessionCapabilities.fromJson(await request('capabilities', {'key': key}));
+
   Future<void> setEffort(String key, String? effort) => request('effort', {'key': key, 'effort': effort});
 
   Future<void> compact(String key) => request('compact', {'key': key}, timeout: const Duration(minutes: 5));
@@ -972,6 +994,16 @@ class AgentChannel {
 
   Future<void> login(String key) =>
       request('auth', {'key': key, 'action': 'login'}, timeout: const Duration(minutes: 15));
+
+  Future<({int? weeklyLeft, int? weeklyReset, AgentContextUsage? context})> harnessUsage(String key) async {
+    final data = asMapOrEmpty(await request('harness-usage', {'key': key, 'detail': 'full'}));
+    final weekly = asMap(data['weekly']);
+    return (
+      weeklyLeft: asInt(weekly?['left']),
+      weeklyReset: asInt(weekly?['resetsAt']),
+      context: data['contextUsage'] == null ? null : AgentContextUsage.fromJson(data['contextUsage']),
+    );
+  }
 
   Future<AgentContextUsage> contextUsage(String key, {bool full = false}) async =>
       AgentContextUsage.fromJson(await request('context', {'key': key, if (full) 'detail': 'full'}));
@@ -1147,9 +1179,23 @@ class AgentChannel {
     );
   }
 
-  Future<AgentInstallResult> updateBackend(String backend, String version) async => AgentInstallResult.fromJson(
-    await request('backend-update', {'backend': backend, 'version': version}, timeout: const Duration(minutes: 15)),
-  );
+  Future<({String? current, String? latest, List<String> versions})> backendVersions(String backend) async {
+    final data = asMapOrEmpty(await request('backend-versions', {'backend': backend}));
+    return (
+      current: asString(data['current']),
+      latest: asString(data['latest']),
+      versions: asListOrEmpty(data['versions']).cast<String>(),
+    );
+  }
+
+  Future<AgentInstallResult> updateBackend(String backend, String version, {bool exact = false}) async =>
+      AgentInstallResult.fromJson(
+        await request('backend-update', {
+          'backend': backend,
+          'version': version,
+          if (exact) 'exact': true,
+        }, timeout: const Duration(minutes: 15)),
+      );
 
   Future<AgentInstallResult> reloadBackend(String backend) async => AgentInstallResult.fromJson(
     await request('backend-reload', {'backend': backend}, timeout: const Duration(minutes: 5)),
@@ -1261,8 +1307,7 @@ class AgentChannel {
     _socket = null;
     try {
       await (await socket)?.close();
-    } catch (_) {
-    }
+    } catch (_) {}
     await Future.wait([_pushes.close(), _installProgress.close()]);
   }
 }

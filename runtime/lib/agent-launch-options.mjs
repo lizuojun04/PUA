@@ -1,6 +1,59 @@
 export function withLaunchOptions(bundle) {
   let source = Buffer.from(bundle).toString('utf8');
   for (const [from, to] of [
+    ['const settings = { model: opened.model, effort: opened.effort,',
+      'const settings = { serviceTier: response.serviceTier, model: opened.model, effort: opened.effort,'],
+    ['const acknowledge = (applied) => {',
+      `const acknowledge = (applied) => {
+    if ("serviceTier" in applied && settings.serviceTier !== applied.serviceTier) {
+      settings.serviceTier = applied.serviceTier;
+      deps.commandsChanged(false);
+    }`],
+    ['    get planSupported() {',
+      `    serviceTiers() {
+      if (!settingsSupported || deps.mappedModels().length) return [];
+      return arr3(currentRow()?.serviceTiers).flatMap(({ name, id, description }) => {
+        if (!id || !/^[a-z0-9_-]+$/i.test(name ?? "")) return [];
+        return [{
+          name: name.toLowerCase(), description, active: settings.serviceTier === id,
+          async select(enabled) {
+            const serviceTier = enabled ? id : null;
+            await hub.call(CLIENT.threadSettingsUpdate, { threadId: deps.threadId(), serviceTier });
+            acknowledge({ serviceTier });
+          }
+        }];
+      });
+    },
+    get planSupported() {`],
+    ['    planSupported: () => controls.planSupported,',
+      '    serviceTiers: controls.serviceTiers,\n    planSupported: () => controls.planSupported,'],
+    ['    mappedModels: () => Object.entries(channelModels)',
+      '    commandsChanged: refresh => commands.changed(refresh),\n    mappedModels: () => Object.entries(channelModels)'],
+    ['    prefs.write({ model: ref.model, ...effortChanged',
+      '    deps.commandsChanged();\n        prefs.write({ model: ref.model, ...effortChanged'],
+    ['  const changed = () => {\n    skills = void 0;',
+      '  const changed = (refreshSkills = true) => {\n    if (refreshSkills) skills = void 0;'],
+    ['    { name: "usage", description: codexText("codex-command-usage") },',
+      `    { name: "usage", description: codexText("codex-command-usage") },
+    ...deps.serviceTiers().map(({ name, description, active }) => ({
+      name, active, description: [active ? "On" : "Off", description].filter(Boolean).join(" · "), argumentHint: "[on|off]"
+    })),`],
+    ['reserved.has(key) || seen.has(key)', 'reserved.has(key) || deps.serviceTiers().some(tier => tier.name === key) || seen.has(key)'],
+    ['      switch (name) {\n        case "review": {',
+      `      const tier = deps.serviceTiers().find(t => t.name === name);
+      if (tier) {
+        if (deps.busy()) return { accepted: false, reason: codexText("codex-command-idle"), dropped: true, command: true };
+        const value = args.trim().toLowerCase();
+        if (value && value !== "on" && value !== "off") return { accepted: false, reason: "/" + name + " [on|off]", dropped: true, command: true };
+        const enabled = value ? value === "on" : !tier.active;
+        if (enabled !== tier.active) await tier.select(enabled);
+        output("/" + name + (enabled ? " on" : " off"), name);
+        claim(input);
+        return { accepted: true };
+      }
+      switch (name) {
+        case "review": {`],
+    ['    capability: { list },\n    changed,', '    capability: { list, refresh: () => { skills = void 0; return list(); } },\n    changed,'],
     ...[[5, 20], [20, 20], [5, 8]].map(([mb, count]) => {
       const field = `maxImageBytes: ${mb} * 1024 * 1024,\n  maxImagesPerMessage: `;
       return [field + count + ',', field + 'Number.MAX_SAFE_INTEGER,'];

@@ -558,6 +558,22 @@ test('model picker marks the Host model by id even with an effort action and an 
   await Promise.all([assert.rejects(again, e => e === cancel), back()]);
 });
 
+test('standalone Codex offers release selection alongside updates and marks the installed version', async () => {
+  const { app, current, choose, back } = fixture(async ({ op, backend }) => {
+    assert.equal(op, 'backend-versions');
+    assert.equal(backend, 'codex');
+    return { current: '0.179.0', latest: '0.180.0', versions: ['0.180.0', '0.179.0', '0.178.0'] };
+  });
+  Object.assign(app.agents[0], { externalEnabled: true, versioned: true });
+  app.link.updates = new Map([['codex', { source: 'external', current: '0.179.0' }]]);
+  const run = agents(app, 'codex');
+  assert.match(current().detail, /External installation/);
+  await choose('Install specific version');
+  assert.deepEqual(current().rows.map(r => r.label), ['  0.180.0', '✓ 0.179.0', '  0.178.0']);
+  await back();
+  await Promise.all([assert.rejects(run, e => e === cancel), back()]);
+});
+
 test('agent channel binding only offers compatible channels and uses the chosen agent', async () => {
   const requests = [];
   const { app, current, choose } = fixture(async m => {
@@ -626,4 +642,60 @@ test('host management scopes live sessions to the active host and toggles backgr
   await unlink;
   assert.deepEqual(changes, ['link', 'unlink'].map(action => ({ op: 'hosts', action, alias: 'other' })));
   assert.equal(app.host, 'lab');
+});
+
+test('agent command changes update slash suggestions alone, route collisions and clear stale entries', async () => {
+  let receive;
+  const submitted = [];
+  const { app, frames } = fixture(async (message, watch) => {
+    if (message.op === 'watch') {
+      receive = watch;
+      watch({ key: 'codex/t', backendId: 'codex', sessionId: 't', events: [], capabilities: { commands: [{ name: 'fast', active: true }] } });
+      return;
+    }
+    if (message.op === 'commands') return { commands: [] };
+    assert.equal(message.op, 'submit');
+    submitted.push(message.input.text);
+    return { accepted: true };
+  });
+  await app.open({ key: 'codex/t' });
+  const change = commands => receive({ events: [{ type: 'commands.changed', commands }] });
+  const states = () => frames.findLast(f => f.head).head.commandStates;
+  assert.deepEqual(states(), { Fast: true });
+  change([{ name: 'fast', active: false }, { name: '/ultrafast', active: true }]);
+  assert.deepEqual(states(), { Fast: false, Ultrafast: true });
+  const native = () => frames.findLast(f => f.commands).commands.filter(([name]) => name.startsWith('agent:'));
+  change([{ name: '/status', argumentHint: '<task>' }]);
+  assert.deepEqual(states(), {});
+  assert.deepEqual(native(), [['agent:status', 'Codex · <task>']]);
+  await app.input({ text: '/agent:status abc', ticket: 1 });
+  change([]);
+  assert.deepEqual(native(), []);
+  await app.input({ text: '/agent:status abc', ticket: 2 });
+  assert.deepEqual(submitted, ['/status abc']);
+  assert.ok(frames.some(f => f.rejected === 2));
+});
+
+test('native commands use submit, with English descriptions and no PUA service tier action', async () => {
+  const sent = [];
+  const { app, frames } = fixture(async message => {
+    assert.equal(message.op, 'submit');
+    sent.push(message.input.text);
+    return { accepted: true };
+  });
+  app.key = 'codex/t';
+  app.caps = { commands: [
+    { name: 'review', description: '审查未提交改动' },
+    { name: 'fast', argumentHint: '[on|off]', description: '开启 Fast' },
+    { name: 'custom', description: '中文说明', argumentHint: '输入参数' },
+  ] };
+  app.header();
+  const rows = frames.findLast(f => f.commands).commands;
+  assert.doesNotMatch(JSON.stringify(rows), /\p{Script=Han}/u);
+  assert.match(new Map(rows).get('review'), /Review working changes/);
+  assert.match(new Map(rows).get('fast'), /Codex · \[on\|off\]/);
+  assert.equal(rows.filter(([name]) => name === 'fast').length, 1);
+  await app.input({ text: '/fast on', ticket: 1 });
+  await app.input({ text: '/agent:fast off', ticket: 2 });
+  assert.deepEqual(sent, ['/fast on', '/fast off']);
 });

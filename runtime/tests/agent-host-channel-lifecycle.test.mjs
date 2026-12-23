@@ -96,6 +96,8 @@ test('closing while capabilities are pending leaves the live session detached', 
   await tick();
   sessions[0].emit({ type: 'turn.start', turn: 1 });
   assert.equal(socket.sent.length, before, 'neither a late reply nor an event reaches the closed channel');
+  await assert.rejects(hub.start({ backendId: 'codex', target: { kind: 'create', cwd: '/other' } }), { code: 'too-many-sessions' });
+  sessions[0].emit({ type: 'turn.end', turn: 1 });
   await hub.start({ backendId: 'codex', target: { kind: 'create', cwd: '/other' } });
   assert.equal(sessions[0].status, 'disposed', 'the idle session has no leaked attachment preventing eviction');
 });

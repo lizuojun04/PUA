@@ -43,6 +43,28 @@ class _Socket extends StreamView<dynamic> implements WebSocket {
 }
 
 void main() {
+  test('session capabilities and explicit release selection', () async {
+    final (socket, channel) = fixture();
+    socket.result = {
+      'weekly': {'left': 42},
+      'contextUsage': {'used': 120, 'max': 300},
+    };
+    final caps = await channel.capabilities('codex/1');
+    expect(caps.copyWith(model: 'm').weeklyLeft, 42);
+    expect(caps.contextUsed, 120);
+    expect(caps.contextMax, 300);
+    socket.result = {
+      'current': '2.0.0',
+      'versions': ['2.0.0', '1.0.0'],
+    };
+    final releases = await channel.backendVersions('codex');
+    expect(releases.versions.last, '1.0.0');
+    socket.result = {'ok': true};
+    await channel.updateBackend('codex', releases.versions.last, exact: true);
+    expect(socket.sent.last['exact'], true);
+    expect(socket.sent.last['version'], '1.0.0');
+  });
+
   test('missing or zero session timestamps are unknown, not January 1970', () {
     for (final value in [null, 0, -1]) {
       expect(AgentSessionSummary.fromJson({'updatedAt': value}).updatedAt, isNull);

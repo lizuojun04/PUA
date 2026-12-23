@@ -1,7 +1,8 @@
 import { inspectAgy } from './native-agent.js';
 import { SharedAcp } from './shared-acp.js';
 import { replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
-import { HarnessUpdates } from './harness-updates.js';
+import { agyUsage } from './agy-usage.js';
+import { HarnessUpdates, versionTarget } from './harness-updates.js';
 import { sharedCodex, daemonEnv } from './codex-runtime.js';
 import { inspectCodex } from './codex-maintenance.js';
 import { dshReplay, steerDsh } from './dsh-steer.js';
@@ -83,9 +84,15 @@ const withTimeout = (promise, ms, fallback) => {
 const kindOf = id => (id.startsWith('acp:') ? 'acp' : 'native');
 const optional = (name, value) => (value === undefined ? {} : { [name]: value });
 const levelOf = level => ({ id: level.id, label: level.label, ...optional('description', level.description) });
-const commandOf = command => ({ name: command.name, ...optional('description', command.description), ...optional('argumentHint', command.argumentHint) });
+const commandOf = ({ name, description, argumentHint, active }) => ({
+  name, ...optional('description', description), ...optional('argumentHint', argumentHint), ...optional('active', active),
+});
 const imageOf = ref => ({ id: ref.id, width: ref.width, height: ref.height, ...optional('mediaType', ref.mediaType), ...optional('name', ref.name) });
-const commandsOf = async capabilities => (capabilities.commands === undefined ? [] : (await capabilities.commands.list().catch(() => [])).map(commandOf));
+async function commandsOf({ commands }, refresh = false) {
+  if (!commands) return [];
+  const rows = await (refresh && commands.refresh ? commands.refresh() : commands.list());
+  return [...new Map(rows.map(commandOf).map(row => [row.name, row])).values()];
+}
 
 
 
@@ -601,6 +608,9 @@ export class AgentHub {
     }));
 
     const [rows, wslSnapshot] = await Promise.all([rowsPromise, wslPromise]);
+    for (const row of rows) {
+      if (versionTarget(row, module, this.#dataRoot, this.#cliEnv.cachedEnv())) row.versioned = true;
+    }
     const wslIndex = wslSnapshot ? indexWslMatches(wslSnapshot) : undefined;
     const enriched = wslIndex
       ? rows.map(row => {
@@ -1091,6 +1101,11 @@ export class AgentHub {
 
   get maintenanceRevision() { return this.#maintenanceRevision; }
 
+  async versions(backend) {
+    const rows = await this.list({ only: [backend], refresh: true });
+    return this.#updates.versions(rows.find(row => row.id === backend), this.#vendor, this.#dataRoot, this.#cliEnv.cachedEnv());
+  }
+
   async updates(backend, refresh, ifRevision) {
     const revision = this.#maintenanceRevision;
     if (!refresh && ifRevision === revision) return { revision };
@@ -1126,7 +1141,7 @@ export class AgentHub {
     const codexEnv = () => daemonEnv(this.#cliEnv.cachedEnv(), launchOptions(id, this.#launchArgs.getSync(id)).launchArgs);
     if (login && id === 'codex') {
       sync = await inspectCodex(this.#login.codexFile(), codexEnv(), module, this.#stopInstall.signal);
-    } else if (!login && (job.kind === 'update' || reload || module?.acquireCodexHub)) {
+    } else if (!login && (job.kind === 'version' || job.kind === 'update' || reload || module?.acquireCodexHub)) {
       const rows = await this.list({ only: [id], refresh: true });
       row = rows.find(item => item.id === id);
       if (!row || ((job.kind === 'update' || reload) && !row.installed))
@@ -1134,6 +1149,7 @@ export class AgentHub {
       const env = this.#cliEnv.cachedEnv();
       if (job.kind === 'install' && row.installed && !backend.distribution)
         throw new AgentError('update-unavailable', 'Already installed. Check for updates before updating.');
+      if (job.kind === 'version') update = await this.#updates.versions(row, module, this.#dataRoot, env, job.version);
       if (job.kind === 'update') update = await this.#updates.plan(row, module, this.#dataRoot, env, job.version);
       if (id === 'codex' && row.installed)
         sync = await inspectCodex(row.executablePath, codexEnv(), module, this.#stopInstall.signal);
@@ -1176,7 +1192,7 @@ export class AgentHub {
       this.#catalogs.delete(id);
       this.#installing.delete(id);
       this.#maintenanceRevision++;
-      if (this.#idleMs === 0) this.#reap();
+      if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap();
     });
     return job.promise;
   }
@@ -1372,7 +1388,7 @@ export class AgentHub {
     this.#opening = step.then(finished, finished);
     return step;
   }
-  async #start({ backendId, target, locale, mode, reload }) {
+  async #start({ backendId, target, locale, mode, reload, opening }) {
     this.#checkEnabled(backendId);
     this.#available(backendId);
     const requestedKey = target.kind === 'resume' ? `${backendId}/${target.sessionId}` : undefined;
@@ -1444,7 +1460,7 @@ export class AgentHub {
     const live = {
       created: target.kind === 'create',
       reopen: async next => launch(next, await this.#cliEnv.resolve().catch(() => undefined)),
-      route, branch, key, backendId, label: backend.descriptor?.label ?? backendId, session, viaGateway, feed: this.node.feed(`s/${key}`, { maxEntries: MAX_LOG }), awaited: 0, settled: new Map(), lent, images: new Map(), submissions: new Map(), clients: new Set(), lastActive: startedAt, startedAt,
+      route, branch, key, backendId, label: backend.descriptor?.label ?? backendId, session, viaGateway, feed: this.node.feed(`s/${key}`, { maxEntries: MAX_LOG }), awaited: 0, attaching: 0, settled: new Map(), lent, images: new Map(), submissions: new Map(), clients: new Set(), lastActive: startedAt, startedAt,
       staged: new StagedImages(), inputImages: new Map(), cost: new SessionCost(), asks: new Asks(() => this.hive?.look()),
       instructionFiles: new Map(),
       queue: [],
@@ -1482,7 +1498,8 @@ export class AgentHub {
     live.cost.accept(history);
     for (const event of this.#withContext(live, history)) this.#log(live, this.#relay(live, event));
     this.#tellState(live, { instanceId: live.instanceId, activeTurn: live.activeTurn, cost: live.cost.snapshot() });
-    live.feed.onLeft = () => { live.lastActive = Date.now(); if (this.#idleMs === 0) this.#reap(); };
+    live.feed.onLeft = () => { live.awaited = 0; live.lastActive = Date.now(); if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap(); };
+    if (opening && !this.#idleMs) this.#follow(live);
     this.#live.set(key, live);
     this.#closedLogs.delete(key); this.hive?.look();
     this.#mcpKeys.set(key, mcpKey);
@@ -1495,7 +1512,7 @@ export class AgentHub {
     const savedMode = mode === undefined && target.kind === 'resume' ? await this.#sessionModes.get(key) : undefined;
     const targetMode = mode ?? savedMode;
     if (targetMode) await this.#applyStartMode(key, targetMode, mode !== undefined);
-    if (this.#idleMs === 0) this.#reap();
+    if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap();
     return key;
   }
 
@@ -1508,6 +1525,7 @@ export class AgentHub {
 
   attach(key, listener) {
     const live = this.#require(key);
+    live.awaited = 0;
     live.clients.add(listener);
     live.lastActive = Date.now();
     return {
@@ -1515,25 +1533,40 @@ export class AgentHub {
       ...this.#describe(live), detach: () => {
         live.clients.delete(listener);
         live.lastActive = Date.now();
-        if (this.#idleMs === 0) this.#reap();
+        if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap();
       },
     };
   }
 
-  async view(key) {
-    const live = this.#require(key), capabilities = await this.capabilities(key);
-    if (this.#live.get(key) !== live) throw new AgentError('not-live', 'this session is no longer running on the host');
+  #follow(live) {
     live.awaited = Date.now() + FOLLOW_GRACE_MS;
-    if (this.#idleMs === 0) setTimeout(() => this.#reap(), FOLLOW_GRACE_MS + 1).unref?.();
+    if (!this.#idleMs || this.#live.size > this.#maxLive)
+      setTimeout(() => this.#reap(), FOLLOW_GRACE_MS + 1).unref?.();
+  }
+
+  async #discover(live) {
+    live.attaching++;
+    try {
+      const caps = await this.capabilities(live.key);
+      if (this.#live.get(live.key) !== live) throw new AgentError('not-live', 'this session is no longer running on the host');
+      return caps;
+    } finally { live.attaching--; }
+  }
+
+  async view(key) {
+    const live = this.#require(key), capabilities = await this.#discover(live);
+    this.#follow(live);
     return { key, feed: `${this.node.id}/s/${key}`, submissions: [...live.submissions.values()].map(entry => entry.receipt), ...this.#describe(live), capabilities };
   }
 
-  async prepareAttachment(key) {
+  async prepareAttachment(key, snapshot = false) {
     const live = this.#require(key);
-    const capabilities = await this.capabilities(key);
+    const capabilities = await this.#discover(live);
     return listener => {
       if (this.#live.get(key) !== live) throw new AgentError('not-live', 'this session is no longer running on the host');
-      return { ...this.attach(key, listener), capabilities };
+      const attachment = this.attach(key, listener);
+      if (snapshot && !this.#idleMs) this.#follow(live);
+      return { ...attachment, capabilities };
     };
   }
 
@@ -1562,7 +1595,8 @@ export class AgentHub {
       modes,
       ...(live.syntheticBypass ? { syntheticBypass: true } : {}),
       effort: capabilities.effort === undefined ? null : { current: capabilities.effort.current() ?? null, levels: capabilities.effort.levels().map(levelOf) },
-      commands: await commandsOf(capabilities),
+      ...this.#usage(live),
+      commands: await commandsOf(capabilities).catch(() => []),
       auth: capabilities.auth === undefined ? null : { login: typeof capabilities.auth.login === 'function' },
     };
   }
@@ -1587,7 +1621,7 @@ export class AgentHub {
   get canRestart() {
     if (this.#starting || this.#installing.size || this.#closing.size) return false;
     for (const live of this.#live.values()) {
-      if (live.clients.size || live.feed.readers.size || Date.now() < live.awaited || !sessionResting(live)) return false;
+      if (live.attaching || live.clients.size || live.feed.readers.size || Date.now() < live.awaited || !sessionResting(live)) return false;
     }
     return true;
   }
@@ -1603,12 +1637,11 @@ export class AgentHub {
     const prevScanWsl = this.#scanWsl;
     const settings = await this.#settings.update(update);
     this.#idleMs = settings.idleMinutes * 60_000;
-    const previousMax = this.#maxLive;
     this.#maxLive = settings.maxLive;
     this.#scanWsl = settings.scanWsl ?? true;
     this.#settingsSynced = true;
     if (this.#scanWsl !== prevScanWsl) this.#wslScanner.invalidate();
-    if (this.#idleMs === 0) this.#reap();
+    if (update?.idleMinutes !== undefined || update?.maxLive !== undefined) this.#reap();
     return { ...settings, phone: this.#phone };
   }
 
@@ -1908,6 +1941,30 @@ export class AgentHub {
     }
   }
 
+  #usage(live) {
+    return {
+      ...optional('weekly', live.weekly?.resetsAt <= Date.now() ? undefined : live.weekly),
+      ...optional('contextUsage', live.contextUsage),
+    };
+  }
+
+  async usage(key, detail) {
+    const live = this.#require(key);
+    const { capabilities } = live.session;
+    const data = this.#usage(live);
+    if (capabilities.context && detail === 'full') {
+      try { data.contextUsage = await this.contextUsage(key, detail); }
+      catch { data.contextError = 'usage-unavailable'; }
+    }
+    if (live.backendId === 'acp:agy' && !live.route) {
+      const buckets = await agyUsage(this).catch(() => { data.allowancesError = 'usage-unavailable'; return []; });
+      data.allowances = buckets.filter(b => !(b.resetsAt <= Date.now()));
+      const weekly = data.allowances.find(b => b.window === 'weekly');
+      if (weekly) data.weekly = live.weekly = weekly;
+    }
+    return data;
+  }
+
   async setEffort(key, effort) {
     return this.#capability(key, 'effort', 'has no effort levels').set(effort);
   }
@@ -1965,7 +2022,7 @@ export class AgentHub {
   }
 
   async commands(key) {
-    return commandsOf(this.#require(key).session.capabilities);
+    return commandsOf(this.#require(key).session.capabilities, true);
   }
 
   async inventory(key) {
@@ -2304,11 +2361,22 @@ export class AgentHub {
       if (this.#live.get(live.key) !== live) break;
       client(message);
     }
-    if (this.#idleMs === 0 && live.session.status === 'idle') this.#reap();
+    if ((!this.#idleMs || this.#live.size > this.#maxLive) && live.session.status === 'idle') this.#reap();
     this.hive?.look();
   }
 
   #log(live, event) {
+    if (event.type === 'rate-limit') {
+      const window = event.info.windows.find(w => w.name === 'seven_day');
+      if (Number.isFinite(window?.utilization)) live.weekly = {
+        left: Math.max(0, Math.min(100, Math.round(100 - window.utilization * 100))), resetsAt: window.resetsAt,
+      };
+    }
+    if (event.type === 'context.capacity') live.contextUsage = { ...live.contextUsage, max: event.contextWindow };
+    if (event.type === 'context.usage') {
+      const { used, max } = event.usage ?? event;
+      live.contextUsage = { used, max: max ?? live.contextUsage?.max };
+    }
     if (event.type === 'permission.settled') live.settled.set(event.requestId, event.outcome);
     live.feed.append(event, notesOf(event));
   }
@@ -2455,12 +2523,17 @@ export class AgentHub {
 
   #idle(live) {
     if (this.#installing.has(live.backendId)) return false;
-    return live.clients.size === 0 && live.feed.readers.size === 0 && Date.now() >= live.awaited && live.queue.length === 0 && (live.session.status === 'idle' || live.session.status === 'disposed');
+    return !live.attaching && !live.clients.size && !live.feed.readers.size && Date.now() >= live.awaited &&
+      (sessionResting(live) || live.session.status === 'disposed');
   }
 
   #reap() {
     const cutoff = Date.now() - this.#idleMs;
     for (const live of this.#live.values()) if (live.feed.readers.size > 0) live.lastActive = Date.now();
-    for (const live of this.#live.values()) if (this.#idle(live) && (this.#idleMs === 0 || live.lastActive < cutoff)) void this.close(live.key);
+    const idle = [...this.#live.values()].filter(live => this.#idle(live)).sort((a, b) => a.lastActive - b.lastActive);
+    for (const live of idle) {
+      if (this.#live.size <= this.#maxLive && this.#idleMs && live.lastActive >= cutoff) break;
+      void this.close(live.key);
+    }
   }
 }

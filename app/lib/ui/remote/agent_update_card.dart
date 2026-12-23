@@ -18,16 +18,28 @@ Future<void> confirmAgentMaintenance(
   WidgetRef ref,
   AgentBackendInfo backend, {
   AgentUpdateInfo? update,
+  String? version,
+  String? current,
 }) async {
   final connection = ref.read(activeConnectionProvider).value;
   if (connection == null) return;
   final l10n = context.l10n;
-  final title = update == null ? l10n.harnessReload : l10n.agentSettingsUpdate;
+  final title = version != null
+      ? l10n.harnessVersion
+      : update == null
+      ? l10n.harnessReload
+      : l10n.agentSettingsUpdate;
   final confirmed = await showAppDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
       title: Text('$title · ${backend.label}'),
-      content: Text([if (update != null) '${update.current} → ${update.latest}', l10n.harnessConfirm].join('\n\n')),
+      content: Text(
+        [
+          if (version != null) current == null ? version : '$current → $version',
+          if (update != null) '${update.current} → ${update.latest}',
+          l10n.harnessConfirm,
+        ].join('\n\n'),
+      ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
         FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.commonConfirm)),
@@ -36,7 +48,11 @@ Future<void> confirmAgentMaintenance(
   );
   if (confirmed != true || !context.mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
   final jobs = ref.read(agentInstallsProvider.notifier);
-  final failure = await (update == null ? jobs.reload(backend) : jobs.update(backend, update.latest!));
+  final failure = await (version != null
+      ? jobs.update(backend, version, exact: true)
+      : update == null
+      ? jobs.reload(backend)
+      : jobs.update(backend, update.latest!));
   if (!context.mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
   if (failure == null) Feel.finished();
   ScaffoldMessenger.of(context).showSnackBar(
@@ -63,12 +79,65 @@ class AgentUpdateCard extends ConsumerStatefulWidget {
 class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
   bool checking = false;
 
-  Future<void> _check() async {
+  Future<void> _check({bool versions = false}) async {
     final connection = ref.read(activeConnectionProvider).value;
     if (connection == null) return;
     setState(() => checking = true);
     final channel = connection.client.openAgentChannel();
     try {
+      if (versions) {
+        final backend = widget.backend;
+        final releases = await channel.backendVersions(backend.id);
+        if (!mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
+        var matches = releases.versions;
+        final picked = await showAppDialog<String>(
+          context: context,
+          builder: (dialog) => StatefulBuilder(
+            builder: (context, update) => AlertDialog(
+              title: Text(context.l10n.harnessVersion),
+              content: SizedBox(
+                width: 420,
+                height: 420,
+                child: Column(
+                  children: [
+                    TextField(
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(AppIcons.search),
+                        hintText: context.l10n.commonVersion,
+                      ),
+                      onChanged: (text) => update(() {
+                        matches = releases.versions.where((v) => v.contains(text.trim())).toList();
+                      }),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: matches.length,
+                        itemBuilder: (_, i) {
+                          final version = matches[i];
+                          return ListTile(
+                            title: Text(version),
+                            selected: version == releases.current,
+                            trailing: version == releases.current ? const Icon(Icons.check) : null,
+                            onTap: () => Navigator.pop(dialog, version),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: Text(context.l10n.commonCancel))],
+            ),
+          ),
+        );
+        if (mounted &&
+            picked != null &&
+            picked != releases.current &&
+            identical(connection, ref.read(activeConnectionProvider).value)) {
+          await confirmAgentMaintenance(context, ref, backend, version: picked, current: releases.current);
+        }
+        return;
+      }
       await channel.backendUpdates(backend: widget.backend.id, refresh: true);
       if (mounted && identical(connection, ref.read(activeConnectionProvider).value)) {
         ref.invalidate(agentUpdatesProvider);
@@ -107,7 +176,15 @@ class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
               ? l10n.harnessManaged
               : l10n.harnessExternal,
         ),
-        if (info != null || failed || busy)
+        if (backend.versioned)
+          ListPageRow(
+            key: const ValueKey('agent-install-version'),
+            icon: AppIcons.terminal,
+            title: l10n.harnessVersion,
+            trailing: checking ? const AgentRowSpinner() : null,
+            onTap: busy ? null : () => unawaited(_check(versions: true)),
+          ),
+        if (backend.installed && (info != null || failed || busy))
           ListPageRow(
             key: const ValueKey('agent-check-updates'),
             icon: AppIcons.refresh,

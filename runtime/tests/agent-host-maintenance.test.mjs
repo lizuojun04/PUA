@@ -168,3 +168,34 @@ test('Claude SDK hot update uses the actual import-only entry and checks the con
   assert.equal((await import(url)).release, '2.0.0');
   assert.equal((await updates.check(...args)).info.available, false);
 });
+
+test('version selection validates exact registry releases for first installs, upgrades and downgrades', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'pua-versions-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const updates = new HarnessUpdates();
+  const name = '@anthropic-ai/claude-agent-sdk';
+  const versions = { '1.2.0': {}, '1.10.0': {}, '1.10.0-rc.1': {}, latest: {} };
+  let attempts = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (++attempts === 1) throw new TypeError('fetch failed', { cause: { code: 'ETIMEDOUT' } });
+    const release = url.split('/').at(-1);
+    if (release === name.replace('/', '%2F')) return Response.json({ name, versions });
+    return Object.hasOwn(versions, release) ? Response.json({ name, version: release }) : new Response('', { status: 404 });
+  });
+  const row = { id: 'claude', installed: false, install: { kind: 'claude-sdk' } };
+  const plan = v => updates.versions(row, {}, root, {}, v);
+  assert.deepEqual((await plan()).versions, ['1.10.0', '1.2.0', '1.10.0-rc.1']);
+  assert.equal(attempts, 2);
+  assert.equal((await plan('1.2.0')).spec.version, '1.2.0');
+  const dir = join(root, 'claude-sdk/node_modules/@anthropic-ai/claude-agent-sdk');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ version: '1.3.0' }));
+  row.installed = true;
+  assert.equal((await plan('1.2.0')).current, '1.3.0');
+  assert.equal((await plan('1.10.0')).spec.version, '1.10.0');
+  for (const v of ['1.99.0', 'latest', '../bad', '1.2.0 --prefix=/tmp']) {
+    await assert.rejects(plan(v), { code: 'invalid-version' });
+  }
+  row.overridePath = '/external';
+  await assert.rejects(plan('1.2.0'), { code: 'unsupported' });
+});

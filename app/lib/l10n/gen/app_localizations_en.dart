@@ -3727,6 +3727,9 @@ class L10nEn extends L10n {
       'Finish active tasks, approvals and queued messages. Close any separate client for this agent and try again.';
 
   @override
+  String get harnessVersion => 'Install specific version';
+
+  @override
   String get harnessReload => 'Reload runtime';
 
   @override

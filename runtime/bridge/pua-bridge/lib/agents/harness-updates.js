@@ -10,7 +10,7 @@ const externalPackages = {
   'acp:gemini': '@google/gemini-cli', 'acp:opencode': 'opencode-ai',
   'acp:qwen': '@qwen-code/qwen-code', 'acp:dsh': '@deepseek-ai/dsh',
 };
-const versionPattern = /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/;
+const versionPattern = /^\d+\.\d+\.\d+(?:-[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*)?$/;
 
 export function compareVersions(a, b) {
   const parts = value => value.replace(/^v/, '').split(/[.-]/);
@@ -62,7 +62,57 @@ function targetOf(row, module, root, env) {
   if (packages) return { ...base, packages, prefix: managed ? installPrefix : undefined };
 }
 
+export function versionTarget(row, module, root, env) {
+  if (!row || row.overridePath || row.unknown) return;
+  const spec = installationOf(row.id, module);
+  if (!spec || spec.kind === 'agy-release') return;
+  if (!row.installed) {
+    if (!row.install || row.install.kind === 'bundled') return;
+    return { spec, managed: true, packages: spec.packages?.map(p => p.name) ?? ['@anthropic-ai/claude-agent-sdk'] };
+  }
+  const target = targetOf(row, module, root, env);
+  if (target?.managed || target?.standalone) return target;
+}
+
 export class HarnessUpdates {
+  async versions(row, module, root, env, exact) {
+    const target = versionTarget(row, module, root, env);
+    if (!target) throw new AgentError('unsupported', 'This installation requires its original installer.');
+    const name = target.packages[0];
+    const selectable = v => versionPattern.test(v) && !/-(?:linux|darwin|win32)-/.test(v);
+    if (exact !== undefined && !selectable(exact)) throw new AgentError('invalid-version', 'Expected an exact release version.');
+    let metadata;
+    try {
+      const url = 'https://registry.npmjs.org/' + name.replace('/', '%2F') + (exact ? '/' + exact : '');
+      const options = {
+        headers: { Accept: exact ? 'application/json' : 'application/vnd.npm.install-v1+json' },
+        signal: AbortSignal.timeout(exact ? 15000 : 45000),
+      };
+      const response = await fetch(url, options).catch(error => {
+        if (error.cause?.code !== 'ETIMEDOUT' || options.signal.aborted) throw error;
+        return fetch(url, options);
+      });
+      if (response.status === 404) throw new AgentError('invalid-version', 'Release not found.');
+      if (!response.ok) throw Error();
+      metadata = await response.json();
+      if (metadata.name !== name) throw Error();
+    } catch (error) {
+      if (error instanceof AgentError) throw error;
+      throw new AgentError('update-check-failed', 'Unable to read the release registry.');
+    }
+    if (!exact) {
+      const versions = Object.keys(metadata.versions ?? {}).filter(selectable);
+      if (!versions.length) throw new AgentError('update-check-failed', 'No installable versions found.');
+      versions.sort((a, b) => Number(a.includes('-')) - Number(b.includes('-')) || compareVersions(b, a));
+      return { current: target.current, latest: metadata['dist-tags']?.latest, versions };
+    }
+    if (metadata.version !== exact || target.current === exact) throw new AgentError('invalid-version', 'No matching version change.');
+    const packages = target.spec.packages?.map((pkg, i) => ({
+      name: pkg.name, version: i ? installedPackage(target.prefix, pkg.name) || pkg.version : exact,
+    }));
+    return { ...target, env, spec: { ...target.spec, version: exact, packages } };
+  }
+
   #cache = new Map();
   async #latest(key, refresh) {
     const previous = this.#cache.get(key);

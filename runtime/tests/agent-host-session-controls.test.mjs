@@ -36,6 +36,27 @@ function fixture(t, Hub, commands, run) {
 }
 
 for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRun], ['bridge', BridgeHub, bridgeCommands, bridgeRun]]) {
+  test(`${name}: capabilities follow live usage and refresh commands`, async t => {
+    const f = fixture(t, Hub, commands, run);
+    const key = await f.open('codex', 'controls');
+    const session = f.sessions.get(key);
+    const call = (op, data) => f.call({ op, key, ...data });
+    session.capabilities.commands = {
+      list: async () => [{ name: 'usage' }, { name: 'fast', active: true }],
+      refresh: async () => [{ name: 'status', argumentHint: 'id' }, { name: 'fast', active: false }],
+    };
+    session.emit([
+      { type: 'rate-limit', info: { windows: [{ name: 'seven_day', utilization: 0.37 }] } },
+      { type: 'context.capacity', contextWindow: 10000 }, { type: 'context.usage', used: 700 },
+    ]);
+    const caps = ok(await call('capabilities'));
+    assert.equal(caps.weekly.left, 63);
+    assert.deepEqual(caps.contextUsage, { used: 700, max: 10000 });
+    assert.deepEqual(ok(await call('harness-usage')), { weekly: caps.weekly, contextUsage: caps.contextUsage });
+    assert.deepEqual(caps.commands, [{ name: 'usage' }, { name: 'fast', active: true }]);
+    assert.deepEqual(ok(await call('commands')).commands, [{ name: 'status', argumentHint: 'id' }, { name: 'fast', active: false }]);
+  });
+
   test(`${name}: live status reports instance start, activity and attached observer count`, async t => {
     t.mock.timers.enable({ apis: ['Date'], now: 1000 });
     const f = fixture(t, Hub, commands, run);

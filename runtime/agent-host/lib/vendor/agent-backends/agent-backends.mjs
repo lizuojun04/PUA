@@ -24132,6 +24132,10 @@ function createCodexControls(deps) {
   const currentRow = () => rows?.find((row) => row.model === settings.model || row.id === settings.model);
   const collaboration = (mode, model = settings.model, effort = settings.effort) => ({ mode, settings: { model, reasoning_effort: effort, developer_instructions: null } });
   const acknowledge = (applied) => {
+    if ("serviceTier" in applied && settings.serviceTier !== applied.serviceTier) {
+      settings.serviceTier = applied.serviceTier;
+      deps.commandsChanged(false);
+    }
     appliedCollaboration = rec4(applied.collaborationMode) ?? appliedCollaboration;
     for (const [key, value] of Object.entries(applied)) {
       if (JSON.stringify(pending[key]) === JSON.stringify(value)) delete pending[key];
@@ -24194,6 +24198,7 @@ function createCodexControls(deps) {
         settings.model = model;
         settings.effort = effort;
         ctx.model = model;
+        deps.commandsChanged();
         prefs.write({ model: ref.model, ...effortChanged ? { effort } : {} });
         deps.emit([{ type: "model.changed", model, source: "user" }, { type: "effort.changed", effort }]);
         return { kind: "switched" };
@@ -24361,6 +24366,20 @@ function createCodexControls(deps) {
       }
       return false;
     },
+    serviceTiers() {
+      if (!settingsSupported || deps.mappedModels().length) return [];
+      return arr3(currentRow()?.serviceTiers).flatMap(({ name, id, description }) => {
+        if (!id || !/^[a-z0-9_-]+$/i.test(name ?? "")) return [];
+        return [{
+          name: name.toLowerCase(), description, active: settings.serviceTier === id,
+          async select(enabled) {
+            const serviceTier = enabled ? id : null;
+            await hub.call(CLIENT.threadSettingsUpdate, { threadId: deps.threadId(), serviceTier });
+            acknowledge({ serviceTier });
+          }
+        }];
+      });
+    },
     get planSupported() {
       return planSupported;
     }
@@ -24511,7 +24530,7 @@ function createCodexCommands(deps) {
         const skill = rec4(raw);
         const name = str3(skill?.name);
         const key = name?.toLowerCase();
-        if (skill === void 0 || skill.enabled === false || name === void 0 || key === void 0 || str3(skill.path) === void 0 || !/^[a-z0-9][a-z0-9_-]*$/iu.test(name) || reserved.has(key) || seen.has(key)) return [];
+        if (skill === void 0 || skill.enabled === false || name === void 0 || key === void 0 || str3(skill.path) === void 0 || !/^[a-z0-9][a-z0-9_-]*$/iu.test(name) || reserved.has(key) || deps.serviceTiers().some(tier => tier.name === key) || seen.has(key)) return [];
         seen.add(key);
         return [skill];
       });
@@ -24534,10 +24553,13 @@ function createCodexCommands(deps) {
     { name: "diff", description: codexText("codex-command-diff") },
     ...deps.planSupported() ? [{ name: "plan", description: codexText("codex-command-plan") }] : [],
     { name: "usage", description: codexText("codex-command-usage") },
+    ...deps.serviceTiers().map(({ name, description, active }) => ({
+      name, active, description: [active ? "On" : "Off", description].filter(Boolean).join(" · "), argumentHint: "[on|off]"
+    })),
     ...(await loadSkills()).map((skill) => ({ name: str3(skill.name), description: str3(skill.shortDescription) ?? str3(skill.description) }))
   ];
-  const changed = () => {
-    skills = void 0;
+  const changed = (refreshSkills = true) => {
+    if (refreshSkills) skills = void 0;
     const current = ++revision;
     void list().then((commands) => {
       if (current === revision) deps.emit([{ type: "commands.changed", commands }]);
@@ -24546,13 +24568,24 @@ function createCodexCommands(deps) {
     });
   };
   return {
-    capability: { list },
+    capability: { list, refresh: () => { skills = void 0; return list(); } },
     changed,
     async submit(input, placement) {
       const match = /^\/([a-z0-9_-]+)(?:\s+([\s\S]*))?$/iu.exec(input.text.trim());
       if (match === null) return void 0;
       const name = match[1].toLowerCase();
       const args = match[2] ?? "";
+      const tier = deps.serviceTiers().find(t => t.name === name);
+      if (tier) {
+        if (deps.busy()) return { accepted: false, reason: codexText("codex-command-idle"), dropped: true, command: true };
+        const value = args.trim().toLowerCase();
+        if (value && value !== "on" && value !== "off") return { accepted: false, reason: "/" + name + " [on|off]", dropped: true, command: true };
+        const enabled = value ? value === "on" : !tier.active;
+        if (enabled !== tier.active) await tier.select(enabled);
+        output("/" + name + (enabled ? " on" : " off"), name);
+        claim(input);
+        return { accepted: true };
+      }
       switch (name) {
         case "review": {
           if (deps.busy()) return { accepted: false, reason: codexText("codex-command-idle"), dropped: true, command: true };
@@ -26095,7 +26128,7 @@ async function openCodexSession(deps) {
   }
   let threadId = opened.threadId;
   const ctx = createItemContext({ cwd: opened.cwd, debug, model: opened.model, ...deps.now === void 0 ? {} : { now: deps.now } });
-  const settings = { model: opened.model, effort: opened.effort, modeId: opened.modeId, permissionMode: opened.permissionMode, approvalPolicy: opened.approvalPolicy, sandboxPolicy: opened.sandboxPolicy, collaborationMode: opened.collaborationMode };
+  const settings = { serviceTier: response.serviceTier, model: opened.model, effort: opened.effort, modeId: opened.modeId, permissionMode: opened.permissionMode, approvalPolicy: opened.approvalPolicy, sandboxPolicy: opened.sandboxPolicy, collaborationMode: opened.collaborationMode };
   const resumeOverrides = () => resolveCodexStartOptions({
     ...isCodexModeId(settings.permissionMode) ? { mode: settings.permissionMode } : {},
     ...settings.effort === null ? {} : { effort: settings.effort },
@@ -26235,6 +26268,7 @@ async function openCodexSession(deps) {
     submitText,
     debug,
     ...deps.auth === void 0 ? {} : { account: () => deps.auth.account() },
+    commandsChanged: refresh => commands.changed(refresh),
     mappedModels: () => Object.entries(channelModels).map(([id, actual]) => ({ id, label: actual })),
     actualModel
   });
@@ -26253,6 +26287,7 @@ async function openCodexSession(deps) {
     busy: () => input.busy(),
     emit,
     lastDiff: () => lastDiff,
+    serviceTiers: controls.serviceTiers,
     planSupported: () => controls.planSupported,
     setPlan: () => controls.capabilities.modes.set("plan"),
     exitPlan: async () => {

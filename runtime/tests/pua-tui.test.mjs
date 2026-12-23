@@ -356,16 +356,46 @@ test('questions keep the complete prompt visible when switching to a custom answ
   };
   const run = respond(app);
   const menu = frames.at(-1).menu;
-  assert.equal(menu.title, 'Question');
+  assert.equal(menu.title, 'Queued question');
+  assert.equal(menu.detailDivider, true);
   assert.equal(menu.detail, ['Check', question, 'Details'].join('\n'));
   assert.equal(menu.rows[0].label, '确认');
   app.ui.answer({ id: menu.id, index: 1 });
   await delay(0);
   const prompt = frames.at(-1).menu;
   assert.equal(prompt.title, menu.title);
+  assert.equal(prompt.detailDivider, true);
   assert.equal(prompt.detail, menu.detail);
   app.ui.answer({ id: prompt.id, text: '回答' });
   await run;
+});
+
+test('queued questions keep progress and long headers inside the border', async () => {
+  const frames = [];
+  const app = new App(frame => frames.push(frame));
+  const header = 'Long header '.repeat(30);
+  const questions = ['First?', 'Second?'].map(question => ({ id: question, header, question, options: [{ label: 'Yes' }] }));
+  app.log.apply({ events: [
+    { type: 'question.request', request: { requestId: 'multi', questions } },
+    { type: 'ask.request', id: 'free', title: header },
+  ] });
+  app.call = async () => {};
+  const run = respond(app);
+  for (const [i, part] of questions.entries()) {
+    const { menu } = frames.at(-1);
+    assert.equal(menu.title, 'Queued question');
+    assert.equal(menu.detail, [`Question ${i + 1} of 2`, header, part.question].join('\n'));
+    app.ui.answer({ id: menu.id, index: 0 });
+    await delay(0);
+  }
+  await run;
+  const free = respond(app);
+  const { menu } = frames.at(-1);
+  assert.equal(menu.title, 'Queued question');
+  assert.equal(menu.detailDivider, true);
+  assert.equal(menu.detail, header);
+  app.ui.answer({ id: menu.id, text: 'OK' });
+  await free;
 });
 
 test('shared Codex notices are English without translating conversation text or losing server details', () => {
@@ -673,7 +703,9 @@ test(
     await expect('%0', 'Status ·');
     await send('%0', 'Escape');
     await expect('%0', 'More · first-chat');
-    await send('%0', 'h', 'h');
+    await send('%0', 'h');
+    await expect('%0', 'Model & effort');
+    await send('%0', 'h');
     await expect('%0', 'unsent');
     await send('%0', 'h', 'F2');
     await send('%1', 'another window', 'Enter');

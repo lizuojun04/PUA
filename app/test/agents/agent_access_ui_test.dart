@@ -68,6 +68,7 @@ void main() {
     final row = AgentMcpAccess.fromJson({
       'name': 'official_notion',
       'source': 'official',
+      'shareable': false,
       'version': 'v1',
       'dsh': false,
       'agents': ['codex'],
@@ -279,6 +280,7 @@ void main() {
     final row = AgentMcpAccess.fromJson({
       'name': 'official_notion',
       'source': 'official',
+      'shareable': false,
       'version': 'v1',
       'dsh': false,
       'agents': ['codex'],
@@ -379,7 +381,7 @@ void main() {
     expect(find.text('Codex'), findsOneWidget);
   });
 
-  for (final tool in {'peers': '跨 Agent 委托', 'phone': '手机操控', 'web_search': '联网搜索'}.entries) {
+  for (final tool in {'custom_tool': 'custom_tool', 'phone': '手机操控', 'web_search': '联网搜索'}.entries) {
     testWidgets('every installed engine can opt in to ${tool.key}', (tester) async {
       usePhoneView(tester);
       final server = AgentMcpAccess.fromJson({

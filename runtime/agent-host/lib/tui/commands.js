@@ -1,6 +1,6 @@
 import { officialAgy, showUsage } from './usage.js';
 import { defaultKeys, help } from './help.js';
-import { effortLabel, permissionOption } from './labels.js';
+import { effortLabel, permissionOption, nativeCommandHint } from './labels.js';
 import { editChannel } from './channel-form.js';
 import { applyChannelEffort } from './dsh-effort.js';
 import { form, field } from './form.js';
@@ -240,10 +240,27 @@ async function tune(app, name, arg) {
     if (kind === 'effort' || kind === 'model') app.log.metrics.effort = app.caps.effort?.current;
   }
 }
+export function nativeName(command) {
+  const name = command.replace(/^\//, '');
+  return Object.hasOwn(commands, name) ? 'agent:' + name : name;
+}
+
 export async function command(app, name, arg) {
   const { ui, log } = app;
   if (!Object.hasOwn(commands, name)) return false;
   switch (name) {
+    case 'native': {
+      if (!app.key) await app.open({ agent: app.agent || (await app.pickAgent()), cwd: app.cwd });
+      const { commands } = await app.call('commands');
+      app.caps.commands = commands;
+      if (!commands.length) return ui.notice('No native commands reported by this agent.');
+      const row = await ui.choose(
+        'Agent commands',
+        commands.map((c) => option(c.name, c, nativeCommandHint(c))),
+      );
+      ui.send({ insert: '/' + nativeName(row.name) + ' ' });
+      return;
+    }
     case 'usage':
       if (!app.key && !officialAgy(app)) throw Error('Open a session first');
       return showUsage(app);

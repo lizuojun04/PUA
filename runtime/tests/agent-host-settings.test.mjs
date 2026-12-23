@@ -105,7 +105,7 @@ for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '.
     for (const idleMinutes of [1, '5']) {
       assert.equal((await f.call({ idleMinutes, maxLive: 3 })).error?.code, 'bad-request');
     }
-    for (const maxLive of [9, 1.5]) {
+    for (const maxLive of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
       assert.equal((await f.call({ idleMinutes: 30, maxLive })).error?.code, 'bad-request');
     }
     assert.deepEqual(value(await f.call()), { idleMinutes: 10, maxLive: 2, phone: false });
@@ -127,6 +127,22 @@ for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '.
     await assert.rejects(open(next.hub), { code: 'too-many-sessions' });
   });
 
+  test(`${name}: reducing a larger limit evicts the oldest idle sessions and waits for readers`, async t => {
+    const f = fixture(t, AgentHub, commandOf, { status: 'idle' });
+    value(await f.call({ maxLive: 16 }));
+    const keys = [];
+    for (let i = 0; i < 10; i++) keys.push(await open(f.hub));
+    const first = f.hub.attach(keys[0], () => {});
+    const second = f.hub.attach(keys[1], () => {});
+    value(await f.call({ maxLive: 3 }));
+    assert.deepEqual(new Set(f.hub.liveSessions().map(s => s.key)), new Set([keys[0], keys[1], keys[9]]));
+    value(await f.call({ maxLive: 1 }));
+    assert.equal(f.hub.liveSessions().length, 2);
+    first.detach();
+    assert.deepEqual(f.hub.liveSessions().map(s => s.key), [keys[1]]);
+    second.detach();
+  });
+
   test(`${name}: a changed idle interval applies to existing unobserved sessions`, async t => {
     t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 0 });
     const f = fixture(t, AgentHub, commandOf, { status: 'idle' });
@@ -146,7 +162,7 @@ for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '.
     assert.equal(f.sessions[1].status, 'disposed');
   });
 
-  test(`${name}: zero idle closes an unobserved opening and waits only for the last observer`, async t => {
+  test(`${name}: zero idle protects an in-flight attachment and waits only for the last observer`, async t => {
     const listing = Promise.withResolvers(), entered = Promise.withResolvers();
     const f = fixture(t, AgentHub, commandOf, { status: 'idle', capabilities: {
       models: { current: () => ({ model: 'fixture' }), list: () => { entered.resolve(); return listing.promise; } },
@@ -159,9 +175,12 @@ for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '.
     const busyKey = await open(f.hub);
     f.sessions[2].emitStatus('running');
     value(await f.call({ idleMinutes: 0 }));
-    assert.equal(f.sessions[0].status, 'disposed', 'capability discovery is not an observer');
+    assert.equal(f.sessions[0].status, 'idle');
     listing.resolve([]);
-    assert.equal((await opening).error?.code, 'not-live');
+    const watch = watchAgent(f.hub, value(await opening).key);
+    await watch.next();
+    await watch.return();
+    assert.equal(f.sessions[0].status, 'disposed');
     assert.deepEqual(f.hub.liveSessions().map(live => live.key).sort(), [busyKey, watchedKey].sort());
     first.detach();
     assert.equal(f.sessions[1].status, 'idle');
@@ -170,26 +189,30 @@ for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '.
     assert.deepEqual(f.hub.liveSessions().map(live => live.key), [busyKey]);
   });
 
-  test(`${name}: zero idle closes a running unary open when it becomes idle before watch`, async t => {
+  test(`${name}: zero idle allows a running unary open to become idle before watch`, async t => {
     const f = fixture(t, AgentHub, commandOf);
     value(await f.call({ idleMinutes: 0 }));
     const opened = value(await f.command({ op: 'open', backend: 'codex', target: { kind: 'create', cwd: '/settings-fixture' } }));
     f.sessions[0].emitStatus('requires-action');
     assert.equal(f.hub.liveSessions().length, 1);
     f.sessions[0].emitStatus('idle');
-    assert.equal(f.sessions[0].status, 'disposed');
-    assert.deepEqual(f.hub.liveSessions(), []);
+    assert.equal(f.sessions[0].status, 'idle');
     const watch = watchAgent(f.hub, opened.key);
-    await assert.rejects(watch.next(), { code: 'not-live' });
+    assert.equal((await watch.next()).done, false);
+    await watch.return();
+    assert.equal(f.sessions[0].status, 'disposed');
   });
 
-  test(`${name}: a saved zero policy closes an initially idle session before its first attachment`, async t => {
+  test(`${name}: a saved zero policy allows the first attachment and reaps abandoned opens`, async t => {
     const f = fixture(t, AgentHub, commandOf, { status: 'idle' });
     value(await f.call({ idleMinutes: 0 }));
     await f.hub.dispose();
     const restarted = f.restart();
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 100 });
     const reply = await restarted.command({ op: 'open', backend: 'codex', target: { kind: 'create', cwd: '/settings-fixture' } });
-    assert.equal(reply.error?.code, 'not-live');
+    assert.ok(value(reply).key);
+    assert.equal(f.sessions[0].status, 'idle');
+    t.mock.timers.tick(16000);
     assert.equal(f.sessions[0].status, 'disposed');
     assert.deepEqual(restarted.hub.liveSessions(), []);
   });

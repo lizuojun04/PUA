@@ -161,14 +161,22 @@ fn long_questions_scroll_independently_of_choices_and_custom_answers() {
             "Start {} end of question",
             "请确认操作是否正确。".repeat(14)
         );
-        let mut menu = json!({"id":1,"title":"Question","detail":detail,"input":input});
+        let mut menu = json!({"id":1,"title":"Queued question","detail":detail,"detailDivider":true,"input":input});
         if !input {
             menu["rows"] = json!([{"label":"Yes"},{"label":"No"}]);
         }
         s.receive(json!({"menu":menu})).unwrap();
         let page = rows(&screen(&mut s, 42, 10));
+        assert!(page.contains("Queued question"));
         assert!(page.contains("Start") && page.contains("PgUp/PgDn"));
         assert_eq!(page.contains(" "), !input);
+        let separator = "─".repeat(38);
+        let divider = page.lines().position(|s| s.contains(&separator)).unwrap();
+        assert!(page.lines().nth(divider + 1).unwrap().contains(if input {
+            "› "
+        } else {
+            " "
+        }));
         if input {
             press(&mut s, Char('x'));
         } else {
@@ -179,12 +187,19 @@ fn long_questions_scroll_independently_of_choices_and_custom_answers() {
             press(&mut s, PageDown);
         }
         let end = rows(&screen(&mut s, 42, 10));
-        assert!(end.contains("question"), "{end}");
+        assert!(end.lines().nth(divider).unwrap().contains(&separator));
+        assert!(end.contains("end of question"), "{end}");
         assert!(end.contains(if input { "› x" } else { "› No" }), "{end}");
         press(&mut s, PageUp);
         assert!(!rows(&screen(&mut s, 42, 10)).contains("end of question"));
         let resized = rows(&screen(&mut s, 100, 30));
         assert!(resized.contains("Start") && !resized.contains("PgUp/PgDn"));
+        assert!(resized.contains(&"─".repeat(92)));
+        let tiny = rows(&screen(&mut s, 42, 6));
+        assert!(
+            tiny.contains("Start") && tiny.contains(if input { "› x" } else { "› No" }),
+            "{tiny}"
+        );
     }
 }
 
@@ -953,6 +968,55 @@ fn reading_is_local_and_jumps_to_the_top_edge_even_for_the_last_short_turn() {
     assert!(!s.reading && s.draft.scroll.is_none());
     s.event(Event::Paste("[]bufd".into()));
     assert_eq!(s.draft.edit.text, "[]bufd");
+}
+
+#[test]
+fn native_toggles_update_the_footer_and_open_info_panel() {
+    let mut s = home();
+    let head = |states| {
+        json!({"head":{"id":"a","session":true,"agent":"Codex","status":"Ready",
+        "model":"Example model","effort":"high","weekly":{"left":50},"commandStates":states},"commands":[]})
+    };
+    s.receive(head(json!({"Fast":true,"Ultrafast":false})))
+        .unwrap();
+    press(&mut s, F(3));
+    let wide = rows(&screen(&mut s, 162, 31));
+    assert!(wide.contains("Example model high · Fast"), "{wide}");
+    assert!(
+        wide.lines()
+            .any(|l| l.contains("Fast") && l.ends_with("On ")),
+        "{wide}"
+    );
+    assert!(
+        wide.lines()
+            .any(|l| l.contains("Ultrafast") && l.ends_with("Off ")),
+        "{wide}"
+    );
+    s.receive(head(json!({"Fast":false,"Ultrafast":true})))
+        .unwrap();
+    let changed = rows(&screen(&mut s, 162, 31));
+    assert!(
+        changed.contains("Example model high · Ultrafast"),
+        "{changed}"
+    );
+    assert!(
+        changed
+            .lines()
+            .any(|l| l.contains("Fast") && l.ends_with("Off ")),
+        "{changed}"
+    );
+    press(&mut s, F(3));
+    let narrow = rows(&screen(&mut s, 48, 16));
+    assert!(
+        narrow.contains("Ultrafast") && narrow.contains("Weekly 50%"),
+        "{narrow}"
+    );
+    s.receive(head(json!({"Fast":false}))).unwrap();
+    assert!(!rows(&screen(&mut s, 100, 20)).contains("Fast"));
+    s.receive(head(json!({}))).unwrap();
+    press(&mut s, F(3));
+    let cleared = rows(&screen(&mut s, 162, 31));
+    assert!(!cleared.contains("Fast") && !cleared.contains("Ultrafast"));
 }
 
 #[test]

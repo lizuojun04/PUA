@@ -70,3 +70,16 @@ export function noticeText(text, key) {
     .replace(/^中断 15 秒未得到确认，已在本地结束本回合$/, 'No acknowledgement after 15 seconds. Turn stopped locally.')
     .replace(/^(.+?) 未经本版 PUA 验证（已验证：(.+)），继续运行$/, '$1 is not validated with PUA (tested versions: $2). Continuing.');
 }
+
+const commandDescriptions = new Map([
+  ['review', 'Review working changes, a branch, a commit, or custom instructions'],
+  ['diff', 'Show the diff from the latest turn'],
+  ['plan', 'Switch to Plan mode with an optional prompt'],
+  ['usage', 'Show usage limits and reset times'],
+]);
+
+export function nativeCommandHint(command) {
+  const english = text => text && !/\p{Script=Han}/u.test(text) ? text : '';
+  const description = english(command.description) || commandDescriptions.get(command.name.replace(/^\//, ''));
+  return [english(command.argumentHint), description].filter(Boolean).join(' · ');
+}

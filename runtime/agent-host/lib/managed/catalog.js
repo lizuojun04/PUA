@@ -40,7 +40,7 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
     }
   }
   async function entries() {
-    const all = new Map(mirror.map(row => [row.name, row]));
+    const all = new Map(mirror.map(row => [row.name, { ...row, excludedAgents: ['dsh'] }]));
     for (const row of own) {
       const pkg = packageOf(row.settings);
       const info = {
@@ -50,7 +50,7 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
       };
       all.set(row.name, { ...row, info, available: !all.has(row.name) });
     }
-    for (const row of connectors?.rows() ?? []) all.set(row.name, row);
+    for (const row of connectors?.rows() ?? []) all.set(row.name, { ...row, shareable: false });
     all.delete('dsh_go_mcp');
     if (phone) all.set('phone', entry('phone', phone, 'builtin'));
     if (web.key) all.set('web_search', entry('web_search', { web: true }, 'builtin'));
@@ -67,7 +67,7 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
       close: () => lifetime.abort(),
     };
   });
-  access.managed = true;
+  access.managerName = 'dsh_go_mcp';
   access.refreshSources = catalogs => serialize(() => refreshSources(catalogs));
   access.prepare = row => {
     if (!own.some(item => item.service === row.service)) throw new Error('mcp-conflict');
