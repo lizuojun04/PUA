@@ -11349,15 +11349,11 @@ var texts = {
     "status-rate-limit-seven-day"
   ])
 };
-var localeSource = () => "zh";
-function installClaudeLocale(source) {
-  localeSource = source;
-}
 function claudeLocale() {
-  return localeSource();
+  return backendLocale();
 }
 function claudeTemplate(key, params = {}) {
-  const locale = localeSource();
+  const locale = backendLocale();
   return pickLocalizedText(texts[key][locale], locale, params) ?? key;
 }
 function claudeText(key, params = {}) {
@@ -12001,7 +11997,7 @@ function createAttemptTranslator(context) {
     const notified = origin === "system" && context.notificationTurnExpected;
     context.notificationTurnExpected = false;
     out.push({ type: "turn.start", turn: context.turn, origin: notified ? "notification" : origin, time: now2(), ...userMessageId === void 0 ? {} : { userMessageId } });
-    if (notified) out.push({ type: "notice", level: "info", text: claudeText("claude-notification-turn") });
+    if (notified) out.push({ type: "notice", level: "info", ...noticeText(texts, "claude-notification-turn") });
   };
   const settleAttempt2 = (out) => {
     const open = context.attempt;
@@ -12564,7 +12560,7 @@ function createMessageTranslator(context) {
     open.usage ??= usageOf(body.usage);
     if (message.aborted === true) open.aborted = true;
     const error = str(message.error);
-    if (error !== void 0) out.push({ type: "notice", level: "error", text: claudeText("claude-assistant-error", { error }) });
+    if (error !== void 0) out.push({ type: "notice", level: "error", ...noticeText(texts, "claude-assistant-error", { error }) });
     for (const raw of arr(body.content)) {
       const block = rec(raw);
       if (block === void 0) continue;
@@ -12619,7 +12615,7 @@ function createMessageTranslator(context) {
       context.currentMode = "plan";
       return [{ type: "mode.changed", modeId: "plan" }];
     }
-    return [{ type: "notice", level: "info", text: claudeText(isError ? "claude-plan-kept" : "claude-plan-approved") }];
+    return [{ type: "notice", level: "info", ...noticeText(texts, isError ? "claude-plan-kept" : "claude-plan-approved") }];
   };
   const translateUser = (message) => {
     const body = rec(message.message);
@@ -12792,9 +12788,9 @@ function createSystemTranslator(context) {
     const window = rateLimitWindow(type);
     const resetsAt = num(info?.resetsAt);
     const resets = resetsAt === void 0 ? "" : claudeText("claude-rate-limit-resets", { time: claudeText("claude-rate-limit-in", { duration: formatDuration(resetsAt * 1e3 - now2()) }) });
-    if (status === "rejected") return [{ type: "notice", level: "error", key: "rate-limit", text: claudeText("claude-rate-limit-rejected", { window, resets }) }];
+    if (status === "rejected") return [{ type: "notice", level: "error", key: "rate-limit", ...noticeText(texts, "claude-rate-limit-rejected", { window, resets }) }];
     const utilization = num(info?.utilization);
-    return [{ type: "notice", level: "warning", key: "rate-limit", text: claudeText("claude-rate-limit-warning", { window, percent: utilization === void 0 ? "?" : Math.round(utilization * 100), resets }) }];
+    return [{ type: "notice", level: "warning", key: "rate-limit", ...noticeText(texts, "claude-rate-limit-warning", { window, percent: utilization === void 0 ? "?" : Math.round(utilization * 100), resets }) }];
   };
   const translateSystem = (message) => {
     const subtype = str(message.subtype);
@@ -12929,7 +12925,7 @@ function createSystemTranslator(context) {
         return [{
           type: "notice",
           level: "warning",
-          text: reason === "" ? claudeText("claude-permission-denied", { tool: str(message.tool_name) ?? "" }) : claudeText("claude-permission-denied-reason", { tool: str(message.tool_name) ?? "", reason }),
+          ...reason === "" ? noticeText(texts, "claude-permission-denied", { tool: str(message.tool_name) ?? "" }) : noticeText(texts, "claude-permission-denied-reason", { tool: str(message.tool_name) ?? "", reason }),
           ...callId === void 0 ? {} : { callId, key: `permission-denied:${callId}` }
         }];
       }
@@ -12939,7 +12935,7 @@ function createSystemTranslator(context) {
           type: "notice",
           level: "notice",
           key: "api-retry",
-          text: claudeText("claude-api-retry", { attempt: String(num(message.attempt) ?? "?"), max: String(num(message.max_retries) ?? "?"), detail: status === void 0 ? "" : claudeText("claude-api-retry-status", { status }) })
+          ...noticeText(texts, "claude-api-retry", { attempt: String(num(message.attempt) ?? "?"), max: String(num(message.max_retries) ?? "?"), detail: status === void 0 ? "" : claudeText("claude-api-retry-status", { status }) })
         }];
       }
       case "informational": {
@@ -12973,7 +12969,7 @@ function createSystemTranslator(context) {
           type: "notice",
           level: "info",
           key: "memory-recall",
-          text: message.mode === "synthesize" ? claudeText("claude-memory-synthesized") : claudeText("claude-memory-recalled", { count: memories.length })
+          ...message.mode === "synthesize" ? noticeText(texts, "claude-memory-synthesized") : noticeText(texts, "claude-memory-recalled", { count: memories.length })
         }];
       }
       case "elicitation_complete":
@@ -12998,23 +12994,23 @@ function createSystemTranslator(context) {
         if (model === void 0) return [];
         const original = str(message.original_model) ?? context.currentModel;
         const category = str(message.api_refusal_category);
-        if (message.scope === "local") return [{ type: "notice", level: "info", key: "model-fallback-local", text: claudeText("claude-model-fallback-local", { model, original }) }];
+        if (message.scope === "local") return [{ type: "notice", level: "info", key: "model-fallback-local", ...noticeText(texts, "claude-model-fallback-local", { model, original }) }];
         const out = [];
         if (model !== context.currentModel) {
           context.currentModel = model;
           out.push({ type: "model.changed", model, source: "fallback" });
         }
-        out.push({ type: "notice", level: "warning", key: "model-fallback", text: claudeText("claude-model-fallback", { model, original, category: category === void 0 || category === "" ? "" : claudeText("claude-refusal-category-suffix", { category }) }) });
+        out.push({ type: "notice", level: "warning", key: "model-fallback", ...noticeText(texts, "claude-model-fallback", { model, original, category: category === void 0 || category === "" ? "" : claudeText("claude-refusal-category-suffix", { category }) }) });
         return out;
       }
       case "session_writes_lost": {
         const code = str(message.error_code) ?? "";
-        return [{ type: "notice", level: "warning", key: "session-writes-lost", text: claudeText(arr(message.lost).includes("transcript") ? "claude-writes-lost-transcript" : "claude-writes-lost-config", { code }) }];
+        return [{ type: "notice", level: "warning", key: "session-writes-lost", ...noticeText(texts, arr(message.lost).includes("transcript") ? "claude-writes-lost-transcript" : "claude-writes-lost-config", { code }) }];
       }
       case "model_refusal_no_fallback": {
         const model = str(message.original_model) ?? context.currentModel;
         const category = str(message.api_refusal_category);
-        return [{ type: "notice", level: "warning", key: "model-refusal", text: claudeText("claude-model-refused", { model, category: category === void 0 || category === "" ? "" : claudeText("claude-refusal-category-suffix", { category }) }) }];
+        return [{ type: "notice", level: "warning", key: "model-refusal", ...noticeText(texts, "claude-model-refused", { model, category: category === void 0 || category === "" ? "" : claudeText("claude-refusal-category-suffix", { category }) }) }];
       }
       default:
         debug(`claude: system/${subtype ?? "?"} ignored`);
@@ -13300,7 +13296,7 @@ function createClaudeTranslator(options) {
         inputs2.delete(uuid);
         startedInputs.delete(uuid);
         if (pending.delete(uuid)) out.push({ type: "pending.changed", items: [...pending.values()], ...state === "cancelled" ? { discarded: [uuid] } : { dropped: [uuid] } });
-        if (state === "refused") out.push({ type: "notice", level: "warning", text: claudeText("claude-input-refused") });
+        if (state === "refused") out.push({ type: "notice", level: "warning", ...noticeText(texts, "claude-input-refused") });
         break;
       default:
         break;
@@ -13473,7 +13469,7 @@ function createClaudeTranslator(options) {
       }
       case "auth_status": {
         const error = str(message.error);
-        return error === void 0 || error.trim() === "" ? [] : [{ type: "notice", level: "error", key: "auth-status", text: claudeText("claude-auth-status-error", { error }) }];
+        return error === void 0 || error.trim() === "" ? [] : [{ type: "notice", level: "error", key: "auth-status", ...noticeText(texts, "claude-auth-status-error", { error }) }];
       }
       case "conversation_reset": {
         const out = forceCloseTurn({ kind: "aborted" });
@@ -17818,7 +17814,7 @@ function createSessionAuth(context) {
         timer = clock.setTimeout(() => resolve5(true), RECONNECT_DEFER_MS);
       })
     ]).finally(() => clock.clearTimeout(timer));
-    if (timedOut && !context.disposing) emit([{ type: "notice", level: "warning", text: claudeText("claude-auth-reconnect-forced") }]);
+    if (timedOut && !context.disposing) emit([{ type: "notice", level: "warning", ...noticeText(texts, "claude-auth-reconnect-forced") }]);
   };
   const reconnect = (renewal, options = {}) => {
     if (context.disposing) return Promise.reject(new Error(claudeText("claude-session-closed")));
@@ -17849,7 +17845,7 @@ function createSessionAuth(context) {
       } catch (error) {
         const dropped = translator.dropInputs(unstarted);
         pushed.clear();
-        if (dropped.length > 0) emit([...dropped, { type: "notice", level: "warning", text: claudeText("claude-auth-inputs-dropped", { n: unstarted.length }) }]);
+        if (dropped.length > 0) emit([...dropped, { type: "notice", level: "warning", ...noticeText(texts, "claude-auth-inputs-dropped", { n: unstarted.length }) }]);
         onExit(error);
         throw error;
       }
@@ -17873,7 +17869,7 @@ function createSessionAuth(context) {
           lost.push(uuid);
         }
       }
-      if (lost.length > 0) emit([...translator.dropInputs(lost), { type: "notice", level: "warning", text: claudeText("claude-auth-inputs-dropped", { n: lost.length }) }]);
+      if (lost.length > 0) emit([...translator.dropInputs(lost), { type: "notice", level: "warning", ...noticeText(texts, "claude-auth-inputs-dropped", { n: lost.length }) }]);
       next.consumer = consume(next);
       if (renewError !== void 0) throw renewError;
     })().finally(() => {
@@ -17889,12 +17885,12 @@ function createSessionAuth(context) {
   const onAuthFailure = () => {
     if (context.disposing) return;
     if (authAttempts >= 1) {
-      emit([{ type: "notice", level: "error", text: claudeText("claude-auth-failed-login") }]);
+      emit([{ type: "notice", level: "error", ...noticeText(texts, "claude-auth-failed-login") }]);
       return;
     }
     authAttempts += 1;
     reconnect({ rejected: injectedToken() }).then(() => {
-      emit([{ type: "notice", level: "warning", text: claudeText("claude-auth-reconnected") }]);
+      emit([{ type: "notice", level: "warning", ...noticeText(texts, "claude-auth-reconnected") }]);
     }, (error) => {
       emit([{ type: "notice", level: "error", text: error instanceof RenewalFailed ? error.message : renewalFailed(error) }]);
     });
@@ -18207,7 +18203,7 @@ function createSessionStore(context) {
     pendingTitle = void 0;
     void rename(context.currentSessionId, title2, { dir: deps.cwd }).catch((error) => {
       deps.host.debug(`claude: deferred rename failed (${errorText(error)})`);
-      emit([{ type: "notice", level: "warning", text: claudeText("rename-failed", { err: errorText(error) }) }]);
+      emit([{ type: "notice", level: "warning", ...noticeText(texts, "rename-failed", { err: errorText(error) }) }]);
     });
   }
   function renameCapability() {
@@ -18361,7 +18357,6 @@ var REAL_CLOCK = {
 };
 var NO_CONVERSATION = /No conversation found with session ID/iu;
 async function openClaudeSession(input) {
-  if (input.host.locale !== void 0) installClaudeLocale(input.host.locale);
   const { resume, ...deps } = input;
   const resumed = resume !== void 0;
   const compactedFrom = resume?.compactedFrom;
@@ -18581,7 +18576,7 @@ async function openClaudeSession(input) {
       ...translator.forceCloseTurn({ kind: "error", message: reason }),
       // The process's background work went with it (the level is per process).
       { type: "tasks.snapshot", taskIds: [] },
-      { type: "notice", level: "error", text: claudeText("claude-process-exited", { reason }) },
+      { type: "notice", level: "error", ...noticeText(texts, "claude-process-exited", { reason }) },
       { type: "session.status", status: "disposed" }
     ], "sync", true);
     settleIdleWaiters(new Error(claudeText("claude-session-closed")));
@@ -18682,7 +18677,7 @@ async function openClaudeSession(input) {
       if (event.type !== "session.ready" || event.backendVersion === void 0 || cliVersion !== void 0) continue;
       cliVersion = event.backendVersion;
       if (cliVersionDrift(cliVersion) !== void 0) {
-        emit([{ type: "notice", level: "warning", text: claudeText("claude-version-drift", { version: cliVersion, validated: VALIDATED_CLI_VERSIONS.join(", ") }) }]);
+        emit([{ type: "notice", level: "warning", ...noticeText(texts, "claude-version-drift", { version: cliVersion, validated: VALIDATED_CLI_VERSIONS.join(", ") }) }]);
       }
     }
   };
@@ -18888,7 +18883,7 @@ async function openClaudeSession(input) {
         status: auth.authStatus,
         async reconnect() {
           auth.attempts = 0;
-          if (!idle()) emit([{ type: "notice", level: "info", text: claudeText("claude-auth-reconnect-deferred") }]);
+          if (!idle()) emit([{ type: "notice", level: "info", ...noticeText(texts, "claude-auth-reconnect-deferred") }]);
           await auth.reconnect({}, { waitIdle: true });
         }
       },
@@ -18979,7 +18974,7 @@ async function openClaudeSession(input) {
           dialogs.settleAll();
           emit([
             ...translator.forceCloseTurn({ kind: "aborted" }),
-            { type: "notice", level: "warning", text: claudeText("claude-cancel-forced") },
+            { type: "notice", level: "warning", ...noticeText(texts, "claude-cancel-forced") },
             { type: "session.status", status: "requires-action" }
           ]);
           settleIdleWaiters();
@@ -19094,7 +19089,6 @@ var catalogPrefs = () => {
 };
 var rememberHost = (host) => {
   catalogHost = host;
-  installClaudeLocale(host.locale);
 };
 function channelConnectionOf(profile, tokens) {
   if (profile === void 0) return void 0;
@@ -19620,12 +19614,8 @@ var texts2 = {
     "tool-name-edit"
   ])
 };
-var localeSource2 = () => "zh";
-function installCodexLocale(source) {
-  localeSource2 = source;
-}
 function codexLocale() {
-  return localeSource2();
+  return backendLocale();
 }
 function codexTemplate(key) {
   return texts2[key][codexLocale()];
@@ -20681,7 +20671,7 @@ function isBubblewrapNoise(summary) {
 function retryNotice(params) {
   if (params.willRetry !== true) return void 0;
   const message = str3(rec4(params.error)?.message) ?? "";
-  return { type: "notice", level: "warning", key: `retry:${str3(params.turnId) ?? ""}`, text: codexText("codex-retrying", { message }) };
+  return { type: "notice", level: "warning", key: `retry:${str3(params.turnId) ?? ""}`, ...noticeText(texts2, "codex-retrying", { message }) };
 }
 function warningNotice(method, params) {
   const message = text(params.message) ?? text(params.summary);
@@ -20710,14 +20700,14 @@ function failureHint(reason, platform = process.platform) {
   if (reason.kind !== "error") return void 0;
   switch (reason.category) {
     case "unauthorized":
-      return { type: "notice", level: "error", key: "codex-hint:auth", text: codexText("codex-hint-unauthorized") };
+      return { type: "notice", level: "error", key: "codex-hint:auth", ...noticeText(texts2, "codex-hint-unauthorized") };
     case "context-window-exceeded":
-      return { type: "notice", level: "warning", key: "codex-hint:context", text: codexText("codex-hint-context") };
+      return { type: "notice", level: "warning", key: "codex-hint:context", ...noticeText(texts2, "codex-hint-context") };
     case "usage-limit-exceeded":
     case "rate-limit-exceeded":
-      return { type: "notice", level: "warning", key: "codex-hint:limit", text: codexText("codex-hint-limit") };
+      return { type: "notice", level: "warning", key: "codex-hint:limit", ...noticeText(texts2, "codex-hint-limit") };
     case "sandbox-error":
-      return platform === "linux" ? { type: "notice", level: "warning", key: "codex-hint:sandbox", text: codexText("codex-hint-sandbox") } : void 0;
+      return platform === "linux" ? { type: "notice", level: "warning", key: "codex-hint:sandbox", ...noticeText(texts2, "codex-hint-sandbox") } : void 0;
     default:
       return void 0;
   }
@@ -20726,7 +20716,7 @@ function reviewNotice(method, params) {
   const review = rec4(params.review);
   const id = str3(params.reviewId) ?? "";
   if (method === NOTIFY.autoApprovalReviewStarted) {
-    return { type: "notice", level: "info", key: `auto-review:${id}`, text: codexText("codex-auto-review-started") };
+    return { type: "notice", level: "info", key: `auto-review:${id}`, ...noticeText(texts2, "codex-auto-review-started") };
   }
   const status = str3(review?.status) ?? str3(params.status);
   const outcome = status === "approved" ? codexText("codex-auto-review-approved") : status === "denied" ? codexText("codex-auto-review-denied") : codexText("codex-auto-review-ended");
@@ -20736,7 +20726,7 @@ function mcpStartupNotice(params) {
   const status = str3(params.status);
   const name = str3(params.name) ?? "";
   if (status !== "failed" && status !== "error") return void 0;
-  return { type: "notice", level: "warning", key: `mcp:${name}`, text: codexText("codex-mcp-failed", { name, error: str3(params.error) ?? "" }) };
+  return { type: "notice", level: "warning", key: `mcp:${name}`, ...noticeText(texts2, "codex-mcp-failed", { name, error: str3(params.error) ?? "" }) };
 }
 
 // src/backends/codex/translate/commands.ts
@@ -21490,7 +21480,7 @@ ${reasoning}`;
     case "enteredReviewMode": {
       if (phase !== "started") return out;
       settleAttempt(ctx, out, time);
-      out.push({ type: "notice", level: "info", key: `review:${id}`, text: codexText("codex-review-start", { review: str3(item.review) ?? "" }) });
+      out.push({ type: "notice", level: "info", key: `review:${id}`, ...noticeText(texts2, "codex-review-start", { review: str3(item.review) ?? "" }) });
       return out;
     }
     case "exitedReviewMode": {
@@ -23338,7 +23328,7 @@ function createLiveTranslator(ctx, settings, sandboxAvailable) {
             out.push({ type: "session.status", status: "idle" });
             return out;
           case "systemError":
-            out.push({ type: "session.status", status: "idle" }, { type: "notice", level: "error", key: "codex-system-error", text: codexText("codex-system-error") });
+            out.push({ type: "session.status", status: "idle" }, { type: "notice", level: "error", key: "codex-system-error", ...noticeText(texts2, "codex-system-error") });
             return out;
           default:
             return out;
@@ -23382,7 +23372,7 @@ function createLiveTranslator(ctx, settings, sandboxAvailable) {
         ctx.model = to;
         out.push(
           { type: "model.changed", model: to, source: "fallback" },
-          { type: "notice", level: "warning", key: "reroute", text: codexText("codex-rerouted", { from: str3(params.fromModel) ?? "", to, reason: str3(params.reason) ?? "" }) }
+          { type: "notice", level: "warning", key: "reroute", ...noticeText(texts2, "codex-rerouted", { from: str3(params.fromModel) ?? "", to, reason: str3(params.reason) ?? "" }) }
         );
         return out;
       }
@@ -23404,7 +23394,7 @@ function createLiveTranslator(ctx, settings, sandboxAvailable) {
         return out;
       }
       case NOTIFY.strictReviewRequired:
-        out.push({ type: "notice", level: "info", key: "strict-review", text: codexText("codex-strict-review") });
+        out.push({ type: "notice", level: "info", key: "strict-review", ...noticeText(texts2, "codex-strict-review") });
         return out;
       case NOTIFY.threadCompacted:
         if (ctx.compacting || !ctx.compactionSeen) {
@@ -23416,7 +23406,7 @@ function createLiveTranslator(ctx, settings, sandboxAvailable) {
       case NOTIFY.threadClosed:
       case NOTIFY.threadArchived:
       case NOTIFY.threadDeleted:
-        out.push({ type: "notice", level: "warning", key: "thread-state", text: codexText(method === NOTIFY.threadClosed ? "codex-thread-closed" : method === NOTIFY.threadArchived ? "codex-thread-archived" : "codex-thread-deleted") });
+        out.push({ type: "notice", level: "warning", key: "thread-state", ...noticeText(texts2, method === NOTIFY.threadClosed ? "codex-thread-closed" : method === NOTIFY.threadArchived ? "codex-thread-archived" : "codex-thread-deleted") });
         return out;
       case NOTIFY.mcpServerStartupStatusUpdated: {
         const notice = mcpStartupNotice(params);
@@ -23434,7 +23424,7 @@ function createLiveTranslator(ctx, settings, sandboxAvailable) {
           type: "notice",
           level: "info",
           key: `hook:${id}`, hook: { event, status, duration },
-          text: method === NOTIFY.hookStarted ? codexText("codex-hook-started", { event }) : codexText(status === "failed" || status === "blocked" ? "codex-hook-failed" : "codex-hook-done", { event, duration: duration === void 0 ? "" : `${Math.round(duration)} ms` })
+          ...method === NOTIFY.hookStarted ? noticeText(texts2, "codex-hook-started", { event }) : noticeText(texts2, status === "failed" || status === "blocked" ? "codex-hook-failed" : "codex-hook-done", { event, duration: duration === void 0 ? "" : `${Math.round(duration)} ms` })
         });
         return out;
       }
@@ -23488,12 +23478,12 @@ function createCodexAuthCapability(runtime, emit) {
     } };
   };
   const notice = (level, text2) => {
-    if (!disposed) emit([{ type: "notice", level, key: "codex-login", text: text2 }]);
+    if (!disposed) emit([{ type: "notice", level, key: "codex-login", ...text2 }]);
   };
   const login = async (loginOAuth) => {
     if (disposed) return;
     if (runtime.source === "channel") {
-      notice("warning", codexText("codex-auth-channel-active"));
+      notice("warning", noticeText(texts2, "codex-auth-channel-active"));
       return;
     }
     const methods = [
@@ -23508,12 +23498,12 @@ function createCodexAuthCapability(runtime, emit) {
     try {
       if (method === "oauth") {
         if (!runtime.route.firstParty) {
-          notice("warning", codexText("codex-auth-route-blocked"));
+          notice("warning", noticeText(texts2, "codex-auth-route-blocked"));
           return;
         }
         if (await loginOAuth?.() !== true || disposed) return;
         await runtime.reconnect();
-        notice(runtime.source === "dsh-auth" ? "info" : "error", codexText(runtime.source === "dsh-auth" ? "codex-login-success" : "codex-auth-login-failed"));
+        notice(runtime.source === "dsh-auth" ? "info" : "error", noticeText(texts2, runtime.source === "dsh-auth" ? "codex-login-success" : "codex-auth-login-failed"));
         return;
       }
       if (method === "api-key") {
@@ -23521,11 +23511,11 @@ function createCodexAuthCapability(runtime, emit) {
         if (answers === void 0 || disposed) return;
         const apiKey = answers.answers[0]?.custom;
         if (apiKey === void 0 || apiKey.trim() === "") {
-          notice("warning", codexText("codex-auth-api-key-required"));
+          notice("warning", noticeText(texts2, "codex-auth-api-key-required"));
           return;
         }
         await runtime.apiKeyLogin(apiKey);
-        notice("info", codexText("codex-login-success"));
+        notice("info", noticeText(texts2, "codex-login-success"));
         return;
       }
       const device = await runtime.deviceLogin();
@@ -23541,10 +23531,10 @@ function createCodexAuthCapability(runtime, emit) {
       if (outcome.kind === "cancel") await device.cancel();
       else {
         prompt.withdraw();
-        notice(outcome.success ? "info" : "error", codexText(outcome.success ? "codex-login-success" : "codex-auth-login-failed"));
+        notice(outcome.success ? "info" : "error", noticeText(texts2, outcome.success ? "codex-login-success" : "codex-auth-login-failed"));
       }
     } catch {
-      notice("error", codexText("codex-auth-login-failed"));
+      notice("error", noticeText(texts2, "codex-auth-login-failed"));
     }
   };
   return {
@@ -23783,7 +23773,7 @@ function createApprovalBridge(deps) {
           const clock = deps.clock ?? REAL_CLOCK2;
           const timer = clock.setTimeout(() => {
             respondQuestion(entry.key, { answers: questions.map((question) => ({ selected: question.options[0] === void 0 ? [] : [question.options[0].label] })) });
-            deps.emit([{ type: "notice", level: "info", key: `codex-auto-answer:${entry.key}`, text: codexText("codex-question-auto-answered") }]);
+            deps.emit([{ type: "notice", level: "info", key: `codex-auto-answer:${entry.key}`, ...noticeText(texts2, "codex-question-auto-answered") }]);
           }, autoMs);
           entry.cancelTimer = () => clock.clearTimeout(timer);
         }
@@ -24186,7 +24176,7 @@ function createCodexControls(deps) {
         throw error;
       }
       settingsSupported = false;
-      deps.emit([{ type: "notice", level: "warning", key: "codex-settings-deferred", text: codexText("codex-settings-deferred") }]);
+      deps.emit([{ type: "notice", level: "warning", key: "codex-settings-deferred", ...noticeText(texts2, "codex-settings-deferred") }]);
     }
   };
   const effortLevels = (row) => arr3(row?.supportedReasoningEfforts).flatMap((raw) => {
@@ -24354,7 +24344,7 @@ function createCodexControls(deps) {
         deps.emit([{ type: "mode.changed", modeId }]);
       }
       prefs.write({ plan: modeId === "plan" });
-      if (warn) deps.emit([{ type: "notice", level: "warning", key: "codex-plan-unavailable", text: codexText("codex-capability-unavailable", { feature: codexText("codex-mode-plan") }) }]);
+      if (warn) deps.emit([{ type: "notice", level: "warning", key: "codex-plan-unavailable", ...noticeText(texts2, "codex-capability-unavailable", { feature: codexText("codex-mode-plan") }) }]);
     },
     note(method, params) {
       if (method === NOTIFY.modelVerification || method === NOTIFY.accountUpdated) {
@@ -24570,7 +24560,7 @@ function createCodexCommands(deps) {
     void list().then((commands) => {
       if (current === revision) deps.emit([{ type: "commands.changed", commands }]);
     }, (error) => {
-      if (current === revision) deps.emit([{ type: "notice", level: "warning", key: "codex-skills", text: codexText("capability-failed", { name: "skills", err: errorText2(error) }) }]);
+      if (current === revision) deps.emit([{ type: "notice", level: "warning", key: "codex-skills", ...noticeText(texts2, "capability-failed", { name: "skills", err: errorText2(error) }) }]);
     });
   };
   return {
@@ -24720,7 +24710,7 @@ function createPlanReview(deps) {
       withdraw();
       const selected = answer?.selected[0];
       const action = selected === current.clear ? () => deps.clearContext(current.plan) : selected === current.yes ? () => deps.implement() : answer?.custom?.trim() ? () => deps.followup(answer.custom.trim()) : void 0;
-      if (action !== void 0) void action().catch((error) => deps.emit([{ type: "notice", level: "error", key: "codex-plan-action", text: codexText("codex-plan-action-failed", { error: errorText2(error) }) }]));
+      if (action !== void 0) void action().catch((error) => deps.emit([{ type: "notice", level: "error", key: "codex-plan-action", ...noticeText(texts2, "codex-plan-action-failed", { error: errorText2(error) }) }]));
     },
     cancel(id) {
       if (pending?.id === id) withdraw();
@@ -24908,7 +24898,7 @@ function createCodexActivity(deps) {
     clearWait();
     if (!active || blocked || inFlight.size) return;
     waiting = deps.clock.setTimeout(() => set2("waiting", codexText("codex-model-waiting")), 3e4);
-    stalled = deps.clock.setTimeout(() => deps.emit([{ type: "notice", level: "warning", key: "codex-model-stalled", text: codexText("codex-model-stalled") }]), 12e4);
+    stalled = deps.clock.setTimeout(() => deps.emit([{ type: "notice", level: "warning", key: "codex-model-stalled", ...noticeText(texts2, "codex-model-stalled") }]), 12e4);
   };
   return {
     capability: { subscribe(listener) {
@@ -25078,7 +25068,7 @@ function createCodexGoals(deps) {
       } catch (error) {
         if (closed || epoch !== generation || root !== deps.threadId()) return;
         if (rpcCode(error) === RPC_ERROR.methodNotFound || rpcCode(error) === RPC_ERROR.invalidParams) {
-          if (enabled) deps.emit([{ type: "notice", level: "warning", key: "codex-goals-unsupported", text: codexText("codex-goals-unsupported") }]);
+          if (enabled) deps.emit([{ type: "notice", level: "warning", key: "codex-goals-unsupported", ...noticeText(texts2, "codex-goals-unsupported") }]);
           enabled = false;
         } else deps.debug?.("codex: initial goal unavailable (" + (error instanceof Error ? error.message : String(error)) + ")");
       }
@@ -25137,7 +25127,7 @@ function createCodexTasks(deps) {
   };
   const unsupported = (error) => {
     if (rpcCode(error) !== RPC_ERROR.methodNotFound && rpcCode(error) !== RPC_ERROR.invalidParams) return false;
-    if (enabled) deps.emit([{ type: "notice", level: "warning", key: "codex-tasks-unsupported", text: codexText("codex-tasks-unsupported") }]);
+    if (enabled) deps.emit([{ type: "notice", level: "warning", key: "codex-tasks-unsupported", ...noticeText(texts2, "codex-tasks-unsupported") }]);
     enabled = false;
     cancelTimer();
     return true;
@@ -25642,7 +25632,7 @@ function createCodexTranscriptHistory(deps) {
       if (closed || generation !== gen) return;
       failures += 1;
       deps.ctx.debug("codex: older history prefetch failed; cursor retained");
-      if (failures >= 3) deps.notice?.({ type: "notice", level: "warning", key: "codex-older-history", text: codexText("codex-history-fetch-failed") });
+      if (failures >= 3) deps.notice?.({ type: "notice", level: "warning", key: "codex-older-history", ...noticeText(texts2, "codex-history-fetch-failed") });
     }).finally(() => {
       if (pending === task) {
         pending = void 0;
@@ -25857,7 +25847,7 @@ function createInputQueue(deps) {
         queue.push(entry);
         if (!steerFallbackSaid) {
           steerFallbackSaid = true;
-          deps.emit([{ type: "notice", level: "info", text: codexText("codex-steer-fallback") }]);
+          deps.emit([{ type: "notice", level: "info", ...noticeText(texts2, "codex-steer-fallback") }]);
         }
         drain();
         return { accepted: true };
@@ -25886,7 +25876,7 @@ function createInputQueue(deps) {
       forceTimer = deps.clock.setTimeout(() => {
         forceTimer = void 0;
         if (activeTurnId !== turnId) return;
-        deps.emit([{ type: "notice", level: "warning", text: codexText("codex-cancel-forced") }]);
+        deps.emit([{ type: "notice", level: "warning", ...noticeText(texts2, "codex-cancel-forced") }]);
         deps.forceClose(turnId, reviewTurnId);
         onTurnCompleted(turnId, true);
       }, deps.forceSettleMs);
@@ -26099,7 +26089,6 @@ function openFailureText(error, threadId) {
   return message;
 }
 async function openCodexSession(deps) {
-  if (deps.host.locale !== void 0) installCodexLocale(deps.host.locale);
   const { hub } = deps;
   const codexHome = deps.codexHome ?? resolve3(deps.cwd, str3(hub.info?.codexHome) || codexHomeDir());
   const clock = deps.clock ?? REAL_CLOCK2;
@@ -26450,7 +26439,7 @@ ${plan}`);
     diagnostic(entry) {
       if (entry.kind === "stderr" && /bubblewrap/iu.test(entry.message)) {
         bubblewrapWarned = true;
-        if (process.platform === "linux" && usesSandbox()) emit([{ type: "notice", level: "warning", key: "codex-bwrap", text: codexText("codex-bwrap-warning") }]);
+        if (process.platform === "linux" && usesSandbox()) emit([{ type: "notice", level: "warning", key: "codex-bwrap", ...noticeText(texts2, "codex-bwrap-warning") }]);
       }
     },
     notification(method, params) {
@@ -26568,7 +26557,7 @@ ${plan}`);
         // ever drain that queue, so parking forever would lie to the user.
         ...permanent ? live2.forceClose({ kind: "error", message: errorText2(error) }) : [],
         ...permanent ? input.permanentLoss() : input.connectionLost(),
-        { type: "notice", level: permanent ? "error" : "warning", key: "codex-connection", text: permanent ? codexText("codex-connection-failed", { err: errorText2(error) }) : codexText("codex-connection-lost") },
+        { type: "notice", level: permanent ? "error" : "warning", key: "codex-connection", ...permanent ? noticeText(texts2, "codex-connection-failed", { err: errorText2(error) }) : noticeText(texts2, "codex-connection-lost") },
         { type: "session.status", status: !permanent && ctx.turnOpen ? "running" : "idle" }
       ]);
     },
@@ -26597,7 +26586,7 @@ ${plan}`);
           reconnectHeld.length = 0;
           emit([
             ...live2.forceClose({ kind: "error", message: codexText("codex-reconnect-incomplete") }),
-            { type: "notice", level: "warning", key: "codex-connection", text: codexText("codex-reconnect-incomplete") },
+            { type: "notice", level: "warning", key: "codex-connection", ...noticeText(texts2, "codex-reconnect-incomplete") },
             { type: "session.status", status: "idle" }
           ]);
         };
@@ -26642,7 +26631,7 @@ ${plan}`);
         history.reset({ ...response2, initialTurnsPage: { data: turns, nextCursor: cursor } });
         connected = true;
         if (active !== void 0) input.onTurnStarted(active);
-        emit([{ type: "notice", level: "info", key: "codex-connection", text: codexText("codex-reconnected") }, { type: "session.status", status: active === void 0 ? "idle" : "running" }]);
+        emit([{ type: "notice", level: "info", key: "codex-connection", ...noticeText(texts2, "codex-reconnected") }, { type: "session.status", status: active === void 0 ? "idle" : "running" }]);
         for (const deliver2 of reconnectHeld.splice(0)) deliver2();
         await tasks.refresh();
         if (!current() || !connected) return;
@@ -26658,7 +26647,7 @@ ${plan}`);
         emit([
           ...live2.forceClose({ kind: "error", message: errorText2(error) }),
           ...input.permanentLoss(),
-          { type: "notice", level: "error", key: "codex-connection", text: codexText("codex-connection-failed", { err: errorText2(error) }) },
+          { type: "notice", level: "error", key: "codex-connection", ...noticeText(texts2, "codex-connection-failed", { err: errorText2(error) }) },
           { type: "session.status", status: "idle" }
         ]);
       });
@@ -26679,7 +26668,7 @@ ${plan}`);
       }
       const events = [];
       if (view !== void 0) events.push({ type: "rate-limit", info: view });
-      if (reached !== void 0) events.push({ type: "notice", level: "warning", key: "codex-rate-limit", text: codexText("codex-rate-limit-reached", { kind: reached }) });
+      if (reached !== void 0) events.push({ type: "notice", level: "warning", key: "codex-rate-limit", ...noticeText(texts2, "codex-rate-limit-reached", { kind: reached }) });
       emit(events);
       return;
     }
@@ -26687,7 +26676,7 @@ ${plan}`);
       const summary = str3(params.summary) ?? str3(params.message) ?? "";
       if (method === NOTIFY.configWarning && /bubblewrap/iu.test(summary)) {
         bubblewrapWarned = true;
-        if (process.platform === "linux" && usesSandbox()) emit([{ type: "notice", level: "warning", key: "codex-bwrap", text: codexText("codex-bwrap-warning") }]);
+        if (process.platform === "linux" && usesSandbox()) emit([{ type: "notice", level: "warning", key: "codex-bwrap", ...noticeText(texts2, "codex-bwrap-warning") }]);
         return;
       }
       const notice = warningNotice(method, params);
@@ -26711,7 +26700,7 @@ ${plan}`);
     ...version === void 0 ? {} : { backendVersion: version }
   }]);
   for (const notice of deps.startNotices ?? []) emit([{ type: "notice", level: "warning", text: notice }]);
-  if (drift !== void 0) emit([{ type: "notice", level: "warning", key: "codex-drift", text: codexText("codex-version-drift", { version: drift, validated: VALIDATED_CODEX_VERSIONS.join(", ") }) }]);
+  if (drift !== void 0) emit([{ type: "notice", level: "warning", key: "codex-drift", ...noticeText(texts2, "codex-version-drift", { version: drift, validated: VALIDATED_CODEX_VERSIONS.join(", ") }) }]);
   emit([{ type: "mode.changed", modeId: opened.modeId }], "none");
   if (officialLimits) void refreshLimits();
   const rememberedColor = deps.prefs.read().colors?.[threadId];
@@ -27106,7 +27095,6 @@ var catalogPrefs2 = () => {
 };
 var rememberHost2 = (host) => {
   catalogHost2 = host;
-  installCodexLocale(host.locale);
 };
 async function openCodexBackendSession(target, host, options = {}) {
   rememberHost2(host);
@@ -28831,7 +28819,7 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
     try {
       await withTimeout(config.restore(picked), SETUP_TIMEOUT_MS, "restoring session settings");
     } catch (error) {
-      emit([{ type: "notice", level: "warning", text: acpText(host.locale(), "agy-settings-restore-failed", { error: errorText3(error) }) }]);
+      emit([{ type: "notice", level: "warning", ...noticeText(acpTexts, "agy-settings-restore-failed", { error: errorText3(error) }) }]);
     }
   };
   const notification = (method, params) => {
@@ -29481,3 +29469,17 @@ export {
 
 export { acquireCodexHub };
 export function codexHubPids() { return [...registry.values()].map(hub => hub.pid); }
+
+import { AsyncLocalStorage } from "node:async_hooks";
+const detectionLocale = new AsyncLocalStorage();
+function backendLocale() {
+  return detectionLocale.getStore() ?? "en";
+}
+for (const backend of [codexBackend, claudeBackend]) {
+  const detect = backend.detect;
+  backend.detect = host => detectionLocale.run(host.locale(), () => detect.call(backend, host));
+}
+function noticeText(catalog, key, params = {}) {
+  const render = lang => fillTemplate(pickLocalizedText(catalog[key][lang], lang, params) ?? key, params);
+  return { text: render("en"), localizedText: { zh: render("zh") } };
+}

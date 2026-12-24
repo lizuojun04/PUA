@@ -1959,3 +1959,43 @@ fn prompt_history_loads_visible_images_and_restores_offsets_without_clobbering_e
     screen(&mut s, 52, 17);
     assert!(s.out.iter().any(|e| e["imageId"] == "old-ref"));
 }
+
+#[test]
+fn interrupt_border_clears_only_crossing_glyphs_and_restores_the_transcript() {
+    for (width, glyph) in [(80, "重"), (80, "🍵"), (82, "重"), (46, "重")] {
+        let mut term = Terminal::new(TestBackend::new(width, 17)).unwrap();
+        let mut dialog = crate::interrupt::Interrupt::default();
+        let mut area = Rect::default();
+        let background = glyph.repeat(width as usize / 2);
+        for visible in [false, true, false] {
+            term.draw(|f| {
+                for y in 0..17 {
+                    f.render_widget(background.as_str(), Rect::new(0, y, width, 1));
+                }
+                if visible {
+                    area = dialog.draw(f, Color::Cyan);
+                }
+            })
+            .unwrap();
+            let buffer = term.backend().buffer();
+            if visible {
+                for y in area.rows().map(|line| line.y) {
+                    let (left, right) = match y - area.top() {
+                        0 => ("╭", "╮"),
+                        6 => ("╰", "╯"),
+                        _ => ("│", "│"),
+                    };
+                    assert_eq!(buffer[(area.left(), y)].symbol(), left);
+                    assert_eq!(buffer[(area.right() - 1, y)].symbol(), right);
+                    if area.x >= 2 {
+                        assert_eq!(buffer[(area.x / 2 * 2 - 2, y)].symbol(), glyph);
+                    }
+                }
+            } else {
+                for x in (0..width).step_by(2) {
+                    assert_eq!(buffer[(x, 6)].symbol(), glyph);
+                }
+            }
+        }
+    }
+}

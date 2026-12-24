@@ -295,3 +295,57 @@ test('Codex discovers service tier commands and executes them through native sub
     ]);
   } finally { await session.dispose(); }
 });
+
+test('Codex retry, login, context and quota notices stay English across clients', async t => {
+  const { codexBackend } = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
+  const cwd = process.cwd();
+  async function open(id, lang) {
+    let client;
+    const hub = {
+      async call(method) {
+        if (method === 'thread/resume') return {
+          thread: { id, turns: [] }, initialTurnsPage: { data: [], nextCursor: null },
+        };
+        return {};
+      },
+      attach(_, sink) { client = sink; return () => {}; },
+      onGlobalRequest() {},
+      onGlobal() { return () => {}; },
+    };
+    const session = await codexBackend.open({ kind: 'resume', sessionId: id, cwd }, {
+      cwd, locale: () => lang, debug() {}, sharedCodex: async () => ({ hub, release() {} }),
+    }, { executable: { path: 'codex', version: '0.180.0' }, env: { HOME: cwd } });
+    t.after(() => session.dispose());
+    const events = [];
+    session.subscribe(batch => events.push(...batch));
+    return async () => {
+      client.notification('error', { threadId: id, turnId: id, willRetry: true, error: { message: 'Reconnecting... 5/5' } });
+      for (const [category, hint] of [['unauthorized', 'auth'], ['usageLimitExceeded', 'limit'], ['contextWindowExceeded', 'context']]) {
+        const turn = { id: category, items: [] };
+        client.notification('turn/started', { threadId: id, turn: { ...turn, status: 'inProgress' } });
+        client.notification('turn/completed', { threadId: id, turn: {
+          ...turn, status: 'failed', error: { message: '原始错误', codexErrorInfo: category },
+        } });
+        const entry = events.find(e => e.key === 'codex-hint:' + hint);
+        assert.doesNotMatch(entry.text, /\p{Script=Han}/u);
+        assert.match(entry.localizedText.zh, /\p{Script=Han}/u);
+      }
+      const connection = () => events.findLast(e => e.key === 'codex-connection');
+      client.connectionLost(Error('disconnected'), false);
+      assert.match(connection().text, /reconnecting/i);
+      client.connectionRestored();
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(connection().level, 'info');
+      assert.doesNotMatch(connection().text, /\p{Script=Han}/u);
+      client.connectionLost(Error('ENOENT'), true);
+      assert.match(connection().text, /cannot start: ENOENT/);
+      return events.find(e => e.key === 'retry:' + id);
+    };
+  }
+  const first = await open('first', 'en');
+  const second = await open('second', 'zh');
+  for (const notice of await Promise.all([first(), second()])) {
+    assert.match(notice.text, /Codex is retrying: Reconnecting\.\.\. 5\/5/);
+    assert.match(notice.localizedText.zh, /正在重试.*Reconnecting\.\.\. 5\/5/);
+  }
+});

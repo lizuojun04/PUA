@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -77,6 +78,27 @@ test('vendored agent-backends bundle matches byte for byte between agent-host an
   const bridge = new URL('../bridge/pua-bridge/lib/vendor/agent-backends/', import.meta.url);
   for (const file of ['agent-backends.mjs', 'manifest.json']) {
     assert.ok(readFileSync(new URL(file, host)).equals(readFileSync(new URL(file, bridge))), file);
+  }
+});
+
+test('every shipped backend UI template renders English by default, including approval and recovery paths', async t => {
+  const { root, remove } = directory();
+  t.after(remove);
+  const source = new URL('../agent-host/lib/vendor/agent-backends/agent-backends.mjs', import.meta.url);
+  const fixture = join(root, 'templates.mjs');
+  await fs.writeFile(fixture, await fs.readFile(source, 'utf8') + `
+    export const uiCatalogs = [
+      [texts, claudeText], [texts2, codexText], [acpTexts, key => acpText("en", key)]
+    ];
+    export { noticeText };
+  `);
+  const { uiCatalogs, noticeText } = await import(pathToFileURL(fixture));
+  for (const [catalog, render] of uiCatalogs) {
+    for (const key of Object.keys(catalog)) {
+      const text = render(key);
+      assert.doesNotMatch(text, /\p{Script=Han}/u, key);
+      assert.equal(noticeText(catalog, key).text, text, key);
+    }
   }
 });
 

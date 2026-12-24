@@ -6,6 +6,7 @@ use ratatui::{
     prelude::*,
     widgets::{Block, BorderType, Clear},
 };
+use unicode_width::UnicodeWidthStr;
 
 #[derive(Default)]
 pub struct Interrupt {
@@ -40,6 +41,14 @@ impl Interrupt {
         let w = a.width.min(46);
         let h = a.height.min(7);
         let area = Rect::new((a.width - w) / 2, (a.height - h) / 2, w, h);
+        if area.x > 0 {
+            for y in area.top()..area.bottom() {
+                let cell = &mut f.buffer_mut()[(area.x - 1, y)];
+                if cell.symbol().width() > 1 {
+                    cell.reset();
+                }
+            }
+        }
         f.render_widget(Clear, area);
         f.render_widget(
             Block::bordered()

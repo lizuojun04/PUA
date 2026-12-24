@@ -50,7 +50,7 @@ class _AgentLanePageState extends ConsumerState<AgentLanePage> {
     setState(() {
       _page = page;
       _events.insertAll(0, page.events);
-      _saved = AgentTranscript(lane: true)..reset(_events);
+      _saved = AgentTranscript(lane: true, language: () => AppLocale.current.languageCode)..reset(_events);
     });
   }
 

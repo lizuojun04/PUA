@@ -1,6 +1,6 @@
 import { officialAgy, showUsage } from './usage.js';
 import { defaultKeys, help } from './help.js';
-import { effortLabel, permissionOption, nativeCommandHint } from './labels.js';
+import { english, effortLabel, permissionOption, nativeCommandHint } from './labels.js';
 import { editChannel } from './channel-form.js';
 import { applyChannelEffort } from './dsh-effort.js';
 import { form, field } from './form.js';
@@ -211,7 +211,7 @@ async function tune(app, name, arg) {
       const [label, detail] = permissionOption(id, o.label, o.description);
       return option(label, id, detail);
     }
-    return option(o.label || o.name || id, id, o.description);
+    return option(english(o.label) || english(o.name) || id, id, english(o.description));
   });
   if (!arg) {
     const current = kind === 'effort' ? caps.effort.current ?? '' : caps[kind + 's']?.current;

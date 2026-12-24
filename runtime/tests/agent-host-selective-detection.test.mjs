@@ -69,15 +69,18 @@ for (const [name, Hub, commands, routes] of [
     assert.equal(checked.backends[2].resumable, true);
   });
 
-  test(`${name}: selective refresh retains the last unchecked result across TTL and context changes`, async t => {
+  test(`${name}: selective refresh retains facts but never sends another language’s diagnostics`, async t => {
     t.mock.timers.enable({ apis: ['Date'], now: 10_000 });
     const f = fixture(t, Hub, commands);
     const before = await f.hub.list({ cwd: '/first', locale: 'zh' });
     t.mock.timers.tick(31_000);
     const after = await f.hub.list({ only: ['codex'], refresh: true, cwd: '/second', locale: 'en' });
     assert.deepEqual(f.calls.map(call => call.id), ['claude', 'codex', 'acp:agy', 'codex']);
-    assert.deepEqual(after[0], before[0]);
-    assert.deepEqual(after[2], before[2]);
+    for (const i of [0, 2]) {
+      const { hint, diagnostic, drift, ...facts } = before[i];
+      assert.equal(hint, '/first|zh');
+      assert.deepEqual(after[i], facts);
+    }
     assert.equal(after[1].version, '2');
     assert.equal(after[1].hint, '/second|en');
   });

@@ -286,7 +286,7 @@ export function createAgentCommands(hub, {
       const backendId = str(message.backend, 128);
       if (!backendId) throw bad('backend is required');
       const mode = str(message.mode, 128) || undefined;
-      const key = await hub.start({ backendId, opening: true, target: targetOf(message.target), locale: message.lang, ...(mode ? { mode } : {}) });
+      const key = await hub.start({ backendId, opening: true, target: targetOf(message.target), ...(mode ? { mode } : {}) });
       return message.feed === true ? hub.view(key) : attach(key);
     },
     async attach(message) {

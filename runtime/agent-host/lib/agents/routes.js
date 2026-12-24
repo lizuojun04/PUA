@@ -22,7 +22,7 @@ export function createAgentRoutes({ send, getHub }) {
       send(res, 405, { error: { code: 'method-not-allowed', message: 'method not allowed' } });
       return true;
     }
-    const locale = url.searchParams.get('lang') === 'en' ? 'en' : 'zh';
+    const locale = url.searchParams.get('lang') === 'zh' ? 'zh' : 'en';
     try {
       if (path === AGENTS_ROOT) {
         let only;

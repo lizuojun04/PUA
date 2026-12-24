@@ -448,14 +448,14 @@ test('shared Codex notices are English without translating conversation text or 
   log.apply({
     events: [
       { type: 'user.message', text },
-      { type: 'notice', level: 'warning', key: 'codex-model-stalled', text },
-      { type: 'notice', level: 'warning', key: 'mcp:docs', text: 'MCP 服务器 docs 启动失败：timeout (30s)' },
+      { type: 'notice', level: 'warning', key: 'codex-model-stalled', text: 'The model has not responded for a long time; press Esc to interrupt', localizedText: { zh: text } },
+      { type: 'notice', level: 'warning', key: 'mcp:docs', text: 'MCP server docs failed to start: timeout (30s)' },
       { type: 'notice', level: 'warning', key: 'custom', text: '保留原文' },
-      { type: 'error', message: 'Codex 进程无法启动：ENOENT' },
+      { type: 'error', message: 'Could not start Codex: ENOENT' },
     ],
   });
   assert.equal(log.rows[0].text, text);
-  assert.match(log.rows[1].text, /Press Esc to interrupt/);
+  assert.match(log.rows[1].text, /press Esc to interrupt/i);
   assert.equal(log.rows[2].text, 'MCP server docs failed to start: timeout (30s)');
   assert.equal(log.rows[3].text, '保留原文');
   assert.equal(log.rows[4].text, 'Could not start Codex: ENOENT');
@@ -920,7 +920,7 @@ test('startup diagnostics stay accessible in Info and Doctor without hiding runt
   app.caps = {};
   app.call = async () => ({});
   app.ui.view = (_, content) => content;
-  const drift = { type: 'notice', level: 'warning', key: 'codex-drift', text: 'codex 1 未经本版 PUA 验证（已验证：2），继续运行' };
+  const drift = { type: 'notice', level: 'warning', key: 'codex-drift', text: 'codex 1 is not validated with PUA (tested versions: 2). Continuing.' };
   const ignored = {
     type: 'notice',
     level: 'warning',

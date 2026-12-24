@@ -7,10 +7,10 @@ import 'models.dart';
 import 'transcript.dart';
 
 class AgentLane {
-  AgentLane(this.callId);
+  AgentLane(this.callId, {String Function()? language}) : transcript = AgentTranscript(lane: true, language: language);
 
   final String callId;
-  final transcript = AgentTranscript(lane: true);
+  final AgentTranscript transcript;
   String? agentId;
 
   String? parentAgentId;
@@ -161,7 +161,9 @@ class AgentToast {
 }
 
 class AgentTranscript {
-  AgentTranscript({this.lane = false});
+  AgentTranscript({this.lane = false, this.language});
+
+  final String Function()? language;
 
   final bool lane;
 
@@ -315,7 +317,7 @@ class AgentTranscript {
     }
   }
 
-  AgentLane _lane(String callId) => _lanes.putIfAbsent(callId, () => AgentLane(callId));
+  AgentLane _lane(String callId) => _lanes.putIfAbsent(callId, () => AgentLane(callId, language: language));
 
 
   int _at(Object? seq) {
@@ -575,7 +577,7 @@ class AgentTranscript {
             ),
         ];
       case 'notice':
-        final text = asString(event['text']) ?? '';
+        final text = asString(asMap(event['localizedText'])?[language?.call()]) ?? asString(event['text']) ?? '';
         final key = asString(event['key']);
         final hook = asMap(event['hook']);
         final failed = hook?['status'] == 'failed' || hook?['status'] == 'blocked';

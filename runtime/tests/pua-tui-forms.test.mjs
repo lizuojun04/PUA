@@ -366,7 +366,7 @@ test('uninstall waits for the host and rescan, and reports rejection', async () 
 
 test('a shared Codex chat keeps its no-sandbox warning in the English permissions menu', async () => {
   const { app, current, back } = fixture(async () => ({
-    modes: { current: 'custom', options: [{ id: 'auto', label: '审批（无沙箱）', description: '无系统隔离' }] },
+    modes: { current: 'custom', options: [{ id: 'auto', label: 'Approval (no sandbox)', description: 'Ask to approve commands and edits. No system sandbox' }] },
   }));
   app.key = 'codex/t';
   const run = app.input({ text: '/permissions', ticket: 1 });
@@ -597,7 +597,7 @@ test('channel assignments stay open, preserve filter and refresh bindings after 
 });
 
 test('model picker marks the Host model by id even with an effort action and an unlisted model', async () => {
-  const options = [{ id: 'first', label: 'First' }, { model: 'second', name: 'Second', description: 'Coding' }];
+  const options = [{ id: 'first', label: 'First', description: '模型描述' }, { model: 'second', name: 'Second', description: 'Coding' }];
   let model = 'second';
   const { app, current, choose, back } = fixture(async m => {
     if (m.op === 'model') model = m.model;
@@ -608,6 +608,7 @@ test('model picker marks the Host model by id even with an effort action and an 
   await tick();
   assert.equal(current().selected, 2);
   assert.deepEqual(current().rows.map(r => r.label), ['  Thinking effort', '  First', '✓ Second']);
+  assert.equal(current().rows[1].detail, '');
   assert.equal(current().rows[2].detail, 'Coding');
   await choose('  First');
   await run;

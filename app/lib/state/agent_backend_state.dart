@@ -288,7 +288,7 @@ class AgentChatController extends Notifier<AgentChatView> {
 
   static final _recalled = <String, AgentConversation?>{};
 
-  final _transcript = AgentTranscript();
+  final _transcript = AgentTranscript(language: () => _lang);
   final _toasts = StreamController<String>.broadcast();
 
   static const _streamBatchWindow = Duration(milliseconds: 32);

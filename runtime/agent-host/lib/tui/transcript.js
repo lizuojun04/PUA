@@ -1,4 +1,3 @@
-import { noticeText } from './labels.js';
 import { Metrics, toolName } from './metrics.js';
 import { aboutOf } from '../agents/asks.js';
 import { toolSummary } from './tool-summary.js';
@@ -31,7 +30,7 @@ function startupDiagnostic({ key, text, level }) {
   return (
     key === 'codex-drift' ||
     /^Codex is ignoring \d+ unrecognized configuration settings?\b/i.test(text) ||
-    /^Claude (?:CLI|Agent SDK) \S+ (?:is not validated|differs from the validated|未经本版|与验证版本)/u.test(text)
+    /^Claude (?:CLI|Agent SDK) \S+ (?:is not validated|differs from the validated)/u.test(text)
   );
 }
 
@@ -266,7 +265,7 @@ export class Transcript {
           break;
         case 'notice':
           if (startupDiagnostic(e)) {
-            this.diagnostics.set(e.key || e.text, noticeText(e.text, e.key));
+            this.diagnostics.set(e.key || e.text, e.text);
             break;
           }
           if (e.hook) {
@@ -274,7 +273,7 @@ export class Transcript {
             const index = put(failed ? 'warning' : 'meta', e.text, this.notices.get(e.key));
             this.notices.set(e.key, index);
           } else if (e.text && ['warning', 'error'].includes(e.level)) {
-            const index = put(e.level, noticeText(e.text, e.key), this.notices.get(e.key));
+            const index = put(e.level, e.text, this.notices.get(e.key));
             if (e.key) this.notices.set(e.key, index);
           }
           break;
@@ -338,14 +337,14 @@ export class Transcript {
           else if (!success) {
             const message =
               reason.message || reason.error?.message || reason.detail || reason.label || e.message || kind;
-            put('error', (kind === 'blocked' ? 'Blocked · ' : 'Failed · ') + noticeText(message));
+            put('error', (kind === 'blocked' ? 'Blocked · ' : 'Failed · ') + message);
           } else if (!reply && this.compacted === false) break;
           else if (!reply && !this.compacted) put('warning', 'Turn ended without an assistant reply');
           else put('completion', completion(this.metrics.lastDuration, e.time));
           break;
         }
         case 'error':
-          put('error', noticeText(e.message || e.error?.message || 'Agent error'));
+          put('error', e.message || e.error?.message || 'Agent error');
           break;
         case 'pending.changed':
           this.queued = e.items || [];

@@ -474,7 +474,7 @@ export class AgentHub {
       ...(this.#phone ? { sandboxAvailable: false } : {}),
       dataDir: this.#dataDir(backendId),
       appVersion: this.#appVersion,
-      locale: () => (locale === 'en' ? 'en' : 'zh'),
+      locale: () => (locale === 'zh' ? 'zh' : 'en'),
       modelChannel() {
         if (!hub.#registry.policy(backendId).sessionChannel) return null;
         const route = hub.#channels?.resolveForBackend(backendId);
@@ -657,6 +657,10 @@ export class AgentHub {
       const cacheFresh = cached !== undefined && !refresh && cached.cwd === cwd && cached.locale === lang
         && Date.now() - cached.at < DETECT_TTL_MS;
       let detection = backend.bundled ? (backend.distribution?.detect() ?? { installed: true, status: 'ready' }) : cached?.detection;
+      if (!selected && cached && cached.locale !== lang && !backend.bundled) {
+        const { hint, diagnostic, drift, ...facts } = cached.detection;
+        detection = facts;
+      }
       if (selected && !cacheFresh && !backend.bundled) {
         if (fast) {
           detection = this.#locateFast(backend, module, envSnapshot);
@@ -1512,7 +1516,7 @@ export class AgentHub {
     this.#opening = step.then(finished, finished);
     return step;
   }
-  async #start({ backendId, target, locale, mode, reload, opening }) {
+  async #start({ backendId, target, mode, reload, opening }) {
     this.#checkEnabled(backendId);
     this.#available(backendId);
     const defaults = target.kind === 'create' ? (await this.state.preferences()).defaults[backendId] : null;
@@ -1567,7 +1571,7 @@ export class AgentHub {
     const channel = viaGateway && this.#channels.resolveForBackend(backendId)?.channel;
     const route = channel ? this.#gatewaySessions.create(backendId, channel, this.#gateway.endpointFor(backendId)) : undefined;
     const launch = (next, snapshot) => {
-      const open = () => backend.open(next, this.#host(backendId, cwd, locale, servers, { envSnapshot: snapshot }));
+      const open = () => backend.open(next, this.#host(backendId, cwd, 'en', servers, { envSnapshot: snapshot }));
       return route ? route.open(open) : open();
     };
     let session;

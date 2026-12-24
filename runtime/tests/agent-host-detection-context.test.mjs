@@ -39,9 +39,9 @@ test('a language change refreshes backend-authored detection text', async t => {
 test('the same effective host context retains the detection cache', async t => {
   const { detect, contexts } = fixture(t);
   await detect({ cwd: '/work' });
-  await detect({ cwd: '/work', locale: 'zh' });
+  await detect({ cwd: '/work', locale: 'en' });
   await detect({ cwd: '/work', locale: 'unsupported' });
-  assert.deepEqual(contexts, [['/work', 'zh']]);
-  await detect({ cwd: '/work', locale: 'zh', refresh: true });
-  assert.deepEqual(contexts, [['/work', 'zh'], ['/work', 'zh']]);
+  assert.deepEqual(contexts, [['/work', 'en']]);
+  await detect({ cwd: '/work', locale: 'en', refresh: true });
+  assert.deepEqual(contexts, [['/work', 'en'], ['/work', 'en']]);
 });

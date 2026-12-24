@@ -68,8 +68,9 @@ function fakeModule({ seed } = {}) {
     id,
     descriptor: { label },
     detect: async () => (id === 'claude' ? { installed: false, hint: 'sdk missing' } : { installed: true, auth: 'ok', version: '1.0.0' }),
-    async open(target) {
+    async open(target, host) {
       const session = fakeSession(target.kind === 'resume' ? target.sessionId : `s${++next}`, target.cwd ?? '/w', { native: !id.startsWith('acp:'), seed });
+      session.locale = host.locale();
       session.ref.backendId = id;
       opened.push(session);
       return session;
@@ -195,6 +196,33 @@ class FakeSocket extends EventEmitter {
     });
   }
 }
+
+test('GUI-first open, TUI replay and live fan-out keep one English session across backends', async t => {
+  const fake = fakeModule();
+  const { hub, cleanup } = hubWith(fake);
+  t.after(cleanup);
+  const gui = new FakeSocket(), tui = new FakeSocket();
+  serve(gui, hub);
+  serve(tui, hub);
+  let id = 0;
+  for (const backend of ['codex', 'claude', 'acp:agy']) {
+    const result = await gui.request({ id: ++id, op: 'open', backend, target: { kind: 'create', cwd: '/w' }, lang: 'zh' });
+    assert.equal(result.ok, true, result.error?.message);
+    const { key } = result.result;
+    const session = fake.opened.at(-1);
+    assert.equal(session.locale, 'en');
+    const warning = { type: 'notice', level: 'warning', key: 'retry:1', text: 'Retrying', localizedText: { zh: '重试' } };
+    session.emit([warning]);
+    const replay = await tui.request({ id: ++id, op: 'attach', key, lang: 'en' });
+    assert.deepEqual(replay.result.events.at(-1), warning);
+    await hub.list({ locale: 'zh', refresh: true });
+    const raw = { type: 'notice', level: 'info', text: '工具原文' };
+    session.emit([raw]);
+    for (const socket of [gui, tui]) assert.deepEqual(socket.sent.at(-1).events, [raw]);
+  }
+  gui.close();
+  tui.close();
+});
 
 test('the channel opens a session, relays input and decisions, and detaches on close', async () => {
   const fake = fakeModule();

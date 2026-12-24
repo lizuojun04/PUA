@@ -55,6 +55,20 @@ Event turnEnd(String kind, [int turn = 1]) => {
 T only<T>(AgentTranscript transcript) => transcript.items.whereType<T>().single;
 
 void main() {
+  test('the same replay renders notices in each viewport language and preserves raw text', () {
+    final events = [
+      {'type': 'notice', 'level': 'warning', 'text': 'Retrying', 'localizedText': {'zh': '正在重试'}},
+      {'type': 'notice', 'level': 'info', 'text': '原始消息'},
+    ];
+    for (final lang in ['en', 'zh', 'en']) {
+      final log = AgentTranscript(language: () => lang)..reset(events);
+      expect(log.items.whereType<NoticeChatItem>().map((item) => item.text), [
+        lang == 'zh' ? '正在重试' : 'Retrying',
+        '原始消息',
+      ]);
+    }
+  });
+
   test('live and replayed tool progress preserves metadata, plans and compaction status', () {
     final events = [
       turnStart(),

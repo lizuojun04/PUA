@@ -1,4 +1,3 @@
-import { noticeText } from './labels.js';
 
 export const cancel = Symbol('cancel');
 export const option = (label, value, detail = '') => ({ label: String(label), value, detail: String(detail || '') });
@@ -15,7 +14,7 @@ export class UI {
     this.send = send;
   }
   notice(text) {
-    this.send({ notice: noticeText(String(text)) });
+    this.send({ notice: String(text) });
   }
   wait() {
     this.timer = setTimeout(() => {

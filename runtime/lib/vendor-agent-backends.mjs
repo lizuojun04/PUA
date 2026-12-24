@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { withHostLocale } from './agent-locale.mjs';
 import { withPuaIdentity } from './agent-identity.mjs';
 import { withLaunchOptions } from './agent-launch-options.mjs';
 import { execFileSync } from 'node:child_process';
@@ -46,7 +47,7 @@ const result = await esbuild.build({
     ].join('\n'),
   },
 });
-const bytes = withPuaIdentity(withLaunchOptions(result.outputFiles[0].contents));
+const bytes = withHostLocale(withPuaIdentity(withLaunchOptions(result.outputFiles[0].contents)));
 const manifest = {
   scope: 'dsh-TUI src/agent-backends.ts bundled with esbuild (ws, yaml inlined; the Claude Agent SDK stays a dynamic import resolved at run time)',
   source: 'https://github.com/ccch1mneyyy/dsh-TUI',
