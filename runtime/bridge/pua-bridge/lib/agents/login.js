@@ -342,6 +342,8 @@ export class AgentLogin {
 
   finished(backend) { return this.#jobs.get(backend)?.done; }
 
+  cancelled(backend) { return this.#jobs.get(backend)?.state === 'cancelled'; }
+
   changed(backend) {
     const job = this.#jobs.get(backend);
     return job?.signedOut || job?.state === 'completed' || job?.state === 'done';

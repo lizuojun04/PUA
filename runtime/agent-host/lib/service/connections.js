@@ -56,7 +56,7 @@ export class Connections {
   }
 }
 
-export async function openSsh(alias, hive) {
+export async function openSsh(alias, hive, notifications) {
   checkAlias(alias);
   const dir = await mkdtemp(join(tmpdir(), 'pua-'));
   const controlPath = join(dir, 's');
@@ -68,7 +68,13 @@ export async function openSsh(alias, hive) {
     master.on('error', resolve);
     master.on('close', resolve);
   });
-  const presence = sshPresence(alias, controlPath, hive);
+  let connected = false;
+  const presence = sshPresence(alias, controlPath, hive, online => {
+    if (closed || !notifications) return;
+    if (online || connected) notifications.connection(alias, online);
+    connected = online;
+    if (online) channel();
+  });
   let relay,
     closed = false;
   function close() {
@@ -80,6 +86,7 @@ export async function openSsh(alias, hive) {
   }
   done
     .then(() => {
+      if (!closed && connected) notifications?.connection(alias, false);
       close();
       return rm(dir, { force: true, recursive: true });
     })
@@ -95,18 +102,27 @@ export async function openSsh(alias, hive) {
   }
   let pending, preparing;
   function prepare(step) {
-    return (preparing ??= withControl(controlPath, () => ensureRemote(alias, { step })).finally(() => {
-      preparing = undefined;
-    }));
+    return preparing ??= withControl(controlPath, async () => {
+      const start = Date.now();
+      let deploying = false, error = true;
+      try {
+        await ensureRemote(alias, { step, onDeploy: () => { deploying = true; } });
+        error = false;
+      } finally {
+        if (deploying) notifications?.receive({ group: 'maintenance', agent: 'PUA', error,
+          event: 'Host deployment ' + (error ? 'failed' : 'completed'), duration: Date.now() - start }, alias);
+        preparing = undefined;
+      }
+    });
   }
-  async function link() {
-    await prepare();
-    if (closed) throw Error('SSH disconnected');
-    presence.start();
-    relay = remote(alias, 'exec "$HOME/.pua/bin/pua" relay', ['pipe', 'pipe', 'ignore']);
-    relay.on('error', close);
-    relay.on('close', close);
-    return multiplex(relay.stdout, relay.stdin);
+  function channel() {
+    if (pending) return pending;
+    relay = withControl(controlPath, () => remote(alias, 'exec "$HOME/.pua/bin/pua" relay', ['pipe', 'pipe', 'ignore']));
+    relay.on('error', () => relay.kill());
+    relay.on('close', () => { pending = undefined; });
+    pending = multiplex(relay.stdout, relay.stdin);
+    notifications?.subscribe(pending, alias);
+    return pending;
   }
   return {
     address: { controlPath },
@@ -114,15 +130,16 @@ export async function openSsh(alias, hive) {
     close,
     prepare,
     presence,
-    channel: () =>
-      (pending ??= withControl(controlPath, link).catch((e) => {
-        pending = undefined;
-        throw e;
-      })),
+    async channel() {
+      if (!pending) await prepare();
+      if (closed) throw Error('SSH disconnected');
+      presence.start();
+      return channel();
+    },
   };
 }
 
-export async function openComputer({ wire, token }) {
+export async function openComputer({ wire, token }, notifications, id) {
   const sockets = new Set();
   const server = createServer((socket) => {
     const stream = wire.open('agents');
@@ -147,7 +164,10 @@ export async function openComputer({ wire, token }) {
     socket.once('close', () => {
       pending = undefined;
     });
-    return multiplex(socket, socket);
+    const channel = multiplex(socket, socket);
+    notifications?.subscribe(channel, '@' + id);
+    notifications?.connection('@' + id, true);
+    return channel;
   };
   return {
     address: { port, token },

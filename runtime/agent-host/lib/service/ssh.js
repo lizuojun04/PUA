@@ -51,7 +51,7 @@ async function transfer(alias, root, paths, script, step, dereference = false) {
   if (failure) throw failure.reason;
 }
 
-export async function ensureRemote(alias, { step = () => {} } = {}) {
+export async function ensureRemote(alias, { step = () => {}, onDeploy } = {}) {
   step('Check remote PUA Host');
   const probe = remote(alias, `set -eu; umask 077; mkdir -p "$HOME/.pua"; cd "$HOME/.pua"
 if [ -x bin/pua ] && current=$(bin/pua status --json); then
@@ -70,6 +70,7 @@ else echo PUA:system; fi`, ['ignore','pipe','pipe']);
     step('Start PUA Host');
     return success(remote(alias, '"$HOME/.pua/bin/pua" server start', ['ignore','ignore','pipe']));
   }
+  onDeploy?.();
   if (state.includes('PUA:x64') && managedPrefix && process.arch === 'x64') {
     step('Upload and verify Node runtime');
     await transfer(alias, managedPrefix, ['bin/node','lib/node_modules/npm','pua-tools'],

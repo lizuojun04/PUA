@@ -10,6 +10,7 @@ import { Gateway, linkHive } from './gateway/gateway.js';
 import { claimHost, DEFAULT_DATA_ROOT, lastHost } from './instance.js';
 import { readAutostart, setAutostart } from './service/autostart.js';
 import { readInstalled, RUNNER, SERVICE_PATH } from './service/install.js';
+import { Notifications } from './notifications/service.js';
 import { AgentHub } from './agents/hub.js';
 import { applicationTools } from './managed/application-tools.js';
 import { managedPrefix } from './agents/managed-prefix.js';
@@ -70,12 +71,14 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   const anchor = toolsAnchor ?? (managedPrefix && join(managedPrefix, 'pua-tools/package.json'));
   const tools = anchor && await applicationTools({ dir: dataRoot, anchor, origin });
   const hub = new AgentHub({ dataRoot, logger: diagnosticLog, appVersion: VERSION, mcpAccess: tools?.access, peers: [] });
+  const directory = new HostDirectory();
+  const notifications = new Notifications(dataRoot, directory);
+  hub.notifications = notifications;
   const operations = createAgentCommands(hub);
   const connections = new Connections({
-    ssh: alias => openSsh(alias, hub.hive),
-    computer: async id => openComputer(gateway.computer(id)),
+    ssh: alias => openSsh(alias, hub.hive, notifications),
+    computer: async id => openComputer(gateway.computer(id), notifications, id),
   });
-  const directory = new HostDirectory();
   const directoryChanged = () => {
     hub.state.directoryRevision++;
     hub.state.changed();
@@ -143,6 +146,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
           } catch (e) { res.end(JSON.stringify({ error: e.message }) + '\n'); }
           return;
         }
+        if (descriptor.kind === 'computer') void transport.channel().catch(() => notifications.connection('@' + descriptor.alias, false));
         transport.presence?.start();
         write(transport.address);
       } catch (e) { error(res, 502, 'connect-failed', e.message); }
@@ -218,7 +222,11 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
         return error(res, 409, 'agent-busy', 'Finish running turns, approvals, queued messages and maintenance first');
       if (action === 'stop') res.once('close', () => { void close().catch(() => {}); });
       else if (action === 'restart' && onRestart) res.once('close', restart);
-      else if (action === 'restart-idle' && onRestart) restarting ??= setInterval(restartIfIdle, 2000);
+      else if (action === 'restart-idle' && onRestart) {
+        if (!restarting && (hub.busy || connections.list().length))
+          notifications.publish({ group: 'maintenance', agent: 'PUA', event: 'Host update pending' });
+        restarting ??= setInterval(restartIfIdle, 2000);
+      }
       else if (typeof autostart === 'boolean' && build) {
         try {
           await setAutostart(autostart, RUNNER);
@@ -302,6 +310,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   const close = ({ restart = false } = {}) => closing ??= (async () => {
     clearInterval(restarting);
     for (const stream of streams) stream.destroy();
+    notifications.dispose();
     connections.close();
     routes.dispose();
     gateway?.close();
@@ -319,6 +328,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
       target: () => ({ host: local.replace(/^\[|\]$/g, ''), port: address.port }),
       ...process.env.PUA_GATEWAY_HOST ? { listen: { host: process.env.PUA_GATEWAY_HOST } } : {}, ...gatewayOptions,
     });
+    notifications.gateway = gateway;
     release = await claimHost(dataRoot, { v: 1, client: 1, url: `http://${local}:${address.port}`, token, pid: process.pid, version: VERSION, build, hostBuild, program: process.execPath });
   } catch (failure) {
     await close();

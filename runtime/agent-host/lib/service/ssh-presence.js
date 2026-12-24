@@ -2,7 +2,7 @@ import { Duplex } from 'node:stream';
 import { linkHive } from '../gateway/gateway.js';
 import { diagnostic, remote, withControl } from './ssh.js';
 
-export function sshPresence(alias, controlPath, hive) {
+export function sshPresence(alias, controlPath, hive, status) {
   let current, retry, closed = false;
   function connect() {
     if (closed) return Promise.reject(Error('SSH disconnected'));
@@ -31,6 +31,7 @@ export function sshPresence(alias, controlPath, hive) {
       ended.resolve(detail);
       current = undefined;
       if (!closed) {
+        status?.(false);
         hive.unavailable(alias, detail);
         retry = setTimeout(start, 3000);
       }
@@ -38,6 +39,7 @@ export function sshPresence(alias, controlPath, hive) {
     linkHive(hive.node, stream, id => {
       clearTimeout(timeout);
       forget = hive.alias(id, alias);
+      status?.(true);
       ready.resolve({ disconnected: ended.promise });
     });
     return ready.promise;

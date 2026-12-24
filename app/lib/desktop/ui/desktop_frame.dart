@@ -23,6 +23,7 @@ import '../../ui/shell/adaptive/adaptive_scaffold.dart';
 import '../../ui/shell/session_search_page.dart' show showSessionSearch;
 import '../../ui/theme/theme.dart';
 import '../../ui/workspace/workspaces_page.dart';
+import '../notifications.dart';
 import 'desktop_bits.dart';
 import 'workspace_panel.dart';
 import 'desktop_layout_state.dart';
@@ -181,6 +182,7 @@ class DesktopFrameState extends ConsumerState<DesktopFrame> with SingleTickerPro
     final done = ref.watch(desktopFirstRunDoneProvider);
     if (done == null) return const DesktopStartup();
     final firstRun = !done;
+    if (!firstRun) ref.watch(desktopNotificationsProvider);
     _shown.add(section);
     _syncFold(layout);
     final theme = Theme.of(context);

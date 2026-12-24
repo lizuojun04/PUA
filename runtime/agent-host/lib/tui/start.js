@@ -1,3 +1,4 @@
+import { syncNotifications } from './notifications.js';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -36,6 +37,8 @@ export async function terminal(bin, opts, version) {
   process.on('SIGHUP', end);
   await app.run(async () => {
     await app.init(opts);
+    await app.connection('');
+    syncNotifications(app);
   });
   let refreshing = false,
     lastRefresh = Date.now();
@@ -47,6 +50,10 @@ export async function terminal(bin, opts, version) {
     const link = app.link;
     try {
       if (link.closed) await app.reconnect();
+      else if (app.links.get('')?.closed) {
+        await app.connection('');
+        syncNotifications(app);
+      }
       else await app.refresh();
     } catch (e) {
       if (link === app.link) app.ui.notice(link.closed ? e.message + ' · retrying automatically' : e.message);

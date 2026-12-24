@@ -17,6 +17,7 @@ flutter:
     - lib/
     - lib/agents/
     - lib/managed/
+    - lib/notifications/
     - lib/gateway/
     - lib/hive/
     - lib/service/

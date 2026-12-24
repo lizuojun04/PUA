@@ -21,6 +21,10 @@ export async function agyUsage(hub, refresh = false) {
   reading.result = readUsage(agent.executablePath).then(buckets => {
     const now = Date.now();
     reading.until = Math.min(now + 30000, ...buckets.map(b => b.resetsAt).filter(time => time > now));
+    for (const b of buckets) {
+      if (b.resetsAt > now || !b.resetsAt)
+        hub.notifications?.events.quota('Antigravity', 'acp:agy', b.window, b.left, b.resetsAt, b.group);
+    }
     return buckets;
   }).finally(() => { reading.pending = false; });
   readings.set(hub, reading);

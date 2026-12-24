@@ -100,9 +100,24 @@ export function ownerActions(hub, tools, gateway, view) {
         return run(process.env.SHELL || '/bin/sh', ['-c', m.text], cwd);
     }
   }
+  async function measured(m) {
+    const start = Date.now();
+    let error = true;
+    try {
+      const result = await perform(m);
+      error = false;
+      return result;
+    } finally {
+      const duration = Date.now() - start;
+      if (duration >= 30000) hub.notifications?.publish({ group: 'transfers', error, duration,
+        agent: 'PUA', event: (m.op === 'shell' ? 'Shell command' : 'File transfer') + (error ? ' failed' : ' completed') });
+    }
+  }
   return {
+    notifications: m => hub.notifications.command(view, m),
     ...Object.fromEntries(
-      ['info', 'path', 'dir', 'read', 'result-image', 'skill-files', 'skill-save', 'export', 'git', 'shell'].map((op) => [op, perform]),
+      ['info', 'path', 'dir', 'read', 'result-image', 'skill-files', 'skill-save', 'export', 'git', 'shell'].map(op =>
+        [op, ['shell', 'read', 'export'].includes(op) ? measured : perform]),
     ),
     async 'hive-watch'({ active }) {
       stopHive?.();
@@ -139,6 +154,8 @@ export function ownerActions(hub, tools, gateway, view) {
       try {
         return await tools.request(runtime);
       } catch (e) {
+        if (runtime.action?.startsWith('mcp')) hub.notifications?.publish({
+          group: 'failure', agent: 'PUA', event: 'MCP operation failed', error: true });
         throw Error(runtimeError(e));
       }
     },

@@ -1,3 +1,4 @@
+import { notificationSettings } from './notifications.js';
 import { officialAgy, showUsage } from './usage.js';
 import { defaultKeys, help } from './help.js';
 import { english, effortLabel, permissionOption, nativeCommandHint } from './labels.js';
@@ -143,10 +144,12 @@ async function preference(app, key) {
         theme: '  Colors',
         keys: '  Key bindings',
         mouse: '󰍽  Mouse capture',
+        notifications: '󰂚  Notifications',
       }),
       (selected) => preference(app, selected),
     );
   }
+  if (key === 'notifications') return notificationSettings(app);
   if (key === 'startup') {
     const id = await ui.choose('Start in', [
       option('New chat', null),

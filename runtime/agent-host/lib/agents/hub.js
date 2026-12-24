@@ -1194,6 +1194,7 @@ export class AgentHub {
       this.#maintenanceRevision++;
       this.#changed(backendId, true);
     });
+    this.notifications?.events.maintenance(backends.get(backendId), job, job.promise);
     return job.promise;
   }
 
@@ -1215,6 +1216,7 @@ export class AgentHub {
     const env = this.#cliEnv.cachedEnv();
     const updates = await Promise.all(rows.filter(row => row.id !== 'dsh' && (row.installed || this.#installing.has(row.id)) && (!backend || row.id === backend)).map(async row => {
       const checked = await this.#updates.check(row, this.#vendor, this.#dataRoot, env, refresh);
+      this.notifications?.events.update(row, checked?.info);
       const job = this.#installing.get(row.id);
       return { backend: row.id, ...checked?.info, ...(job && { maintenance: job.kind ?? 'uninstall' }) };
     }));
@@ -1299,6 +1301,7 @@ export class AgentHub {
       this.#changed(id, true);
       if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap();
     });
+    this.notifications?.events.maintenance(backend, job, job.promise);
     return job.promise;
   }
 
@@ -1914,6 +1917,7 @@ export class AgentHub {
       },
       error => {
         leave({ discarded: [id] });
+        this.notifications?.events.blocked(live);
       },
     ).finally(() => this.#drain(live));
   }
@@ -2244,11 +2248,16 @@ export class AgentHub {
     const request = () => this.#login.auth(backend, action, loginId, force, code, provider, type);
     if (loginId === undefined && (action === 'login' || (action === 'logout' && backend === 'acp:pi'))) {
       const first = Promise.withResolvers();
-      const job = { kind: 'login', listeners: new Set(), authenticate: async () => {
+      const job = { kind: 'login', logout: action === 'logout', listeners: new Set(), authenticate: async () => {
         const state = await request();
         job.loginId = state.loginId;
-        if (this.#login.signingIn(backend)) first.resolve(state);
+        if (this.#login.signingIn(backend)) {
+          first.resolve(state);
+          this.notifications?.events.signIn(backend, job);
+        }
         await this.#login.finished(backend);
+        job.cancelled = this.#login.cancelled(backend);
+        job.failed = !this.#login.changed(backend);
         job.result = state;
         return action === 'logout' || this.#login.changed(backend);
       } };
@@ -2530,6 +2539,7 @@ export class AgentHub {
     live.lastActive = Date.now();
     const events = batch.map(event => this.#relay(live, event));
     for (const event of events) this.#log(live, event);
+    this.notifications?.events.receive(live, events);
     const message = { op: 'events', key: live.key, activity: live.activity.current, instanceId: live.instanceId, activeTurn: live.activeTurn, cost: live.cost.snapshot(), events };
     this.#tellState(live, message);
     if (batch.some(e => !e.parentCallId && ['session.title', 'session.status', 'turn.start', 'turn.end'].includes(e.type))) {
@@ -2597,6 +2607,7 @@ export class AgentHub {
 
 
   #end(live, reason) {
+    this.notifications?.events.end(live, reason);
     this.#closedLogs.delete(live.key);
     this.#closedLogs.set(live.key, { cwd: live.session.cwd });
     if (this.#closedLogs.size > CLOSED_LOGS) this.#closedLogs.delete(this.#closedLogs.keys().next().value);

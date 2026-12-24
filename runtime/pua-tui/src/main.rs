@@ -48,6 +48,7 @@ fn restore() {
         stdout(),
         DisableMouseCapture,
         DisableBracketedPaste,
+        event::DisableFocusChange,
         Show,
         LeaveAlternateScreen
     );
@@ -61,7 +62,12 @@ impl Drop for Screen {
 }
 fn start() -> io::Result<()> {
     enable_raw_mode()?;
-    execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste)
+    execute!(
+        stdout(),
+        EnterAlternateScreen,
+        EnableBracketedPaste,
+        event::EnableFocusChange
+    )
 }
 fn edit(text: &str) -> io::Result<String> {
     let file = env::temp_dir().join(format!(
@@ -115,6 +121,10 @@ fn main() -> Result<()> {
     let mut terminal = Terminal::new(CrosstermBackend::new(output))?;
     let mut state = State::default();
     state.transcript.tmux = env::var_os("TMUX_PANE").is_some();
+    let kitty = graphics::Mode::detect() != graphics::Mode::Blocks;
+    state
+        .out
+        .push(json!({"action":"notificationView","view":{"focused":true,"terminal":kitty}}));
     let mut graphics = graphics::Graphics::default();
     let mut dirty = true;
     let mut last_draw = Instant::now();
@@ -239,6 +249,12 @@ fn main() -> Result<()> {
                         pending.clear();
                         continue;
                     }
+                    if let Some(bytes) = message["terminalNotification"].as_str() {
+                        terminal.backend_mut().write_all(bytes.as_bytes())?;
+                        Write::flush(terminal.backend_mut())?;
+                        pending.clear();
+                        continue;
+                    }
                     if let Some(text) = message["terminalCopy"].as_str() {
                         let data = STANDARD.encode(text);
                         execute!(
@@ -255,7 +271,13 @@ fn main() -> Result<()> {
         let start = Instant::now();
         while state.pasting.is_none() && transfer.is_none() && event::poll(Duration::ZERO)? {
             let event = event::read()?;
-            if !matches!(event,event::Event::Mouse(m) if m.kind==event::MouseEventKind::Moved) {
+            if matches!(event, event::Event::FocusGained | event::Event::FocusLost) {
+                let focused = matches!(event, event::Event::FocusGained);
+                state
+                    .out
+                    .push(json!({"action":"notificationView","view":{"focused":focused}}));
+            } else if !matches!(event,event::Event::Mouse(m) if m.kind==event::MouseEventKind::Moved)
+            {
                 state.event(event);
                 dirty = true;
             }

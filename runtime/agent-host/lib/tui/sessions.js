@@ -302,6 +302,12 @@ export async function handoff(app, arg, source = app) {
   if (enabled.todo) parts.push(JSON.stringify(data.todo));
   if (enabled.full) parts.push(source.log.markdown());
 
-  await app.open({ agent, cwd });
-  app.ui.send({ insert: parts.join('\n\n') + '\n' });
+  let failed = true;
+  try {
+    await app.open({ agent, cwd });
+    app.ui.send({ insert: parts.join('\n\n') + '\n' });
+    failed = false;
+  } finally {
+    void app.link.call({ op: 'notifications', action: 'migration', agent: app.current?.label, failed }).catch(() => {});
+  }
 }

@@ -447,3 +447,31 @@ test('two viewports and the desktop directory stream converge across detach and 
     assert.deepEqual((await c.call({ op: 'hosts', action: 'directory' })).records, []);
   } finally { c.close(); }
 });
+
+test('two SSH windows receive a single Host notification even after detaching the chat', linux, async t => {
+  const { home, server, run } = await sshLab(t);
+  await run('start');
+  const host = await findHost(join(home, '.pua/agents'));
+  const frames = [];
+  const clients = await Promise.all([connect('', host), connect('', host)]);
+  t.after(() => clients.forEach(c => c.close()));
+  await clients[0].call({ op: 'notifications', action: 'settings', changes: { method: 'Terminal' } });
+  for (const c of clients) {
+    c.notification = frame => frames.push(frame);
+    await c.call({ op: 'notifications', action: 'client', terminal: true, alias: 'lab' });
+  }
+  const a = await connect('lab', host);
+  const b = await connect('lab', host);
+  t.after(() => { a.close(); b.close(); });
+  const { id } = await echoAgent(server, message => a.call(message));
+  const { key } = await a.call({ op: 'open', feed: true, backend: id, target: { kind: 'create', cwd: server } });
+  frames.length = 0;
+  await a.call({ op: 'submit', key, input: { clientMessageId: 'push', text: 'hi' } });
+  a.close();
+  for (let i = 0; i < 100 && !frames.length; i++) await delay(50);
+  await b.call({ op: 'attach', key });
+  await delay(100);
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].notice.title, '✓ Turn completed');
+  assert.match(frames[0].notice.body, /^lab\nEcho\n~ · /);
+});

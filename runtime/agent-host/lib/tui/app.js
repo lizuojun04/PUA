@@ -1,3 +1,4 @@
+import { syncNotifications } from './notifications.js';
 import { nativeCommandHint } from './labels.js';
 import { cycleHiveLayout } from './hive.js';
 import { weeklyLimit } from './usage.js';
@@ -384,6 +385,7 @@ export class App extends SessionContext {
     this.header();
   }
   header(edits) {
+    syncNotifications(this);
     const { ui, log, current, settings } = this;
     const nativeCommands = this.caps?.commands || [];
     const native = nativeCommands.map((c) => [
@@ -719,6 +721,10 @@ export class App extends SessionContext {
     }
   }
   async input(event) {
+    if (event.action === 'notificationView') {
+      this.notificationView = { ...this.notificationView, ...event.view };
+      return syncNotifications(this);
+    }
     if (event.id) {
       if (this.working && this.ui.active?.id === event.id) this.ui.wait();
       return this.ui.answer(event);
