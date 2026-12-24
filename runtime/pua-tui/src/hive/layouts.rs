@@ -7,6 +7,7 @@ use unicode_width::UnicodeWidthStr;
 pub(super) struct Board<'a> {
     pub devices: &'a [Value],
     pub accent: Color,
+    pub spinner: &'static str,
 }
 
 fn agents(device: &Value) -> &[Value] {
@@ -45,11 +46,11 @@ fn append(target: &mut Line<'static>, mut part: Line<'static>, width: usize) {
     target.push_span(" ".repeat(pad));
 }
 
-pub(super) fn status(agent: &Value) -> (&'static str, &'static str, Color) {
+pub(super) fn status(agent: &Value, spinner: &'static str) -> (&'static str, &'static str, Color) {
     match agent["state"].as_str() {
         Some("Waiting") => ("", "Waiting", Color::LightYellow),
-        Some("Working") => ("", "Working", Color::LightGreen),
-        _ => ("", "Ready", palette::TEAL),
+        Some("Working") => (spinner, "Working", Color::LightGreen),
+        _ => ("", "Ready", palette::TEAL),
     }
 }
 
@@ -87,7 +88,7 @@ fn hub_center(devices: &[Value], link: usize, summary: &str) -> [String; 5] {
 
 impl Board<'_> {
     fn badge(&self, a: &Value) -> (String, Color) {
-        let (icon, _, color) = status(a);
+        let (icon, _, color) = status(a, self.spinner);
         (format!("{icon} {}", string(&a["label"])), color)
     }
 
@@ -348,7 +349,10 @@ impl Board<'_> {
                         .bold(),
                 );
                 let all = agents(device);
-                let n = all.iter().filter(|a| status(a).1 != "Ready").count();
+                let n = all
+                    .iter()
+                    .filter(|a| status(a, self.spinner).1 != "Ready")
+                    .count();
                 totals.push_span("│".dark_gray());
                 let text = if all.is_empty() {
                     empty_label(device).to_owned()
@@ -364,7 +368,7 @@ impl Board<'_> {
                 for d in group {
                     row.push_span("│".dark_gray());
                     if let Some(a) = agents(d).iter().find(|a| backend(a) == *key) {
-                        let (icon, state, c) = status(a);
+                        let (icon, state, c) = status(a, self.spinner);
                         row.push_span(centered(&format!("{icon} {state}"), w - 1).fg(c));
                     } else {
                         row.push_span(centered("—", w - 1).dark_gray());

@@ -8,6 +8,7 @@ class HiveHostView {
     required this.name,
     required this.agents,
     required this.sessions,
+    this.states = const {},
     this.isPhone = false,
     this.neighbours = const [],
   });
@@ -15,6 +16,7 @@ class HiveHostView {
   final String id;
   final String name;
   final bool isPhone;
+  final Map<String, String> states;
   final List<({String id, String label})> agents;
   final List<HiveSession> sessions;
   final List<HiveHostView> neighbours;
@@ -167,6 +169,10 @@ class HiveWatch {
       for (final item in asListOrEmpty(here['agents']))
         if (asMap(item) case {'id': final String id, 'label': final String label}) (id: id, label: label),
     ],
+    states: {
+      for (final item in asListOrEmpty(here['agents']))
+        if (asMap(item) case {'id': final String id, 'state': final String state}) id: state,
+    },
     sessions: [
       for (final item in asListOrEmpty(here['sessions']))
         if (asMap(item) case final s? when s['agent'] is String)

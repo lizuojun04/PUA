@@ -1,7 +1,6 @@
 import { once } from 'node:events';
 import { request } from 'node:http';
-import { StringDecoder } from 'node:string_decoder';
-import { isHiveGreeting } from '../gateway/gateway.js';
+import { createInterface } from 'node:readline';
 import { findHost } from '../instance.js';
 import { deployment } from './deploy-progress.js';
 import { checkAlias, consoleSession, ensureRemote, peer, remote, success, withControl } from './ssh.js';
@@ -19,10 +18,27 @@ export async function sshClient(argv) {
       method: 'POST', headers: { authorization: 'Bearer ' + host.token },
     });
     const response = once(lease, 'response');
-    lease.end(JSON.stringify({ kind: 'ssh', alias }));
+    lease.end(JSON.stringify({ kind: 'ssh', alias, foreground: cmd === 'host' }));
     try {
       const [res] = await response;
       res.setEncoding('utf8');
+      if (cmd === 'host') {
+        let connected = false;
+        for await (const line of createInterface({ input: res })) {
+          const message = JSON.parse(line);
+          if (message.step) step(message.step);
+          if (message.connected) {
+            connected = true;
+            finish();
+            console.error(`Hive connected to ${alias} · Ctrl+C to disconnect`);
+          }
+          if (message.error) {
+            const detail = message.error.message || message.error;
+            throw Error(connected ? `Hive link to ${alias} disconnected. ${detail} Run pua host link ${alias} to reconnect.` : detail);
+          }
+        }
+        throw Error('SSH disconnected');
+      }
       let data = '';
       for await (const part of res.iterator({ destroyOnReturn: false })) {
         data += part;
@@ -33,69 +49,11 @@ export async function sshClient(argv) {
       if (address.error) throw Error(address.error.message);
       return await withControl(address.controlPath, async () => {
         await ensureRemote(alias, { step });
-        if (cmd === 'host') {
-          step('Handshake with Hive');
-          return foregroundLink(alias, host, finish);
-        }
         finish();
         return execute(argv);
       });
     } finally { lease.destroy(); }
   });
-}
-
-async function foregroundLink(alias, host, finish) {
-  const socket = await peer('/pua/peer', host);
-  const child = remote(alias, 'exec "$HOME/.pua/bin/pua" peer', 'pipe');
-  let connected = false, failure;
-  const fail = error => {
-    failure ??= error;
-    child.kill();
-  };
-  const timeout = setTimeout(() => fail(Error('Hive handshake timed out')), 20000);
-  const ready = () => {
-    clearTimeout(timeout);
-    connected = true;
-    finish();
-    console.error(`Hive connected to ${alias} · Ctrl+C to disconnect`);
-  };
-  socket.on('error', fail);
-  socket.once('close', () => child.kill());
-  child.stdin.on('error', () => socket.destroy());
-  child.stdout.on('error', fail);
-  observeHandshake(socket, child.stdout, ready, fail);
-  child.stdout.pipe(socket).pipe(child.stdin);
-  try {
-    await success(child);
-  } catch (error) {
-    failure ??= error;
-  } finally {
-    clearTimeout(timeout);
-    socket.destroy();
-  }
-  if (!connected) throw failure || Error('Peer closed before the Hive handshake');
-  throw Error(`Hive link to ${alias} disconnected. ${failure?.message || 'Peer closed the connection.'} Run pua host link ${alias} to reconnect.`);
-}
-
-function observeHandshake(local, remote, ready, fail) {
-  let first;
-  for (const stream of [local, remote]) {
-    const decoder = new StringDecoder('utf8');
-    let buffer = '';
-    function read(chunk) {
-      buffer += decoder.write(chunk);
-      const end = buffer.indexOf('\n');
-      if (end < 0 && buffer.length < 1024) return;
-      stream.off('data', read);
-      let greeting;
-      try { if (end >= 0) greeting = JSON.parse(buffer.slice(0, end)); } catch {}
-      if (!isHiveGreeting(greeting)) return fail(Error('Invalid Hive greeting'));
-      if (first === greeting.node) return fail(Error('Cannot link this Host to itself'));
-      if (first) ready();
-      first = greeting.node;
-    }
-    stream.on('data', read);
-  }
 }
 
 async function execute([cmd, alias, ...args]) {

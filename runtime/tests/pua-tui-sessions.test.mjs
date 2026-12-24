@@ -376,8 +376,9 @@ function switchingWindow() {
   let watch;
   function connection(alias) {
     return {
-      alias, catalog: [], scannedAt: Date.now(),
+      alias, catalog: [],
       async call(m, onFrame) {
+        if (m.op === 'catalog-watch') return;
         calls.push(m);
         if (m.op === 'list') return { live: app.live, backends: app.agents };
         if (m.op === 'detach') return watch?.resolve();

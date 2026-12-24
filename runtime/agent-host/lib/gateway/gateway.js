@@ -588,11 +588,11 @@ export function linkHive(node, stream, onReady) {
   const write = value => { if (!stream.destroyed) stream.write(`${JSON.stringify(value)}\n`); };
   const line = raw => {
     let value;
-    try { value = JSON.parse(raw); } catch { return stream.destroy(); }
+    try { value = JSON.parse(raw); } catch { return stream.destroy(Error('Invalid Hive greeting')); }
     if (!link) {
-      if (!isHiveGreeting(value) || value.node === node.id) return stream.destroy();
+      if (!isHiveGreeting(value) || value.node === node.id) return stream.destroy(Error('Invalid Hive greeting'));
       link = node.link(value.node, write);
-      onReady?.();
+      onReady?.(value.node);
       return;
     }
     if (!Array.isArray(value) || typeof value[0] !== 'string') return stream.destroy();

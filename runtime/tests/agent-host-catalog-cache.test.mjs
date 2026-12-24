@@ -85,6 +85,37 @@ for (const [name, path] of [['host', '../agent-host/'], ['bridge', '../bridge/pu
   }
   const request = (socket, fields = {}) => socket.request({ op: 'sessions', backend: 'codex', ...fields });
 
+  test(`${name}: catalog watchers share a read, keep rows on failure, recover on a change and stop together`, async t => {
+    const f = fixture(t), a = f.connect(), b = f.connect();
+    const watch = { op: 'catalog-watch', backend: 'codex' };
+    const changes = socket => socket.sent.filter(frame => frame.op === 'session-catalog');
+    const first = f.hold();
+    await a.request(watch);
+    await b.request(watch);
+    await until(() => f.calls.length);
+    assert.equal(f.calls.length, 1);
+    first.resolve([row('saved')]);
+    await until(() => changes(b).length);
+    assert.deepEqual(changes(a), changes(b));
+    const fail = f.hold();
+    f.hub.catalogs.changed('codex');
+    await until(() => f.calls.length === 2);
+    fail.reject(Error('unavailable'));
+    await until(() => changes(b).length === 2);
+    assert.ok(changes(b)[1].error);
+    assert.equal(changes(b)[1].sessions[0].id, 'saved');
+    a.close();
+    f.setLabel('recovered');
+    f.hub.catalogs.changed('codex');
+    await until(() => changes(b).length === 3);
+    assert.equal(changes(b)[2].sessions[0].id, 'recovered:codex:*');
+    assert.equal(changes(a).length, 2);
+    await b.request({ ...watch, active: false });
+    f.hub.catalogs.changed('codex');
+    await delay(210);
+    assert.equal(f.calls.length, 3);
+  });
+
   test(`${name}: a cached miss shares one read, then a hit replies before a fast refresh push`, async t => {
     const f = fixture(t), socket = f.connect(), cold = f.hold();
     const first = request(socket, { cached: true }), second = request(socket, { cached: true });
@@ -255,3 +286,33 @@ for (const [name, path] of [['host', '../agent-host/'], ['bridge', '../bridge/pu
     assert.deepEqual(notices(socket), []);
   });
 }
+
+test('an unavailable then empty AGY catalog recovers independently of Codex and stops on release', async t => {
+  const { SessionCatalogs } = await import('../agent-host/lib/agents/session-catalogs.js');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const calls = [], changes = [];
+  const catalogs = new SessionCatalogs(async (backend, cwd) => {
+    calls.push([backend, cwd]);
+    if (backend === 'codex') return [row('other')];
+    if (calls.length === 1) throw Error('detecting');
+    return calls.length === 3 ? [] : [row('a'), row('b')];
+  });
+  const stop = catalogs.watch('acp:agy', '/project', update => changes.push(update));
+  catalogs.watch('codex', undefined, () => {});
+  await turn();
+  assert.ok(changes[0].error);
+  t.mock.timers.tick(5000);
+  await turn();
+  assert.deepEqual(changes[1], { sessions: [] });
+  t.mock.timers.tick(5000);
+  await turn();
+  assert.deepEqual(changes[2].sessions.map(s => s.id), ['a', 'b']);
+  assert.deepEqual(calls.map(([backend]) => backend), ['acp:agy', 'codex', 'acp:agy', 'acp:agy']);
+  stop();
+  t.mock.timers.tick(30000);
+  await turn();
+  assert.deepEqual(calls.slice(4), [['codex', undefined]]);
+  catalogs.dispose();
+  t.mock.timers.tick(30000);
+  assert.equal(calls.length, 5);
+});

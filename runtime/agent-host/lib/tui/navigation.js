@@ -8,6 +8,9 @@ export function sidebar(app) {
   const archived = all.filter((s) => s.archived);
   const showArchive = app.archived && archived.length > 0;
   const sessions = showArchive ? archived : all.filter((s) => !s.archived);
+  const watch = app.link?.catalogWatches?.get(app.agent);
+  const count = all.length - archived.length;
+  const total = count || (watch?.error ? '!' : watch?.loading ? '…' : 0);
   const actions = [
     ['host', app.host, '↵ switch · l manage'],
     ['hive', 'Hive', 'Agent status'],
@@ -30,8 +33,8 @@ export function sidebar(app) {
     ['new', 'New chat', app.current?.label],
     [
       'resume',
-      (byName ? 'Name · ' : 'Recent · ') + (all.length - archived.length),
-      showArchive ? 'Back to sessions' : byName ? 's Sort by time' : 's Sort by name',
+      (byName ? 'Name · ' : 'Recent · ') + total,
+      watch?.error ? 'Refresh failed' : showArchive ? 'Back to sessions' : byName ? 's Sort by time' : 's Sort by name',
       app.agent,
     ],
     ...(archived.length

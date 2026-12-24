@@ -107,11 +107,12 @@ async function hostOptions(app, local, known, devices, manage, alias) {
       if (op === 'remove') {
         await ui.confirm('Remove saved alias ' + alias + '?', host.linked ? 'This also disconnects the background Hive link.' : '');
       } else {
-        await ui.confirm((op === 'link' ? 'Keep Hive connected to ' : 'Disconnect Hive from ') + alias + '?',
-          'The local PUA Host maintains this link until disconnected or restarted.');
+        if (op === 'link') await ui.confirm('Keep ' + alias + ' in Hive after the last window closes?',
+          'The local PUA Host keeps the connection until you turn this off or restart the Host.');
+        else await ui.confirm('Stop keeping ' + alias + ' in Hive?', 'Open connections will still appear in Hive.');
       }
       await local.call({ op: 'hosts', action: op, alias });
-      const status = { remove: 'Alias removed', link: 'Hive connected', unlink: 'Hive disconnected' };
+      const status = { remove: 'Alias removed', link: 'Background Hive enabled', unlink: 'Background Hive disabled' };
       ui.notice(status[op] + ' · ' + alias);
     });
   }

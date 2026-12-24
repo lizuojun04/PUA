@@ -196,3 +196,21 @@ test('Remote image enforces byte bounds before known reads and after unknown rea
   await assert.rejects(remote.image({ key: 'codex/live', id: 'unknown-large' }), { code: 'too-large' });
   assert.equal(reads, 1, 'unknown bytes cannot be bounded before invoking ImageRef.read');
 });
+
+test('Remote watches a scoped catalog without attaching to a conversation and releases on abort', async () => {
+  const { hub, remote } = await fixture();
+  let detached = 0;
+  hub.catalogs = { watch(backend, cwd, send) {
+    assert.equal(backend, 'acp:agy');
+    assert.equal(cwd, '/project');
+    send({ sessions: [ { id: 'a' } ] });
+    return () => detached++;
+  } };
+  const controller = new AbortController();
+  const stream = remote.watch({ catalog: 'acp:agy', cwd: '/project' }, controller.signal);
+  assert.deepEqual((await stream.next()).value, { sessions: [{ id: 'a' }] });
+  controller.abort();
+  assert.equal((await stream.next()).done, true);
+  await stream.return();
+  assert.equal(detached, 1);
+});

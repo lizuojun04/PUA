@@ -31,7 +31,19 @@ fn count(n: usize, noun: &str) -> String {
     format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
 }
 
-fn activity(data: &Value, selected: &Value, width: u16, accent: Color) -> Lines {
+pub fn working(data: &Value) -> bool {
+    data["activity"]
+        .as_array()
+        .is_some_and(|rows| rows.iter().any(|a| a["state"] == "Working"))
+}
+
+fn activity(
+    data: &Value,
+    selected: &Value,
+    width: u16,
+    accent: Color,
+    spinner: &'static str,
+) -> Lines {
     let mut lines = vec![
         Line::from("Activity".bold().fg(accent)),
         string(&selected["label"])
@@ -50,7 +62,7 @@ fn activity(data: &Value, selected: &Value, width: u16, accent: Color) -> Lines 
         .iter()
         .filter(|a| a["host"] == selected["value"])
     {
-        let (icon, state, color) = layouts::status(item);
+        let (icon, state, color) = layouts::status(item, spinner);
         lines.push(Line::from(vec![
             format!("{icon} {state}  ").fg(color),
             string(&item["label"]).into(),
@@ -101,6 +113,11 @@ fn device_list(f: &mut Frame, area: Rect, m: &Menu, accent: Color, hit: &mut Vec
 pub fn draw(f: &mut Frame, m: &mut Menu, accent: Color, hit: &mut Vec<(Rect, usize)>) -> usize {
     let a = f.area().inner(Margin::new(1, 0));
     let data = &m.data["hive"];
+    let spinner = crate::details::spinner(if working(data) {
+        crate::details::elapsed(0).into()
+    } else {
+        0
+    });
     let devices = data["devices"].as_array().unwrap();
     let agents = devices
         .iter()
@@ -129,8 +146,8 @@ pub fn draw(f: &mut Frame, m: &mut Menu, accent: Color, hit: &mut Vec<(Rect, usi
         .gray(),
     ]);
     let legend = Line::from(vec![
-        " Ready   ".fg(palette::TEAL),
-        " Working   ".light_green(),
+        " Ready   ".fg(palette::TEAL),
+        format!("{spinner} Working   ").light_green(),
         " Waiting".light_yellow(),
     ]);
     if title.width() + 2 + legend.width() <= a.width as usize {
@@ -181,10 +198,14 @@ pub fn draw(f: &mut Frame, m: &mut Menu, accent: Color, hit: &mut Vec<(Rect, usi
         .get(m.select)
         .map(|&i| &m.data["rows"][i])
         .unwrap_or(&Value::Null);
-    let board = layouts::Board { devices, accent };
+    let board = layouts::Board {
+        devices,
+        accent,
+        spinner,
+    };
     let width = center.width as usize;
     let activity_width = if wide { right.width } else { center.width };
-    let mut events = activity(data, selected, activity_width, accent);
+    let mut events = activity(data, selected, activity_width, accent, spinner);
     let map = if details && !wide {
         std::mem::take(&mut events)
     } else {

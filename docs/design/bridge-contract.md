@@ -172,7 +172,11 @@ WS channel 的 `{op:'sessions',backend,cwd?,cached:true}` 按后端与 cwd 读�
 
 ACP 重新检测期间可能暂时没有 catalog。此时 cached 请求仍回同一范围的最近成功值，但不启动刷新、不等待全局检测，也不因能力恢复自动重试；之后的新请求可以重新刷新。若该范围从未有成功值，仍沿用无 catalog 时返回空数组的既有行为，不将该空数组写成一次成功缓存；这个结果不能证明真实历史为空。
 
-省略 `cached` 仍每次现读。HTTP GET `/agent-backends/sessions` 与 Remote `agentBackends/call` 的 `sessions` 目前也保持现读；Remote watch 仍只接受已有 live key，不提供目录缓存推送。当前 Dart 客户端继续使用现有现读入口，WS 缓存字段不表示客户端已经接入刷新通知。
+省略 `cached` 仍每次现读。HTTP GET `/agent-backends/sessions` 与 Remote `agentBackends/call` 的 `sessions` 也保持现读。
+
+持续查看目录时，owner 通过 WS 发送 `{op:'catalog-watch',backend,cwd?}`。同一通道、后端和目录只保留一次订阅。推送 `{op:'session-catalog',backend,cwd?,sessions?,error?}` 可能早于确认回包，带 `active:false` 再发一次或关闭通道即可取消。Remote 使用 `agentBackends/watch` 的 `request:{catalog:backend,cwd?}`，流中直接返回 `{sessions?,error?}`。订阅与聊天附件相互独立。
+
+同一 Host 上同一范围的订阅共用查询。首次读取可先显示缓存。会话启动、回合起止、标题和管理操作触发更新，进行中的查询遇到变更后丢弃旧结果并重新读取。失败时带错误标记并保留最近成功的列表，首次失败不伪造空列表。失败及首次空结果在 5 秒后重查，正常和持续为空的目录每 30 秒核对一次，以发现外部 CLI 的变化。仅在结果或错误状态变化时推送，最后一个订阅离开后停止刷新。
 
 #### 不启动 agent 的历史预览
 

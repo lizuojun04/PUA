@@ -105,11 +105,16 @@ test('client updates leave the Host running and Host updates wait for the last c
 test('PUA TUI submits a chat and reattaches through the same Hub as the owner API',linux,async t=>{
   const {home, run, bin, env, rpc} = await host(t);
   await rpc({op:'hive-status'});
+  const changes = [];
+  const observer = await connect('', await findHost(join(home, '.pua/agents')), change => changes.push(change));
+  t.after(() => observer.close());
   const agent = await echoAgent(home, rpc);
   const id = agent.id;
   assert.ok(id);
   assert.ok((await rpc({op:'hive-status'})).devices[0].agents.some(agent=>agent.id===id));
   assert.match(await run('agent','list'),/Echo/);
+  const catalogs = [];
+  await observer.call({ op: 'catalog-watch', backend: id }, frame => catalogs.push(frame));
   const chat = spawn(bin,['chat','--agent',id],{env,cwd:home});
   let out = '';
   const exit = once(chat,'exit');
@@ -123,6 +128,14 @@ test('PUA TUI submits a chat and reattaches through the same Hub as the owner AP
   const {live} = await rpc({op:'list'});
   const attached = await rpc({op:'attach',key:live[0].key});
   assert.ok(attached.events.some(e=>e.type==='assistant.message'));
+  assert.ok(changes.some(c => c.backend === id && c.catalog));
+  for (let i = 0; i < 80 && !catalogs.at(-1)?.sessions?.length; i++) await delay(25);
+  assert.ok(catalogs.at(-1)?.sessions?.some(s => s.id === live[0].sessionId));
+  await observer.call({ op: 'catalog-watch', backend: id, active: false });
+  changes.length = 0;
+  await rpc({ op: 'organize', backend: id, sessionId: live[0].sessionId, action: 'pinned', value: true });
+  for (let i = 0; i < 40 && !changes.length; i++) await delay(25);
+  assert.deepEqual(changes, [{ op: 'host-changed', backend: id, catalog: true }]);
   await assert.rejects(run("task","list")); await assert.rejects(run("job","list"));
 });
 
@@ -168,7 +181,15 @@ done
 if [ "$master" = yes ]; then exec node -e 'require("node:net").createServer().listen(process.argv[1])' "$control"; fi
 test -S "$control" || exit 3
 case "$2" in
-  lab) ;;
+  lab)
+    case "$3" in
+      *" peer")
+        if test -f "$HOME/drop-once"; then
+          mv "$HOME/drop-once" "$HOME/dropped"
+          echo "Peer unavailable" >&2
+          exit 255
+        fi ;;
+    esac ;;
   broken) echo 'Connection reset by peer' >&2; exit 255 ;;
   dropped|invalid|silent)
     case "$3" in
@@ -224,6 +245,82 @@ test('host add and connect reuse a running SSH host without uploading it again',
   assert.equal(await readFile(join(server, 'transfers'), 'utf8'), transfers);
 });
 
+test('two independent Hive watchers see a shared SSH lease and its last release', linux, async t => {
+  const { home, run } = await sshLab(t);
+  await run('start');
+  const host = await findHost(join(home, '.pua/agents'));
+  const a = await connect('', host), b = await connect('', host);
+  const one = [], two = [];
+  const waitFor = async predicate => {
+    for (let i = 0; i < 160 && !predicate(); i++) await delay(50);
+    assert.ok(predicate(), 'Hive did not converge');
+  };
+  let remote, second;
+  try {
+    for (const [link, events] of [[a, one], [b, two]]) {
+      const initial = await link.watchHive(frame => { if (frame) events.push(frame.devices.map(d => d.name)); });
+      assert.equal(initial.devices.length, 1);
+    }
+    remote = await connect('lab', host);
+    await waitFor(() => two.at(-1)?.includes('lab'));
+    assert.deepEqual(one.at(-1), two.at(-1));
+    assert.equal(two.at(-1).length, 2);
+    second = await connect('lab', host);
+    await run('host', 'link', 'lab', '--background');
+    remote.close();
+    second.close();
+    const clients = async () => (await (await callHost(host, '/pua/connections')).json()).connections;
+    for (let i = 0; i < 60 && (await clients())[0]?.clients !== 1; i++) await delay(25);
+    assert.equal((await clients())[0].clients, 1);
+    assert.equal((await b.call({ op: 'hive-status' })).devices.length, 2);
+    await a.watchHive(null);
+    const last = one.length;
+    await run('host', 'unlink', 'lab');
+    await waitFor(() => two.at(-1)?.length === 1);
+    assert.equal(one.length, last);
+    assert.deepEqual(await clients(), []);
+    remote = await connect('lab', host);
+    await waitFor(() => two.at(-1)?.length === 2);
+    remote.close();
+    await waitFor(() => two.at(-1)?.length === 1);
+    const gui = await callHost(host, '/pua/connections', {
+      method: 'POST', body: JSON.stringify({ kind: 'ssh', alias: 'lab' }),
+    });
+    assert.ok(gui.ok);
+    try {
+      await waitFor(() => two.at(-1)?.includes('lab'));
+    } finally { await gui.body.cancel(); }
+    await waitFor(() => two.at(-1)?.length === 1);
+  } finally {
+    remote?.close(); second?.close(); a.close(); b.close();
+  }
+});
+
+test('a failed Hive channel recovers without reconnecting the chat transport', linux, async t => {
+  const { home, run } = await sshLab(t);
+  await run('start');
+  await writeFile(join(home, 'drop-once'), '');
+  const host = await findHost(join(home, '.pua/agents'));
+  const observer = await connect('', host);
+  const failed = Promise.withResolvers(), recovered = Promise.withResolvers();
+  let chat;
+  try {
+    await observer.watchHive(frame => {
+      const remote = frame?.devices.find(d => d.name === 'lab');
+      if (remote?.error) failed.resolve(remote.error);
+      else if (remote) recovered.resolve();
+    });
+    chat = await connect('lab', host);
+    assert.match(await failed.promise, /Peer unavailable/);
+    const before = await chat.call({ op: 'info' });
+    await recovered.promise;
+    assert.deepEqual(await chat.call({ op: 'info' }), before);
+  } finally {
+    chat?.close();
+    observer.close();
+  }
+});
+
 test('SSH replaces a stale running Host with the same client protocol before using Hive', linux, async t => {
   const { home, server, env, run } = await sshLab(t);
   const source = join(home, 'old');
@@ -264,4 +361,42 @@ test('foreground Hive distinguishes failed SSH, bad greetings and a lost establi
   const dropped = await failed('dropped');
   assert.match(dropped, /✓ Handshake with Hive.*Hive connected to dropped · Ctrl\+C.*disconnected.*exit 255.*to reconnect/s);
   assert.doesNotMatch(dropped, /deployment failed|\x1b/);
+});
+
+test('two SSH windows share an ACP history scan and recover after an initial failure', linux, async t => {
+  const { home, server, run } = await sshLab(t);
+  await run('start');
+  const host = await findHost(join(home, '.pua/agents'));
+  const a = await connect('lab', host), b = await connect('lab', host);
+  try {
+    const file = join(server, 'history.cjs');
+    await writeFile(file, `
+      if (process.argv.includes('--version')) { console.log('1.0.0'); process.exit(); }
+      const fs = require('node:fs');
+      const count = require('node:path').join(__dirname, 'scans');
+      require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+        const {id, method} = JSON.parse(line);
+        const reply = result => console.log(JSON.stringify({jsonrpc:'2.0',id,result}));
+        if (method === 'initialize') return reply({protocolVersion:1,agentCapabilities:{sessionCapabilities:{list:{}}}});
+        if (method === 'session/list') {
+          fs.appendFileSync(count, 'x');
+          if (fs.statSync(count).size === 1)
+            return console.log(JSON.stringify({jsonrpc:'2.0',id,error:{code:-32000,message:'not ready'}}));
+          return reply({sessions:['a','b'].map(sessionId => ({sessionId, cwd:__dirname, title:sessionId}))});
+        }
+        if (id != null) reply({});
+      });`);
+    const { id } = await a.call({op:'custom-agent-add', agent:{label:'History',command:process.execPath,args:[file]}});
+    const one = [], two = [];
+    const watch = { op: 'catalog-watch', backend: id };
+    await Promise.all([a.call(watch, frame => one.push(frame)), b.call(watch, frame => two.push(frame))]);
+    for (let i = 0; i < 240 && !(one.at(-1)?.sessions?.length && two.at(-1)?.sessions?.length); i++) await delay(50);
+    assert.ok(one[0]?.error);
+    assert.deepEqual(one, two);
+    assert.deepEqual(one.at(-1).sessions.map(row => row.id).sort(), ['a', 'b']);
+    assert.equal(await readFile(join(server, 'scans'), 'utf8'), 'xx');
+  } finally {
+    a.close();
+    b.close();
+  }
 });

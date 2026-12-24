@@ -44,15 +44,6 @@ class AgentHistorySheet extends ConsumerStatefulWidget {
 
 class _AgentHistorySheetState extends ConsumerState<AgentHistorySheet> {
   @override
-  void initState() {
-    super.initState();
-    final sessions = ref.read(agentSessionsProvider(null).notifier);
-    scheduleMicrotask(() {
-      if (mounted) sessions.refreshIfStale();
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = DshColors.of(context);
@@ -64,6 +55,12 @@ class _AgentHistorySheetState extends ConsumerState<AgentHistorySheet> {
         child: SheetGroup(
           margin: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
           children: [
+            if (list.failed)
+              SettingsTile(
+                title: l10n.agentBackendHistoryFailed,
+                subtitle: l10n.commonRetry,
+                onTap: () => unawaited(ref.read(agentSessionsProvider(null).notifier).refresh()),
+              ),
             for (final row in rows)
               SettingsTile(
                 key: ValueKey(row.session.id),

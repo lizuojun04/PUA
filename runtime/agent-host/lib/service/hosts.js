@@ -1,33 +1,14 @@
-import { Duplex, PassThrough } from 'node:stream';
-import { linkHive } from '../gateway/gateway.js';
-import { addHost, checkAlias, diagnostic, hostList, removeHost, remote, withControl } from './ssh.js';
+import { PassThrough } from 'node:stream';
+import { addHost, checkAlias, hostList, removeHost, withControl } from './ssh.js';
 
-export function hosts(pool, node) {
+export function hosts(pool) {
   const links = new Map();
   async function attach(alias, owner, step) {
     const ssh = await pool.acquire({ kind: 'ssh', alias }, owner);
     await ssh.prepare(step);
     if (owner.destroyed) throw Error('Host disconnected');
     step?.('Handshake with Hive');
-    const child = withControl(ssh.address.controlPath, () =>
-      remote(alias, 'exec "$HOME/.pua/bin/pua" peer', 'pipe'),
-    );
-    const reason = diagnostic(child);
-    const stream = Duplex.from({ readable: child.stdout, writable: child.stdin });
-    const ready = Promise.withResolvers();
-    const timeout = setTimeout(() => ready.reject(Error('Hive handshake timed out')), 20000);
-    owner.once('close', () => {
-      stream.destroy();
-      child.kill();
-    });
-    child.on('error', error => stream.destroy(error));
-    child.on('close', () => stream.destroy());
-    stream.once('close', () => {
-      ready.reject(Error(reason() || 'Peer closed before the Hive handshake'));
-      owner.destroy();
-    });
-    linkHive(node, stream, ready.resolve);
-    try { await ready.promise; } finally { clearTimeout(timeout); }
+    await ssh.presence.connect();
     return { linked: true };
   }
   return async ({ action, alias }, step) => {

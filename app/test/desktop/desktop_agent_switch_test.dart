@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:dsh_app/desktop/ui/agent_order.dart';
 import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_sidebar.dart';
@@ -32,6 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/harness.dart';
+import '../plugins/support/fake_plugin_host.dart' show FakeMuxLink, FakePluginCarrier;
 import '../shell/adaptive/support.dart';
 import 'support.dart';
 
@@ -49,34 +48,37 @@ const _knownWithAcpDsh = [
   KnownAgent(id: 'acp:agy', label: 'Antigravity'),
 ];
 
-class _SessionCarrier extends DshCarrier {
-  _SessionCarrier(this.onSessions);
-
-  final Future<List<Map<String, Object?>>> Function(int attempt, String backend, String? cwd) onSessions;
-  int attempts = 0;
+class _SessionCarrier extends FakePluginCarrier {
+  final catalog = _SessionLink();
 
   @override
-  String get kind => 'fake-agent-sessions';
+  Future<DshMuxLink> openLink(MuxOptions options) async => catalog;
+}
+
+class _SessionLink extends FakeMuxLink {
+  final watches = <String>[];
+  final cancelled = <String>[];
+  late DshMuxFrameHandler frames;
 
   @override
-  DshTracer? get tracer => null;
-
-  @override
-  Future<RpcResult> call(String endpoint, Map<String, Object?> args, {Duration? timeout}) async {
-    final request = args['request'] as Map<String, Object?>?;
-    if (request?['op'] == 'sessions') {
-      final attempt = ++attempts;
-      final rows = await onSessions(attempt, request!['backend'] as String, request['cwd'] as String?);
-      return RpcOk({'ok': true, 'result': {'sessions': rows}});
-    }
-    return const RpcOk({'ok': true, 'result': {}});
+  void start({required DshMuxFrameHandler onFrame, required DshMuxLossHandler onLost}) {
+    frames = onFrame;
+    super.start(onFrame: onFrame, onLost: onLost);
   }
 
   @override
-  Future<DshMuxLink> openLink(MuxOptions options) => Completer<DshMuxLink>().future;
+  void open(String streamId, String endpoint, Map<String, Object?> payload) {
+    if (endpoint != agentBackendsWatchEndpoint) return super.open(streamId, endpoint, payload);
+    expect(payload['args'], {'request': {'catalog': 'acp:agy'}});
+    watches.add(streamId);
+  }
 
   @override
-  Future<void> close() async {}
+  void cancel(String streamId) => cancelled.add(streamId);
+
+  void send(int index, Map<String, Object?> frame) {
+    frames({'type': 'item', 'streamId': watches[index], 'value': frame});
+  }
 }
 
 Future<void> _settle(WidgetTester tester) async {
@@ -424,18 +426,8 @@ void main() {
   });
 
   testWidgets('AgentSessionDrawerList recovers from aborted load instead of sticking on skeleton', (tester) async {
-    final firstCall = Completer<List<Map<String, Object?>>>();
-    final carrier = _SessionCarrier((attempt, backend, cwd) async {
-      if (attempt == 1) return firstCall.future;
-      return [
-        {
-          'id': 'sess-recovered',
-          'title': '修复桌面端切换 Agent',
-          'cwd': '/work/pua',
-          'updatedAt': desktopNow.millisecondsSinceEpoch,
-        },
-      ];
-    });
+    final carrier = _SessionCarrier();
+    final catalog = carrier.catalog;
     final client = DshClient.withCarrier(carrier);
     addTearDown(client.close);
     final conn = HostConnection(client: client, isLocal: false, kind: HostKind.computer, hostId: 'pc-skeleton-test');
@@ -447,7 +439,7 @@ void main() {
         overrides: [
           activeHostProvider.overrideWith(() => _FixedHost(const HostRef.computer('pc-skeleton-test'))),
           activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(conn)),
-          activeAgentBackendProvider.overrideWithValue('claude'),
+          activeAgentBackendProvider.overrideWithValue('acp:agy'),
           agentBackendsProvider.overrideWith((ref) async => const AgentBackendsSnapshot(backends: _allInstalledWithAcpDsh, live: [])),
         ],
         child: MaterialApp(
@@ -468,7 +460,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(carrier.attempts, 1);
+    expect(catalog.watches, hasLength(1));
     expect(find.byType(AgentSessionSkeleton), findsOneWidget);
 
     showList.value = false;
@@ -480,11 +472,33 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(carrier.attempts, 2);
+    expect(catalog.watches, hasLength(2));
+    expect(catalog.cancelled, contains(catalog.watches.first));
+    catalog.send(1, {'error': 'Session list unavailable'});
+    await tester.pump();
     expect(find.byType(AgentSessionSkeleton), findsNothing);
-    expect(find.text('修复桌面端切换 Agent'), findsOneWidget);
-
-    firstCall.complete(const []);
+    final rows = [
+      {'id': 'sess-recovered', 'title': 'Recovered session', 'cwd': '/work/pua', 'updatedAt': desktopNow.millisecondsSinceEpoch},
+    ];
+    catalog.send(1, {'sessions': rows});
+    await tester.pump();
+    expect(find.text('Recovered session'), findsOneWidget);
+    catalog.send(1, {'error': 'Session list unavailable'});
+    catalog.send(0, {'sessions': []});
+    await tester.pump();
+    expect(find.text('Recovered session'), findsOneWidget);
+    catalog.send(1, {'sessions': [...rows, {'id': 'second', 'title': 'Another session', 'cwd': '/work/pua'}]});
+    await tester.pump();
+    expect(find.text('Another session'), findsOneWidget);
+    expect(catalog.watches, hasLength(2));
+    catalog.frames({'type': 'end', 'streamId': catalog.watches.last});
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(catalog.watches, hasLength(3));
+    expect(find.text('Recovered session'), findsOneWidget);
+    catalog.send(2, {'sessions': rows});
+    await tester.pumpAndSettle();
+    expect(find.text('Another session'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -14,7 +14,7 @@ import { Transcript } from './transcript.js';
 import { mergeSessions, pickWorkspace, respond } from './sessions.js';
 import { sidebar, navigation } from './navigation.js';
 import { sessionOptions } from './session-options.js';
-import { refreshCatalog, refreshTitles } from './catalog.js';
+import { refreshCatalog } from './catalog.js';
 import { commands, command, nativeName, openTarget } from './commands.js';
 
 class SessionContext {
@@ -106,7 +106,21 @@ export class App extends SessionContext {
     let link = this.links.get(alias);
     if (!link || link.closed) {
       const { lastChats, lastAgent } = link || {};
-      link = await connect(alias);
+      let timer;
+      link = await connect(alias, undefined, ({ backend }) => {
+        if (!link || link.closed) return;
+        if (backend === 'acp:agy' && link.agyUsage) link.agyUsage.until = 0;
+        if (this.link !== link || timer) return;
+        timer = setTimeout(async () => {
+          timer = undefined;
+          if (link.closed || this.link !== link) return;
+          try {
+            await this.refresh();
+          } catch (error) {
+            if (!link.closed && this.link === link) this.ui.notice(error.message);
+          }
+        }, 120);
+      });
       Object.assign(link, { lastChats, lastAgent });
       this.links.set(alias, link);
     }
@@ -197,6 +211,7 @@ export class App extends SessionContext {
       leaving.lastAgent = this.key ? this.agent : undefined;
       this.detach();
     }
+    if (this.link && this.link !== next) refreshCatalog(this, this.link, []);
     this.link = next;
     this.agents = backends;
     this.live = live;
@@ -220,8 +235,8 @@ export class App extends SessionContext {
     this.detach();
     this.ui.send({ rows: [] });
     this.header();
+    refreshCatalog(this, this.link, this.agents);
     this.showRecent();
-    this.refreshRecent().catch((e) => this.ui.notice(e.message));
   }
   newChat(agent, cwd = read(this.prefs).base) {
     this.link.lastChats?.delete(agent);
@@ -265,7 +280,7 @@ export class App extends SessionContext {
     this.ui.send({ recent });
   }
   async refreshRecent() {
-    await refreshCatalog(this, this.link, this.agents);
+    refreshCatalog(this, this.link, this.agents);
   }
   async snapshot(link) {
     const result = await link.call({ op: 'list', only: [] });
@@ -322,7 +337,7 @@ export class App extends SessionContext {
     refreshUsage(this);
     const active = this.key && this.live.find(s => s.key === this.key);
     if (active?.title) this.log.title = active.title;
-    if (this.sidebarVisible || this.key) void refreshTitles(this).catch(e => this.ui.notice(e.message));
+    refreshCatalog(this, link, this.agents);
     this.showRecent();
     this.header();
   }
@@ -487,6 +502,7 @@ export class App extends SessionContext {
           this.session = frame.sessionId;
           if (this.agent !== frame.backendId) this.archived = false;
           this.agent = frame.backendId;
+          refreshCatalog(this, link, this.agents);
           this.live = [
             {
               key: frame.key,

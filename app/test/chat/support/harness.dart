@@ -59,7 +59,16 @@ Widget testApp(Widget home, {Brightness brightness = Brightness.light, List<Over
   );
 }
 
-final fakeConnection = HostConnection(client: DshClient(DshConnection(Uri.parse('http://127.0.0.1:9'))), isLocal: true);
+class _OfflineConnection extends DshConnection {
+  _OfflineConnection() : super(Uri.parse('http://127.0.0.1:9'));
+
+  @override
+  Future<WebSocket> connectWebSocket(String path, {Duration? timeout}) async {
+    throw const DshTransportException('No test socket');
+  }
+}
+
+final fakeConnection = HostConnection(client: DshClient(_OfflineConnection()), isLocal: true);
 
 final testCatalog = ModelCatalog(
   defaultSelection: const ModelSelection(

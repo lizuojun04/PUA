@@ -18,6 +18,7 @@ import 'session_api.dart';
 part 'agent_backends_channels_api.dart';
 part 'agent_backends_feeds.dart';
 part 'agent_backends_remote.dart';
+part 'agent_session_catalog.dart';
 part 'agent_backends_wsl.dart';
 part 'agent_host_ops.dart';
 part 'hive_watch.dart';
@@ -1280,6 +1281,8 @@ class AgentChannel {
             cost: AgentSessionCost.fromJson(message['cost']),
           ),
         );
+      case 'session-catalog':
+        _pushes.add(AgentCatalogPush.fromJson(message));
       case 'closed':
         _pushes.add(AgentClosedPush(asString(message['key']) ?? '', asString(message['reason']) ?? 'closed'));
       case 'install-progress':

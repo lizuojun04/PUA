@@ -63,7 +63,7 @@ class _Host {
         'name': 'study',
         'files': ?files,
         'agents': [
-          {'id': 'codex', 'label': 'Codex'},
+          {'id': 'codex', 'label': 'Codex', 'state': busy ? 'Working' : 'Ready'},
         ],
         'sessions': [
           {
@@ -102,8 +102,10 @@ void main() {
     expect(await watch.start(), isTrue);
     final view = await until((v) => v.sessions.isNotEmpty);
     expect(view.sessions.single.busy, isFalse);
+    expect(view.states['codex'], 'Ready');
     host.here(true);
-    await until((v) => v.sessions.single.busy);
+    final working = await until((v) => v.sessions.single.busy);
+    expect(working.states['codex'], 'Working');
   });
   test(
     'discovers reachable mesh neighbours behind the linked Host, follows live updates, and cleans up on disconnect',

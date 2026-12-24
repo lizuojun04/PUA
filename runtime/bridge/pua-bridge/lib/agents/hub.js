@@ -2,7 +2,7 @@ import { inspectAgy } from './native-agent.js';
 import { SharedAcp } from './shared-acp.js';
 import { replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
 import { agyHistory } from './agy-history.js';
-import { agyUsage } from './agy-usage.js';
+import { agyUsage, invalidateAgyUsage } from './agy-usage.js';
 import { HarnessUpdates, versionTarget } from './harness-updates.js';
 import { sharedCodex, daemonEnv } from './codex-runtime.js';
 import { inspectCodex } from './codex-maintenance.js';
@@ -10,6 +10,7 @@ import { dshReplay, steerDsh } from './dsh-steer.js';
 import { dshHistory } from './dsh-history.js';
 import { GatewaySessions } from './gateway-sessions.js';
 import { largeCodexPreview } from './codex-preview.js';
+import { SessionCatalogs } from './session-catalogs.js';
 import { SessionLibrary, titleEvent } from './session-library.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, statSync } from 'node:fs';
@@ -147,6 +148,26 @@ export class AgentHub {
   #detectSeq = new Map();
   #querying = new Set();
   #catalogs = new Map();
+  catalogs = new SessionCatalogs((backend, cwd, onCached) =>
+    this.sessions(backend, { cwd, cached: true, onCached }));
+  #listeners = new Set();
+
+  onChange(listener) {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  #invalidateCatalog(backend) {
+    this.#catalogs.delete(backend);
+    this.catalogs.invalidate(backend);
+  }
+
+  #changed(backend, catalog = false) {
+    if (catalog) this.catalogs.changed(backend);
+    this.hive?.look();
+    for (const listener of this.#listeners) listener({ backend, catalog });
+  }
+
   #live = new Map();
   #closedLogs = new Map();
   #opening = Promise.resolve();
@@ -163,7 +184,8 @@ export class AgentHub {
     onComplete: id => {
       if (this.#registry.policy(id).cacheLogin) this.#cachedLogin.delete(id);
       this.#invalidateDetection(id);
-      this.#catalogs.delete(id);
+      this.#invalidateCatalog(id);
+      this.#changed(id, true);
     },
     ...loginOptions(() => this.#dataRoot),
     resolveOverride: id => this.#cliPaths.getSync(id),
@@ -635,7 +657,8 @@ export class AgentHub {
     if (args === undefined) return { args: await this.#launchArgs.get(backendId) ?? '' };
     this.#available(backendId);
     const value = await this.#launchArgs.set(backendId, args);
-    this.#catalogs.delete(backendId);
+    this.#invalidateCatalog(backendId);
+    this.#changed(backendId, true);
     return { args: value ?? '' };
   }
 
@@ -649,14 +672,16 @@ export class AgentHub {
     const overridePath = await this.#cliPaths.set(backendId, rawPath);
     if (this.#registry.policy(backendId).cacheLogin) this.#cachedLogin.delete(backendId);
     this.#invalidateDetection(backendId);
-    this.#catalogs.delete(backendId);
+    this.#invalidateCatalog(backendId);
     this.#vendor?.invalidateScanCache?.();
     this.#cliEnv.invalidate();
     const { backends: rows } = await this.listSnapshot({ locale, cwd, refresh: true, only: [backendId], wsl: false });
+    this.#changed(backendId, true);
     return { backend: backendId, overridePath, item: rows.find(row => row.id === backendId) ?? null };
   }
 
   #invalidateDetection(id) {
+    if (id === 'acp:agy') invalidateAgyUsage(this);
     this.#detected.delete(id);
     this.#detectSeq.set(id, (this.#detectSeq.get(id) ?? 0) + 1);
     for (const key of this.#detectPending.keys()) {
@@ -749,6 +774,7 @@ export class AgentHub {
     const wrapped = this.#wrapCustomSpec(module, spec);
     const backend = module.createAcpBackend(wrapped);
     this.#registry.register(backend);
+    this.#changed(backend.id, true);
     return customAgentRow(spec);
   }
 
@@ -760,7 +786,8 @@ export class AgentHub {
     this.#baseCommands.delete(id);
     cleanChannelHome(this.#dataRoot, id);
     this.#invalidateDetection(id);
-    this.#catalogs.delete(id);
+    this.#invalidateCatalog(id);
+    this.#changed(id, true);
   }
 
   async apiKeys(backendId) {
@@ -782,7 +809,8 @@ export class AgentHub {
   async #changeApiKeys(backendId, change) {
     const result = change((await this.#backends()).module, this.#dataDir(backendId));
     this.#invalidateDetection(backendId);
-    this.#catalogs.delete(backendId);
+    this.#invalidateCatalog(backendId);
+    this.#changed(backendId, true);
     return result;
   }
 
@@ -1029,8 +1057,9 @@ export class AgentHub {
     finally {
       for (const id of targetIdsOf(this.#registry.backends)) {
         this.#invalidateDetection(id);
-        this.#catalogs.delete(id);
+        this.#invalidateCatalog(id);
       }
+      this.#changed(undefined, true);
     }
   }
 
@@ -1050,6 +1079,7 @@ export class AgentHub {
     const job = { kind: enabled === undefined ? 'uninstall' : 'availability', removing: true };
     this.#maintenanceRevision++;
     this.#installing.set(backendId, job);
+    this.#changed(backendId);
     job.promise = this.#opening.then(async () => {
       if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
       if (this.#liveCount(backendId) || this.#login.signingIn(backendId)) {
@@ -1070,7 +1100,7 @@ export class AgentHub {
             await writeFile(this.#disabledFile(backendId), '', { mode: 0o600 });
           }
         } catch { throw new AgentError('agent-setting-failed', 'Cannot save agent availability'); }
-        this.#catalogs.delete(backendId);
+        this.#invalidateCatalog(backendId);
         this.#invalidateDetection(backendId);
         return { enabled };
       }
@@ -1087,11 +1117,12 @@ export class AgentHub {
         this.#cliEnv.invalidate();
         module.invalidateScanCache?.();
         this.#invalidateDetection(backendId);
-        this.#catalogs.delete(backendId);
+        this.#invalidateCatalog(backendId);
       }
     }).finally(() => {
       this.#installing.delete(backendId);
       this.#maintenanceRevision++;
+      this.#changed(backendId, true);
     });
     return job.promise;
   }
@@ -1188,11 +1219,13 @@ export class AgentHub {
     this.#available(id);
     this.#installing.set(id, job);
     this.#maintenanceRevision++;
+    this.#changed(id);
     job.promise = this.#maintain(backend, module, job).finally(() => {
       this.#invalidateDetection(id);
-      this.#catalogs.delete(id);
+      this.#invalidateCatalog(id);
       this.#installing.delete(id);
       this.#maintenanceRevision++;
+      this.#changed(id, true);
       if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap();
     });
     return job.promise;
@@ -1249,7 +1282,11 @@ export class AgentHub {
     const key = backendId + '/' + sessionId;
     await this.#library.ready();
     this.#library.get(key);
-    if (action === 'fork') return this.#library.fork(backendId, messages, cwd, value);
+    if (action === 'fork') {
+      const fork = await this.#library.fork(backendId, messages, cwd, value);
+      this.#changed(backendId, true);
+      return fork;
+    }
     const edit = async () => {
       const live = this.#live.get(key);
       const row = await this.#library.edit(key, action, value, {
@@ -1267,7 +1304,8 @@ export class AgentHub {
         live.title = row.title;
         this.#publish(live,[titleEvent(row.title)]);
       }
-      this.#catalogs.delete(backendId);
+      this.#invalidateCatalog(backendId);
+      this.#changed(backendId, true);
       return { deleted:!!row.deleted, title:row.title, archived:!!row.archived, pinned:!!row.pinned };
     };
     const result = this.#opening.then(edit);
@@ -1303,7 +1341,7 @@ export class AgentHub {
     return { events: events.slice(from, end), hasEarlier: preview.hasEarlier || from > 0, ...(from && { next: from }) };
   }
 
-  async sessions(backendId, { cwd, locale, cached = false, onRefresh, signal } = {}) {
+  async sessions(backendId, { cwd, locale, cached = false, onRefresh, onCached, signal } = {}) {
     this.#checkEnabled(backendId);
     const backend = (await this.#backends()).backends.get(backendId);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
@@ -1325,7 +1363,15 @@ export class AgentHub {
     };
     const scope = cwd || null;
     let scopes = this.#catalogs.get(backendId);
-    if (backend.catalog === undefined) return decorate(cached ? (scopes?.get(scope)?.rows ?? []) : []);
+    if (onCached && scopes?.get(scope)?.rows) onCached(decorate(scopes.get(scope).rows));
+    if (onCached && backend.catalog === undefined && kindOf(backendId) === 'acp') {
+      await this.list({ only: [backendId] });
+      scopes = this.#catalogs.get(backendId);
+    }
+    if (backend.catalog === undefined) {
+      if (onCached) throw new AgentError('catalog-unavailable', 'Session list unavailable');
+      return decorate(cached ? (scopes?.get(scope)?.rows ?? []) : []);
+    }
     if (!scopes) this.#catalogs.set(backendId, scopes = new Map());
     let entry = scopes.get(scope);
     if (!entry) scopes.set(scope, entry = { sequence: 0, committed: 0 });
@@ -1369,6 +1415,11 @@ export class AgentHub {
         for (const stop of refresh.listeners.keys()) stop();
       });
       refresh.promise.catch(() => {});
+    }
+    if (onCached) {
+      await refresh.promise;
+      if (!current()) throw new AgentError('catalog-unavailable', 'Session list changed');
+      return decorate(entry.rows);
     }
     if (rows === undefined) return decorate(await refresh.promise);
     if (onRefresh && !signal?.aborted) {
@@ -1503,7 +1554,7 @@ export class AgentHub {
     live.feed.onLeft = () => { live.awaited = 0; live.lastActive = Date.now(); if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap(); };
     if (opening && !this.#idleMs) this.#follow(live);
     this.#live.set(key, live);
-    this.#closedLogs.delete(key); this.hive?.look();
+    this.#closedLogs.delete(key); this.#changed(live.backendId, true);
     this.#mcpKeys.set(key, mcpKey);
     for (const batch of buffered) {
       const fresh = batch.filter(event => event.seq === undefined || event.seq > watermark);
@@ -1965,7 +2016,7 @@ export class AgentHub {
       catch { data.contextError = 'usage-unavailable'; }
     }
     if (live.backendId === 'acp:agy' && !live.route) {
-      const buckets = await agyUsage(this).catch(() => { data.allowancesError = 'usage-unavailable'; return []; });
+      const buckets = await agyUsage(this, detail === 'full').catch(() => { data.allowancesError = 'usage-unavailable'; return []; });
       data.allowances = buckets.filter(b => !(b.resetsAt <= Date.now()));
       const weekly = data.allowances.find(b => b.window === 'weekly');
       if (weekly) data.weekly = live.weekly = weekly;
@@ -2142,6 +2193,8 @@ export class AgentHub {
 
   async dispose() {
     this.#disposed = true;
+    this.#listeners.clear();
+    this.catalogs.dispose();
     this.#pinnedGatewayRoutes.clear();
     this.#detectPending.clear();
     this.#catalogs.clear();
@@ -2366,6 +2419,10 @@ export class AgentHub {
     for (const event of events) this.#log(live, event);
     const message = { op: 'events', key: live.key, instanceId: live.instanceId, activeTurn: live.activeTurn, cost: live.cost.snapshot(), events };
     this.#tellState(live, message);
+    if (batch.some(e => !e.parentCallId && ['session.title', 'session.status', 'turn.start', 'turn.end'].includes(e.type))) {
+      if (live.backendId === 'acp:agy' && batch.some(e => e.type === 'turn.end')) invalidateAgyUsage(this);
+      this.#changed(live.backendId, batch.some(e => !e.parentCallId && ['turn.start', 'turn.end', 'session.title'].includes(e.type)));
+    }
     for (const client of live.clients) {
       if (this.#live.get(live.key) !== live) break;
       client(message);
@@ -2427,7 +2484,7 @@ export class AgentHub {
     if (this.#closedLogs.size > CLOSED_LOGS) this.#closedLogs.delete(this.#closedLogs.keys().next().value);
     live.route?.close();
     live.lent?.end();
-    this.hive?.look();
+    this.#changed(live.backendId, true);
     live.feed.append({ type: 'host.closed', reason });
     this.node.feeds.delete(`s/${live.key}`);
     for (const client of live.clients) client({ op: 'closed', key: live.key, reason });

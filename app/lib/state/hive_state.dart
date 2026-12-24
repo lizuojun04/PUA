@@ -114,8 +114,6 @@ List<HiveSource> _hiveSources(Ref ref, {required bool across}) {
   final hiveAcross = ref.watch(settingsProvider.select((s) => s.loaded && s.hiveAcross));
   if (!hiveAcross) return near;
   final others = {
-    for (final ssh in ref.watch(hostsProvider).ssh)
-      if (HostRef.ssh(ssh.id) != active) HostRef.ssh(ssh.id),
     for (final computer in ref.watch(computersProvider.select((s) => s.computers.map((c) => c.id).toList())))
       if (HostRef.computer(computer) != active && HostRef.computer(computer) != here) HostRef.computer(computer),
     for (final computer in ref.watch(daemonComputersProvider))
@@ -240,16 +238,15 @@ class HiveModel {
       final index = devices.length;
       devices.add(device);
       for (final agent in view.agents) {
-        final sessions = view.sessions.where((s) => s.agent == agent.id);
+        final state = view.states[agent.id];
         final id = '${view.id}/${agent.id}';
-        final waiting = sessions.any((s) => s.waiting);
         cells[id] = HiveCell(
           id,
           index,
           agent.id,
           hiveAgentName(agent.id, agent.label),
-          sessions.any((s) => s.busy && !s.waiting),
-          waiting,
+          state == 'Working',
+          state == 'Waiting',
         );
       }
     }

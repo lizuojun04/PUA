@@ -20,32 +20,14 @@ export async function cycleHiveLayout(app, menu) {
   app.ui.send({ update: menu, hiveLayout: next });
 }
 
-async function overview(app) {
-  const links = [...new Set([app.link, ...app.links.values()])];
-  const results = await Promise.all(links.map(async link => {
-    const local = !link.alias;
-    const name = local ? link.info.hostname : link.alias;
-    try {
-      const { devices: [here, ...peers] } = await link.call({ op: 'hive-status' });
-      return { here: { ...here, name, local }, peers };
-    } catch (error) {
-      let reason = error.message;
-      if (link.closed) reason = 'Disconnected. Use /host to reconnect.';
-      if (error.code === 'unknown-op') reason = 'Update PUA Host and reconnect.';
-      return { here: { id: 'unavailable:' + name, name, local, error: reason, agents: [], sessions: [] }, peers: [] };
-    }
-  }));
-  const hosts = new Map();
-  for (const { here } of results) hosts.set(here.id, here);
-  for (const peer of results[0].peers) if (!hosts.has(peer.id)) hosts.set(peer.id, peer);
+function overview(app, { devices }) {
   const rows = [], activity = [], groups = [];
   const colors = app.hiveColors ??= new Map();
-  for (const { id, name, local, agents, sessions, error } of hosts.values()) {
+  for (const [index, { id, name, agents, error }] of devices.entries()) {
+    const local = index === 0;
     if (!local && !colors.has(name)) colors.set(name, colors.size + 1);
     const color = local ? 0 : colors.get(name);
-    const group = agents.map(({ id: backend, label }) => {
-      const live = sessions.filter(s => s.agent === backend);
-      const state = live.some(s => s.waiting) ? 'Waiting' : live.some(s => s.busy) ? 'Working' : 'Ready';
+    const group = agents.map(({ id: backend, label, state }) => {
       activity.push({ host: id, name, label, state });
       return { id: id + '/' + backend, backend, label, state };
     });
@@ -58,18 +40,33 @@ async function overview(app) {
 
 export async function hive(app) {
   const { ui } = app;
-  const { rows, hive } = await overview(app);
-  const choice = ui.choose('Hive', rows, '', { hive });
-  const id = ui.active?.id;
-  const refresh = async () => {
-    try {
-      const data = await overview(app);
-      if (ui.active?.id === id) ui.send({ update: id, sessionRows: data.rows, hive: data.hive });
-    } catch (error) {
-      if (ui.active?.id === id) ui.notice(error.message);
+  let link = await app.connection('');
+  let id, retry;
+  const update = snapshot => {
+    if (!id || ui.active?.id !== id) return;
+    if (!snapshot) {
+      ui.notice('Reconnecting to local PUA Host…');
+      retry = setTimeout(reconnect, 2000);
+      return;
     }
-    if (ui.active?.id === id) timer = setTimeout(refresh, 3000);
+    const data = overview(app, snapshot);
+    ui.send({ update: id, sessionRows: data.rows, hive: data.hive });
   };
-  let timer = setTimeout(refresh, 3000);
-  await choice.finally(() => clearTimeout(timer));
+  async function reconnect() {
+    try {
+      link = await app.connection('');
+      if (ui.active?.id === id) update(await link.watchHive(update));
+    } catch {
+      if (ui.active?.id === id) retry = setTimeout(reconnect, 2000);
+    }
+  }
+  try {
+    const { rows, hive } = overview(app, await link.watchHive(update));
+    const choice = ui.choose('Hive', rows, '', { hive });
+    id = ui.active?.id;
+    await choice;
+  } finally {
+    clearTimeout(retry);
+    if (!link.closed) await link.watchHive(null);
+  }
 }

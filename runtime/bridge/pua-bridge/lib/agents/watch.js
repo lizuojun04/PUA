@@ -9,7 +9,7 @@ export function remoteAgentError(error) {
   return Object.assign(new AgentError(code, message), { isDSHRemoteError: true, details: {} });
 }
 
-export function watchAgent(hub, key, signals = []) {
+export function watchAgent(hub, key, signals = [], catalog) {
   const queue = [], readers = new Set();
   let queuedBytes = 0, attachment, ended = false, failure;
   const wake = () => { for (const resolve of readers) resolve(); readers.clear(); };
@@ -43,6 +43,11 @@ export function watchAgent(hub, key, signals = []) {
   if (signals.some(signal => signal?.aborted)) finish();
   void (async () => {
     if (ended) return;
+    if (catalog) {
+      attachment = { detach: hub.catalogs.watch(catalog.backend, catalog.cwd, enqueue) };
+      if (ended) detach();
+      return;
+    }
     const attach = await hub.prepareAttachment(key);
     if (ended) return;
     attachment = attach(receive);

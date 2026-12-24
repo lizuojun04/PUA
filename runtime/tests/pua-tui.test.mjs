@@ -20,37 +20,39 @@ import { ownerActions } from '../agent-host/lib/service/owner-actions.js';
 import { command, commands } from '../agent-host/lib/tui/commands.js';
 import { trajectory, navigation } from '../agent-host/lib/tui/navigation.js';
 
-test('Hive keeps switched hosts, prefers direct status and identifies failures per device', async () => {
-  const device = id => ({ id, name: id, agents: [{ id: 'dsh', label: 'DSH' }], sessions: [] });
-  const local = { alias: '', info: { hostname: 'Home' }, call: async () => ({ devices: [device('local')] }) };
-  const remote = { alias: 'lab', call: async () => ({ devices: [device('server'), device('local'), device('phone')] }) };
-  const stale = { alias: 'other', call: async () => { throw Object.assign(Error('unknown op hive-status'), { code: 'unknown-op' }); } };
-  const links = new Map([local, remote, stale].map(link => [link.alias, link]));
-  let rows, data;
-  const ui = { async choose(title, options, detail, extras) { rows = options; data = extras.hive; } };
-  const app = { link: remote, links, ui, settings: {} };
-  await hive(app);
-  assert.deepEqual(rows.map(row => row.label), ['lab', 'Home', 'other', 'phone']);
-  assert.equal(data.devices[0].local, false);
-  assert.equal(data.devices[1].local, true);
-  assert.equal(rows[0].detail, '0 active · 1 agent');
-  assert.equal(rows[2].detail, 'Unavailable');
-  assert.match(rows[2].error, /Update PUA Host/);
-  assert.equal(data.activity.length, 3);
-  const colors = Object.fromEntries(rows.map(row => [row.label, row.color]));
-  assert.equal(new Set(Object.values(colors)).size, rows.length);
-  assert.deepEqual(data.devices.map(d => d.color), rows.map(r => r.color));
-  app.link = stale;
-  await hive(app);
-  assert.equal(rows[0].detail, 'Unavailable');
-  for (const row of rows) assert.equal(row.color, colors[row.label]);
-  assert.deepEqual(data.activity.map(row => row.name), ['Home', 'lab']);
+test('Hive follows the local daemon even from a remote chat and unsubscribes on exit', async () => {
+  const device = (id, state) => ({ id, name: id, agents: [{ id: 'dsh', label: 'DSH', state }] });
+  const frames = [];
+  const app = new App(frame => frames.push(frame));
+  app.link = { alias: 'lab', call: () => assert.fail('must not poll the foreground host') };
+  let notify;
+  app.links.set('', { watchHive: async listener => {
+    notify = listener;
+    return { devices: [device('home', 'Ready')] };
+  } });
+  const view = hive(app);
+  await delay(0);
+  const { menu } = frames.at(-1);
+  assert.deepEqual(menu.rows.map(row => row.label), ['home']);
+  notify({ devices: [device('home', 'Ready'), device('lab', 'Working'), device('phone', 'Waiting')] });
+  const update = frames.at(-1);
+  assert.equal(update.update, menu.id);
+  assert.deepEqual(update.sessionRows.map(row => row.label), ['home', 'lab', 'phone']);
+  assert.deepEqual(update.hive.activity.map(row => row.state), ['Ready', 'Working', 'Waiting']);
+  assert.equal(update.sessionRows[1].detail, '1 active · 1 agent');
+  const colors = update.hive.devices.map(d => d.color);
+  assert.equal(new Set(colors).size, 3);
+  notify({ devices: [device('home', 'Ready'), device('phone', 'Ready')] });
+  assert.equal(frames.at(-1).hive.devices[1].color, colors[2]);
+  app.ui.answer({ id: menu.id, index: 0 });
+  await view;
+  assert.equal(notify, null);
 });
 
 test('F2 switches agent and scopes history while leaving the global session picker intact', async () => {
   const frames = [];
   const app = new App((frame) => frames.push(frame));
-  app.link = { alias: 'qh01', catalog: [], scannedAt: Date.now() };
+  app.link = { alias: 'qh01', catalog: [] };
   app.agents = [
     { id: 'codex', installed: true, label: 'Codex' },
     { id: 'acp:agy', installed: true, label: 'Antigravity', activeChannel: { name: 'Hub', transport: 'gateway' } },
@@ -149,13 +151,14 @@ test('resume shows cached rows immediately and shares a slow catalog scan with H
     call: async (m, onFrame) => {
       if (m.op === 'list') return { backends: [backend], live: [] };
       scans++;
-      assert.deepEqual(m, { op: 'catalog', backends: ['codex'] });
+      assert.deepEqual(m, { op: 'catalog-watch', backend: 'codex' });
       publish = onFrame;
     },
     catalog: [{ sessionId: 't', backendId: 'codex', title: 'cached', cwd: '/work' }],
   };
   app.live = [];
   app.agents = [backend];
+  app.agent = 'codex';
   const home = app.refreshRecent();
   const result = command(app, 'resume');
   assert.equal(sent[0].menu.rows[0].title, 'cached');
@@ -173,6 +176,39 @@ test('resume shows cached rows immediately and shares a slow catalog scan with H
   assert.equal((await result).session, 'v');
   await app.refreshRecent();
   assert.equal(scans, 1);
+});
+
+test('F2 subscribes when AGY becomes available, retains failed rows and ignores late pushes after switching', async () => {
+  const frames = [], watchers = new Map();
+  const app = new App(f => frames.push(f));
+  const agy = { id: 'acp:agy', label: 'Antigravity', installed: true, resumable: false };
+  app.agent = agy.id;
+  app.agents = [agy, { id: 'codex', label: 'Codex', installed: true, resumable: true }];
+  app.link = { alias: 'lab', call: async (m, send) => {
+    if (m.op === 'list') return { live: [], backends: app.agents };
+    assert.equal(m.op, 'catalog-watch');
+    if (m.active === false) watchers.delete(m.backend);
+    else watchers.set(m.backend, send);
+  } };
+  const heading = () => frames.findLast(f => f.recent).recent.find(r => r.value.action === 'resume');
+  await app.refreshRecent();
+  assert.equal(watchers.size, 0);
+  agy.resumable = true;
+  await app.refresh();
+  const send = watchers.get(agy.id);
+  send({ error: 'Session list unavailable' });
+  assert.equal(heading().detail, 'Refresh failed');
+  send({ sessions: [] });
+  assert.equal(heading().title, 'Recent · 0');
+  send({ sessions: [{ id: 'a' }, { id: 'b' }] });
+  assert.equal(heading().title, 'Recent · 2');
+  send({ error: 'Session list unavailable' });
+  assert.equal(heading().title, 'Recent · 2');
+  assert.equal(heading().detail, 'Refresh failed');
+  await app.switchAgent('codex');
+  assert.deepEqual([...watchers.keys()], ['codex']);
+  send({ sessions: [] });
+  assert.equal(app.link.catalog.length, 2);
 });
 
 test('workspace skills can be edited without overwriting concurrent changes', async (t) => {
@@ -1110,17 +1146,17 @@ test('F2 gets an immediate prompt then the backend title on the same screen', as
   app.session = 't';
   app.sidebarVisible = true;
   const row = { key: app.key, backendId: app.agent, sessionId: 't', status: 'running' };
-  let calls = 0;
+  let calls = 0, publish;
   app.link = {
     alias: 'local',
     catalog: [],
-    scannedAt: Date.now(),
-    call: async (m) => {
+    call: async (m, listener) => {
       if (m.op === 'list')
         return { live: [{ ...row }], backends: [{ id: app.agent, label: 'DSH', installed: true, resumable: true }] };
-      assert.deepEqual(m, { op: 'sessions', backend: app.agent });
+      assert.deepEqual(m, { op: 'catalog-watch', backend: app.agent });
+      publish = listener;
       calls++;
-      return { sessions: [{ id: 't', title: row.status === 'running' ? 'First message' : 'Saved title' }] };
+      publish({ sessions: [{ id: 't', title: 'First message' }] });
     },
   };
   app.live = [row];
@@ -1132,9 +1168,10 @@ test('F2 gets an immediate prompt then the backend title on the same screen', as
   await app.refresh();
   assert.equal(calls, 1);
   row.status = 'idle';
+  publish({ sessions: [{ id: 't', title: 'Saved title' }] });
   await app.refresh();
   assert.equal(lastTitle(), 'Saved title');
-  assert.equal(calls, 2);
+  assert.equal(calls, 1);
 });
 
 test('slow actions get a spinner and never leave it on a waiting menu', async () => {
@@ -1286,11 +1323,13 @@ test('Antigravity reads official weekly usage from the selected host once, inclu
   const result = { status: 'SUCCESS', command: { data: { groups: [{ name: 'Gemini', buckets }] } } };
   await writeFile(executablePath, `#!/bin/sh
 test "$*" = "usage --json" || exit 1
+echo read >> "$0.calls"
 cat >/dev/null
 echo '${JSON.stringify(result)}'
 `, { mode: 0o700 });
   const backend = { id: 'acp:agy', label: 'Antigravity', executablePath };
-  const actions = ownerActions({ list: async () => [backend] });
+  const hub = { list: async () => [backend] };
+  const actions = ownerActions(hub);
   const heads = [];
   const app = new App(({ head }) => { if (head) heads.push(head); });
   let requests = 0;
@@ -1310,6 +1349,11 @@ echo '${JSON.stringify(result)}'
   assert.equal(usage.allowances[1].remaining, '0%');
   assert.equal(heads.at(-1).weekly.left, 0);
   assert.equal(heads.at(-1).weekly.resetsAt, resetsAt);
+  const other = ownerActions(hub);
+  await other['agy-usage']();
+  assert.equal(await readFile(executablePath + '.calls', 'utf8'), 'read\n');
+  await Promise.all([actions['agy-usage']({ refresh: true }), other['agy-usage']({ refresh: true })]);
+  assert.equal(await readFile(executablePath + '.calls', 'utf8'), 'read\nread\n');
   backend.activeChannel = { name: 'custom' };
   app.header();
   assert.equal(heads.at(-1).weekly, undefined);

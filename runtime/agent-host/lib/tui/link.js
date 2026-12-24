@@ -1,7 +1,7 @@
 import { callHost, findHost } from '../instance.js';
 import { SERVICE_PATH } from '../service/install.js';
 
-export async function connect(alias = '', host = findHost()) {
+export async function connect(alias = '', host = findHost(), changed) {
   host = await host;
   if (!host) throw Error('PUA Host is offline');
   const url = new URL('/pua/client', host.url);
@@ -10,14 +10,16 @@ export async function connect(alias = '', host = findHost()) {
   const ws = new WebSocket(url, { headers: { authorization: 'Bearer ' + host.token } });
   const ready = Promise.withResolvers();
   const requests = new Map();
+  const catalogs = new Map();
   let next = 0,
     watch,
-    catalog,
+    hive,
     failure;
   function end(error) {
     if (failure) return;
     failure = error;
     ready.reject(error);
+    hive?.(null);
     watch?.reject(error);
     for (const p of requests.values()) p.reject(error);
     requests.clear();
@@ -28,7 +30,9 @@ export async function connect(alias = '', host = findHost()) {
   ws.onmessage = ({ data }) => {
     const frame = JSON.parse(data);
     if (frame.op === 'ready') return ready.resolve();
-    if (frame.op === 'sessions') return catalog?.(frame);
+    if (frame.op === 'host-changed') return changed?.(frame);
+    if (frame.op === 'hive') return hive?.(frame);
+    if (frame.op === 'session-catalog') return catalogs.get(frame.backend)?.(frame);
     if (frame.op === 'install-progress') return requests.get(frame.requestId)?.onProgress?.(frame);
     if (frame.op === 'error') return end(Error(frame.message));
     if (!frame.id) {
@@ -54,19 +58,10 @@ export async function connect(alias = '', host = findHost()) {
   };
   async function call(message, onFrame, onProgress) {
     if (failure) throw failure;
-    if (message.op === 'catalog') {
-      catalog = onFrame;
-      return Promise.all(
-        message.backends.map(async (backend) => {
-          let frame;
-          try {
-            frame = { backend, ...(await call({ op: 'sessions', backend, cached: true })) };
-          } catch (e) {
-            frame = { backend, error: e.message };
-          }
-          if (catalog === onFrame) onFrame(frame);
-        }),
-      );
+    if (message.op === 'catalog-watch') {
+      if (onFrame) catalogs.set(message.backend, onFrame);
+      else catalogs.delete(message.backend);
+      onFrame = undefined;
     }
     if (message.op === 'detach' && !message.key) {
       if (!watch) return;
@@ -91,6 +86,10 @@ export async function connect(alias = '', host = findHost()) {
     alias,
     info,
     call,
+    async watchHive(listener) {
+      hive = listener;
+      return call({ op: 'hive-watch', active: !!listener });
+    },
     get closed() {
       return !!failure;
     },

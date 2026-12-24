@@ -106,6 +106,7 @@ export function createAgentRoutes({ send, getHub }) {
 export function serve(connection, hub, extra = {}) {
   const attached = new Map();
   const catalogStop = new AbortController();
+  const watches = new Map();
   const attaching = new Map();
   let closed = false;
   let link;
@@ -160,6 +161,18 @@ export function serve(connection, hub, extra = {}) {
   const ops = {
     ...extra,
     ...createAgentCommands(hub, { attach, push, catalog, signal:catalogStop.signal }),
+    'catalog-watch'(message) {
+      const backend = str(message.backend, 128), cwd = str(message.cwd) || undefined;
+      if (!backend) throw new AgentError('bad-request', 'backend is required');
+      const key = JSON.stringify([backend, cwd]);
+      watches.get(key)?.();
+      watches.delete(key);
+      if (message.active !== false) {
+        watches.set(key, hub.catalogs.watch(backend, cwd, frame =>
+          push({ op: 'session-catalog', backend, cwd, ...frame })));
+      }
+      return {};
+    },
     link(message) {
       const peer = str(message.node, 64);
       if (!peer) throw new AgentError('bad-request', 'node is required');
@@ -221,6 +234,8 @@ export function serve(connection, hub, extra = {}) {
     closed = true;
     link?.down();
     catalogStop.abort();
+    for (const stop of watches.values()) stop();
+    watches.clear();
     for (const attachment of attached.values()) attachment.detach();
     attached.clear();
   });

@@ -55,23 +55,18 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
   static const _keptLists = 6;
 
   static final _memory = <String, List<AgentSessionSummary>>{};
-  static final _askedAt = <String, DateTime>{};
-
-  static const _fresh = Duration(seconds: 10);
 
   String? _id;
   String _prefName = '';
   DshClient? _client;
   String _backend = '';
   Future<void>? _asking;
-  Timer? _soon;
 
   @override
   AgentSessionsState build() {
     final connection = ref.watch(activeConnectionProvider).value;
     final backend = ref.watch(activeAgentBackendProvider);
     final host = ref.watch(activeHostProvider);
-    ref.onDispose(() => _soon?.cancel());
     _asking = null;
     _client = connection?.client;
     _backend = backend ?? '';
@@ -95,9 +90,39 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
         updatedAt: DateTime.now(),
       );
       final rows = _memory[id] = [row, ...state.sessions];
-      state = AgentSessionsState(sessions: rows, loaded: true, refreshing: state.refreshing);
-      markStale();
+      state = AgentSessionsState(sessions: rows, loaded: true, refreshing: state.refreshing, failed: state.failed);
     });
+    StreamSubscription<AgentCatalogPush>? subscription;
+    Timer? retry;
+    void watch() {
+      void disconnected() {
+        if (!ref.mounted || id != _id) return;
+        _failed();
+        retry = Timer(const Duration(seconds: 2), watch);
+      }
+
+      subscription = connection.client
+          .watchAgentSessions(backend, cwd: cwd)
+          .listen(
+            (event) {
+              if (!ref.mounted || id != _id) return;
+              if (event.sessions case final rows?) {
+                _receive(id, rows, failed: event.failed);
+              } else {
+                _failed();
+              }
+            },
+            onError: (Object _) => disconnected(),
+            onDone: disconnected,
+            cancelOnError: true,
+          );
+    }
+
+    ref.onDispose(() {
+      retry?.cancel();
+      unawaited(subscription?.cancel());
+    });
+    watch();
     final kept = _memory[id];
     if (kept != null) return AgentSessionsState(sessions: kept, loaded: true);
     unawaited(Future.microtask(() => _recall(id)));
@@ -111,14 +136,12 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
       if (!ref.mounted || id != _id || state.loaded || rows is! Map) return;
       final sessions = [for (final row in rows['rows'] as List) AgentSessionSummary.fromJson(row)];
       _memory[id] = sessions;
-      state = AgentSessionsState(sessions: sessions, loaded: true, refreshing: state.refreshing);
-    } catch (_) {
-    }
+      state = AgentSessionsState(sessions: sessions, loaded: true, refreshing: state.refreshing, failed: state.failed);
+    } catch (_) {}
   }
 
   Future<void> afterChange() async {
     final prefix = _prefName;
-    _askedAt.removeWhere((key, _) => key.startsWith('$prefix\n'));
     _memory.removeWhere((key, _) => key.startsWith('$prefix\n'));
     await _asking;
     await (await SharedPreferences.getInstance()).remove(prefix);
@@ -135,20 +158,16 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
     return _asking = mine;
   }
 
-  void refreshIfStale() {
-    if (_id == null || _client == null) return;
-    final at = _askedAt[_id];
-    if (!state.loaded || at == null || DateTime.now().difference(at) > _fresh) unawaited(refresh());
+  void _failed() {
+    state = AgentSessionsState(sessions: state.sessions, loaded: state.loaded, failed: true);
   }
 
-  void refreshSoon() {
-    _soon?.cancel();
-    _soon = Timer(const Duration(seconds: 1), () {
-      if (ref.mounted) unawaited(refresh());
-    });
+  void _receive(String id, List<AgentSessionSummary> listed, {bool failed = false}) {
+    final sessions = [...listed]..sort((a, b) => (b.updatedAt ?? DateTime(0)).compareTo(a.updatedAt ?? DateTime(0)));
+    _memory[id] = sessions;
+    state = AgentSessionsState(sessions: sessions, loaded: true, failed: failed);
+    if (!failed) unawaited(_keep(sessions));
   }
-
-  void markStale() => _askedAt.remove(_id);
 
   Future<void> _ask() async {
     final id = _id;
@@ -156,26 +175,13 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
     final backend = _backend;
     if (id == null || client == null) return;
     if (!state.refreshing) state = AgentSessionsState(sessions: state.sessions, loaded: state.loaded, refreshing: true);
-    final startRows = state.sessions;
+    final start = state;
     final lang = appL10n.localeName.startsWith('zh') ? 'zh' : 'en';
     try {
       final listed = await client.agentBackendSessions(backend, cwd: cwd, lang: lang);
-      if (!ref.mounted || id != _id) return;
-      final sessions = [...listed]..sort((a, b) => (b.updatedAt ?? DateTime(0)).compareTo(a.updatedAt ?? DateTime(0)));
-      if (!identical(startRows, state.sessions)) {
-        sessions.insertAll(
-          0,
-          state.sessions.where((s) => s.running && !sessions.any((row) => row.id == s.id)).toList(),
-        );
-      }
-      _memory[id] = sessions;
-      _askedAt[id] = DateTime.now();
-      state = AgentSessionsState(sessions: sessions, loaded: true);
-      unawaited(_keep(sessions));
+      if (ref.mounted && id == _id && identical(start, state)) _receive(id, listed);
     } catch (_) {
-      _askedAt.remove(id);
-      if (!ref.mounted || id != _id) return;
-      state = AgentSessionsState(sessions: state.sessions, loaded: state.loaded, failed: true);
+      if (ref.mounted && id == _id && identical(start, state)) _failed();
     }
   }
 
@@ -310,7 +316,6 @@ class AgentSessionDrawerList extends ConsumerStatefulWidget {
 }
 
 class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList> {
-  bool _shown = false;
   Object? _list;
   bool _archived = false;
   bool _editing = false;
@@ -398,27 +403,14 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
     final rows = allRows.where((r) => r.session.archived == archived);
     final sessions = ref.read(agentSessionsProvider(cwd).notifier);
 
-    final shown = TickerMode.valuesOf(context).enabled && ModalRoute.isCurrentOf(context) != false;
     final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
     final which = (ref.watch(activeHostProvider), client, backend, cwd);
-    final needsInitialLoad = client != null && !list.loaded && !list.refreshing && !list.failed;
-    if (shown && (!_shown || which != _list || needsInitialLoad)) {
-      scheduleMicrotask(() {
-        if (mounted) ref.read(agentSessionsProvider(cwd).notifier).refreshIfStale();
-      });
-    }
     if (_list != null && which != _list && _archived) {
       scheduleMicrotask(() {
         if (mounted) setState(() => _archived = false);
       });
     }
-    _shown = shown;
     _list = which;
-    ref.listen(agentChatProvider.select((v) => v.running), (was, running) {
-      if (was != true || running) return;
-      final sessions = ref.read(agentSessionsProvider(cwd).notifier);
-      _shown ? sessions.refreshSoon() : sessions.markStale();
-    });
 
     if (rows.isEmpty && !list.loaded && !list.failed) return const AgentSessionSkeleton();
     return RefreshIndicator(
@@ -449,7 +441,7 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
                 ),
             ],
           ),
-          if (rows.isEmpty && list.failed)
+          if (list.failed)
             EmptyView(
               compact: true,
               icon: AppIcons.offline,

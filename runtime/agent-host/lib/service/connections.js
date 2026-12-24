@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { checkAlias, diagnostic, ensureRemote, ssh, withControl, remote, peer } from './ssh.js';
+import { sshPresence } from './ssh-presence.js';
 import { multiplex } from './multiplex.js';
 
 export class Connections {
@@ -55,7 +56,7 @@ export class Connections {
   }
 }
 
-export async function openSsh(alias) {
+export async function openSsh(alias, hive) {
   checkAlias(alias);
   const dir = await mkdtemp(join(tmpdir(), 'pua-'));
   const controlPath = join(dir, 's');
@@ -67,11 +68,13 @@ export async function openSsh(alias) {
     master.on('error', resolve);
     master.on('close', resolve);
   });
+  const presence = sshPresence(alias, controlPath, hive);
   let relay,
     closed = false;
   function close() {
     if (closed) return;
     closed = true;
+    presence.close();
     relay?.kill();
     master.kill();
   }
@@ -99,6 +102,7 @@ export async function openSsh(alias) {
   async function link() {
     await prepare();
     if (closed) throw Error('SSH disconnected');
+    presence.start();
     relay = remote(alias, 'exec "$HOME/.pua/bin/pua" relay', ['pipe', 'pipe', 'ignore']);
     relay.on('error', close);
     relay.on('close', close);
@@ -109,6 +113,7 @@ export async function openSsh(alias) {
     done,
     close,
     prepare,
+    presence,
     channel: () =>
       (pending ??= withControl(controlPath, link).catch((e) => {
         pending = undefined;

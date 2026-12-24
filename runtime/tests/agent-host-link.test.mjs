@@ -203,7 +203,7 @@ test('phone runtime sets here.phone on its hive feed while desktop sets false', 
 
 test('Hive publishes only agent status between host and phone and removes a disconnected device', async t => {
   const { hub: host } = await fixture(t, HostHub, { peers: [] });
-  const { hub: phone } = await fixture(t, BridgeHub, { peers: [] });
+  const { hub: phone, session, emit } = await fixture(t, BridgeHub, { peers: [] });
   const a = host.node.link(phone.node.id, frame => setImmediate(() => b.receive(structuredClone(frame))));
   const b = phone.node.link(host.node.id, frame => setImmediate(() => a.receive(structuredClone(frame))));
   await Promise.all([host.hive.snapshot(), phone.hive.snapshot()]);
@@ -215,7 +215,17 @@ test('Hive publishes only agent status between host and phone and removes a disc
     assert.deepEqual(devices[1].sessions, [{ agent: 'claude', busy: false, waiting: false }]);
     assert.ok(devices[1].agents.some(agent => agent.id === 'claude'));
   }
+  const states = [];
+  const stop = host.hive.subscribe(({ devices }) => states.push(devices[1]?.agents.find(a => a.id === 'claude')?.state));
+  for (const status of ['running', 'requires-action', 'idle']) {
+    session.status = status;
+    emit([{ type: 'session.status', status }]);
+    await phone.hive.snapshot();
+    await settle();
+  }
   a.down(); b.down();
   await settle();
+  stop();
+  assert.deepEqual(states, ['Working', 'Waiting', 'Ready', undefined]);
   assert.equal((await host.hive.snapshot()).devices.length, 1);
 });

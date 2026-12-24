@@ -8,7 +8,9 @@ function usage(app, refresh = false) {
   let cache = link.agyUsage;
   if (cache?.pending || (!refresh && cache?.until > Date.now())) return cache;
   cache = link.agyUsage = { buckets: cache?.buckets || [] };
-  const read = app.key ? app.call('harness-usage').then(data => data.allowances ?? []) : app.call('agy-usage');
+  const read = app.key && !refresh
+    ? app.call('harness-usage').then(data => data.allowances ?? [])
+    : app.call('agy-usage', refresh ? { refresh: true } : {});
   cache.pending = read.then(buckets => {
     const now = Date.now();
     cache.buckets = buckets.filter(b => !(b.resetsAt <= now));
@@ -24,7 +26,10 @@ function usage(app, refresh = false) {
 
 export function refreshUsage(app, finished = false) {
   if (officialAgy(app)) {
-    if (finished) usage(app, true);
+    if (finished) {
+      if (app.link.agyUsage) app.link.agyUsage.until = 0;
+      usage(app);
+    }
     return;
   }
   if (app.agent !== 'codex' || !app.key || app.current?.activeChannel || app.current?.apiKey) return;

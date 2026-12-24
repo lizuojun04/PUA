@@ -69,7 +69,6 @@ async function releaseIdle(app, { key, instanceId, title, sessionId, backendId }
   await app.call('release-idle', { key, instanceId });
   if (app.link.lastChats?.get(backendId)?.key === key) app.link.lastChats.delete(backendId);
   app.live = app.link.live = app.live.filter(s => s.instanceId !== instanceId);
-  app.link.scannedAt = 0;
   if (app.key === key) return app.home();
   app.showRecent();
   await app.refreshRecent();

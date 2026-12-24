@@ -146,6 +146,7 @@ fn main() -> Result<()> {
             || state.pending.is_some()
             || state.menu.as_ref().is_some_and(|m| {
                 m.data["loading"] == true
+                    || hive::working(&m.data["hive"])
                     || (m.progress.is_some() && m.data["progress"]["done"] != true)
             })
             || (state.head["since"].is_number() && state.menu.is_none());

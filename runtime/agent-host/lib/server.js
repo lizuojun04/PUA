@@ -71,10 +71,10 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   const hub = new AgentHub({ dataRoot, logger: diagnosticLog, appVersion: VERSION, mcpAccess: tools?.access, peers: [] });
   const operations = createAgentCommands(hub);
   const connections = new Connections({
-    ssh: openSsh,
+    ssh: alias => openSsh(alias, hub.hive),
     computer: async id => openComputer(gateway.computer(id)),
   });
-  operations.hosts = hosts(connections, hub.node);
+  operations.hosts = hosts(connections);
   const serveOwner = view => serve(view, hub, { ...ownerActions(hub, tools, gateway, view), hosts: operations.hosts });
   const streams = new Set();
   const owner = req => !req.headers.origin && matches(req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1]);
@@ -120,10 +120,23 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
       const descriptor = await readJson(req);
       if (res.destroyed) return;
       try {
-        const { address } = await connections.acquire(descriptor, res);
+        const transport = await connections.acquire(descriptor, res);
         if (res.destroyed) return;
         res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
-        res.write(JSON.stringify(address) + '\n');
+        const write = frame => res.write(JSON.stringify(frame) + '\n');
+        if (descriptor.foreground && transport.presence) {
+          try {
+            await transport.prepare(step => write({ step }));
+            if (res.destroyed) return;
+            write({ step: 'Handshake with Hive' });
+            const { disconnected } = await transport.presence.connect();
+            write({ connected: true });
+            disconnected.then(reason => res.end(JSON.stringify({ error: reason }) + '\n'));
+          } catch (e) { res.end(JSON.stringify({ error: e.message }) + '\n'); }
+          return;
+        }
+        transport.presence?.start();
+        write(transport.address);
       } catch (e) { error(res, 502, 'connect-failed', e.message); }
       return;
     }

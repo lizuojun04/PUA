@@ -7,14 +7,17 @@ import { promisify } from 'node:util';
 import { agentSnapshot } from '../agents/commands.js';
 
 export function ownerActions(hub, tools, gateway, view) {
-  let invitation,
+  let stopHive, invitation,
     closed = false;
   function cancelPairing() {
     if (invitation && gateway.state().pairing?.expires === invitation) gateway.cancel();
     invitation = undefined;
   }
+  const stopChanges = view && hub.onChange?.(change => view.send(JSON.stringify({ op: 'host-changed', ...change })));
   view?.once('close', () => {
+    stopChanges?.();
     closed = true;
+    stopHive?.();
     cancelPairing();
   });
   const home = homedir();
@@ -96,6 +99,14 @@ export function ownerActions(hub, tools, gateway, view) {
     ...Object.fromEntries(
       ['info', 'path', 'dir', 'read', 'skill-files', 'skill-save', 'export', 'git', 'shell'].map((op) => [op, perform]),
     ),
+    async 'hive-watch'({ active }) {
+      stopHive?.();
+      stopHive = undefined;
+      if (!active) return;
+      const snapshot = await hub.hive.snapshot(true);
+      if (!closed) stopHive = hub.hive.subscribe(data => view.send(JSON.stringify({ op: 'hive', ...data })));
+      return snapshot;
+    },
     async devices({ action, link, device, name }) {
       if (action === 'invite') {
         if (gateway.state().pairing) throw Error('Another pairing code is open');
@@ -116,7 +127,7 @@ export function ownerActions(hub, tools, gateway, view) {
         inviting: !!invitation && state.pairing?.expires === invitation,
       };
     },
-    'agy-usage': () => agyUsage(hub),
+    'agy-usage': ({ refresh } = {}) => agyUsage(hub, refresh),
     snapshot: ({ key }) => agentSnapshot(hub, key),
     async runtime({ runtime }) {
       if (!tools) throw Error('Application tools are unavailable on this host');

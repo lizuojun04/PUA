@@ -1381,6 +1381,11 @@ fn hive_has_one_hub_and_consistent_host_colors_after_resize() {
     for layout in ["A", "B", "D", "E"] {
         s.receive(json!({"update":8, "hiveLayout":layout})).unwrap();
         let buf = screen(&mut s, 180, 90);
+        let view = rows(&buf);
+        assert!(
+            view.contains(" Ready") && view.matches('').count() > 1,
+            "{layout}"
+        );
         let mut colors = std::collections::HashSet::new();
         for name in ["localpc", "infini", "qh01", "lab4", "lab5"] {
             let mut matches = buf
@@ -1424,6 +1429,7 @@ fn sidebar_cycles_between_host_and_last_chat_and_opens_live_hive() {
         {"name":"Lab","agents":[{"label":"DSH","backend":"dsh","state":"Waiting"}]}],
         "activity":[{"host":"home","label":"Codex","state":"Working"},{"host":"lab","label":"DSH","state":"Waiting"}]});
     s.receive(json!({"menu":{"id":7,"rows":[{"label":"Home","value":"home"},{"label":"Lab","value":"lab"}],"hive":data}})).unwrap();
+    assert!(crate::hive::working(&s.menu.as_ref().unwrap().data["hive"]));
     press(&mut s, Down);
     for (id, name) in [
         ("A", "Device clusters"),
@@ -1444,6 +1450,9 @@ fn sidebar_cycles_between_host_and_last_chat_and_opens_live_hive() {
                 for text in [name, "Home", "Lab", "Devices", "Activity"] {
                     assert!(view.contains(text), "{view}");
                 }
+                assert!(!view.contains(''));
+                let has_dots = |line: &str| line.chars().any(|c| "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏".contains(c));
+                assert!(view.lines().skip(1).any(has_dots), "{view}");
                 if id == "D" {
                     for text in ["Ready", "Working", "Waiting"] {
                         assert!(view.contains(text), "{view}");
@@ -1467,6 +1476,9 @@ fn sidebar_cycles_between_host_and_last_chat_and_opens_live_hive() {
     press(&mut s, Char('i'));
     s.receive(json!({"update":7,"sessionRows":[{"label":"Lab","value":"lab","detail":"Unavailable","error":"Update PUA Host"}],
         "hive":{"devices":[{"name":"Lab","agents":[],"error":"Update PUA Host"}],"activity":[]}})).unwrap();
+    assert!(!crate::hive::working(
+        &s.menu.as_ref().unwrap().data["hive"]
+    ));
     let failed = rows(&screen(&mut s, 150, 38));
     assert!(
         failed.contains("Unavailable") && failed.contains("Update PUA Host"),
