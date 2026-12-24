@@ -1,0 +1,148 @@
+use crate::{
+    graphics::{Crop, Mode, Placement, Texture, cell_size},
+    palette, rich,
+};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use crossterm::event::{Event, KeyCode::*, KeyEventKind, MouseEventKind};
+use image::{DynamicImage, GenericImageView, ImageFormat};
+use ratatui::{prelude::*, widgets::Paragraph};
+use serde_json::{Value, json};
+
+pub struct Viewer {
+    texture: Option<Texture>,
+    image: DynamicImage,
+    zoom: Option<f32>,
+    scale: f32,
+    center: (f32, f32),
+    visible: (f32, f32),
+}
+
+impl Viewer {
+    pub fn new(data: String) -> Option<Self> {
+        let bytes = STANDARD.decode(&data).ok()?;
+        let format = image::guess_format(&bytes).ok()?;
+        let image = image::load_from_memory_with_format(&bytes, format).ok()?;
+        let texture = Texture::new(
+            Mode::detect(),
+            &image,
+            (format == ImageFormat::Png).then_some(data),
+        );
+        let (w, h) = image.dimensions();
+        Some(Self {
+            texture,
+            image,
+            zoom: None,
+            scale: 1.,
+            center: (w as f32 / 2., h as f32 / 2.),
+            visible: (w as f32, h as f32),
+        })
+    }
+
+    pub fn event(&mut self, event: Event, menu: &Value, out: &mut Vec<Value>) {
+        let key = match event {
+            Event::Key(k) if k.kind != KeyEventKind::Release => k.code,
+            Event::Mouse(m) if m.kind == MouseEventKind::ScrollUp => Char('+'),
+            Event::Mouse(m) if m.kind == MouseEventKind::ScrollDown => Char('-'),
+            _ => return,
+        };
+        let id = &menu["id"];
+        let (w, h) = self.visible;
+        match key {
+            Esc | Char('q') => out.push(json!({"id":id,"cancel":true})),
+            Enter => out.push(json!({"id":id})),
+            Left | Right if menu["gallery"] == true => {
+                let step = if key == Left { -1 } else { 1 };
+                out.push(json!({"id":id,"step":step}));
+            }
+            Char('+' | '=') => self.zoom = Some(self.scale * 1.25),
+            Char('-') => self.zoom = Some(self.scale / 1.25),
+            Char('0') => self.zoom = None,
+            Char('1') => self.zoom = Some(1.),
+            Char('h') => self.center.0 -= w / 6.,
+            Char('l') => self.center.0 += w / 6.,
+            Char('k') | Up => self.center.1 -= h / 6.,
+            Char('j') | Down => self.center.1 += h / 6.,
+            _ => {}
+        }
+    }
+
+    pub fn draw(
+        &mut self,
+        f: &mut Frame,
+        rect: Rect,
+        gallery: bool,
+        placements: &mut Vec<Placement>,
+    ) {
+        if rect.height < 2 || rect.width == 0 {
+            return;
+        }
+        let (cw, ch) = cell_size();
+        let (iw, ih) = (self.image.width() as f32, self.image.height() as f32);
+        let (aw, ah) = (rect.width as f32, (rect.height - 1) as f32);
+        let fit = (aw * cw / iw).min(ah * ch / ih);
+        self.scale = self
+            .zoom
+            .unwrap_or(fit)
+            .clamp((cw / iw).min(ch / ih).min(1.), (aw * cw).min(ah * ch));
+        let w = (iw * self.scale / cw).ceil().clamp(1., aw) as u16;
+        let h = (ih * self.scale / ch).ceil().clamp(1., ah) as u16;
+        let area = Rect::new(
+            rect.x + (rect.width - w) / 2,
+            rect.y + (rect.height - 1 - h) / 2,
+            w,
+            h,
+        );
+        let axis = |size: f32, pixels: f32, center: &mut f32| {
+            let visible = if self.scale <= fit {
+                size
+            } else {
+                (pixels / self.scale).round().clamp(1., size)
+            };
+            let start = (*center - visible / 2.).round().clamp(0., size - visible);
+            *center = start + visible / 2.;
+            (start as u32, visible as u32)
+        };
+        let (x, width) = axis(iw, aw * cw, &mut self.center.0);
+        let (y, height) = axis(ih, ah * ch, &mut self.center.1);
+        self.visible = (width as f32, height as f32);
+        if let Some(texture) = &self.texture {
+            texture.place(
+                f,
+                area,
+                Some(Crop {
+                    x,
+                    y,
+                    width,
+                    height,
+                    actual: self.scale == 1.,
+                }),
+                placements,
+            );
+        } else {
+            let pixels = self.image.view(x, y, width, height);
+            let thumb = image::imageops::thumbnail(&*pixels, w.into(), u32::from(h) * 2);
+            f.render_widget(
+                Paragraph::new(rich::half_blocks(
+                    &DynamicImage::ImageRgba8(thumb).into_rgb8(),
+                )),
+                area,
+            );
+        }
+        let size = if self.zoom.is_none() {
+            "Fit".to_owned()
+        } else {
+            format!("{:.0}%", self.scale * 100.)
+        };
+        let arrows = if gallery { "←/→ switch   " } else { "" };
+        let mode = if self.texture.is_none() {
+            " · blocks"
+        } else {
+            ""
+        };
+        let mut hint = Line::from(format!("{size}{mode}   ").fg(palette::SAPPHIRE));
+        hint.spans.extend(palette::hint_spans(&format!(
+            "+/- zoom   0 fit   1 actual   hjkl pan   {arrows}Esc back"
+        )));
+        f.render_widget(hint, Rect::new(rect.x, rect.bottom() - 1, rect.width, 1));
+    }
+}

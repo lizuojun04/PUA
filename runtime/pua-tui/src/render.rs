@@ -610,6 +610,9 @@ impl State {
         } else {
             0
         };
+        if let Some(image) = &mut m.picture {
+            return image.draw(f, r, m.data["gallery"] == true, &mut self.placements);
+        }
         let tip = if m.detail_page > 0 {
             "PgUp/PgDn text   Enter select   Esc back"
         } else if m.vim && full {

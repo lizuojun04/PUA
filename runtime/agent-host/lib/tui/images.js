@@ -44,3 +44,16 @@ export async function prepareImages(images, limits, bin) {
   }
   return result;
 }
+
+export async function previewImage(app, gallery, selected) {
+  let index = gallery.indexOf(selected);
+  for (;;) {
+    const image = gallery[index];
+    const data = image.base64 ?? await app.call('result-image', { imageId: image.id });
+    const name = image.name || 'Image';
+    if (gallery.length === 1) return app.ui.view(name, data, 'image');
+    const step = await app.ui.view(`${index + 1}/${gallery.length} · ${name}`, data, 'image', true);
+    if (!step) return;
+    index = (index + step + gallery.length) % gallery.length;
+  }
+}

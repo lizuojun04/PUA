@@ -22,6 +22,7 @@ pub struct Menu {
     pub data: Value,
     pub edit: Edit,
     pub view: Option<Row>,
+    pub picture: Option<crate::viewer::Viewer>,
     pub scroll: usize,
     pub detail_page: usize,
     pub select: usize,
@@ -29,6 +30,16 @@ pub struct Menu {
     pub vim: bool,
 }
 impl Menu {
+    fn set_view(&mut self, value: Value) -> serde_json::Result<()> {
+        let mut row: Row = serde_json::from_value(value)?;
+        self.picture = if row.kind == "image" {
+            crate::viewer::Viewer::new(std::mem::take(&mut row.text))
+        } else {
+            None
+        };
+        self.view = Some(row);
+        Ok(())
+    }
     fn filter(&mut self) {
         let query = self.edit.text.to_lowercase();
         self.matches = self.data["rows"]
@@ -99,7 +110,7 @@ pub struct State {
     pub expanded: bool,
     pub reading: bool,
     pub notice: String,
-    pub placements: Vec<crate::previews::Placement>,
+    pub placements: Vec<crate::graphics::Placement>,
     pub hit: Vec<(Rect, usize)>,
     pub out: Vec<Value>,
     pub edit: Option<(u64, String)>,
@@ -232,11 +243,6 @@ impl State {
                 ));
             } else {
                 let edit = Edit::new(rich::clean(data["value"].as_str().unwrap_or("")));
-                let view = if data["view"].is_object() {
-                    Some(serde_json::from_value(data["view"].take())?)
-                } else {
-                    None
-                };
                 let mut menu = Menu {
                     form: if data["form"].is_object() {
                         Some(crate::form::Form::new(data["form"].take())?)
@@ -247,10 +253,13 @@ impl State {
                     vim: data["input"] != true
                         && (data["sessions"] != true || self.panels.focus.is_some()),
                     data,
-                    view,
                     edit,
                     ..Default::default()
                 };
+                if menu.data["view"].is_object() {
+                    let view = menu.data["view"].take();
+                    menu.set_view(view)?;
+                }
                 menu.filter();
                 if let Some(index) = menu.data["selected"].as_u64()
                     && let Some(position) = menu.matches.iter().position(|&i| i == index as usize)
@@ -272,7 +281,7 @@ impl State {
                     }
                     m.data["progress"] = v["progress"].take();
                 } else if v["view"].is_object() {
-                    m.view = Some(serde_json::from_value(v["view"].take())?);
+                    m.set_view(v["view"].take())?;
                 } else {
                     if v["hive"].is_object() {
                         m.data["hive"] = v["hive"].take();
@@ -438,6 +447,11 @@ impl State {
     fn handle_event(&mut self, e: Event) {
         if self.reading_event(&e) {
             return;
+        }
+        if let Some(m) = &mut self.menu
+            && let Some(image) = &mut m.picture
+        {
+            return image.event(e, &m.data, &mut self.out);
         }
         if let Some(m) = &mut self.menu
             && let Some(form) = &mut m.form

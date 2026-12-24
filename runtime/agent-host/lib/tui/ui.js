@@ -96,9 +96,10 @@ export class UI {
   async confirm(title, detail = '') {
     if (!(await this.choose(title, [option('Cancel', false), option('Confirm', true)], detail))) throw cancel;
   }
-  async view(title, data, kind = 'assistant') {
+  async view(title, data, kind = 'assistant', gallery = false) {
     const text = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
-    await this.ask({ title, view: { kind, text: text || 'No content' } });
+    const result = await this.ask({ title, view: { kind, text: text || 'No content' }, gallery });
+    return result.step;
   }
   async edit(title, text) {
     return (await this.ask({ title, value: text, editor: true })).text;

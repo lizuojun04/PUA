@@ -7,6 +7,7 @@ import { form, field } from './form.js';
 import { sessionTool, sessionTools } from './session-tools.js';
 import { changeSession, sessionOptions } from './session-options.js';
 import { pickSession } from './catalog.js';
+import { previewImage } from './images.js';
 import { copyReply } from './clipboard.js';
 import { cancel, option, items } from './ui.js';
 import { update, openPane, saveLayout, restore, pane } from './config.js';
@@ -323,16 +324,17 @@ export async function command(app, name, arg) {
       return browse(app);
     case 'images': {
       const images = app.images.get(app.id) || [];
+      const gallery = [...images, ...[...log.pictures.values()].reverse()];
       return ui.menu(
         'Attachments',
         [
           option('Paste from clipboard', -1),
           option('Image path', -2),
-          ...[...log.pictures.values()].reverse().map(img => option('Preview · ' + (img.name || img.id), img)),
+          ...gallery.map(img => option('Preview · ' + (img.name || img.id), img)),
           ...images.map((img, i) => option('Remove ' + img.name, i)),
         ],
         async (i) => {
-          if (typeof i === 'object') return ui.view(i.name || 'Image', await app.call('result-image', { imageId: i.id }), 'image');
+          if (typeof i === 'object') return previewImage(app, gallery, i);
           if (i === -1) return app.clipboard();
           if (i === -2) return app.image(await ui.prompt('Image path', '~/'));
           const { id } = images[i];

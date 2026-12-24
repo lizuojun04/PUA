@@ -1,19 +1,14 @@
+use crate::graphics::{Mode, Placement, Texture, cell_size};
 use crate::{editor::Edit, palette, rich};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use image::{DynamicImage, ImageFormat};
+use image::DynamicImage;
 use ratatui::{
     prelude::*,
     widgets::{Block, Paragraph},
 };
-use std::{
-    env,
-    io::{self, Cursor, Write},
-    rc::Rc,
-};
-
 pub struct Preview {
     pixels: DynamicImage,
-    png: Option<Rc<String>>,
+    texture: Option<Texture>,
     cell_ratio: f32,
 }
 
@@ -23,14 +18,8 @@ impl Preview {
     }
 
     pub fn new(data: &str) -> Self {
-        let native =
-            env::var("TERM").as_deref() == Ok("xterm-kitty") && env::var_os("TMUX").is_none();
-        let cell_ratio = crossterm::terminal::window_size()
-            .ok()
-            .filter(|w| w.width > 0 && w.height > 0 && w.columns > 0 && w.rows > 0)
-            .map_or(2., |w| {
-                (w.height as f32 / w.rows as f32) / (w.width as f32 / w.columns as f32)
-            });
+        let (cw, ch) = cell_size();
+        let cell_ratio = ch / cw;
         let decoded = STANDARD
             .decode(data)
             .ok()
@@ -38,32 +27,22 @@ impl Preview {
         let Some(image) = decoded else {
             return Self {
                 pixels: DynamicImage::default(),
-                png: None,
+                texture: None,
                 cell_ratio,
             };
         };
-        let png = if native {
-            let mut buf = Cursor::new(Vec::new());
-            let thumb = image.thumbnail(640, 384);
-            thumb
-                .write_to(&mut buf, ImageFormat::Png)
-                .ok()
-                .map(|_| Rc::new(STANDARD.encode(buf.into_inner())))
-        } else {
+        let mode = Mode::detect();
+        let texture = if mode == Mode::Blocks {
             None
+        } else {
+            Texture::new(mode, &image.thumbnail(640, 384), None)
         };
         Self {
             pixels: image.thumbnail(48, 24),
-            png,
+            texture,
             cell_ratio,
         }
     }
-}
-
-pub struct Placement {
-    id: u32,
-    area: Rect,
-    png: Rc<String>,
 }
 
 pub fn draw(
@@ -77,7 +56,7 @@ pub fn draw(
     if images.is_empty() || bottom < 7 || r.width < 6 {
         return bottom;
     }
-    let native = images[0].preview.png.is_some();
+    let native = images[0].preview.texture.is_some();
     let max_cols = if native { 26 } else { 44 };
     let max_height = if native { 7 } else { 11 };
     let preferred = images
@@ -114,12 +93,8 @@ pub fn draw(
             let outer = Rect::new(x, baseline - h - 2, w + 2, h + 2);
             let inner = outer.inner(Margin::new(1, 1));
             f.render_widget(Block::bordered().border_style(palette::SAPPHIRE), outer);
-            if let Some(png) = &p.png {
-                placements.push(Placement {
-                    id: m.id,
-                    area: inner,
-                    png: png.clone(),
-                });
+            if let Some(texture) = &p.texture {
+                texture.place(f, inner, None, placements);
             } else if p.pixels.width() > 0 {
                 let bitmap = p.pixels.thumbnail_exact(w.into(), u32::from(h) * 2);
                 f.render_widget(Paragraph::new(rich::half_blocks(&bitmap.to_rgb8())), inner);
@@ -139,50 +114,4 @@ pub fn draw(
         f.render_widget(label.cyan(), Rect::new(r.x, top, r.width, 1));
     }
     top
-}
-
-#[derive(Default)]
-pub struct Graphics(Vec<(u32, Rect)>);
-impl Graphics {
-    pub fn sync(&mut self, out: &mut impl Write, images: &[Placement]) -> io::Result<()> {
-        if self
-            .0
-            .iter()
-            .copied()
-            .eq(images.iter().map(|p| (p.id, p.area)))
-        {
-            return Ok(());
-        }
-        for (id, _) in self.0.drain(..) {
-            write!(out, "\x1b_Ga=d,d=I,i={id},q=2\x1b\\")?;
-        }
-        if !images.is_empty() {
-            out.write_all(b"\x1b7")?;
-            for p in images {
-                let a = p.area;
-                write!(
-                    out,
-                    "\x1b[{};{}H\x1b_Ga=T,f=100,i={},c={},r={},C=1,",
-                    a.y + 1,
-                    a.x + 1,
-                    p.id,
-                    a.width,
-                    a.height
-                )?;
-                let mut chunks = p.png.as_bytes().chunks(4096).peekable();
-                while let Some(chunk) = chunks.next() {
-                    let more = chunks.peek().is_some();
-                    write!(out, "q=2,m={};", u8::from(more))?;
-                    out.write_all(chunk)?;
-                    out.write_all(b"\x1b\\")?;
-                    if more {
-                        out.write_all(b"\x1b_G")?;
-                    }
-                }
-                self.0.push((p.id, p.area));
-            }
-            out.write_all(b"\x1b8")?;
-        }
-        out.flush()
-    }
 }

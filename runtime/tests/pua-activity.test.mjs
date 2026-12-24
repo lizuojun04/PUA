@@ -99,6 +99,34 @@ test('result images in /images use the session scoped host reference', async () 
   assert.deepEqual(shown, ['preview.png', 'bytes', 'image']);
 });
 
+test('/images navigates between drafts and results and fetches only the selected result', async () => {
+  const app = new App(() => {});
+  app.key = 'codex/thread';
+  const draft = { id: 1, name: 'draft.png', base64: 'draft' };
+  app.log.apply({ events: [{ type: 'tool.result', callId: 'draw', images: [{ id: 'pic', name: 'result.png' }] }] });
+  const views = [];
+  app.link = {
+    call: async (m) => {
+      assert.equal(views.length, 1);
+      assert.deepEqual(m, { op: 'result-image', key: 'codex/thread', imageId: 'pic' });
+      return 'bytes';
+    },
+  };
+  app.images.set(app.id, [draft]);
+  app.ui.menu = (_, rows, choose) => choose(rows.find((row) => row.label === 'Preview · draft.png').value);
+  app.ui.view = (...args) => {
+    views.push(args);
+    return [-1, 1][views.length - 1];
+  };
+  await app.command('images');
+  assert.deepEqual(views, [
+    ['1/2 · draft.png', 'draft', 'image', true],
+    ['2/2 · result.png', 'bytes', 'image', true],
+    ['1/2 · draft.png', 'draft', 'image', true],
+  ]);
+  assert.deepEqual(app.images.get(app.id), [draft]);
+});
+
 test('Codex does not report model stalls during compaction or concurrent tools and resumes the watchdog', async (t) => {
   let client;
   const cwd = process.cwd();

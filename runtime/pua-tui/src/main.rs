@@ -3,6 +3,7 @@ mod details;
 mod editor;
 mod form;
 mod form_draw;
+mod graphics;
 mod grid;
 mod hive;
 mod image_input;
@@ -17,6 +18,7 @@ mod rich;
 mod scrollback;
 mod sessions;
 mod state;
+mod viewer;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use crossterm::{
@@ -110,9 +112,10 @@ fn main() -> Result<()> {
     let mut terminal = Terminal::new(CrosstermBackend::new(output))?;
     let mut state = State::default();
     state.transcript.tmux = env::var_os("TMUX_PANE").is_some();
-    let mut graphics = previews::Graphics::default();
+    let mut graphics = graphics::Graphics::default();
     let mut dirty = true;
     let mut last_draw = Instant::now();
+    let no_color = env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
     let mut mouse = false;
     let mut overlay = false;
     loop {
@@ -166,7 +169,18 @@ fn main() -> Result<()> {
                 terminal.backend_mut().write_all(b"\x1b[2J\x1b[H")?;
                 terminal.swap_buffers();
             }
+            let image_colors = no_color
+                && state.menu.as_ref().map_or_else(
+                    || !state.draft.edit.images.is_empty(),
+                    |m| m.picture.is_some(),
+                );
+            if image_colors {
+                crossterm::style::force_color_output(true);
+            }
             terminal.draw(|f| state.draw(f))?;
+            if image_colors {
+                crossterm::style::force_color_output(false);
+            }
             graphics.sync(terminal.backend_mut(), &state.placements)?;
             dirty = false;
         }
@@ -189,6 +203,7 @@ fn main() -> Result<()> {
         if !fds[1].revents().is_empty() {
             let n = socket.read(&mut chunk)?;
             if n == 0 {
+                graphics.sync(terminal.backend_mut(), &[])?;
                 break;
             }
             for part in chunk[..n].split_inclusive(|&b| b == b'\n') {

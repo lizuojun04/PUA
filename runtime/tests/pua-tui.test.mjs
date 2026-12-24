@@ -584,7 +584,6 @@ test(
     const homeScreen = await screen('%0');
     assert.ok(homeScreen.includes('F2 Agents'));
     assert.ok(!homeScreen.includes('Recent sessions'));
-    await send('%0', 'F2');
     await expect('%0', '›  Test Echo');
     await send('%0', 'l');
     await expect('%0', 'Launch arguments');
@@ -871,12 +870,12 @@ test(
       await checkTitle(/Test Echo.*\|0$/);
     };
     await launch();
-    await send(shell, '/exit', 'Enter');
+    await send(shell, 'Tab', '/exit', 'Enter');
     await checkTitle(/^sh\|1$/);
     assert.equal(await tm('show-options', '-wqv', '-t', shell, 'automatic-rename'), '');
     await tm('rename-window', '-t', shell, 'Lab #1:终端');
     await launch();
-    await send(shell, 'C-c');
+    await send(shell, 'Tab', 'C-c');
     await checkTitle(/^Lab #1:终端\|0$/);
     await launch();
     await tm('rename-window', '-t', shell, 'My new name');

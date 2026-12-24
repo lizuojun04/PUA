@@ -40,7 +40,40 @@ fn home() -> State {
 }
 
 #[test]
-fn sidebar_is_opt_in_and_slash_navigation_does_not_move_it() {
+fn home_opens_the_session_panel_with_keyboard_focus() {
+    let mut s = home();
+    s.receive(json!({"panel":"sessions"})).unwrap();
+    let text = rows(&screen(&mut s, 150, 30));
+    assert!(text.contains("Title 0") && text.contains("Ask anything"));
+    assert!(matches!(
+        s.panels.focus,
+        Some(crate::panels::Side::Sessions)
+    ));
+    press(&mut s, Tab);
+    assert!(s.panels.focus.is_none());
+}
+
+#[test]
+fn image_gallery_zooms_resets_and_navigates_without_editing_the_draft() {
+    let mut s = home();
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    s.receive(json!({"menu":{"id":33,"gallery":true,"view":{"kind":"image","text":png}}}))
+        .unwrap();
+    for (key, label) in [('1', "100%"), ('+', "125%"), ('-', "100%"), ('0', "Fit")] {
+        press(&mut s, Char(key));
+        assert!(rows(&screen(&mut s, 110, 25)).contains(label));
+    }
+    for (key, step) in [(Left, -1), (Right, 1)] {
+        press(&mut s, key);
+        assert_eq!(s.out.pop(), Some(json!({"id":33,"step":step})));
+    }
+    press(&mut s, Esc);
+    assert_eq!(s.out.pop(), Some(json!({"id":33,"cancel":true})));
+    assert!(s.draft.edit.text.is_empty());
+}
+
+#[test]
+fn sidebar_toggle_and_slash_navigation_are_independent() {
     let mut s = home();
     let start = screen(&mut s, 150, 29);
     assert!(!rows(&start).contains("Title 0"));

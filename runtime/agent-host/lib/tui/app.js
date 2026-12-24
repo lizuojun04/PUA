@@ -219,7 +219,10 @@ export class App extends SessionContext {
     this.home();
     if (opts.key || opts.session || ((opts.agent || fallback.auto) && this.cwd))
       await this.open({ ...opts, cwd: this.cwd, agent: this.agent });
-    else if (opts.agent || fallback.auto) this.ui.notice('Choose /workspace or send a message to pick a folder');
+    else {
+      this.ui.send({ panel: 'sessions' });
+      if (opts.agent || fallback.auto) this.ui.notice('Choose /workspace or send a message to pick a folder');
+    }
   }
   async selectHost(alias = '') {
     const next = await this.connection(alias);
