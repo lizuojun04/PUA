@@ -27,6 +27,8 @@ const TABLE_RULE: Color = palette::AQUA;
 pub struct Row {
     pub kind: String,
     pub text: String,
+    #[serde(rename = "imageMarks")]
+    image_marks: Vec<(usize, u64)>,
     pub body: Option<String>,
     tables: Vec<Vec<Vec<String>>>,
     pub name: String,
@@ -601,7 +603,11 @@ impl Row {
             let text = clean(&self.text);
             let mut raw = match self.kind.as_str() {
                 "user" => {
-                    let body = text.split('\n').map(|s| Line::from(s.to_owned())).collect();
+                    let body = if self.image_marks.is_empty() {
+                        text.split('\n').map(|s| Line::from(s.to_owned())).collect()
+                    } else {
+                        crate::attachments::user_lines(&self.text, &self.image_marks)
+                    };
                     framed_block(body, "User", width, USER_RULE)
                 }
                 "assistant" => markdown(&text, width),

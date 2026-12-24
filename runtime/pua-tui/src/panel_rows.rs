@@ -16,6 +16,8 @@ pub fn layout(
 ) -> Layout {
     let available = height as usize - 3;
     let header = controls + cuts.len();
+    let gap = controls > 0 && controls < count && available >= header + 3;
+    let header = header + usize::from(gap);
     let pin = header < available;
     let pinned = if pin { controls } else { 0 };
     let step = if height >= 15 && available >= header + 2 {
@@ -47,6 +49,9 @@ pub fn layout(
     }
     let mut y = 2;
     for i in (0..pinned).chain(*first..count) {
+        if gap && i == *first {
+            y += 1;
+        }
         if cuts.contains(&i) && y > 2 {
             rows.rules.push(y as u16);
             y += 1;

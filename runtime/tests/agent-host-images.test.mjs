@@ -140,6 +140,20 @@ test('refused input is cleaned immediately, but unknown delivery keeps its files
   await gone(ref);
 });
 
+test('image offsets survive a fresh attachment without reaching the harness', async t => {
+  const { hub, key, socket, session } = await setup(t);
+  const marks = [[0, 3], [3, 1]];
+  const input = { text: '看图', clientMessageId: 'inline', images: marks.map(mark => wireImage({ mark })) };
+  await socket.request({ op: 'submit', key, input });
+  const sent = session.submitted[0];
+  assert.equal(sent.text, '看图');
+  assert.ok(sent.images.every(image => !('mark' in image)));
+  session.emit([{ type: 'user.message', id: sent.clientMessageId, text: sent.text, images: sent.images, source: 'user' }]);
+  const event = hub.attach(key, () => {}).events.find(e => e.type === 'user.message');
+  assert.deepEqual(event.imageMarks, marks);
+  assert.equal(event.images.length, 2);
+});
+
 for (const echoed of [undefined, []]) {
   test(`an echo of the input with ${echoed ? 'an empty images list' : 'no images'} still describes the staged ones`, async t => {
     const { hub, key, session } = await setup(t, { submit(input, session) {

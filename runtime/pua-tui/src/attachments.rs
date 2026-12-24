@@ -4,6 +4,14 @@ use ratatui::prelude::*;
 use std::ops::Range;
 use std::rc::Rc;
 
+fn label(number: u64) -> String {
+    format!("[Image #{number}]")
+}
+
+fn marker(text: String) -> Span<'static> {
+    text.cyan().bold()
+}
+
 #[derive(Clone)]
 pub struct ImageMark {
     pub id: u32,
@@ -20,7 +28,7 @@ impl ImageMark {
 
 impl Edit {
     pub fn attach(&mut self, id: u32, number: u64, data: &str) {
-        let label = format!("[Image #{number}]");
+        let label = label(number);
         let mark = ImageMark {
             id,
             start: self.pos,
@@ -34,6 +42,18 @@ impl Edit {
 
     pub fn image_ids(&self) -> Vec<u32> {
         self.images.iter().map(|m| m.id).collect()
+    }
+
+    pub fn image_offsets(&self) -> Vec<usize> {
+        let mut removed = 0;
+        self.images
+            .iter()
+            .map(|m| {
+                let offset = m.start - removed;
+                removed += m.label.len();
+                offset
+            })
+            .collect()
     }
 
     pub fn prompt(&self) -> String {
@@ -106,7 +126,7 @@ impl Edit {
             if left > offset {
                 line.push_span(text[offset..left].to_owned());
             }
-            line.push_span(text[left..right].to_owned().cyan().bold());
+            line.push_span(marker(text[left..right].to_owned()));
             offset = right;
         }
         if offset < text.len() {
@@ -114,4 +134,33 @@ impl Edit {
         }
         line
     }
+}
+
+pub fn user_lines(text: &str, marks: &[(usize, u64)]) -> crate::rich::Lines {
+    let mut lines = Vec::new();
+    let mut start = 0;
+    let mut line = Line::default();
+    let mut append = |line: &mut Line<'static>, fragment: &str| {
+        for (i, part) in fragment.split('\n').enumerate() {
+            if i > 0 {
+                lines.push(std::mem::take(line));
+            }
+            if !part.is_empty() {
+                line.push_span(crate::rich::clean(part));
+            }
+        }
+    };
+    for &(offset, number) in marks {
+        let end = if offset >= start && text.is_char_boundary(offset) {
+            offset
+        } else {
+            text.len()
+        };
+        append(&mut line, &text[start..end]);
+        line.push_span(marker(label(number)));
+        start = end;
+    }
+    append(&mut line, &text[start..]);
+    lines.push(line);
+    lines
 }

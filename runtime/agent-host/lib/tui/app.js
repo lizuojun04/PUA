@@ -563,16 +563,16 @@ export class App extends SessionContext {
     }
     this.defaults = {};
   }
-  async send(text, queue, imageIds) {
+  async send(text, queue, imageIds, imageOffsets) {
     const draft = this.id;
     const pending = this.images.get(draft);
     const selected = imageIds ? imageIds.map(id => pending?.find(img => img.id === id)) : pending;
     if (selected?.some(img => !img)) throw Error('Attachment missing. Paste the image again.');
     const clientMessageId = randomUUID();
     const { outbox } = this.log;
+    const imageMarks = selected?.map((img, i) => [imageOffsets?.[i] ?? Buffer.byteLength(text), img.number]);
     outbox.set(clientMessageId, {
-      kind: 'user',
-      text: text + (selected?.length ? '  [' + selected.length + ' images]' : ''),
+      kind: 'user', text, ...(imageMarks?.length ? { imageMarks } : {}),
     });
     this.header();
     let placement;
@@ -594,6 +594,7 @@ export class App extends SessionContext {
         text = '/' + text.slice(7);
       }
       const images = selected?.length ? await prepareImages(selected, this.caps?.images, this.renderer) : undefined;
+      images?.forEach((image, i) => { image.mark = imageMarks[i]; });
       placement = this.busy ? (queue || !this.caps.steer ? 'followup' : 'steer') : 'turn';
       const result = await this.call('submit', { placement, input: { clientMessageId, text, images } });
       if (!result.accepted) throw Error(result.reason || 'Input was declined');
@@ -693,7 +694,7 @@ export class App extends SessionContext {
       }
       const { text, queue, imageIds } = event;
       if (imageIds?.length) {
-        await this.send(text, queue, imageIds);
+        await this.send(text, queue, imageIds, event.imageOffsets);
         return this.ui.send({ accepted: event.ticket });
       }
       const match = text.match(/^\/(\S+)\s*([\s\S]*)$/);

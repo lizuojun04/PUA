@@ -1718,7 +1718,12 @@ export class AgentHub {
   }
 
   async #send(live, input, staged, placement) {
-    if (staged) live.inputImages.set(input.clientMessageId, staged.refs);
+    if (staged) {
+      const marks = input.images.map(image => image.mark);
+      const marked = marks.every(m => Array.isArray(m) && m.length === 2 &&
+        Number.isSafeInteger(m[0]) && m[0] >= 0 && Number.isSafeInteger(m[1]) && m[1] > 0);
+      live.inputImages.set(input.clientMessageId, { refs: staged.refs, marks: marked ? marks : undefined });
+    }
     const seed = live.branch.first;
     if (seed) live.branch.first = false;
     const result = await live.session.submit({ text: seed ? live.branch.prefix + input.text : input.text, clientMessageId: input.clientMessageId,
@@ -2492,7 +2497,9 @@ export class AgentHub {
     }
     let images = event.images;
     if (event.type === 'user.message' && live.inputImages.has(event.id)) {
-      if (!images?.length) images = live.inputImages.get(event.id);
+      const { refs, marks } = live.inputImages.get(event.id);
+      if (!images?.length) images = refs;
+      if (marks) event = { ...event, imageMarks: marks };
       live.inputImages.delete(event.id);
     }
     if (!IMAGE_EVENTS.has(event.type) || !images?.length) return event;

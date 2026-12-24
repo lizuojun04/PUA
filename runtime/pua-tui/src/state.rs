@@ -649,7 +649,10 @@ impl State {
                 }
                 self.ticket += 1;
                 let edit = std::mem::take(&mut self.draft.edit);
-                self.out.push(json!({"ticket":self.ticket,"text":edit.prompt(),"imageIds":edit.image_ids(),"queue":k.code==Tab}));
+                self.out.push(json!({
+                    "ticket":self.ticket, "text":edit.prompt(), "queue":k.code==Tab,
+                    "imageIds":edit.image_ids(), "imageOffsets":edit.image_offsets()
+                }));
                 self.sent.insert(self.ticket, edit);
                 self.draft.scroll = None;
             }

@@ -343,9 +343,12 @@ fn session_colors_survive_focus_and_separators_are_not_clickable() {
     s.receive(json!({"recent":list})).unwrap();
     press(&mut s, F(2));
     let buf = screen(&mut s, 152, 34);
-    for y in [4, 6, 9] {
-        assert_eq!(buf[(2, y)].symbol(), "─");
-        assert_eq!(buf[(2, y)].fg, crate::palette::OVERLAY1);
+    assert!((1..37).all(|x| buf[(x, 11)].symbol() == " "));
+    for y in [4, 6, 9, 11] {
+        if y != 11 {
+            assert_eq!(buf[(2, y)].symbol(), "─");
+            assert_eq!(buf[(2, y)].fg, crate::palette::OVERLAY1);
+        }
         s.event(Event::Mouse(MouseEvent {
             kind: MouseEventKind::Down(crossterm::event::MouseButton::Left),
             column: 4,
@@ -365,7 +368,7 @@ fn session_colors_survive_focus_and_separators_are_not_clickable() {
     .into_iter()
     .enumerate()
     {
-        let y = 11 + i as u16 * 2;
+        let y = 12 + i as u16 * 2;
         assert_eq!(buf[(3, y)].symbol(), icon);
         assert_eq!(buf[(3, y)].fg, color);
         assert_eq!(buf[(5, y)].fg, color);
@@ -1083,7 +1086,7 @@ fn image_marks_follow_draft_edits_send_rejection_and_session_switches() {
     assert!(
         pic.content
             .iter()
-            .any(|c| c.symbol() == "┌" && c.fg == Color::White)
+            .any(|c| c.symbol() == "┌" && c.fg == crate::palette::SAPPHIRE)
     );
     press(&mut s, Left);
     press(&mut s, Backspace);
@@ -1097,6 +1100,7 @@ fn image_marks_follow_draft_edits_send_rejection_and_session_switches() {
     press(&mut s, Enter);
     let msg = s.out.pop().unwrap();
     assert_eq!(msg["imageIds"], json!([2]));
+    assert_eq!(msg["imageOffsets"], json!([3]));
     assert_eq!(msg["text"], "前后");
     assert!(s.draft.edit.images.is_empty());
     s.receive(json!({"rejected":msg["ticket"]})).unwrap();
@@ -1117,6 +1121,45 @@ fn image_marks_follow_draft_edits_send_rejection_and_session_switches() {
     key(&mut s, 'u');
     assert_eq!(s.out.pop().unwrap()["ids"], json!([4]));
     assert!(s.draft.edit.images.is_empty());
+}
+
+#[test]
+fn submitted_images_keep_positions_and_only_real_marks_are_styled() {
+    let mut s = home();
+    for id in [1, 2, 3] {
+        if id == 2 {
+            s.event(Event::Paste("\n前后 [Image #1]".into()));
+            s.draft.edit.pos = "[Image #1]\n前".len();
+        }
+        s.receive(json!({"attachImage":{"id":id,"number":id,"base64":""}}))
+            .unwrap();
+    }
+    press(&mut s, Enter);
+    let msg = s.out.pop().unwrap();
+    assert_eq!(msg["text"], "\n前后 [Image #1]");
+    assert_eq!(msg["imageOffsets"], json!([0, 4, 4]));
+    let row = json!({"kind":"user","text":msg["text"],"imageMarks":[[0,1],[4,2],[4,3]]});
+    s.receive(json!({"head":{"id":"a","session":true,"sending":[row]},"commands":[]}))
+        .unwrap();
+    for sending in [true, false] {
+        if !sending {
+            s.receive(json!({"head":{"id":"a","session":true},"commands":[],"rows":[row]}))
+                .unwrap();
+        }
+        let buf = screen(&mut s, 100, 30);
+        let page = rows(&buf);
+        assert!(
+            page.contains("前 [Image #2][Image #3]后  [Image #1]"),
+            "{page}"
+        );
+        let labels: Vec<_> = buf.content.iter().filter(|c| c.symbol() == "[").collect();
+        assert_eq!(labels.len(), 4);
+        assert!(
+            labels[..3].iter().all(|c| c.fg == crate::palette::AQUA
+                && c.modifier.contains(ratatui::style::Modifier::BOLD))
+        );
+        assert_eq!(labels[3].fg, crate::palette::TEXT);
+    }
 }
 
 #[test]

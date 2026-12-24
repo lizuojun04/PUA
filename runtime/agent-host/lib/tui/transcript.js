@@ -93,11 +93,15 @@ export class Transcript {
       const attempt = this.attempts.get(e.attemptId);
       const thought = this.thoughts.get(e.attemptId);
       switch (e.type) {
-        case 'user.message':
+        case 'user.message': {
+          const pending = this.outbox.get(e.id);
           this.outbox.delete(e.id);
-          if (!this.firstPrompt) this.firstPrompt = textOf(e).trim().replace(/\s+/g, ' ').slice(0, 80);
-          put('user', textOf(e) + (e.images?.length ? '  [' + e.images.length + ' images]' : ''));
+          const text = pending?.imageMarks ? pending.text : textOf(e);
+          if (!this.firstPrompt) this.firstPrompt = text.trim().replace(/\s+/g, ' ').slice(0, 80);
+          const imageMarks = pending?.imageMarks ?? e.imageMarks ?? e.images?.map((_, i) => [Buffer.byteLength(text), i + 1]);
+          put('user', text, undefined, imageMarks?.length ? { imageMarks } : {});
           break;
+        }
         case 'assistant.delta':
           if (!e.delta?.text) break;
           if (e.delta.kind === 'reasoning') {

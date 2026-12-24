@@ -1227,8 +1227,19 @@ test('deleting or reordering image marks changes the actual submit payload', asy
     payload = input;
     return { accepted: true };
   };
-  await app.input({ ticket: 1, text: 'inspect', imageIds: [ids[2], ids[0]] });
-  assert.equal(payload.text, 'inspect');
+  await app.input({ ticket: 1, text: '看图', imageIds: [ids[2], ids[0]], imageOffsets: [0, 3] });
+  assert.equal(payload.text, '看图');
+  const marks = [[0, 3], [3, 1]];
+  assert.deepEqual(payload.images.map(img => img.mark), marks);
+  const sent = { kind: 'user', text: '看图', imageMarks: marks };
+  assert.deepEqual(app.log.outbox.get(payload.clientMessageId), sent);
+  const event = { type: 'user.message', id: payload.clientMessageId, text: '看图', images: [{}, {}] };
+  app.log.apply({ events: [event] });
+  assert.deepEqual(app.log.rows, [sent]);
+  assert.equal(app.log.outbox.size, 0);
+  const replay = new Transcript();
+  replay.apply({ events: [{ ...event, imageMarks: marks }, event] });
+  assert.deepEqual(replay.rows, [sent, { ...sent, imageMarks: [[6, 1], [6, 2]] }]);
   assert.deepEqual(
     payload.images.map((img) => img.name),
     ['three', 'one'],

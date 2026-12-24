@@ -1,4 +1,4 @@
-use crate::{editor::Edit, rich};
+use crate::{editor::Edit, palette, rich};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use image::{DynamicImage, ImageFormat};
 use ratatui::{
@@ -113,7 +113,7 @@ pub fn draw(
             let h = ((w as f32 / ratio).round() as u16).clamp(1, rows);
             let outer = Rect::new(x, baseline - h - 2, w + 2, h + 2);
             let inner = outer.inner(Margin::new(1, 1));
-            f.render_widget(Block::bordered().border_style(Color::White), outer);
+            f.render_widget(Block::bordered().border_style(palette::SAPPHIRE), outer);
             if let Some(png) = &p.png {
                 placements.push(Placement {
                     id: m.id,
