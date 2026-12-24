@@ -1,0 +1,161 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SessionActivity } from '../agent-host/lib/agents/session-activity.js';
+import { Transcript } from '../agent-host/lib/tui/transcript.js';
+import { App } from '../agent-host/lib/tui/app.js';
+import { codexBackend } from '../agent-host/lib/vendor/agent-backends/agent-backends.mjs';
+
+test('settling requests reveals the still-running tool, then the subagent, until interrupted', () => {
+  const activity = new SessionActivity();
+  activity.apply({ type: 'turn.start' });
+  activity.apply({ type: 'subagent.start', agentId: 'child', parentCallId: 'spawn' });
+  activity.apply({ type: 'tool.call', callId: 'a', name: 'shell' });
+  activity.apply({ type: 'permission.request', request: { requestId: 'perm' } });
+  activity.apply({ type: 'question.request', request: { requestId: 'ask' } });
+  assert.equal(activity.current.kind, 'approval');
+  activity.apply({ type: 'permission.settled', requestId: 'perm' });
+  assert.equal(activity.current.kind, 'question');
+  activity.apply({ type: 'question.settled', requestId: 'ask' });
+  assert.equal(activity.current.callId, 'a');
+  activity.apply({ type: 'tool.result', callId: 'a' });
+  assert.equal(activity.current.kind, 'subagent');
+  activity.apply({ type: 'turn.end', reason: { kind: 'interrupted' } });
+  assert.equal(activity.current, undefined);
+});
+
+test('compaction is visible and a successful standalone compact is a valid turn', () => {
+  const log = new Transcript();
+  log.apply({ events: [{ type: 'turn.start' }, { type: 'compaction.start' }] });
+  assert.equal(log.activity, 'Compacting context');
+  log.apply({
+    events: [
+      { type: 'compaction.end', ok: true },
+      { type: 'turn.end', reason: { kind: 'completed' } },
+    ],
+  });
+  assert.equal(log.failed, false);
+  assert.equal(log.activity, undefined);
+  assert.ok(log.rows.some((r) => r.text === 'Context compacted'));
+  log.apply({ events: [{ type: 'turn.start' }, { type: 'turn.end' }] });
+  assert.equal(log.failed, true);
+  const failure = new Transcript();
+  failure.apply({
+    events: [
+      { type: 'turn.start' },
+      { type: 'compaction.start' },
+      { type: 'compaction.end', ok: false, error: 'Unavailable' },
+      { type: 'turn.end' },
+    ],
+  });
+  assert.equal(failure.failed, true);
+  assert.deepEqual(
+    failure.rows.map((r) => r.text),
+    ['Compaction failed · Unavailable'],
+  );
+});
+
+test('TUI keeps tool progress, plans, hook outcomes, worker lanes and relays separate', () => {
+  const log = new Transcript();
+  log.apply({
+    events: [
+      { type: 'todo.write', items: [{ content: 'Check', status: 'in_progress' }] },
+      { type: 'todo.write', items: [{ content: 'Check', status: 'completed' }] },
+      { type: 'notice', key: 'hook:1', level: 'info', text: 'Hook started', hook: {} },
+      { type: 'notice', key: 'hook:1', level: 'info', text: 'Hook blocked', hook: { status: 'blocked' } },
+      { type: 'subagent.start', agentId: 'worker', parentCallId: 'spawn' },
+      { type: 'tool.call', parentCallId: 'spawn', name: 'read', callId: 'same' },
+      { type: 'tool.call', name: 'write', callId: 'same' },
+      { type: 'tool.progress', callId: 'same', elapsedMs: 3210, message: 'halfway' },
+      { type: 'agent.message', message: { messageId: 'm', to: 'worker', text: 'Check this', state: 'issued' } },
+      { type: 'agent.message', message: { messageId: 'm', state: 'delivered' } },
+    ],
+  });
+  assert.equal(log.lanes.get('spawn').rows[0].name, 'read');
+  assert.equal(log.rows.filter((r) => r.kind === 'plan').length, 1);
+  assert.deepEqual(
+    log.rows.map((r) => r.text),
+    ['✓ Check', 'Hook blocked', 'write', 'Agent → worker · Check this · delivered'],
+  );
+  assert.equal(log.rows[1].kind, 'warning');
+  assert.equal(log.rows[2].progress, '3s · halfway');
+});
+
+test('result images in /images use the session scoped host reference', async () => {
+  const app = new App(() => {});
+  app.key = 'codex/thread';
+  app.log.apply({ events: [{ type: 'tool.result', callId: 'draw', images: [{ id: 'pic', name: 'preview.png' }] }] });
+  app.link = {
+    call: async (m) => {
+      assert.deepEqual(m, { op: 'result-image', key: 'codex/thread', imageId: 'pic' });
+      return 'bytes';
+    },
+  };
+  let shown;
+  app.ui.menu = (_, rows, choose) => choose(rows.find((row) => row.value.id === 'pic').value);
+  app.ui.view = (...args) => {
+    shown = args;
+  };
+  await app.command('images');
+  assert.deepEqual(shown, ['preview.png', 'bytes', 'image']);
+});
+
+test('Codex does not report model stalls during compaction or concurrent tools and resumes the watchdog', async (t) => {
+  let client;
+  const cwd = process.cwd();
+  const hub = {
+    async call(method) {
+      if (method === 'thread/resume')
+        return { model: 'mock', thread: { id: 'thread', turns: [] }, initialTurnsPage: { data: [], nextCursor: null } };
+      return {};
+    },
+    attach(_, sink) {
+      client = sink;
+      return () => {};
+    },
+    onGlobalRequest() {},
+    onGlobal() {
+      return () => {};
+    },
+  };
+  const session = await codexBackend.open(
+    { kind: 'resume', sessionId: 'thread', cwd },
+    { cwd, locale: () => 'en', debug() {}, sharedCodex: async () => ({ hub, release() {} }) },
+    { executable: { path: 'codex', version: '0.180.0' }, env: { HOME: cwd } },
+  );
+  const events = [];
+  session.subscribe((batch) => events.push(...batch));
+  const feed = (method, args) => client.notification(method, { threadId: 'thread', turnId: 't', ...args });
+  const stalled = () => events.filter((e) => e.key === 'codex-model-stalled').length;
+  const compact = { type: 'contextCompaction', id: 'cc' };
+  const sleep = { type: 'sleep', id: 's', durationMs: 180000 };
+  const view = { type: 'imageView', id: 'view', path: '/fixture.png' };
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    feed('turn/started', { turn: { id: 't', status: 'inProgress', items: [] } });
+    feed('item/started', { item: compact });
+    t.mock.timers.tick(180000);
+    assert.equal(stalled(), 0);
+    feed('item/completed', { item: compact });
+    feed('thread/compacted', {});
+    assert.deepEqual(
+      events.filter((e) => e.type.startsWith('compaction.')).map((e) => e.type),
+      ['compaction.start', 'compaction.end'],
+    );
+    feed('item/started', { item: { ...compact, id: 'next' } });
+    feed('thread/compacted', {});
+    feed('item/completed', { item: { ...compact, id: 'next' } });
+    assert.equal(events.filter((e) => e.type === 'compaction.end').length, 2);
+    feed('item/started', { item: sleep });
+    feed('item/started', { item: view });
+    feed('item/completed', { item: view });
+    t.mock.timers.tick(180000);
+    assert.equal(stalled(), 0);
+    feed('item/completed', { item: sleep });
+    t.mock.timers.tick(120001);
+    assert.equal(stalled(), 1);
+    feed('turn/completed', { turn: { id: 't', status: 'completed', items: [] } });
+  } finally {
+    t.mock.timers.reset();
+    await session.dispose();
+  }
+});

@@ -28,8 +28,9 @@ export function sessionEvent({ type, time, seq, data: d }, attempt) {
       isError: !!d.message.isError, text: textOf(d.message.content) };
     case 'request/context': return { ...at, type: 'context.capacity', contextWindow: d.contextWindow };
     case 'todo/write': return { ...at, type: 'todo.write', items: d.todos };
-    case 'compaction/start': return { ...at, type: 'compaction.start' };
-    case 'compaction/end': return { ...at, type: 'compaction.end' };
+    case 'compaction/start': return { ...at, type: 'compaction.start', trigger: d?.trigger, preTokens: d?.preTokens };
+    case 'compaction/end': return { ...at, type: 'compaction.end', ok: d?.ok ?? !d?.error,
+      error: d?.error?.message ?? d?.error, postTokens: d?.postTokens, summary: d?.summary };
   }
 }
 

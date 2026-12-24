@@ -41,6 +41,11 @@ export class Transcript {
   thoughts = new Map();
   tools = new Map();
   workers = new Map();
+  lanes = new Map();
+  relays = new Map();
+  pictures = new Map();
+  todos = [];
+  compacted = undefined;
   pending = new Map();
   outbox = new Map();
   queued = [];
@@ -49,6 +54,16 @@ export class Transcript {
   diagnostics = new Map();
   turnRow = 0;
   get activity() {
+    const a = this.hostActivity;
+    if (a?.kind === 'compaction' || this.compaction !== undefined) return 'Compacting context';
+    if (a?.kind === 'tool') {
+      const elapsed = a.elapsedMs == null ? '' : Math.floor(a.elapsedMs / 1000) + 's';
+      return ['Running ' + (this.metrics.tools.get(a.callId) || a.name), elapsed, a.message].filter(Boolean).join(' · ');
+    }
+    if (a?.kind === 'thinking') return 'Thinking';
+    if (a?.kind === 'writing') return 'Generating';
+    if (a?.kind === 'planning') return 'Updating plan';
+    if (a?.kind === 'subagent') return 'Running subagent';
     if (this.thinking !== undefined) return 'Thinking';
     if (this.generating !== undefined) return 'Generating';
     const tool = this.metrics.tools.values().next().value;
@@ -88,11 +103,52 @@ export class Transcript {
         for (const task of this.workers.values())
           if (task.taskId && !e.taskIds.includes(task.taskId) && task.status === 'running') task.status = 'completed';
       }
-      if (e.parentCallId) continue;
+      if (e.parentCallId) {
+        if (!e.type.startsWith('subagent.')) {
+          const { parentCallId, ...event } = e;
+          if (!this.lanes.has(parentCallId)) this.lanes.set(parentCallId, new Transcript());
+          const lane = this.lanes.get(parentCallId);
+          lane.apply({ events: [event] });
+          for (const [id, image] of lane.pictures) this.pictures.set(id, image);
+        }
+        continue;
+      }
+      if (e.type === 'tool.result' || e.type === 'assistant.message') {
+        for (const image of e.images || []) {
+          this.pictures.set(image.id, image);
+          put('meta', 'Image · ' + (image.name || image.id) + ' · /images to preview');
+        }
+      }
       this.metrics.apply(e);
       const attempt = this.attempts.get(e.attemptId);
       const thought = this.thoughts.get(e.attemptId);
       switch (e.type) {
+        case 'compaction.start':
+          finishThought(e.time);
+          this.compaction = put('meta', 'Compacting context', this.compaction);
+          break;
+        case 'compaction.end': {
+          const ok = e.ok !== false;
+          const tokens = e.preTokens != null && e.postTokens != null ? ' · ' + e.preTokens + ' → ' + e.postTokens + ' tokens' : '';
+          put(ok ? 'completion' : 'error', ok ? 'Context compacted' + tokens : 'Compaction failed' + (e.error ? ' · ' + e.error : ''), this.compaction);
+          this.compaction = undefined;
+          this.compacted = ok;
+          break;
+        }
+        case 'todo.write': {
+          this.todos = e.items;
+          const items = this.todos.map(item => ({ completed: '✓ ', in_progress: '› ' }[item.status] || '○ ') + item.content);
+          this.plan = put('plan', items.join('\n'), this.plan);
+          break;
+        }
+        case 'agent.message': {
+          const msg = e.message;
+          const prev = this.relays.get(msg.messageId);
+          const text = msg.text ? [msg.from || 'Agent', '→', msg.to, '·', msg.text].join(' ') : prev?.text || msg.messageId;
+          const index = put('meta', text + ' · ' + msg.state, prev?.index);
+          this.relays.set(msg.messageId, { index, text });
+          break;
+        }
         case 'user.message': {
           const pending = this.outbox.get(e.id);
           this.outbox.delete(e.id);
@@ -167,6 +223,14 @@ export class Transcript {
           this.tools.set(e.callId, index);
           break;
         }
+        case 'tool.progress': {
+          const index = this.tools.get(e.callId);
+          if (index === undefined) break;
+          const row = this.rows[index];
+          const progress = [e.elapsedMs == null ? '' : Math.floor(e.elapsedMs / 1000) + 's', e.message].filter(Boolean).join(' · ');
+          put('tool', row.text, index, { ...row, progress });
+          break;
+        }
         case 'tool.output':
         case 'tool.result': {
           const i = this.tools.get(e.callId);
@@ -198,7 +262,11 @@ export class Transcript {
             this.diagnostics.set(e.key || e.text, noticeText(e.text, e.key));
             break;
           }
-          if (e.text && ['warning', 'error'].includes(e.level)) {
+          if (e.hook) {
+            const failed = ['failed', 'blocked'].includes(e.hook.status);
+            const index = put(failed ? 'warning' : 'meta', e.text, this.notices.get(e.key));
+            this.notices.set(e.key, index);
+          } else if (e.text && ['warning', 'error'].includes(e.level)) {
             const index = put(e.level, noticeText(e.text, e.key), this.notices.get(e.key));
             if (e.key) this.notices.set(e.key, index);
           }
@@ -209,6 +277,9 @@ export class Transcript {
           this.thoughts.clear();
           this.attempts.clear();
           this.turnRow = this.rows.length;
+          this.compacted = undefined;
+          this.plan = undefined;
+          this.todos = [];
           this.notices.clear();
           this.finished = false;
           this.failed = false;
@@ -250,14 +321,19 @@ export class Transcript {
           const success = ['completed', 'done', 'success'].includes(kind);
           finishThought(e.time, !success);
           this.generating = undefined;
+          if (this.compaction !== undefined) {
+            put('meta', 'Compaction stopped', this.compaction);
+            this.compaction = undefined;
+          }
           const reply = this.rows.slice(this.turnRow).some((r) => r.kind === 'assistant' && r.text.trim());
-          this.failed = !stopped && (!success || !reply);
+          this.failed = !stopped && (!success || (!reply && !this.compacted));
           if (stopped) put('meta', 'Stopped');
           else if (!success) {
             const message =
               reason.message || reason.error?.message || reason.detail || reason.label || e.message || kind;
             put('error', (kind === 'blocked' ? 'Blocked · ' : 'Failed · ') + noticeText(message));
-          } else if (!reply) put('warning', 'Turn ended without an assistant reply');
+          } else if (!reply && this.compacted === false) break;
+          else if (!reply && !this.compacted) put('warning', 'Turn ended without an assistant reply');
           else put('completion', completion(this.metrics.lastDuration, e.time));
           break;
         }
@@ -270,6 +346,7 @@ export class Transcript {
           break;
       }
     }
+    this.hostActivity = frame.activity;
     Object.assign(this, { activeTurn: frame.activeTurn, instanceId: frame.instanceId, cost: frame.cost });
     if (frame.status) this.status = frame.status;
     if (frame.model) this.model = frame.model;

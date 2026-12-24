@@ -160,6 +160,7 @@ class _SessionFeed {
         key,
         _eventsAfter(from),
         turn: _turnOf(state),
+        activity: asMap(state['activity']),
         cost: AgentSessionCost.fromJson(state['cost']),
         reset: reset,
       ),

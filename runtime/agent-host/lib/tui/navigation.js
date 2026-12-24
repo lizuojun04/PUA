@@ -85,9 +85,10 @@ export function trajectory(log) {
   const steps = [];
   for (const row of log.rows) {
     if (row.kind === 'user') steps.push('## ' + row.text.split('\n')[0]);
+    if (['plan', 'meta', 'completion', 'warning'].includes(row.kind) && row.text) steps.push(row.text);
     if (row.kind === 'tool' || row.kind === 'error') {
       const mark = row.failed || row.kind === 'error' ? '×' : row.done ? '✓' : '●';
-      steps.push(mark + ' ' + row.text + (row.body ? '\n\n```text\n' + row.body + '\n```' : ''));
+      steps.push(mark + ' ' + row.text + (row.progress ? ' · ' + row.progress : '') + (row.body ? '\n\n```text\n' + row.body + '\n```' : ''));
     }
   }
   return steps.join('\n\n') || 'No steps yet';

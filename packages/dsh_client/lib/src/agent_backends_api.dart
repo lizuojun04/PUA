@@ -239,6 +239,7 @@ class AgentLiveSession {
     this.model,
     this.title,
     this.turn,
+    this.activity,
     this.cost,
     this.startedAt,
     this.lastActive,
@@ -256,6 +257,7 @@ class AgentLiveSession {
       model: asString(map['model']),
       title: asString(map['title']),
       turn: _turnOf(map),
+      activity: asMap(map['activity']),
       cost: AgentSessionCost.fromJson(map['cost']),
       startedAt: _instant(map['startedAt']),
       lastActive: _instant(map['lastActive']),
@@ -273,6 +275,7 @@ class AgentLiveSession {
   final int? clients;
 
   final AgentTurnTarget? turn;
+  final JsonMap? activity;
 
   final AgentSessionCost? cost;
 
@@ -726,12 +729,13 @@ sealed class AgentChannelPush {
 }
 
 final class AgentEventsPush extends AgentChannelPush {
-  const AgentEventsPush(this.key, this.events, {this.turn, this.cost, this.reset = false});
+  const AgentEventsPush(this.key, this.events, {this.turn, this.cost, this.activity, this.reset = false});
   final String key;
   final List<JsonMap> events;
 
   final AgentTurnTarget? turn;
   final AgentSessionCost? cost;
+  final JsonMap? activity;
 
   final bool reset;
 }
@@ -1286,6 +1290,7 @@ class AgentChannel {
             asString(message['key']) ?? '',
             asListOrEmpty(message['events']).map(asMapOrEmpty).toList(growable: false),
             turn: _turnOf(message),
+            activity: asMap(message['activity']),
             cost: AgentSessionCost.fromJson(message['cost']),
           ),
         );

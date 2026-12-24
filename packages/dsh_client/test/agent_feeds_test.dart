@@ -139,10 +139,12 @@ void main() {
       'type': 'host.state',
       'instanceId': 'i1',
       'activeTurn': {'turn': 1, 'turnToken': 4},
+      'activity': {'kind':'compaction'},
     });
     final channel = host.channel(), pushed = <AgentChannelPush>[];
     channel.pushes.listen(pushed.add);
     final attachment = await channel.attach(key);
+    expect(attachment.session.activity?['kind'], 'compaction');
     expect(attachment.session.turn, (instanceId: 'i1', turnToken: 4));
     expect(attachment.events, hasLength(1));
     await settle();
@@ -150,6 +152,7 @@ void main() {
     host.tell({'type': 'host.closed', 'reason': 'ended'});
     await settle();
     expect((pushed.whereType<AgentEventsPush>().last).turn, isNull);
+    expect(pushed.whereType<AgentEventsPush>().last.activity, isNull);
     expect((pushed.last as AgentClosedPush).reason, 'ended');
   });
 

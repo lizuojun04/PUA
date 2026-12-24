@@ -30,6 +30,7 @@ pub struct Row {
     #[serde(rename = "imageMarks")]
     image_marks: Vec<(usize, u64)>,
     pub body: Option<String>,
+    pub progress: Option<String>,
     tables: Vec<Vec<Vec<String>>>,
     pub name: String,
     pub shell: bool,
@@ -463,6 +464,7 @@ impl Row {
                 &self.text,
                 self.shell,
                 self.body.as_deref(),
+                self.progress.as_deref(),
             ))
         });
         layout.height(width)
@@ -612,6 +614,10 @@ impl Row {
                 }
                 "assistant" => markdown(&text, width),
                 "shortcuts" => tables(&self.tables, width),
+                "plan" => text
+                    .lines()
+                    .map(|s| Line::from(s.to_string()).fg(palette::AQUA))
+                    .collect(),
                 "completion" => vec![Line::from(text).gray()],
                 "grid" => crate::grid::table(&text.lines().collect::<Vec<_>>(), width),
                 "warning" | "error" => text
@@ -636,6 +642,9 @@ impl Row {
                     }
                 }
             };
+            if let Some(progress) = &self.progress {
+                raw.push(Line::from(clean(progress)).fg(palette::SAPPHIRE));
+            }
             if let Some(body) = &self.body
                 && expanded
             {

@@ -21330,6 +21330,10 @@ function closeTurn(ctx, out, reason, time) {
     out.push({ type: "tool.result", seq: ctx.nextSeq(), turn: ctx.turn, step: ctx.step, callId, isError: true, time, content: [], text: "", errorText: interrupted ? codexText("codex-interrupted") : codexText("codex-tool-unfinished") });
   }
   ctx.openTools.clear();
+  if (ctx.compacting) {
+    ctx.compacting = false;
+    out.push({ type: "compaction.end", ok: reason.kind === "completed", error: reason.message, time });
+  }
   closeStep(ctx, out);
   ctx.turnOpen = false;
   out.push({ type: "turn.end", turn: ctx.turn, reason, time, ...ctx.turnUsage === void 0 ? {} : { usage: ctx.turnUsage } });
@@ -21447,10 +21451,15 @@ ${reasoning}`;
     case "contextCompaction": {
       settleAttempt(ctx, out, time);
       if (phase === "started") {
-        ctx.compactionSeen = true;
+        ctx.compactionSeen = ctx.compacting = true;
         out.push({ type: "compaction.start", trigger: ctx.compactRequested ? "manual" : "auto", cancellable: false, time });
       } else {
-        out.push({ type: "compaction.end", ok: true, contextReplaced: true, time });
+        if (ctx.compactionSeen && !ctx.compacting) return out;
+        ctx.compactionSeen = true;
+        ctx.compacting = false;
+        const error = str3(item.error?.message) ?? str3(item.error);
+        const ok = !error && item.status !== "failed" && item.status !== "interrupted";
+        out.push({ type: "compaction.end", ok, error, contextReplaced: ok, time });
       }
       return out;
     }
@@ -23290,7 +23299,7 @@ function createLiveTranslator(ctx, settings, sandboxAvailable) {
       case NOTIFY.mcpToolCallProgress: {
         const callId = str3(params.itemId);
         const open = callId === void 0 ? void 0 : ctx.openTools.get(callId);
-        if (callId !== void 0 && open !== void 0) out.push({ type: "tool.progress", callId, elapsedMs: Math.max(0, now2 - open.startedAt) });
+        if (callId !== void 0 && open !== void 0) out.push({ type: "tool.progress", callId, message: str3(params.message), elapsedMs: Math.max(0, now2 - open.startedAt) });
         return out;
       }
       case NOTIFY.turnPlanUpdated: {
@@ -23398,7 +23407,11 @@ function createLiveTranslator(ctx, settings, sandboxAvailable) {
         out.push({ type: "notice", level: "info", key: "strict-review", text: codexText("codex-strict-review") });
         return out;
       case NOTIFY.threadCompacted:
-        if (!ctx.compactionSeen) out.push({ type: "compaction.end", ok: true, contextReplaced: true, time: now2 });
+        if (ctx.compacting || !ctx.compactionSeen) {
+          ctx.compactionSeen = true;
+          ctx.compacting = false;
+          out.push({ type: "compaction.end", ok: true, contextReplaced: true, time: now2 });
+        }
         return out;
       case NOTIFY.threadClosed:
       case NOTIFY.threadArchived:
@@ -23420,7 +23433,7 @@ function createLiveTranslator(ctx, settings, sandboxAvailable) {
         out.push({
           type: "notice",
           level: "info",
-          key: `hook:${id}`,
+          key: `hook:${id}`, hook: { event, status, duration },
           text: method === NOTIFY.hookStarted ? codexText("codex-hook-started", { event }) : codexText(status === "failed" || status === "blocked" ? "codex-hook-failed" : "codex-hook-done", { event, duration: duration === void 0 ? "" : `${Math.round(duration)} ms` })
         });
         return out;
@@ -24877,6 +24890,7 @@ function createCodexActivity(deps) {
   let blocked = false;
   let waiting;
   let stalled;
+  const inFlight = new Set();
   let closed = false;
   const set2 = (phase, line) => {
     if (closed || view.phase === phase && view.line === line && view.lang === codexLocale()) return;
@@ -24892,7 +24906,7 @@ function createCodexActivity(deps) {
   };
   const wait = () => {
     clearWait();
-    if (!active || blocked || view.phase === "tool") return;
+    if (!active || blocked || inFlight.size) return;
     waiting = deps.clock.setTimeout(() => set2("waiting", codexText("codex-model-waiting")), 3e4);
     stalled = deps.clock.setTimeout(() => deps.emit([{ type: "notice", level: "warning", key: "codex-model-stalled", text: codexText("codex-model-stalled") }]), 12e4);
   };
@@ -24907,6 +24921,17 @@ function createCodexActivity(deps) {
     notification(method, params) {
       if (closed) return;
       const now2 = deps.now();
+      const current = rec4(params.item);
+      if (method === NOTIFY.turnCompleted || method === NOTIFY.threadStatusChanged && params.status?.type === "idle") inFlight.clear();
+      if (method === NOTIFY.threadCompacted || method === NOTIFY.itemCompleted && current?.type === "contextCompaction") {
+        inFlight.delete("compact");
+        if (view.phase === "compaction") set2("thinking", codexText("codex-working-thinking"));
+      }
+      if (method === NOTIFY.itemStarted || method === NOTIFY.itemCompleted) {
+        const key = current?.type === "contextCompaction" ? "compact" : current?.id;
+        if (method === NOTIFY.itemCompleted) inFlight.delete(key);
+        else if (current?.type === "contextCompaction" || TOOL_ITEM_TYPES.has(current?.type)) inFlight.add(key);
+      }
       if (method === NOTIFY.turnStarted) {
         active = true;
         blocked = false;
@@ -24939,6 +24964,15 @@ function createCodexActivity(deps) {
           case "mcpToolCall":
             set2("tool", `${str3(item?.server) ?? "MCP"}.${str3(item?.tool) ?? ""}`);
             break;
+          case "contextCompaction":
+            set2("compaction", "Compacting context");
+            break;
+          case "imageView":
+          case "imageGeneration":
+          case "dynamicToolCall":
+          case "sleep":
+            set2("tool", str3(item?.tool) ?? item.type);
+            break;
           case "webSearch":
             set2("tool", str3(item?.query) ?? "");
             break;
@@ -24952,7 +24986,7 @@ function createCodexActivity(deps) {
         const item = rec4(params.item);
         if (str3(item?.type) === "agentMessage" && str3(item?.phase) === "commentary") {
           set2("thinking", codexText("codex-working-thinking"));
-        } else if (["commandExecution", "fileChange", "mcpToolCall", "collabAgentToolCall", "webSearch"].includes(str3(item?.type) ?? "")) {
+        } else if (TOOL_ITEM_TYPES.has(item?.type)) {
           view = { ...view, toolCount: view.toolCount + 1 };
           set2("thinking", codexText("codex-working-thinking"));
         }
@@ -24960,6 +24994,7 @@ function createCodexActivity(deps) {
       wait();
     },
     reset() {
+      inFlight.clear();
       active = false;
       blocked = false;
       clearWait();
@@ -28123,6 +28158,10 @@ var AcpTranslator = class {
     this.step = 0;
     this.turnOpen = false;
     this.afterTool = false;
+    if (this.compacting) {
+      this.compacting = false;
+      events.push({ type: "compaction.end", ok: reason.kind === "completed", error: reason.message, time: now() });
+    }
     if (usage !== void 0) events.push({ type: "usage", seq: ++this.seq, turn: this.turn, usage, time: now() });
     events.push({ type: "turn.end", turn: this.turn, reason, time: now(), ...usage === void 0 ? {} : { usage }, ...this.cost === void 0 ? {} : { cost: this.cost } });
     return events;
@@ -29067,6 +29106,11 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
       preparing = void 0;
       const blocks = input.blocks ?? [{ type: "text", text: input.text }];
       const started = [...translator.userPrompt(input.clientMessageId, input.text, blocks, input.images), { type: "session.status", status: "running" }];
+      const command = input.text.trim().match(/^\/(compact|compress)(?:\s|$)/u)?.[1];
+      if (command && commands.some(c => c.name.replace(/^\//, "") === command)) {
+        translator.compacting = true;
+        started.push({ type: "compaction.start", trigger: "manual", time: now() });
+      }
       let finished = false;
       const finish = (events) => {
         clearCancel();

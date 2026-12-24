@@ -192,6 +192,7 @@ class AgentTranscript {
   int? _openTurn;
 
   String status = 'idle';
+  JsonMap? activity;
   String? model;
   String? title;
   String? mode;
@@ -277,6 +278,7 @@ class AgentTranscript {
   }
 
   void _clear() {
+    activity = null;
     _order.clear();
     _items.clear();
     _attemptRow.clear();
@@ -441,6 +443,11 @@ class AgentTranscript {
         );
       case 'tool.call':
         _toolCall(event);
+      case 'tool.progress':
+        _setTool(asString(event['callId']), (tool) {
+          if (tool.status != ToolStatus.running) return tool;
+          return _tool(tool, meta: {...?asMap(tool.meta), 'elapsedMs': event['elapsedMs'], 'progress': event['message']});
+        });
       case 'tool.output':
         _toolOutput(event);
       case 'tool.result':
@@ -520,7 +527,7 @@ class AgentTranscript {
           if (!live.contains(task.id) && task.live) task.status = 'completed';
         }
       case 'compaction.start':
-        _compactions.add(AgentCompaction(++_cursor, trigger: asString(event['trigger']) ?? 'auto'));
+        _compactions.add(AgentCompaction(++_cursor, trigger: asString(event['trigger']) ?? 'auto')..preTokens = asInt(event['preTokens']));
       case 'compaction.end':
         var compaction = compacting;
         if (compaction == null) _compactions.add(compaction = AgentCompaction(++_cursor, trigger: 'auto'));
@@ -529,7 +536,7 @@ class AgentTranscript {
           ..ok = event['ok'] != false
           ..summary = asString(event['summary']) ?? compaction.summary
           ..error = asString(event['error'])
-          ..preTokens = asInt(event['preTokens'])
+          ..preTokens = asInt(event['preTokens']) ?? compaction.preTokens
           ..postTokens = asInt(event['postTokens']);
         if (compaction.postTokens != null) contextUsed = compaction.postTokens;
       case 'context.capacity':
@@ -570,7 +577,9 @@ class AgentTranscript {
       case 'notice':
         final text = asString(event['text']) ?? '';
         final key = asString(event['key']);
-        switch (asString(event['level'])) {
+        final hook = asMap(event['hook']);
+        final failed = hook?['status'] == 'failed' || hook?['status'] == 'blocked';
+        switch (failed ? 'warning' : asString(event['level'])) {
           case 'error':
             _notice('error', text, key: key);
           case 'warning':
@@ -604,6 +613,13 @@ class AgentTranscript {
     }
     final reason = asMapOrEmpty(event['reason']);
     final kind = asString(reason['kind']) ?? 'completed';
+    activity = null;
+    if (compacting case final pending?) {
+      pending
+        ..done = true
+        ..ok = kind == 'completed'
+        ..error = asString(reason['message']);
+    }
     final cost = asMap(event['cost']);
     final amount = asNum(cost?['amount']);
     if (amount != null) this.cost = (amount: amount.toDouble(), currency: asString(cost!['currency']) ?? 'USD');

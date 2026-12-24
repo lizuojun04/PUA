@@ -48,6 +48,7 @@ class SessionContext {
   call(op, data = {}, onProgress) {
     const scoped =
       [
+        'result-image',
         'submit',
         'submission',
         'cancel',
@@ -369,7 +370,7 @@ export class App extends SessionContext {
     const status =
       log.pending.size || log.status === 'requires-action'
         ? 'Waiting'
-        : this.busy
+        : this.busy || log.hostActivity?.kind === 'compaction'
           ? 'Working'
           : log.outbox.size
             ? 'Sending'

@@ -1106,7 +1106,9 @@ class _ConversationLoading extends StatelessWidget {
 }
 
 RunActivity? _activityOf(AgentChatView view) {
-  if (!view.running && view.transcript.compacting == null) return null;
+  final activity = view.transcript.activity;
+  final phase = activity?['kind'];
+  if (!view.running && view.transcript.compacting == null && phase == null) return null;
   final trace = view.turns.where((t) => t.end == null).lastOrNull;
   final spans = trace?.spans ?? const <TraceSpan>[];
   final todos = view.transcript.activeTodos;
@@ -1132,7 +1134,9 @@ RunActivity? _activityOf(AgentChatView view) {
     toolsDone: spans.where((s) => s.kind == TraceKind.tool && !s.open).length,
   );
   if (view.stopping) return make(ActivityKind.stopping, appL10n.commonStopping);
-  if (view.transcript.compacting != null) return make(ActivityKind.compaction, appL10n.activityCompacting);
+  if (phase == 'compaction' || view.transcript.compacting != null) {
+    return make(ActivityKind.compaction, appL10n.activityCompacting);
+  }
   if (view.questions.isNotEmpty) {
     final question = view.questions.first.questions.firstOrNull?.question ?? '';
     return make(
@@ -1149,20 +1153,32 @@ RunActivity? _activityOf(AgentChatView view) {
         : '${toolVerb(tool, ToolView.of(tool))} ${ToolView.of(tool).summary}';
     return make(ActivityKind.approval, appL10n.commonWaitingApproval, detail: detail.trim(), tool: request.toolName);
   }
+  if (phase == 'planning') return make(ActivityKind.tool, appL10n.activityVerbTodo);
+  if (phase == 'subagent') return make(ActivityKind.tool, appL10n.activityVerbSubagent);
+  if (phase == 'thinking') return make(ActivityKind.thinking, appL10n.activityThinkingNow);
+  if (phase == 'writing') return make(ActivityKind.writing, appL10n.activityWriting);
   for (final item in view.items.reversed) {
     switch (item) {
       case ToolChatItem(:final status) when status == ToolStatus.running || status == ToolStatus.streaming:
+        if (phase == 'tool' && item.callId != activity?['callId']) continue;
         final tool = ToolView.of(item);
+        final meta = item.meta;
+        final progress = activity?['message'] ?? (meta is Map ? meta['progress'] : null);
+        final elapsed = activity?['elapsedMs'] ?? (meta is Map ? meta['elapsedMs'] : null);
         final since = spans.where((s) => s.callId == item.callId).lastOrNull?.start;
         return make(
           ActivityKind.tool,
           toolVerb(item, tool),
-          detail: tool.summary,
-          code: tool.summaryIsCode,
+          detail: [
+            if (elapsed is num) '${elapsed ~/ 1000}s',
+            if (progress is String && progress.isNotEmpty) progress else if (tool.summary.isNotEmpty) tool.summary,
+          ].join(' · '),
+          code: progress == null && tool.summaryIsCode,
           tool: item.name,
           since: since,
         );
       case AssistantChatItem(:final streaming, :final text, :final reasoning) when streaming:
+        if (phase == 'tool') continue;
         final writing = text.trimLeft().isNotEmpty;
         return make(
           writing
@@ -1178,6 +1194,9 @@ RunActivity? _activityOf(AgentChatView view) {
         continue;
     }
     break;
+  }
+  if (phase == 'tool') {
+    return make(ActivityKind.tool, activity!['name'] as String, detail: activity['message'] as String? ?? '');
   }
   return make(ActivityKind.waiting, appL10n.activityThinkingNow);
 }

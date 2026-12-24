@@ -210,3 +210,54 @@ test('only the inviting view can cancel its pairing, disconnect withdraws the in
   assert.ok(!gateway.state().pairing);
   other.close();
 });
+
+test('an advertised ACP compress command is visible on reattach and clears at completion', {timeout: 15000}, async t => {
+  const { host, dataRoot } = await fixture(t);
+  const script = join(dataRoot, 'compact.cjs');
+  await writeFile(script, `
+    if (process.argv.includes('--version')) { console.log('1.0.0'); process.exit(); }
+    require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+      const {id,method} = JSON.parse(line);
+      const send = data => console.log(JSON.stringify({jsonrpc:'2.0',...data}));
+      const reply = result => send({id,result});
+      if (method === 'initialize') return reply({protocolVersion:1,agentCapabilities:{},authMethods:[]});
+      if (method === 'session/new') {
+        reply({sessionId:'compact'});
+        send({method:'session/update',params:{sessionId:'compact',update:{
+          sessionUpdate:'available_commands_update',availableCommands:[{name:'compress',description:'Compress context'}]
+        }}});
+        return;
+      }
+      if (method === 'session/prompt') {
+        const timer = setInterval(()=>{
+          if (!require('node:fs').existsSync(__dirname+'/released')) return;
+          clearInterval(timer);
+          reply({stopReason:'end_turn'});
+        }, 20);
+        return;
+      }
+      if (id!=null) reply({});
+    });
+  `);
+  const link = await connect('', host);
+  t.after(() => link.close());
+  const backend = (await link.call({op:'custom-agent-add',agent:{label:'ACP compression',command:process.execPath,args:[script]}})).id;
+  const {key} = await link.call({op:'open',feed:true,backend,target:{kind:'create',cwd:dataRoot}});
+  for (let i=0;i<50;i++) {
+    if ((await link.call({op:'commands',key})).commands.some(c=>c.name==='compress')) break;
+    await delay(20);
+  }
+  await link.call({op:'submit',key,input:{clientMessageId:'test-compress',text:'/compress'}});
+  const snapshot = () => link.call({op:'attach',key});
+  const active = await snapshot();
+  assert.equal(active.activity?.kind,'compaction');
+  await writeFile(join(dataRoot,'released'),'');
+  let end;
+  for (let i=0;i<50;i++) {
+    end = await snapshot();
+    if (end.activity == null) break;
+    await delay(20);
+  }
+  assert.equal(end.activity,undefined);
+  assert.equal(end.events.find(e=>e.type==='compaction.end')?.ok,true);
+});

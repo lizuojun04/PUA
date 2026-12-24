@@ -662,6 +662,7 @@ class AgentChatController extends Notifier<AgentChatView> {
       _touched = false;
       _unsaved = true;
     }
+    _transcript.activity = session.activity;
     _events = events;
     _settledAt = _events.length;
     _key = session.key;
@@ -797,6 +798,7 @@ class AgentChatController extends Notifier<AgentChatView> {
           _transcript.apply(events);
           _events.addAll(events);
         }
+        _transcript.activity = push.activity;
         _unsaved = true;
         final hadPending = _pending != null;
         _settlePending();

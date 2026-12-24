@@ -139,15 +139,18 @@ function serverActions(app, row) {
 function workerActions(app, row) {
   const { ui, caps } = app;
   const { agentId, taskId } = row;
+  const lane = app.log.lanes.get(row.parentCallId);
   return ui.menu(
     row.description || agentId || taskId,
     [
       option('Details', 'details'),
+      ...(lane ? [option('Trajectory', 'lane')] : []),
       ...(agentId && caps.subagentHistory ? [option('History', 'history')] : []),
       ...(taskId ? [option('Output', 'output')] : []),
       ...(row.status === 'running' ? [option('Stop', 'stop')] : []),
     ],
     async (op) => {
+      if (op === 'lane') return ui.view('Trajectory · ' + agentId, lane.rows.map(r => [r.text, r.progress, r.body].filter(Boolean).join('\n')).join('\n\n'));
       if (op === 'details') return ui.view('Details', row, 'code:json');
       if (op === 'output') {
         const { text } = await app.call('task-output', { taskId });

@@ -43,16 +43,18 @@ pub(super) struct ToolLayout {
 }
 
 impl ToolLayout {
-    pub fn new(text: &str, shell: bool, body: Option<&str>) -> Self {
+    pub fn new(text: &str, shell: bool, body: Option<&str>, progress: Option<&str>) -> Self {
         let command = clean(text);
         let measured = if shell && command.split_once("  ").is_some_and(|(_, s)| !s.is_empty()) {
             command.strip_suffix('\n').unwrap_or(&command)
         } else {
             &command
         };
-        let output: Vec<_> = clean(body.unwrap_or_default())
-            .lines()
-            .map(str::to_owned)
+        let output: Vec<_> = progress
+            .into_iter()
+            .chain(body)
+            .map(clean)
+            .flat_map(|s| s.lines().map(str::to_owned).collect::<Vec<_>>())
             .collect();
         let sizes = measured
             .split('\n')
@@ -143,7 +145,7 @@ mod tests {
 
     #[test]
     fn only_visible_commands_are_highlighted_and_resize_keeps_the_highlight() {
-        let mut tool = ToolLayout::new("shell  echo $HOME", true, Some("hidden\noutput"));
+        let mut tool = ToolLayout::new("shell  echo $HOME", true, Some("hidden\noutput"), None);
         assert_eq!(tool.height(80), 4);
         assert_eq!(tool.line(2, true, true, false).to_string(), "  output");
         assert!(tool.highlighted.is_none());

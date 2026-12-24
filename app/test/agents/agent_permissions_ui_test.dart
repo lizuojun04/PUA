@@ -13,6 +13,8 @@ import 'package:dsh_app/state/engine_settings_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/model_channels_state.dart';
 import 'package:dsh_app/state/risk_notice_store.dart';
+import 'package:dsh_app/state/run_activity.dart';
+import 'package:dsh_app/ui/chat/widgets/activity_strip.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/chat/agent/agent_mode_sheet.dart';
@@ -428,6 +430,53 @@ void main() {
     expect(find.text('scan'), findsOneWidget);
   });
 
+  Future<void> pumpChat(WidgetTester tester, _ScriptedAgentChat controller) async {
+    await tester.pumpWidget(
+      testApp(
+        overrides: [
+          activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
+          activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
+          localConnectionProvider.overrideWith(NoLocalEngine.new),
+          sessionsProvider.overrideWith(() => FakeSessions()),
+          engineSettingsProvider.overrideWith(_NoEngineSettings.new),
+          agentBackendsProvider.overrideWith((ref) async => null),
+          agentBackendChoiceProvider.overrideWith(() => _FixedChoice('codex')),
+          agentChatProvider.overrideWith(() => controller),
+          settingsProvider.overrideWith(() => TestSettings()),
+          riskNoticeStoreProvider.overrideWithValue(_TestRiskStore()),
+        ],
+        const AgentChatScreen(),
+      ),
+    );
+    await pumpFrames(tester);
+  }
+
+  for (final desktop in [true, false]) {
+    testWidgets('Host activity on reattach and live tool progress (desktop=$desktop)', (tester) async {
+      debugDesktop = desktop;
+      if (!desktop) usePhoneView(tester);
+      AgentChatView snapshot(Map<String, dynamic>? activity) => AgentChatView(
+        backendId: 'codex',
+        session: _liveView('codex').session,
+        transcript: AgentTranscript()
+          ..status = activity == null ? 'idle' : 'running'
+          ..activity = activity,
+      );
+      final controller = _ScriptedAgentChat(snapshot({'kind': 'compaction'}));
+      await pumpChat(tester, controller);
+      RunActivity? current() => tester.widget<ActivityStripRise>(find.byType(ActivityStripRise)).activity;
+      expect(current()?.kind, ActivityKind.compaction);
+      controller.emit(snapshot({'kind': 'tool', 'name': 'search', 'callId': '1', 'message': 'Reading docs'}));
+      await pumpFrames(tester);
+      expect(current()?.kind, ActivityKind.tool);
+      expect(current()?.detail, 'Reading docs');
+      controller.emit(snapshot(null));
+      await pumpFrames(tester);
+      expect(current(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('Shift+Left opens a pending Codex question and settlement closes it', (tester) async {
     debugDesktop = true;
     final transcript = AgentTranscript()
@@ -453,24 +502,7 @@ void main() {
     final controller = _ScriptedAgentChat(
       AgentChatView(backendId: 'codex', session: _liveView('codex').session, transcript: transcript),
     );
-    await tester.pumpWidget(
-      testApp(
-        overrides: [
-          activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
-          activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
-          localConnectionProvider.overrideWith(NoLocalEngine.new),
-          sessionsProvider.overrideWith(() => FakeSessions()),
-          engineSettingsProvider.overrideWith(_NoEngineSettings.new),
-          agentBackendsProvider.overrideWith((ref) async => null),
-          agentBackendChoiceProvider.overrideWith(() => _FixedChoice('codex')),
-          agentChatProvider.overrideWith(() => controller),
-          settingsProvider.overrideWith(() => TestSettings()),
-          riskNoticeStoreProvider.overrideWithValue(_TestRiskStore()),
-        ],
-        const AgentChatScreen(),
-      ),
-    );
-    await pumpFrames(tester);
+    await pumpChat(tester, controller);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);

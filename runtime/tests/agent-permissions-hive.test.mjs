@@ -387,7 +387,7 @@ test('runtime/agent-host and runtime/bridge/pua-bridge stay in byte-level parity
   const hostRoot = new URL('../agent-host/lib/', import.meta.url);
   const bridgeRoot = new URL('../bridge/pua-bridge/lib/', import.meta.url);
   const hostOnly = new Set(['dsh-ask-mcp.js']);
-  const bridgeOnly = new Set(['link.js', 'remote.js']);
+  const bridgeOnly = new Set(['link.js', 'remote.js', 'dsh-mcp-source.js']);
   const allowedDiff = new Set(['dsh-ask.js', 'routes.js']);
 
   for (const subdir of ['agents', 'hive']) {

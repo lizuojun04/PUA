@@ -36,6 +36,48 @@ function fixture(t, Hub, commands, run) {
 }
 
 for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRun], ['bridge', BridgeHub, bridgeCommands, bridgeRun]]) {
+  test(`${name}: state and catalog watches attach without opening an agent session and detach on abort`, async t => {
+    const { hub, sessions } = fixture(t, Hub, commands, run);
+    const path = name === 'host' ? 'agent-host' : 'bridge/pua-bridge';
+    const { watchAgent } = await import(`../${path}/lib/agents/watch.js`);
+    const controller = new AbortController();
+    const state = watchAgent(hub, null, [controller.signal], { hostState: true });
+    assert.equal((await state.next()).value.op, 'host-state');
+    hub.catalogs.read = async (backend, cwd) => [{ backend, cwd }];
+    const scope = { backend: 'codex', cwd: '/work' };
+    const catalog = watchAgent(hub, null, [controller.signal], scope);
+    assert.deepEqual((await catalog.next()).value.sessions, [scope]);
+    assert.equal(sessions.size, 0);
+    controller.abort();
+    assert.equal((await catalog.next()).done, true);
+    assert.equal((await state.next()).done, true);
+  });
+
+  test(`${name}: active phase survives detach and follows independent parallel tools`, async t => {
+    const { hub, sessions, open } = fixture(t, Hub, commands, run);
+    const key = await open('codex', 'activity');
+    const send = (...events) => sessions.get(key).emit(events);
+    const frames = [];
+    const first = hub.attach(key, frame => frames.push(frame));
+    send({ type: 'turn.start', turn: 1 }, { type: 'compaction.start', trigger: 'auto' });
+    assert.equal(frames.at(-1).activity.kind, 'compaction');
+    first.detach();
+    const second = hub.attach(key, frame => frames.push(frame));
+    assert.equal(second.activity.kind, 'compaction');
+    send({ type: 'compaction.end', ok: true }, { type: 'assistant.delta', delta: { kind: 'reasoning', text: 'r' } });
+    assert.equal(frames.at(-1).activity.kind, 'thinking');
+    send({ type: 'tool.call', callId: 'a', name: 'sleep' }, { type: 'tool.call', callId: 'b', name: 'imageView' });
+    send({ type: 'tool.progress', callId: 'b', message: 'reading', elapsedMs: 2000 }, { type: 'tool.result', callId: 'a' });
+    assert.equal(frames.at(-1).activity.message, 'reading');
+    send({ type: 'tool.result', callId: 'b' }, { type: 'todo.write', items: [] });
+    assert.equal(frames.at(-1).activity.kind, 'planning');
+    send({ type: 'assistant.delta', delta: { kind: 'text', text: 'done' } });
+    assert.equal(frames.at(-1).activity.kind, 'writing');
+    send({ type: 'turn.end', turn: 1, reason: { kind: 'completed' } });
+    assert.equal(frames.at(-1).activity, undefined);
+    second.detach();
+  });
+
   test(`${name}: capabilities follow live usage and refresh commands`, async t => {
     const f = fixture(t, Hub, commands, run);
     const key = await f.open('codex', 'controls');

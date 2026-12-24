@@ -55,6 +55,42 @@ Event turnEnd(String kind, [int turn = 1]) => {
 T only<T>(AgentTranscript transcript) => transcript.items.whereType<T>().single;
 
 void main() {
+  test('live and replayed tool progress preserves metadata, plans and compaction status', () {
+    final events = [
+      turnStart(),
+      call(2, 'mcp', 'lookup', {}),
+      <String, Object?>{'type': 'tool.progress', 'callId': 'mcp', 'elapsedMs': 1200, 'message': 'Looking up'},
+      <String, Object?>{
+        'type': 'todo.write',
+        'items': [
+          {'content': 'Review', 'status': 'in_progress'},
+        ],
+      },
+      <String, Object?>{'type': 'compaction.start', 'trigger': 'manual', 'preTokens': 4000},
+    ];
+    final transcript = AgentTranscript()..reset(events);
+    expect((only<ToolChatItem>(transcript).meta as Map)['progress'], 'Looking up');
+    expect(transcript.activeTodos.single.content, 'Review');
+    expect(transcript.compacting?.trigger, 'manual');
+    transcript.apply([
+      {'type': 'compaction.end', 'ok': true, 'postTokens': 500},
+    ]);
+    expect(transcript.compactions.single.preTokens, 4000);
+    expect(transcript.compacting, isNull);
+    expect(transcript.contextUsed, 500);
+    transcript.reset(events);
+    transcript.apply([
+      {
+        'type': 'turn.end',
+        'turn': 1,
+        'reason': {'kind': 'interrupted'},
+      },
+    ]);
+    expect(transcript.compacting, isNull);
+    expect(transcript.compactions.single.ok, isFalse);
+    expect(transcript.activeTodos, isEmpty);
+  });
+
   test('stopping clears outstanding questions and permissions without individual settlement events', () {
     for (final end in [
       {

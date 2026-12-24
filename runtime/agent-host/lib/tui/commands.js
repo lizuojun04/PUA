@@ -48,7 +48,7 @@ export const commands = {
   skills: 'Skills',
   instructions: 'Edit instructions',
   files: 'Browse and reference files',
-  images: 'Attach or remove images',
+  images: 'Attach or preview images',
   diff: 'Inspect changes',
   tools: 'Expand or collapse tools and thinking',
   host: 'Switch host',
@@ -328,9 +328,11 @@ export async function command(app, name, arg) {
         [
           option('Paste from clipboard', -1),
           option('Image path', -2),
+          ...[...log.pictures.values()].reverse().map(img => option('Preview · ' + (img.name || img.id), img)),
           ...images.map((img, i) => option('Remove ' + img.name, i)),
         ],
         async (i) => {
+          if (typeof i === 'object') return ui.view(i.name || 'Image', await app.call('result-image', { imageId: i.id }), 'image');
           if (i === -1) return app.clipboard();
           if (i === -2) return app.image(await ui.prompt('Image path', '~/'));
           const { id } = images[i];

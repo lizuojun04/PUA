@@ -39,6 +39,7 @@ import { PeerServer } from './peer-server.js';
 import { activeChannelSummary, listChannelModels, ModelChannels, targetIdsOf } from './channels.js';
 import { SessionCost } from './session-cost.js';
 import { DEFAULT_MODE_OPTION, isAutoApprovablePermission, isBypassMode, SessionModes, SYNTHETIC_BYPASS_OPTION } from './session-modes.js';
+import { SessionActivity } from './session-activity.js';
 import { HostState } from './host-state.js';
 import { SessionSettings } from './session-settings.js';
 import { FileUploads } from './file-upload.js';
@@ -65,6 +66,7 @@ const notesOf = event => {
   switch (event.type) {
     case 'assistant.delta': return { k: `a/${event.attemptId}` };
     case 'assistant.attempt.end': return { x: `a/${event.attemptId}` };
+    case 'tool.progress': return { k: `p/${event.parentCallId ?? ''}/${event.callId}`, x: `p/${event.parentCallId ?? ''}/${event.callId}` };
     case 'tool.output': return { k: `o/${event.parentCallId ?? ''}/${event.callId}` };
     case 'tool.result': return { x: `o/${event.parentCallId ?? ''}/${event.callId}` };
     case 'context.usage': case 'host.state': return { k: event.type, x: event.type };
@@ -1589,6 +1591,7 @@ export class AgentHub {
       queue: [],
       model: null, title: null,
       desiredMode: undefined, autoApprove: false, syntheticBypass: false, autoApprovedIds: new Set(), pendingPermissions: new Map(), modeEvents: 0,
+      activity: new SessionActivity(),
       instanceId: randomUUID(), turnToken: 0, activeTurn: null, openTurns: new Map(), cancellation: undefined,
       tellsContext: false, contextReads: 0,
     };
@@ -2326,6 +2329,7 @@ export class AgentHub {
       sessionId: live.key.slice(live.backendId.length + 1),
       instanceId: live.instanceId,
       activeTurn: live.activeTurn,
+      activity: live.activity.current,
       cost: live.cost.snapshot(),
       cwd: live.session.cwd,
       status: live.session.status === 'disposed' && this.#installing.has(live.backendId) ? 'idle' : live.session.status,
@@ -2522,7 +2526,7 @@ export class AgentHub {
     live.lastActive = Date.now();
     const events = batch.map(event => this.#relay(live, event));
     for (const event of events) this.#log(live, event);
-    const message = { op: 'events', key: live.key, instanceId: live.instanceId, activeTurn: live.activeTurn, cost: live.cost.snapshot(), events };
+    const message = { op: 'events', key: live.key, activity: live.activity.current, instanceId: live.instanceId, activeTurn: live.activeTurn, cost: live.cost.snapshot(), events };
     this.#tellState(live, message);
     if (batch.some(e => !e.parentCallId && ['session.title', 'session.status', 'turn.start', 'turn.end'].includes(e.type))) {
       if (live.backendId === 'acp:agy' && batch.some(e => e.type === 'turn.end')) invalidateAgyUsage(this);
@@ -2537,6 +2541,7 @@ export class AgentHub {
   }
 
   #log(live, event) {
+    live.activity.apply(event);
     if (event.type === 'rate-limit') {
       const window = event.info.windows.find(w => w.name === 'seven_day');
       if (Number.isFinite(window?.utilization)) live.weekly = {
@@ -2553,7 +2558,7 @@ export class AgentHub {
   }
 
   #tellState(live, { instanceId, activeTurn, cost }) {
-    const state = { type: 'host.state', instanceId, activeTurn, cost };
+    const state = { type: 'host.state', instanceId, activeTurn, cost, activity: live.activity.current };
     const restored = recovery(live);
     if (restored.length) state.recovery = restored;
     const text = JSON.stringify(state);

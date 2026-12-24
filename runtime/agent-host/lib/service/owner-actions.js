@@ -1,3 +1,4 @@
+import { readAgentImage } from '../agents/image-bytes.js';
 import { agyUsage } from '../agents/agy-usage.js';
 import { homedir, hostname } from 'node:os';
 import { readFile, readdir, stat, lstat, writeFile } from 'node:fs/promises';
@@ -46,6 +47,10 @@ export function ownerActions(hub, tools, gateway, view) {
           parent: resolve(cwd, '..'),
           files: files.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)),
         };
+      }
+      case 'result-image': {
+        const { bytes } = await readAgentImage(hub, m.key, m.imageId);
+        return Buffer.from(bytes).toString('base64');
       }
       case 'read': {
         const file = path(m.path);
@@ -97,7 +102,7 @@ export function ownerActions(hub, tools, gateway, view) {
   }
   return {
     ...Object.fromEntries(
-      ['info', 'path', 'dir', 'read', 'skill-files', 'skill-save', 'export', 'git', 'shell'].map((op) => [op, perform]),
+      ['info', 'path', 'dir', 'read', 'result-image', 'skill-files', 'skill-save', 'export', 'git', 'shell'].map((op) => [op, perform]),
     ),
     async 'hive-watch'({ active }) {
       stopHive?.();

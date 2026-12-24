@@ -1,3 +1,4 @@
+import { withAgentActivity } from "./agent-activity.mjs";
 export function withLaunchOptions(bundle) {
   let source = Buffer.from(bundle).toString('utf8');
   for (const [from, to] of [
@@ -150,7 +151,7 @@ export function withLaunchOptions(bundle) {
     if (source.split(from).length !== 2) throw Error('Review agent launch integration at ' + from);
     source = source.replace(from, to);
   }
-  return withCodexMaintenance(source);
+  return withCodexMaintenance(withAgentActivity(source));
 }
 
 export function withCodexMaintenance(source) {

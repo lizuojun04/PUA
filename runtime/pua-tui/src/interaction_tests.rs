@@ -1293,6 +1293,32 @@ fn model_tables_keep_menu_actions_visible_and_display_all_in_the_viewer() {
 }
 
 #[test]
+fn host_activity_and_expanded_tool_progress_survive_resizing() {
+    let mut s = home();
+    s.receive(json!({
+        "head":{"session":true,"id":"chat","status":"Working","since":1,"activity":"Compacting context"},
+        "commands":[],
+        "rows":[
+            {"kind":"plan","text":"✓ Read\n› Check"},
+            {"kind":"tool","name":"probe","text":"probe","progress":"12s · Processing"}
+        ]
+    }))
+    .unwrap();
+    s.receive(json!({"toggle":true})).unwrap();
+    for w in [100, 48, 108] {
+        let page = rows(&screen(&mut s, w, 24));
+        for label in [
+            "Compacting context (",
+            "✓ Read",
+            "› Check",
+            "12s · Processing",
+        ] {
+            assert_eq!(page.matches(label).count(), 1, "{page}");
+        }
+    }
+}
+
+#[test]
 fn tool_tree_limits_branches_and_completion_has_no_meta_prefix() {
     let mut s = home();
     s.receive(json!({"head":{"session":true,"id":"chat","status":"Working"},"commands":[],"rows":[
