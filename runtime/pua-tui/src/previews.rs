@@ -1,4 +1,4 @@
-use crate::graphics::{Mode, Placement, Texture, cell_size};
+use crate::graphics::{Crop, Mode, Placement, Texture, cell_size};
 use crate::{editor::Edit, palette, rich};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use image::DynamicImage;
@@ -10,10 +10,14 @@ pub struct Preview {
     pixels: DynamicImage,
     texture: Option<Texture>,
     cell_ratio: f32,
+    dimensions: (u32, u32),
 }
 
 impl Preview {
-    fn ratio(&self) -> f32 {
+    pub fn ratio(&self) -> f32 {
+        if self.pixels.width() == 0 {
+            return 2.;
+        }
         self.cell_ratio * self.pixels.width() as f32 / self.pixels.height().max(1) as f32
     }
 
@@ -28,19 +32,60 @@ impl Preview {
             return Self {
                 pixels: DynamicImage::default(),
                 texture: None,
+                dimensions: (0, 0),
                 cell_ratio,
             };
         };
         let mode = Mode::detect();
-        let texture = if mode == Mode::Blocks {
+        let thumb = if mode == Mode::Blocks {
             None
         } else {
-            Texture::new(mode, &image.thumbnail(640, 384), None)
+            Some(image.thumbnail(640, 384))
         };
+        let texture = thumb
+            .as_ref()
+            .and_then(|thumb| Texture::new(mode, thumb, None));
         Self {
             pixels: image.thumbnail(48, 24),
             texture,
             cell_ratio,
+            dimensions: thumb.map_or((0, 0), |t| (t.width(), t.height())),
+        }
+    }
+
+    pub fn paint(
+        &self,
+        f: &mut Frame,
+        inner: Rect,
+        skip: u16,
+        height: u16,
+        placements: &mut Vec<Placement>,
+    ) {
+        if let Some(texture) = &self.texture {
+            let crop = if inner.height == height {
+                None
+            } else {
+                let (w, h) = self.dimensions;
+                let y = h * u32::from(skip) / u32::from(height);
+                Some(Crop {
+                    x: 0,
+                    y,
+                    width: w,
+                    height: (h * u32::from(skip + inner.height) / u32::from(height) - y).max(1),
+                    actual: false,
+                })
+            };
+            texture.place(f, inner, crop, placements);
+        } else if self.pixels.width() > 0 {
+            let bitmap = self
+                .pixels
+                .thumbnail_exact(inner.width.into(), u32::from(height) * 2);
+            f.render_widget(
+                Paragraph::new(rich::half_blocks(&bitmap.to_rgb8())).scroll((skip, 0)),
+                inner,
+            );
+        } else {
+            f.render_widget("Unavailable".fg(palette::OVERLAY1), inner);
         }
     }
 }
@@ -93,14 +138,7 @@ pub fn draw(
             let outer = Rect::new(x, baseline - h - 2, w + 2, h + 2);
             let inner = outer.inner(Margin::new(1, 1));
             f.render_widget(Block::bordered().border_style(palette::SAPPHIRE), outer);
-            if let Some(texture) = &p.texture {
-                texture.place(f, inner, None, placements);
-            } else if p.pixels.width() > 0 {
-                let bitmap = p.pixels.thumbnail_exact(w.into(), u32::from(h) * 2);
-                f.render_widget(Paragraph::new(rich::half_blocks(&bitmap.to_rgb8())), inner);
-            } else {
-                f.render_widget("?", inner);
-            }
+            p.paint(f, inner, 0, h, placements);
             x = outer.right() + 1;
             top = top.min(outer.y);
         }

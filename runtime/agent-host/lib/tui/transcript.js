@@ -155,7 +155,14 @@ export class Transcript {
           const text = pending?.imageMarks ? pending.text : textOf(e);
           if (!this.firstPrompt) this.firstPrompt = text.trim().replace(/\s+/g, ' ').slice(0, 80);
           const imageMarks = pending?.imageMarks ?? e.imageMarks ?? e.images?.map((_, i) => [Buffer.byteLength(text), i + 1]);
-          put('user', text, undefined, imageMarks?.length ? { imageMarks } : {});
+          const refs = e.images?.map(image => image.id);
+          const attached = refs?.length && refs.every(Boolean);
+          if (attached) for (const image of e.images) this.pictures.set(image.id, image);
+          put('user', text, undefined, {
+            ...(imageMarks?.length ? { imageMarks } : {}),
+            ...(attached ? { imageRefs: refs } : {}),
+            ...(e.source && e.source !== 'user' ? { source: e.source } : {}),
+          });
           break;
         }
         case 'assistant.delta':

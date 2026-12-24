@@ -45,10 +45,49 @@ export async function prepareImages(images, limits, bin) {
   return result;
 }
 
+export async function historyImage(app, { draft, imageId, attachment, number }) {
+  if (draft !== app.id) return;
+  const log = app.log;
+  const ref = log.pictures.get(imageId);
+  let img;
+  if (attachment != null) {
+    img = { id: attachment, number, name: ref?.name || 'Image ' + number, loading: true, source: imageId };
+    const images = app.images.get(draft) || [];
+    images.push(img);
+    app.images.set(draft, images);
+  }
+  let base64;
+  if (ref) {
+    const pending = (log.loadingImages ??= new Map());
+    if (!pending.has(imageId)) {
+      const load = app.call('result-image', { imageId }).finally(() => pending.delete(imageId));
+      pending.set(imageId, load);
+    }
+    try {
+      const data = await pending.get(imageId);
+      if (img) {
+        const bytes = Buffer.from(data, 'base64');
+        Object.assign(img, dimensions(bytes), { size: bytes.length, base64: data });
+      }
+      base64 = data;
+    } catch (error) {
+      if (img) img.error = error.message;
+    }
+  }
+  if (img) {
+    if (!app.images.get(draft)?.includes(img)) return;
+    img.loading = false;
+    img.unavailable = !base64;
+  } else if (log !== app.log) return;
+  app.ui.send({ historyImage: { draft, imageId, attachment, base64 } });
+}
+
 export async function previewImage(app, gallery, selected) {
   let index = gallery.indexOf(selected);
   for (;;) {
     const image = gallery[index];
+    if (image.loading) throw Error('Wait for the image to load.');
+    if (image.unavailable) throw Error(image.error || 'Image unavailable. Paste it again.');
     const data = image.base64 ?? await app.call('result-image', { imageId: image.id });
     const name = image.name || 'Image';
     if (gallery.length === 1) return app.ui.view(name, data, 'image');

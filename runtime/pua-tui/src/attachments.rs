@@ -14,7 +14,7 @@ fn marker(text: String) -> Span<'static> {
 
 #[derive(Clone)]
 pub struct ImageMark {
-    pub id: u32,
+    pub id: i64,
     pub start: usize,
     pub label: String,
     pub preview: Rc<Preview>,
@@ -27,7 +27,7 @@ impl ImageMark {
 }
 
 impl Edit {
-    pub fn attach(&mut self, id: u32, number: u64, data: &str) {
+    pub fn attach(&mut self, id: i64, number: u64, data: &str) {
         let label = label(number);
         let mark = ImageMark {
             id,
@@ -40,7 +40,7 @@ impl Edit {
         self.images.insert(index, mark);
     }
 
-    pub fn image_ids(&self) -> Vec<u32> {
+    pub fn image_ids(&self) -> Vec<i64> {
         self.images.iter().map(|m| m.id).collect()
     }
 

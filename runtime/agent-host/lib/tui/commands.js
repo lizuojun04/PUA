@@ -324,7 +324,8 @@ export async function command(app, name, arg) {
       return browse(app);
     case 'images': {
       const images = app.images.get(app.id) || [];
-      const gallery = [...images, ...[...log.pictures.values()].reverse()];
+      const restored = new Set(images.map(img => img.source));
+      const gallery = [...images, ...[...log.pictures.values()].reverse().filter(img => !restored.has(img.id))];
       return ui.menu(
         'Attachments',
         [

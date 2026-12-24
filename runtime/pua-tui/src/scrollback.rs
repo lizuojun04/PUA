@@ -155,6 +155,24 @@ impl Transcript {
         self.lines.len()
     }
 
+    pub fn visible_rows(
+        &self,
+        start: usize,
+        height: usize,
+    ) -> impl Iterator<Item = (usize, isize)> + '_ {
+        self.lines
+            .iter()
+            .skip(start)
+            .take(height)
+            .enumerate()
+            .filter_map(|(i, entry)| match *entry {
+                Entry::Text(row, offset) if i == 0 || offset == 0 => {
+                    Some((row, i as isize - offset as isize))
+                }
+                _ => None,
+            })
+    }
+
     pub fn line(&self, rows: &mut [Row], index: usize) -> Line<'static> {
         match self.lines[index] {
             Entry::Text(i, j) => rows[i].transcript_line(self.width, self.expanded, j),

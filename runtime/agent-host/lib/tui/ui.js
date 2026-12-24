@@ -34,7 +34,7 @@ export class UI {
     if (this.active) this.active.reject(cancel);
     return new Promise((resolve, reject) => {
       const id = ++this.serial;
-      if (!spec.editor) this.visible = id;
+      if (!spec.editor && !spec.clipboard) this.visible = id;
       this.active = { id, resolve, reject };
       this.send({ menu: { id, ...spec } });
     });

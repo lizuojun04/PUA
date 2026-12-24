@@ -14,6 +14,7 @@ use std::collections::HashMap;
 pub struct Draft {
     pub edit: Edit,
     pub scroll: Option<usize>,
+    pub recall: Option<usize>,
 }
 #[derive(Default)]
 pub struct Menu {
@@ -117,7 +118,7 @@ pub struct State {
     pub quit: bool,
     ticket: u64,
     sent: HashMap<u64, Edit>,
-    last: String,
+    pub history: crate::history::History,
 }
 fn skill_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-')
@@ -135,11 +136,13 @@ impl State {
         }
         if let Some(h) = v.get("head") {
             if !self.head.is_null() && h["id"] != self.head["id"] {
+                self.history.clear();
                 self.reading = false;
                 self.skill_dismissed = false;
                 let id = string(&self.head["id"]);
                 self.drafts.insert(id, std::mem::take(&mut self.draft));
                 self.draft = self.drafts.remove(&string(&h["id"])).unwrap_or_default();
+                self.draft.recall = None;
                 self.selected = None;
                 if h["session"] == true || self.panels.focus != Some(Side::Sessions) {
                     self.panels.focus = None;
@@ -160,25 +163,26 @@ impl State {
         if let Some(msg) = v["notice"].as_str() {
             self.notice = rich::clean(msg).replace('\n', " ");
         }
+        if let Some(data) = v["historyImage"].as_object() {
+            self.receive_history_image(data);
+        }
         if let Some(s) = v["insert"].as_str() {
+            self.draft.recall = None;
             self.draft.edit.insert(&rich::clean(s));
         }
         if let Some(img) = v["attachImage"].as_object() {
+            self.draft.recall = None;
             self.draft.edit.attach(
-                img["id"].as_u64().unwrap() as u32,
+                img["id"].as_i64().unwrap(),
                 img["number"].as_u64().unwrap(),
                 img["base64"].as_str().unwrap(),
             );
             self.selected = None;
         }
-        if let Some(id) = v["removeImage"].as_u64()
-            && let Some(m) = self
-                .draft
-                .edit
-                .images
-                .iter()
-                .find(|m| u64::from(m.id) == id)
+        if let Some(id) = v["removeImage"].as_i64()
+            && let Some(m) = self.draft.edit.images.iter().find(|m| m.id == id)
         {
+            self.draft.recall = None;
             self.draft.edit.erase(m.start..m.end());
         }
         if v["quit"] == true {
@@ -192,18 +196,18 @@ impl State {
         if v["toggle"] == true {
             self.expanded = !self.expanded;
         }
-        if let Some(n) = v["accepted"].as_u64()
-            && let Some(text) = self.sent.remove(&n)
-            && !text.text.starts_with('/')
-        {
-            self.last = text.prompt();
+        if let Some(n) = v["accepted"].as_u64() {
+            self.sent.remove(&n);
         }
         if let Some(n) = v["rejected"].as_u64()
             && let Some(text) = self.sent.remove(&n)
         {
+            self.draft.recall = None;
             self.draft.edit.prepend(text);
         }
         if v["rows"].is_array() {
+            self.history.clear();
+            self.draft.recall = None;
             self.transcript.reset();
             self.rows = serde_json::from_value(v["rows"].take())?;
         }
@@ -331,7 +335,7 @@ impl State {
 
     pub fn suggestions(&self) -> Vec<&(String, String)> {
         let s = &self.draft.edit.text;
-        if self.reading {
+        if self.reading || self.draft.recall.is_some() {
             return vec![];
         }
         let (skill, q) = if let Some(query) = self.skill_query() {
@@ -421,7 +425,7 @@ impl State {
                 .push(json!({"id":id,"index":index,"open":open,"filter":m.edit.text}));
         }
     }
-    fn notify_removed(&mut self, mut ids: Vec<u32>) {
+    fn notify_removed(&mut self, mut ids: Vec<i64>) {
         ids.retain(|id| !self.draft.edit.images.iter().any(|m| m.id == *id));
         if !ids.is_empty() {
             self.out
@@ -431,6 +435,7 @@ impl State {
 
     pub fn replace_external(&mut self, text: String) {
         let old = self.draft.edit.image_ids();
+        self.draft.recall = None;
         self.draft.edit.replace_external(text);
         self.notify_removed(old);
     }
@@ -438,7 +443,12 @@ impl State {
     pub fn event(&mut self, e: Event) {
         let old = self.draft.edit.image_ids();
         let ticket = self.ticket;
+        let browsing = self.draft.recall;
+        let previous = self.draft.edit.text.len();
         self.handle_event(e);
+        if browsing == self.draft.recall && previous != self.draft.edit.text.len() {
+            self.draft.recall = None;
+        }
         if ticket == self.ticket && !old.is_empty() {
             self.notify_removed(old);
         }
@@ -684,7 +694,12 @@ impl State {
         }
         let choices = self.suggestions();
         match k.code {
-            Up if self.draft.edit.text.is_empty() => self.draft.edit = Edit::new(self.last.clone()),
+            Up | Down
+                if k.modifiers.is_empty()
+                    && (self.draft.edit.text.is_empty() || self.draft.recall.is_some()) =>
+            {
+                self.recall_prompt(k.code == Up);
+            }
             Esc => {
                 let dismiss_skill = !choices.is_empty() && self.skill_query().is_some();
                 self.selected = None;

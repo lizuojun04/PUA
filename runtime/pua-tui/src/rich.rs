@@ -28,7 +28,10 @@ pub struct Row {
     pub kind: String,
     pub text: String,
     #[serde(rename = "imageMarks")]
-    image_marks: Vec<(usize, u64)>,
+    pub image_marks: Vec<(usize, u64)>,
+    #[serde(rename = "imageRefs")]
+    pub image_refs: Vec<String>,
+    pub source: String,
     pub body: Option<String>,
     pub progress: Option<String>,
     tables: Vec<Vec<Vec<String>>>,
@@ -610,7 +613,10 @@ impl Row {
                     } else {
                         crate::attachments::user_lines(&self.text, &self.image_marks)
                     };
-                    framed_block(body, "User", width, USER_RULE)
+                    let height = crate::history::height(self.image_refs.len(), width);
+                    let mut content = vec![Line::default(); height];
+                    content.extend(body);
+                    framed_block(content, "User", width, USER_RULE)
                 }
                 "assistant" => markdown(&text, width),
                 "shortcuts" => tables(&self.tables, width),

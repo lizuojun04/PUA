@@ -453,6 +453,11 @@ impl State {
                     self.transcript.line(&mut self.rows, index),
                 );
             }
+            self.draw_history_images(
+                f,
+                Rect::new(r.x, r.y + fixed as u16, r.width, height as u16),
+                start,
+            );
         } else {
             self.max_scroll = 0;
             let mut y = 0;

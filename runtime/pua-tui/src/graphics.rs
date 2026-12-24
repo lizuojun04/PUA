@@ -30,7 +30,10 @@ impl Mode {
         if let Some(pane) = env::var_os("TMUX_PANE") {
             cmd.arg("-t").arg(pane);
         }
-        match cmd.arg("#{client_termname} #{allow-passthrough}").output() {
+        match cmd
+            .arg("#{client_termname} #{allow-passthrough} #{version}")
+            .output()
+        {
             Ok(result) if result.status.success() => {
                 Self::tmux(&String::from_utf8_lossy(&result.stdout))
             }
@@ -38,9 +41,19 @@ impl Mode {
         }
     }
 
+    // https://github.com/tmux/tmux/blob/3.3/CHANGES
     fn tmux(reply: &str) -> Self {
-        match reply.trim() {
-            "xterm-kitty on" | "xterm-kitty all" => Self::Tmux,
+        let mut parts = reply.trim_end().split(' ');
+        match (parts.next(), parts.next(), parts.next()) {
+            (Some("xterm-kitty"), Some("on" | "all"), _) => Self::Tmux,
+            (Some("xterm-kitty"), Some(""), Some(version))
+                if version
+                    .strip_prefix("3.")
+                    .and_then(|n| n.trim_end_matches(char::is_alphabetic).parse::<u32>().ok())
+                    .is_some_and(|n| n < 3) =>
+            {
+                Self::Tmux
+            }
             _ => Self::Blocks,
         }
     }
@@ -239,7 +252,11 @@ mod tests {
 
     #[test]
     fn tmux_requires_a_kitty_client_and_enabled_passthrough() {
-        for reply in ["xterm-kitty on\n", "xterm-kitty all"] {
+        for reply in [
+            "xterm-kitty on 3.4\n",
+            "xterm-kitty all 3.5",
+            "xterm-kitty  3.2a",
+        ] {
             assert_eq!(Mode::tmux(reply), Mode::Tmux);
         }
         for reply in [

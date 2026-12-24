@@ -5,7 +5,7 @@ import { checkUpdates } from './harness-updates.js';
 import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
 import { dimensions } from '../agents/image-input.js';
-import { prepareImages } from './images.js';
+import { prepareImages, historyImage } from './images.js';
 import { copyReply } from './clipboard.js';
 import { connect } from './link.js';
 import { UI, cancel, option } from './ui.js';
@@ -161,7 +161,7 @@ export class App extends SessionContext {
     if (!info) throw Error('Choose PNG, JPEG, GIF or WebP');
     const imgs = this.images.get(this.id) || [];
     const id = ++this.imageId;
-    const number = (imgs.at(-1)?.number || 0) + 1;
+    const number = Math.max(0, ...imgs.map(img => img.number)) + 1;
     const base64 = bytes.toString('base64');
     imgs.push({ id, number, ...info, size: bytes.length, base64, name });
     this.images.set(this.id, imgs);
@@ -173,6 +173,17 @@ export class App extends SessionContext {
     else this.images.delete(draft);
   }
   async clipboard() {
+    if (process.env.SSH_TTY || process.env.SSH_CONNECTION || process.env.SSH_CLIENT) {
+      const { error, text, base64, extension, typed } = await this.ui.ask({ clipboard: true });
+      try {
+        if (error) throw Error(error);
+        if (base64) this.addImage('Clipboard.' + extension, Buffer.from(base64, 'base64'));
+        else this.ui.send({ insert: text });
+      } finally {
+        if (typed) this.ui.send({ insert: typed });
+      }
+      return;
+    }
     const wayland = !!process.env.WAYLAND_DISPLAY;
     const clip = (png) =>
       exec(
@@ -605,6 +616,8 @@ export class App extends SessionContext {
     const pending = this.images.get(draft);
     const selected = imageIds ? imageIds.map(id => pending?.find(img => img.id === id)) : pending;
     if (selected?.some(img => !img)) throw Error('Attachment missing. Paste the image again.');
+    if (selected?.some(img => img.loading)) throw Error('Wait for the images to load before sending.');
+    if (selected?.some(img => img.unavailable)) throw Error('Image unavailable. Remove the attachment or paste it again.');
     const signature = JSON.stringify([text, queue, selected?.map(img => img.id), imageOffsets]);
     const previous = this.uncertain.get(draft);
     if (previous?.signature === signature) {
@@ -702,6 +715,7 @@ export class App extends SessionContext {
       return this.showRecent();
     }
     if (event.action === 'hiveLayout') return cycleHiveLayout(this, event.menu);
+    if (event.action === 'historyImage') return historyImage(this, event);
     if (event.action === 'removeImages') return this.removeImages(event.draft, event.ids);
     if (event.action === 'copy') {
       if (event.draft === this.id) await copyReply(this, event.prompt);

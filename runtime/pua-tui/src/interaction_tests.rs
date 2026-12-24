@@ -1770,3 +1770,91 @@ fn recent_animates_only_while_loading_and_visible() {
     assert!(!s.animating_recent());
     assert!(rows(&screen(&mut s, 120, 30)).contains("Recent · 0"));
 }
+
+#[test]
+fn prompt_history_keeps_browsing_until_edited_and_stays_in_session() {
+    let mut s = home();
+    s.receive(json!({"rows":[
+        {"kind":"user","text":"first"},
+        {"kind":"user","text":"injected","source":"injected"},
+        {"kind":"assistant","text":"response"},
+        {"kind":"user","text":"前\n后"},
+        {"kind":"user","text":"summary","source":"compaction"}
+    ]}))
+    .unwrap();
+    press(&mut s, Up);
+    assert_eq!(s.draft.edit.text, "前\n后");
+    press(&mut s, Left);
+    press(&mut s, Up);
+    assert_eq!(s.draft.edit.text, "first");
+    press(&mut s, Up);
+    assert_eq!(s.draft.edit.text, "first");
+    press(&mut s, Down);
+    assert_eq!(s.draft.edit.text, "前\n后");
+    press(&mut s, Down);
+    assert_eq!(s.draft.edit.text, "");
+    press(&mut s, Up);
+    press(&mut s, Char('!'));
+    press(&mut s, Up);
+    assert_eq!(s.draft.edit.text, "前\n后!");
+    assert_eq!(s.draft.edit.pos, 3);
+    s.receive(json!({"head":{"id":"another"},"commands":[],"rows":[]}))
+        .unwrap();
+    press(&mut s, Up);
+    assert!(s.draft.edit.text.is_empty());
+}
+
+#[test]
+fn prompt_history_loads_visible_images_and_restores_offsets_without_clobbering_edits() {
+    let mut s = home();
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    s.receive(
+        json!({"head":{"id":"a","session":true},"commands":[],"rows":[
+            {"kind":"user","text":"old","imageMarks":[[0,1]],"imageRefs":["old-ref"]},
+            {"kind":"assistant","text":"line\n".repeat(60)},
+            {"kind":"user","text":"前后","imageMarks":[[0,3],[3,2]],"imageRefs":["a","b"]}
+        ]}),
+    )
+    .unwrap();
+    let buf = rows(&screen(&mut s, 90, 28));
+    assert!(buf.contains("[Image #3]前 [Image #2]后"), "{buf}");
+    assert_eq!(s.out.len(), 2);
+    assert_eq!(s.out[0]["imageId"], "a");
+    assert_eq!(s.out[1]["imageId"], "b");
+    s.out.clear();
+    for id in ["a", "b"] {
+        s.receive(json!({"historyImage":{"draft":"a","imageId":id,"base64":png}}))
+            .unwrap();
+    }
+    let buf = rows(&screen(&mut s, 90, 28));
+    assert!(buf.contains('▀') || !s.placements.is_empty(), "{buf}");
+    assert!(s.out.is_empty());
+    press(&mut s, Up);
+    let ids = s.draft.edit.image_ids();
+    assert_eq!(s.out[0]["attachment"], ids[0]);
+    assert_eq!(s.out[1]["attachment"], ids[1]);
+    assert_eq!(s.draft.edit.image_offsets(), [0, 3]);
+    press(&mut s, Left);
+    press(&mut s, Backspace);
+    press(&mut s, Char('新'));
+    for id in &ids {
+        s.receive(json!({"historyImage":{"draft":"a","attachment":id,"base64":png}}))
+            .unwrap();
+    }
+    assert_eq!(s.draft.edit.text, "[Image #3]前新后");
+    press(&mut s, Enter);
+    let sent = s.out.last().unwrap();
+    assert_eq!(sent["imageIds"], json!([ids[0]]));
+    assert_eq!(sent["imageOffsets"], json!([0]));
+    assert_eq!(sent["text"], "前新后");
+    press(&mut s, Up);
+    assert_eq!(s.draft.edit.text, "[Image #3]前[Image #2]后");
+    press(&mut s, Down);
+    assert!(s.draft.edit.images.is_empty());
+    s.receive(json!({"historyImage":{"draft":"a","attachment":ids[0],"base64":png}}))
+        .unwrap();
+    assert!(s.draft.edit.text.is_empty());
+    s.draft.scroll = Some(3);
+    screen(&mut s, 52, 17);
+    assert!(s.out.iter().any(|e| e["imageId"] == "old-ref"));
+}

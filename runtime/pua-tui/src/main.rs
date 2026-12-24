@@ -1,10 +1,12 @@
 mod attachments;
+mod clipboard;
 mod details;
 mod editor;
 mod form;
 mod form_draw;
 mod graphics;
 mod grid;
+mod history;
 mod hive;
 mod image_input;
 mod palette;
@@ -142,9 +144,6 @@ fn main() -> Result<()> {
             graphics.sync(terminal.backend_mut(), &[])?;
             break;
         }
-        for msg in state.out.drain(..) {
-            writeln!(socket, "{msg}")?;
-        }
         let animating = state.resuming.is_some()
             || state.animating_recent()
             || state.pending.is_some()
@@ -171,7 +170,7 @@ fn main() -> Result<()> {
             }
             let image_colors = no_color
                 && state.menu.as_ref().map_or_else(
-                    || !state.draft.edit.images.is_empty(),
+                    || !state.draft.edit.images.is_empty() || !state.history.is_empty(),
                     |m| m.picture.is_some(),
                 );
             if image_colors {
@@ -185,6 +184,9 @@ fn main() -> Result<()> {
             dirty = false;
         }
 
+        for msg in state.out.drain(..) {
+            writeln!(socket, "{msg}")?;
+        }
         let mut fds = [
             PollFd::new(&tty, PollFlags::IN),
             PollFd::new(&socket, PollFlags::IN),
@@ -210,6 +212,12 @@ fn main() -> Result<()> {
                 pending.extend_from_slice(part);
                 if part.ends_with(b"\n") {
                     let message: serde_json::Value = serde_json::from_slice(&pending)?;
+                    if message["menu"]["clipboard"] == true {
+                        let reply = clipboard::read(&tty, &message["menu"]["id"]);
+                        writeln!(socket, "{reply}")?;
+                        pending.clear();
+                        continue;
+                    }
                     if let Some(text) = message["terminalCopy"].as_str() {
                         let data = STANDARD.encode(text);
                         execute!(

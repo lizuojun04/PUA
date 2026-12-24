@@ -187,3 +187,78 @@ test('Codex does not report model stalls during compaction or concurrent tools a
     await session.dispose();
   }
 });
+
+test('history reuses the harness reference and submits the recalled attachment with its original mark', async () => {
+  const frames = [], calls = [];
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const app = new App(frame => frames.push(frame));
+  app.key = 'codex/thread';
+  app.link = { alias: 'qh01', call: async m => {
+    calls.push(m);
+    if (m.op === 'result-image') return png;
+    return { accepted: true };
+  }};
+  app.log.apply({ events: [{ type: 'user.message', text: '中文', images: [{ id: 'file', name: 'first.png' }], imageMarks: [[3, 4]] }] });
+  const row = app.log.rows[0];
+  assert.deepEqual(row.imageRefs, ['file']);
+  const request = { action: 'historyImage', draft: app.id, imageId: row.imageRefs[0] };
+  await Promise.all([app.input(request), app.input({ ...request, attachment: -1, number: 4 })]);
+  assert.deepEqual(calls, [{ op: 'result-image', key: app.key, imageId: 'file' }]);
+  assert.equal(frames[0].historyImage.base64, png);
+  assert.equal(frames[1].historyImage.attachment, -1);
+  app.addImage('second.png', Buffer.from(png, 'base64'));
+  assert.equal(frames.at(-1).attachImage.number, 5);
+  await app.send('中文!', false, [-1], [3]);
+  assert.deepEqual(calls.at(-1).input.images, [{ name: 'first.png', mediaType: 'image/png', base64: png, mark: [3, 4] }]);
+  assert.equal(row.text, '中文');
+  assert.equal(app.images.get(app.id).length, 1);
+});
+
+test('discarded, missing and cross-session image references cannot silently submit a partial prompt', async () => {
+  const frames = [];
+  const app = new App(frame => frames.push(frame));
+  app.key = 'acp:agy/session';
+  let finish;
+  app.link = { alias: 'remote', call: () => new Promise(resolve => { finish = resolve; }) };
+  app.log.apply({ events: [{ type: 'user.message', text: 'pic', images: [{ id: 'original' }] }] });
+  const request = { action: 'historyImage', draft: app.id, imageId: 'original', attachment: -1, number: 1 };
+  assert.deepEqual(app.log.rows[0].imageMarks, [[3, 1]]);
+  await app.input({ ...request, draft: 'other' });
+  assert.equal(app.images.size, 0);
+  const loading = app.input(request);
+  await assert.rejects(app.send('pic', false, [-1], [3]), /Wait for the images/);
+  app.removeImages(app.id, [-1]);
+  finish('ignored');
+  await loading;
+  assert.deepEqual(frames, []);
+  app.link.call = async () => { throw Error('expired'); };
+  await app.input(request);
+  await assert.rejects(app.send('pic', false, [-1], [3]), /unavailable/);
+  assert.equal(frames[0].historyImage.base64, undefined);
+  app.removeImages(app.id, [-1]);
+  app.link.call = async () => 'broken';
+  await app.input(request);
+  await assert.rejects(app.send('pic', false, [-1], [3]), /unavailable/);
+});
+
+test('remote paste requests clipboard data from the renderer for both images and text', async t => {
+  const saved = process.env.SSH_TTY;
+  t.after(() => {
+    if (saved === undefined) delete process.env.SSH_TTY;
+    else process.env.SSH_TTY = saved;
+  });
+  process.env.SSH_TTY = '/dev/pts/test';
+  const frames = [];
+  const app = new App(frame => frames.push(frame));
+  app.link = { alias: 'remote' };
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const paste = app.clipboard();
+  assert.equal(frames[0].menu.clipboard, true);
+  app.ui.answer({ id: frames[0].menu.id, base64: png, extension: 'png' });
+  await paste;
+  assert.equal(frames.at(-1).attachImage.base64, png);
+  const text = app.clipboard();
+  app.ui.answer({ id: frames.at(-1).menu.id, text: 'notes', typed: 'after' });
+  await text;
+  assert.deepEqual(frames.slice(-2), [{ insert: 'notes' }, { insert: 'after' }]);
+});
