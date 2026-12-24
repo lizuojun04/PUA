@@ -644,16 +644,17 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     }
   }
 
-  PaletteContent? _palette(List<SlashCommand> commands) => _dismissedSlash != null
-      ? null
-      : PaletteContent.of(
-          commands,
-          _input.text,
-          caret: _input.selection.isCollapsed ? _input.selection.extentOffset : -1,
-        );
+  PaletteContent? _palette(List<SlashCommand> commands) =>
+      _dismissedSlash == null ? agentPalette(commands, _input.value) : null;
 
   void _pick(SlashCommand command) {
     Feel.tick();
+    if (command.kind == SlashCommandKind.skill) {
+      _input.value = insertAgentSkill(_input.value, command.name);
+      _dismissPalette();
+      _focus.requestFocus();
+      return;
+    }
     if (command.kind == SlashCommandKind.app) {
       _input.clear();
       _runOwn(command.name);

@@ -24515,13 +24515,6 @@ var CAPABILITY_COMMANDS = [
 function createCodexCommands(deps) {
   let skills;
   let revision = 0;
-  const reserved = /* @__PURE__ */ new Set([
-    "review",
-    "diff",
-    "plan",
-    "usage",
-    ...CAPABILITY_COMMANDS.filter(([capability]) => manifest.capabilities?.includes(capability) === true).map(([, command]) => command)
-  ]);
   const loadSkills = () => {
     if (skills !== void 0) return skills;
     const loading2 = deps.hub.call(CLIENT.skillsList, { cwds: [deps.cwd] }).then((response) => {
@@ -24530,7 +24523,7 @@ function createCodexCommands(deps) {
         const skill = rec4(raw);
         const name = str3(skill?.name);
         const key = name?.toLowerCase();
-        if (skill === void 0 || skill.enabled === false || name === void 0 || key === void 0 || str3(skill.path) === void 0 || !/^[a-z0-9][a-z0-9_-]*$/iu.test(name) || reserved.has(key) || deps.serviceTiers().some(tier => tier.name === key) || seen.has(key)) return [];
+        if (skill === void 0 || skill.enabled === false || name === void 0 || key === void 0 || str3(skill.path) === void 0 || !/^[a-z0-9][a-z0-9_-]*$/iu.test(name) || seen.has(key)) return [];
         seen.add(key);
         return [skill];
       });
@@ -24556,7 +24549,7 @@ function createCodexCommands(deps) {
     ...deps.serviceTiers().map(({ name, description, active }) => ({
       name, active, description: [active ? "On" : "Off", description].filter(Boolean).join(" · "), argumentHint: "[on|off]"
     })),
-    ...(await loadSkills()).map((skill) => ({ name: str3(skill.name), description: str3(skill.shortDescription) ?? str3(skill.description) }))
+    ...(await loadSkills()).map((skill) => ({ name: "$" + str3(skill.name), description: str3(skill.shortDescription) ?? str3(skill.description) }))
   ];
   const changed = (refreshSkills = true) => {
     if (refreshSkills) skills = void 0;
@@ -24572,7 +24565,18 @@ function createCodexCommands(deps) {
     changed,
     async submit(input, placement) {
       const match = /^\/([a-z0-9_-]+)(?:\s+([\s\S]*))?$/iu.exec(input.text.trim());
-      if (match === null) return void 0;
+      if (match === null) {
+        const keys = new Set(Array.from(input.text.matchAll(/(?:^|\s)\$([a-z0-9][a-z0-9_-]*)(?![a-z0-9_-])/giu), m => m[1].toLowerCase()));
+        if (!keys.size) return void 0;
+        const available = new Map((await loadSkills()).map(skill => [skill.name.toLowerCase(), skill]));
+        const refs = [];
+        for (const key of keys) {
+          const skill = available.get(key);
+          if (skill) refs.push({ type: "skill", name: skill.name, path: skill.path });
+        }
+        if (!refs.length) return void 0;
+        return deps.submit(input, placement, [...userInputOf(input), ...refs]);
+      }
       const name = match[1].toLowerCase();
       const args = match[2] ?? "";
       const tier = deps.serviceTiers().find(t => t.name === name);
@@ -24658,14 +24662,7 @@ function createCodexCommands(deps) {
           claim(input);
           return { accepted: true };
         }
-        default: {
-          const skill = (await loadSkills()).find((row) => str3(row.name)?.toLowerCase() === name);
-          const path = str3(skill?.path);
-          if (skill === void 0 || path === void 0) return void 0;
-          const text2 = args.trim();
-          const wire = [{ type: "skill", name: str3(skill.name), path }, { type: "text", text: text2, text_elements: [] }];
-          return deps.submit(input, placement, wire);
-        }
+        default: return void 0;
       }
     },
     note(method) {

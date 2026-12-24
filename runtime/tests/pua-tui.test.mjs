@@ -196,7 +196,10 @@ test('F2 subscribes when AGY becomes available, retains failed rows and ignores 
   agy.resumable = true;
   await app.refresh();
   const send = watchers.get(agy.id);
+  assert.equal(heading().loading, true);
+  assert.equal(heading().title, 'Recent · ');
   send({ error: 'Session list unavailable' });
+  assert.equal(heading().loading, undefined);
   assert.equal(heading().detail, 'Refresh failed');
   send({ sessions: [] });
   assert.equal(heading().title, 'Recent · 0');
@@ -833,7 +836,7 @@ test(
     await delay(150);
     assert.equal((await tm('display-message', '-p', '-t', '%1', '#{pane_mode}')).trim(), 'copy-mode');
     await tm('send-keys', '-t', '%1', '-X', 'cancel');
-    await send('%1', 'F4');
+    await send('%1', 'F1');
     await expect('%1', 'b/f page');
     await send('%1', 'b');
     await expect('%1', 'scrollback-row-0');
@@ -980,7 +983,7 @@ test('F2 discovers Agent commands and uploads local files through the selected r
     drafts = [];
   const app = terminalMenu(['more', 'native', '/status', 'more', 'upload'], async (m) => {
     assert.equal(m.key, 'active');
-    if (m.op === 'commands') return { commands: [{ name: '/status', description: 'Agent status' }] };
+    if (m.op === 'commands') return { commands: [{ name: '/status', description: 'Agent status' }, { name: '$status' }] };
     assert.equal(m.op, 'put-file');
     assert.equal(m.name, 'local note.txt');
     assert.equal(m.upload, chunks.length ? 'chunk-id' : undefined);
@@ -989,13 +992,23 @@ test('F2 discovers Agent commands and uploads local files through the selected r
   });
   app.caps = {};
   app.cwd = '/work';
-  app.ui.send = ({ insert }) => drafts.push(insert);
+  const choose = app.ui.choose;
+  app.ui.choose = (title, rows) => {
+    if (title === 'Agent commands') assert.deepEqual(rows.map(row => row.label), ['/status']);
+    return choose(title, rows);
+  };
+  let suggestions;
+  app.ui.send = ({ insert, commands }) => {
+    if (commands) suggestions = new Map(commands);
+    if (insert) drafts.push(insert);
+  };
   app.ui.prompt = async () => file;
   await sessionOptions(app, app.target);
   app.ui.confirm = async (title) => assert.match(title, /host/);
   await sessionOptions(app, app.target);
   assert.equal(chunks.length, 2);
   assert.deepEqual(Buffer.concat(chunks), bytes);
+  assert.ok(suggestions.has('$status'));
   assert.deepEqual(drafts, ['/agent:status ', '@"/work/.pua/uploads/local note-2.txt" ']);
 });
 

@@ -217,6 +217,7 @@ test('Codex discovers service tier commands and executes them through native sub
   const { codexBackend } = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
   const calls = [];
   let skillReads = 0;
+  let turn;
   let client;
   const hub = {
     async call(method, args) {
@@ -228,7 +229,18 @@ test('Codex discovers service tier commands and executes them through native sub
         { model: 'test-model', serviceTiers: [{ id: 'priority', name: 'Fast' }] },
         { model: 'other', serviceTiers: [{ id: 'test-tier', name: 'Economy' }] },
       ] };
-      if (method === 'skills/list') skillReads++;
+      if (method === 'skills/list') {
+        skillReads++;
+        return { data: [{ skills: [
+          { name: 'fast', path: '/fast/SKILL.md' },
+          { name: 'sample', path: '/sample/SKILL.md' },
+          { name: 'disabled', path: '/disabled/SKILL.md', enabled: false },
+        ] }] };
+      }
+      if (method === 'turn/start') {
+        turn = args;
+        return { turn: { id: 'turn' } };
+      }
       if (method === 'thread/settings/update') calls.push(args);
       return {};
     },
@@ -272,5 +284,14 @@ test('Codex discovers service tier commands and executes them through native sub
     assert.equal((await run('/economy')).accepted, true);
     assert.deepEqual(await latest(), [['economy', true]]);
     assert.deepEqual(calls.at(-1), { threadId: 'thread', serviceTier: 'test-tier' });
+    assert.deepEqual((await commands.list()).filter(c => c.name.startsWith('$')).map(c => c.name), ['$fast', '$sample']);
+    assert.equal(await find('sample'), undefined);
+    const text = '请 $sample 再 $fast $sample $disabled $UNKNOWN';
+    assert.equal((await run(text)).accepted, true);
+    assert.deepEqual(turn.input, [
+      { type: 'text', text, text_elements: [] },
+      { type: 'skill', name: 'sample', path: '/sample/SKILL.md' },
+      { type: 'skill', name: 'fast', path: '/fast/SKILL.md' },
+    ]);
   } finally { await session.dispose(); }
 });

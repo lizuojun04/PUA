@@ -38,7 +38,38 @@ export function withLaunchOptions(bundle) {
     ...deps.serviceTiers().map(({ name, description, active }) => ({
       name, active, description: [active ? "On" : "Off", description].filter(Boolean).join(" · "), argumentHint: "[on|off]"
     })),`],
-    ['reserved.has(key) || seen.has(key)', 'reserved.has(key) || deps.serviceTiers().some(tier => tier.name === key) || seen.has(key)'],
+    [`  const reserved = /* @__PURE__ */ new Set([
+    "review",
+    "diff",
+    "plan",
+    "usage",
+    ...CAPABILITY_COMMANDS.filter(([capability]) => manifest.capabilities?.includes(capability) === true).map(([, command]) => command)
+  ]);
+`, ''],
+    ['reserved.has(key) || seen.has(key)', 'seen.has(key)'],
+    ['(await loadSkills()).map((skill) => ({ name: str3(skill.name)', '(await loadSkills()).map((skill) => ({ name: "$" + str3(skill.name)'],
+    ['      if (match === null) return void 0;\n      const name = match[1].toLowerCase();',
+      String.raw`      if (match === null) {
+        const keys = new Set(Array.from(input.text.matchAll(/(?:^|\s)\$([a-z0-9][a-z0-9_-]*)(?![a-z0-9_-])/giu), m => m[1].toLowerCase()));
+        if (!keys.size) return void 0;
+        const available = new Map((await loadSkills()).map(skill => [skill.name.toLowerCase(), skill]));
+        const refs = [];
+        for (const key of keys) {
+          const skill = available.get(key);
+          if (skill) refs.push({ type: "skill", name: skill.name, path: skill.path });
+        }
+        if (!refs.length) return void 0;
+        return deps.submit(input, placement, [...userInputOf(input), ...refs]);
+      }
+      const name = match[1].toLowerCase();`],
+    [`        default: {
+          const skill = (await loadSkills()).find((row) => str3(row.name)?.toLowerCase() === name);
+          const path = str3(skill?.path);
+          if (skill === void 0 || path === void 0) return void 0;
+          const text2 = args.trim();
+          const wire = [{ type: "skill", name: str3(skill.name), path }, { type: "text", text: text2, text_elements: [] }];
+          return deps.submit(input, placement, wire);
+        }`, '        default: return void 0;'],
     ['      switch (name) {\n        case "review": {',
       `      const tier = deps.serviceTiers().find(t => t.name === name);
       if (tier) {

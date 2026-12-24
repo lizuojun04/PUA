@@ -21,6 +21,34 @@ bool slashPickInsertsText(SlashCommand command, {required bool hasSuffix}) =>
     command.kind == SlashCommandKind.skill ||
     (command.kind == SlashCommandKind.host && command.takesInput);
 
+final _skillToken = RegExp(r'(?:^|\s)(\$[a-zA-Z0-9_-]*)$');
+final _skillTail = RegExp(r'[a-zA-Z0-9_-]*');
+
+TextEditingValue insertAgentSkill(TextEditingValue value, String name) {
+  final caret = value.selection.extentOffset;
+  final token = _skillToken.firstMatch(value.text.substring(0, caret))!.group(1)!;
+  final start = caret - token.length;
+  final end = _skillTail.matchAsPrefix(value.text, caret)!.end;
+  final replacement = end == value.text.length ? '$name ' : name;
+  return value
+      .replaced(TextRange(start: start, end: end), replacement)
+      .copyWith(selection: TextSelection.collapsed(offset: start + replacement.length));
+}
+
+PaletteContent? agentPalette(List<SlashCommand> commands, TextEditingValue value) {
+  final caret = value.selection.extentOffset;
+  if (!value.selection.isCollapsed || caret < 0) return null;
+  final token = _skillToken.firstMatch(value.text.substring(0, caret))?.group(1);
+  if (token != null) {
+    final matches = commands
+        .where((c) => c.kind == SlashCommandKind.skill && c.name.toLowerCase().startsWith(token.toLowerCase()))
+        .toList();
+    if (matches.isEmpty) return null;
+    return PaletteMatches(matches, typed: token.length > 1 && !matches.any((c) => c.name == token));
+  }
+  return PaletteContent.of(commands.where((c) => c.kind != SlashCommandKind.skill).toList(), value.text, caret: caret);
+}
+
 sealed class PaletteContent {
   const PaletteContent();
 
@@ -261,7 +289,7 @@ class _CommandTile extends StatelessWidget {
                                   ),
                                 ),
                               TextSpan(
-                                text: '/${command.name}',
+                                text: command.name.startsWith(r'$') ? command.name : '/${command.name}',
                                 style: AppType.monoLabel(color: named ? colors.onSurfaceVariant : colors.onSurface),
                               ),
                               if (hint != null && hint.isNotEmpty)

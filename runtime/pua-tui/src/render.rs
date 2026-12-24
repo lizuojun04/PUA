@@ -225,7 +225,7 @@ impl State {
             } else if busy {
                 ("Enter queue · Esc stop".into(), false)
             } else if self.head["session"] == true {
-                ("F2 sessions · F3 details · F4 read".into(), false)
+                ("F2 sessions · F3 details · F1 read".into(), false)
             } else {
                 (format!("{running} running · {waiting} waiting"), true)
             };
@@ -323,6 +323,8 @@ impl State {
                         "  Ask anything, ".gray(),
                         "@".fg(palette::AQUA).bold(),
                         " file, ".gray(),
+                        "$".fg(palette::AQUA).bold(),
+                        " skill, ".gray(),
                         "!".fg(palette::SAPPHIRE).bold(),
                         " shell or ".gray(),
                         "/".fg(palette::SKY).bold(),
@@ -371,7 +373,12 @@ impl State {
         }
         for (i, (name, descr)) in choices.iter().enumerate().map(|(j, v)| (j + offset, v)) {
             let row = Rect::new(r.x, bottom + (i - offset) as u16, r.width, 1);
-            choice(f, row, &format!("/{name}"), descr, i == sel, accent);
+            let label = if name.starts_with('$') {
+                name.clone()
+            } else {
+                format!("/{name}")
+            };
+            choice(f, row, &label, descr, i == sel, accent);
             self.hit.push((row, i));
         }
         if self.draft.scroll.is_none() {

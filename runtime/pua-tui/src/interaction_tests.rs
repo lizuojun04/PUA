@@ -530,6 +530,8 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
     press(&mut s, F(3));
     screen(&mut s, 160, 34);
     press(&mut s, F(4));
+    assert!(!s.reading);
+    press(&mut s, F(1));
     assert!(rows(&screen(&mut s, 160, 34)).contains("b/f page"));
     press(&mut s, Char('b'));
     assert!(!rows(&screen(&mut s, 160, 34)).contains("question-49"));
@@ -947,7 +949,7 @@ fn reading_is_local_and_jumps_to_the_top_edge_even_for_the_last_short_turn() {
         press(&mut s, k);
     }
     assert_eq!(s.draft.scroll, None);
-    press(&mut s, F(4));
+    press(&mut s, F(1));
     screen(&mut s, 110, 20);
     let top = s.draft.scroll.unwrap();
     let page = s.page;
@@ -982,7 +984,7 @@ fn reading_is_local_and_jumps_to_the_top_edge_even_for_the_last_short_turn() {
     assert_eq!(s.out.pop().unwrap()["prompt"], 16);
     key(&mut s, 'c');
     assert!(s.out.is_empty() && s.reading);
-    press(&mut s, F(4));
+    press(&mut s, F(1));
     assert!(!s.reading && s.draft.scroll.is_none());
     s.event(Event::Paste("[]bufd".into()));
     assert_eq!(s.draft.edit.text, "[]bufd");
@@ -1171,7 +1173,7 @@ fn reader_can_toggle_and_navigate_both_panels_without_losing_its_place() {
         .unwrap();
     s.event(Event::Paste("saved draft".into()));
     screen(&mut s, 134, 24);
-    press(&mut s, F(4));
+    press(&mut s, F(1));
     press(&mut s, Char('g'));
     press(&mut s, Char(']'));
     press(&mut s, F(2));
@@ -1538,7 +1540,7 @@ fn thinking_preview_tracks_visual_lines_and_folds_before_the_reply() {
             && folded.contains("Ready!")
     );
     assert!(!folded.contains("fourth"));
-    press(&mut state, F(4));
+    press(&mut state, F(1));
     key(&mut state, 't');
     let expanded = rows(&screen(&mut state, 92, 24));
     assert!(
@@ -1649,4 +1651,63 @@ fn only_active_selection_rows_paint_a_background_while_cards_stay_transparent() 
     let ty = f2_bg_rows[0];
     assert_eq!(f2_buf[(3, ty)].bg, crate::palette::SELECT_BG);
     assert_eq!(f2_buf[(5, ty + 1)].bg, Color::Reset);
+}
+
+#[test]
+fn inline_skills_have_their_own_completion_and_preserve_draft() {
+    let mut s = home();
+    s.commands = vec![
+        ("review".into(), String::new()),
+        ("$review".into(), String::new()),
+    ];
+    press(&mut s, Char('/'));
+    assert_eq!(s.suggestions().len(), 1);
+    assert_eq!(s.suggestions()[0].0, "review");
+    press(&mut s, Esc);
+    for c in "请 $rev 检查".chars() {
+        press(&mut s, Char(c));
+    }
+    for _ in 0..3 {
+        press(&mut s, Left);
+    }
+    assert_eq!(s.suggestions()[0].0, "$review");
+    assert!(!rows(&screen(&mut s, 100, 25)).contains("/$review"));
+    press(&mut s, Tab);
+    assert_eq!(s.draft.edit.text, "请 $review 检查");
+    assert!(s.suggestions().is_empty());
+    press(&mut s, End);
+    press(&mut s, Char(' '));
+    press(&mut s, Char('$'));
+    press(&mut s, Esc);
+    assert!(s.suggestions().is_empty());
+    assert_eq!(s.draft.edit.text, "请 $review 检查 $");
+    assert!(s.out.is_empty());
+    press(&mut s, Char('r'));
+    press(&mut s, Enter);
+    press(&mut s, Enter);
+    assert_eq!(
+        s.out.last().unwrap()["text"].as_str().unwrap().trim(),
+        "请 $review 检查 $review"
+    );
+}
+
+#[test]
+fn recent_animates_only_while_loading_and_visible() {
+    let mut s = home();
+    s.receive(json!({"recent":[{"title":"Recent · ","loading":true,"value":{"action":"resume"}}]}))
+        .unwrap();
+    assert!(!s.animating_recent());
+    press(&mut s, F(2));
+    assert!(s.animating_recent());
+    let first = rows(&screen(&mut s, 120, 30));
+    assert!(first.contains("Recent · "));
+    assert!(
+        first
+            .chars()
+            .any(|c| ('\u{ee06}'..='\u{ee0b}').contains(&c))
+    );
+    s.receive(json!({"recent":[{"title":"Recent · 0","value":{"action":"resume"}}]}))
+        .unwrap();
+    assert!(!s.animating_recent());
+    assert!(rows(&screen(&mut s, 120, 30)).contains("Recent · 0"));
 }

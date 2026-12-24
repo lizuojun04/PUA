@@ -9,7 +9,7 @@ impl State {
         }
         if let Event::Key(k) = event
             && k.kind != KeyEventKind::Release
-            && k.code == F(4)
+            && k.code == F(1)
         {
             self.reading = !self.reading;
             self.notice.clear();

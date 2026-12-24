@@ -143,6 +143,7 @@ fn main() -> Result<()> {
             writeln!(socket, "{msg}")?;
         }
         let animating = state.resuming.is_some()
+            || state.animating_recent()
             || state.pending.is_some()
             || state.menu.as_ref().is_some_and(|m| {
                 m.data["loading"] == true

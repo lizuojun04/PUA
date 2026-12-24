@@ -11,7 +11,7 @@ export const defaultKeys = {
 const shortcuts = [
   ['Area', 'Keys', 'Action'],
   ['Panels', 'F2 / F3', 'Agents and sessions / details'],
-  ['', 'F4', 'Read conversation'],
+  ['', 'F1', 'Read conversation'],
   ['', 'Tab / Shift+Tab', 'Next / previous panel'],
   ['', 'Enter / l', 'Select / open options'],
   ['', 'Ctrl+O', 'Open in tmux'],
@@ -31,6 +31,7 @@ const shortcuts = [
   ['', 'Ctrl+A / Ctrl+E', 'Line start / end, repeat to cross lines'],
   ['', 'Ctrl+G', 'Open editor'],
   ['', 'Ctrl+V', 'Paste clipboard'],
+  ['', '$', 'Reference a skill'],
   ['', '@ / !', 'Reference a file / run shell command'],
   ['', 'Esc', 'Cancel or stop'],
   ['Reading', 'j / k', 'Down / up one line'],
@@ -41,7 +42,7 @@ const shortcuts = [
   ['', 'g / G', 'First / last line'],
   ['', 'Ctrl+T', 'Toggle tools and thinking'],
   ['', 'Shift+drag', 'Select text'],
-  ['', 'q, Esc or F4', 'Return to prompt'],
+  ['', 'q, Esc or F1', 'Return to prompt'],
 ];
 
 export function help(commands, keys = defaultKeys) {

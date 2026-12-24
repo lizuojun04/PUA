@@ -33,7 +33,7 @@ fn is_key_token(tok: &str, next: Option<&str>) -> bool {
     matches!(
         tok,
         "F2" | "F3"
-            | "F4"
+            | "F1"
             | "Enter"
             | "Esc"
             | "Tab"

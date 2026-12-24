@@ -252,8 +252,10 @@ export async function command(app, name, arg) {
   switch (name) {
     case 'native': {
       if (!app.key) await app.open({ agent: app.agent || (await app.pickAgent()), cwd: app.cwd });
-      const { commands } = await app.call('commands');
-      app.caps.commands = commands;
+      const { commands: catalog } = await app.call('commands');
+      app.caps.commands = catalog;
+      app.header();
+      const commands = catalog.filter(c => !c.name.startsWith('$'));
       if (!commands.length) return ui.notice('No native commands reported by this agent.');
       const row = await ui.choose(
         'Agent commands',

@@ -35,6 +35,13 @@ pub fn clip(text: String, width: u16, tail: bool) -> String {
     }
 }
 
+pub fn resume_frame(started: Instant) -> &'static str {
+    let frames = [
+        "\u{ee06}", "\u{ee07}", "\u{ee08}", "\u{ee09}", "\u{ee0a}", "\u{ee0b}",
+    ];
+    frames[(started.elapsed().as_millis() / crate::FRAME.as_millis()) as usize % frames.len()]
+}
+
 pub struct Resume {
     target: Value,
     started: Instant,
@@ -63,12 +70,7 @@ impl Resume {
 
 pub fn title(item: &Value, status: &str, resuming: Option<&Resume>) -> (String, Color) {
     let (icon, color) = if let Some(opening) = resuming.filter(|r| r.matches(&item["value"])) {
-        let frames = [
-            "\u{ee06}", "\u{ee07}", "\u{ee08}", "\u{ee09}", "\u{ee0a}", "\u{ee0b}",
-        ];
-        let frame = (opening.started.elapsed().as_millis() / crate::FRAME.as_millis()) as usize
-            % frames.len();
-        (frames[frame], Color::Cyan)
+        (resume_frame(opening.started), Color::Cyan)
     } else {
         match status {
             "running" => ("󰐊", Color::LightGreen),

@@ -10,7 +10,8 @@ export function sidebar(app) {
   const sessions = showArchive ? archived : all.filter((s) => !s.archived);
   const watch = app.link?.catalogWatches?.get(app.agent);
   const count = all.length - archived.length;
-  const total = count || (watch?.error ? '!' : watch?.loading ? '…' : 0);
+  const loading = !count && watch?.loading;
+  const total = count || (watch?.error ? '!' : loading ? '' : 0);
   const actions = [
     ['host', app.host, '↵ switch · l manage'],
     ['hive', 'Hive', 'Agent status'],
@@ -44,7 +45,10 @@ export function sidebar(app) {
       : []),
   ];
   return [
-    ...actions.map(([action, title, detail, agent]) => ({ title, detail, value: { action, agent } })),
+    ...actions.map(([action, title, detail, agent]) => ({
+      title, detail, value: { action, agent },
+      ...(action === 'resume' && loading && { loading: true }),
+    })),
     ...tableRows(orderSessions(sessions, app.settings.sessionOrder), app.agents),
   ];
 }

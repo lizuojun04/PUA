@@ -110,7 +110,7 @@ SlashCommand _agentRow(L10n l10n, AgentCommand command, {required String group, 
     label: face?.label ?? command.name,
     description: face != null && (native.isEmpty || (preferLocalized && !_cjk.hasMatch(native))) ? face.hint : native,
     hint: hint == null || hint.isEmpty ? null : hint,
-    kind: SlashCommandKind.host,
+    kind: command.name.startsWith(r'$') ? SlashCommandKind.skill : SlashCommandKind.host,
     group: group,
   );
 }

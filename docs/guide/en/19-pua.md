@@ -55,9 +55,10 @@ Press F2 to choose an agent, then select Workspace and New chat. Switching back 
 | Manage a session | Press F2, highlight a session and press `l`. Choose Model & effort or Permission mode, or open More for usage, search and export. PUA asks before loading a saved session or switching prompts |
 | Adjust thinking effort | Use `/effort` or F2 → select a session → `l` → Model & effort → Thinking effort. A check mark precedes the current level. Available levels depend on the agent and model |
 | Track progress and respond | F3 shows Info and Trajectory. Ctrl+T expands tool calls with syntax highlighting for shell commands. Ctrl+Y answers requests |
-| Read history | Press F4, then j/k for lines, b/f for pages, u/d for half pages, or g/G for the start and end. F2 and F3 toggle the sidebars. Tab switches focus. Press F4 again or use q or Esc in the chat to return to the input |
+| Reference a Codex skill | Type `$` at the start or after a space, select a skill and press Tab. Use `/` for commands. |
+| Read history | Press F1, then j/k for lines, b/f for pages, u/d for half pages, or g/G for the start and end. F2 and F3 toggle the sidebars. Tab switches focus. Press F1 again or use q or Esc in the chat to return to the input |
 | Jump to a prompt | While reading, press `[` or `]` to align the previous or next prompt with the top of the conversation |
-| Copy an assistant reply | Enter `/copy` for the latest reply. For an earlier reply, press F4, choose the prompt with `[` or `]`, then press `c`. Copying preserves the original Markdown and skips tool output |
+| Copy an assistant reply | Enter `/copy` for the latest reply. For an earlier reply, press F1, choose the prompt with `[` or `]`, then press `c`. Copying preserves the original Markdown and skips tool output |
 | Copy text | Scroll to the text first. In tmux use Ctrl+B then `[` for native copy mode. In kitty use Shift and drag |
 | Attach images | Paste a clipboard image with Ctrl+V. Delete its highlighted `[Image #1]` marker to remove it. Previews wrap and follow the cursor. The TUI fits images to the session’s dimension and byte limits before sending |
 | Check weekly limits | The status bar and F3 → Info show the percentage remaining when the agent supplies weekly usage |

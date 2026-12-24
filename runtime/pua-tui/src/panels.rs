@@ -336,6 +336,10 @@ type SessionItem = (
 );
 
 impl State {
+    pub fn animating_recent(&self) -> bool {
+        self.recent_loading.is_some() && self.panels.left.open && self.menu.is_none()
+    }
+
     fn session_item(&self, i: usize, accent: Color) -> SessionItem {
         let item = &self.recent[i];
         let current = self.is_current(item);
@@ -352,13 +356,13 @@ impl State {
                 "archives" => (Some((" ", palette::SUBTEXT0)), None),
                 _ => (None, None),
             };
-            return (
-                icon,
-                string(&item["title"]),
-                string(&item["detail"]),
-                current,
-                row_color,
-            );
+            let mut title = string(&item["title"]);
+            if action == "resume"
+                && let Some(started) = self.recent_loading
+            {
+                title.push_str(crate::sessions::resume_frame(started));
+            }
+            return (icon, title, string(&item["detail"]), current, row_color);
         }
         let status = if current {
             match self.head["status"].as_str() {

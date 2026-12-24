@@ -748,6 +748,7 @@ test('native commands use submit, with English descriptions and no PUA service t
   app.key = 'codex/t';
   app.caps = { commands: [
     { name: 'review', description: '审查未提交改动' },
+    { name: '$review', description: 'Review skill' },
     { name: 'fast', argumentHint: '[on|off]', description: '开启 Fast' },
     { name: 'custom', description: '中文说明', argumentHint: '输入参数' },
   ] };
@@ -759,5 +760,7 @@ test('native commands use submit, with English descriptions and no PUA service t
   assert.equal(rows.filter(([name]) => name === 'fast').length, 1);
   await app.input({ text: '/fast on', ticket: 1 });
   await app.input({ text: '/agent:fast off', ticket: 2 });
-  assert.deepEqual(sent, ['/fast on', '/fast off']);
+  assert.equal(new Map(rows).get('$review'), 'Codex · Review skill');
+  await app.input({ text: 'Use $review here', ticket: 3 });
+  assert.deepEqual(sent, ['/fast on', '/fast off', 'Use $review here']);
 });

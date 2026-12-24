@@ -84,6 +84,7 @@ pub struct State {
     pub rows: Vec<Row>,
     pub sending: Vec<Row>,
     pub recent: Vec<Value>,
+    pub recent_loading: Option<std::time::Instant>,
     pub resuming: Option<crate::sessions::Resume>,
     pub pending: Option<std::time::Instant>,
     pub commands: Vec<(String, String)>,
@@ -91,6 +92,7 @@ pub struct State {
     pub drafts: HashMap<String, Draft>,
     pub menu: Option<Menu>,
     pub selected: Option<usize>,
+    skill_dismissed: bool,
     pub panels: Panels,
     pub page: usize,
     pub max_scroll: usize,
@@ -106,6 +108,10 @@ pub struct State {
     sent: HashMap<u64, Edit>,
     last: String,
 }
+fn skill_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-')
+}
+
 impl State {
     pub fn receive(&mut self, mut v: Value) -> Result<(), serde_json::Error> {
         if let Some(value) = v["pending"].as_bool() {
@@ -119,6 +125,7 @@ impl State {
         if let Some(h) = v.get("head") {
             if !self.head.is_null() && h["id"] != self.head["id"] {
                 self.reading = false;
+                self.skill_dismissed = false;
                 let id = string(&self.head["id"]);
                 self.drafts.insert(id, std::mem::take(&mut self.draft));
                 self.draft = self.drafts.remove(&string(&h["id"])).unwrap_or_default();
@@ -191,6 +198,12 @@ impl State {
         }
         if v["recent"].is_array() {
             let rows: Vec<Value> = serde_json::from_value(v["recent"].take())?;
+            if rows.iter().any(|r| r["loading"] == true) {
+                self.recent_loading
+                    .get_or_insert_with(std::time::Instant::now);
+            } else {
+                self.recent_loading = None;
+            }
             self.panels.update_selection(&self.recent, &rows);
             self.recent = rows;
         }
@@ -280,20 +293,55 @@ impl State {
         }
         Ok(())
     }
+    fn skill_query(&self) -> Option<&str> {
+        let edit = &self.draft.edit;
+        if self.skill_dismissed || edit.text.starts_with('!') {
+            return None;
+        }
+        let token = edit.text[..edit.pos].rsplit(char::is_whitespace).next()?;
+        let q = token.strip_prefix('$')?;
+        q.bytes().all(skill_byte).then_some(q)
+    }
+
+    fn complete_skill(&mut self, name: String) {
+        let len = self.skill_query().unwrap().len() + 1;
+        let edit = &mut self.draft.edit;
+        let end = edit.pos
+            + edit.text[edit.pos..]
+                .bytes()
+                .take_while(|b| skill_byte(*b))
+                .count();
+        edit.erase(edit.pos - len..end);
+        edit.insert(&name);
+        if edit.pos == edit.text.len() {
+            edit.insert(" ");
+        }
+        self.selected = None;
+        self.skill_dismissed = true;
+    }
+
     pub fn suggestions(&self) -> Vec<&(String, String)> {
         let s = &self.draft.edit.text;
-        if self.reading || !s.starts_with('/') || s.contains(char::is_whitespace) {
+        if self.reading {
             return vec![];
         }
-        let q = &s[1..];
+        let (skill, q) = if let Some(query) = self.skill_query() {
+            (true, query)
+        } else if s.starts_with('/') && !s.contains(char::is_whitespace) {
+            (false, &s[1..])
+        } else {
+            return vec![];
+        };
         let mut options = self
             .commands
             .iter()
-            .filter(|(name, _)| fuzzy(q, name))
+            .filter(|(name, _)| {
+                name.starts_with('$') == skill && fuzzy(q, name.trim_start_matches('$'))
+            })
             .collect::<Vec<_>>();
         if !q.is_empty() {
             options.sort_by_key(|(n, _)| {
-                if n.starts_with(q) {
+                if n.trim_start_matches('$').starts_with(q) {
                     n.len()
                 } else {
                     usize::MAX
@@ -432,6 +480,7 @@ impl State {
                 } else {
                     self.panels.focus = None;
                     self.draft.edit.insert(&text);
+                    self.skill_dismissed = false;
                     self.selected = None;
                 }
             }
@@ -623,8 +672,11 @@ impl State {
         match k.code {
             Up if self.draft.edit.text.is_empty() => self.draft.edit = Edit::new(self.last.clone()),
             Esc => {
+                let dismiss_skill = !choices.is_empty() && self.skill_query().is_some();
                 self.selected = None;
-                if self.draft.edit.text.starts_with('/') {
+                if dismiss_skill {
+                    self.skill_dismissed = true;
+                } else if self.draft.edit.text.starts_with('/') {
                     self.draft.edit = Edit::default();
                 } else if self.draft.scroll.is_some() {
                     self.draft.scroll = None;
@@ -635,7 +687,17 @@ impl State {
             Enter if k.modifiers.intersects(M::ALT | M::SHIFT) => self.draft.edit.insert("\n"),
             Enter | Tab => {
                 let selected = self.selected.unwrap_or(0);
-                if let Some((name, _)) = choices.get(selected) {
+                if let Some((name, _)) = choices.get(selected)
+                    && name.starts_with('$')
+                {
+                    if k.code == Tab
+                        || self.selected.is_some()
+                        || self.skill_query() != Some(&name[1..])
+                    {
+                        self.complete_skill(name.clone());
+                        return;
+                    }
+                } else if let Some((name, _)) = choices.get(selected) {
                     let text = format!("/{name}");
                     self.draft.edit = Edit::new(text);
                     self.selected = None;
@@ -666,6 +728,7 @@ impl State {
             }
             _ => {
                 self.selected = None;
+                self.skill_dismissed = false;
                 self.draft.edit.key(k);
             }
         }
