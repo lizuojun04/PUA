@@ -173,6 +173,15 @@ export class App extends SessionContext {
     else this.images.delete(draft);
   }
   async clipboard() {
+    this.ui.finish();
+    this.ui.send({ pasting: true });
+    try {
+      await this.readClipboard();
+    } finally {
+      this.ui.send({ pasting: false });
+    }
+  }
+  async readClipboard() {
     if (process.env.SSH_TTY || process.env.SSH_CONNECTION || process.env.SSH_CLIENT) {
       const { error, text, base64, extension, typed } = await this.ui.ask({ clipboard: true });
       try {
@@ -412,7 +421,7 @@ export class App extends SessionContext {
       stats: log.metrics.summary(),
       diagnostics: log.diagnostics.size,
       since: this.since && (log.metrics.start ?? this.since),
-      canStop: !!log.activeTurn,
+      stopTarget: this.stopTarget,
       sending: [...log.outbox.values()],
       title: log.title || this.recent.find(s => this.key && s.key === this.key)?.title || log.firstPrompt,
       status,
@@ -671,11 +680,17 @@ export class App extends SessionContext {
     if (selected) this.removeImages(this.id, selected.map(img => img.id));
     if (placement === 'followup') this.ui.notice('Queued for next turn');
   }
-  async stop() {
+  get stopTarget() {
     const { activeTurn, instanceId } = this.log;
-    if (!this.key || !activeTurn) throw Error('No active turn');
+    return this.key && activeTurn ? { instanceId, turnToken: activeTurn.turnToken } : undefined;
+  }
+  async stop(confirmed) {
+    const target = this.stopTarget;
+    if (!target) throw Error('No active turn');
+    if (confirmed && (confirmed.instanceId !== target.instanceId || confirmed.turnToken !== target.turnToken))
+      throw Error('The selected turn has ended');
     this.ui.dismiss();
-    await this.call('cancel', { target: { instanceId, turnToken: activeTurn.turnToken } });
+    await this.call('cancel', { target });
   }
   offerAnswer() {
     const question = this.log.pending.values().next().value;
@@ -721,7 +736,7 @@ export class App extends SessionContext {
       if (event.draft === this.id) await copyReply(this, event.prompt);
       return;
     }
-    if (event.action === 'stop') return this.stop().catch((e) => this.ui.notice(e.message));
+    if (event.action === 'stop') return this.stop(event.target).catch((e) => this.ui.notice(e.message));
     if (event.action === 'refreshRecent') {
       this.sidebarVisible = event.visible;
       if (event.visible) await Promise.all([this.refreshRecent(), this.refresh()]);
@@ -743,6 +758,7 @@ export class App extends SessionContext {
         this.nextSession = event;
         return;
       }
+      if (event.action === 'paste') this.ui.send({ pasting: false });
       return this.ui.send({ notice: 'Operation pending', rejected: event.ticket });
     }
     await this.run(async () => {

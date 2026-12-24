@@ -434,7 +434,7 @@ fn live_status_echo_and_inline_details_follow_the_host() {
     assert!(!sending.contains("esc to interrupt"));
     assert!(state.rows.is_empty());
     head["status"] = json!("Working");
-    head["canStop"] = json!(true);
+    head["stopTarget"] = json!({"instanceId":"session","turnToken":1});
     head["sending"] = json!([]);
     head["since"] = json!(now - 62500);
     state.receive(json!({"head":head,"commands":[],"edits":[[0,{"kind":"user","text":"Check now"}],[1,{"kind":"tool","text":"Read file"}]]})).unwrap();
@@ -1099,6 +1099,107 @@ fn weekly_limit_matches_status_details_and_narrow_chat() {
 }
 
 #[test]
+fn escape_requires_explicit_interruption_and_keeps_the_draft() {
+    let mut s = home();
+    press(&mut s, Esc);
+    assert!(s.interrupt.is_none() && s.out.is_empty());
+    let target = json!({"instanceId":"live","turnToken":5});
+    s.receive(json!({"head":{"id":"chat","session":true,"stopTarget":target},"commands":[]}))
+        .unwrap();
+    s.event(Event::Paste("unsent".into()));
+    press(&mut s, Esc);
+    assert!(rows(&screen(&mut s, 100, 25)).contains("› Keep running"));
+    press(&mut s, Enter);
+    assert!(s.interrupt.is_none() && s.out.is_empty());
+    press(&mut s, Esc);
+    press(&mut s, Down);
+    assert!(rows(&screen(&mut s, 20, 6)).contains("› Interrupt"));
+    press(&mut s, Esc);
+    assert!(s.interrupt.is_none() && s.out.is_empty());
+    press(&mut s, Esc);
+    press(&mut s, Tab);
+    s.receive(json!({"head":{"id":"chat","session":true,"stopTarget":target,"status":"Working"},"commands":[]})).unwrap();
+    press(&mut s, Enter);
+    assert_eq!(s.out, vec![json!({"action":"stop","target":target})]);
+    assert_eq!(s.draft.edit.text, "unsent");
+}
+
+#[test]
+fn escape_dismisses_reading_and_drops_stale_interrupt_dialogs() {
+    let mut s = home();
+    let frame = |turn| json!({"head":{"id":"chat","session":true,"stopTarget":{"instanceId":"live","turnToken":turn}},"commands":[]});
+    s.receive(frame(1)).unwrap();
+    press(&mut s, F(1));
+    press(&mut s, Esc);
+    assert!(!s.reading && s.interrupt.is_none());
+    press(&mut s, Esc);
+    press(&mut s, Down);
+    s.receive(frame(2)).unwrap();
+    assert!(s.interrupt.is_none());
+    press(&mut s, Esc);
+    s.receive(json!({"head":{"id":"chat","session":true},"commands":[]}))
+        .unwrap();
+    assert!(s.interrupt.is_none());
+    s.receive(frame(3)).unwrap();
+    press(&mut s, Esc);
+    s.receive(json!({"menu":{"id":7,"title":"Question","rows":[]}}))
+        .unwrap();
+    assert!(s.interrupt.is_none());
+    press(&mut s, Esc);
+    assert_eq!(s.out, vec![json!({"id":7,"cancel":true})]);
+}
+
+#[test]
+fn clipboard_spinner_is_inline_and_never_becomes_prompt_text() {
+    let mut s = home();
+    s.event(Event::Paste("前后".into()));
+    press(&mut s, Left);
+    key(&mut s, 'v');
+    assert_eq!(s.out.pop().unwrap()["action"], "paste");
+    let frame = screen(&mut s, 100, 25);
+    let i = frame
+        .content
+        .iter()
+        .position(|c| c.symbol() == "前")
+        .unwrap()
+        + 2;
+    let circle = &frame.content[i];
+    assert!(("\u{ee06}"..="\u{ee0b}").contains(&circle.symbol()));
+    assert_eq!(circle.fg, crate::palette::AQUA);
+    assert_eq!(frame.content[i + 1].symbol(), "后");
+    assert_eq!(s.draft.edit.text, "前后");
+    assert!(s.draft.edit.images.is_empty());
+    s.receive(json!({"attachImage":{"id":1,"number":1,"base64":""}}))
+        .unwrap();
+    let done = screen(&mut s, 100, 25);
+    assert_eq!(done.content[i].symbol(), "[");
+    assert_eq!(done.content[i].style(), circle.style());
+    assert!(s.pasting.is_none());
+    press(&mut s, Enter);
+    let msg = s.out.pop().unwrap();
+    assert_eq!(msg["text"], "前后");
+    assert_eq!(msg["imageOffsets"], json!([3]));
+}
+
+#[test]
+fn cancelled_menu_paste_restores_empty_prompt_and_text_paste_preserves_images() {
+    let mut s = home();
+    s.receive(json!({"pasting":true})).unwrap();
+    assert!(!rows(&screen(&mut s, 70, 18)).contains("Ask anything"));
+    s.receive(json!({"pasting":false})).unwrap();
+    assert!(rows(&screen(&mut s, 70, 18)).contains("Ask anything"));
+    s.receive(json!({"attachImage":{"id":1,"number":1,"base64":""}}))
+        .unwrap();
+    press(&mut s, Left);
+    key(&mut s, 'v');
+    assert!(rows(&screen(&mut s, 70, 18)).contains("[Image #1]"));
+    s.receive(json!({"insert":"abc"})).unwrap();
+    assert!(s.pasting.is_none());
+    assert_eq!(s.draft.edit.text, "abc[Image #1]");
+    assert_eq!(s.draft.edit.image_offsets(), vec![3]);
+}
+
+#[test]
 fn image_marks_follow_draft_edits_send_rejection_and_session_switches() {
     let mut s = home();
     let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -1560,7 +1661,7 @@ fn thinking_preview_tracks_visual_lines_and_folds_before_the_reply() {
         .unwrap()
         .as_millis() as u64;
     let mut head = json!({"session":true,"id":"chat","status":"Working","activity":"Thinking",
-        "since":now-67000,"canStop":true,"agent":"DSH"});
+        "since":now-67000,"stopTarget":{"instanceId":"session","turnToken":1},"agent":"DSH"});
     state
         .receive(json!({"head":head,"commands":[],"rows":[
             {"kind":"user","text":"Check"},

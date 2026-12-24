@@ -5,13 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
+import { PROGRAM_ROOT } from '../service/install.js';
 import { App } from './app.js';
 import { pane, forget, paneFile } from './config.js';
 import { WindowTitle } from './window-title.js';
 
 export function renderer() {
   return [
-    process.env.PUA_TUI_BIN,
+    !import.meta.filename.startsWith(join(PROGRAM_ROOT, 'versions') + '/') && process.env.PUA_TUI_BIN,
     fileURLToPath(new URL('../../../pua-tui/target/release/pua-tui', import.meta.url)),
     fileURLToPath(new URL('../../../pua-tui/target/debug/pua-tui', import.meta.url)),
     join(homedir(), '.pua/bin/pua-tui'),

@@ -253,12 +253,30 @@ test('remote paste requests clipboard data from the renderer for both images and
   app.link = { alias: 'remote' };
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
   const paste = app.clipboard();
-  assert.equal(frames[0].menu.clipboard, true);
-  app.ui.answer({ id: frames[0].menu.id, base64: png, extension: 'png' });
+  assert.deepEqual(frames[0], { pasting: true });
+  assert.equal(frames[1].menu.clipboard, true);
+  app.ui.answer({ id: frames[1].menu.id, base64: png, extension: 'png' });
   await paste;
-  assert.equal(frames.at(-1).attachImage.base64, png);
+  assert.equal(frames.at(-2).attachImage.base64, png);
+  assert.deepEqual(frames.at(-1), { pasting: false });
   const text = app.clipboard();
   app.ui.answer({ id: frames.at(-1).menu.id, text: 'notes', typed: 'after' });
   await text;
-  assert.deepEqual(frames.slice(-2), [{ insert: 'notes' }, { insert: 'after' }]);
+  assert.deepEqual(frames.slice(-3), [{ insert: 'notes' }, { insert: 'after' }, { pasting: false }]);
+  const denied = app.clipboard();
+  app.ui.answer({ id: frames.at(-1).menu.id, error: 'Kitty denied clipboard access.' });
+  await assert.rejects(denied, /denied/);
+  assert.deepEqual(frames.at(-1), { pasting: false });
+});
+
+test('clipboard paste closes the gallery and clears its animation on a local read failure', async () => {
+  const frames = [];
+  const app = new App(frame => frames.push(frame));
+  app.ui.visible = 5;
+  app.readClipboard = async () => { throw Error('Clipboard unavailable'); };
+  await assert.rejects(app.clipboard(), /unavailable/);
+  assert.deepEqual(frames, [{ dismiss: 5 }, { pasting: true }, { pasting: false }]);
+  app.working = true;
+  await app.input({ action: 'paste' });
+  assert.deepEqual(frames.at(-2), { pasting: false });
 });

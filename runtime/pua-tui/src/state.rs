@@ -99,10 +99,12 @@ pub struct State {
     pub recent_loading: Option<std::time::Instant>,
     pub resuming: Option<crate::sessions::Resume>,
     pub pending: Option<std::time::Instant>,
+    pub pasting: Option<std::time::Instant>,
     pub commands: Vec<(String, String)>,
     pub draft: Draft,
     pub drafts: HashMap<String, Draft>,
     pub menu: Option<Menu>,
+    pub interrupt: Option<crate::interrupt::Interrupt>,
     pub selected: Option<usize>,
     skill_dismissed: bool,
     pub panels: Panels,
@@ -126,6 +128,13 @@ fn skill_byte(b: u8) -> bool {
 
 impl State {
     pub fn receive(&mut self, mut v: Value) -> Result<(), serde_json::Error> {
+        if let Some(value) = v["pasting"].as_bool() {
+            if value {
+                self.pasting.get_or_insert_with(std::time::Instant::now);
+            } else {
+                self.pasting = None;
+            }
+        }
         if let Some(value) = v["pending"].as_bool() {
             self.pending = value.then(std::time::Instant::now);
         }
@@ -135,6 +144,9 @@ impl State {
                 .then(|| crate::sessions::Resume::new(target.take()));
         }
         if let Some(h) = v.get("head") {
+            if h["id"] != self.head["id"] || h["stopTarget"] != self.head["stopTarget"] {
+                self.interrupt = None;
+            }
             if !self.head.is_null() && h["id"] != self.head["id"] {
                 self.history.clear();
                 self.reading = false;
@@ -165,6 +177,9 @@ impl State {
         }
         if let Some(data) = v["historyImage"].as_object() {
             self.receive_history_image(data);
+        }
+        if v["insert"].is_string() || v["attachImage"].is_object() {
+            self.pasting = None;
         }
         if let Some(s) = v["insert"].as_str() {
             self.draft.recall = None;
@@ -239,6 +254,7 @@ impl State {
             }
         }
         if v["menu"].is_object() {
+            self.interrupt = None;
             let mut data = v["menu"].take();
             if data["editor"] == true {
                 self.edit = Some((
@@ -441,6 +457,16 @@ impl State {
     }
 
     pub fn event(&mut self, e: Event) {
+        if let Some(dialog) = &mut self.interrupt {
+            if let Some(stop) = dialog.event(e) {
+                self.interrupt = None;
+                if stop {
+                    self.out
+                        .push(json!({"action":"stop","target":self.head["stopTarget"]}));
+                }
+            }
+            return;
+        }
         let old = self.draft.edit.image_ids();
         let ticket = self.ticket;
         let browsing = self.draft.recall;
@@ -686,6 +712,7 @@ impl State {
                     return;
                 }
                 'v' => {
+                    self.pasting = Some(std::time::Instant::now());
                     self.out.push(json!({"action":"paste"}));
                     return;
                 }
@@ -709,8 +736,8 @@ impl State {
                     self.draft.edit = Edit::default();
                 } else if self.draft.scroll.is_some() {
                     self.draft.scroll = None;
-                } else {
-                    self.out.push(json!({"action":"stop"}));
+                } else if self.head["stopTarget"].is_object() {
+                    self.interrupt = Some(Default::default());
                 }
             }
             Enter if k.modifiers.intersects(M::ALT | M::SHIFT) => self.draft.edit.insert("\n"),

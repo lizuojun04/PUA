@@ -9,6 +9,7 @@ mod grid;
 mod history;
 mod hive;
 mod image_input;
+mod interrupt;
 mod palette;
 mod panel_rows;
 mod panels;
@@ -120,6 +121,7 @@ fn main() -> Result<()> {
     let no_color = env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
     let mut mouse = false;
     let mut overlay = false;
+    let mut transfer: Option<clipboard::Transfer> = None;
     loop {
         if let Some((id, text)) = state.edit.take() {
             graphics.sync(terminal.backend_mut(), &[])?;
@@ -144,7 +146,8 @@ fn main() -> Result<()> {
             graphics.sync(terminal.backend_mut(), &[])?;
             break;
         }
-        let animating = state.resuming.is_some()
+        let animating = state.pasting.is_some()
+            || state.resuming.is_some()
             || state.animating_recent()
             || state.pending.is_some()
             || state.menu.as_ref().is_some_and(|m| {
@@ -187,11 +190,19 @@ fn main() -> Result<()> {
         for msg in state.out.drain(..) {
             writeln!(socket, "{msg}")?;
         }
+        let keys = state.pasting.is_none() && transfer.is_none();
         let mut fds = [
-            PollFd::new(&tty, PollFlags::IN),
+            PollFd::new(
+                &tty,
+                if keys || transfer.is_some() {
+                    PollFlags::IN
+                } else {
+                    PollFlags::empty()
+                },
+            ),
             PollFd::new(&socket, PollFlags::IN),
         ];
-        let wait = if event::poll(Duration::ZERO)? {
+        let wait = if keys && event::poll(Duration::ZERO)? {
             0
         } else if animating {
             FRAME.saturating_sub(last_draw.elapsed()).as_millis() as i32 + 1
@@ -202,7 +213,14 @@ fn main() -> Result<()> {
             Ok(_) | Err(rustix::io::Errno::INTR) => {}
             Err(e) => return Err(e.into()),
         }
-        if !fds[1].revents().is_empty() {
+        let socket_ready = !fds[1].revents().is_empty();
+        if let Some(reader) = &mut transfer
+            && let Some(reply) = reader.advance(&tty, !fds[0].revents().is_empty())
+        {
+            writeln!(socket, "{reply}")?;
+            transfer = None;
+        }
+        if socket_ready {
             let n = socket.read(&mut chunk)?;
             if n == 0 {
                 graphics.sync(terminal.backend_mut(), &[])?;
@@ -213,8 +231,11 @@ fn main() -> Result<()> {
                 if part.ends_with(b"\n") {
                     let message: serde_json::Value = serde_json::from_slice(&pending)?;
                     if message["menu"]["clipboard"] == true {
-                        let reply = clipboard::read(&tty, &message["menu"]["id"]);
-                        writeln!(socket, "{reply}")?;
+                        let id = &message["menu"]["id"];
+                        match clipboard::Transfer::start(id.clone()) {
+                            Ok(reader) => transfer = Some(reader),
+                            Err(error) => writeln!(socket, "{}", json!({"id":id,"error":error}))?,
+                        }
                         pending.clear();
                         continue;
                     }
@@ -232,7 +253,7 @@ fn main() -> Result<()> {
             }
         }
         let start = Instant::now();
-        while event::poll(Duration::ZERO)? {
+        while state.pasting.is_none() && transfer.is_none() && event::poll(Duration::ZERO)? {
             let event = event::read()?;
             if !matches!(event,event::Event::Mouse(m) if m.kind==event::MouseEventKind::Moved) {
                 state.event(event);

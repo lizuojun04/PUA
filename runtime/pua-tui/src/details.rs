@@ -172,7 +172,7 @@ impl State {
     pub fn activity(&self, width: u16, accent: Color) -> Option<Line<'static>> {
         let start = self.head["since"].as_u64()?;
         let age = elapsed(start);
-        let can_stop = self.head["canStop"] == true && width >= 38;
+        let can_stop = self.head["stopTarget"].is_object() && width >= 38;
         let dur = duration(age);
         let time_width = 3 + dur.width() + if can_stop { 19 } else { 0 };
         let limit = width.saturating_sub(time_width as u16 + 2);

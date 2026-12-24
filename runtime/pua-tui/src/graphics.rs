@@ -90,7 +90,7 @@ pub struct Crop {
 #[derive(Clone)]
 pub struct Placement {
     texture: Texture,
-    area: Rect,
+    pub area: Rect,
     crop: Option<Crop>,
 }
 

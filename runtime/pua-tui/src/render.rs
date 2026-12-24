@@ -19,9 +19,9 @@ pub(crate) fn editor(
     prefix: &str,
     accent: Color,
     focused: bool,
-) {
+) -> Position {
     if area.is_empty() {
-        return;
+        return area.as_position();
     }
     let (rows, x, y) = e.layout(area.width.saturating_sub(3).max(1) as usize, secret);
     let offset = (y + 1).saturating_sub(area.height as usize);
@@ -35,9 +35,11 @@ pub(crate) fn editor(
         t.spans.insert(0, mark.fg(accent).bold());
         line(f, area, i as u16, t);
     }
+    let cursor = Position::new(area.x + 2 + x as u16, area.y + (y - offset) as u16);
     if focused {
-        f.set_cursor_position((area.x + 2 + x as u16, area.y + (y - offset) as u16));
+        f.set_cursor_position(cursor);
     }
+    cursor
 }
 fn styled_choice_label(label: &str) -> Vec<Span<'static>> {
     if let Some(rest) = label.strip_prefix("✓ ") {
@@ -179,6 +181,7 @@ impl State {
         }
         if let Some(start) = self.pending
             && self.resuming.is_none()
+            && self.pasting.is_none()
             && (self.menu.is_some() || !self.head["since"].is_number())
         {
             let time = start.elapsed();
@@ -192,6 +195,10 @@ impl State {
                 msg.fg(accent).bold(),
                 Rect::new(rect.right() - width, rect.bottom() - 1, width, 1),
             );
+        }
+        if let Some(dialog) = &mut self.interrupt {
+            let area = dialog.draw(f, accent);
+            self.placements.retain(|p| !area.intersects(p.area));
         }
         if self.transcript.tmux {
             crate::scrollback::align_emoji(f.buffer_mut());
@@ -289,16 +296,17 @@ impl State {
                 );
             }
         }
+        let paste_view = self.pasting.map(|_| {
+            let mut view = self.draft.edit.clone();
+            view.insert(" ");
+            view.pos -= 1;
+            view
+        });
+        let edit = paste_view.as_ref().unwrap_or(&self.draft.edit);
         let input_height = if self.reading {
             1
         } else {
-            (self
-                .draft
-                .edit
-                .layout((r.width - 3) as usize, false)
-                .0
-                .len() as u16)
-                .clamp(1, r.height / 3)
+            (edit.layout((r.width - 3) as usize, false).0.len() as u16).clamp(1, r.height / 3)
         };
         let input = Rect::new(r.x, end - input_height - 1, r.width, input_height);
         line(
@@ -314,7 +322,7 @@ impl State {
             Line::from("─".repeat(r.width.into())).dark_gray(),
         );
         if !self.reading {
-            if self.draft.edit.text.is_empty() {
+            if edit.text.is_empty() {
                 line(
                     f,
                     r,
@@ -332,15 +340,21 @@ impl State {
                     ]),
                 );
             }
-            editor(
+            let cursor = editor(
                 f,
                 input,
-                &self.draft.edit,
+                edit,
                 false,
                 "› ",
                 accent,
-                self.panels.focus.is_none(),
+                self.panels.focus.is_none() && self.pasting.is_none() && self.interrupt.is_none(),
             );
+            if let Some(start) = self.pasting {
+                f.render_widget(
+                    crate::attachments::marker(sessions::resume_frame(start).into()),
+                    Rect::new(cursor.x, cursor.y, 1, 1),
+                );
+            }
         }
         let mut bottom = input.y - 1;
         if bottom > 1

@@ -349,7 +349,10 @@ test('a turn can be steered, queued and cancelled by instance and token', async 
   await a.send('next', true);
   a.caps.steer = false;
   await a.send('queued');
-  await a.stop();
+  await a.input({ action: 'stop', target: { instanceId: 'live', turnToken: 4 } });
+  await a.input({ action: 'stop', target: { instanceId: 'old', turnToken: 5 } });
+  assert.equal(calls.length, 3);
+  await a.input({ action: 'stop', target: { instanceId: 'live', turnToken: 5 } });
   assert.deepEqual(
     calls.slice(0, 3).map((c) => c.placement),
     ['steer', 'followup', 'followup'],
@@ -788,6 +791,12 @@ test(
     await expect('%5', 'forked');
     await send('%1', 'slow-turn', 'Enter');
     await expect('%1', 'Thinking (');
+    await expect('%1', '╰ phase-four');
+    await send('%1', 'Escape');
+    await expect('%1', '› Keep running');
+    await send('%1', 'Down');
+    await expect('%1', '› Interrupt');
+    await send('%1', 'Escape');
     await expect('%1', '╰ phase-four');
     assert.doesNotMatch(await screen('%1'), /phase-one/);
     await writeFile(join(home, 'generate'), '');

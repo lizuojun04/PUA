@@ -8,7 +8,7 @@ fn label(number: u64) -> String {
     format!("[Image #{number}]")
 }
 
-fn marker(text: String) -> Span<'static> {
+pub fn marker(text: String) -> Span<'static> {
     text.cyan().bold()
 }
 

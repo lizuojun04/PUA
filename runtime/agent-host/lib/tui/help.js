@@ -34,7 +34,7 @@ const shortcuts = [
   ['', '↑ / ↓', 'Browse session prompts from an empty input'],
   ['', '$', 'Reference a skill'],
   ['', '@ / !', 'Reference a file / run shell command'],
-  ['', 'Esc', 'Cancel or stop'],
+  ['', 'Esc', 'Go back or confirm interruption'],
   ['Reading', 'j / k', 'Down / up one line'],
   ['', 'b / f', 'Previous / next page'],
   ['', 'u / d', 'Up / down half a page'],

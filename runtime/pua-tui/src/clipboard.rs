@@ -1,8 +1,8 @@
 use crate::graphics::Mode;
 use base64::{Engine, engine::general_purpose::STANDARD};
-use rustix::event::{PollFd, PollFlags, poll};
 use serde_json::{Value, json};
 use std::io::{Stdin, Write};
+use std::time::{Duration, Instant};
 
 const LIMIT: usize = 8 * 1024 * 1024;
 
@@ -96,43 +96,56 @@ impl Response {
     }
 }
 
-fn receive(tty: &Stdin, response: &mut Response) -> Result<Value, &'static str> {
-    let query = request(Mode::detect())?;
-    let mut stdout = std::io::stdout().lock();
-    stdout
-        .write_all(query.as_bytes())
-        .and_then(|_| stdout.flush())
-        .map_err(|_| "Could not request the clipboard")?;
-    let mut input = [PollFd::new(tty, PollFlags::IN)];
-    let mut buf = [0; 8192];
-    loop {
-        match poll(&mut input, 30000) {
-            Ok(0) => return Err("Kitty clipboard timed out."),
-            Err(rustix::io::Errno::INTR) => continue,
-            Err(_) => return Err("Clipboard connection closed"),
-            _ => {}
-        }
-        let n = rustix::io::read(tty, &mut buf).map_err(|_| "Clipboard read failed")?;
-        if n == 0 || buf[..n] == [3] {
-            return Err("Paste cancelled");
-        }
-        if response.push(&buf[..n])? {
-            return response.result();
-        }
-    }
+pub struct Transfer {
+    id: Value,
+    response: Response,
+    last_read: Instant,
 }
 
-pub fn read(tty: &Stdin, id: &Value) -> Value {
-    let mut response = Response::default();
-    let mut result = receive(tty, &mut response).unwrap_or_else(|error| json!({"error":error}));
-    if let Ok(typed) = std::str::from_utf8(&response.typed)
-        && !typed.is_empty()
-        && !typed.contains(char::is_control)
-    {
-        result["typed"] = json!(typed);
+impl Transfer {
+    pub fn start(id: Value) -> Result<Self, &'static str> {
+        let query = request(Mode::detect())?;
+        let mut stdout = std::io::stdout().lock();
+        stdout
+            .write_all(query.as_bytes())
+            .and_then(|_| stdout.flush())
+            .map_err(|_| "Could not request the clipboard")?;
+        Ok(Self {
+            id,
+            response: Response::default(),
+            last_read: Instant::now(),
+        })
     }
-    result["id"] = id.clone();
-    result
+
+    pub fn advance(&mut self, tty: &Stdin, readable: bool) -> Option<Value> {
+        let mut buf = [0; 8192];
+        let result = if readable {
+            self.last_read = Instant::now();
+            match rustix::io::read(tty, &mut buf) {
+                Err(rustix::io::Errno::INTR) => return None,
+                Err(_) => Err("Clipboard connection closed"),
+                Ok(n) if n == 0 || buf[..n] == [3] => Err("Paste cancelled"),
+                Ok(n) => match self.response.push(&buf[..n]) {
+                    Ok(false) => return None,
+                    Ok(true) => self.response.result(),
+                    Err(e) => Err(e),
+                },
+            }
+        } else if self.last_read.elapsed() >= Duration::from_secs(30) {
+            Err("Kitty clipboard timed out.")
+        } else {
+            return None;
+        };
+        let mut reply = result.unwrap_or_else(|error| json!({"error":error}));
+        if let Ok(typed) = std::str::from_utf8(&self.response.typed)
+            && !typed.is_empty()
+            && !typed.contains(char::is_control)
+        {
+            reply["typed"] = typed.into();
+        }
+        reply["id"] = self.id.take();
+        Some(reply)
+    }
 }
 
 #[cfg(test)]
