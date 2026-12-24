@@ -1,6 +1,7 @@
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
+import 'package:dsh_app/state/host_projection.dart';
 import 'package:dsh_app/state/sessions_state.dart' show currentSessionProvider;
 import 'package:dsh_app/ui/chat/agent/agent_handoff_sheet.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -16,10 +17,17 @@ void main() {
     SharedPreferences.setMockInitialValues({
       ActiveHostController.prefsKey: host.encode(),
       'primary_agent.local.local': 'claude',
-      'primary_agent.ssh.lab': 'codex',
+      'primary_agent.ssh.lab': 'claude',
       AgentBackendChoiceController.keyFor(host): 'acp:dsh',
     });
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [
+        hostPreferencesProvider.overrideWith((ref) {
+          final host = ref.watch(activeHostProvider);
+          return {'defaultAgent': host == HostRef.local || host == const HostRef.ssh('lab') ? 'codex' : null};
+        }),
+      ],
+    );
     addTearDown(container.dispose);
     await container.read(activeHostProvider.notifier).ready;
     expect(container.read(activeHostProvider), host);
@@ -29,8 +37,15 @@ void main() {
   });
 
   test('switching hosts remembers the selected agent and native chat separately', () async {
-    SharedPreferences.setMockInitialValues({'primary_agent.ssh.lab': 'codex'});
-    final container = ProviderContainer();
+    SharedPreferences.setMockInitialValues({'primary_agent.ssh.lab': 'claude'});
+    final container = ProviderContainer(
+      overrides: [
+        hostPreferencesProvider.overrideWith((ref) {
+          final host = ref.watch(activeHostProvider);
+          return {'defaultAgent': host == HostRef.local || host == const HostRef.ssh('lab') ? 'codex' : null};
+        }),
+      ],
+    );
     addTearDown(container.dispose);
     final hosts = container.read(activeHostProvider.notifier);
     await hosts.ready;
@@ -53,8 +68,15 @@ void main() {
   });
 
   test('local primary starts on a cold launch even after a native DSH session', () async {
-    SharedPreferences.setMockInitialValues({'primary_agent.local.local': 'codex'});
-    final container = ProviderContainer();
+    SharedPreferences.setMockInitialValues({'primary_agent.local.local': 'claude'});
+    final container = ProviderContainer(
+      overrides: [
+        hostPreferencesProvider.overrideWith((ref) {
+          final host = ref.watch(activeHostProvider);
+          return {'defaultAgent': host == HostRef.local || host == const HostRef.ssh('lab') ? 'codex' : null};
+        }),
+      ],
+    );
     addTearDown(container.dispose);
     container.read(agentBackendChoiceProvider);
     await Future<void>.delayed(Duration.zero);

@@ -7,6 +7,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:dsh_app/state/agent_known_state.dart';
 import 'package:dsh_app/state/agent_mcp_access.dart';
 import 'package:dsh_app/state/primary_agent.dart';
+import 'package:dsh_app/state/host_projection.dart';
 import 'package:dsh_app/ui/plugins/mcp/agent_mcp_access_card.dart';
 import 'package:dsh_app/ui/remote/primary_agent_row.dart';
 import 'package:flutter/material.dart';
@@ -163,7 +164,11 @@ void main() {
     final runtime = _Runtime();
     addTearDown(runtime.close);
     final container = ProviderContainer(
-      overrides: [mobileRuntimeProvider.overrideWithValue(runtime), knownAgentsProvider.overrideWith(_CodexFirst.new)],
+      overrides: [
+        hostPreferencesProvider.overrideWith((ref) => {}),
+        mobileRuntimeProvider.overrideWithValue(runtime),
+        knownAgentsProvider.overrideWith(_CodexFirst.new),
+      ],
     );
     addTearDown(container.dispose);
     expect(container.read(agentBackendChoiceProvider), isNull);
@@ -234,9 +239,11 @@ void main() {
 
   testWidgets('a pinned primary survives remount and can be cleared', (tester) async {
     usePhoneView(tester);
+    final preferences = <String, dynamic>{};
     Future<void> show() async {
       await tester.pumpWidget(
         testApp(
+          hostPreferences: preferences,
           Scaffold(
             body: PrimaryAgentRow(
               options: resolveAgentEngineOptions(known: _agents, dshLabel: 'DSH', hasNativeDsh: true),
@@ -253,6 +260,7 @@ void main() {
     await pumpFrames(tester);
     await tester.tap(find.text('Codex'));
     await pumpFrames(tester);
+    expect(preferences['defaultAgent'], 'codex');
     await tester.pumpWidget(const SizedBox.shrink());
     await show();
     expect(find.text('Codex'), findsOneWidget);

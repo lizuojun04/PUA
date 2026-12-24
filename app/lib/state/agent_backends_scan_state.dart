@@ -1,3 +1,5 @@
+import 'host_projection.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -112,6 +114,14 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     _lastAttemptAt = null;
     _activeRun = null;
 
+    ref.listen(hostConfigProvider, (before, next) {
+      if (!_activated || before?.$2 == null || next.$2 == null || before == next) return;
+      final generation = _generation;
+      unawaited(() async {
+        await _activeRun;
+        if (ref.mounted && generation == _generation) await rescan();
+      }());
+    });
     ref.listen(agentBackendsRefreshProvider, (previous, next) {
       if (previous != null && next != previous && _activated) {
         unawaited(rescan(force: true));
@@ -327,8 +337,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
             mem[memKey] = cached;
           }
         }
-      } catch (_) {
-      }
+      } catch (_) {}
     }
     if (!ref.mounted || generation != _generation || cached == null || state.snapshot != null) return;
     state = state.copyWith(
@@ -406,8 +415,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       }
       state = state.copyWith(snapshot: updated, fromCache: false);
       ref.read(knownAgentsProvider.notifier).keep(updated.backends);
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   static List<AgentWslMatch> _matchesForBackend(AgentWslSnapshot? wsl, String backendId) {

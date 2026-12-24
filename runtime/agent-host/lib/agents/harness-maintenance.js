@@ -3,7 +3,7 @@ import { cleanAgentDiagnostic } from './diagnostics.js';
 
 export function resting(live) {
   return live.session.status === 'idle' && !live.activeTurn && !live.cancellation &&
-    !live.queue.length && !live.nativePending && !live.pendingPermissions.size && !live.autoApprovedIds.size &&
+    !live.queue.length && !live.nativePending && !live.asks.list().length && !live.pendingPermissions.size && !live.autoApprovedIds.size &&
     ![...live.submissions.values()].some(s => s.receipt.state === 'received');
 }
 

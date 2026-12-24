@@ -13,7 +13,7 @@ import { largeCodexPreview } from './codex-preview.js';
 import { SessionCatalogs } from './session-catalogs.js';
 import { SessionLibrary, titleEvent } from './session-library.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, accessSync, constants, existsSync, mkdirSync, mkdtempSync, statSync } from 'node:fs';
 import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
@@ -39,6 +39,7 @@ import { PeerServer } from './peer-server.js';
 import { activeChannelSummary, listChannelModels, ModelChannels, targetIdsOf } from './channels.js';
 import { SessionCost } from './session-cost.js';
 import { DEFAULT_MODE_OPTION, isAutoApprovablePermission, isBypassMode, SessionModes, SYNTHETIC_BYPASS_OPTION } from './session-modes.js';
+import { HostState } from './host-state.js';
 import { SessionSettings } from './session-settings.js';
 import { FileUploads } from './file-upload.js';
 import { readInstructionFile, writeInstructionFile } from './instruction-files.js';
@@ -71,7 +72,41 @@ const notesOf = event => {
   return undefined;
 };
 const textOf = event => (event.blocks ?? []).filter(block => block.type === 'text').map(block => block.text).join('');
-const logOf = live => [...live.feed.entries.values()].map(([, event]) => event).filter(event => !event.type.startsWith('host.'));
+const logOf = live => [...recovery(live), ...[...live.feed.entries.values()]
+  .map(([, event]) => event).filter(event => !event.type.startsWith('host.'))];
+
+function recovery(live) {
+  return [...live.retained.values()].filter(item => item.pos <= live.feed.floor)
+    .sort((a, b) => a.pos - b.pos).map(item => item.event);
+}
+
+function retain(live, pos, event) {
+  const { type } = event;
+  const key = event.request?.requestId ?? event.requestId ?? event.askId ?? event.id;
+  switch (type) {
+    case 'ask.request': case 'permission.request': case 'question.request':
+      live.retained.set('request/' + key, { pos, event });
+      break;
+    case 'ask.settled': case 'permission.settled': case 'question.settled':
+      live.retained.delete('request/' + key);
+      break;
+    case 'session.reset':
+      live.retained.clear();
+      break;
+    case 'turn.end':
+      if (!event.parentCallId) {
+        for (const name of live.retained.keys()) if (name.startsWith('request/')) live.retained.delete(name);
+      }
+      break;
+    case 'pending.changed':
+      if (event.items?.length) live.retained.set(type, { pos, event: { type, items: event.items } });
+      else live.retained.delete(type);
+      break;
+    case 'rate-limit': case 'context.usage': case 'context.capacity':
+    case 'effort.changed': case 'mode.changed': case 'commands.changed':
+      if (!event.parentCallId) live.retained.set(type, { pos, event });
+  }
+}
 const FOLLOW_GRACE_MS = 15_000;
 const IMAGE_EVENTS = new Set(['user.message', 'assistant.message', 'tool.result']);
 const FLAGS = ['permissions', 'questions', 'compact', 'init', 'context', 'tasks', 'account', 'fork', 'rewind', 'goals', 'subagents', 'rename'];
@@ -162,7 +197,8 @@ export class AgentHub {
     this.catalogs.invalidate(backend);
   }
 
-  #changed(backend, catalog = false) {
+  #changed(backend, catalog = false, config = true) {
+    this.state.changed(config);
     if (catalog) this.catalogs.changed(backend);
     this.hive?.look();
     for (const listener of this.#listeners) listener({ backend, catalog });
@@ -197,6 +233,7 @@ export class AgentHub {
     locateExecutable: () => (typeof this.#vendor?.locateExecutable === 'function' ? this.#vendor.locateExecutable : undefined),
   });
   #reaper;
+  #usageTimer;
   #load;
   #gatewaySessions = new GatewaySessions();
   #gatewayFactory;
@@ -215,8 +252,20 @@ export class AgentHub {
   #peerServer;
   #registry;
   #peerDrivers;
-  node = (() => {
-    const id = newId();
+  #node(root) {
+    const file = join(root, 'host-id');
+    mkdirSync(root, { recursive: true, mode: 0o700 });
+    let id;
+    try { id = readFileSync(file, 'utf8'); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      id = newId();
+      try { writeFileSync(file, id, { flag: 'wx', mode: 0o600 }); }
+      catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+        id = readFileSync(file, 'utf8');
+      }
+    }
     return new Node(id, {
       journal: NO_JOURNAL,
       may: (_peer, feed) => {
@@ -224,13 +273,19 @@ export class AgentHub {
         return i > 0 && (feed.slice(0, i) === id || RELAYED_FEED.test(feed.slice(i + 1)));
       },
     });
-  })();
+  }
 
   constructor({ dataRoot, logger, appVersion, maxLive, idleMs, installTimeoutMs, load, gatewayFactory, mcpServers, mcpAccess, adapters = [], onExtensionChange, peers, cliEnv, wslScanner } = {}) {
     this.#phone = Boolean(process.env.DSH_GO_RUNTIME_ROOT?.trim() || process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR?.trim());
     if (this.#phone) process.env.IS_SANDBOX ??= '1';
     this.#dataRoot = dataRoot;
+    this.node = this.#node(dataRoot);
     this.#library = new SessionLibrary(dataRoot);
+    this.state = new HostState(dataRoot, () => ({
+      live: this.liveSessions(), devices: this.hive?.devices, library: this.#library.metadata(), hostId: this.node.id, boot: this.node.boot, maintenanceRevision: this.#maintenanceRevision,
+      jobs: [...this.#installing].map(([backend, job]) => ({ backend, kind: job.kind,
+        stage: job.progress?.stage, percent: job.progress?.percent })),
+    }), () => this.#library.ready());
     this.#custom = new CustomAcpAgents(dataRoot);
     this.#cliPaths = new CliPaths(dataRoot);
     this.#launchArgs = new CliPaths(dataRoot, 'launch-args.json', normalizeArgs);
@@ -252,9 +307,16 @@ export class AgentHub {
     if (peers) {
       if (mcpAccess) this.#peerServer = new PeerServer(dataRoot);
       this.hive = new Presence(this.node, () => this.#presence(peers), logger);
+      this.hive.subscribe(() => this.state.changed());
     }
     this.#reaper = setInterval(() => this.#reap(), 60_000);
     this.#reaper.unref?.();
+    this.#usageTimer = setInterval(() => {
+      for (const live of this.#live.values()) {
+        if (live.clients.size || live.feed.readers.size) this.#refreshUsage(live);
+      }
+    }, 30_000);
+    this.#usageTimer.unref?.();
   }
 
   #getChannels(module) {
@@ -807,7 +869,7 @@ export class AgentHub {
   }
 
   async #changeApiKeys(backendId, change) {
-    const result = change((await this.#backends()).module, this.#dataDir(backendId));
+    const result = await change((await this.#backends()).module, this.#dataDir(backendId));
     this.#invalidateDetection(backendId);
     this.#invalidateCatalog(backendId);
     this.#changed(backendId, true);
@@ -959,6 +1021,8 @@ export class AgentHub {
         ensureGateway: target => this.#ensureGateway(target),
       });
       const { channels: rows, activeByBackend, gatewayByBackend } = await channels.snapshot(targetIds);
+      if ((await this.state.preferences()).defaults[backendId]?.model)
+        await this.state.preferences({ backend: backendId, model: null });
       const nowGateway = gatewayByBackend[backendId] === true;
       let keptPinnedRoute = false;
       if (!this.#registry.policy(backendId).multiple) {
@@ -1167,6 +1231,7 @@ export class AgentHub {
     const reload = job.kind === 'reload';
     const progress = event => {
       job.progress = event;
+      this.state.changed();
       for (const listener of job.listeners) listener(event);
     };
     let row, update, sync;
@@ -1269,6 +1334,7 @@ export class AgentHub {
       onProgress: progress => {
         if (progress.stage === 'output') this.#logger?.debug?.(`agents[${backend.id}] install: ${progress.text}`);
         job.progress = progress;
+        this.state.changed();
         for (const listener of job.listeners) listener(progress);
       },
     });
@@ -1292,7 +1358,7 @@ export class AgentHub {
       const row = await this.#library.edit(key, action, value, {
         rename: live?.session.capabilities.rename ? title => this.rename(key,title) : undefined,
         remove: async record => {
-          if (live && (live.activeTurn || live.session.status !== 'idle' || live.queue.length))
+          if (live && !sessionResting(live))
             throw new AgentError('session-active','Finish or stop the turn before deleting');
           await this.close(key);
           if (!record.id || record.nativeId) await backend.catalog?.delete?.(record.nativeId ?? sessionId);
@@ -1351,13 +1417,17 @@ export class AgentHub {
       const present = new Map(rows.map(row => [row.id, row]));
       const active = [];
       for (const live of this.#live.values()) {
-        if (live.backendId !== backendId || (cwd && live.session.cwd !== cwd) || !live.firstInput || !live.submissions.size) continue;
-        const id = live.session.ref.sessionId;
-        const saved = present.get(id);
-        if (saved?.title && !live.activeTurn) continue;
+        if (live.backendId !== backendId || (cwd && live.session.cwd !== cwd)) continue;
+        const nativeId = live.session.ref.sessionId;
+        const id = live.key.slice(backendId.length + 1);
+        const saved = present.get(nativeId);
+        if (id !== nativeId) present.delete(nativeId);
+        const running = !!live.activeTurn || ['running', 'requires-action'].includes(live.session.status);
+        if (!saved && !running && !live.firstInput) continue;
+        if (id === nativeId && saved?.title && !running && !live.title) continue;
         present.delete(id);
-        active.push({ ...saved, id, cwd: live.session.cwd, title: live.title || saved?.title || live.firstInput,
-          updatedAt: live.lastActive, running: !!live.activeTurn });
+        active.push({ ...saved, id, cwd: live.session.cwd, title: live.title || saved?.title || live.firstInput || "",
+          updatedAt: running ? live.lastActive : saved?.updatedAt ?? live.lastActive, running });
       }
       return this.#library.list(backendId, cwd, [...active.sort((a,b) => b.updatedAt - a.updatedAt), ...present.values()]);
     };
@@ -1443,6 +1513,7 @@ export class AgentHub {
   async #start({ backendId, target, locale, mode, reload, opening }) {
     this.#checkEnabled(backendId);
     this.#available(backendId);
+    const defaults = target.kind === 'create' ? (await this.state.preferences()).defaults[backendId] : null;
     const requestedKey = target.kind === 'resume' ? `${backendId}/${target.sessionId}` : undefined;
     if (reload) {
       const live = this.#require(requestedKey);
@@ -1512,7 +1583,7 @@ export class AgentHub {
     const live = {
       created: target.kind === 'create',
       reopen: async next => launch(next, await this.#cliEnv.resolve().catch(() => undefined)),
-      route, branch, key, backendId, label: backend.descriptor?.label ?? backendId, session, viaGateway, feed: this.node.feed(`s/${key}`, { maxEntries: MAX_LOG }), awaited: 0, attaching: 0, settled: new Map(), lent, images: new Map(), submissions: new Map(), clients: new Set(), lastActive: startedAt, startedAt,
+      route, branch, key, backendId, label: backend.descriptor?.label ?? backendId, session, viaGateway, feed: this.node.feed(`s/${key}`, { maxEntries: MAX_LOG + 1 }), awaited: 0, attaching: 0, retained: new Map(), settled: new Map(), lent, images: new Map(), submissions: new Map(), clients: new Set(), lastActive: startedAt, startedAt,
       staged: new StagedImages(), inputImages: new Map(), cost: new SessionCost(), asks: new Asks(() => this.hive?.look()),
       instructionFiles: new Map(),
       queue: [],
@@ -1554,7 +1625,7 @@ export class AgentHub {
     live.feed.onLeft = () => { live.awaited = 0; live.lastActive = Date.now(); if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap(); };
     if (opening && !this.#idleMs) this.#follow(live);
     this.#live.set(key, live);
-    this.#closedLogs.delete(key); this.#changed(live.backendId, true);
+    this.#closedLogs.delete(key); this.#changed(live.backendId, true, false);
     this.#mcpKeys.set(key, mcpKey);
     for (const batch of buffered) {
       const fresh = batch.filter(event => event.seq === undefined || event.seq > watermark);
@@ -1563,8 +1634,21 @@ export class AgentHub {
     buffered = null;
     this.#readContext(live);
     const savedMode = mode === undefined && target.kind === 'resume' ? await this.#sessionModes.get(key) : undefined;
-    const targetMode = mode ?? savedMode;
+    const targetMode = mode ?? savedMode ?? defaults?.mode;
     if (targetMode) await this.#applyStartMode(key, targetMode, mode !== undefined);
+    if (defaults?.model || defaults?.effort) {
+      try {
+        const { models } = await this.capabilities(key);
+        if (defaults.model && models?.current !== defaults.model && models?.options.some(m => m.id === defaults.model))
+          await this.setModel(key, defaults.model);
+        const effort = session.capabilities.effort;
+        if (defaults.effort && effort && effort.current() !== defaults.effort && effort.levels().some(e => e.id === defaults.effort))
+          await this.setEffort(key, defaults.effort);
+      } catch (error) {
+        await this.close(key);
+        throw error;
+      }
+    }
     if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap();
     return key;
   }
@@ -1671,10 +1755,15 @@ export class AgentHub {
     return cached ?? find(await this.sessions(backend));
   }
 
+  get busy() {
+    return !!(this.#starting || this.#installing.size || this.#closing.size ||
+      [...this.#live.values()].some(live => !sessionResting(live)));
+  }
+
   get canRestart() {
-    if (this.#starting || this.#installing.size || this.#closing.size) return false;
+    if (this.busy) return false;
     for (const live of this.#live.values()) {
-      if (live.attaching || live.clients.size || live.feed.readers.size || Date.now() < live.awaited || !sessionResting(live)) return false;
+      if (live.attaching || live.clients.size || live.feed.readers.size || Date.now() < live.awaited) return false;
     }
     return true;
   }
@@ -1695,6 +1784,7 @@ export class AgentHub {
     this.#settingsSynced = true;
     if (this.#scanWsl !== prevScanWsl) this.#wslScanner.invalidate();
     if (update?.idleMinutes !== undefined || update?.maxLive !== undefined) this.#reap();
+    if (update && Object.values(update).some(v => v !== undefined)) this.#changed();
     return { ...settings, phone: this.#phone };
   }
 
@@ -2006,6 +2096,11 @@ export class AgentHub {
     };
   }
 
+  #refreshUsage(live) {
+    if (live.refreshing || (!live.session.capabilities.refreshLimits && live.backendId !== 'acp:agy')) return;
+    live.refreshing = this.usage(live.key).catch(() => {}).finally(() => { live.refreshing = null; });
+  }
+
   async usage(key, detail) {
     const live = this.#require(key);
     const { capabilities } = live.session;
@@ -2019,7 +2114,14 @@ export class AgentHub {
       const buckets = await agyUsage(this, detail === 'full').catch(() => { data.allowancesError = 'usage-unavailable'; return []; });
       data.allowances = buckets.filter(b => !(b.resetsAt <= Date.now()));
       const weekly = data.allowances.find(b => b.window === 'weekly');
-      if (weekly) data.weekly = live.weekly = weekly;
+      if (weekly) {
+        data.weekly = weekly;
+        if (weekly.left !== live.weekly?.left || weekly.resetsAt !== live.weekly?.resetsAt) {
+          this.#publish(live, [{ type: 'rate-limit', info: { windows: [
+            { name: 'seven_day', utilization: (100 - weekly.left) / 100, resetsAt: weekly.resetsAt },
+          ] } }]);
+        }
+      }
     }
     return data;
   }
@@ -2194,11 +2296,14 @@ export class AgentHub {
   async dispose() {
     this.#disposed = true;
     this.#listeners.clear();
+    this.state.dispose();
+    await this.state.pending;
     this.catalogs.dispose();
     this.#pinnedGatewayRoutes.clear();
     this.#detectPending.clear();
     this.#catalogs.clear();
     clearInterval(this.#reaper);
+    clearInterval(this.#usageTimer);
     this.hive?.dispose();
     this.#stopInstall.abort();
     await Promise.all([this.#opening, this.#channelOps, this.#settings.pending, this.#cliPaths.pending, this.#launchArgs.pending, this.#sessionModes.pending, ...this.#detecting, ...this.#querying, ...[...this.#installing.values()].map(job => job.promise.catch(() => {})), this.#login.dispose(), ...[...this.#live.keys()].map(key => this.close(key))]);
@@ -2259,7 +2364,7 @@ export class AgentHub {
       this.#publish(live, this.#withContext(live, batch));
       this.hive?.look();
       if (batch.some(event => CONTEXT_MOVES.has(event.type))) this.#readContext(live);
-      if (!disposed && batch.some(e => e.type === 'turn.end' && !e.parentCallId)) void live.session.capabilities.refreshLimits?.();
+      if (!disposed && batch.some(e => e.type === 'turn.end' && !e.parentCallId)) this.#refreshUsage(live);
     }
     if (!disposed) return this.#drain(live);
     if (this.#live.get(live.key) === live) {
@@ -2421,7 +2526,7 @@ export class AgentHub {
     this.#tellState(live, message);
     if (batch.some(e => !e.parentCallId && ['session.title', 'session.status', 'turn.start', 'turn.end'].includes(e.type))) {
       if (live.backendId === 'acp:agy' && batch.some(e => e.type === 'turn.end')) invalidateAgyUsage(this);
-      this.#changed(live.backendId, batch.some(e => !e.parentCallId && ['turn.start', 'turn.end', 'session.title'].includes(e.type)));
+      this.#changed(live.backendId, true, false);
     }
     for (const client of live.clients) {
       if (this.#live.get(live.key) !== live) break;
@@ -2444,16 +2549,20 @@ export class AgentHub {
       live.contextUsage = { used, max: max ?? live.contextUsage?.max };
     }
     if (event.type === 'permission.settled') live.settled.set(event.requestId, event.outcome);
-    live.feed.append(event, notesOf(event));
+    retain(live, live.feed.append(event, notesOf(event)), event);
   }
 
   #tellState(live, { instanceId, activeTurn, cost }) {
-    const state = { type: 'host.state', instanceId, activeTurn, cost }, text = JSON.stringify(state);
-    if (text === live.state) return;
+    const state = { type: 'host.state', instanceId, activeTurn, cost };
+    const restored = recovery(live);
+    if (restored.length) state.recovery = restored;
+    const text = JSON.stringify(state);
+    if (text === live.state && live.statePos > live.feed.floor) return;
     live.state = text;
-    this.#log(live, state);
+    const floor = live.feed.floor;
+    live.statePos = live.feed.append(state, notesOf(state));
+    if (live.feed.floor > floor) this.#tellState(live, state);
   }
-
 
   async #presence(drivers) {
     let rows = await this.list({ only: [] });
@@ -2484,7 +2593,7 @@ export class AgentHub {
     if (this.#closedLogs.size > CLOSED_LOGS) this.#closedLogs.delete(this.#closedLogs.keys().next().value);
     live.route?.close();
     live.lent?.end();
-    this.#changed(live.backendId, true);
+    this.#changed(live.backendId, true, false);
     live.feed.append({ type: 'host.closed', reason });
     this.node.feeds.delete(`s/${live.key}`);
     for (const client of live.clients) client({ op: 'closed', key: live.key, reason });

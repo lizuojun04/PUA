@@ -49,6 +49,7 @@ export function createAgentRemote(ctx, { getHub }) {
         const peer = owner(this.ctx);
         const node = agentString(request?.node, 64);
         if (node) return watchFrames(getHub(), node, [signal, peer.signal]);
+        if (request?.hostState === true) return watchAgent(getHub(), null, [signal, peer.signal], { hostState: true });
         const backend = agentString(request?.catalog, 128);
         if (backend) return watchAgent(getHub(), null, [signal, peer.signal], { backend, cwd: agentString(request.cwd) || undefined });
         const key = agentString(request?.key, 1024);

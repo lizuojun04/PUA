@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { glob, mkdir, realpath, readdir, readFile, symlink, unlink, writeFile } from 'node:fs/promises';
+import { glob, mkdir, realpath, readFile, symlink } from 'node:fs/promises';
 import { request } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -10,11 +10,9 @@ import { pipeline } from 'node:stream/promises';
 import { stripVTControlCharacters } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { findHost } from '../instance.js';
-import { packageBuilds } from './install.js';
 import { managedPrefix } from '../agents/managed-prefix.js';
 import { cleanAgentDiagnostic } from '../agents/diagnostics.js';
 
-const folder = join(homedir(), '.pua', 'hosts');
 export const ssh = ['-oBatchMode=yes','-oStrictHostKeyChecking=yes','-oServerAliveInterval=15','-oServerAliveCountMax=3','-oConnectTimeout=12'];
 export function checkAlias(alias) {
   if (typeof alias !== 'string' || !/^[a-zA-Z0-9_][\w.-]*$/.test(alias)) throw Error('provide an SSH alias from ~/.ssh/config');
@@ -55,18 +53,18 @@ async function transfer(alias, root, paths, script, step, dereference = false) {
 
 export async function ensureRemote(alias, { step = () => {} } = {}) {
   step('Check remote PUA Host');
-  const { hostBuild } = await packageBuilds();
-  const matches = `grep -Fq '"hostBuild":"${hostBuild}"'`;
   const probe = remote(alias, `set -eu; umask 077; mkdir -p "$HOME/.pua"; cd "$HOME/.pua"
 if [ -x bin/pua ] && current=$(bin/pua status --json); then
-  if echo "$current" | ${matches}; then echo PUA:running; else echo PUA:upgrade; fi
-elif [ -x bin/pua ] && echo "$current" | ${matches}; then echo PUA:stopped
+  if ! echo "$current" | grep -Eq '"client":1[,}]'; then echo PUA:incompatible
+  else echo PUA:running; fi
+elif [ -x bin/pua ]; then echo PUA:stopped
 elif [ -x runtime/bin/node ]; then echo PUA:ready
 elif [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then echo PUA:x64
 else echo PUA:system; fi`, ['ignore','pipe','pipe']);
   let state = '';
   probe.stdout.on('data', b => state += b);
   await success(probe);
+  if (state.includes('PUA:incompatible')) throw Error('Incompatible PUA Host protocol. Update explicitly.');
   if (state.includes('PUA:running')) return;
   if (state.includes('PUA:stopped')) {
     step('Start PUA Host');
@@ -90,19 +88,12 @@ else echo PUA:system; fi`, ['ignore','pipe','pipe']);
      node "$t/bin/pua.js" update >/dev/null
      echo PUA:start
      bin/pua server start >/dev/null`, step);
-  if (state.includes('PUA:upgrade')) {
-    step('Wait for PUA Host upgrade');
-    const wait = remote(alias, `for n in 1 2 3 4 5; do
-      current=$("$HOME/.pua/bin/pua" status --json) && echo "$current" | ${matches} && exit 0
-      sleep 1
-    done; exit 1`, 'ignore');
-    if ((await once(wait, 'exit'))[0]) throw Error('PUA Host upgrade pending. Reconnect after active sessions finish.');
-  }
+
 }
 
-export async function hostList() {
-  const saved = await readdir(folder).catch(e => { if (e.code !== 'ENOENT') throw e; return []; });
-  const names = new Set(saved);
+export async function hostList(records) {
+  const saved = new Map(records.filter(r => r.auth === 'openSsh').map(r => [r.host, r]));
+  const names = new Set(saved.keys());
   const visited = new Set();
   const base = join(homedir(), '.ssh');
   async function read(file) {
@@ -123,15 +114,11 @@ export async function hostList() {
     }
   }
   await read(join(base, 'config'));
-  return [...names].filter(name => /^[a-zA-Z0-9_][\w.-]*$/.test(name)).map(alias => ({alias, saved: saved.includes(alias)}));
+  return [...names].filter(name => /^[a-zA-Z0-9_][\w.-]*$/.test(name)).map(alias => ({alias, saved: saved.has(alias), name: saved.get(alias)?.name}));
 }
-
-export const removeHost = alias => unlink(join(folder, alias));
 
 export async function addHost(alias) {
   await success(remote(alias, '"$HOME/.pua/bin/pua" console', ['ignore', 'ignore', 'pipe']));
-  await mkdir(folder, {recursive:true, mode:0o700});
-  await writeFile(join(folder,alias), alias, {mode:0o600});
 }
 
 export async function consoleSession() {

@@ -214,3 +214,37 @@ test('Remote watches a scoped catalog without attaching to a conversation and re
   await stream.return();
   assert.equal(detached, 1);
 });
+
+test('mobile Host observers receive initial and changed preferences, detach independently and reattach', async t => {
+  const { HostState } = await import('../bridge/pua-bridge/lib/agents/host-state.js');
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { hub, remote } = await fixture();
+  const root = await mkdtemp(join(tmpdir(), 'pua-mobile-state-'));
+  hub.state = new HostState(root, () => ({ live: [] }), async () => {});
+  t.after(async () => {
+    hub.state.dispose();
+    await rm(root, { recursive: true, force: true });
+  });
+  const first = new AbortController();
+  const a = remote.watch({ hostState: true }, first.signal);
+  const b = remote.watch({ hostState: true });
+  const initial = (await a.next()).value;
+  assert.equal(initial.op, 'host-state');
+  assert.deepEqual((await b.next()).value, initial);
+  first.abort();
+  assert.equal((await a.next()).done, true);
+  const changes = { defaultAgent: 'codex' };
+  const result = await remote.call({ op: 'preferences', changes });
+  assert.equal(result.ok, true);
+  const timeout = setTimeout(() => b.return(), 3000);
+  t.after(() => clearTimeout(timeout));
+  const changed = (await b.next()).value;
+  assert.equal(changed.preferences.defaultAgent, 'codex');
+  assert.ok(changed.revision > initial.revision);
+  const c = remote.watch({ hostState: true });
+  assert.deepEqual((await c.next()).value, changed);
+  await b.return();
+  await c.return();
+  assert.deepEqual(hub.closes, []);
+});

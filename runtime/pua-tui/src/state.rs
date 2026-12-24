@@ -355,7 +355,7 @@ impl State {
             if m.data["hive"].is_object() {
                 return;
             }
-            if m.data["sessions"] == true {
+            if m.data["sessions"] == true || m.data["directory"] == true {
                 self.out
                     .push(json!({"id":id,"value":m.data["rows"][index]["value"],"open":open,"filter":m.edit.text}));
                 return;

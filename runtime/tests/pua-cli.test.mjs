@@ -231,7 +231,7 @@ test('host add and connect reuse a running SSH host without uploading it again',
   await run('connect', 'lab');
   assert.equal((await findHost(join(server, '.pua/agents'))).pid, before.pid);
   assert.equal(await readFile(join(server, 'transfers'), 'utf8'), transfers);
-  assert.equal(await readFile(join(home, '.pua/hosts/lab'), 'utf8'), 'lab');
+  assert.equal(JSON.parse(await readFile(join(home, '.pua/ssh-hosts.json'), 'utf8'))[0].host, 'lab');
   const link = await run('host','link','lab','--background');
   assert.match(link.stderr, /✓ Handshake with Hive/);
   assert.match(link.stdout, /Hive connected to lab in the background/);
@@ -321,22 +321,22 @@ test('a failed Hive channel recovers without reconnecting the chat transport', l
   }
 });
 
-test('SSH replaces a stale running Host with the same client protocol before using Hive', linux, async t => {
+test('SSH reuses a compatible running Host without inferring age from a build hash', linux, async t => {
   const { home, server, env, run } = await sshLab(t);
   const source = join(home, 'old');
   await cp(join(cli, '../..'), source, { recursive: true });
   const serverFile = join(source, 'lib/server.js');
-  await writeFile(serverFile, (await readFile(serverFile, 'utf8')).replace('build, hostBuild, program:', 'build, program:'));
+  await writeFile(serverFile, (await readFile(serverFile, 'utf8')).replace('build, hostBuild, program:', "build, hostBuild: 'different', program:"));
   await exec(process.execPath, [join(source, 'bin/pua.js'), 'start'], { env: { ...env, HOME: server } });
   const data = join(server, '.pua/agents');
   const before = await findHost(data);
-  assert.equal(before.hostBuild, undefined);
+  assert.equal(before.hostBuild, 'different');
   const result = await run('host', 'add', 'lab');
-  assert.match(result.stderr, /Wait for PUA Host upgrade/);
+  assert.doesNotMatch(result.stderr, /Upload PUA package/);
   const after = await findHost(data);
   assert.equal(before.client, after.client);
-  assert.notEqual(before.pid, after.pid);
-  assert.equal(after.hostBuild, (await findHost(join(home, '.pua/agents'))).hostBuild);
+  assert.equal(before.pid, after.pid);
+  assert.equal(after.hostBuild, before.hostBuild);
   const link = await connect('lab', await findHost(join(home, '.pua/agents')));
   try {
     assert.ok((await link.call({ op: 'hive-status' })).devices[0].id);
@@ -399,4 +399,51 @@ test('two SSH windows share an ACP history scan and recover after an initial fai
     a.close();
     b.close();
   }
+});
+
+test('two viewports and the desktop directory stream converge across detach and daemon restart', linux, async t => {
+  const { home, run, rpc } = await host(t);
+  const data = join(home, '.pua/agents');
+  const instance = await findHost(data);
+  const a = await connect('', instance);
+  const b = await connect('', instance);
+  const { hostId, boot } = a.snapshot;
+  assert.ok(hostId && boot);
+  try {
+    const snapshot = Promise.withResolvers();
+    b.receiveState = frame => {
+      if (frame.preferences.defaultAgent === 'codex') snapshot.resolve(frame);
+    };
+    await a.call({ op: 'preferences', changes: { defaultAgent: 'codex' } });
+    assert.equal((await snapshot.promise).hostId, hostId);
+    const response = await callHost(instance, '/pua/cli', {
+      method: 'POST', body: JSON.stringify({ op: 'hosts', action: 'watch' }),
+    });
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    const records = async () => JSON.parse((await reader.read()).value).records;
+    assert.deepEqual(await records(), []);
+    const changed = Promise.withResolvers();
+    b.directoryChanged = changed.resolve;
+    const record = { id: 'work', host: 'work', auth: 'openSsh' };
+    await a.call({ op: 'hosts', action: 'save', record });
+    assert.equal((await records())[0].host, 'work');
+    await changed.promise;
+    a.close();
+    await rpc({ op: 'hosts', action: 'remove', id: 'work' });
+    assert.deepEqual(await records(), []);
+    await reader.cancel();
+    assert.deepEqual((await b.call({ op: 'hosts', action: 'directory' })).records, []);
+  } finally {
+    a.close();
+    b.close();
+  }
+  await run('stop');
+  await run('start');
+  const c = await connect('', await findHost(data));
+  try {
+    assert.equal(c.snapshot.hostId, hostId);
+    assert.notEqual(c.snapshot.boot, boot);
+    assert.equal(c.preferences.defaultAgent, 'codex');
+    assert.deepEqual((await c.call({ op: 'hosts', action: 'directory' })).records, []);
+  } finally { c.close(); }
 });

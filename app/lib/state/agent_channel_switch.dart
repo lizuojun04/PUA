@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'agent_backend_state.dart';
 import 'agent_live_state.dart';
-import 'agent_settings_state.dart';
 import 'model_channels_state.dart';
 
 Future<ModelChannelUseResult> switchAgentChannel(
@@ -14,7 +13,6 @@ Future<ModelChannelUseResult> switchAgentChannel(
   ModelChannel? channel,
 }) async {
   final result = await ref.read(modelChannelActionsProvider).switchChannel(backend: backend, channelId: channel?.id);
-  await ref.read(agentChatDefaultsProvider(backend).notifier).pick(model: null);
   ref.read(agentBackendsRefreshProvider.notifier).refresh();
   return result;
 }

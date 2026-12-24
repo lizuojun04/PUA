@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { callHost, findHost } from '../agent-host/lib/instance.js';
 import { sessionOptions } from '../agent-host/lib/tui/session-options.js';
 import { hive } from '../agent-host/lib/tui/hive.js';
-import { refreshUsage } from '../agent-host/lib/tui/usage.js';
+import { weeklyLimit } from '../agent-host/lib/tui/usage.js';
 import { App } from '../agent-host/lib/tui/app.js';
 import { decodeImages } from '../agent-host/lib/agents/image-input.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
@@ -207,8 +207,9 @@ test('F2 subscribes when AGY becomes available, retains failed rows and ignores 
   assert.equal(heading().detail, 'Refresh failed');
   await app.switchAgent('codex');
   assert.deepEqual([...watchers.keys()], ['codex']);
-  send({ sessions: [] });
-  assert.equal(app.link.catalog.length, 2);
+  watchers.get('codex')({ sessions: [{ id: 'new' }] });
+  send({ sessions: [{ id: 'stale' }] });
+  assert.deepEqual(app.link.catalog.map(row => row.backendId), ['codex']);
 });
 
 test('workspace skills can be edited without overwriting concurrent changes', async (t) => {
@@ -1190,31 +1191,18 @@ test('slow actions get a spinner and never leave it on a waiting menu', async ()
   assert.equal(frames.at(-2).pending, false);
 });
 
-test('active Codex chats check usage periodically and Antigravity invalidates the cache at turn end', async t => {
+test('Codex and Antigravity render the Host allowance without polling on every client', t => {
   t.mock.timers.enable({ apis: ['Date'], now: 1000 });
   const app = new App(() => {});
-  let requests = 0;
-  app.agent = 'codex';
   app.key = 'chat';
-  app.link = { alias: 'box', call: async ({ op }) => {
-    assert.equal(op, 'harness-usage');
-    requests++;
-    return { allowances: [{ window: 'weekly', left: 42 }] };
-  }};
-  refreshUsage(app);
-  t.mock.timers.tick(29000);
-  refreshUsage(app);
-  assert.equal(requests, 0);
-  t.mock.timers.tick(1000);
-  refreshUsage(app);
-  assert.equal(requests, 1);
-  app.agent = 'acp:agy';
-  app.agents = [{ id: app.agent }];
-  app.link.agyUsage = { buckets: [], until: Date.now() + 30000 };
-  refreshUsage(app, true);
-  await app.link.agyUsage.pending;
-  assert.equal(requests, 2);
-  assert.equal(app.link.agyUsage.buckets[0].left, 42);
+  app.link = { alias: 'box', call: () => assert.fail('unexpected usage request') };
+  app.log.weekly = { left: 42, resetsAt: 999999 };
+  for (const id of ['codex', 'acp:agy']) {
+    app.agent = id;
+    app.agents = [{ id }];
+    t.mock.timers.tick(31000);
+    assert.equal(weeklyLimit(app).left, 42);
+  }
 });
 
 test('weekly allowance uses only the seven-day window and expires without inventing a new balance', () => {

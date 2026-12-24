@@ -161,6 +161,10 @@ export function serve(connection, hub, extra = {}) {
   const ops = {
     ...extra,
     ...createAgentCommands(hub, { attach, push, catalog, signal:catalogStop.signal }),
+    async 'host-watch'() {
+      await hub.state.watch(push, catalogStop.signal);
+      return {};
+    },
     'catalog-watch'(message) {
       const backend = str(message.backend, 128), cwd = str(message.cwd) || undefined;
       if (!backend) throw new AgentError('bad-request', 'backend is required');

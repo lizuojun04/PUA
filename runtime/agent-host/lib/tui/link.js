@@ -11,6 +11,7 @@ export async function connect(alias = '', host = findHost(), changed) {
   const ready = Promise.withResolvers();
   const requests = new Map();
   const catalogs = new Map();
+  let state, receiveState, directoryChanged;
   let next = 0,
     watch,
     hive,
@@ -30,6 +31,11 @@ export async function connect(alias = '', host = findHost(), changed) {
   ws.onmessage = ({ data }) => {
     const frame = JSON.parse(data);
     if (frame.op === 'ready') return ready.resolve();
+    if (frame.op === 'host-state') {
+      if (state && state.directoryRevision !== frame.directoryRevision) directoryChanged?.();
+      state = frame;
+      return receiveState?.(frame);
+    }
     if (frame.op === 'host-changed') return changed?.(frame);
     if (frame.op === 'hive') return hive?.(frame);
     if (frame.op === 'session-catalog') return catalogs.get(frame.backend)?.(frame);
@@ -77,6 +83,8 @@ export async function connect(alias = '', host = findHost(), changed) {
   }
   await ready.promise;
   const info = await call({ op: 'info' });
+  try { await call({ op: 'host-watch' }); }
+  catch (error) { end(error); throw error; }
   if (!alias && host.build) {
     const status = await callHost(host, SERVICE_PATH + '?ping=1').then(r => r.json()).catch(() => null);
     if (status?.restarting) info.updatePending = true;
@@ -90,6 +98,11 @@ export async function connect(alias = '', host = findHost(), changed) {
       hive = listener;
       return call({ op: 'hive-watch', active: !!listener });
     },
+    set receiveState(callback) { receiveState = callback; },
+    set directoryChanged(callback) { directoryChanged = callback; },
+    get snapshot() { return state; },
+    get preferences() { return state?.preferences; },
+    get jobs() { return state?.jobs; },
     get closed() {
       return !!failure;
     },

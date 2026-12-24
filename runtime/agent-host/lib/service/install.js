@@ -125,7 +125,12 @@ export async function stop(dataRoot) {
   if (await readInstalled()) await writeFile(join(PROGRAM_ROOT, 'stop'), '');
   const running = await findHost(dataRoot);
   if (!running) return false;
-  await ask(running, 'stop');
+  const response = await ask(running, 'stop');
+  if (!response.ok) {
+    await rm(join(PROGRAM_ROOT, 'stop'), { force: true });
+    const failure = await response.json();
+    throw Object.assign(Error(failure.error.message), { code: failure.error.code });
+  }
   for (const until = Date.now() + 30_000; ; await delay(100)) {
     try { process.kill(running.pid, 0); } catch { return true; }
     if (Date.now() > until) throw new Error(`the agent host is still closing (pid ${running.pid})`);

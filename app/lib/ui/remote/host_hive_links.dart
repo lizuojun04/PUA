@@ -7,6 +7,7 @@ import '../../l10n/l10n.dart';
 import '../../remote/host_hive_links.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
+import '../../state/host_projection.dart';
 import '../common/app_dialog.dart';
 import '../theme/app_icons.dart';
 
@@ -48,6 +49,15 @@ class _LinksState extends ConsumerState<_Links> {
 
   @override
   Widget build(BuildContext context) {
+    final client = ref.watch(remoteConnectionProvider(widget.host)).value?.client;
+    if (client != null) {
+      ref.listen(
+        clientProjectionProvider(client).select((v) => (v.value?.data['boot'], v.value?.data['directoryRevision'])),
+        (_, next) {
+          if (next.$1 != null && !busy) unawaited(refresh());
+        },
+      );
+    }
     final l = context.l10n;
     final host = ref.watch(hostNameProvider(widget.host)) ?? widget.host.id;
     return AlertDialog(

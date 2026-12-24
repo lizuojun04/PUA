@@ -1,5 +1,7 @@
 import '../runtime/container_paths.dart';
 
+import 'host_projection.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -13,15 +15,7 @@ import 'new_chat_modes.dart' show presetInsteadOfMissing;
 import 'read_list_cache.dart';
 import 'read_list_identity.dart';
 
-
-enum WorkspacesStatus {
-  offline,
-
-  loading,
-  ready,
-
-  failed,
-}
+enum WorkspacesStatus { offline, loading, ready, failed }
 
 class WorkspacesState {
   const WorkspacesState({
@@ -197,7 +191,6 @@ class WorkspacesController extends Notifier<WorkspacesState> {
 
 final workspacesProvider = NotifierProvider<WorkspacesController, WorkspacesState>(WorkspacesController.new);
 
-
 class WorkspacePrefs {
   const WorkspacePrefs({
     this.loaded = false,
@@ -263,8 +256,20 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
   WorkspacePrefs build() {
     final key = keyFor(ref.watch(activeHostProvider));
     _key = key;
+    ref.listen(hostPreferencesProvider, (_, prefs) {
+      if (prefs != null && state.loaded) state = _project(state, prefs);
+    });
     _loading = _load(key, ref.read(activeHostProvider).isLocal);
     return const WorkspacePrefs();
+  }
+
+  WorkspacePrefs _project(WorkspacePrefs own, Map<String, dynamic>? prefs) {
+    if (prefs == null) return own;
+    return own.copyWith(
+      pinned: (prefs['pins'] as List).cast<String>(),
+      recent: (prefs['recent'] as List).cast<String>(),
+      groups: (prefs['groups'] as Map).cast<String, String>(),
+    );
   }
 
   Future<String?> selection() async {
@@ -282,7 +287,7 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
         restored = _relocated(restored, paths);
       }
       if (!ref.mounted || _key != key || state.loaded) return;
-      state = restored;
+      state = _project(restored, ref.read(hostPreferencesProvider));
       if (local && ContainerPaths.enabled && raw != null) {
         final migrated = jsonEncode(restored.toJson());
         if (migrated != raw) await prefs.setString(key, migrated);
@@ -317,18 +322,37 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(key, jsonEncode(next.toJson()));
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   Future<void> _save(WorkspacePrefs next) async {
     final key = _key;
+    final shared = ref.read(hostPreferencesProvider);
+    if (shared != null) {
+      final old = state;
+      final folders = {...old.pinned, ...next.pinned, ...old.groups.keys, ...next.groups.keys};
+      for (final path in folders) {
+        final delta = {
+          if (old.pinned.contains(path) != next.pinned.contains(path)) 'pinned': next.pinned.contains(path),
+          if (old.groups[path] != next.groups[path]) 'group': next.groups[path],
+        };
+        if (delta.isNotEmpty) {
+          final updated = await changeHostPreferences(ref, {'folder': path, ...delta});
+          if (!ref.mounted || key != _key) return;
+          next = _project(next, updated);
+        }
+      }
+      if (next.recent.isNotEmpty && old.recent.firstOrNull != next.recent.first) {
+        final updated = await changeHostPreferences(ref, {'folder': next.recent.first, 'remember': true});
+        if (!ref.mounted || key != _key) return;
+        next = _project(next, updated);
+      }
+    }
     state = next;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(key, jsonEncode(next.toJson()));
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   Future<void> select(String? workspaceId) => _save(state.copyWith(selected: () => workspaceId));
@@ -373,7 +397,6 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
 }
 
 final workspacePrefsProvider = NotifierProvider<WorkspacePrefsController, WorkspacePrefs>(WorkspacePrefsController.new);
-
 
 final selectedWorkspaceProvider = Provider<Workspace?>((ref) {
   final selected = ref.watch(workspacePrefsProvider.select((p) => p.selected));
@@ -436,7 +459,6 @@ final workspaceGroupsProvider = Provider<List<String>>((ref) {
   }
   return names.toList();
 });
-
 
 String get defaultWorkspaceTitle => appL10n.stateDefaultWorkspace;
 

@@ -8,6 +8,7 @@ import 'agent_backend_state.dart';
 import 'agent_settings_state.dart';
 import 'agent_known_state.dart';
 import 'connection_state.dart';
+import 'host_projection.dart';
 import 'hosts_state.dart';
 import 'primary_agent.dart';
 
@@ -129,27 +130,22 @@ final agentUpdatesProvider = StreamProvider.autoDispose<Map<String, AgentUpdateI
     yield const {};
     return;
   }
+  ref.watch(
+    hostProjectionProvider.select((view) => (view.value?.data['boot'], view.value?.data['maintenanceRevision'])),
+  );
   final channel = connection.client.openAgentChannel();
   final disposed = Completer<void>();
   ref.onDispose(() {
     disposed.complete();
     unawaited(channel.dispose());
   });
-  int? revision;
-  var checked = DateTime.now();
   try {
     while (ref.mounted) {
-      final expired = DateTime.now().difference(checked).inDays >= 1;
-      final snapshot = await channel.backendUpdates(ifRevision: expired ? null : revision);
+      final snapshot = await channel.backendUpdates();
       if (!ref.mounted) return;
-      if (snapshot.updates case final updates?) {
-        if (revision != null) ref.read(agentBackendsRefreshProvider.notifier).refresh();
-        revision = snapshot.revision;
-        checked = DateTime.now();
-        yield updates;
-      }
+      if (snapshot.updates case final updates?) yield updates;
       if (!ref.mounted) return;
-      await disposed.future.timeout(const Duration(seconds: 3), onTimeout: () {});
+      await disposed.future.timeout(const Duration(days: 1), onTimeout: () {});
     }
   } on DshRemoteException catch (error) {
     if (error.code != 'agent-backends/unsupported') rethrow;

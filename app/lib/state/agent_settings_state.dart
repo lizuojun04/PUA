@@ -1,3 +1,5 @@
+import 'host_projection.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -14,6 +16,7 @@ import 'connection_state.dart';
 import 'hosts_state.dart';
 
 final agentApiKeysProvider = FutureProvider.autoDispose.family<AgentApiKeys?, String>((ref, backend) async {
+  ref.watch(hostConfigProvider);
   final connection = ref.watch(activeConnectionProvider.select((connection) => connection.value));
   if (connection == null) return null;
   final channel = connection.client.openAgentChannel();
@@ -116,9 +119,6 @@ class AgentChatDefaults {
       for (final option in options) {'id': option.id, 'label': option.label, 'description': ?option.description},
     ];
     return {
-      'model': ?model,
-      'mode': ?mode,
-      'effort': ?effort,
       'learned': learned,
       'models': rows(models),
       'modes': rows(modes),
@@ -169,7 +169,7 @@ List<AgentOption> agentKnownModes(String backend) {
   };
 }
 
-String _defaultsKey(HostRef host, String backend) => 'agent_defaults.${host.kind.name}.${host.id}.$backend';
+String _defaultsKey(HostRef host, String backend) => 'agent_capabilities.${host.kind.name}.${host.id}.$backend';
 
 Future<AgentChatDefaults> readAgentChatDefaults(HostRef host, String backend) async {
   try {
@@ -177,12 +177,6 @@ Future<AgentChatDefaults> readAgentChatDefaults(HostRef host, String backend) as
     if (stored != null) {
       final defaults = AgentChatDefaults.fromJson(jsonDecode(stored));
       if (defaults.learned) return defaults;
-      return AgentChatDefaults(
-        model: defaults.model,
-        mode: defaults.mode,
-        modes: agentKnownModes(backend),
-        loaded: true,
-      );
     }
   } catch (_) {}
   return AgentChatDefaults(modes: agentKnownModes(backend), loaded: true);
@@ -195,30 +189,41 @@ class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
 
   final AgentHostBackend _arg;
 
+  AgentChatDefaults _shared(AgentChatDefaults value, Map? prefs) {
+    if (prefs == null) return value;
+    final defaults = prefs['defaults'] as Map?;
+    final fields = (defaults?[_arg.backend] as Map?) ?? const {};
+    return AgentChatDefaults.fromJson({
+      ...value.toJson(),
+      for (final key in ['model', 'effort', 'mode']) key: fields[key],
+    });
+  }
+
   @override
   AgentChatDefaults build() {
+    ref.listen(hostPreferencesProvider, (_, next) {
+      if (ref.read(activeHostProvider) == _arg.host) state = _shared(state, next);
+    });
     unawaited(
       readAgentChatDefaults(_arg.host, _arg.backend).then((stored) {
-        if (ref.mounted) state = stored;
+        if (ref.mounted && ref.read(activeHostProvider) == _arg.host) {
+          state = _shared(stored, ref.read(hostPreferencesProvider));
+        }
       }),
     );
     return AgentChatDefaults(modes: agentKnownModes(_arg.backend));
   }
 
-  Future<void> pick({Object? model = _keep, Object? mode = _keep, Object? effort = _keep}) => _update(
-    (d) => AgentChatDefaults(
-      model: identical(model, _keep) ? d.model : model as String?,
-      mode: identical(mode, _keep) ? d.mode : mode as String?,
-      effort: identical(effort, _keep) ? d.effort : effort as String?,
-      loaded: true,
-      learned: d.learned,
-      models: d.models,
-      modes: d.modes,
-      efforts: d.efforts,
-      images: d.images,
-      commands: d.commands,
-    ),
-  );
+  Future<void> pick({Object? model = _keep, Object? mode = _keep, Object? effort = _keep}) async {
+    if (ref.read(activeHostProvider) != _arg.host) return;
+    final prefs = await changeHostPreferences(ref, {
+      'backend': _arg.backend,
+      if (!identical(model, _keep)) 'model': model,
+      if (!identical(mode, _keep)) 'mode': mode,
+      if (!identical(effort, _keep)) 'effort': effort,
+    });
+    if (ref.mounted && ref.read(activeHostProvider) == _arg.host) state = _shared(state, prefs);
+  }
 
   Future<void> learn(AgentSessionCapabilities caps) => _update(
     (d) => AgentChatDefaults(
@@ -258,7 +263,9 @@ class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
         jsonEncode(next.toJson()),
       );
     } catch (_) {}
-    if (ref.mounted) state = next;
+    if (ref.mounted && ref.read(activeHostProvider) == _arg.host) {
+      state = _shared(next, ref.read(hostPreferencesProvider));
+    }
   }
 }
 

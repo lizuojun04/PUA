@@ -1,5 +1,5 @@
 import { form, choice } from './form.js';
-import { option, items } from './ui.js';
+import { cancel, option, items } from './ui.js';
 import { read, save, names, forget } from './config.js';
 
 async function invite(ui, local) {
@@ -30,21 +30,52 @@ async function invite(ui, local) {
 export async function hosts(app, manage, arg) {
   const { ui } = app;
   const local = await app.connection('');
-  const { hosts: known } = await local.call({ op: 'hosts', action: 'list' });
+  let { hosts: known } = await local.call({ op: 'hosts', action: 'list' });
   const active = app.link.alias;
   if (active && !active.startsWith('@') && !known.some(h => h.alias === active))
     known.push({ alias: active });
-  const rows = [option('This computer', ''), ...known.map(h => option(h.alias, h.alias, h.linked ? 'Hive' : 'SSH'))];
+  const build = () => {
+    const rows = [option('This computer', ''), ...known.map(h => option(h.name || h.alias, h.alias, h.desktop ? 'GUI credentials' : h.linked ? 'Hive' : h.saved ? 'Saved · SSH' : 'SSH'))];
+    for (const device of devices.filter((d) => d.dial))
+      rows.push(option(device.name, '@' + device.id, device.online ? 'Paired' : 'Offline'));
+    if (manage) rows.push(option('Paired devices', ':devices'), option('+ Add SSH host', ':add'));
+    const selected = rows.find(row => row.value === active);
+    if (selected) selected.label = '✓ ' + selected.label;
+    return rows;
+  };
   const { devices } = await local.call({ op: 'devices' });
-  for (const device of devices.filter((d) => d.dial))
-    rows.push(option(device.name, '@' + device.id, device.online ? 'Paired' : 'Offline'));
-  if (manage) rows.push(option('Paired devices', ':devices'), option('+ Add SSH host', ':add'));
-  const open = (alias) => hostOptions(app, local, known, devices, manage, alias);
+  const open = (alias) => known.find(h => h.alias === alias)?.desktop ? ui.notice('This host uses credentials stored in the GUI. Connect there or add an OpenSSH alias.') : hostOptions(app, local, known, devices, manage, alias);
   if (arg) return open(arg);
-  const selected = rows.findIndex(row => row.value === active);
-  if (selected >= 0) rows[selected].label = '✓ ' + rows[selected].label;
-  return ui.menu(manage ? 'Manage hosts' : 'Switch host', rows, open,
-    manage ? '' : 'Press l on the F2 host row to manage hosts and devices.', { selected: Math.max(0, selected) });
+  let rows = build();
+  const title = manage ? 'Manage hosts' : 'Switch host';
+  const detail = manage ? '' : 'Press l on the F2 host row to manage hosts and devices.';
+  let selected = Math.max(0, rows.findIndex(row => row.value === active));
+  let revision = 0;
+  local.directoryChanged = async () => {
+    const current = ++revision;
+    try {
+      const result = await local.call({ op: 'hosts', action: 'list' });
+      if (current !== revision) return;
+      known = result.hosts;
+      rows = build();
+      if (ui.active?.directory) ui.send({ update: ui.active.id, sessionRows: rows });
+    } catch (e) { if (current === revision) ui.notice(e.message); }
+  };
+  try {
+    for (;;) {
+      const pending = ui.ask({ title, rows, detail, selected, directory: true });
+      ui.active.directory = true;
+      const answer = await pending;
+      const alias = answer.value ?? rows[answer.index]?.value;
+      selected = rows.findIndex(row => row.value === alias);
+      if (selected < 0) { selected = 0; continue; }
+      try { return await open(alias); }
+      catch (error) { if (error !== cancel) throw error; }
+    }
+  } finally {
+    revision++;
+    local.directoryChanged = undefined;
+  }
 }
 
 async function hostOptions(app, local, known, devices, manage, alias) {
@@ -132,7 +163,7 @@ async function sessionLimits(app) {
       ),
       choice('idle', 'Idle minutes', { 0: 'Immediately', 5: '5', 10: '10', 30: '30', 60: '60' }),
     ],
-    submit: (v) => app.call('settings', { maxLive: Number(v.max), idleMinutes: Number(v.idle) }),
+    submit: (v) => app.call('settings', { ...(Number(v.max) !== maxLive && { maxLive: Number(v.max) }), ...(Number(v.idle) !== idleMinutes && { idleMinutes: Number(v.idle) }) }),
   });
 }
 

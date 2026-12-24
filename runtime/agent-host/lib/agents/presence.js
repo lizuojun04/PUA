@@ -73,6 +73,8 @@ export class Presence {
     }))] };
   }
 
+  get devices() { return this.#here && this.#view().devices; }
+
   #notify() {
     if (!this.#here || !this.#listeners.size) return;
     const view = this.#view();

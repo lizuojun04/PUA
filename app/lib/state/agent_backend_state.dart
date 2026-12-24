@@ -12,13 +12,13 @@ import '../l10n/l10n.dart';
 import '../share_code/image_shrink.dart';
 import 'agent_backends_scan_state.dart';
 import 'agent_branch.dart';
-import 'agent_channel_models.dart';
 import 'agent_known_state.dart';
 import 'agent_settings_state.dart';
 import 'agent_transcript_cache.dart';
 import 'attachments.dart' show DraftAttachment, withUploadedFiles;
 import 'chat_state.dart' show PendingPrompt, SendMode;
 import 'connection_state.dart';
+import 'host_projection.dart';
 import 'hosts_state.dart';
 import 'mobile_runtime.dart';
 import 'sessions_state.dart';
@@ -43,17 +43,33 @@ class AgentBackendChoiceController extends Notifier<String?> {
     final hub = key == keyFor(HostRef.local) && ref.watch(mobileRuntimeProvider.select((s) => s != null));
     ++_seq;
     if (_choices.containsKey(key)) return _choices[key];
-    unawaited(_load(host, key, _seq, hub));
+    String? initial(Map<String, dynamic> prefs) {
+      final primary = prefs['defaultAgent'] as String?;
+      return primary == 'dsh' && host.isLocal && !hub ? null : primary;
+    }
+
+    final prefs = ref.read(hostPreferencesProvider);
+    if (prefs == null) {
+      final seq = _seq;
+      var initialized = false;
+      ref.listen(hostPreferencesProvider, (_, next) {
+        if (next == null || seq != _seq || initialized) return;
+        initialized = true;
+        if (next['defaultAgent'] != null) {
+          ++_seq;
+          state = initial(next);
+        }
+      });
+    } else if (prefs['defaultAgent'] != null) {
+      return initial(prefs);
+    }
+    unawaited(_load(key, _seq));
     return null;
   }
 
-  Future<void> _load(HostRef host, String key, int seq, bool hub) async {
+  Future<void> _load(String key, int seq) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final primary = host.isLocal || host.kind == HostKind.computer || host.kind == HostKind.ssh
-          ? prefs.getString('primary_agent.${host.kind.name}.${host.id}')
-          : null;
-      final stored = primary == 'dsh' && host.isLocal && !hub ? null : primary ?? prefs.getString(key);
+      final stored = (await SharedPreferences.getInstance()).getString(key);
       if (ref.mounted && _key == key && _seq == seq && stored != null && stored.isNotEmpty) state = stored;
     } catch (_) {}
   }
@@ -103,7 +119,7 @@ final agentBackendsProvider = FutureProvider.autoDispose<AgentBackendsSnapshot?>
   return Completer<AgentBackendsSnapshot?>().future;
 }, retry: (_, _) => null);
 
-final _chatConnectionProvider = Provider<HostConnection?>((ref) {
+final chatConnectionProvider = Provider<HostConnection?>((ref) {
   if (ref.watch(activeHostProvider.select((host) => host.isLocal))) {
     final service = ref.watch(mobileRuntimeProvider);
     if (service != null) {
@@ -121,7 +137,7 @@ final activeAgentBackendProvider = Provider<String?>((ref) {
   final mobile = kind == HostKind.local && ref.watch(mobileRuntimeProvider) != null;
   final computer = kind == HostKind.ssh || kind == HostKind.computer;
   if (choice == null && !computer && !mobile) return null;
-  final connection = ref.watch(_chatConnectionProvider);
+  final connection = ref.watch(chatConnectionProvider);
   if (connection?.client.canReachAgentBackends != true) return null;
   if ((computer && connection?.hasDsh == false) || connection?.toolsAddress != null || mobile) {
     final installed = ref.watch(knownAgentsProvider);
@@ -309,6 +325,7 @@ class AgentChatController extends Notifier<AgentChatView> {
   Future<void> Function()? _again;
 
   String? _pendingMode;
+  String? _uncertain;
 
   Stream<String> get toasts => _toasts.stream;
 
@@ -317,7 +334,7 @@ class AgentChatController extends Notifier<AgentChatView> {
   @override
   AgentChatView build() {
     final backend = ref.watch(activeAgentBackendProvider);
-    final connection = ref.watch(_chatConnectionProvider);
+    final connection = ref.watch(chatConnectionProvider);
     _host = ref.watch(activeHostProvider);
     _backend = backend ?? '';
     _cache = ref.read(agentTranscriptCacheProvider);
@@ -331,6 +348,7 @@ class AgentChatController extends Notifier<AgentChatView> {
     final channel = connection.client.openAgentChannel();
     _channel = channel;
     _pushes = channel.pushes.listen(_onPush);
+    ref.listen(hostProjectionProvider, (_, next) => _syncSession(next.value));
     final lifecycle = AppLifecycleListener(onResume: () => unawaited(_reattach()), onPause: _park);
     ref.onDispose(() {
       lifecycle.dispose();
@@ -359,6 +377,7 @@ class AgentChatController extends Notifier<AgentChatView> {
     _settledAt = 0;
     _touched = false;
     _pending = null;
+    _uncertain = null;
     _turn = null;
     _again = null;
     _pendingMode = null;
@@ -428,6 +447,7 @@ class AgentChatController extends Notifier<AgentChatView> {
     }
     if (state.saved != saved) state = _shown(saved);
     await _open(saved, generation, wake: _Wake.never, quiet: true);
+    if (ref.mounted && _generation == generation) _syncSession(ref.read(hostProjectionProvider).value);
   }
 
   static AgentConversation? _decode(String? stored, String backend) {
@@ -534,6 +554,31 @@ class AgentChatController extends Notifier<AgentChatView> {
     }
   }
 
+  void _syncSession(AgentHostUpdate? view) {
+    final saved = state.saved;
+    if (view == null || saved == null || !state.asleep || _parked || _reattaching) return;
+    final key = '$_backend/${saved.sessionId}';
+    final record = (view.data['library'] as Map?)?[key] as Map?;
+    if (record?['deleted'] == true) {
+      _cache.drop(_hostKey, key);
+      _generation++;
+      _conversation++;
+      _blank();
+      state = _fresh();
+      unawaited(_remember(null));
+      return;
+    }
+    if (view.live.any((row) => row.key == key)) {
+      state = _view(opening: true);
+      unawaited(_open(saved, _generation, wake: _Wake.never));
+    } else if (record?['title'] case final String title when title != state.title) {
+      _transcript.title = title;
+      final changed = (sessionId: saved.sessionId, cwd: saved.cwd, title: title);
+      state = _view(saved: changed);
+      unawaited(_remember(changed));
+    }
+  }
+
   void _sleep(AgentConversation saved) {
     _rest();
     _again = null;
@@ -626,7 +671,8 @@ class AgentChatController extends Notifier<AgentChatView> {
     if (attachment.capabilities.mode case final mode?) _transcript.mode = mode;
     _transcript.syntheticBypass = attachment.capabilities.syntheticBypass;
     _settlePending();
-    state = _view(session: session, saved: null, capabilities: attachment.capabilities, connected: true);
+    final error = _deliveryError(attachment.submissions);
+    state = _view(session: session, saved: null, capabilities: attachment.capabilities, connected: true, error: error);
     unawaited(_remember(_conversationOf(session)));
     _save();
     unawaited(ref.read(agentChatDefaultsProvider(_backend).notifier).learn(attachment.capabilities));
@@ -682,33 +728,13 @@ class AgentChatController extends Notifier<AgentChatView> {
   }
 
   Future<void> _create(AgentChannel channel, int generation) async {
-    final stored = await readAgentChatDefaults(_host, _backend);
-    if (!ref.mounted || !identical(channel, _channel) || generation != _generation) throw const _Superseded();
-    final controls = ref.read(agentChatDefaultsProvider(_backend));
-    final defaults = controls.loaded ? controls : stored;
-    final attachment = await channel.create(_backend, cwd: _cwd(), lang: _lang, mode: defaults.mode);
+    final attachment = await channel.create(_backend, cwd: _cwd(), lang: _lang);
     if (!ref.mounted || !identical(channel, _channel)) throw const _Superseded();
     if (generation != _generation) {
       unawaited(channel.close(attachment.session.key).catchError((_) {}));
       throw const _Superseded();
     }
     _adopt(attachment);
-    bool differs(List<AgentOption> options, String? current, String? pick) =>
-        pick != null && pick != current && options.any((option) => option.id == pick);
-    final caps = state.capabilities;
-    final needMode =
-        defaults.mode != null &&
-        defaults.mode != state.mode &&
-        (caps.modes.any((option) => option.id == defaults.mode) || agentModeIsBypass(defaults.mode));
-    await Future.wait([
-      () async {
-        final model = resolveChatModel(caps.models, defaults.model);
-        if (model != null && model != caps.model) await setModel(model);
-        final now = state.capabilities;
-        if (differs(now.efforts, now.effort, defaults.effort)) await setEffort(defaults.effort);
-      }(),
-      if (needMode) setMode(defaults.mode!),
-    ]);
   }
 
   void _retry(Duration delay) {
@@ -798,7 +824,7 @@ class AgentChatController extends Notifier<AgentChatView> {
         if (pureDelta) {
           _scheduleFlush();
         } else {
-          state = _view(stopping: stopping);
+          state = _view(stopping: stopping, error: _deliveryError(events));
         }
         if (!_transcript.running) {
           _save();
@@ -820,6 +846,20 @@ class AgentChatController extends Notifier<AgentChatView> {
       default:
         break;
     }
+  }
+
+  String? _deliveryError(List<AgentEvent> receipts) {
+    if (_uncertain == null) return null;
+    final receipt = receipts.where((r) => r['clientMessageId'] == _uncertain).lastOrNull;
+    if (receipt?['state'] == 'accepted' || _transcript.recorded(_uncertain!)) {
+      _uncertain = null;
+      return null;
+    }
+    if (receipt?['state'] == 'refused') {
+      _uncertain = null;
+      return (receipt?['result'] as Map?)?['reason'] as String? ?? appL10n.agentBackendBusy;
+    }
+    return appL10n.agentSubmitUnsure;
   }
 
   void _settlePending() {
@@ -952,6 +992,7 @@ class AgentChatController extends Notifier<AgentChatView> {
             _Problem.unsure || _Problem.timeout || _Problem.offline => true,
             _ => false,
           };
+      if (unsure) _uncertain = id;
       final message = !submitted && state.session == null
           ? _openError(error, resume: state.saved != null)
           : unsure
@@ -1272,7 +1313,7 @@ class AgentChatController extends Notifier<AgentChatView> {
 
   Future<List<int>?> image(String id) async {
     final key = state.session?.key;
-    final connection = ref.read(_chatConnectionProvider);
+    final connection = ref.read(chatConnectionProvider);
     if (key == null || connection == null) return null;
     try {
       return await connection.client.agentImage(key, id);

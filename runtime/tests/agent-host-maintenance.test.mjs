@@ -57,9 +57,9 @@ test('maintenance refuses turns, unanswered approvals and queued inputs before t
   session.emit([{ type: 'pending.changed', items: [{ id: '1' }] }]);
   await assert.rejects(hub.install('codex', undefined, 'reload'), busy);
   assert.equal(hub.liveSessions()[0].key, key);
-  const idle = { session, queue: [], pendingPermissions: new Map(), autoApprovedIds: new Set(), submissions: new Map() };
+  const idle = { session, asks: {list: () => []}, queue: [], pendingPermissions: new Map(), autoApprovedIds: new Set(), submissions: new Map() };
   for (const change of [
-    { activeTurn: 'turn' }, { queue: ['prompt'] }, { pendingPermissions: new Map([['q', {}]]) },
+    { asks: {list: () => ['query']} }, { activeTurn: 'turn' }, { queue: ['prompt'] }, { pendingPermissions: new Map([['q', {}]]) },
     { submissions: new Map([['id', { receipt: { state: 'received' } }]]) },
   ]) assert.throws(() => requireResting([{ ...idle, ...change }]), busy);
 });

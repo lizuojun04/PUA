@@ -110,7 +110,7 @@ test('install pushes go to the requesting window, independently of the foregroun
     send(text) {
       const message = JSON.parse(text);
       assert.equal(message.lang, 'en');
-      if (message.op === 'info') return frame({ id: message.id, ok: true, result: {} });
+      if (message.op === 'info' || message.op === 'host-watch') return frame({ id: message.id, ok: true, result: {} });
       requests.push(message);
     }
     close() {}

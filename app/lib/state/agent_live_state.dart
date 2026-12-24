@@ -1,3 +1,5 @@
+import 'host_projection.dart';
+
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -9,6 +11,8 @@ import 'connection_state.dart';
 final agentLiveProvider = FutureProvider.autoDispose<List<AgentLiveSession>>((ref) async {
   final connection = ref.watch(activeConnectionProvider).value;
   if (connection == null || !connection.client.canReachAgentBackends) return const [];
+  final view = ref.watch(hostProjectionProvider).value;
+  if (view != null) return view.live;
   ref.watch(agentChatProvider.select((v) => (v.session?.key, v.running)));
   return (await connection.client.agentBackends(only: const [])).live;
 });
@@ -16,6 +20,7 @@ final agentLiveProvider = FutureProvider.autoDispose<List<AgentLiveSession>>((re
 final agentHostSettingsProvider = FutureProvider.autoDispose<AgentHostSettings?>((ref) async {
   final connection = ref.watch(activeConnectionProvider).value;
   if (connection == null || !connection.client.canReachAgentBackends) return null;
+  ref.watch(hostConfigProvider);
   final channel = connection.client.openAgentChannel();
   try {
     return await channel.settings();

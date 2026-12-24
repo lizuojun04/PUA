@@ -266,7 +266,7 @@ export class Transcript {
           break;
         case 'pending.changed':
           this.queued = e.items || [];
-          for (const id of [...(e.claimed || []), ...(e.dropped || [])]) this.outbox.delete(id);
+          for (const id of [...(e.claimed || []), ...(e.dropped || []), ...(e.discarded || [])]) this.outbox.delete(id);
           break;
       }
     }

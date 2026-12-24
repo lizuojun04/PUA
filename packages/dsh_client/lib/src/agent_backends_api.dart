@@ -660,12 +660,20 @@ class AgentContextUsage {
 }
 
 class AgentAttachment {
-  const AgentAttachment({required this.session, required this.capabilities, required this.events});
+  const AgentAttachment({
+    required this.session,
+    required this.capabilities,
+    required this.events,
+    this.submissions = const [],
+  });
+
+  final List<JsonMap> submissions;
 
   factory AgentAttachment.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
     final caps = AgentSessionCapabilities.fromJson(map['capabilities']);
     return AgentAttachment(
+      submissions: asListOrEmpty(map['submissions']).map(asMapOrEmpty).toList(growable: false),
       session: AgentLiveSession.fromJson(map),
       capabilities: asBool(map['syntheticBypass']) == true && !caps.syntheticBypass
           ? caps.copyWith(syntheticBypass: true)
@@ -1281,6 +1289,8 @@ class AgentChannel {
             cost: AgentSessionCost.fromJson(message['cost']),
           ),
         );
+      case 'host-state':
+        _pushes.add(AgentHostUpdate(message));
       case 'session-catalog':
         _pushes.add(AgentCatalogPush.fromJson(message));
       case 'closed':

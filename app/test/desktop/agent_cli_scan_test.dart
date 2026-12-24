@@ -256,30 +256,20 @@ void main() {
       expect(container.read(agentBackendsScanProvider).isRescanning, isFalse);
     });
 
-    test('degrades cleanly on legacy Host without mode=fast or status field', () async {
-      final carrier = _FakeScanCarrier((endpoint, args) async {
-        if (args['mode'] == 'fast') {
-          return const RpcError(DshRemoteException('agent-backends/bad-request', 'unknown param mode'));
-        }
-        return const RpcOk({
-          'backends': [
-            {'id': 'claude', 'label': 'Claude Code', 'kind': 'native', 'installed': true, 'version': '1.0.9'},
-          ],
-          'live': <Object?>[],
-        });
-      });
-
+    test('an invalid scan request surfaces the Host error without retrying another protocol', () async {
+      final carrier = _FakeScanCarrier(
+        (endpoint, args) async =>
+            const RpcError(DshRemoteException('agent-backends/bad-request', 'unknown param mode')),
+      );
       final container = ProviderContainer(overrides: _baseOverrides(carrier));
       addTearDown(container.dispose);
       final sub = container.listen(agentBackendsProvider, (_, _) {});
       addTearDown(sub.close);
-
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-      final snap = container.read(agentBackendsProvider).value!;
-      expect(snap.backends.single.isReady, isTrue);
-      expect(snap.backends.single.version, '1.0.9');
-      expect(carrier.calls.length, 2);
-      expect(carrier.calls.last.$2.containsKey('mode'), isFalse);
+      await expectLater(
+        container.read(agentBackendsProvider.future),
+        throwsA(isA<DshRemoteException>().having((e) => e.code, 'code', 'agent-backends/bad-request')),
+      );
+      expect(carrier.calls.single.$2['mode'], 'fast');
     });
 
     test('cooldown gates maybeRefresh while rescan bypasses cooldown with refresh: true', () async {

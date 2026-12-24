@@ -1,7 +1,9 @@
 import { PassThrough } from 'node:stream';
-import { addHost, checkAlias, hostList, removeHost, withControl } from './ssh.js';
+import { addHost, checkAlias, hostList, withControl } from './ssh.js';
 
-export function hosts(pool) {
+import { HostDirectory, sshAlias } from './host-directory.js';
+
+export function hosts(pool, directory = new HostDirectory(), changed = () => {}) {
   const links = new Map();
   async function attach(alias, owner, step) {
     const ssh = await pool.acquire({ kind: 'ssh', alias }, owner);
@@ -11,9 +13,24 @@ export function hosts(pool) {
     await ssh.presence.connect();
     return { linked: true };
   }
-  return async ({ action, alias }, step) => {
+  return async (message, step) => {
+    const { action, alias, id } = message;
+    if (action === 'directory') return { records: await directory.read() };
+    if (action === 'save' || (action === 'remove' && id)) {
+      const before = await directory.read();
+      const records = await directory.change(message);
+      for (const old of before) {
+        if (old.auth === 'openSsh' && !records.some(h => h.auth === old.auth && h.host === old.host))
+          links.get(old.host)?.owner.destroy();
+      }
+      return { records };
+    }
     if (action === 'list') {
-      const rows = await hostList();
+      const records = await directory.read();
+      const rows = await hostList(records);
+      for (const row of records) {
+        if (row.auth !== 'openSsh') rows.push({ alias: ':' + row.id, name: row.name, desktop: true, saved: true });
+      }
       for (const alias of links.keys()) {
         if (!rows.some((row) => row.alias === alias)) rows.push({ alias, saved: false });
       }
@@ -21,9 +38,9 @@ export function hosts(pool) {
     }
     checkAlias(alias);
     if (action === 'unlink' || action === 'remove') {
+      if (action === 'remove') await directory.change(message);
       links.get(alias)?.owner.destroy();
-      links.delete(alias);
-      if (action === 'remove') await removeHost(alias);
+      if (links.delete(alias)) changed();
       return {};
     }
     if (action === 'add') {
@@ -33,6 +50,7 @@ export function hosts(pool) {
         await ssh.prepare(step);
         step?.('Set up remote console');
         await withControl(ssh.address.controlPath, () => addHost(alias));
+        await directory.change({ action: 'add', record: sshAlias(alias) });
       } finally {
         client.destroy();
       }
@@ -42,11 +60,12 @@ export function hosts(pool) {
     if (links.has(alias)) return links.get(alias).ready;
     const owner = new PassThrough();
     owner.once('close', () => {
-      if (links.get(alias)?.owner === owner) links.delete(alias);
+      if (links.get(alias)?.owner === owner) { links.delete(alias); changed(); }
     });
     const entry = { owner, linked: false };
     entry.ready = attach(alias, owner, step).then(result => {
       entry.linked = true;
+      changed();
       return result;
     }, error => {
       owner.destroy();

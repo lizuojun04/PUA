@@ -1,6 +1,6 @@
 import { nativeCommandHint } from './labels.js';
 import { cycleHiveLayout } from './hive.js';
-import { refreshUsage, weeklyLimit } from './usage.js';
+import { weeklyLimit } from './usage.js';
 import { checkUpdates } from './harness-updates.js';
 import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
@@ -34,12 +34,12 @@ class SessionContext {
     return !!this.log.activeTurn || ['running', 'requires-action'].includes(this.log.status);
   }
   get modelName() {
-    const model = this.log.model || this.defaults?.model || this.caps?.models?.current;
+    const model = this.log.model || this.defaults?.model || this.caps?.models?.current || (this.key ? undefined : this.link?.preferences?.defaults?.[this.agent]?.model);
     const id = typeof model === 'object' ? model?.id : model;
     return model?.label || this.caps?.models?.options?.find(o => o.id === id)?.label || id;
   }
   get effortName() {
-    const level = this.log.metrics.effort ?? this.caps?.effort?.current ?? this.defaults?.effort;
+    const level = this.log.metrics.effort ?? this.caps?.effort?.current ?? this.defaults?.effort ?? (this.key ? undefined : this.link?.preferences?.defaults?.[this.agent]?.effort);
     return level || (this.key ? (this.caps?.effort ? 'default' : 'effort n/a') : undefined);
   }
   get current() {
@@ -49,6 +49,7 @@ class SessionContext {
     const scoped =
       [
         'submit',
+        'submission',
         'cancel',
         'permission',
         'question',
@@ -84,6 +85,7 @@ export class App extends SessionContext {
   recent = [];
   live = [];
   images = new Map();
+  uncertain = new Map();
   imageId = 0;
   settings = read('settings');
   generation = 0;
@@ -121,6 +123,23 @@ export class App extends SessionContext {
           }
         }, 120);
       });
+      link.receiveState = ({ live, library }) => {
+        for (const [agent, target] of link.lastChats || []) {
+          if (library?.[target.key]?.deleted) link.lastChats.delete(agent);
+        }
+        link.live = live;
+        if (this.link === link) {
+          this.live = live;
+          if (this.key && library?.[this.key]?.deleted) {
+            this.home();
+            this.ui.notice('Session deleted');
+          } else {
+            this.showRecent();
+            this.header();
+          }
+        }
+        this.ui.active?.onCatalog?.();
+      };
       Object.assign(link, { lastChats, lastAgent });
       this.links.set(alias, link);
     }
@@ -188,7 +207,7 @@ export class App extends SessionContext {
       opts = { ...saved, ...opts };
     }
     await this.selectHost(opts.host);
-    const fallback = read(this.prefs);
+    const fallback = { auto: read(this.prefs).auto, ...this.link.preferences };
     this.agent = opts.agent
       ? this.agentId(opts.agent)
       : this.agents.find((a) => a.installed && a.id === fallback.defaultAgent)?.id || this.agent;
@@ -216,7 +235,7 @@ export class App extends SessionContext {
     this.agents = backends;
     this.live = live;
     void checkUpdates(this).catch(() => {});
-    const prefs = read(this.prefs);
+    const prefs = next.preferences || {};
     this.agent =
       backends.find((a) => a.id === prefs.defaultAgent && a.installed)?.id || backends.find((a) => a.installed)?.id;
     this.cwd = prefs.base;
@@ -238,7 +257,7 @@ export class App extends SessionContext {
     refreshCatalog(this, this.link, this.agents);
     this.showRecent();
   }
-  newChat(agent, cwd = read(this.prefs).base) {
+  newChat(agent, cwd = this.link.preferences?.base) {
     this.link.lastChats?.delete(agent);
     this.agent = agent;
     this.cwd = cwd;
@@ -334,7 +353,6 @@ export class App extends SessionContext {
         }).catch(() => {});
       }
     }
-    refreshUsage(this);
     const active = this.key && this.live.find(s => s.key === this.key);
     if (active?.title) this.log.title = active.title;
     refreshCatalog(this, link, this.agents);
@@ -525,7 +543,6 @@ export class App extends SessionContext {
         }
         const before = this.log.firstPrompt;
         const edits = this.log.apply(frame);
-        if (!initial && frame.events?.some(e => e.type === 'turn.end' && !e.parentCallId)) refreshUsage(this, true);
         if (!initial) for (const event of frame.events || []) {
           if (event.type === 'commands.changed') this.caps.commands = event.commands;
         }
@@ -560,8 +577,8 @@ export class App extends SessionContext {
       throw e;
     }
     if (this.cwd) {
-      const { recent = [] } = read(this.prefs);
-      update(this.prefs, { recent: [this.cwd, ...recent.filter((p) => p !== this.cwd)].slice(0, 30) });
+      if (link.preferences) void link.call({ op: 'preferences', changes: { folder: this.cwd, remember: true } })
+        .catch(e => this.ui.notice(e.message));
       void this.call('git', { cwd: this.cwd })
         .then((s) => {
           if (gen !== this.generation) return;
@@ -584,6 +601,18 @@ export class App extends SessionContext {
     const pending = this.images.get(draft);
     const selected = imageIds ? imageIds.map(id => pending?.find(img => img.id === id)) : pending;
     if (selected?.some(img => !img)) throw Error('Attachment missing. Paste the image again.');
+    const signature = JSON.stringify([text, queue, selected?.map(img => img.id), imageOffsets]);
+    const previous = this.uncertain.get(draft);
+    if (previous?.signature === signature) {
+      const receipt = await this.call('submission', { clientMessageId: previous.id });
+      if (receipt.state === 'received') throw Error('Host is still processing this message');
+      this.uncertain.delete(draft);
+      if (receipt.state === 'accepted') {
+        if (selected) this.removeImages(draft, selected.map(img => img.id));
+        return this.ui.notice('Already received by Host');
+      }
+      if (receipt.state !== 'refused') throw Error('Delivery unknown. Check the conversation before sending again.');
+    }
     const clientMessageId = randomUUID();
     const { outbox } = this.log;
     const imageMarks = selected?.map((img, i) => [imageOffsets?.[i] ?? Buffer.byteLength(text), img.number]);
@@ -591,7 +620,7 @@ export class App extends SessionContext {
       kind: 'user', text, ...(imageMarks?.length ? { imageMarks } : {}),
     });
     this.header();
-    let placement;
+    let placement, submittedTo;
     try {
       if (!this.key) {
         if (!this.agent) this.agent = await this.pickAgent();
@@ -612,9 +641,12 @@ export class App extends SessionContext {
       const images = selected?.length ? await prepareImages(selected, this.caps?.images, this.renderer) : undefined;
       images?.forEach((image, i) => { image.mark = imageMarks[i]; });
       placement = this.busy ? (queue || !this.caps.steer ? 'followup' : 'steer') : 'turn';
+      submittedTo = this.id;
       const result = await this.call('submit', { placement, input: { clientMessageId, text, images } });
       if (!result.accepted) throw Error(result.reason || 'Input was declined');
     } catch (e) {
+      if (submittedTo && (this.link.closed || e.code === 'submission-unknown'))
+        this.uncertain.set(submittedTo, { signature, id: clientMessageId });
       outbox.delete(clientMessageId);
       this.header();
       throw e;

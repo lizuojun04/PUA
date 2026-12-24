@@ -25,8 +25,8 @@ function overview(app, { devices }) {
   const colors = app.hiveColors ??= new Map();
   for (const [index, { id, name, agents, error }] of devices.entries()) {
     const local = index === 0;
-    if (!local && !colors.has(name)) colors.set(name, colors.size + 1);
-    const color = local ? 0 : colors.get(name);
+    if (!local && !colors.has(id)) colors.set(id, colors.size + 1);
+    const color = local ? 0 : colors.get(id);
     const group = agents.map(({ id: backend, label, state }) => {
       activity.push({ host: id, name, label, state });
       return { id: id + '/' + backend, backend, label, state };

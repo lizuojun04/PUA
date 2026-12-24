@@ -114,7 +114,7 @@ async function agentAction(app, b, list, choice) {
     case 'args':
       return launchArgs(app, backend);
     case 'default':
-      update(app.prefs, { defaultAgent: backend });
+      await app.call('preferences', { changes: { defaultAgent: backend } });
       return;
     case 'login':
       return login(app, backend);

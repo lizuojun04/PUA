@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../desktop/platform.dart';
-import '../desktop/this_computer.dart';
+import 'host_projection.dart';
 import '../l10n/l10n.dart';
 import 'computer_introductions.dart';
 import 'computers_state.dart';
@@ -24,20 +24,8 @@ final _passed = RegExp(r'^[^/]+/hive$');
 final hiveWatchProvider = Provider.autoDispose.family<HiveWatch, DshClient>((ref, client) {
   final watch = HiveWatch(client.openAgentChannel(node: ref.watch(_hiveNodeProvider)));
   ref.onDispose(() => unawaited(watch.dispose()));
-  return watch;
-});
-
-final _hiveViewProvider = StreamProvider.autoDispose.family<HiveHostView, DshClient>((ref, client) {
-  final watch = ref.watch(hiveWatchProvider(client));
-  final changes = StreamController<HiveHostView>();
-  changes.add(watch.view);
-  final heard = watch.changes.listen(changes.add);
-  ref.onDispose(() {
-    unawaited(heard.cancel());
-    unawaited(changes.close());
-  });
   unawaited(watch.start().then((_) {}, onError: (Object _) {}));
-  return changes.stream;
+  return watch;
 });
 
 final hiveAcrossBridgeProvider = Provider.autoDispose<void>((ref) {
@@ -65,7 +53,6 @@ class HiveSource {
   final HiveHostView view;
   final HiveWatch? watch;
 
-
   final bool direct;
 
   final bool? mobileDevice;
@@ -75,150 +62,51 @@ class HiveSource {
 
 final hiveSourcesProvider = Provider.autoDispose<List<HiveSource>>((ref) => _hiveSources(ref, across: true));
 
-
-List<GatewayDevice> _gatewayDevices(Ref ref) {
-  if (!isDesktop) return const [];
-  try {
-    return ref.watch(thisComputerProvider.select((c) => c.gateway?.devices)) ?? const [];
-  } on UnimplementedError {
-    return const [];
-  }
-}
-
 List<HiveSource> _hiveSources(Ref ref, {required bool across}) {
-  HiveSource source(HostRef host, HostConnection? connection, {required bool phone}) {
-    final client = connection?.client, reach = client != null && client.canReachAgentBackends;
-    final view = reach ? ref.watch(_hiveViewProvider(client)).value : null;
-    return HiveSource(
-      host: host,
-      name: phone
-          ? (isDesktop ? appL10n.desktopThisComputer : appL10n.commonThisPhone)
-          : connection?.name ?? connection?.label ?? view?.name ?? '',
-      phone: phone,
-      view: view ?? HiveHostView.empty,
-      watch: reach ? ref.watch(hiveWatchProvider(client)) : null,
-    );
-  }
-
-  final active = ref.watch(activeHostProvider), connection = ref.watch(activeConnectionProvider).value;
-  final here = isDesktop ? const HostRef.computer('this') : HostRef.local;
-  final own = !isDesktop
+  final active = ref.watch(activeHostProvider);
+  final here = isDesktop ? HostRef.thisComputer : HostRef.local;
+  final current = ref.watch(activeConnectionProvider).value;
+  final local = !isDesktop
       ? ref.watch(localConnectionProvider).value
       : active == here
-      ? connection
+      ? current
       : ref.watch(remoteConnectionProvider(here)).value;
-  final remote = active != here && active.kind != HostKind.local && connection != null && !connection.isLocal;
-  final near = [source(here, own, phone: true), if (remote) source(active, connection, phone: false)];
-  if (!across) return near;
-  ref.watch(computerIntroductionsProvider);
-  final hiveAcross = ref.watch(settingsProvider.select((s) => s.loaded && s.hiveAcross));
-  if (!hiveAcross) return near;
-  final others = {
-    for (final computer in ref.watch(computersProvider.select((s) => s.computers.map((c) => c.id).toList())))
-      if (HostRef.computer(computer) != active && HostRef.computer(computer) != here) HostRef.computer(computer),
-    for (final computer in ref.watch(daemonComputersProvider))
-      if (HostRef.computer(computer.id) != active && HostRef.computer(computer.id) != here)
-        HostRef.computer(computer.id),
-  };
-  final direct = [
-    ...near,
-    for (final host in others) source(host, ref.watch(remoteConnectionProvider(host)).value, phone: false),
-  ];
-
-  final gatewayDevices = _gatewayDevices(ref);
-  final seenHostIds = <String>{
-    for (final s in direct)
-      if (s.view.id.isNotEmpty) s.view.id,
-  };
-  final rawNeighbours = <({HiveHostView view, HiveWatch watch})>[];
-  for (final s in direct) {
-    final watch = s.watch;
-    if (watch == null) continue;
-    for (final neighbour in s.view.neighbours) {
-      if (neighbour.id.isEmpty || !seenHostIds.add(neighbour.id)) continue;
-      rawNeighbours.add((view: neighbour, watch: watch));
+  final shared = across && ref.watch(settingsProvider.select((s) => s.loaded && s.hiveAcross));
+  final direct = <HostRef, HostConnection?>{here: local, if (active != here) active: current};
+  if (shared) {
+    ref.watch(computerIntroductionsProvider);
+    final peers = {
+      for (final c in ref.watch(computersProvider).computers) HostRef.computer(c.id),
+      for (final c in ref.watch(daemonComputersProvider)) HostRef.computer(c.id),
+    };
+    for (final peer in peers.difference(direct.keys.toSet())) {
+      direct[peer] = ref.watch(remoteConnectionProvider(peer)).value;
     }
   }
-
-  final directComputerNames = {
-    for (final s in direct)
-      if (!s.phone && s.name.isNotEmpty) s.name.trim().toLowerCase(),
-  };
-  final unmatchedPhones = [
-    for (final d in gatewayDevices)
-      if (!d.computer && d.online) d,
-  ];
-  final unmatchedComputers = [
-    for (final d in gatewayDevices)
-      if (d.computer && d.online && !directComputerNames.contains(d.name.trim().toLowerCase())) d,
-  ];
-
-  GatewayDevice? takeByName(List<GatewayDevice> pool, String name) {
-    final lower = name.trim().toLowerCase();
-    if (lower.isEmpty) return null;
-    for (var i = 0; i < pool.length; i++) {
-      if (pool[i].name.trim().toLowerCase() == lower) return pool.removeAt(i);
-    }
-    return null;
-  }
-
-  final matched = List<({GatewayDevice? device, bool mobile})?>.filled(rawNeighbours.length, null);
-  for (var i = 0; i < rawNeighbours.length; i++) {
-    final neighbour = rawNeighbours[i].view;
-    if (takeByName(unmatchedPhones, neighbour.name) case final phone?) {
-      matched[i] = (device: phone, mobile: true);
-    } else if (takeByName(unmatchedComputers, neighbour.name) case final computer?) {
-      matched[i] = (device: computer, mobile: false);
-    } else if (neighbour.isPhone ||
-        neighbour.name.trim().toLowerCase() == 'localhost' ||
-        neighbour.agents.any((a) => a.id == 'dsh')) {
-      final phone = unmatchedPhones.isNotEmpty ? unmatchedPhones.removeAt(0) : null;
-      if (neighbour.isPhone || phone != null) matched[i] = (device: phone, mobile: true);
-    }
-  }
-  for (var i = 0; i < rawNeighbours.length; i++) {
-    if (matched[i] != null) continue;
-    if (unmatchedComputers.isEmpty && unmatchedPhones.isNotEmpty) {
-      matched[i] = (device: unmatchedPhones.removeAt(0), mobile: true);
-    } else if (unmatchedPhones.isEmpty && unmatchedComputers.isNotEmpty) {
-      matched[i] = (device: unmatchedComputers.removeAt(0), mobile: false);
-    } else {
-      matched[i] = (device: null, mobile: false);
-    }
-  }
-
-  final discovered = <HiveSource>[
-    for (var i = 0; i < rawNeighbours.length; i++)
-      () {
-        final (:view, :watch) = rawNeighbours[i];
-        final info = matched[i]!;
-        final pairedName = info.device?.name.trim() ?? '';
-        final rawName = view.name.trim();
-        return HiveSource(
-          host: HostRef.computer(view.id),
-          name: pairedName.isNotEmpty ? pairedName : (rawName.isNotEmpty ? rawName : view.id),
-          phone: false,
-          mobileDevice: info.mobile,
-          direct: false,
-          view: view,
+  final sources = <HiveSource>[];
+  for (final entry in direct.entries) {
+    final client = entry.value?.client;
+    if (client == null || !client.canReachAgentBackends) continue;
+    final watch = ref.watch(hiveWatchProvider(client));
+    final view = ref.watch(clientProjectionProvider(client)).value;
+    if (view == null || view.devices.isEmpty) continue;
+    for (final device in shared ? view.devices : view.devices.take(1)) {
+      final own = device.id == view.data['hostId'];
+      final localDevice = own && entry.key == here;
+      sources.add(
+        HiveSource(
+          host: own ? entry.key : HostRef.computer(device.id),
+          name: localDevice ? (isDesktop ? appL10n.desktopThisComputer : appL10n.commonThisPhone) : device.name,
+          phone: localDevice,
+          mobileDevice: device.isPhone,
+          direct: own,
+          view: device,
           watch: watch,
-        );
-      }(),
-  ];
-
-  final gatewayOnlyPhones = [
-    for (final device in unmatchedPhones)
-      HiveSource(
-        host: HostRef.computer('device:${device.id}'),
-        name: device.name.trim().isNotEmpty ? device.name : appL10n.commonThisPhone,
-        phone: false,
-        mobileDevice: true,
-        direct: false,
-        view: HiveHostView.empty,
-      ),
-  ];
-
-  return [...direct, ...discovered, ...gatewayOnlyPhones];
+        ),
+      );
+    }
+  }
+  return sources;
 }
 
 @immutable

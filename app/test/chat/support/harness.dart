@@ -10,6 +10,7 @@ import 'package:dsh_app/state/balance_state.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/commands_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
+import 'package:dsh_app/state/host_projection.dart';
 import 'package:dsh_app/state/features_state.dart' show agentPresetsProvider, permissionStateProvider;
 import 'package:dsh_app/state/models_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -42,9 +43,27 @@ void usePhoneView(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-Widget testApp(Widget home, {Brightness brightness = Brightness.light, List<Override> overrides = const []}) {
+Widget testApp(
+  Widget home, {
+  Map<String, dynamic>? hostPreferences,
+  Brightness brightness = Brightness.light,
+  List<Override> overrides = const [],
+}) {
   return ProviderScope(
-    overrides: [accountWalletBalanceProvider.overrideWithValue(null), ...overrides],
+    overrides: [
+      hostProjectionProvider.overrideWithValue(const AsyncLoading()),
+      if (hostPreferences != null) hostPreferencesProvider.overrideWith((ref) => Map.of(hostPreferences)),
+      hostPreferencesWriterProvider.overrideWithValue((changes) async {
+        final next = hostPreferences ?? <String, dynamic>{};
+        next.addAll({
+          ...changes,
+          if (changes['backend'] case final String id) 'defaults': {id: changes},
+        });
+        return Map.of(next);
+      }),
+      accountWalletBalanceProvider.overrideWithValue(null),
+      ...overrides,
+    ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: testTheme(Brightness.light),
@@ -238,7 +257,6 @@ class FakeChatController extends ChatController {
     autoApproveToggles.add(enabled);
     state = state.copyWith(autoApprove: enabled);
   }
-
 
   final branchPoints = <int, int>{};
 

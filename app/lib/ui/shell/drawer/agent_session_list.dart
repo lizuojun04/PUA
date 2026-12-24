@@ -76,22 +76,6 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
     }
     _prefName = '$_prefix.${host.kind.name}.${host.id}.$backend';
     final id = _id = '$_prefName\n${cwd ?? ''}';
-    ref.listen(agentChatProvider.select((v) => v.running ? v.sessionId : null), (_, sessionId) {
-      if (sessionId == null) return;
-      final view = ref.read(agentChatProvider);
-      if (view.backendId != backend || (cwd != null && _folder(cwd) != _folder(view.cwd))) return;
-      if (state.sessions.any((s) => s.id == sessionId)) return;
-      final title = view.items.whereType<UserChatItem>().firstOrNull?.text ?? view.pending?.text ?? '';
-      final row = AgentSessionSummary(
-        id: sessionId,
-        cwd: view.cwd ?? '',
-        running: true,
-        title: view.title ?? title.trim().split('\n').first,
-        updatedAt: DateTime.now(),
-      );
-      final rows = _memory[id] = [row, ...state.sessions];
-      state = AgentSessionsState(sessions: rows, loaded: true, refreshing: state.refreshing, failed: state.failed);
-    });
     StreamSubscription<AgentCatalogPush>? subscription;
     Timer? retry;
     void watch() {
@@ -246,63 +230,15 @@ int compareSessionNames(AgentSessionSummary a, AgentSessionSummary b) {
 
 typedef AgentSessionRow = ({AgentSessionSummary session, bool running, bool current});
 
-String _folder(String? path) => (path ?? '').replaceAll(RegExp(r'[/\\]+$'), '');
-
 final agentSessionRowsProvider = Provider.autoDispose.family<List<AgentSessionRow>, String?>((ref, cwd) {
   final list = ref.watch(agentSessionsProvider(cwd));
-  final backend = ref.watch(activeAgentBackendProvider);
-  final view = ref.watch(
-    agentChatProvider.select(
-      (v) => (
-        id: v.session == null && v.items.isEmpty && v.error != null ? null : v.sessionId,
-        title: v.title ?? '',
-        cwd: v.cwd,
-        running: v.running,
-        at: v.turns.lastOrNull?.end ?? v.turns.lastOrNull?.start,
-      ),
-    ),
-  );
-  final live = ref.watch(
-    agentBackendsProvider.select(
-      (s) => {
-        for (final session in s.value?.live ?? const <AgentLiveSession>[])
-          if (session.backendId == backend) session.sessionId: session.status,
-      },
-    ),
-  );
+  final current = ref.watch(agentChatProvider.select((v) => v.sessionId));
   final sessions = [...list.sessions];
-  final current = view.id;
-  if (current != null) {
-    final at = sessions.indexWhere((s) => s.id == current);
-    final listed = at < 0 ? null : sessions[at];
-    if (listed != null || cwd == null || _folder(view.cwd) == _folder(cwd)) {
-      final seen = listed?.updatedAt;
-      final now = AgentSessionSummary(
-        id: current,
-        title: view.title.isNotEmpty ? view.title : listed?.title ?? '',
-        cwd: listed?.cwd ?? view.cwd ?? '',
-        updatedAt: view.at != null && (seen == null || view.at!.isAfter(seen)) ? view.at : seen,
-        model: listed?.model,
-        archived: listed?.archived ?? false,
-        pinned: listed?.pinned ?? false,
-      );
-      listed == null ? sessions.add(now) : sessions[at] = now;
-      DateTime when(AgentSessionSummary s) => s.updatedAt ?? (s.id == current ? DateTime(9999) : DateTime(0));
-      sessions.sort((a, b) => when(b).compareTo(when(a)));
-    }
-  }
   if (ref.watch(_byName)) sessions.sort(compareSessionNames);
   return [
     for (final pinned in [true, false])
       for (final session in sessions)
-        if (session.pinned == pinned)
-          (
-            session: session,
-            current: session.id == current,
-            running: session.id == current
-                ? view.running
-                : session.running || live[session.id] == 'running' || live[session.id] == 'requires-action',
-          ),
+        if (session.pinned == pinned) (session: session, current: session.id == current, running: session.running),
   ];
 });
 

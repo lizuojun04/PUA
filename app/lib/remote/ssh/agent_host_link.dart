@@ -97,9 +97,7 @@ OUT=\$( (mkdir -p "$tag/pua-tools" && tar -xJf "$tag.xz" --strip-components=1 -C
     final installed = AgentHostInstalled.parse(info['state']);
     final update =
         installed == null ||
-        (package.hash != installed.hash &&
-            installed.failed != package.hash &&
-            !AgentHostPackage.isVersionNewer(installed.id, package.id));
+        (package.hash != installed.hash && installed.failed != package.hash && package.isNewerThan(installed.id));
     if (update) await install(package);
     final result = _tagged(
       await _run(r'''
@@ -157,7 +155,6 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/pua.js" uninstall 2>&1)
     _connection = null;
     await _forwarder?.close();
   }
-
 
   DshConnection get _connected => _connection ?? (throw const DshTransportException('the agent host is not connected'));
 

@@ -130,6 +130,7 @@ class _SessionFeed {
   }
 
   List<JsonMap> _eventsAfter(int pos) => [
+    if (pos == 0) ...asListOrEmpty(_state?['recovery']).map(asMapOrEmpty),
     for (final entry in _copy.after(pos))
       if (asMap(entry.body) case final event? when !(asString(event['type']) ?? '').startsWith('host.')) event,
   ];

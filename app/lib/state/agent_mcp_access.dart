@@ -2,6 +2,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'connection_state.dart';
+import 'host_projection.dart';
 import 'custom_mcp_state.dart';
 import 'mcp_host_servers_state.dart';
 
@@ -57,6 +58,7 @@ final agentMcpAccessProvider = FutureProvider.autoDispose<List<AgentMcpAccess>>(
     ref.watch(mcpHostServersProvider);
     ref.watch(customMcpServersProvider);
   }
+  ref.watch(hostConfigProvider);
   return _request(client, 'mcp-access', {});
 }, retry: (_, _) => null);
 

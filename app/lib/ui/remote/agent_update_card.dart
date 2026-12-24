@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/agent_install_state.dart';
+import '../../state/host_projection.dart';
 import '../../state/connection_state.dart';
 import '../common/app_dialog.dart';
 import '../common/list_page_row.dart';
@@ -157,7 +158,9 @@ class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
     final releases = ref.watch(agentUpdatesProvider);
     final info = releases.value?[backend.id];
     final job = ref.watch(agentInstallsProvider)[backend.id];
-    final running = job != null || info?.maintenance != null;
+    final jobs = ref.watch(hostProjectionProvider).value?.data['jobs'] as List?;
+    final remote = jobs?.whereType<Map>().where((j) => j['backend'] == backend.id).firstOrNull;
+    final running = job != null || remote != null || info?.maintenance != null;
     final busy = running || checking || releases.isLoading;
     final origin = info?.source ?? (backend.externalEnabled != null ? 'external' : null);
     final failed = releases.hasError || info?.error != null;
@@ -190,7 +193,14 @@ class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
             icon: AppIcons.refresh,
             title: running ? l10n.harnessRunning : l10n.harnessCheck,
             subtitle: running
-                ? job?.line
+                ? job?.line ??
+                      (remote == null
+                          ? null
+                          : [
+                              remote['kind'],
+                              remote['stage'],
+                              if (remote['percent'] != null) '${remote['percent']}%',
+                            ].whereType<String>().join(' · '))
                 : failed
                 ? l10n.harnessFailed
                 : manual

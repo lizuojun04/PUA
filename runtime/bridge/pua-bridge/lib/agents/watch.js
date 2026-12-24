@@ -43,6 +43,12 @@ export function watchAgent(hub, key, signals = [], catalog) {
   if (signals.some(signal => signal?.aborted)) finish();
   void (async () => {
     if (ended) return;
+    if (catalog?.hostState) {
+      const stop = new AbortController();
+      attachment = { detach: () => stop.abort() };
+      await hub.state.watch(enqueue, stop.signal);
+      return;
+    }
     if (catalog) {
       attachment = { detach: hub.catalogs.watch(catalog.backend, catalog.cwd, enqueue) };
       if (ended) detach();

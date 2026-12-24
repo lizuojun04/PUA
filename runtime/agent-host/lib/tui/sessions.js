@@ -14,7 +14,7 @@ export function target(s) {
 }
 export function activity(s) {
   if (s.status === 'requires-action') return 'waiting';
-  if (s.activeTurn || s.status === 'running') return 'running';
+  if (s.running || s.activeTurn || s.status === 'running') return 'running';
   return s.key && s.status !== 'disposed' ? 'active' : 'idle';
 }
 
@@ -74,7 +74,7 @@ export async function pickWorkspace(app) {
   const { ui, link } = app;
   const cursor = {};
   for (;;) {
-    const { recent = [], pins = [], base } = read(app.prefs);
+    const { recent, pins, base } = await link.call({ op: 'preferences' });
     const rows = [...new Set([...pins, ...recent, link.info.home])].map((p) =>
       option(pins.includes(p) ? '★ ' + p : p, p, p === base ? 'Default' : ''),
     );
@@ -96,9 +96,8 @@ export async function pickWorkspace(app) {
             'Workspace',
             pick === ':base' ? [option('Ask for each new chat', ''), ...rows] : rows,
           );
-          if (pick === ':base') update(app.prefs, { base: folder });
-          else
-            update(app.prefs, { pins: pins.includes(folder) ? pins.filter((p) => p !== folder) : [folder, ...pins] });
+          await link.call({ op: 'preferences', changes: pick === ':base'
+            ? { base: folder || null } : { folder, pinned: !pins.includes(folder) } });
           return;
         }
         return app.path(pick);

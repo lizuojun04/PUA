@@ -40,6 +40,12 @@
 
 能力只说明协议代码存在。删除前必须重新读取 `/sessions/deletion` 并取得 `supported: true`；回忆、signals、媒体与文件继续检查其既有运行状态、用户同意、归属和当前代次。固定列表既不授权删除，也不表示已经启用任何插件。GET 与 HEAD 都走已有 Connection 认证和 Host/Origin 守卫，响应 `Cache-Control: no-store`；其他方法是 405 `method-not-allowed`。
 
+### Agent Host 状态订阅
+
+直连 WebSocket 发送 `host-watch`，复用连接向 `agentBackends/watch` 发送 `{ "request": { "hostState": true } }`。首次订阅和重连都接收完整 `host-state`。同一 `hostId` 的 `boot` 随进程重启变化，`revision` 在本次启动内递增。配置变化通过 `config` 通知各端重新读取授权数据。快照不携带 SSH 凭据或密钥。
+
+会话正文使用独立的 attach 或订阅。日志截断时，`host.state.recovery` 保留仍待处理的问题、审批、队列及最新用量事件。客户端恢复这些状态时不重复执行命令。发送确认丢失时按原 `clientMessageId` 核对 Host 回执。常规停止与重启在有未完成操作时返回 `agent-busy`。
+
 ## 主机终端
 
 桥的 `hostTerminal/*` 创建由 Host 持有的终端，不创建 DSH 会话或激活 Agent。会话终端仍走引擎的 `terminal/*`，两者配额互不相干。Host 池的上限是当前 terminalController 有效配置里的 `maxTerminals`（只读），空闲回收沿用同一套 TerminalRetention 规则。

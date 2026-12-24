@@ -12,6 +12,7 @@ import '../state/agent_host_state.dart' show agentHostPackageProvider;
 import '../state/app_info.dart';
 import '../state/connection_state.dart' show daemonComputersProvider, thisHostPlaceProvider;
 import '../state/hosts_state.dart' show HostRef, defaultHostProvider;
+import 'ssh_directory.dart';
 import 'this_computer.dart';
 import 'windows_firewall.dart';
 
@@ -390,6 +391,11 @@ List<Override> thisComputerOverrides() => [
         ref.watch(thisComputerProvider.select((c) => c.gateway))?.devices.where((d) => d.computer && d.dial).toList() ??
         const [],
   ),
+  sshDirectoryProvider.overrideWith((ref) {
+    final directory = SshDirectory(ref.watch(thisHostPlaceProvider)!);
+    ref.onDispose(directory.close);
+    return directory;
+  }),
   thisHostPlaceProvider.overrideWith(
     (ref) =>
         () => (ref.read(thisComputerProvider.notifier) as LocalComputerController).place(),

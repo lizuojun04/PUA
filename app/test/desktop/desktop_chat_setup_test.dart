@@ -2,6 +2,7 @@ import 'package:dsh_app/desktop/platform.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/agent_settings_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
+import 'package:dsh_app/state/host_projection.dart';
 import 'package:dsh_app/state/model_channels_state.dart';
 import 'package:dsh_app/ui/chat/render/code_block.dart';
 import 'package:dsh_app/ui/chat/render/markdown_prepare.dart';
@@ -28,9 +29,16 @@ void main() {
   tearDown(() => debugDesktop = null);
 
   test('assigned gateway models are selectable and persist before the first session', () async {
+    Map<String, Object?>? saved;
     final container = ProviderContainer(
       overrides: [
         activeHostProvider.overrideWith(_Computer.new),
+        hostPreferencesWriterProvider.overrideWithValue((changes) async {
+          saved = changes;
+          return {
+            'defaults': {changes['backend']: changes},
+          };
+        }),
         agentBackendsProvider.overrideWith(
           (ref) async => const AgentBackendsSnapshot(
             live: [],
@@ -78,7 +86,9 @@ void main() {
     expect(defaults.model, '["pua","kimi-k3"]');
     expect(container.read(agentChatDefaultsProvider('codex')).models.last.id, 'glm-5');
     await container.read(provider.notifier).pick(model: defaults.models.last.id);
-    expect((await readAgentChatDefaults(HostRef.thisComputer, 'acp:dsh')).model, '["pua","glm-5"]');
+    expect(saved?['backend'], 'acp:dsh');
+    expect(saved?['model'], '["pua","glm-5"]');
+    expect(container.read(provider).model, '["pua","glm-5"]');
   });
 
   testWidgets('a local directory may be entered before starting the first conversation', (tester) async {

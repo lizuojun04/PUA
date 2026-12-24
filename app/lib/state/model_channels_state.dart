@@ -1,3 +1,5 @@
+import 'host_projection.dart';
+
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
@@ -8,6 +10,7 @@ import 'connection_state.dart';
 export 'model_channel_presets.dart';
 
 final modelChannelsProvider = FutureProvider.autoDispose<ModelChannels?>((ref) async {
+  ref.watch(hostConfigProvider);
   final connection = ref.watch(activeConnectionProvider.select((connection) => connection.value));
   if (connection == null || !connection.client.canReachAgentBackends) return null;
   final channel = connection.client.openAgentChannel();

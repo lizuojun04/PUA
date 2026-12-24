@@ -126,3 +126,55 @@ test('trimming the transcript does not forget admission or allow a duplicate exe
   await hub.submit(key, input);
   assert.equal(calls.length, 1);
 });
+
+test('two clients share Host preferences, idle policy and catalog edits without attaching', async t => {
+  const {hub, key, socket} = await fixture(t);
+  const left = socket(), right = socket();
+  t.after(() => { left.close(); right.close(); });
+  const view = peer => peer.sent.findLast(m => m.op === 'host-state');
+  for (const peer of [left, right]) {
+    assert.equal((await peer.request({id: 1, op: 'host-watch'})).ok, true);
+    assert.equal(view(peer).live[0].key, key);
+  }
+  const first = view(right);
+  await Promise.all([
+    left.request({id: 2, op: 'preferences', changes: {backend: 'codex', model: 'm', folder: '/w', pinned: true}}),
+    right.request({id: 2, op: 'preferences', changes: {backend: 'codex', effort: 'high', defaultAgent: 'codex'}}),
+    hub.settings({idleMinutes: 12}),
+  ]);
+  await hub.organize('codex', 's1', {action:'rename', value:'Renamed'});
+  await new Promise(r => setTimeout(r, 170));
+  assert.deepEqual(view(right), view(left));
+  assert.ok(view(right).config > first.config);
+  assert.deepEqual(view(right).preferences.defaults.codex, {model:'m', effort:'high'});
+  assert.deepEqual(view(right).preferences.pins, ['/w']);
+  assert.equal(view(right).library[key].title, 'Renamed');
+  left.close();
+  await hub.organize('codex', 's1', {action:'delete'});
+  await new Promise(r => setTimeout(r, 160));
+  assert.equal(view(right).library[key].deleted, true);
+  assert.deepEqual(view(right).live, []);
+  assert.equal(view(left).library[key].title, 'Renamed');
+});
+
+test('a clipped feed restores unanswered questions, pending input and quota and drops settled state', async t => {
+  const {hub, key, session} = await fixture(t);
+  const feed = hub.node.feeds.get('s/' + key);
+  feed.maxEntries = 8;
+  const clip = () => session.emit(Array.from({length: 10}, () => ({type: 'notice', text: 'working'})));
+  session.emit([
+    {type:'question.request', request: {requestId:'q'}},
+    {type:'pending.changed', items:[{id:'queued', text:'next'}]},
+    {type:'rate-limit', info:{windows:[{name:'seven_day', utilization:0.2}]}},
+  ]);
+  clip();
+  const restore = () => [...feed.entries.values()].find(([, e]) => e.type === 'host.state')[1].recovery;
+  assert.deepEqual(restore().map(e => e.type), ['question.request','pending.changed','rate-limit']);
+  const snapshot = hub.attach(key, () => {});
+  assert.deepEqual(snapshot.events.slice(0, 3), restore());
+  assert.equal(hub.busy, true);
+  session.emit([{type:'question.settled',requestId:'q'}, {type:'pending.changed',items:[]}]);
+  clip();
+  assert.deepEqual(restore().map(e => e.type), ['rate-limit']);
+  assert.equal(hub.busy, false);
+});

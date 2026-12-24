@@ -1,8 +1,9 @@
+import 'host_projection.dart';
+
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'agent_backend_state.dart';
 import 'agent_known_state.dart';
@@ -14,20 +15,18 @@ import 'sessions_state.dart';
 final primaryAgentProvider = AsyncNotifierProvider<PrimaryAgent, String?>(PrimaryAgent.new);
 
 class PrimaryAgent extends AsyncNotifier<String?> {
-  String _key(HostRef host) => 'primary_agent.${host.kind.name}.${host.id}';
-
   @override
-  Future<String?> build() async {
-    final key = _key(ref.watch(activeHostProvider));
-    return (await SharedPreferences.getInstance()).getString(key);
-  }
+  Future<String?> build() async => ref.watch(hostPreferencesProvider)?['defaultAgent'] as String?;
 
   Future<bool> select(String? choice) async {
     final host = ref.read(activeHostProvider);
-    final prefs = await SharedPreferences.getInstance();
-    final saved = choice == null ? await prefs.remove(_key(host)) : await prefs.setString(_key(host), choice);
-    if (saved && ref.mounted && ref.read(activeHostProvider) == host) state = AsyncData(choice);
-    return saved;
+    try {
+      final prefs = await changeHostPreferences(ref, {'defaultAgent': choice});
+      if (ref.mounted && ref.read(activeHostProvider) == host) state = AsyncData(prefs['defaultAgent'] as String?);
+      return true;
+    } on DshException {
+      return false;
+    }
   }
 }
 

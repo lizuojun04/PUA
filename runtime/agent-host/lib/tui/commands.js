@@ -151,7 +151,8 @@ async function preference(app, key) {
       option('New chat', null),
       ...app.agents.filter((b) => b.installed).map((b) => option(b.label, b.id)),
     ]);
-    update(app.prefs, { auto: !!id, defaultAgent: id });
+    await app.call('preferences', { changes: { defaultAgent: id } });
+    update(app.prefs, { auto: !!id });
     return;
   }
   if (key === 'theme')

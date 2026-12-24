@@ -7,6 +7,7 @@ export function refreshCatalog(app, link, backends) {
   for (const backend of watches.keys()) {
     if (wanted.has(backend)) continue;
     watches.delete(backend);
+    link.catalog = link.catalog?.filter(s => s.backendId !== backend);
     if (!link.closed) void link.call({ op: 'catalog-watch', backend, active: false }).catch(() => {});
   }
   for (const backend of wanted) {
@@ -50,7 +51,7 @@ export async function pickSession(app, name, arg, previous) {
   const hosts = links.map((l) => ({
     link: l,
     agents: l === link ? app.agents : l.agents || [],
-    live: l === link ? app.live : l.live || [],
+    get live() { return l === app.link ? app.live : l.live || []; },
   }));
   const rows = () =>
     hosts.flatMap(({ link, agents, live }) => {
@@ -94,7 +95,7 @@ export async function pickSession(app, name, arg, previous) {
     const refresh = async () => {
       const { live, backends } = await l.call({ op: 'list', only: [], mode: 'fast' });
       if (ui.active?.id !== id) return;
-      source.live = l.live = live;
+      l.live = live;
       source.agents = l.agents = backends;
       if (l === link) {
         app.live = live;

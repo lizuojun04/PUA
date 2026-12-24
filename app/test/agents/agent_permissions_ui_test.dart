@@ -878,6 +878,11 @@ void main() {
 
     await tester.pumpWidget(
       testApp(
+        hostPreferences: {
+          'defaults': {
+            'claude': {'mode': 'default'},
+          },
+        },
         overrides: [
           activeHostProvider.overrideWith(() => _FixedHost(host)),
           activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),

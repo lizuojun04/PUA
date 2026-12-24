@@ -26,7 +26,10 @@ Future<Map<String, bool>> hostHiveLinks(DshConnection connection, {String? alias
   try {
     if (alias != null) await request(enabled ? 'link' : 'unlink');
     final rows = (await request('list'))['hosts'] as List;
-    return {for (final row in rows) row['alias'] as String: row['linked'] == true};
+    return {
+      for (final row in rows)
+        if (row['desktop'] != true) row['alias'] as String: row['linked'] == true,
+    };
   } finally {
     http.close(force: true);
   }

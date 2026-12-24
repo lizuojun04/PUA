@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../desktop/platform.dart';
+import '../desktop/ssh_directory.dart';
 import '../l10n/l10n.dart';
 import '../remote/link_status.dart';
 import '../remote/relay/dsh_remote_backend.dart';
@@ -91,9 +92,7 @@ String _short(String name) {
   return t.length <= 14 ? t : '${t.substring(0, 13)}…';
 }
 
-
 final secretStoreProvider = Provider<SecretStore>((ref) => SecureSecretStore());
-
 
 class HostsState {
   const HostsState({this.ssh = const [], this.loaded = false, this.readError});
@@ -118,7 +117,46 @@ class HostsController extends Notifier<HostsState> {
 
   @override
   HostsState build() {
-    _loadAttempt = _load();
+    final directory = ref.watch(sshDirectoryProvider);
+    if (directory != null) {
+      StreamSubscription<List<SshHostConfig>>? subscription;
+      Timer? retry;
+      final ready = Completer<void>();
+      _loadAttempt = ready.future;
+      void watch() {
+        if (!ref.mounted) return;
+        void reconnect() {
+          if (ref.mounted) retry = Timer(const Duration(seconds: 2), watch);
+        }
+
+        void failed(Object error, StackTrace stack) {
+          if (!ref.mounted) return;
+          state = HostsState(ssh: state.ssh, readError: AsyncError(error, stack));
+          if (!ready.isCompleted) ready.complete();
+          reconnect();
+        }
+
+        subscription = directory.watch().listen(
+          (rows) {
+            if (!ref.mounted) return;
+            state = HostsState(ssh: rows, loaded: true);
+            if (!ready.isCompleted) ready.complete();
+          },
+          onDone: reconnect,
+          onError: failed,
+          cancelOnError: true,
+        );
+      }
+
+      ref.onDispose(() {
+        retry?.cancel();
+        unawaited(subscription?.cancel());
+        if (!ready.isCompleted) ready.complete();
+      });
+      watch();
+    } else {
+      _loadAttempt = _load();
+    }
     return const HostsState();
   }
 
@@ -143,8 +181,7 @@ class HostsController extends Notifier<HostsState> {
         final list = jsonDecode(raw);
         if (list is List) hosts = list.map(SshHostConfig.fromJson).whereType<SshHostConfig>().toList();
       }
-    } catch (_) {
-    }
+    } catch (_) {}
     if (owner.mounted) state = HostsState(ssh: hosts, loaded: true);
   }
 
@@ -172,6 +209,17 @@ class HostsController extends Notifier<HostsState> {
   Future<bool> _saveLoaded(SshHostConfig config, {SshSecrets? secrets}) async {
     ref.read(readListCredentialEpochProvider.notifier).advance();
     if (secrets != null) await _writeSecrets(config, secrets);
+    final directory = ref.read(sshDirectoryProvider);
+    if (directory != null) {
+      final before = state;
+      try {
+        final rows = await directory.change('save', {'record': config.toJson()});
+        if (ref.mounted && identical(before, state)) state = HostsState(ssh: rows, loaded: true);
+      } on Exception {
+        return false;
+      }
+      return true;
+    }
     final hosts = [...state.ssh];
     final index = hosts.indexWhere((h) => h.id == config.id);
     if (index >= 0) {
@@ -224,7 +272,20 @@ class HostsController extends Notifier<HostsState> {
 
   Future<bool> removeSsh(String id) async {
     if (!await _waitForSnapshot()) return false;
-    final saved = await _persist([...state.ssh.where((h) => h.id != id)]);
+    final directory = ref.read(sshDirectoryProvider);
+    var saved = true;
+    if (directory != null) {
+      final before = state;
+      try {
+        final rows = await directory.change('remove', {'id': id});
+        if (!ref.mounted) return true;
+        if (identical(before, state)) state = HostsState(ssh: rows, loaded: true);
+      } on Exception {
+        return false;
+      }
+    } else {
+      saved = await _persist([...state.ssh.where((h) => h.id != id)]);
+    }
     for (final key in [
       SshSecrets.passwordKey(id),
       SshSecrets.privateKeyKey(id),
@@ -255,7 +316,6 @@ class HostsController extends Notifier<HostsState> {
 }
 
 final hostsProvider = NotifierProvider<HostsController, HostsState>(HostsController.new);
-
 
 class RemoteAutoConnectController extends Notifier<bool> {
   static const prefsKey = 'remote_auto_connect_on_startup';
@@ -343,8 +403,7 @@ class ActiveHostController extends Notifier<HostRef> {
       final restored = HostRef.decode(prefs.getString(prefsKey), ref.read(defaultHostProvider));
       final autoConnect = prefs.getBool(RemoteAutoConnectController.prefsKey) ?? true;
       if (!_touched && owner.mounted && autoConnect) state = restored;
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   void select(HostRef host) {
@@ -378,7 +437,6 @@ class ActiveHostController extends Notifier<HostRef> {
 }
 
 final activeHostProvider = NotifierProvider<ActiveHostController, HostRef>(ActiveHostController.new);
-
 
 class RelayServerController extends Notifier<String?> {
   static const prefsKey = 'remote_relay_server';

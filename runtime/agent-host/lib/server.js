@@ -18,6 +18,7 @@ import { AGENTS_CHANNEL_PATH, createAgentRoutes, serve } from './agents/routes.j
 
 import { acceptUpgrade } from './ws.js';
 import { Connections, openSsh, openComputer } from './service/connections.js';
+import { HostDirectory, sshAlias } from './service/host-directory.js';
 import { hosts } from './service/hosts.js';
 import { multiplex } from './service/multiplex.js';
 import { ownerActions, runtimeError } from './service/owner-actions.js';
@@ -74,7 +75,13 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     ssh: alias => openSsh(alias, hub.hive),
     computer: async id => openComputer(gateway.computer(id)),
   });
-  operations.hosts = hosts(connections);
+  const directory = new HostDirectory();
+  const directoryChanged = () => {
+    hub.state.directoryRevision++;
+    hub.state.changed();
+  };
+  directory.subscribe(directoryChanged);
+  operations.hosts = hosts(connections, directory, directoryChanged);
   const serveOwner = view => serve(view, hub, { ...ownerActions(hub, tools, gateway, view), hosts: operations.hosts });
   const streams = new Set();
   const owner = req => !req.headers.origin && matches(req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1]);
@@ -130,6 +137,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
             if (res.destroyed) return;
             write({ step: 'Handshake with Hive' });
             const { disconnected } = await transport.presence.connect();
+            await directory.change({ action: 'add', record: sshAlias(descriptor.alias) });
             write({ connected: true });
             disconnected.then(reason => res.end(JSON.stringify({ error: reason }) + '\n'));
           } catch (e) { res.end(JSON.stringify({ error: e.message }) + '\n'); }
@@ -144,6 +152,18 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
       if (!owner(req)) return error(res, 403, 'owner-required', 'owner required');
       const message = await readJson(req, 4 * 1024 * 1024);
       try {
+        if (message.op === 'hosts' && message.action === 'watch') {
+          const records = await directory.read();
+          if (res.destroyed) return;
+          res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
+          const sendRows = rows => {
+            if (!res.write(JSON.stringify({ records: rows }) + '\n') && res.writableLength > 1024 * 1024) res.destroy();
+          };
+          const stop = directory.subscribe(sendRows);
+          streams.add(res);
+          res.once('close', () => { streams.delete(res); stop(); });
+          return sendRows(records);
+        }
         if (message.op === 'watch') {
           const prepare = await hub.prepareAttachment(message.key);
           if (res.destroyed) return;
@@ -194,6 +214,8 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
     let autostartChanged = false;
     if (req.method === 'POST') {
       const { action, autostart } = await readJson(req);
+      if ((action === 'stop' || action === 'restart') && hub.busy)
+        return error(res, 409, 'agent-busy', 'Finish running turns, approvals, queued messages and maintenance first');
       if (action === 'stop') res.once('close', () => { void close().catch(() => {}); });
       else if (action === 'restart' && onRestart) res.once('close', restart);
       else if (action === 'restart-idle' && onRestart) restarting ??= setInterval(restartIfIdle, 2000);
@@ -255,7 +277,8 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
         const kind = url.searchParams.has('computer') ? 'computer' : 'ssh';
         const alias = url.searchParams.get(kind);
         if (!alias) return serveOwner(view);
-        connections.acquire({ kind, alias }, socket).then(link => link.channel()).then(channel => {
+        connections.acquire({ kind, alias }, socket).then(link => link.channel()).then(async channel => {
+          if (kind === 'ssh') await directory.change({ action: 'add', record: sshAlias(alias) });
           if (!socket.destroyed) channel.attach(view);
         }).catch(e => {
           view.send(JSON.stringify({ op: 'error', message: e.message }));

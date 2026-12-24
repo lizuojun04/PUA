@@ -27,7 +27,9 @@ export function sidebar(app) {
               ? b.status
               : 'Official sign-in';
         const available = app.link?.updates?.get(b.id)?.available;
-        return ['agent', b.label, b.maintenance || (available ? '↑ ' : '') + via, b.id];
+        const job = app.link?.jobs?.find(j => j.backend === b.id);
+        const progress = job && [job.kind, job.stage, Number.isFinite(job.percent) && job.percent + '%'].filter(Boolean).join(' · ');
+        return ['agent', b.label, progress || b.maintenance || (available ? '↑ ' : '') + via, b.id];
       }),
     ['workspace', 'Workspace', 'Choose folder'],
     ['new', 'New chat', app.current?.label],

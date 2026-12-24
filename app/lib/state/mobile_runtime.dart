@@ -49,7 +49,8 @@ class MobileRuntime {
   Future<void> focus(String id) async {
     try {
       await request('focus', {'agent': id});
-    } on IOException catch (_) {} on StateError catch (_) {}
+    } on IOException catch (_) {
+    } on StateError catch (_) {}
   }
 
   Future<Map<String, dynamic>> request(String action, [Map<String, Object?> args = const {}]) async {
@@ -75,11 +76,8 @@ final localDshProvider = StreamProvider<LocalDsh?>((ref) async* {
   }
   final prefs = await SharedPreferences.getInstance();
   if (!ref.mounted) return;
-  final selected = prefs.getString('primary_agent.local.local') ?? prefs.getString('agent_backend.local.local');
-  var state = await service.request('init', {
-    'agent': ?selected,
-    'searchKey': ref.read(settingsProvider).apiKey,
-  });
+  final selected = prefs.getString('agent_backend.local.local');
+  var state = await service.request('init', {'agent': ?selected, 'searchKey': ref.read(settingsProvider).apiKey});
   while (ref.mounted) {
     final extensions = state['extensions'] as Map;
     final dsh = extensions[bundledAgentId]?['settings'] as Map?;

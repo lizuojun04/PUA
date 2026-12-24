@@ -94,6 +94,9 @@ export function createAgentCommands(hub, {
   catalog = async (backend, { cwd, locale }) => ({ sessions: await hub.sessions(backend, { cwd, locale }) }),
 } = {}) {
   return {
+    preferences(message) {
+      return hub.state.preferences(message.changes);
+    },
     async 'hive-status'() { return hub.hive.snapshot(); },
     async 'ask-answer'(message) {
       const key = str(message.key, 1024), ask = str(message.ask, 1024), option = str(message.option, 512), text = str(message.text, 100_000);
@@ -401,6 +404,7 @@ export function createAgentCommands(hub, {
     async 'mcp-access-set'(message) {
       if (!hub.mcpAccess) throw new AgentError('unsupported', 'MCP sharing is unavailable');
       const saved = await hub.mcpAccess.save(message);
+      hub.state?.changed(true);
       return saved;
     },
     async 'mcp-reconnect'(message) {

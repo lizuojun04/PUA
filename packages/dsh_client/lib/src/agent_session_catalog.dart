@@ -14,16 +14,45 @@ final class AgentCatalogPush extends AgentChannelPush {
   );
 }
 
+final class AgentHostUpdate extends AgentChannelPush {
+  const AgentHostUpdate(this.data);
+  final JsonMap data;
+  List<HiveHostView> get devices =>
+      asListOrEmpty(data['devices']).map((row) => HiveWatch._viewOf(asMapOrEmpty(row))).toList();
+  int get config => asInt(data['config']) ?? 0;
+  JsonMap get preferences => asMapOrEmpty(data['preferences']);
+  List<AgentLiveSession> get live => asListOrEmpty(data['live']).map(AgentLiveSession.fromJson).toList();
+}
+
 extension AgentSessionCatalog on DshClient {
-  Stream<AgentCatalogPush> watchAgentSessions(String backend, {String? cwd}) {
-    final output = StreamController<AgentCatalogPush>();
+  Stream<AgentCatalogPush> watchAgentSessions(String backend, {String? cwd}) => _watchState(
+    'catalog-watch',
+    {'backend': backend, 'cwd': ?cwd},
+    {'catalog': backend, 'cwd': ?cwd},
+    AgentCatalogPush.fromJson,
+  );
+
+  Stream<AgentHostUpdate> watchHostState() => _watchState('host-watch', {}, {'hostState': true}, AgentHostUpdate.new);
+
+  Stream<T> _watchState<T extends AgentChannelPush>(
+    String op,
+    JsonMap args,
+    JsonMap remoteArgs,
+    T Function(JsonMap) decode,
+  ) {
+    final output = StreamController<T>();
     output.onListen = () {
       if (carrier is! DshHttpCarrier) {
-        final remote = mux.open(agentBackendsWatchEndpoint, {
-          'request': {'catalog': backend, 'cwd': ?cwd},
-        });
+        final MuxStream remote;
+        try {
+          remote = mux.open(agentBackendsWatchEndpoint, {'request': remoteArgs});
+        } on DshClosedException catch (error) {
+          output.addError(error);
+          unawaited(output.close());
+          return;
+        }
         final sub = remote.items.listen(
-          (data) => output.add(AgentCatalogPush.fromJson(asMapOrEmpty(data))),
+          (data) => output.add(decode(asMapOrEmpty(data))),
           onError: output.addError,
           onDone: output.close,
         );
@@ -35,7 +64,7 @@ extension AgentSessionCatalog on DshClient {
       }
       final channel = openAgentChannel();
       final sub = channel.pushes.listen((event) {
-        if (event is AgentCatalogPush) output.add(event);
+        if (event is T) output.add(event);
         if (event is AgentChannelDown) unawaited(output.close());
       });
       output.onCancel = () async {
@@ -44,7 +73,7 @@ extension AgentSessionCatalog on DshClient {
       };
       unawaited(
         channel
-            .request('catalog-watch', {'backend': backend, 'cwd': ?cwd})
+            .request(op, args)
             .then<void>(
               (_) {},
               onError: (Object error) {

@@ -69,6 +69,18 @@ class _SessionLink extends FakeMuxLink {
   @override
   void open(String streamId, String endpoint, Map<String, Object?> payload) {
     if (endpoint != agentBackendsWatchEndpoint) return super.open(streamId, endpoint, payload);
+    if (payload['args'] case {'request': {'hostState': true}}) {
+      frames({
+        'type': 'item',
+        'streamId': streamId,
+        'value': {
+          'op': 'host-state',
+          'live': [],
+          'preferences': {'pins': [], 'recent': [], 'groups': {}},
+        },
+      });
+      return;
+    }
     expect(payload['args'], {'request': {'catalog': 'acp:agy'}});
     watches.add(streamId);
   }
