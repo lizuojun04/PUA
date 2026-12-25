@@ -1,5 +1,5 @@
 import { form, choice } from './form.js';
-import { cancel, option, items } from './ui.js';
+import { grouped, cancel, option, items } from './ui.js';
 import { read, save, names, forget } from './config.js';
 
 async function invite(ui, local) {
@@ -38,10 +38,9 @@ export async function hosts(app, manage, arg) {
     const rows = [option('This computer', ''), ...known.map(h => option(h.name || h.alias, h.alias, h.desktop ? 'GUI credentials' : h.linked ? 'Hive' : h.saved ? 'Saved · SSH' : 'SSH'))];
     for (const device of devices.filter((d) => d.dial))
       rows.push(option(device.name, '@' + device.id, device.online ? 'Paired' : 'Offline'));
-    if (manage) rows.push(option('Paired devices', ':devices'), option('+ Add SSH host', ':add'));
     const selected = rows.find(row => row.value === active);
     if (selected) selected.label = '✓ ' + selected.label;
-    return rows;
+    return manage ? grouped(rows, [option('Paired devices', ':devices'), option('+ Add SSH host', ':add')]) : rows;
   };
   const { devices } = await local.call({ op: 'devices' });
   const open = (alias) => known.find(h => h.alias === alias)?.desktop ? ui.notice('This host uses credentials stored in the GUI. Connect there or add an OpenSSH alias.') : hostOptions(app, local, known, devices, manage, alias);
@@ -83,12 +82,10 @@ async function hostOptions(app, local, known, devices, manage, alias) {
   if (alias === ':devices') {
     return ui.menu(
       'Paired devices',
-      [
-        option('Show pairing QR code', ':invite'),
-        option('+ Pair with a computer', null),
-        option('Rename this host', ':rename'),
-        ...devices.map((d) => option(d.name, d, d.online ? 'Connected' : 'Offline')),
-      ],
+      grouped(
+        [option('Show pairing QR code', ':invite'), option('+ Pair with a computer', null), option('Rename this host', ':rename')],
+        devices.map(d => option(d.name, d, d.online ? 'Connected' : 'Offline')),
+      ),
       async (device) => {
         if (!device) {
           const link = await ui.prompt('Paste the pairing link from your computer', '', { secret: true });
@@ -129,9 +126,12 @@ async function hostOptions(app, local, known, devices, manage, alias) {
     const actions = {};
     if (!current || app.link.closed) actions.use = 'Connect';
     if (ssh) actions[host?.linked ? 'unlink' : 'link'] = (host?.linked ? '✓ ' : '  ') + 'Keep Hive connected';
-    if (current) Object.assign(actions, { limits: 'Session limits', release: 'Close live sessions' });
-    if (host?.saved) actions.remove = 'Remove saved alias';
-    return ui.menu(name, items(actions), async (op) => {
+    const options = grouped(
+      items(actions),
+      current ? items({ limits: 'Session limits', release: 'Close live sessions' }) : [],
+      host?.saved ? [option('Remove saved alias', 'remove')] : [],
+    );
+    return ui.menu(name, options, async (op) => {
       if (op === 'use') return app.switchHost(alias);
       if (op === 'release') return app.command('release');
       if (op === 'limits') return sessionLimits(app);
@@ -172,7 +172,7 @@ export async function profiles(app, arg) {
   if (arg) return app.init({ profile: arg });
   return ui.menu(
     'Profiles',
-    [option('+ Save current settings', ''), ...names('profile-').map((n) => option(n.slice(8), n.slice(8)))],
+    grouped([option('+ Save current settings', '')], names('profile-').map(n => option(n.slice(8), n.slice(8)))),
     async (name) => {
       if (!name) {
         const label = await ui.prompt('Profile name');

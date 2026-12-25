@@ -71,6 +71,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   const anchor = toolsAnchor ?? (managedPrefix && join(managedPrefix, 'pua-tools/package.json'));
   const tools = anchor && await applicationTools({ dir: dataRoot, anchor, origin });
   const hub = new AgentHub({ dataRoot, logger: diagnosticLog, appVersion: VERSION, mcpAccess: tools?.access, peers: [] });
+  await hub.startNetwork();
   const directory = new HostDirectory();
   const notifications = new Notifications(dataRoot, directory);
   hub.notifications = notifications;

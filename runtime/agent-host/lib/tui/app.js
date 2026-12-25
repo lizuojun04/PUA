@@ -125,7 +125,12 @@ export class App extends SessionContext {
           }
         }, 120);
       });
-      link.receiveState = ({ live, library }) => {
+      let proxyError = link.snapshot?.network?.error;
+      link.receiveState = ({ live, library, network }) => {
+        if (this.link === link && network?.error !== proxyError) {
+          this.ui.notice(network?.error ? 'Host proxy unavailable · ' + network.error : 'Host proxy reconnected');
+        }
+        proxyError = network?.error;
         for (const [agent, target] of link.lastChats || []) {
           if (library?.[target.key]?.deleted) link.lastChats.delete(agent);
         }
@@ -242,7 +247,8 @@ export class App extends SessionContext {
       await this.open({ ...opts, cwd: this.cwd, agent: this.agent });
     else {
       this.ui.send({ panel: 'sessions' });
-      if (opts.agent || fallback.auto) this.ui.notice('Choose /workspace or send a message to pick a folder');
+      if (this.link.snapshot?.network?.error) this.ui.notice('Host proxy unavailable · ' + this.link.snapshot.network.error);
+      else if (opts.agent || fallback.auto) this.ui.notice('Choose /workspace or send a message to pick a folder');
     }
   }
   async selectHost(alias = '') {

@@ -295,6 +295,7 @@ test('DSH effort is opt-in per model, retained by older editors and cleared expl
   assert.deepEqual(channel.dshEfforts, levels);
   const args = resolveDshArgs([], process.env.HOME, channel);
   const profile = JSON.parse(readFileSync(args.at(-1), 'utf8'))[0].config.providers.pua;
+  assert.deepEqual(profile.defaultInput, ['text', 'image']);
   assert.deepEqual(profile.models, [
     { id: 'first', reasoningEfforts: { low:'low', high:'high' }, compat: { supportsReasoningEffort: true } },
     { id: 'second' },

@@ -1,3 +1,4 @@
+import { HostNetwork } from './network.js';
 import { inspectAgy } from './native-agent.js';
 import { SharedAcp } from './shared-acp.js';
 import { replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
@@ -177,6 +178,8 @@ export class AgentHub {
   #cliPaths;
   #launchArgs;
   #cliEnv;
+  #network;
+  #applyingNetwork = false;
   #wslScanner;
   #sessionModes;
   #detected = new Map();
@@ -284,7 +287,7 @@ export class AgentHub {
     this.node = this.#node(dataRoot);
     this.#library = new SessionLibrary(dataRoot);
     this.state = new HostState(dataRoot, () => ({
-      live: this.liveSessions(), devices: this.hive?.devices, library: this.#library.metadata(), hostId: this.node.id, boot: this.node.boot, maintenanceRevision: this.#maintenanceRevision,
+      network: this.#network?.status, live: this.liveSessions(), devices: this.hive?.devices, library: this.#library.metadata(), hostId: this.node.id, boot: this.node.boot, maintenanceRevision: this.#maintenanceRevision,
       jobs: [...this.#installing].map(([backend, job]) => ({ backend, kind: job.kind,
         stage: job.progress?.stage, percent: job.progress?.percent })),
     }), () => this.#library.ready());
@@ -361,6 +364,8 @@ export class AgentHub {
   }
 
   #privateEnv(backendId, env) {
+    if (backendId === 'acp:agy') env = { ...env, AGY_ENABLE_SHARED_SERVER: '0' };
+    if (backendId === 'acp:dsh' && env.HTTPS_PROXY) env = { ...env, ALL_PROXY: env.HTTPS_PROXY, all_proxy: env.HTTPS_PROXY };
     if (!this.mcpAccess?.managed) return env;
     const tmp = join(this.#dataRoot, 'tmp', channelHomeSlug(backendId));
     mkdirSync(tmp, { recursive: true, mode: 0o700 });
@@ -1198,6 +1203,34 @@ export class AgentHub {
     return job.promise;
   }
 
+  async startNetwork() {
+    const network = new HostNetwork(this.#dataRoot, this.#cliEnv, () => this.state.changed());
+    await network.start();
+    this.#network = network;
+    void this.mcpAccess?.restore?.().catch(() => this.#debug('Local MCP restore failed'));
+  }
+
+  async network({ action = 'read', settings }) {
+    if (!this.#network) throw new AgentError('unsupported', 'Network settings require a Host daemon.');
+    if (!['apply', 'test', 'read'].includes(action)) throw new AgentError('bad-request', 'Unknown network action.');
+    if (action === 'apply') {
+      if (this.busy) throw new AgentError('agent-busy', 'Wait for active turns and maintenance to finish before changing the Host network.');
+      this.#applyingNetwork = true;
+      try {
+        const ids = new Set([...this.#live.values()].map(live => live.backendId));
+        await this.#sharedAcp.resting('acp:opencode');
+        await this.#network.apply(settings);
+        invalidateAgyUsage(this);
+        this.#updates = new HarnessUpdates();
+        await this.mcpAccess?.refreshNetwork?.();
+        const changes = [...ids].map(id => this.#reserve({ id }, this.#vendor, { kind: 'network', listeners: new Set() }));
+        const failed = (await Promise.allSettled(changes)).find(result => result.status === 'rejected');
+        if (failed) throw failed.reason;
+      } finally { this.#applyingNetwork = false; }
+    }
+    return this.#network.read(action === 'test');
+  }
+
   #available(id) {
     if (this.#installing.has(id)) throw new AgentError('agent-busy', 'Agent maintenance in progress');
   }
@@ -1233,10 +1266,11 @@ export class AgentHub {
     const id = backend.id;
     await this.#opening;
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
-    this.#resting(id);
+    if (!job.recover) this.#resting(id);
     await this.#sharedAcp.resting(id);
     const login = job.kind === 'login';
-    const reload = job.kind === 'reload';
+    const network = job.kind === 'network';
+    const reload = job.kind === 'reload' || network;
     const progress = event => {
       job.progress = event;
       this.state.changed();
@@ -1246,7 +1280,7 @@ export class AgentHub {
     const codexEnv = () => daemonEnv(this.#cliEnv.cachedEnv(), launchOptions(id, this.#launchArgs.getSync(id)).launchArgs);
     if (login && id === 'codex') {
       sync = await inspectCodex(this.#login.codexFile(), codexEnv(), module, this.#stopInstall.signal);
-    } else if (!login && (job.kind === 'version' || job.kind === 'update' || reload || module?.acquireCodexHub)) {
+    } else if (!network && !login && (job.kind === 'version' || job.kind === 'update' || reload || module?.acquireCodexHub)) {
       const rows = await this.list({ only: [id], refresh: true });
       row = rows.find(item => item.id === id);
       if (!row || ((job.kind === 'update' || reload) && !row.installed))
@@ -1259,17 +1293,19 @@ export class AgentHub {
       if (id === 'codex' && row.installed)
         sync = await inspectCodex(row.executablePath, codexEnv(), module, this.#stopInstall.signal);
     }
-    if (id === 'acp:agy' && !this.#phone && (login || reload || job.kind === 'update')) {
+    if (!network && id === 'acp:agy' && !this.#phone && (login || reload || job.kind === 'update')) {
       const file = row?.executablePath ?? this.#locateForBackend(id, module)?.executablePath;
       sync = await inspectAgy(file, this.#cliEnv.cachedEnv());
     }
     if (login && !await job.authenticate()) return;
     if (login) await this.#sharedAcp.resting(id);
-    const lives = this.#resting(id);
+    const lives = job.recover
+      ? [...this.#live.values()].filter(live => live.backendId === id && live.session.needsReconnect && sessionResting(live))
+      : this.#resting(id);
     return replaceSessions({
       lives, progress,
       current: live => !this.#disposed && this.#live.get(live.key) === live,
-      stop: id === 'codex' ? this.#vendor?.closeAllCodexHubs : () => this.#sharedAcp.stop(id),
+      stop: job.recover ? undefined : id === 'codex' ? this.#vendor?.closeAllCodexHubs : () => this.#sharedAcp.stop(id),
       receive: (live, batch) => this.#receive(live, batch),
       restore: async (live, settings) => {
         await this.#setUp(live.key, settings);
@@ -1301,7 +1337,7 @@ export class AgentHub {
       this.#changed(id, true);
       if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap();
     });
-    this.notifications?.events.maintenance(backend, job, job.promise);
+    if (job.kind !== 'network') this.notifications?.events.maintenance(backend, job, job.promise);
     return job.promise;
   }
 
@@ -1521,6 +1557,7 @@ export class AgentHub {
   }
   async #start({ backendId, target, mode, reload, opening }) {
     this.#checkEnabled(backendId);
+    if (this.#applyingNetwork) throw new AgentError('agent-busy', 'Applying Host network settings.');
     this.#available(backendId);
     const defaults = target.kind === 'create' ? (await this.state.preferences()).defaults[backendId] : null;
     const requestedKey = target.kind === 'resume' ? `${backendId}/${target.sessionId}` : undefined;
@@ -1766,7 +1803,7 @@ export class AgentHub {
   }
 
   get busy() {
-    return !!(this.#starting || this.#installing.size || this.#closing.size ||
+    return !!(this.#applyingNetwork || this.#starting || this.#installing.size || this.#closing.size ||
       [...this.#live.values()].some(live => !sessionResting(live)));
   }
 
@@ -1807,6 +1844,7 @@ export class AgentHub {
       if (previous.fingerprint !== fingerprint) throw new AgentError('input-id-conflict', 'clientMessageId already belongs to a different input');
       return previous.promise;
     }
+    if (this.#applyingNetwork) throw new AgentError('agent-busy', 'Applying Host network settings.');
     this.#available(live.backendId);
     const images = input.images === undefined ? [] : decodeImages(input.images, live.session.capabilities.images?.limits);
     const entry = { fingerprint };
@@ -1834,6 +1872,7 @@ export class AgentHub {
     };
     let staged;
     try {
+      await this.#network?.ready();
       if (images.length > 0) staged = await live.staged.stage(images);
     } catch (error) {
       return refuse(String(error?.message ?? error));
@@ -2333,6 +2372,7 @@ export class AgentHub {
     await this.#module?.catch(() => undefined);
     await this.#sharedAcp.dispose();
     await this.#registry.dispose();
+    this.#network?.dispose();
     if (this.#inbox) await rm(this.#inbox, { recursive: true, force: true });
   }
 
@@ -2549,6 +2589,12 @@ export class AgentHub {
     for (const client of live.clients) {
       if (this.#live.get(live.key) !== live) break;
       client(message);
+    }
+    if (live.session.needsReconnect && sessionResting(live) && !this.#installing.has(live.backendId)) {
+      queueMicrotask(() => {
+        if (this.#disposed || !live.session.needsReconnect || this.#live.get(live.key) !== live || this.#installing.has(live.backendId)) return;
+        this.#reserve({ id: live.backendId }, this.#vendor, { kind: 'network', recover: true, listeners: new Set() }).catch(error => this.#debug(error.message));
+      });
     }
     if ((!this.#idleMs || this.#live.size > this.#maxLive) && live.session.status === 'idle') this.#reap();
     this.hive?.look();

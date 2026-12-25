@@ -26835,9 +26835,10 @@ ${plan}`);
         listeners.delete(listener);
       };
     },
+    get needsReconnect() { return permanentlyLost; },
     submit(next, placement) {
       if (disposing) return Promise.reject(new Error(codexText("codex-session-closed")));
-      if (permanentlyLost) return Promise.reject(new Error(codexText("codex-connection-failed", { err: "" })));
+      if (permanentlyLost) return Promise.reject(new Error(codexText("codex-reconnect-incomplete")));
       planReview.withdraw();
       return commands.submit(next, placement).then(async (result) => {
         if (result !== void 0) return result;
@@ -26935,7 +26936,7 @@ async function prepareCodexRuntime(target, host, options = {}) {
     ...options.hubDeps
   };
   const shared = await host.sharedCodex?.(settings, host.launchArgs,
-    options => acquireCodexHub(options, { ...deps, handshakeTimeoutMs: 5000, restartDelaysMs: [] }),
+    options => acquireCodexHub(options, { ...deps, handshakeTimeoutMs: 5000 }),
     config => codexAuthRoute(config, env).firstParty, host.debug);
   let hub = shared?.hub ?? acquireCodexHub(settings, deps);
   let release = shared?.release ?? hub.retain();
@@ -29000,19 +29001,16 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
     ...agy ? { interactive: true, ...supportsAgyLogout(init) ? { logout: () => logoutAgy(connection, init, host) } : {} } : {},
     emit
   });
-  const images = init.agentCapabilities?.promptCapabilities?.image === true;
   async function promptBlocks(input, signal) {
     const blocks = [];
     for (const block of input.blocks ?? []) {
       if (block.type === "text" && block.text) blocks.push({ type: "text", text: block.text });
     }
     if (blocks.length === 0) blocks.push({ type: "text", text: input.text });
-    if (images) {
-      for (const image of input.images ?? []) {
-        const bytes = await image.read(signal);
-        signal.throwIfAborted();
-        blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: image.mediaType ?? "image/png" });
-      }
+    for (const image of input.images ?? []) {
+      const bytes = await image.read(signal);
+      signal.throwIfAborted();
+      blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: image.mediaType ?? "image/png" });
     }
     return blocks;
   }
@@ -29040,7 +29038,7 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
       pending: () => [...permissions.values()].map((p) => p.view)
     },
     commands: { list: () => Promise.resolve(commands) },
-    ...images ? { images: { limits: IMAGE_LIMITS } } : {},
+    images: { limits: IMAGE_LIMITS },
     get models() {
       return config.models;
     },

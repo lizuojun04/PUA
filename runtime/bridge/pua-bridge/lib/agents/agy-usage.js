@@ -32,7 +32,7 @@ export async function agyUsage(hub, refresh = false) {
 }
 
 async function readUsage(executable) {
-  const env = { ...process.env, AGY_ENABLE_SHARED_SERVER: '1' };
+  const env = { ...process.env, AGY_ENABLE_SHARED_SERVER: '0' };
   delete env.GEMINI_API_KEY;
   delete env.GOOGLE_GEMINI_BASE_URL;
   let result;

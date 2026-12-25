@@ -2,7 +2,7 @@ import { notificationSettings } from './notifications.js';
 import { officialAgy, showUsage } from './usage.js';
 import { defaultKeys, help } from './help.js';
 import { english, effortLabel, permissionOption, nativeCommandHint } from './labels.js';
-import { editChannel } from './channel-form.js';
+import { hostNetwork } from './network.js';
 import { applyChannelEffort } from './dsh-effort.js';
 import { form, field } from './form.js';
 import { sessionTool, sessionTools } from './session-tools.js';
@@ -10,7 +10,7 @@ import { changeSession, sessionOptions } from './session-options.js';
 import { pickSession } from './catalog.js';
 import { previewImage } from './images.js';
 import { copyReply } from './clipboard.js';
-import { cancel, option, items } from './ui.js';
+import { grouped, cancel, option, items } from './ui.js';
 import { update, openPane, saveLayout, restore, pane } from './config.js';
 import { history, sessionRows, pickWorkspace, browse, handoff, respond } from './sessions.js';
 import { trajectory } from './navigation.js';
@@ -139,22 +139,20 @@ async function preference(app, key) {
   if (key === 'settings') {
     return ui.menu(
       'Settings',
-      items({
-        startup: '  Startup',
-        theme: '  Colors',
-        keys: '  Key bindings',
-        mouse: '󰍽  Mouse capture',
-        notifications: '󰂚  Notifications',
-      }),
+      grouped(
+        items({ startup: '  Startup', theme: '  Colors', keys: '  Key bindings', mouse: '󰍽  Mouse capture' }),
+        items({ network: '  Host network', notifications: '󰂚  Notifications' }),
+      ),
       (selected) => preference(app, selected),
     );
   }
+  if (key === 'network') return hostNetwork(app);
   if (key === 'notifications') return notificationSettings(app);
   if (key === 'startup') {
-    const id = await ui.choose('Start in', [
-      option('New chat', null),
-      ...app.agents.filter((b) => b.installed).map((b) => option(b.label, b.id)),
-    ]);
+    const id = await ui.choose('Start in', grouped(
+      [option('New chat', null)],
+      app.agents.filter((b) => b.installed).map((b) => option(b.label, b.id)),
+    ));
     await app.call('preferences', { changes: { defaultAgent: id } });
     update(app.prefs, { auto: !!id });
     return;
@@ -204,7 +202,7 @@ async function tune(app, name, arg) {
       const model = caps.models?.options.find((o) => o.id === caps.models.current)?.label || app.modelName;
       const levels = channel.dshEfforts?.[model];
       if (levels?.length) return applyChannelEffort(app, channel.id, levels, arg);
-      if (!arg) return editChannel(app, all, channel, model || channel.modelSlots?.default || channel.models[0]);
+      throw Error('No effort levels declared for ' + (model || 'this model') + '. Configure supported levels in Channels → Advanced settings.');
     }
     throw Error((app.current?.label || 'Agent') + ' does not expose thinking effort for this session');
   }
@@ -218,23 +216,23 @@ async function tune(app, name, arg) {
   });
   if (!arg) {
     const current = kind === 'effort' ? caps.effort.current ?? '' : caps[kind + 's']?.current;
-    if (kind === 'model' && (caps.effort?.levels?.length || (app.agent === 'acp:dsh' && app.current?.activeChannel)))
-      rows.unshift(option('Thinking effort', null, caps.effort?.current));
-    const selected = rows.findIndex(row => row.value !== null && row.value === current);
-    for (const row of rows) {
+    const effort = kind === 'model' && (caps.effort?.levels?.length || (app.agent === 'acp:dsh' && app.current?.activeChannel));
+    const choices = effort ? grouped([option('Thinking effort', null, caps.effort?.current)], rows) : rows;
+    const selected = choices.findIndex(row => row.value !== null && row.value === current);
+    for (const row of choices) {
       if (kind === 'effort') {
-        row.label = effortLabel(row.value, row.label);
+        row.label = (row.value === current ? ' ' : ' ') + effortLabel(row.value, row.label);
         row.detail = '';
       }
-      if (selected >= 0) row.label = (row.value === current ? '✓ ' : '  ') + row.label;
+      if (kind !== 'effort' && selected >= 0) row.label = (row.value === current ? '✓ ' : '  ') + row.label;
     }
     let detail = '';
     if (selected < 0 && kind === 'mode') detail = 'Current mode: ' + (current ? permissionOption(current)[0] : 'Not reported');
     if (selected < 0 && kind === 'model') {
       detail = 'Current model: ' + (current || app.modelName || 'Not reported');
-      if (!rows.length) return ui.view('Model', detail + '\n\nNo models available to select.');
+      if (!choices.length) return ui.view('Model', detail + '\n\nNo models available to select.');
     }
-    return ui.menu(name, rows, apply, detail, { selected: Math.max(0, selected) });
+    return ui.menu(name, choices, apply, detail, { selected: Math.max(0, selected) });
   }
   return apply(arg);
   async function apply(choice) {
@@ -331,12 +329,11 @@ export async function command(app, name, arg) {
       const gallery = [...images, ...[...log.pictures.values()].reverse().filter(img => !restored.has(img.id))];
       return ui.menu(
         'Attachments',
-        [
-          option('Paste from clipboard', -1),
-          option('Image path', -2),
-          ...gallery.map(img => option('Preview · ' + (img.name || img.id), img)),
-          ...images.map((img, i) => option('Remove ' + img.name, i)),
-        ],
+        grouped(
+          [option('Paste from clipboard', -1), option('Image path', -2)],
+          gallery.map(img => option('Preview · ' + (img.name || img.id), img)),
+          images.map((img, i) => option('Remove ' + img.name, i)),
+        ),
         async (i) => {
           if (typeof i === 'object') return previewImage(app, gallery, i);
           if (i === -1) return app.clipboard();
@@ -422,10 +419,11 @@ export async function command(app, name, arg) {
       const paths = await app.call('skill-files', { cwd: app.cwd });
       return ui.menu(
         'Skills & subagents',
-        [
-          ...[...skills, ...subagents].map((o) => option(o.name, o, o.scope)),
-          ...paths.map((path) => option('SKILL.md · ' + path.split('/').at(-2), path, path)),
-        ],
+        grouped(
+          skills.map(o => option(o.name, o, o.scope)),
+          subagents.map(o => option(o.name, o, o.scope)),
+          paths.map(path => option('SKILL.md · ' + path.split('/').at(-2), path, path)),
+        ),
         async (choice) => {
           if (typeof choice !== 'string') return ui.view(choice.name, choice.description || choice.name);
           const original = await app.call('read', { path: choice });

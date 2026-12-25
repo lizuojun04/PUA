@@ -1,4 +1,11 @@
 {
+  "hostNetworkTitle": "Host network",
+  "hostAuto": "Auto",
+  "hostManual": "Manual",
+  "hostDirect": "Direct",
+  "hostProxyReady": "Proxy reachable",
+  "hostSameProxy": "Same as HTTP",
+  "hostTestSaved": "Test saved route",
   "agentControlModel": "Model",
   "agentControlMode": "Permissions",
   "agentControlModeSemantics": "Permissions: {mode}",
@@ -64,6 +71,5 @@
   "agentModelDefault": "Default model",
   "agentModelLater": "Once you've had a chat with {name}, its models and thinking levels show here. Until then, new chats use its own defaults.",
   "agentModelOwn": "{name} offers no models to pick here; it uses its own settings.",
-  "agentImagesUnsupported": "This chat with {name} can't take pictures",
   "agentImagesTooLarge": "Too many large pictures to send at once. Try fewer."
 }

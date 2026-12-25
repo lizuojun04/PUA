@@ -72,7 +72,6 @@ class AgentChatDefaults {
     this.models = const [],
     this.modes = const [],
     this.efforts = const [],
-    this.images = false,
     this.commands = const [],
   });
 
@@ -91,7 +90,6 @@ class AgentChatDefaults {
       models: options('models'),
       modes: options('modes'),
       efforts: options('efforts'),
-      images: map['images'] == true,
       commands: [
         for (final command in map['commands'] is List ? map['commands'] as List : const [])
           AgentCommand.fromJson(command),
@@ -110,7 +108,6 @@ class AgentChatDefaults {
   final List<AgentOption> modes;
   final List<AgentOption> efforts;
 
-  final bool images;
 
   final List<AgentCommand> commands;
 
@@ -123,7 +120,6 @@ class AgentChatDefaults {
       'models': rows(models),
       'modes': rows(modes),
       'efforts': rows(efforts),
-      'images': images,
       'commands': [
         for (final command in commands)
           {'name': command.name, 'description': ?command.description, 'argumentHint': ?command.argumentHint},
@@ -235,7 +231,6 @@ class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
       models: caps.models,
       modes: caps.modes,
       efforts: caps.efforts,
-      images: caps.images,
       commands: caps.commands.isEmpty ? d.commands : caps.commands,
     ),
   );
@@ -250,7 +245,6 @@ class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
       models: d.models,
       modes: d.modes,
       efforts: d.efforts,
-      images: d.images,
       commands: commands,
     ),
   );
@@ -307,7 +301,6 @@ class AgentChatDefaultsController extends Notifier<AgentChatDefaults> {
       models: models,
       modes: defaults.modes,
       efforts: defaults.efforts,
-      images: defaults.images,
       commands: defaults.commands,
     );
   }

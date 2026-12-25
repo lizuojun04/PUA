@@ -1,5 +1,5 @@
 import { button, choice, field, form, toggle } from './form.js';
-import { cancel, option } from './ui.js';
+import { grouped, cancel, option } from './ui.js';
 import { read, update } from './config.js';
 import { permissionOf } from '../agents/asks.js';
 
@@ -80,21 +80,22 @@ export async function pickWorkspace(app) {
     );
     const selected = await ui.menu(
       'Workspace · ' + app.host,
-      [
-        ...rows,
-        option('Browse directories', ':browse'),
-        option('Enter a path', ':manual'),
-        option('Use shell directory', link.info.shell, link.info.shell),
-        option('Pin / unpin', ':pin'),
-        option('Set default', ':base'),
-      ],
+      grouped(
+        rows,
+        [
+          option('Browse directories', ':browse'),
+          option('Enter a path', ':manual'),
+          option('Use shell directory', link.info.shell, link.info.shell),
+        ],
+        [option('Pin / unpin', ':pin'), option('Set default', ':base')],
+      ),
       async (pick) => {
         if (pick === ':browse') return browse(app, true);
         if (pick === ':manual') return app.path(await ui.prompt('Workspace path', '~/', { complete: true }));
         if (pick === ':base' || pick === ':pin') {
           const folder = await ui.choose(
             'Workspace',
-            pick === ':base' ? [option('Ask for each new chat', ''), ...rows] : rows,
+            pick === ':base' ? grouped([option('Ask for each new chat', '')], rows) : rows,
           );
           await link.call({ op: 'preferences', changes: pick === ':base'
             ? { base: folder || null } : { folder, pinned: !pins.includes(folder) } });
@@ -121,11 +122,10 @@ export async function browse(app, folders = false) {
     try {
       choice = await ui.choose(
         ls.cwd,
-        [
-          option(folders ? 'Select this folder' : 'Reference this folder', null),
-          option('  ..', { dir: true, path: ls.parent }),
-          ...rows,
-        ],
+        grouped(
+          [option(folders ? 'Select this folder' : 'Reference this folder', null)],
+          [option('  ..', { dir: true, path: ls.parent }), ...rows],
+        ),
         '',
         { cursor: folder.cursor },
       );
@@ -225,9 +225,12 @@ export async function respond(app) {
           const rows = (part.options || []).map((o) =>
             option((picked.has(o.label) ? '✓ ' : '') + o.label, o.label, o.description),
           );
-          if (!rows.length || !part.hideCustomInput) rows.push(option('Type an answer', null));
-          if (picked.size) rows.unshift(option('Submit selection', false));
-          const choice = await ui.choose(questionTitle, rows, detail, { cursor, detailDivider: true });
+          const choices = grouped(
+            picked.size ? [option('Submit selection', false)] : [],
+            rows,
+            !rows.length || !part.hideCustomInput ? [option('Type an answer', null)] : [],
+          );
+          const choice = await ui.choose(questionTitle, choices, detail, { cursor, detailDivider: true });
           if (choice === false) break;
           if (choice === null) {
             try {

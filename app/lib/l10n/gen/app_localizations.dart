@@ -5462,6 +5462,48 @@ abstract class L10n {
   /// **'已经在另一台设备上拒绝了'**
   String get agentAlreadyRefused;
 
+  /// No description provided for @hostNetworkTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'主机网络'**
+  String get hostNetworkTitle;
+
+  /// No description provided for @hostAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get hostAuto;
+
+  /// No description provided for @hostManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动'**
+  String get hostManual;
+
+  /// No description provided for @hostDirect.
+  ///
+  /// In zh, this message translates to:
+  /// **'直连'**
+  String get hostDirect;
+
+  /// No description provided for @hostProxyReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理可达'**
+  String get hostProxyReady;
+
+  /// No description provided for @hostSameProxy.
+  ///
+  /// In zh, this message translates to:
+  /// **'与 HTTP 相同'**
+  String get hostSameProxy;
+
+  /// No description provided for @hostTestSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'测试已保存的连接'**
+  String get hostTestSaved;
+
   /// No description provided for @agentControlModel.
   ///
   /// In zh, this message translates to:
@@ -5851,12 +5893,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'{name} 没有给出可选的模型，用的是它自己的设置。'**
   String agentModelOwn(String name);
-
-  /// No description provided for @agentImagesUnsupported.
-  ///
-  /// In zh, this message translates to:
-  /// **'{name} 这个对话收不了图片'**
-  String agentImagesUnsupported(String name);
 
   /// No description provided for @agentImagesTooLarge.
   ///

@@ -2945,6 +2945,27 @@ class L10nZh extends L10n {
   String get agentAlreadyRefused => '已经在另一台设备上拒绝了';
 
   @override
+  String get hostNetworkTitle => '主机网络';
+
+  @override
+  String get hostAuto => '自动';
+
+  @override
+  String get hostManual => '手动';
+
+  @override
+  String get hostDirect => '直连';
+
+  @override
+  String get hostProxyReady => '代理可达';
+
+  @override
+  String get hostSameProxy => '与 HTTP 相同';
+
+  @override
+  String get hostTestSaved => '测试已保存的连接';
+
+  @override
   String get agentControlModel => '模型';
 
   @override
@@ -3161,11 +3182,6 @@ class L10nZh extends L10n {
   @override
   String agentModelOwn(String name) {
     return '$name 没有给出可选的模型，用的是它自己的设置。';
-  }
-
-  @override
-  String agentImagesUnsupported(String name) {
-    return '$name 这个对话收不了图片';
   }
 
   @override

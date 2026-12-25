@@ -451,12 +451,6 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     if (open) _focus.requestFocus();
   }
 
-  bool _takesPictures(AgentChatView view) {
-    if (view.started) return view.capabilities.images;
-    return const {'claude', 'codex', 'acp:agy'}.contains(view.backendId) ||
-        ref.read(agentChatDefaultsProvider(view.backendId)).images;
-  }
-
   int _maxPictures(AgentChatView view) =>
       min(maxAttachments, view.capabilities.imageLimits?.maxImagesPerMessage ?? maxAttachments);
 
@@ -510,14 +504,11 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
 
   void _addDrafts(List<DraftAttachment> picked, {String? problem}) {
     final view = ref.read(agentChatProvider);
-    final asPictures = _takesPictures(view);
     var pictureRoom = _maxPictures(view) - _drafts.where((d) => d.isImage).length;
     final wanted = <DraftAttachment>[];
     for (final draft in picked) {
       if (!draft.isImage) {
         wanted.add(draft);
-      } else if (!asPictures) {
-        wanted.add(DraftAttachment(name: draft.name, bytes: draft.bytes));
       } else if (pictureRoom-- > 0) {
         wanted.add(draft);
       } else {

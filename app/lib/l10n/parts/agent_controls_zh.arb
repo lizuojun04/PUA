@@ -1,4 +1,11 @@
 {
+  "hostNetworkTitle": "主机网络",
+  "hostAuto": "自动",
+  "hostManual": "手动",
+  "hostDirect": "直连",
+  "hostProxyReady": "代理可达",
+  "hostSameProxy": "与 HTTP 相同",
+  "hostTestSaved": "测试已保存的连接",
   "agentControlModel": "模型",
   "agentControlMode": "权限模式",
   "agentControlModeSemantics": "权限模式：{mode}",
@@ -142,12 +149,6 @@
   },
   "agentModelOwn": "{name} 没有给出可选的模型，用的是它自己的设置。",
   "@agentModelOwn": {
-    "placeholders": {
-      "name": { "type": "String" }
-    }
-  },
-  "agentImagesUnsupported": "{name} 这个对话收不了图片",
-  "@agentImagesUnsupported": {
     "placeholders": {
       "name": { "type": "String" }
     }

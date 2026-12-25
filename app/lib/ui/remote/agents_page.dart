@@ -29,6 +29,7 @@ import '../theme/theme.dart';
 import 'agent_custom_page.dart';
 import 'agent_live_card.dart';
 import 'agent_scan_widgets.dart';
+import 'host_network.dart';
 import 'agent_settings_page.dart';
 import 'agent_update_card.dart';
 import 'model_channels_page.dart';
@@ -65,7 +66,12 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     if (connection == null || backends == null) {
       return AppPage.list(
         title: l10n.agentsTitle,
-        actions: [if (connection != null) const AgentRescanAction(buttonKey: ValueKey('agents-rescan'))],
+        actions: [
+          if (connection != null) ...[
+            HostNetworkAction(client: connection.client, label: connection.label),
+            const AgentRescanAction(buttonKey: ValueKey('agents-rescan')),
+          ],
+        ],
         children: [
           if (connection == null)
             const FeatureOffline()
@@ -277,7 +283,10 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      actions: const [AgentRescanAction(buttonKey: ValueKey('agents-rescan'))],
+      actions: [
+        HostNetworkAction(client: connection.client, label: connection.label),
+        const AgentRescanAction(buttonKey: ValueKey('agents-rescan')),
+      ],
       children: [
         AgentLiveCard(
           live: ref.watch(agentLiveProvider).value ?? snapshot.value?.live ?? const [],

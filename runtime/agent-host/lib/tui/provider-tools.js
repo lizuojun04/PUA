@@ -1,5 +1,5 @@
 import { choice, field, form, jsonField, secret } from './form.js';
-import { items, option } from './ui.js';
+import { grouped, items, option } from './ui.js';
 
 export async function apiKeys(app, backend) {
   const { ui } = app;
@@ -7,11 +7,10 @@ export async function apiKeys(app, backend) {
   const pi = backend === 'acp:pi';
   return ui.menu(
     'API keys · ' + backend,
-    [
-      option('+ Save API key', 'new'),
-      ...(!pi ? [option('Official sign-in', null, active ? '' : '✓')] : []),
-      ...keys.map((k) => option(k.name, k, [active === k.id ? '✓' : '', k.model].filter(Boolean).join(' '))),
-    ],
+    grouped(
+      [option('+ Save API key', 'new'), ...(!pi ? [option('Official sign-in', null, active ? '' : '✓')] : [])],
+      keys.map(k => option(k.name, k, [active === k.id ? '✓' : '', k.model].filter(Boolean).join(' '))),
+    ),
     async (row) => {
       if (row === 'new') {
         await form(ui, {

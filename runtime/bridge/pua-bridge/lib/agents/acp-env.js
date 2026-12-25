@@ -190,6 +190,7 @@ export function dshChannelProfile(channel, gatewayEndpoint) {
   const baseURL = gatewayEndpoint?.v1Url || channel.endpoints[protocol] || defaults[protocol] || OPENAI_DEFAULT;
   const provider = {
     displayName: channel.name,
+    defaultInput: ['text', 'image'],
     apiKeyEnv: 'PUA_DSH_API_KEY',
     api: PI_APIS[protocol],
     baseURL,

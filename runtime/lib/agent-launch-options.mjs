@@ -2,6 +2,20 @@ import { withAgentActivity } from "./agent-activity.mjs";
 export function withLaunchOptions(bundle) {
   let source = Buffer.from(bundle).toString('utf8');
   for (const [from, to] of [
+    ['  const images = init.agentCapabilities?.promptCapabilities?.image === true;\n', ''],
+    ['    ...images ? { images: { limits: IMAGE_LIMITS } } : {},', '    images: { limits: IMAGE_LIMITS },'],
+    [`    if (images) {
+      for (const image of input.images ?? []) {
+        const bytes = await image.read(signal);
+        signal.throwIfAborted();
+        blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: image.mediaType ?? "image/png" });
+      }
+    }`,
+      `    for (const image of input.images ?? []) {
+      const bytes = await image.read(signal);
+      signal.throwIfAborted();
+      blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: image.mediaType ?? "image/png" });
+    }`],
     ['const settings = { model: opened.model, effort: opened.effort,',
       'const settings = { serviceTier: response.serviceTier, model: opened.model, effort: opened.effort,'],
     ['const acknowledge = (applied) => {',
@@ -92,9 +106,13 @@ export function withLaunchOptions(bundle) {
     }),
     ['args: ["app-server", ...launch.args]', 'args: [...host.launchArgs ?? [], "app-server", ...launch.args]'],
     ['const rejoinNativeDaemon = target.kind !== "resume"', 'const rejoinNativeDaemon = host.sharedCodex || host.launchArgs?.length || target.kind !== "resume"'],
+    ['if (permanentlyLost) return Promise.reject(new Error(codexText("codex-connection-failed", { err: "" })));',
+      'if (permanentlyLost) return Promise.reject(new Error(codexText("codex-reconnect-incomplete")));'],
+    ['submit(next, placement) {\n      if (disposing) return Promise.reject(new Error(codexText("codex-session-closed")));',
+      'get needsReconnect() { return permanentlyLost; },\n    submit(next, placement) {\n      if (disposing) return Promise.reject(new Error(codexText("codex-session-closed")));'],
     ['let hub = acquireCodexHub(settings, deps);\n  let release = hub.retain();',
       `const shared = await host.sharedCodex?.(settings, host.launchArgs,
-    options => acquireCodexHub(options, { ...deps, handshakeTimeoutMs: 5000, restartDelaysMs: [] }),
+    options => acquireCodexHub(options, { ...deps, handshakeTimeoutMs: 5000 }),
     config => codexAuthRoute(config, env).firstParty, host.debug);
   let hub = shared?.hub ?? acquireCodexHub(settings, deps);
   let release = shared?.release ?? hub.retain();`],

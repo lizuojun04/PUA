@@ -1,4 +1,4 @@
-import { option } from './ui.js';
+import { grouped, option } from './ui.js';
 import { orderSessions } from './sessions.js';
 import { tableRows } from './catalog.js';
 
@@ -53,17 +53,19 @@ export function sidebar(app) {
   ];
 }
 
-const menu = [
+const menu = grouped([
   option('  Agents', 'agents'),
   option('󰒍  Model channels', 'channel'),
   option('  MCP', 'mcp'),
   option('  Profiles', 'profile'),
+], [
   option('  Windows', 'windows'),
   option('  Settings', 'settings'),
   option('󰒓  Maintenance', 'maintenance'),
+], [
   option('  Help', 'help'),
   option('󰈆  Exit', 'exit'),
-];
+]);
 
 export function navigation(ui, commands, run = (name) => name) {
   return ui.menu('PUA', menu, (key) => {

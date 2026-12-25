@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -30,8 +31,14 @@ test('Codex keeps thread sandbox flags and never redirects a custom provider or 
 });
 
 test('Codex proxy is retained only for the official provider and gets released on incompatibility',
-  { skip: process.platform === 'win32' }, async t => {
+  { skip: process.platform !== 'linux' }, async t => {
     const home = await mkdtemp(join(tmpdir(), 'pua-proxy-'));
+    await writeFile(join(home, 'app-server'), 'process.stdin.resume()');
+    const child = spawn(process.execPath, ['app-server'], { cwd: home, argv0: 'codex', env: {} });
+    t.after(() => child.kill());
+    await once(child, 'spawn');
+    await mkdir(join(home, 'app-server-daemon'));
+    await writeFile(join(home, 'app-server-daemon/daemon.pid'), JSON.stringify({ pid: child.pid }));
     t.after(() => rm(home, { recursive: true, force: true }));
     const dir = join(home, 'app-server-control');
     await mkdir(dir);
@@ -49,6 +56,9 @@ test('Codex proxy is retained only for the official provider and gets released o
     assert.equal(active.sandbox, 'read-only');
     assert.equal(held, 1);
     active.release();
+    const different = { ...settings, env: { ...settings.env, HTTPS_PROXY: 'http://127.0.0.1:7890' } };
+    assert.equal(await sharedCodex(different, [], proxy, () => true, () => {}), undefined);
+    assert.equal(child.exitCode, null);
     const wrong = await sharedCodex(settings, [], proxy, config => !config.model_provider, () => {});
     assert.equal(wrong, undefined);
     assert.equal(held, 0);

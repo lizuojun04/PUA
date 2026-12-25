@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { AgentHub } from '../agent-host/lib/agents/hub.js';
+import { prepareImages } from '../agent-host/lib/tui/images.js';
+import { Transcript } from '../agent-host/lib/tui/transcript.js';
 import { serve } from '../agent-host/lib/agents/routes.js';
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQrgDAAxOwIE7x6DkQAAAABJRU5ErkJggg==';
@@ -106,7 +108,7 @@ test('image capabilities advertise the effective transport budget and enforce ev
   }
 });
 
-test('wire image validation rejects malformed data and absent capabilities before any submission', async t => {
+test('wire image validation rejects malformed data before any submission', async t => {
   const { key, socket, session } = await setup(t);
   for (const images of [null, {}, [wireImage({ base64: 'not base64!' })], [wireImage({ base64: `data:image/png;base64,${PNG}` })],
     [wireImage({ base64: Buffer.from('plain text').toString('base64') })], [wireImage({ mediaType: 'image/jpeg' })],
@@ -119,8 +121,14 @@ test('wire image validation rejects malformed data and absent capabilities befor
     images: [wireImage({ base64: Buffer.alloc(2 * 1024 * 1024 + 1).toString('base64') })] } });
   assert.equal(large.error.code, 'image-too-large');
   assert.equal(session.submitted.length, 0);
-  const unsupported = await setup(t, { imageLimits: null });
-  await assert.rejects(unsupported.hub.submit(unsupported.key, { text: '', clientMessageId: 'none', images: [wireImage()] }), { code: 'unsupported' });
+});
+
+test('image-only prompts survive missing capability metadata in the TUI and Host', async t => {
+  const { hub, key, session } = await setup(t, { imageLimits: null });
+  const images = await prepareImages([wireImage()], null);
+  const receipt = await hub.submit(key, { text: '', clientMessageId: 'none', images });
+  assert.equal(receipt.accepted, true);
+  assert.deepEqual(await session.submitted[0].images[0].read(), pngBytes);
 });
 
 test('refused input is cleaned immediately, but unknown delivery keeps its files until close', async t => {
@@ -210,46 +218,57 @@ test('closing during asynchronous staging prevents a late backend invocation', a
   assert.equal(session.submitted.length, 0);
 });
 
-test('the vendored ACP adapter reads staged images and its canonical echo remains metadata-only', async t => {
-  const directory = mkdtempSync(join(tmpdir(), 'agent-image-acp-'));
-  const agent = join(directory, 'agent.cjs');
-  writeFileSync(agent, `
-const rl = require('node:readline').createInterface({ input: process.stdin });
-const send = value => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...value }) + '\\n');
-rl.on('line', line => {
-  const m = JSON.parse(line);
-  if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: true } } } });
-  if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 'picture' } });
-  if (m.method === 'session/prompt') {
-    const images = m.params.prompt.filter(block => block.type === 'image');
-    if (images.length !== 25 || images.some(image => image.data !== ${JSON.stringify(PNG)} || image.mimeType !== 'image/png')) return send({ id: m.id, error: { code: -32602, message: 'wrong image bytes' } });
-    send({ method: 'session/update', params: { sessionId: 'picture', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'image received' } } } });
-    return send({ id: m.id, result: { stopReason: 'end_turn' } });
-  }
-});
-`);
-  const real = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
-  const stub = id => ({ id, descriptor: { label: id } });
-  const hub = new AgentHub({ dataRoot: directory, load: async () => ({ ...real,
-    claudeBackend: stub('claude'), codexBackend: stub('codex'),
-    ACP_PRESETS: [{ key: 'image', label: 'Image test', command: process.execPath, args: [agent] }],
-  }) });
-  t.after(async () => { await hub.dispose(); rmSync(directory, { recursive: true, force: true }); });
-  const key = await hub.start({ backendId: 'acp:image', target: { kind: 'create', cwd: directory } });
-  let settle;
-  const ended = new Promise(resolve => { settle = resolve; });
-  const timer = setTimeout(() => settle(false), 2000);
-  hub.attach(key, message => {
-    if (message.events?.some(event => event.type === 'turn.end')) settle(true);
+for (const image of [true, false, undefined]) {
+  test('ACP forwards images and displays rejection when promptCapabilities.image is ' + image, async t => {
+    const directory = mkdtempSync(join(tmpdir(), 'agent-image-acp-'));
+    const agent = join(directory, 'agent.cjs');
+    writeFileSync(agent, `
+  const rl = require('node:readline').createInterface({ input: process.stdin });
+  const send = value => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...value }) + '\\n');
+  rl.on('line', line => {
+    const m = JSON.parse(line);
+    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: ${JSON.stringify(image === undefined ? {} : { promptCapabilities: { image } })} } });
+    if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 'picture' } });
+    if (m.method === 'session/prompt') {
+      const images = m.params.prompt.filter(block => block.type === 'image');
+      if (images.length === 1) return send({ id: m.id, error: { code: -32602, message: 'Provider refused the image' } });
+      if (images.length !== 25 || images.some(image => image.data !== ${JSON.stringify(PNG)} || image.mimeType !== 'image/png')) return send({ id: m.id, error: { code: -32602, message: 'wrong image bytes' } });
+      send({ method: 'session/update', params: { sessionId: 'picture', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'image received' } } } });
+      return send({ id: m.id, result: { stopReason: 'end_turn' } });
+    }
   });
-  const receipt = await hub.submit(key, { text: 'look', clientMessageId: 'image-1', images: Array.from({ length: 25 }, () => wireImage()) });
-  assert.equal(receipt.accepted, true);
-  try { assert.equal(await ended, true); } finally { clearTimeout(timer); }
-  const events = hub.attach(key, () => {}).events;
-  const user = events.find(event => event.type === 'user.message');
-  assert.equal(user.id, 'image-1');
-  assert.equal(user.images?.length, 25);
-  assert.deepEqual(Buffer.from(await hub.image(key, user.images[0].id).read()), pngBytes);
-  assert.equal(JSON.stringify(events).includes(PNG), false);
-  assert.ok(events.some(event => event.type === 'assistant.message' && event.blocks.some(block => block.text === 'image received')));
-});
+  `);
+    const real = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
+    const stub = id => ({ id, descriptor: { label: id } });
+    const hub = new AgentHub({ dataRoot: directory, load: async () => ({ ...real,
+      claudeBackend: stub('claude'), codexBackend: stub('codex'),
+      ACP_PRESETS: [{ key: 'image', label: 'Image test', command: process.execPath, args: [agent] }],
+    }) });
+    t.after(async () => { await hub.dispose(); rmSync(directory, { recursive: true, force: true }); });
+    const key = await hub.start({ backendId: 'acp:image', target: { kind: 'create', cwd: directory } });
+    let settle;
+    const ended = new Promise(resolve => { settle = resolve; });
+    const timer = setTimeout(() => settle(false), 2000);
+    hub.attach(key, message => {
+      if (message.events?.some(event => event.type === 'turn.end')) settle(true);
+    });
+    const receipt = await hub.submit(key, { text: 'look', clientMessageId: 'image-1', images: Array.from({ length: 25 }, () => wireImage()) });
+    assert.equal(receipt.accepted, true);
+    try { assert.equal(await ended, true); } finally { clearTimeout(timer); }
+    const events = hub.attach(key, () => {}).events;
+    const user = events.find(event => event.type === 'user.message');
+    assert.equal(user.id, 'image-1');
+    assert.equal(user.images?.length, 25);
+    assert.deepEqual(Buffer.from(await hub.image(key, user.images[0].id).read()), pngBytes);
+    assert.equal(JSON.stringify(events).includes(PNG), false);
+    assert.ok(events.some(event => event.type === 'assistant.message' && event.blocks.some(block => block.text === 'image received')));
+
+    const refused = new Promise(resolve => { settle = resolve; });
+    await hub.submit(key, { text: 'reject', clientMessageId: 'image-2', images: [wireImage()] });
+    const timeout = setTimeout(() => settle(false), 3000);
+    try { assert.equal(await refused, true); } finally { clearTimeout(timeout); }
+    const transcript = new Transcript();
+    transcript.apply(hub.attach(key, () => {}));
+    assert.ok(transcript.rows.some(row => row.kind === 'error' && row.text.includes('Provider refused the image')));
+  });
+}

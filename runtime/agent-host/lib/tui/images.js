@@ -22,7 +22,6 @@ async function fit(bin, original, limits, budget) {
 }
 
 export async function prepareImages(images, limits, bin) {
-  if (limits === null) throw Error('This session does not accept images');
   const result = new Array(images.length);
   const order = images.map((_, i) => i).sort((a, b) => images[a].size - images[b].size);
   let remaining = limits?.maxMessageImageBytes;

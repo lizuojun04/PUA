@@ -3043,6 +3043,27 @@ class L10nEn extends L10n {
   String get agentAlreadyRefused => 'Already declined on another device';
 
   @override
+  String get hostNetworkTitle => 'Host network';
+
+  @override
+  String get hostAuto => 'Auto';
+
+  @override
+  String get hostManual => 'Manual';
+
+  @override
+  String get hostDirect => 'Direct';
+
+  @override
+  String get hostProxyReady => 'Proxy reachable';
+
+  @override
+  String get hostSameProxy => 'Same as HTTP';
+
+  @override
+  String get hostTestSaved => 'Test saved route';
+
+  @override
   String get agentControlModel => 'Model';
 
   @override
@@ -3274,11 +3295,6 @@ class L10nEn extends L10n {
   @override
   String agentModelOwn(String name) {
     return '$name offers no models to pick here; it uses its own settings.';
-  }
-
-  @override
-  String agentImagesUnsupported(String name) {
-    return 'This chat with $name can\'t take pictures';
   }
 
   @override

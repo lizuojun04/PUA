@@ -937,7 +937,9 @@ class AgentChatController extends Notifier<AgentChatView> {
         for (final draft in images)
           if (draft.isImage) draft,
       ];
-      final pictures = shots.isEmpty ? const <AgentInputImage>[] : await _fit(shots);
+      final pictures = shots.isEmpty
+          ? const <AgentInputImage>[]
+          : await fitAgentImages(shots, state.capabilities.imageLimits);
       final files = [
         for (final draft in images)
           if (!draft.isImage) await channel.putFile(key, draft.name, draft.bytes),
@@ -1003,12 +1005,6 @@ class AgentChatController extends Notifier<AgentChatView> {
       state = _view(error: message);
       return submitted;
     }
-  }
-
-  Future<List<AgentInputImage>> _fit(List<DraftAttachment> images) async {
-    final limits = state.capabilities.imageLimits;
-    if (limits == null) throw AgentImageProblem(appL10n.agentImagesUnsupported(_label));
-    return fitAgentImages(images, limits);
   }
 
   String get _label =>
@@ -1480,12 +1476,17 @@ const _agentImageSide = 2048;
 
 const _agentImageMinSide = 512;
 
-Future<List<AgentInputImage>> fitAgentImages(List<DraftAttachment> images, AgentImageLimits limits) async {
-  if (images.length > limits.maxImagesPerMessage) {
+Future<List<AgentInputImage>> fitAgentImages(List<DraftAttachment> images, AgentImageLimits? limits) async {
+  if (limits != null && images.length > limits.maxImagesPerMessage) {
     throw AgentImageProblem(appL10n.chatAttachmentLimit(limits.maxImagesPerMessage));
   }
-  final share = min(limits.maxImageBytes, limits.maxMessageImageBytes ~/ max(1, images.length));
-  var side = min(_agentImageSide, min(limits.maxImageDimension, sqrt(limits.maxImagePixels).floor()));
+  final count = max(1, images.length);
+  final share = limits == null
+      ? 2 * 1024 * 1024 ~/ count
+      : min(limits.maxImageBytes, limits.maxMessageImageBytes ~/ count);
+  var side = limits == null
+      ? _agentImageSide
+      : min(_agentImageSide, min(limits.maxImageDimension, sqrt(limits.maxImagePixels).floor()));
   while (true) {
     final fitted = <AgentInputImage>[];
     for (final image in images) {

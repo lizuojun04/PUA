@@ -8,12 +8,14 @@ const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 export const MEDIA_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
 export function imageLimits(limits) {
-  if (limits === undefined) return null;
   return {
+    maxImagesPerMessage: Number.MAX_SAFE_INTEGER,
+    maxImageDimension: 8000,
+    maxImagePixels: 8000 * 8000,
     ...limits,
-    mediaTypes: limits.mediaTypes.filter(type => MEDIA_TYPES.has(type)),
-    maxImageBytes: Math.min(limits.maxImageBytes, MAX_IMAGE_BYTES),
-    maxMessageImageBytes: Math.min(limits.maxMessageImageBytes, MAX_IMAGE_BYTES),
+    mediaTypes: (limits?.mediaTypes ?? [...MEDIA_TYPES]).filter(type => MEDIA_TYPES.has(type)),
+    maxImageBytes: Math.min(limits?.maxImageBytes ?? MAX_IMAGE_BYTES, MAX_IMAGE_BYTES),
+    maxMessageImageBytes: Math.min(limits?.maxMessageImageBytes ?? MAX_IMAGE_BYTES, MAX_IMAGE_BYTES),
   };
 }
 
@@ -62,7 +64,6 @@ export function decodeImages(raw, backendLimits) {
   if (!Array.isArray(raw)) throw invalid('input.images must be an array');
   if (raw.length === 0) return [];
   const limits = imageLimits(backendLimits);
-  if (limits === null) throw new AgentError('unsupported', 'this session does not accept images');
   if (raw.length > limits.maxImagesPerMessage) throw new AgentError('image-limit', 'too many images for one input');
   let total = 0;
   return raw.map(image => {

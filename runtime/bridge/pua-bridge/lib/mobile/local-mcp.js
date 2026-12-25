@@ -1,3 +1,4 @@
+import { proxyEnvironment } from '../agents/network.js';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -110,7 +111,7 @@ export class LocalMcpServices {
       if (await listening(endpoint)) return slot.generation;
       signal.throwIfAborted();
       const { HOME, PATH, LANG, TMPDIR } = process.env;
-      const child = spawn(command, args, { cwd, env: { HOME, PATH, LANG, TMPDIR, ...env }, stdio: 'ignore' });
+      const child = spawn(command, args, { cwd, env: { HOME, PATH, LANG, TMPDIR, ...proxyEnvironment(), ...env }, stdio: 'ignore' });
       slot.child = child;
       slot.generation = ++this.#generation;
       slot.done = new Promise(resolve => {

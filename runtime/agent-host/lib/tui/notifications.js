@@ -1,15 +1,21 @@
-import { option } from './ui.js';
+import { grouped, option } from './ui.js';
 import { kittyNotification } from '../notifications/delivery.js';
 import { choices } from '../notifications/service.js';
 
-const labels = {
+const delivery = {
   enabled: 'Notifications', condition: 'When', method: 'Delivery',
+};
+const events = {
   complete: 'Turn completed', failure: 'Failures', approval: 'Approvals and plans',
   question: 'Queued questions', tasks: 'Background tasks', maintenance: 'Installs and updates',
   auth: 'Sign-in', usage: 'Usage limits', context: 'Low context', connection: 'SSH connections',
   stall: 'Stalls and retries', updates: 'Available updates', transfers: 'Long commands and transfers',
+};
+const content = {
   workspace: 'Show workspace', title: 'Show session title', duration: 'Show duration', preview: 'Preview questions',
 };
+
+const labels = { ...delivery, ...events, ...content };
 
 export async function notificationSettings(app) {
   const local = await app.connection('');
@@ -17,9 +23,9 @@ export async function notificationSettings(app) {
   const cursor = {};
   for (;;) {
     const values = await request();
-    const rows = Object.entries(labels).map(([key, label]) =>
+    const options = group => Object.entries(group).map(([key, label]) =>
       option(label, key, choices[key] ? values[key] : values[key] ? 'On' : 'Off'));
-    rows.splice(3, 0, option('Send test notification', 'test'));
+    const rows = grouped([...options(delivery), option('Send test notification', 'test')], options(events), options(content));
     const key = await app.ui.choose('Notifications', rows, 'This desktop · all connected hosts', { cursor });
     if (key === 'test') {
       const { via } = await local.call({ op: 'notifications', action: 'test' });

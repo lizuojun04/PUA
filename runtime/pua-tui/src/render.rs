@@ -357,6 +357,9 @@ impl State {
             }
         }
         let mut bottom = input.y - 1;
+        if !self.reading {
+            bottom = crate::previews::draw(f, r, bottom, &self.draft.edit, &mut self.placements);
+        }
         if bottom > 1
             && let Some(activity) = self.activity(r.width, accent)
         {
@@ -366,9 +369,6 @@ impl State {
         if !self.notice.is_empty() && bottom > 0 {
             bottom -= 1;
             line(f, r, bottom, Line::from(self.notice.as_str()).yellow());
-        }
-        if !self.reading {
-            bottom = crate::previews::draw(f, r, bottom, &self.draft.edit, &mut self.placements);
         }
         let choices = self.suggestions();
         let count = choices.len().min(7).min(bottom.saturating_sub(1) as usize);
@@ -589,13 +589,20 @@ impl State {
             .flat_map(|s| rich::wrap(Line::from(s.to_owned()), usize::from(w - 4)))
             .collect();
         let actions = m.data["rows"].as_array().map_or(0, Vec::len);
-        let divider = m.data["dividerAfter"].as_u64().map(|n| n as usize);
+        let rows = m.data["rows"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let dividers = rows
+            .windows(2)
+            .filter(|pair| pair[0]["group"] != pair[1]["group"])
+            .count();
         let detail_divider = m.data["detailDivider"] == true && !detail.is_empty();
-        let separators = usize::from(divider.is_some()) + usize::from(detail_divider);
+        let separators = dividers + usize::from(detail_divider);
         let height = if full || sessions {
             usize::from(a.height)
         } else if let Some(lines) = &grid {
-            (lines.len() + actions + detail.len() + 6).min(32)
+            (lines.len() + actions + detail.len() + separators + 6).min(32)
         } else {
             (actions.min(19) + detail.len() + separators + 5).max(7)
         };
@@ -703,8 +710,7 @@ impl State {
             info += 1;
         }
         if let Some(lines) = grid {
-            let room = (r.height - info - 2)
-                .saturating_sub(m.data["rows"].as_array().unwrap().len() as u16);
+            let room = (r.height - info - 2).saturating_sub((actions + dividers) as u16);
             if room > 1 {
                 let limit = usize::from(room - 1);
                 let more = lines.len() > limit;
@@ -762,18 +768,32 @@ impl State {
                 );
                 return;
             }
-            let divider = divider.filter(|_| m.matches.len() == actions && count > actions);
-            let offset = (m.select + 1).saturating_sub(count);
+            let divider = |i: usize| {
+                count >= 3 && rows[m.matches[i - 1]]["group"] != rows[m.matches[i]]["group"]
+            };
+            let mut offset = m.select;
+            let mut used = 1;
+            while offset > 0 {
+                used += 1 + usize::from(divider(offset));
+                if used > count {
+                    break;
+                }
+                offset -= 1;
+            }
             let mut y = r.y + info + 1;
-            for (i, &index) in m.matches.iter().enumerate().skip(offset).take(count) {
-                if divider == Some(index) {
+            for (i, &index) in m.matches.iter().enumerate().skip(offset) {
+                let split = i > offset && divider(i);
+                if y + u16::from(split) >= r.bottom() - 1 {
+                    break;
+                }
+                if split {
                     f.render_widget(
                         "─".repeat(r.width as usize).dark_gray(),
                         Rect::new(r.x, y, r.width, 1),
                     );
                     y += 1;
                 }
-                let entry = &m.data["rows"][index];
+                let entry = &rows[index];
                 let row = Rect::new(r.x, y, r.width, 1);
                 y += 1;
                 choice(

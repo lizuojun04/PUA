@@ -94,6 +94,7 @@ export function createAgentCommands(hub, {
   catalog = async (backend, { cwd, locale }) => ({ sessions: await hub.sessions(backend, { cwd, locale }) }),
 } = {}) {
   return {
+    network(message) { return hub.network(message); },
     preferences(message) {
       return hub.state.preferences(message.changes);
     },

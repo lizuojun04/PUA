@@ -3,6 +3,11 @@ export const cancel = Symbol('cancel');
 export const option = (label, value, detail = '') => ({ label: String(label), value, detail: String(detail || '') });
 export const items = (object) => Object.entries(object).map(([id, label]) => option(label, id));
 
+export function grouped(...sections) {
+  return sections.filter(rows => rows.length).flatMap((rows, group) =>
+    group ? rows.map(row => ({ ...row, group })) : rows);
+}
+
 function identity({ value, label }) {
   if (value && typeof value === 'object') return value.key ?? value.id ?? value.path ?? label;
   return value;
@@ -64,7 +69,7 @@ export class UI {
     const { index, open, filter, value } = await this.ask({
       title,
       detail,
-      rows: extras.hive ? rows : rows.map(({ label, detail }) => ({ label, detail })),
+      rows: extras.hive ? rows : rows.map(({ label, detail, group }) => ({ label, detail, group })),
       ...position,
       ...extras,
     });

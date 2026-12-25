@@ -1,3 +1,4 @@
+import { routeKey } from './network.js';
 import { AgentError } from './errors.js';
 import { openCodeListener } from './native-agent.js';
 
@@ -86,7 +87,7 @@ export class SharedAcp {
       : id !== 'acp:agy' || env.GEMINI_API_KEY || env.GOOGLE_GEMINI_BASE_URL) return;
     const current = this.#servers.get(id);
     if (current?.connection.alive) {
-      if (current.command === launch.command) return current.attach;
+      if (current.command === launch.command && current.route === routeKey(env)) return current.attach;
       if (current.clients.size) return;
     }
     if (current) await this.stop(id);
@@ -96,7 +97,7 @@ export class SharedAcp {
       listener?.close();
       this.#servers.delete(id);
     });
-    this.#servers.set(id, { ...shared, listener, command: launch.command });
+    this.#servers.set(id, { ...shared, listener, route: routeKey(env), command: launch.command });
     return shared.attach;
   }
 

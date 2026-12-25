@@ -46,6 +46,15 @@ void main() {
       expect((await link.start(package.hash)).build, package.hash);
       final channel = AgentChannel(() => link.connection!.connectWebSocket(agentBackendsChannelPath));
       expect((await channel.settings()).maxLive, greaterThan(0));
+      final applied = await channel.request('network', {
+        'action': 'apply',
+        'settings': {'mode': 'direct'},
+      }) as Map;
+      expect(applied['status']['proxy'], isFalse);
+      final second = AgentChannel(() => link.connection!.connectWebSocket(agentBackendsChannelPath));
+      final network = await second.request('network', {}) as Map;
+      expect(network['settings']['mode'], 'direct');
+      await second.dispose();
       await channel.dispose();
 
       final other = AgentHostLink(() async => computer);

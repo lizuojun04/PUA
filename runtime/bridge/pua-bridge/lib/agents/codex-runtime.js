@@ -1,3 +1,4 @@
+import { routeKey } from './network.js';
 import { existsSync } from 'node:fs';
 import { readdir, readFile, readlink, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -44,6 +45,20 @@ async function matchesSqlite(home, config, requested) {
   return false;
 }
 
+export async function daemonRouteMatches(home, env) {
+  if (process.platform !== 'linux') return false;
+  const { pid } = JSON.parse(await readFile(join(home, 'app-server-daemon/daemon.pid'), 'utf8'));
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  const dir = '/proc/' + pid;
+  const command = (await readFile(join(dir, 'cmdline'), 'utf8')).split('\0');
+  if (basename(command[0]) !== 'codex' || command[1] !== 'app-server') return false;
+  const actual = {};
+  for (const item of (await readFile(join(dir, 'environ'), 'utf8')).split('\0')) {
+    if (/^(http|https|all|no)_proxy=/i.test(item)) actual[item.slice(0, item.indexOf('='))] = item.slice(item.indexOf('=') + 1);
+  }
+  return routeKey(actual) === routeKey(env);
+}
+
 export async function sharedCodex(settings, args, connect, official, debug) {
   const options = daemonOptions(args);
   if (!options || settings.credentialMode !== 'codex' || process.platform === 'win32') return;
@@ -56,6 +71,10 @@ export async function sharedCodex(settings, args, connect, official, debug) {
   try {
     if (!existsSync(join(home, 'app-server-control/app-server-control.sock'))) {
       await daemonCommand(executable, env, ['start'], AbortSignal.timeout(15000));
+    }
+    if (!await daemonRouteMatches(home, env)) {
+      debug('codex: shared server network differs; using private app-server');
+      return;
     }
     const hub = connect({ ...settings, env, args: ['app-server', 'proxy'] });
     release = hub.retain();

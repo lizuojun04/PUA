@@ -199,3 +199,31 @@ test('version selection validates exact registry releases for first installs, up
   row.overridePath = '/external';
   await assert.rejects(plan('1.2.0'), { code: 'unsupported' });
 });
+
+test('Host network changes preserve idle sessions and never restart an active turn', async t => {
+  const { hub, key, opened, proceed } = await fixture(t);
+  await hub.startNetwork();
+  const request = { action: 'apply', settings: { mode: 'direct' } };
+  opened[0].status = 'running';
+  await assert.rejects(hub.network(request), busy);
+  assert.equal(opened.length, 1);
+  opened[0].status = 'idle';
+  proceed.resolve();
+  assert.equal((await hub.network(request)).status.mode, 'direct');
+  assert.equal(opened[1].target.kind, 'resume');
+  assert.equal(hub.attach(key, () => {}).status, 'idle');
+});
+
+test('permanent Codex loss resumes the thread without restarting the external daemon or submitting user input', async t => {
+  const { hub, module, key, opened, proceed, stopping } = await fixture(t);
+  module.closeAllCodexHubs = () => assert.fail('must leave other hubs intact');
+  opened[0].needsReconnect = true;
+  opened[0].emit([{ type: 'session.status', status: 'idle' }]);
+  await stopping.promise;
+  proceed.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(opened.length, 2);
+  assert.equal(opened[1].target.sessionId, 's1');
+  assert.equal(hub.attach(key, () => {}).status, 'idle');
+  delete module.closeAllCodexHubs;
+});

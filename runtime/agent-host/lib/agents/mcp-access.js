@@ -1,3 +1,4 @@
+import { proxyEnvironment } from './network.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -32,7 +33,7 @@ export async function connectMcp(anchor, settings) {
   const client = new Client({ name: 'pua', version: '1.0' });
   const transport = settings.transport === 'stdio'
     ? new StdioClientTransport({ command: settings.command, args: settings.args ?? [], cwd: settings.cwd || undefined,
-        env: settings.env ?? {}, stderr: 'ignore' })
+        env: { ...proxyEnvironment(), ...settings.env }, stderr: 'ignore' })
     : new StreamableHTTPClientTransport(new URL(settings.url), { requestInit: { headers: settings.headers } });
   try {
     await client.connect(transport, { timeout: settings.startupTimeoutMs ?? 30000 });
@@ -259,5 +260,10 @@ export class McpAccess {
     this.#schemas.delete(name);
     return this.#release(slot => slot.name === name);
   }
+  async refreshNetwork() {
+    await this.#release(slot => !slot.busy);
+    await this.restartServices?.();
+  }
+
   close() { return this.#release(() => true); }
 }

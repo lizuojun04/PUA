@@ -1,21 +1,22 @@
-import { items, option } from './ui.js';
+import { grouped, items, option } from './ui.js';
 import { sessionTools } from './session-tools.js';
 import { handoff, target as sessionTarget } from './sessions.js';
 
-const more = items({
+const more = grouped(items({
   status: 'Session details',
   usage: 'Usage & limits',
   trajectory: 'Trajectory',
+}), items({
   search: 'Search this conversation',
   queue: 'Pending inputs',
   compact: 'Compact context',
   copy: 'Copy last reply',
   export: 'Export Markdown',
+}), items({
   skills: 'Skills & subagents',
   instructions: 'Instruction files',
   diff: 'Inspect changes',
-  ...sessionTools,
-});
+}), items(sessionTools));
 
 export async function sessionOptions(app, target) {
   const row = app.recent.find((s) => s.backendId === target.agent && s.sessionId === target.session);
@@ -25,10 +26,11 @@ export async function sessionOptions(app, target) {
   const configure = (action) => sessionAction(app, selected, action);
   return app.ui.menu(
     title,
-    [
+    grouped([
       option('󰚩  Model & effort', 'model'),
       option('󰒃  Permission mode', 'permissions'),
       option('󰋽  More', 'more', '›'),
+    ], [
       option('󰏫  Rename', 'rename'),
       option(row.pinned ? '󰐄  Unpin' : '󰐃  Pin', 'pinned'),
       option('  Fork conversation', 'fork'),
@@ -38,14 +40,13 @@ export async function sessionOptions(app, target) {
         : []),
       option(row.archived ? '󰀼  Unarchive' : '󰀻  Archive', 'archived'),
       option('󰆴  Delete', 'delete'),
-    ],
+    ]),
     (action) => {
       if (action === 'more') return app.ui.menu('More · ' + title, more, configure);
       if (action === 'model' || action === 'permissions') return configure(action);
       if (action === 'release') return releaseIdle(app, row);
       return changeSession(app, selected, action);
     },
-    '', {}, { dividerAfter: 3 },
   );
 }
 

@@ -466,7 +466,7 @@ export class CliEnvironmentManager {
     return {};
   }
 
-  async resolve({ baseEnv = process.env, refresh = false } = {}) {
+  async resolve({ baseEnv = process.env, refresh = false, raw = false } = {}) {
     const basePath = baseEnv[pathKeyOf(baseEnv, this.#platform)] ?? '';
     if (!refresh && this.#cached && this.#cached.basePath === basePath
       && Date.now() - this.#cached.at < this.#ttlMs) {
@@ -489,7 +489,14 @@ export class CliEnvironmentManager {
       spawnImpl: this.#spawnImpl,
       existsSync: this.#existsSync,
     }).then(result => {
-      if (this.#generation === gen) {
+      if (!raw && this.networkEnv) {
+        for (const target of [result.env, result.delta]) {
+          for (const key of Object.keys(target))
+            if (/^(?:(http|https|all|no)_proxy|node_use_env_proxy)$/i.test(key)) delete target[key];
+          Object.assign(target, this.networkEnv);
+        }
+      }
+      if (!raw && this.#generation === gen) {
         this.#cached = { at: Date.now(), basePath, result };
       }
       return result;

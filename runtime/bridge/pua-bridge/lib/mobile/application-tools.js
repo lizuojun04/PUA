@@ -10,7 +10,6 @@ export async function applicationTools({ dir, anchor, origin, phone, web = {} })
   const connectors = await mobileConnectors({ dir, anchor, origin });
   const access = await mobileCatalog({ dir, phone, web, anchor, connectors });
   access.manager = mcpManager(access, connectors);
-  void access.restore().catch(() => console.error('[agents] local MCP restore failed'));
   const workspaces = new Set([process.cwd()]);
   access.observeWorkspace = cwd => workspaces.add(cwd);
   return {

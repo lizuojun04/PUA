@@ -4,7 +4,7 @@ import { copyText } from './clipboard.js';
 import { field, form, jsonField } from './form.js';
 import { apiKeys, importMcp, mcpService, mcpForm } from './provider-tools.js';
 import { connectorIds } from '../managed/connector-packages.js';
-import { cancel, items, option } from './ui.js';
+import { grouped, cancel, items, option } from './ui.js';
 import { update } from './config.js';
 import { installation } from './installation.js';
 
@@ -46,7 +46,10 @@ export async function agents(app, id) {
   for (;;) {
     const result = await ui.menu(
       'Agents · ' + app.host,
-      () => [...agentRows(app.agents, app.link?.updates), option('Check for updates', 'check'), option('Add custom ACP agent', 'custom'), option('Rescan', 'refresh')],
+      () => grouped(
+        agentRows(app.agents, app.link?.updates),
+        items({ check: 'Check for updates', custom: 'Add custom ACP agent', refresh: 'Rescan' }),
+      ),
       (b) => (b === 'refresh' || b === 'check' ? b : agentDetails(app, b, list)),
       '',
       cursor,
@@ -94,15 +97,16 @@ function agentActions(b) {
     Object.assign(actions, { default: 'Set as default', login: 'Login', channel: 'Channel binding' });
   if (['claude', 'codex', 'acp:agy', 'acp:pi'].includes(b.id)) actions.keys = 'API keys';
   actions.args = 'Launch arguments';
-  if (b.install || (b.uninstallTarget && b.installed)) actions.install = b.installed ? 'Update package' : 'Install';
-  if (b.installed && b.id !== 'dsh' && !actions.install) actions.check = 'Check for updates';
-  if (b.versioned) actions.version = 'Install specific version';
-  if (b.installed && b.id !== 'dsh') actions.reload = 'Reload runtime';
-  if (b.uninstallTarget) actions.uninstall = 'Uninstall · ' + b.uninstallTarget;
-  if (b.externalEnabled !== undefined) actions.enable = b.externalEnabled ? 'Disable in PUA' : 'Enable in PUA';
-  if (b.custom) actions.remove = 'Remove from PUA';
-  else actions.path = 'Set executable path';
-  return items(actions);
+  const maintenance = {};
+  if (b.install || (b.uninstallTarget && b.installed)) maintenance.install = b.installed ? 'Update package' : 'Install';
+  if (b.installed && b.id !== 'dsh' && !maintenance.install) maintenance.check = 'Check for updates';
+  if (b.versioned) maintenance.version = 'Install specific version';
+  if (b.installed && b.id !== 'dsh') maintenance.reload = 'Reload runtime';
+  if (b.uninstallTarget) maintenance.uninstall = 'Uninstall · ' + b.uninstallTarget;
+  if (b.externalEnabled !== undefined) maintenance.enable = b.externalEnabled ? 'Disable in PUA' : 'Enable in PUA';
+  if (b.custom) maintenance.remove = 'Remove from PUA';
+  else maintenance.path = 'Set executable path';
+  return grouped(items(actions), items(maintenance));
 }
 
 async function agentAction(app, b, list, choice) {
@@ -249,10 +253,10 @@ async function bindChannel(app, agent) {
   if (!target) throw Error(agent.label + ' does not support model channels');
   const bound = new Set(channels.filter(c => c.uses.includes(backend)).map(c => c.id));
   const available = channels.filter(c => c.fits.includes(backend) || bound.has(c.id));
-  const rows = [
-    option('Official login', null),
-    ...available.map(c => option(c.name, c.id, c.hasKey === false ? 'API key required' : '')),
-  ];
+  const rows = grouped(
+    [option('Official login', null)],
+    available.map(c => option(c.name, c.id, c.hasKey === false ? 'API key required' : '')),
+  );
   const selected = rows.findIndex(r => r.value === target.active);
   for (const row of rows) {
     const active = row.value === target.active || bound.has(row.value);
@@ -277,13 +281,10 @@ export async function channels(app) {
     const all = await app.call('channels');
     const refresh = await ui.menu(
       'Model channels · ' + app.host,
-      () => [
-        ...all.channels.map((c) =>
-          option(c.name, c, c.hasKey === false ? 'API key required' : agentSummary(c.uses)),
-        ),
-        option('+ Add channel', 'new'),
-        option('Gateway status', 'gateway'),
-      ],
+      () => grouped(
+        all.channels.map(c => option(c.name, c, c.hasKey === false ? 'API key required' : agentSummary(c.uses))),
+        items({ new: '+ Add channel', gateway: 'Gateway status' }),
+      ),
       (c) => channelOptions(app, c, all),
       '',
       cursor,
@@ -324,14 +325,15 @@ async function channelOptions(app, c, all) {
   const model = c.modelSlots?.default || c.models[0];
   return ui.menu(
     c.name,
-    items({
-      assign: 'Assign to agent',
-      test: model ? 'Test chat · ' + model : 'Test connection',
-      ...(c.models.length ? { saved: 'Saved models · ' + c.models.length } : {}),
-      models: 'Discover models',
-      edit: 'Edit',
-      remove: 'Remove',
-    }),
+    grouped(
+      items({
+        assign: 'Assign to agent',
+        test: model ? 'Test chat · ' + model : 'Test connection',
+        ...(c.models.length ? { saved: 'Saved models · ' + c.models.length } : {}),
+        models: 'Discover models',
+      }),
+      items({ edit: 'Edit', remove: 'Remove' }),
+    ),
     async (op) => {
       const channelId = c.id;
       const current = all.channels.find((row) => row.id === channelId);
@@ -372,16 +374,16 @@ async function connector(app, id) {
   const cursor = {};
   for (;;) {
     const row = data.installed.find((c) => c.id === id);
-    const a = row?.account,
-      actions = [];
+    const a = row?.account;
+    const account = [], actions = [];
     if (!row) actions.push(option('Install', 'install'));
     else {
       for (const button of a?.display?.buttons || []) {
         if (button.command?.operation)
-          actions.push(option(localized(button.label) || button.command.operation, button.command));
+          account.push(option(localized(button.label) || button.command.operation, button.command));
       }
-      if (a?.operation) actions.push(option('Cancel sign-in', 'cancel'));
-      if (row.enabled) actions.push(option('Agent access', 'access'));
+      if (a?.operation) account.push(option('Cancel sign-in', 'cancel'));
+      if (row.enabled) account.push(option('Agent access', 'access'));
       actions.push(
         option('Refresh', 'list'),
         option(row.enabled ? 'Disable' : 'Enable', row.enabled ? 'disable' : 'enable'),
@@ -390,7 +392,7 @@ async function connector(app, id) {
     }
     const op = await ui.choose(
       id + ' · ' + (a?.display?.phase || 'Official connector'),
-      actions,
+      grouped(account, actions),
       [a?.operation?.authorizationUrl, localized(a?.result?.notice)].filter(Boolean).join('\n'),
       { cursor },
     );
@@ -426,16 +428,16 @@ async function access(app, name, cursor = {}) {
   const grants = new Set(row.agents);
   let shared = row.shared;
   for (;;) {
-    const rows = app.agents
+    const agents = app.agents
       .filter((b) => !row.excludedAgents?.includes(b.id) && (b.installed || grants.has(b.id)))
       .map((b) => option((grants.has(b.id) ? '✓ ' : '  ') + b.label, b.id));
+    const rows = [];
     if (row.localHttp) rows.push(option('Local service', ':service', row.supervised ? 'Managed' : 'Manual'));
     if (row.shareable !== false) rows.push(option((shared ? '✓ ' : '  ') + 'Shared process', ':share'));
-    if (row.source === 'mobile')
-      rows.push(...items({ ':edit': 'Edit', ':update': 'Update package', ':delete': 'Delete' }));
-    const action = await ui.choose(name + ' · Agent access', [...rows, option('Save', ':save')], row.source, {
-      cursor,
-    });
+    const actions = row.source === 'mobile'
+      ? items({ ':edit': 'Edit', ':update': 'Update package', ':delete': 'Delete' }) : [];
+    const choices = grouped(agents, rows, actions, [option('Save', ':save')]);
+    const action = await ui.choose(name + ' · Agent access', choices, row.source, { cursor });
     if (action === ':share') {
       shared = !shared;
       continue;

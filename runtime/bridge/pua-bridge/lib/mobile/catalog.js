@@ -85,6 +85,10 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
       } else await services.stop(row.name);
     }
   }
+  access.restartServices = async () => {
+    await Promise.all(own.filter(row => row.service).map(row => services.stop(row.name)));
+    await restore();
+  };
   access.restore = restore;
   access.shutdown = () => services.close();
   access.onChange = restore;

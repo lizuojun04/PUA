@@ -2,7 +2,7 @@ import { form, field, choice } from './form.js';
 import { open } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, resolve } from 'node:path';
-import { option, items } from './ui.js';
+import { grouped, option, items } from './ui.js';
 import { Transcript } from './transcript.js';
 
 export const sessionTools = {
@@ -96,10 +96,10 @@ export async function sessionTool(app, name, arg) {
       const { live } = await app.call('list', { only: [] });
       return ui.menu(
         'Close live sessions',
-        [
-          ...live.map((s) => option(s.title || s.key, s.key, s.status)),
-          option('Close all sessions on this host', null),
-        ],
+        grouped(
+          live.map(s => option(s.title || s.key, s.key, s.status)),
+          [option('Close all sessions on this host', null)],
+        ),
         async (key) => {
           await ui.confirm(
             'Close ' + (key || 'all sessions') + ' on ' + app.host + '?',

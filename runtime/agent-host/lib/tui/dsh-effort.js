@@ -1,14 +1,11 @@
 import { option } from './ui.js';
+import { effortLabel } from './labels.js';
 
 export async function applyChannelEffort(app, channelId, levels, requested) {
-  const level =
-    requested ||
-    (levels.length === 1
-      ? levels[0]
-      : await app.ui.choose(
-          'Thinking effort',
-          levels.map((id) => option(id, id)),
-        ));
+  const level = requested || await app.ui.choose(
+    'Thinking effort',
+    levels.map(id => option((app.caps?.effort?.current === id ? ' ' : ' ') + effortLabel(id, id), id)),
+  );
   if (!levels.includes(level)) throw Error('Choose a supported level · ' + levels.join(', '));
   const caps = await app.call('capabilities');
   if (!caps.effort?.levels.some((o) => o.id === level)) {

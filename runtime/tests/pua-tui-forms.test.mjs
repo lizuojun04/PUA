@@ -189,6 +189,18 @@ test('installation can be hidden without losing completion or replacing a later 
   await menu;
 });
 
+test('agent menu separates installed and available agents from actions', async () => {
+  const { app, current, back } = fixture();
+  app.agents.push({ id: 'acp:dsh', label: 'DSH', installed: false });
+  const run = agents(app);
+  const done = assert.rejects(run, e => e === cancel);
+  await tick();
+  assert.deepEqual(current().rows.map(r => r.group ?? 0), [0, 0, 1, 1, 1]);
+  assert.equal(current().rows[2].label, 'Check for updates');
+  await back();
+  await done;
+});
+
 test('channel preset, multiple protocols, masked input, discovery, test and save share one draft', async () => {
   const calls = [];
   const { app, current, choose, change } = fixture(async ({ op, ...data }) => {
@@ -201,6 +213,7 @@ test('channel preset, multiple protocols, masked input, discovery, test and save
   });
   const run = channels(app);
   await tick();
+  assert.ok(current().rows.every(r => r.group === undefined));
   await choose('+ Add channel', 'add');
   const page = () => current().form;
   assert.ok(page().fields.find((f) => f.name === 'key').secret);
@@ -417,11 +430,11 @@ test('effort picker shows English labels for shared sessions and sends the origi
   const run = app.input({ text: '/effort', ticket: 1 });
   await tick();
   assert.deepEqual(current().rows.map(r => r.label), [
-    '  Low', '  Medium', '✓ High', '  Extra high', '  Max', '  Ultra', '  Persistent', '  Custom level',
+    ' Low', ' Medium', ' High', ' Extra high', ' Max', ' Ultra', ' Persistent', ' Custom level',
   ]);
   assert.equal(current().selected, 2);
   assert.equal(current().rows[2].detail, '');
-  await choose('  Extra high');
+  await choose(' Extra high');
   await run;
   assert.equal(selected, 'xhigh');
 });
@@ -452,9 +465,9 @@ test('effort control uses Host ids, preserves provider default and updates the f
   app.log.metrics.effort = 'high';
   const run = app.input({ text: '/effort', ticket: 1 });
   await tick();
-  assert.equal(current().rows[1].label, '✓ High');
+  assert.equal(current().rows[1].label, ' High');
   assert.equal(current().selected, 1);
-  await choose('  Provider default');
+  await choose(' Provider default');
   await run;
   assert.equal(level, '');
   assert.equal(frames.at(-1).head.model, 'model-a');
@@ -463,11 +476,11 @@ test('effort control uses Host ids, preserves provider default and updates the f
   assert.equal(frames.at(-1).head.effort, 'high');
 });
 
-test('a DSH channel with no published levels can opt in per model without changing siblings', async () => {
+test('DSH effort uses declared levels for the active model without entering the channel editor', async () => {
   const id = 'acp:dsh';
   const model = '["pua","two"]';
   let saved, reloaded, level;
-  const { app, current, change, frames } = fixture(async (m) => {
+  const { app, current, choose, frames } = fixture(async (m) => {
     if (m.op === 'capabilities')
       return {
         effort: reloaded ? { current: level, levels: [{ id: 'high' }] } : null,
@@ -491,7 +504,7 @@ test('a DSH channel with no published levels can opt in per model without changi
             endpoints: { openai: 'https://example.org' },
             models: ['one', 'two'],
             uses: [id],
-            dshEfforts: { one: ['low'] },
+            dshEfforts: { one: ['low'], two: ['high'] },
           },
         ],
         targets: [{ backend: id }],
@@ -511,15 +524,13 @@ test('a DSH channel with no published levels can opt in per model without changi
   app.agents = [{ id, installed: true, label: 'DSH', activeChannel: { id: 'test' } }];
   const run = app.input({ text: '/effort', ticket: 1 });
   await tick();
-  assert.equal(current().form.focus, 'effortModel');
-  assert.equal(current().form.values.effortModel, 'two');
-  await change(':save', { 'effort:high:two': true });
+  assert.equal(current().title, 'Thinking effort');
+  await choose(' High');
   await run;
   assert.deepEqual(reloaded, { op: 'dsh-reload', key: app.key, instanceId: 'current', channelId: 'test' });
   assert.equal(frames.filter((f) => f.head).at(-1).head.effort, 'high');
   assert.equal(level, 'high');
-  assert.deepEqual(saved.dshEfforts, { one: ['low'], two: ['high'] });
-  assert.equal(saved.key, undefined);
+  assert.equal(saved, undefined);
 });
 
 test('bulk model selection preserves custom IDs and the chosen default, and tests chat', async () => {
@@ -535,6 +546,8 @@ test('bulk model selection preserves custom IDs and the chosen default, and test
   });
   const run = channels(app);
   await tick();
+  assert.deepEqual(current().rows.map(r => r.group ?? 0), [0, 1, 1]);
+  assert.equal(current().rows[1].label, '+ Add channel');
   await choose('Relay');
   assert.deepEqual(current().grid, ['manual']);
   await choose('Edit');
@@ -607,6 +620,7 @@ test('model picker marks the Host model by id even with an effort action and an 
   const run = app.command('model');
   await tick();
   assert.equal(current().selected, 2);
+  assert.deepEqual(current().rows.map(r => r.group ?? 0), [0, 1, 1]);
   assert.deepEqual(current().rows.map(r => r.label), ['  Thinking effort', '  First', '✓ Second']);
   assert.equal(current().rows[1].detail, '');
   assert.equal(current().rows[2].detail, 'Coding');
@@ -686,6 +700,7 @@ test('host management scopes live sessions to the active host and toggles backgr
   const setup = app.command('hosts');
   await tick();
   assert.equal(current().selected, 1);
+  assert.deepEqual(current().rows.slice(-2).map(row => row.group), [1, 1]);
   await choose('✓ lab');
   assert.ok(current().rows.some(r => r.label === 'Close live sessions'));
   await choose('Session limits');
@@ -764,4 +779,48 @@ test('native commands use submit, with English descriptions and no PUA service t
   assert.equal(new Map(rows).get('$review'), 'Codex · Review skill');
   await app.input({ text: 'Use $review here', ticket: 3 });
   assert.deepEqual(sent, ['/fast on', '/fast off', 'Use $review here']);
+});
+
+test('DSH effort never opens a channel editor for a model without published levels', async () => {
+  const { app, frames } = fixture(async m => {
+    if (m.op === 'capabilities') return { models: { current: 'test', options: [{id:'test',label:'test'}] } };
+    assert.equal(m.op,'channels');
+    return { channels: [{ id:'test', models:['test'] }], dshEffortLevels:['high'] };
+  });
+  app.agent = 'acp:dsh';
+  app.key = 'acp:dsh/t';
+  app.agents = [{ id: app.agent, installed:true, label:'DSH', activeChannel:{id:'test'} }];
+  await app.input({ text:'/effort',ticket:1 });
+  assert.ok(!frames.some(frame => frame.menu?.form));
+  assert.match(JSON.stringify(frames), /No effort levels declared/);
+});
+
+test('Host network edits target the selected Host and test only the saved route', async () => {
+  const calls = [];
+  const { app, current, change, back } = fixture(async m => {
+    calls.push(m);
+    return {settings:{mode:'auto'},status:{mode:'auto',proxy:false},checks:[
+      {name:'Codex',result:'HTTP 200',ms:45},
+      {name:'Antigravity',result:'Timeout',ms:8000},
+    ]};
+  });
+  const { hostNetwork } = await import('../agent-host/lib/tui/network.js');
+  const run = hostNetwork(app);
+  await tick();
+  assert.equal(current().form.values.mode,'auto');
+  await change('mode', {mode:'manual'});
+  assert.ok(current().form.fields.some(row => row.name === 'httpProxy'));
+  await change('test',{httpProxy:'http://localhost:7890'});
+  assert.deepEqual(current().view.text.split('\n'), [
+    '| Service | Result | Latency |',
+    '| --- | --- | --- |',
+    '| Codex | HTTP 200 | 45 ms |',
+    '| Antigravity | Timeout | 8000 ms |',
+  ]);
+  assert.deepEqual(calls[1],{op:'network',action:'test'});
+  await back();
+  await change(':save');
+  await run;
+  assert.equal(calls[2].action,'apply');
+  assert.equal(calls[2].settings.httpProxy,'http://localhost:7890');
 });

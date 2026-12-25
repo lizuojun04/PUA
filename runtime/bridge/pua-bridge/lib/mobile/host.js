@@ -41,6 +41,7 @@ export async function createMobileHost({ dir, adapters = [], phone, token, ancho
     'content-type': 'application/json', 'cache-control': 'no-store',
   }).end(JSON.stringify(body));
   const hub = new AgentHub({ dataRoot: dir, adapters, peers: [], mcpAccess: access, onExtensionChange });
+  await hub.startNetwork();
   const getHub = () => hub;
   const routes = createAgentRoutes({ send, getHub });
   const owner = req => !req.headers.origin && (req.headers.authorization === 'Bearer ' + token ||

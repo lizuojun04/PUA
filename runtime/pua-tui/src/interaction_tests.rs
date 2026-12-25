@@ -1347,6 +1347,13 @@ fn image_preview_grid_wraps_and_tracks_the_cursor_without_losing_attachments() {
     for i in 1..=25 {
         s.receive(json!({"attachImage":{"id":i,"number":i,"base64":png}}))
             .unwrap();
+        if i == 1 {
+            s.notice = "Network unavailable".into();
+            let text = rows(&screen(&mut s, 60, 30));
+            assert!(text.find("Network unavailable").unwrap() < text.find('┌').unwrap());
+            assert!(text.find('┘').unwrap() < text.find("[Image #1]").unwrap());
+            s.notice.clear();
+        }
         if i == 6 {
             let text = rows(&screen(&mut s, 60, 30));
             assert_eq!(text.matches('┌').count(), 6, "{text}");
@@ -1482,11 +1489,123 @@ fn tool_tree_limits_branches_and_completion_has_no_meta_prefix() {
 }
 
 #[test]
+fn network_results_align_and_both_socks_schemes_match_http() {
+    let mut s = home();
+    s.receive(json!({"menu":{"id":1,"view":{"kind":"assistant","text":
+        "| Service | Result | Latency |\n| --- | --- | --- |\n| Codex | HTTP 200 | 45 ms |\n| Antigravity | Timeout | 8000 ms |"
+    }}})).unwrap();
+    for width in [40, 100] {
+        let view = rows(&screen(&mut s, width, 15));
+        let columns = |name: &str| {
+            view.lines()
+                .find(|l| l.contains(name))
+                .unwrap()
+                .chars()
+                .enumerate()
+                .filter_map(|(i, c)| (c == '│').then_some(i))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(columns("Service").len(), 4);
+        assert_eq!(columns("Service"), columns("Codex"));
+        assert_eq!(columns("Service"), columns("Antigravity"));
+        assert!(view.contains("8000 ms"));
+    }
+    s.receive(json!({"menu":{"id":2,"form":{
+        "fields":[{"name":"a","label":"HTTP"},{"name":"b","label":"SOCKS"},{"name":"c","label":"SOCKS"}],
+        "values":{"a":"http://localhost:7890","b":"socks5://localhost:7890","c":"socks5h://localhost:7890"}
+    }}})).unwrap();
+    let buf = screen(&mut s, 96, 18);
+    let view = rows(&buf);
+    for scheme in ["http://", "socks5://", "socks5h://"] {
+        let (y, x) = view
+            .lines()
+            .enumerate()
+            .find_map(|(y, line)| {
+                line.split_once(scheme)
+                    .map(|(prefix, _)| (y, prefix.chars().count()))
+            })
+            .unwrap();
+        assert_eq!(buf[(x as u16, y as u16)].fg, crate::palette::TEAL);
+    }
+}
+
+#[test]
+fn long_model_and_attachment_menus_keep_the_selected_row_visible() {
+    let mut s = home();
+    let mut models = vec![json!({"label":"Thinking effort","detail":"high"})];
+    models.extend((0..35).map(|i| json!({"label":format!("Model {i}"),"group":1})));
+    s.receive(json!({"menu":{"id":1,"rows":models}})).unwrap();
+    let view = rows(&screen(&mut s, 96, 24));
+    let mut lines = view
+        .lines()
+        .skip_while(|r| !r.contains("Thinking effort"))
+        .skip(1);
+    assert!(lines.next().unwrap().contains("─────"));
+    assert!(lines.next().unwrap().contains("Model 0"));
+    press(&mut s, Up);
+    assert!(rows(&screen(&mut s, 48, 9)).contains("› Model 34"));
+
+    s.receive(json!({"menu":{"id":2,"rows":[
+        {"label":"Paste"},{"label":"Image path"},{"label":"Preview one","group":1},
+        {"label":"Preview two","group":1},{"label":"Remove one","group":2}
+    ]}}))
+    .unwrap();
+    let view = rows(&screen(&mut s, 60, 16));
+    assert_eq!(
+        view.lines()
+            .filter(|r| r.starts_with("│ ") && r.contains("─────"))
+            .count(),
+        2
+    );
+    for label in [
+        "Paste",
+        "Image path",
+        "Preview one",
+        "Preview two",
+        "Remove one",
+    ] {
+        assert!(rows(&screen(&mut s, 48, 7)).contains(&format!("› {label}")));
+        press(&mut s, Down);
+    }
+}
+
+#[test]
+fn list_divider_tracks_visible_groups_during_filtering_and_scrolling() {
+    let mut s = home();
+    s.receive(json!({"menu":{"id":9,"rows":[
+        {"label":"Codex"},{"label":"Claude"},{"label":"Gemini"},{"label":"DSH"},
+        {"label":"Add custom ACP agent","group":1},{"label":"Rescan","group":1}
+    ]}}))
+    .unwrap();
+    for _ in 0..4 {
+        press(&mut s, Char('j'));
+    }
+    let view = rows(&screen(&mut s, 60, 8));
+    let mut lines = view.lines().skip_while(|r| !r.contains("DSH")).skip(1);
+    assert!(lines.next().unwrap().contains("─────"));
+    assert!(lines.next().unwrap().contains("› Add custom"));
+    press(&mut s, Char('/'));
+    press(&mut s, Char('d'));
+    let view = rows(&screen(&mut s, 60, 15));
+    let mut lines = view.lines().skip_while(|r| !r.contains("DSH")).skip(1);
+    assert!(lines.next().unwrap().contains("─────"));
+    assert!(lines.next().unwrap().contains("Add custom"));
+    press(&mut s, Char('d'));
+    let view = rows(&screen(&mut s, 60, 15));
+    assert!(view.contains("Add custom"));
+    assert!(
+        !view
+            .lines()
+            .any(|r| r.starts_with("│ ") && r.contains("─────"))
+    );
+}
+
+#[test]
 fn session_menu_divider_skips_navigation_and_collapses_on_small_screens() {
     let mut s = home();
-    s.receive(json!({"menu":{"id":10,"dividerAfter":3,"rows":[
+    s.receive(json!({"menu":{"id":10,"rows":[
         {"label":"Model & effort"},{"label":"Permission mode"},{"label":"More"},
-        {"label":"Rename"},{"label":"Pin"},{"label":"Delete"}
+        {"label":"Rename","group":1},{"label":"Pin","group":1},{"label":"Delete","group":1}
     ]}}))
     .unwrap();
     let view = rows(&screen(&mut s, 80, 18));
