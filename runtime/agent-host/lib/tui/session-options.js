@@ -56,7 +56,7 @@ async function sessionAction(app, target, action) {
     await app.open(target);
     return app.command(action);
   }
-  const selected = await sourceOf(app, target, action !== 'model' && action !== 'permissions');
+  const selected = await sourceOf(app, target, action);
   if (action === 'search') {
     const query = (await app.ui.prompt('Search this conversation')).trim().toLowerCase();
     if (!query) return;
@@ -75,10 +75,10 @@ async function releaseIdle(app, { key, instanceId, title, sessionId, backendId }
   await app.refreshRecent();
 }
 
-async function sourceOf(app, target, readLog = true) {
+async function sourceOf(app, target, action) {
   if (app.key && app.key === target.key) return app;
   if (!target.key) {
-    await app.ui.confirm('Load this session in the background?', target.title || target.session);
+    if (action !== 'fork') await app.ui.confirm('Load this session in the background?', target.title || target.session);
     const { key } = await app.call('open', {
       backend: target.agent,
       feed: true,
@@ -86,6 +86,7 @@ async function sourceOf(app, target, readLog = true) {
     });
     target.key = key;
   }
+  const readLog = action !== 'model' && action !== 'permissions';
   const snapshot = readLog ? await app.call('attach', { key: target.key }) : undefined;
   return app.sessionView(target, snapshot);
 }
@@ -93,7 +94,7 @@ async function sourceOf(app, target, readLog = true) {
 export async function changeSession(app, target, action, value) {
   const { agent: backend, session: sessionId, cwd, title } = target;
   const key = backend + '/' + sessionId;
-  if (action === 'handoff') return handoff(app, '', await sourceOf(app, target));
+  if (action === 'handoff') return handoff(app, '', await sourceOf(app, target, action));
   const request = { action, backend, sessionId, cwd };
   if (action === 'delete') {
     await app.ui.confirm('Delete this conversation permanently?', title || sessionId);
@@ -103,7 +104,11 @@ export async function changeSession(app, target, action, value) {
     const initial = action === 'fork' ? 'Fork · ' + (title || backend) : title;
     request.value = value || (await app.ui.prompt('Title', initial));
     if (!request.value) return;
-    if (action === 'fork') request.messages = (await sourceOf(app, target)).log.messages();
+    if (action === 'fork') {
+      app.ui.finish();
+      app.ui.busy('Forking session…');
+      request.messages = (await sourceOf(app, target, action)).log.messages();
+    }
   }
   const result = await app.call('organize', request);
   if (action === 'fork') return app.open({ session: result.id, agent: backend, cwd });

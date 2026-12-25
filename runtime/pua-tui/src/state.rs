@@ -98,7 +98,7 @@ pub struct State {
     pub recent: Vec<Value>,
     pub recent_loading: Option<std::time::Instant>,
     pub resuming: Option<crate::sessions::Resume>,
-    pub pending: Option<std::time::Instant>,
+    pub pending: Option<(std::time::Instant, String)>,
     pub pasting: Option<std::time::Instant>,
     pub commands: Vec<(String, String)>,
     pub draft: Draft,
@@ -136,7 +136,7 @@ impl State {
             }
         }
         if let Some(value) = v["pending"].as_bool() {
-            self.pending = value.then(std::time::Instant::now);
+            self.pending = value.then(|| (std::time::Instant::now(), string(&v["label"])));
         }
         if let Some(target) = v.get_mut("resuming") {
             self.resuming = target

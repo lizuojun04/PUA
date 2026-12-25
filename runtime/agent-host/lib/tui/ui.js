@@ -22,11 +22,12 @@ export class UI {
     this.send({ notice: String(text) });
   }
   wait() {
-    this.timer = setTimeout(() => {
-      this.pending = true;
-      this.send({ pending: true });
-    }, 180);
+    this.timer = setTimeout(() => this.busy(), 180);
     this.timer.unref();
+  }
+  busy(label) {
+    this.pending = true;
+    this.send({ pending: true, label });
   }
   ready() {
     clearTimeout(this.timer);

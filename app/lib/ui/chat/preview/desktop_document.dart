@@ -15,24 +15,7 @@ import '../../theme/app_icons.dart';
 import '../artifact_preview.dart';
 import '../render/markdown_image.dart';
 import '../widgets/image_gallery.dart';
-
-class _DocumentFactory extends html.WidgetFactory {
-  @override
-  Widget? buildImageWidget(html.BuildTree tree, html.ImageSource src) {
-    final source = imageSourceOf(src.url);
-    if (source is WorkspaceImageSource || source is DataImageSource) {
-      return MarkdownImage(url: src.url);
-    }
-    return null;
-  }
-
-  @override
-  ImageProvider? imageProviderFromFileUri(String url) => null;
-  @override
-  ImageProvider? imageProviderFromAsset(String url) => null;
-  @override
-  ImageProvider? imageProviderFromNetwork(String url) => null;
-}
+import 'desktop_html.dart';
 
 class DesktopDocument extends ConsumerStatefulWidget {
   const DesktopDocument({super.key, required this.sessionId, required this.artifact, required this.svg});
@@ -46,6 +29,7 @@ class DesktopDocument extends ConsumerStatefulWidget {
 
 class _DesktopDocumentState extends ConsumerState<DesktopDocument> {
   late Future<Uint8List> _document = _load();
+  String? _html;
 
   Future<Uint8List> _load() async {
     final source = ref.read(workspaceSourceProvider(widget.sessionId));
@@ -98,29 +82,52 @@ class _DesktopDocumentState extends ConsumerState<DesktopDocument> {
           padding: const EdgeInsets.all(12),
           child: SelectionArea(
             child: html.HtmlWidget(
-              utf8.decode(data, allowMalformed: true),
-              factoryBuilder: _DocumentFactory.new,
-              onTapUrl: (url) async {
-                final uri = Uri.tryParse(url);
-                if (uri != null && const {'http', 'https'}.contains(uri.scheme)) {
-                  await openConfirmedLink(context, uri);
-                  return true;
-                }
-                final target = resolveWorkspaceLink(url, baseDir: parent);
-                if (target == null) return false;
-                await openPreview(
-                  context,
-                  ArtifactPreviewPage(
-                    sessionId: widget.sessionId,
-                    artifact: Artifact(path: target, origin: ArtifactOrigin.linked, turn: 0),
-                  ),
-                );
-                return true;
-              },
+              _html ??= desktopHtml(utf8.decode(data, allowMalformed: true)),
+              factoryBuilder: DesktopHtmlFactory.new,
+              onTapUrl: (url) => _open(url, parent),
             ),
           ),
         ),
       );
     },
   );
+
+  Future<bool> _open(String url, String? parent) async {
+    final uri = Uri.tryParse(url);
+    if (uri != null && const {'http', 'https'}.contains(uri.scheme)) {
+      await openConfirmedLink(context, uri);
+      return true;
+    }
+    final target = resolveWorkspaceLink(url, baseDir: parent);
+    if (target == null) return false;
+    final artifact = Artifact(path: target, origin: ArtifactOrigin.linked, turn: 0);
+    final page = ArtifactPreviewPage(
+      sessionId: widget.sessionId,
+      artifact: artifact,
+      embedded: artifact.kind == ArtifactKind.video,
+    );
+    if (artifact.kind == ArtifactKind.video) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => Dialog(
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1080, maxHeight: 800),
+            child: Column(
+              children: [
+                ListTile(
+                  title: Text(baseName(target), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: const CloseButton(),
+                ),
+                Expanded(child: page),
+              ],
+            ),
+          ),
+        ),
+      );
+    } else {
+      await openPreview(context, page);
+    }
+    return true;
+  }
 }

@@ -139,6 +139,55 @@ test('F2 only resumes an unloaded target after confirmation and never applies se
   assert.deepEqual(opened, []);
 });
 
+test('F2 fork loads a sleeping source once after naming and clears progress on success or failure', async () => {
+  for (const failure of [null, 'open', 'attach', 'organize']) {
+    const { app, rows, calls, opened, sent } = fixture();
+    const call = app.link.call;
+    app.link.call = async request => {
+      assert.equal(app.ui.pending, true);
+      if (request.op === failure) throw Error('Failed to ' + failure);
+      if (request.op === 'open') {
+        calls.push(request);
+        return { key: 'codex/c' };
+      }
+      return call(request);
+    };
+    const run = app.input({ action: 'sessionOptions', value: rows[2].value });
+    const menu = sent.at(-1).menu;
+    await app.input({ id: menu.id, index: menu.rows.findIndex(r => r.label.includes('Fork')) });
+    await new Promise(setImmediate);
+    const title = sent.at(-1).menu;
+    assert.equal(title.value, 'Fork · Sleeping');
+    assert.equal(calls.length, 0);
+    await app.input({ id: title.id, text: 'Branch' });
+    await run;
+    assert.deepEqual(sent.filter(f => f.menu).map(f => f.menu.title), ['Sleeping', 'Title']);
+    assert.deepEqual(sent.filter(f => 'pending' in f), [{ pending: true, label: 'Forking session…' }, { pending: false }]);
+    assert.equal(app.key, 'codex/a');
+    assert.deepEqual(app.log.messages(), [{ role: 'user', text: 'foreground' }]);
+    if (failure) {
+      assert.deepEqual(opened, []);
+      assert.deepEqual(sent.filter(f => f.notice).map(f => f.notice), ['Failed to ' + failure]);
+    } else {
+      assert.deepEqual(calls.map(r => r.op), ['open', 'attach', 'organize']);
+      assert.equal(calls[0].target.sessionId, 'c');
+      assert.equal(calls[1].key, 'codex/c');
+      assert.deepEqual(calls[2].messages, [{ role: 'user', text: 'selected' }]);
+      assert.equal(calls[2].value, 'Branch');
+      assert.deepEqual(opened.map(t => t.session), ['branch']);
+    }
+  }
+});
+
+test('cancelling the fork title leaves the source asleep', async () => {
+  const { app, rows, calls, sent } = fixture();
+  app.ui.choose = async () => 'fork';
+  app.ui.prompt = async () => '';
+  await sessionOptions(app, rows[2].value);
+  assert.deepEqual(calls, []);
+  assert.ok(!sent.some(f => f.pending));
+});
+
 test('fork and handoff read the targeted conversation without taking over the foreground watch', async () => {
   for (const action of ['fork', 'handoff']) {
     const { app, calls, opened, sent, target } = fixture();

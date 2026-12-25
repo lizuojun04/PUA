@@ -152,6 +152,9 @@ pub fn apply_theme(buffer: &mut Buffer, theme: &str) {
         }
     } else if theme == "plain" {
         for cell in buffer.content.iter_mut() {
+            if matches!(cell.symbol(), crate::graphics::ANCHOR | "▀") {
+                continue;
+            }
             cell.fg = Color::Reset;
             cell.bg = Color::Reset;
         }
@@ -179,17 +182,19 @@ impl State {
                 self.content(f, chat, accent);
             }
         }
-        if let Some(start) = self.pending
-            && self.resuming.is_none()
+        if let Some((start, label)) = &self.pending
             && self.pasting.is_none()
-            && (self.menu.is_some() || !self.head["since"].is_number())
+            && (!label.is_empty()
+                || (self.resuming.is_none()
+                    && (self.menu.is_some() || !self.head["since"].is_number())))
         {
             let time = start.elapsed();
-            let msg = format!(
-                " {} Working · {}s ",
-                crate::details::spinner(time.as_millis()),
-                time.as_secs()
-            );
+            let (icon, label) = if label.is_empty() {
+                (crate::details::spinner(time.as_millis()), "Working")
+            } else {
+                (crate::sessions::resume_frame(*start), label.as_str())
+            };
+            let msg = format!(" {icon} {label} · {}s ", time.as_secs());
             let width = (msg.width() as u16).min(rect.width);
             f.render_widget(
                 msg.fg(accent).bold(),

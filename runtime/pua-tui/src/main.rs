@@ -134,7 +134,7 @@ fn main() -> Result<()> {
     let mut transfer: Option<clipboard::Transfer> = None;
     loop {
         if let Some((id, text)) = state.edit.take() {
-            graphics.sync(terminal.backend_mut(), &[])?;
+            graphics.clear(terminal.backend_mut())?;
             restore();
             let result = edit(&text);
             start()?;
@@ -153,7 +153,7 @@ fn main() -> Result<()> {
             dirty = true;
         }
         if state.quit {
-            graphics.sync(terminal.backend_mut(), &[])?;
+            graphics.clear(terminal.backend_mut())?;
             break;
         }
         let animating = state.pasting.is_some()
@@ -178,6 +178,7 @@ fn main() -> Result<()> {
             }
             if overlay != state.menu.is_some() {
                 overlay = state.menu.is_some();
+                graphics.clear(terminal.backend_mut())?;
                 terminal.backend_mut().write_all(b"\x1b[2J\x1b[H")?;
                 terminal.swap_buffers();
             }
@@ -189,11 +190,11 @@ fn main() -> Result<()> {
             if image_colors {
                 crossterm::style::force_color_output(true);
             }
-            terminal.draw(|f| state.draw(f))?;
+            let viewport = terminal.draw(|f| state.draw(f))?.area;
             if image_colors {
                 crossterm::style::force_color_output(false);
             }
-            graphics.sync(terminal.backend_mut(), &state.placements)?;
+            graphics.sync(terminal.backend_mut(), viewport, &state.placements)?;
             dirty = false;
         }
 
@@ -233,7 +234,7 @@ fn main() -> Result<()> {
         if socket_ready {
             let n = socket.read(&mut chunk)?;
             if n == 0 {
-                graphics.sync(terminal.backend_mut(), &[])?;
+                graphics.clear(terminal.backend_mut())?;
                 break;
             }
             for part in chunk[..n].split_inclusive(|&b| b == b'\n') {

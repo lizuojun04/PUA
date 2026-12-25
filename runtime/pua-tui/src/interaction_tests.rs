@@ -604,6 +604,39 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
 }
 
 #[test]
+fn monochrome_keeps_image_data_and_clears_text_colors() {
+    let mut buf = Buffer::empty(Rect::new(0, 0, 3, 1));
+    buf[(0, 0)]
+        .set_symbol(crate::graphics::ANCHOR)
+        .set_fg(Color::Indexed(47));
+    buf[(1, 0)]
+        .set_symbol("▀")
+        .set_fg(Color::Blue)
+        .set_bg(Color::Green);
+    buf[(2, 0)].set_symbol("x").set_fg(Color::Red);
+    crate::render::apply_theme(&mut buf, "plain");
+    assert_eq!(buf[(0, 0)].fg, Color::Indexed(47));
+    assert_eq!(buf[(1, 0)].fg, Color::Blue);
+    assert_eq!(buf[(1, 0)].bg, Color::Green);
+    assert_eq!(buf[(2, 0)].fg, Color::Reset);
+}
+
+#[test]
+fn fork_progress_remains_visible_while_attaching_the_branch() {
+    let mut s = home();
+    s.receive(json!({"pending":true, "label":"Forking session…", "resuming":{"session":"branch"}}))
+        .unwrap();
+    let text = rows(&screen(&mut s, 120, 30));
+    let line = text
+        .lines()
+        .find(|l| l.contains("Forking session…"))
+        .unwrap();
+    assert!(line.chars().any(|c| ('\u{ee06}'..='\u{ee0b}').contains(&c)));
+    s.receive(json!({"pending":false})).unwrap();
+    assert!(!rows(&screen(&mut s, 120, 30)).contains("Forking"));
+}
+
+#[test]
 fn resuming_icon_tracks_the_session_in_both_lists_until_completion() {
     let mut s = home();
     press(&mut s, F(2));

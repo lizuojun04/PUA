@@ -9,6 +9,8 @@ use std::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
+pub const ANCHOR: &str = "\u{10eeee}\u{305}\u{305}";
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Mode {
     Blocks,
@@ -133,7 +135,7 @@ impl Texture {
     ) {
         if self.tmux {
             f.buffer_mut()[(area.x, area.y)]
-                .set_symbol("\u{10eeee}\u{305}\u{305}")
+                .set_symbol(ANCHOR)
                 .set_fg(Color::Indexed(self.anchor()));
         }
         placements.push(Placement {
@@ -214,14 +216,28 @@ impl Placement {
 }
 
 #[derive(Default)]
-pub struct Graphics(Vec<Placement>);
+pub struct Graphics {
+    viewport: Rect,
+    placements: Vec<Placement>,
+}
 impl Graphics {
-    pub fn sync(&mut self, out: &mut impl Write, images: &[Placement]) -> io::Result<()> {
-        for old in &self.0 {
-            if images.iter().any(|p| old.unchanged(p)) {
+    pub fn clear(&mut self, out: &mut impl Write) -> io::Result<()> {
+        self.sync(out, self.viewport, &[])
+    }
+
+    pub fn sync(
+        &mut self,
+        out: &mut impl Write,
+        viewport: Rect,
+        images: &[Placement],
+    ) -> io::Result<()> {
+        let resized = self.viewport != viewport;
+        self.viewport = viewport;
+        for old in &self.placements {
+            if !resized && images.iter().any(|p| old.unchanged(p)) {
                 continue;
             }
-            let d = if images.iter().any(|p| old.same_image(p)) {
+            let d = if !resized && images.iter().any(|p| old.same_image(p)) {
                 'i'
             } else {
                 'I'
@@ -231,17 +247,20 @@ impl Graphics {
             }
             old.command(out, &format!("a=d,d={d},i={},q=2", old.texture.id))?;
         }
+        if resized {
+            self.placements.clear();
+        }
         for p in images {
-            if self.0.iter().any(|old| p.unchanged(old)) {
+            if self.placements.iter().any(|old| p.unchanged(old)) {
                 continue;
             }
-            if !self.0.iter().any(|old| p.same_image(old)) {
+            if !self.placements.iter().any(|old| p.same_image(old)) {
                 p.upload(out)?;
             }
             p.display(out)?;
         }
-        self.0.clear();
-        self.0.extend_from_slice(images);
+        self.placements.clear();
+        self.placements.extend_from_slice(images);
         out.flush()
     }
 }
@@ -271,6 +290,35 @@ mod tests {
     }
 
     #[test]
+    fn resize_restores_unchanged_draft_and_history_placements() {
+        for mode in [Mode::Kitty, Mode::Tmux] {
+            let images = [Rect::new(3, 4, 20, 1), Rect::new(1, 16, 26, 2)].map(|area| Placement {
+                texture: Texture::new(mode, &DynamicImage::default(), Some("AAAA".into())).unwrap(),
+                area,
+                crop: None,
+            });
+            let mut graphics = Graphics::default();
+            let mut draw = |width, height| {
+                let mut bytes = Vec::new();
+                graphics
+                    .sync(&mut bytes, Rect::new(0, 0, width, height), &images)
+                    .unwrap();
+                String::from_utf8(bytes).unwrap()
+            };
+            for size in [(80, 24), (100, 24), (100, 32)] {
+                let frame = draw(size.0, size.1);
+                assert_eq!(frame.matches("a=t,f=100").count(), 2);
+                assert_eq!(frame.matches("a=p,").count(), 2);
+                assert_eq!(
+                    frame.matches("U=1").count(),
+                    if mode == Mode::Tmux { 2 } else { 0 }
+                );
+                assert!(draw(size.0, size.1).is_empty());
+            }
+        }
+    }
+
+    #[test]
     fn pan_reuses_the_uploaded_image_and_close_releases_it() {
         for mode in [Mode::Kitty, Mode::Tmux] {
             let mut p = Placement {
@@ -282,7 +330,9 @@ mod tests {
             let mut graphics = Graphics::default();
             let mut sync = |images: &[Placement]| {
                 let mut bytes = Vec::new();
-                graphics.sync(&mut bytes, images).unwrap();
+                graphics
+                    .sync(&mut bytes, Rect::new(0, 0, 80, 24), images)
+                    .unwrap();
                 String::from_utf8(bytes).unwrap()
             };
             let first = sync(std::slice::from_ref(&p));
