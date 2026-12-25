@@ -854,6 +854,14 @@ test(
     await send('%1', 'G', '[', '[', 'c');
     await expect('%1', 'Copied reply via tmux');
     assert.equal(await tm('save-buffer', '-'), 'echo slow-turn');
+    await send('%1', 'Enter');
+    await expect('%1', 'Prompt actions');
+    await expect('%1', 'Fork after reply');
+    await send('%1', 'Escape');
+    await expect('%1', 'b/f page');
+    await send('%1', 'C');
+    await expect('%1', 'Copied prompt via tmux');
+    assert.equal(await tm('save-buffer', '-'), 'slow-turn');
     await send('%1', ']');
     await expect('%1', 'scroll-test');
     await send('%1', 'c');

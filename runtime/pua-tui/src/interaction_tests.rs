@@ -27,6 +27,22 @@ fn rows(buf: &Buffer) -> String {
         .join("\n")
 }
 
+fn assert_shortcut(buf: &Buffer, hint: &str) {
+    let cells = buf
+        .content
+        .chunks(buf.area.width as usize)
+        .flat_map(|row| row.windows(hint.len()))
+        .find(|w| w.iter().map(|c| c.symbol()).collect::<String>() == hint)
+        .unwrap_or_else(|| panic!("missing shortcut {hint}"));
+    for cell in &cells[..hint.find(' ').unwrap()] {
+        assert_eq!(cell.fg, crate::palette::SKY, "{hint}");
+        assert!(
+            cell.modifier.contains(ratatui::style::Modifier::BOLD),
+            "{hint}"
+        );
+    }
+}
+
 fn home() -> State {
     let mut state = State::default();
     let entries:Vec<_>=(0..55).map(|i|json!({"agent":"Codex","path":"/data/试验","title":format!("Title {i}"),"value":{"session":i.to_string(),"agent":"codex"}})).collect();
@@ -63,12 +79,36 @@ fn image_gallery_zooms_resets_and_navigates_without_editing_the_draft() {
         press(&mut s, Char(key));
         assert!(rows(&screen(&mut s, 110, 25)).contains(label));
     }
-    for (key, step) in [(Left, -1), (Right, 1)] {
+    let buf = screen(&mut s, 80, 25);
+    for hint in [
+        "+/- zoom",
+        "c copy",
+        "0 fit",
+        "1 actual",
+        "hjkl pan",
+        "p/n switch",
+        "q back",
+    ] {
+        assert_shortcut(&buf, hint);
+    }
+    press(&mut s, Char('c'));
+    assert_eq!(s.out.pop(), Some(json!({"id":33,"step":"copy"})));
+    for key in [Left, Right, Esc, Enter] {
+        press(&mut s, key);
+        assert!(s.out.is_empty());
+    }
+    for (key, step) in [(Char('p'), -1), (Char('n'), 1)] {
         press(&mut s, key);
         assert_eq!(s.out.pop(), Some(json!({"id":33,"step":step})));
     }
-    press(&mut s, Esc);
+    press(&mut s, Char('q'));
     assert_eq!(s.out.pop(), Some(json!({"id":33,"cancel":true})));
+    s.receive(json!({"menu":{"id":34,"view":{"kind":"image","text":png}}}))
+        .unwrap();
+    assert!(!rows(&screen(&mut s, 80, 25)).contains("p/n"));
+    press(&mut s, Char('p'));
+    press(&mut s, Char('n'));
+    assert!(s.out.is_empty());
     assert!(s.draft.edit.text.is_empty());
 }
 
@@ -2150,4 +2190,53 @@ fn interrupt_border_clears_only_crossing_glyphs_and_restores_the_transcript() {
             }
         }
     }
+}
+
+#[test]
+fn prompt_actions_keep_draft_and_replace_lost_images_at_their_original_offsets() {
+    let mut s = home();
+    s.receive(
+        json!({"head":{"session":true,"id":"chat"},"commands":[],"rows":[
+            {"kind":"user","text":"前后","imageMarks":[[3,1],[3,2]],"imageRefs":["a","b"]},
+            {"kind":"assistant","text":"done"}
+        ]}),
+    )
+    .unwrap();
+    screen(&mut s, 110, 32);
+    s.receive(json!({"historyImage":{"draft":"chat","imageId":"a"}}))
+        .unwrap();
+    let buf = screen(&mut s, 110, 32);
+    let text = rows(&buf);
+    let y = text
+        .lines()
+        .position(|l| l.contains("[Image not found][Image #2]后"))
+        .unwrap();
+    assert!(
+        buf.content[y * 110..(y + 1) * 110]
+            .iter()
+            .any(|c| c.symbol() == "[" && c.fg == crate::palette::CORAL)
+    );
+    press(&mut s, Up);
+    let id = s.draft.edit.image_ids()[0];
+    s.receive(json!({"historyImage":{"draft":"chat","imageId":"a","attachment":id}}))
+        .unwrap();
+    assert_eq!(s.draft.edit.text, "前[Image not found][Image #2]后");
+    assert_eq!(s.draft.edit.image_offsets(), vec![3, 3]);
+    assert_eq!(s.draft.edit.prompt(), "前后");
+    press(&mut s, F(1));
+    press(&mut s, Char('g'));
+    assert_shortcut(&screen(&mut s, 110, 32), "C prompt");
+    for (key, choice) in [
+        (Enter, json!(null)),
+        (Char('C'), json!("prompt")),
+        (Char('i'), json!("images")),
+    ] {
+        press(&mut s, key);
+        assert_eq!(
+            s.out.pop(),
+            Some(json!({"action":"promptAction","draft":"chat","prompt":0,"choice":choice}))
+        );
+    }
+    assert!(s.reading);
+    assert_eq!(s.draft.edit.prompt(), "前后");
 }

@@ -294,7 +294,7 @@ class SentAttachments extends StatelessWidget {
           onTap: () => openAttachmentGallery(context, gallery, initialPage: i),
         ),
       for (var i = 0; i < sessionPictures.length; i++) _HeldImage(pictures: sessionPictures, index: i, single: single),
-      for (var i = 0; i < held.length; i++) _HeldImage(pictures: held, index: i, single: single),
+      for (var i = 0; i < held.length; i++) _HeldImage(pictures: held, index: i, single: single, agent: true),
       for (final d in drafts)
         if (!d.isImage) FileCard(name: d.name, bytes: d.size),
       for (final f in files) FileCard(name: f.name ?? l10n.chatFile, bytes: f.bytes),
@@ -372,7 +372,9 @@ class _Thumb extends StatelessWidget {
 }
 
 class _HeldImage extends ConsumerWidget {
-  const _HeldImage({required this.pictures, required this.index, required this.single});
+  const _HeldImage({required this.pictures, required this.index, required this.single, this.agent = false});
+
+  final bool agent;
 
   final List<HeldPicture> pictures;
   final int index;
@@ -409,6 +411,8 @@ class _HeldImage extends ConsumerWidget {
         onLongPress: () =>
             showImageActions(context, image: MemoryImage(value), load: () async => value, name: attachment.name),
       ),
+      AsyncError() ||
+      AsyncData() when agent => Text('[Image not found]', style: TextStyle(color: Theme.of(context).colorScheme.error)),
       _ => Semantics(
         image: true,
         button: true,

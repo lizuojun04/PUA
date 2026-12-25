@@ -78,7 +78,7 @@ async function releaseIdle(app, { key, instanceId, title, sessionId, backendId }
 async function sourceOf(app, target, action) {
   if (app.key && app.key === target.key) return app;
   if (!target.key) {
-    if (action !== 'fork') await app.ui.confirm('Load this session in the background?', target.title || target.session);
+    await app.ui.confirm('Load this session in the background?', target.title || target.session);
     const { key } = await app.call('open', {
       backend: target.agent,
       feed: true,
@@ -91,11 +91,11 @@ async function sourceOf(app, target, action) {
   return app.sessionView(target, snapshot);
 }
 
-export async function changeSession(app, target, action, value) {
+export async function changeSession(app, target, action, value, through) {
   const { agent: backend, session: sessionId, cwd, title } = target;
   const key = backend + '/' + sessionId;
   if (action === 'handoff') return handoff(app, '', await sourceOf(app, target, action));
-  const request = { action, backend, sessionId, cwd };
+  const request = { action, backend, sessionId };
   if (action === 'delete') {
     await app.ui.confirm('Delete this conversation permanently?', title || sessionId);
   } else if (action === 'pinned' || action === 'archived') {
@@ -107,11 +107,11 @@ export async function changeSession(app, target, action, value) {
     if (action === 'fork') {
       app.ui.finish();
       app.ui.busy('Forking session…');
-      request.messages = (await sourceOf(app, target, action)).log.messages();
+      if (through !== undefined) request.through = through;
     }
   }
   const result = await app.call('organize', request);
-  if (action === 'fork') return app.open({ session: result.id, agent: backend, cwd });
+  if (action === 'fork') return app.open({ session: result.id, agent: backend, cwd: result.cwd ?? cwd });
   const { link } = app;
   if ((result.deleted || result.archived) && link.lastChats?.get(backend)?.key === key) link.lastChats.delete(backend);
   const catalog = (link.catalog ??= []);

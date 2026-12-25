@@ -200,6 +200,10 @@ export class Transcript {
           const text = textOf(e);
           if (text || attempt !== undefined) {
             const index = put('assistant', text, attempt);
+            if (text.trim() && !e.interrupted && e.phase !== 'commentary') {
+              if (this.finished === false) this.finalReply = { index, id: e.attemptId };
+              else this.rows[index].attemptId = e.attemptId;
+            }
             if (e.attemptId != null) this.attempts.set(e.attemptId, index);
           }
           break;
@@ -287,6 +291,7 @@ export class Transcript {
           this.plan = undefined;
           this.todos = [];
           this.notices.clear();
+          this.finalReply = undefined;
           this.finished = false;
           this.failed = false;
           break;
@@ -325,6 +330,11 @@ export class Transcript {
           const kind = reason.kind || e.outcome || 'completed';
           const stopped = ['interrupted', 'aborted', 'cancelled'].includes(kind);
           const success = ['completed', 'done', 'success'].includes(kind);
+          if (success && this.finalReply) {
+            const { index, id } = this.finalReply;
+            if (this.rows[index]?.kind === 'assistant') this.rows[index].attemptId = id;
+          }
+          this.finalReply = undefined;
           finishThought(e.time, !success);
           this.generating = undefined;
           if (this.compaction !== undefined) {
@@ -360,12 +370,15 @@ export class Transcript {
     return [...edits];
   }
   reply(prompt) {
+    return this.replyRow(prompt)?.text;
+  }
+  replyRow(prompt) {
     const answer = row => row.kind === 'assistant' && row.text.trim();
-    if (prompt === undefined) return this.rows.findLast(answer)?.text;
+    if (prompt === undefined) return this.rows.findLast(answer);
     if (this.rows[prompt]?.kind !== 'user') return;
     let text;
     for (let i = prompt + 1; i < this.rows.length && this.rows[i].kind !== 'user'; i++) {
-      if (answer(this.rows[i])) text = this.rows[i].text;
+      if (answer(this.rows[i])) text = this.rows[i];
     }
     return text;
   }

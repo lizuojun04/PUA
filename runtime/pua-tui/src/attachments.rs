@@ -40,6 +40,23 @@ impl Edit {
         self.images.insert(index, mark);
     }
 
+    pub fn mark_missing(&mut self, id: i64) {
+        let Some(i) = self.images.iter().position(|m| m.id == id) else {
+            return;
+        };
+        let mark = &mut self.images[i];
+        let end = mark.end();
+        mark.label = "[Image not found]".into();
+        self.text.replace_range(mark.start..end, &mark.label);
+        let delta = mark.end() as isize - end as isize;
+        if self.pos >= end {
+            self.pos = self.pos.saturating_add_signed(delta);
+        }
+        for next in &mut self.images[i + 1..] {
+            next.start = next.start.saturating_add_signed(delta);
+        }
+    }
+
     pub fn image_ids(&self) -> Vec<i64> {
         self.images.iter().map(|m| m.id).collect()
     }
@@ -126,7 +143,12 @@ impl Edit {
             if left > offset {
                 line.push_span(text[offset..left].to_owned());
             }
-            line.push_span(marker(text[left..right].to_owned()));
+            let span = text[left..right].to_owned();
+            line.push_span(if m.label == "[Image not found]" {
+                span.fg(crate::palette::CORAL)
+            } else {
+                marker(span)
+            });
             offset = right;
         }
         if offset < text.len() {
@@ -136,7 +158,7 @@ impl Edit {
     }
 }
 
-pub fn user_lines(text: &str, marks: &[(usize, u64)]) -> crate::rich::Lines {
+pub fn user_lines(text: &str, marks: &[(usize, u64)], missing: &[usize]) -> crate::rich::Lines {
     let mut lines = Vec::new();
     let mut start = 0;
     let mut line = Line::default();
@@ -150,14 +172,18 @@ pub fn user_lines(text: &str, marks: &[(usize, u64)]) -> crate::rich::Lines {
             }
         }
     };
-    for &(offset, number) in marks {
+    for (i, &(offset, number)) in marks.iter().enumerate() {
         let end = if offset >= start && text.is_char_boundary(offset) {
             offset
         } else {
             text.len()
         };
         append(&mut line, &text[start..end]);
-        line.push_span(marker(label(number)));
+        if missing.contains(&i) {
+            line.push_span("[Image not found]".fg(crate::palette::CORAL));
+        } else {
+            line.push_span(marker(label(number)));
+        }
         start = end;
     }
     append(&mut line, &text[start..]);

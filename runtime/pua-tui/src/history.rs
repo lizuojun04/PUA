@@ -95,8 +95,13 @@ impl State {
             } else {
                 self.drafts.get_mut(&string(draft)).map(|d| &mut d.edit)
             };
-            if let Some(mark) = edit.and_then(|e| e.images.iter_mut().find(|m| m.id == id)) {
+            if let Some(edit) = edit
+                && let Some(mark) = edit.images.iter_mut().find(|m| m.id == id)
+            {
                 mark.preview = Rc::new(Preview::new(payload));
+                if payload.is_empty() {
+                    edit.mark_missing(id);
+                }
                 if current && payload.is_empty() {
                     self.notice = "Image unavailable. Remove it or paste it again.".into();
                 }
@@ -108,6 +113,11 @@ impl State {
                 .get_mut(data["imageId"].as_str().unwrap())
         {
             *slot = Some(Preview::new(payload));
+            for row in &mut self.rows {
+                if row.image_status(data["imageId"].as_str().unwrap(), payload.is_empty()) {
+                    self.transcript.invalidate();
+                }
+            }
         }
     }
 

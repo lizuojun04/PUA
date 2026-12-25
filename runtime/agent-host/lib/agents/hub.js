@@ -10,8 +10,9 @@ import { inspectCodex } from './codex-maintenance.js';
 import { dshReplay, steerDsh } from './dsh-steer.js';
 import { dshHistory } from './dsh-history.js';
 import { GatewaySessions } from './gateway-sessions.js';
-import { largeCodexPreview } from './codex-preview.js';
+import { codexImage, codexPreview } from './codex-preview.js';
 import { SessionCatalogs } from './session-catalogs.js';
+import { branchInput, forkMessages, replyBoundary } from './fork.js';
 import { SessionLibrary, titleEvent } from './session-library.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, accessSync, constants, existsSync, mkdirSync, mkdtempSync, statSync } from 'node:fs';
@@ -1387,14 +1388,78 @@ export class AgentHub {
     return result;
   }
 
-  async organize(backendId, sessionId, { action, value, messages, cwd }) {
+  async image(key, id) {
+    const live = this.#live.get(key);
+    const ref = live?.images.get(id);
+    if (ref) return ref;
+    if (!key?.includes('/')) throw new AgentError('not-live', 'Invalid session key');
+    if (typeof id !== 'string' || !id || /#missing-\d+$/.test(id)) throw new AgentError('not-found', 'Image not found');
+    const source = (await this.#library.ready()).get(key);
+    if (source?.id && id.startsWith(source.id + '-')) {
+      const branch = await this.#library.open(key, (origin, signal) => this.#readOrigin(origin, signal));
+      const image = branch.images.find(img => img.id === id);
+      if (image) return image;
+    }
+    const cwd = live?.session.cwd ?? source?.cwd ?? await this.workspaceRoot(key);
+    if (!cwd) throw new AgentError('not-found', 'Image not found');
+    return this.#catalogImage(key, id, source, cwd);
+  }
+
+  async #readOrigin({ key, id }, signal) {
+    const image = await this.image(key, id);
+    return image.read(signal);
+  }
+
+  async #catalogImage(key, id, source, cwd) {
+    const slash = key.indexOf('/');
+    const backendId = key.slice(0, slash);
+    const sessionId = source?.nativeId ?? key.slice(slash + 1);
+    this.#checkEnabled(backendId);
+    const backend = (await this.#backends()).backends.get(backendId);
+    if (backendId === 'codex' && /#\d+$/.test(id)) {
+      const ref = await codexImage(sessionId, id);
+      if (ref) return ref;
+    }
+    const page = await backend?.catalog?.preview?.(sessionId, { cwd, limit: Number.MAX_SAFE_INTEGER });
+    for (const event of page?.events ?? []) {
+      if (event.type !== 'user.message') continue;
+      const image = event.images?.find(img => img.id === id);
+      if (image) return image;
+    }
+    throw new AgentError('not-found', 'Image not found');
+  }
+
+  async organize(backendId, sessionId, { action, value, through }) {
     const backend = (await this.#backends()).backends.get(backendId);
     if (!backend) throw new AgentError('unknown-backend','Unknown backend');
     const key = backendId + '/' + sessionId;
     await this.#library.ready();
     this.#library.get(key);
     if (action === 'fork') {
-      const fork = await this.#library.fork(backendId, messages, cwd, value);
+      if (typeof value !== 'string' || !value.trim() || (through !== undefined && (typeof through !== 'string' || !through))) {
+        throw new AgentError('bad-request', 'Invalid fork title or reply');
+      }
+      if (!this.#live.has(key)) {
+        const cwd = await this.workspaceRoot(key);
+        if (!cwd) throw new AgentError('not-found', 'Source session not found');
+        await this.start({ backendId, target: { kind: 'resume', sessionId, cwd } });
+      }
+      const live = this.#require(key);
+      const { user, reply, events } = replyBoundary(logOf(live), through);
+      const native = live.session.capabilities.fork;
+      const anchor = backendId === 'codex' ? user?.anchor : reply.anchor;
+      const cwd = live.session.cwd;
+      let fork;
+      if (native && anchor && !live.branch.prefix) {
+        const { sessionId: id } = await native.fork(anchor, value);
+        fork = { id, cwd, title: value };
+        const layouts = Object.fromEntries(events.filter(e => e.type === 'user.message' && e.images?.length)
+          .map(e => [e.id, { marks: e.imageMarks ?? e.images.map((_, i) => [Buffer.byteLength(e.text), i + 1]), ids: e.images.map(img => img.id) }]));
+        await this.#library.update(backendId + '/' + id, row => ({ ...row, title: value, layouts }));
+      } else {
+        fork = await this.#library.fork(backendId, forkMessages(live, events), cwd, value);
+      }
+      this.#invalidateCatalog(backendId);
       this.#changed(backendId, true);
       return fork;
     }
@@ -1432,15 +1497,15 @@ export class AgentHub {
     const key = backendId + '/' + sessionId;
     const record = (await this.#library.ready()).get(key);
     const branch = await this.#library.open(key);
-    if (record?.id && !record.nativeId) return { events: this.#library.project(key,branch,[],true), hasEarlier:false };
+    if (record?.id && !record.nativeId) return { events: this.#library.project(key, branch, [], { history: true }).map(e => e.images ? { ...e, images: e.images.map(imageOf) } : e), hasEarlier:false };
     if (backend.catalog?.preview === undefined) throw new AgentError('unsupported', `${backendId} cannot preview a saved session`);
     const nativeId = record?.nativeId ?? sessionId;
-    const recent = backendId === 'codex' ? await largeCodexPreview(nativeId, limit, undefined, before) : undefined;
-    const preview = recent ?? await backend.catalog.preview(nativeId, { cwd, limit: limit ?? Number.MAX_SAFE_INTEGER });
+    const load = () => backend.catalog.preview(nativeId, { cwd, limit: limit ?? Number.MAX_SAFE_INTEGER });
+    const preview = backendId === 'codex' ? await codexPreview(nativeId, { limit, before }, load) : await load();
     if (preview === undefined) return null;
-    const events = this.#library.project(key, branch, preview.events, !recent?.next)
+    const events = this.#library.project(key, branch, preview.events, { history: true, first: !preview.next })
       .map(event => (IMAGE_EVENTS.has(event.type) && event.images?.length ? { ...event, images: event.images.map(imageOf) } : event));
-    if (recent) return { events, hasEarlier: recent.hasEarlier, next: recent.next };
+    if (preview.paginated) return { events, hasEarlier: preview.hasEarlier, next: preview.next };
     if (before > events.length) throw new AgentError('bad-request', 'stale preview cursor');
     const end = before ?? events.length;
     let from = end, bytes = 0;
@@ -1580,7 +1645,7 @@ export class AgentHub {
     await this.settings();
     await this.#library.ready();
     const record = requestedKey && this.#library.get(requestedKey);
-    const branch = record?.id ? await this.#library.open(requestedKey) : {};
+    const branch = record?.id ? await this.#library.open(requestedKey, (origin, signal) => this.#readOrigin(origin, signal)) : {};
     if (record?.id || record?.nativeId) target = record.nativeId
       ? {kind:'resume', sessionId:record.nativeId, cwd:record.cwd ?? target.cwd} : {kind:'create',cwd:record.cwd};
     const backend = (await this.#backends()).backends.get(backendId);
@@ -1652,7 +1717,7 @@ export class AgentHub {
         append = replay.append;
         buffered = buffered.map(append);
       }
-      history = this.#library.project(key,branch,seed,true);
+      history = this.#library.project(key, branch, seed, { history: true });
       if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     } catch (error) {
       live.unsubscribe?.();
@@ -1785,12 +1850,6 @@ export class AgentHub {
     };
   }
 
-  image(key, id) {
-    const ref = this.#require(key).images.get(id);
-    if (ref === undefined) throw new AgentError('not-found', 'no such image in this session');
-    return ref;
-  }
-
   async workspaceRoot(key) {
     const known = this.#live.get(key)?.session.cwd ?? this.#closedLogs.get(key)?.cwd;
     if (known) return known;
@@ -1899,28 +1958,41 @@ export class AgentHub {
       }
       placement = 'followup';
     }
-    try {
-      const result = await this.#send(live, input, staged, placement);
-      return result;
-    } catch (error) {
-      throw error;
-    }
+    if (live.branch.seeding) return refuse('The fork is still loading its history', staged);
+    return this.#send(live, input, staged, placement);
   }
 
   async #send(live, input, staged, placement) {
+    let layout;
     if (staged) {
       const marks = input.images.map(image => image.mark);
       const marked = marks.every(m => Array.isArray(m) && m.length === 2 &&
         Number.isSafeInteger(m[0]) && m[0] >= 0 && Number.isSafeInteger(m[1]) && m[1] > 0);
-      live.inputImages.set(input.clientMessageId, { refs: staged.refs, marks: marked ? marks : undefined });
+      layout = { marks: marked ? marks : staged.refs.map((_, i) => [Buffer.byteLength(input.text), i + 1]) };
+      live.inputImages.set(input.clientMessageId, { refs: staged.refs, layout });
     }
     const seed = live.branch.first;
-    if (seed) live.branch.first = false;
-    const result = await live.session.submit({ text: seed ? live.branch.prefix + input.text : input.text, clientMessageId: input.clientMessageId,
-      ...(staged ? { images: staged.refs } : {}) }, placement);
-    if (seed && result.accepted === false && result.dropped) live.branch.first = true;
-    if ((live.branch.prefix || live.branch.rebound) && result.accepted !== false) {
-      await this.#library.update(live.key, row => ({ ...row, nativeId:live.session.ref.sessionId, updatedAt:Date.now() }));
+    let result;
+    if (seed) live.branch.seeding = true;
+    try {
+      const inherited = seed ? await branchInput(live.branch) : [];
+      const images = inherited.concat(staged?.refs ?? []);
+      result = await live.session.submit({ text: seed ? live.branch.prefix + input.text : input.text,
+        clientMessageId: input.clientMessageId, ...(images.length ? { images } : {}) }, placement);
+    } finally {
+      if (seed) {
+        live.branch.seeding = false;
+        live.branch.first = !result || result.accepted === false;
+      }
+    }
+    const binding = live.branch.prefix || live.branch.rebound;
+    if ((binding || layout) && result.accepted !== false) {
+      await this.#library.update(live.key, row => ({
+        ...row,
+        ...(binding && { nativeId: live.session.ref.sessionId, updatedAt: Date.now() }),
+        ...(seed && { missing: live.branch.missing }),
+        ...(layout && { layouts: { ...row.layouts, [input.clientMessageId]: layout } }),
+      }));
       live.branch.rebound = false;
     }
     if (result.accepted === false && result.dropped !== true) {
@@ -2729,9 +2801,10 @@ export class AgentHub {
     }
     let images = event.images;
     if (event.type === 'user.message' && live.inputImages.has(event.id)) {
-      const { refs, marks } = live.inputImages.get(event.id);
+      const { refs, layout } = live.inputImages.get(event.id);
       if (!images?.length) images = refs;
-      if (marks) event = { ...event, imageMarks: marks };
+      else layout.ids = images.map(image => image.id);
+      event = { ...event, imageMarks: layout.marks };
       live.inputImages.delete(event.id);
     }
     if (!IMAGE_EVENTS.has(event.type) || !images?.length) return event;

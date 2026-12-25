@@ -48,10 +48,10 @@ impl Viewer {
         let id = &menu["id"];
         let (w, h) = self.visible;
         match key {
-            Esc | Char('q') => out.push(json!({"id":id,"cancel":true})),
-            Enter => out.push(json!({"id":id})),
-            Left | Right if menu["gallery"] == true => {
-                let step = if key == Left { -1 } else { 1 };
+            Char('q') => out.push(json!({"id":id,"cancel":true})),
+            Char('c') => out.push(json!({"id":id,"step":"copy"})),
+            Char('p' | 'n') if menu["gallery"] == true => {
+                let step = if key == Char('p') { -1 } else { 1 };
                 out.push(json!({"id":id,"step":step}));
             }
             Char('+' | '=') => self.zoom = Some(self.scale * 1.25),
@@ -133,7 +133,7 @@ impl Viewer {
         } else {
             format!("{:.0}%", self.scale * 100.)
         };
-        let arrows = if gallery { "←/→ switch   " } else { "" };
+        let switch = if gallery { "p/n switch  " } else { "" };
         let mode = if self.texture.is_none() {
             " · blocks"
         } else {
@@ -141,7 +141,7 @@ impl Viewer {
         };
         let mut hint = Line::from(format!("{size}{mode}   ").fg(palette::SAPPHIRE));
         hint.spans.extend(palette::hint_spans(&format!(
-            "+/- zoom   0 fit   1 actual   hjkl pan   {arrows}Esc back"
+            "+/- zoom  c copy  0 fit  1 actual  hjkl pan  {switch}q back"
         )));
         f.render_widget(hint, Rect::new(rect.x, rect.bottom() - 1, rect.width, 1));
     }

@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
 import { dimensions } from '../agents/image-input.js';
 import { prepareImages, historyImage } from './images.js';
+import { promptAction, promptMime, pastePrompt } from './prompt-actions.js';
 import { copyReply } from './clipboard.js';
 import { connect } from './link.js';
 import { UI, cancel, option } from './ui.js';
@@ -189,10 +190,11 @@ export class App extends SessionContext {
   }
   async readClipboard() {
     if (process.env.SSH_TTY || process.env.SSH_CONNECTION || process.env.SSH_CLIENT) {
-      const { error, text, base64, extension, typed } = await this.ui.ask({ clipboard: true });
+      const { error, prompt, text, base64, extension, typed } = await this.ui.ask({ clipboard: true });
       try {
         if (error) throw Error(error);
-        if (base64) this.addImage('Clipboard.' + extension, Buffer.from(base64, 'base64'));
+        if (prompt) pastePrompt(this, prompt);
+        else if (base64) this.addImage('Clipboard.' + extension, Buffer.from(base64, 'base64'));
         else this.ui.send({ insert: text });
       } finally {
         if (typed) this.ui.send({ insert: typed });
@@ -200,17 +202,21 @@ export class App extends SessionContext {
       return;
     }
     const wayland = !!process.env.WAYLAND_DISPLAY;
-    const clip = (png) =>
+    const clip = (mime) =>
       exec(
         wayland ? 'wl-paste' : 'xclip',
         wayland
-          ? ['--no-newline', ...(png ? ['--type', 'image/png'] : [])]
-          : ['-selection', 'clipboard', '-o', ...(png ? ['-t', 'image/png'] : [])],
+          ? ['--no-newline', ...(mime ? ['--type', mime] : [])]
+          : ['-selection', 'clipboard', '-o', ...(mime ? ['-t', mime] : [])],
         { encoding: 'buffer', maxBuffer: 8 * 1024 * 1024 },
       );
-    const png = await clip(true).catch(() => null);
+    const prompt = await clip(promptMime).catch(error => {
+      if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw error;
+    });
+    if (prompt?.stdout.length) return pastePrompt(this, prompt.stdout.toString());
+    const png = await clip('image/png').catch(() => null);
     if (png?.stdout.length) this.addImage('Clipboard.png', png.stdout);
-    else this.ui.send({ insert: (await clip(false)).stdout.toString() });
+    else this.ui.send({ insert: (await clip()).stdout.toString() });
   }
   agentId(name) {
     const b = this.agents.find((b) =>
@@ -774,6 +780,7 @@ export class App extends SessionContext {
       return this.ui.send({ notice: 'Operation pending', rejected: event.ticket });
     }
     await this.run(async () => {
+      if (event.action === 'promptAction') return promptAction(this, event);
       if (event.action === 'sessionOptions') return sessionOptions(this, event.value);
       if (event.action === 'recent') return openTarget(this, event.value, event.open);
       if (event.action === 'paste') return this.clipboard();

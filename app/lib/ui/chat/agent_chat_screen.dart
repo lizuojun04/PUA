@@ -542,7 +542,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
   }
 
   bool _forking = false;
-  Future<void> _fork(ChatItem item) async {
+  Future<void> _fork(AssistantChatItem item) async {
     if (_forking) return;
     _forking = true;
     try {

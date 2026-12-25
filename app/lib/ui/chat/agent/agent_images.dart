@@ -6,15 +6,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../state/agent_backend_state.dart';
+import '../../../state/hosts_state.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../dsh_ui/dsh_ui_blocks.dart' show ViewerPicture;
 import '../media/media_viewer.dart' show openPictureViewer;
 
 final agentImageProvider = FutureProvider.autoDispose.family<Uint8List?, (String, String)>((ref, key) async {
-  final bytes = await ref.read(agentChatProvider.notifier).image(key.$2);
+  ref.watch(activeHostProvider);
+  final bytes = await ref.read(agentChatProvider.notifier).image(key.$1, key.$2);
   if (bytes == null) return null;
-  ref.keepAlive();
   return Uint8List.fromList(bytes);
 });
 
@@ -27,7 +28,7 @@ class AgentImageStrip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref.watch(agentChatProvider.select((v) => v.session?.key)) ?? '';
+    final session = ref.watch(agentChatProvider.select((v) => v.conversationKey)) ?? '';
     return SizedBox(
       height: _height,
       child: ListView.separated(

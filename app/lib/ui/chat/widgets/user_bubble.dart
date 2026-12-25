@@ -28,7 +28,6 @@ class UserBubble extends StatelessWidget {
     this.pendingLabel,
     this.pendingIcon = AppIcons.queued,
     this.pendingActions = const [],
-    this.onBranch,
     this.onEdit,
     this.onQuote,
     this.onTap,
@@ -48,7 +47,6 @@ class UserBubble extends StatelessWidget {
 
   final VoidCallback? onEdit;
 
-  final VoidCallback? onBranch;
   final ValueChanged<String>? onQuote;
 
   final VoidCallback? onTap;
@@ -69,7 +67,6 @@ class UserBubble extends StatelessWidget {
         MessageAction.selectText,
         if (onQuote != null) MessageAction.quote,
         if (onEdit != null) MessageAction.edit,
-        if (onBranch != null) MessageAction.branch,
       ],
     );
     if (!context.mounted || action == null) return;
@@ -82,10 +79,8 @@ class UserBubble extends StatelessWidget {
         onEdit?.call();
       case MessageAction.quote:
         onQuote?.call(splitQuote(_shown).body);
-      case MessageAction.share || MessageAction.readAloud || MessageAction.regenerate:
+      case MessageAction.branch || MessageAction.share || MessageAction.readAloud || MessageAction.regenerate:
         break;
-      case MessageAction.branch:
-        onBranch?.call();
     }
   }
 
@@ -213,14 +208,6 @@ class UserBubble extends StatelessWidget {
                     duration: AppMotion.of(context, AppMotion.quick),
                     child: bubble,
                   ),
-                ),
-              if (onBranch != null)
-                IconButton(
-                  tooltip: MessageAction.branch.label,
-                  icon: const Icon(AppIcons.fork, size: 17),
-                  visualDensity: VisualDensity.compact,
-                  color: scheme.onSurfaceVariant,
-                  onPressed: onBranch,
                 ),
               if (generate case (:final header, description: _))
                 ConstrainedBox(

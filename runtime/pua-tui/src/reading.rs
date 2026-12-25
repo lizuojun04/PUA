@@ -51,6 +51,19 @@ impl State {
                     }
                     return true;
                 }
+                Enter | Char('C' | 'i') if !k.modifiers.intersects(M::CONTROL | M::ALT) => {
+                    if let Some(prompt) = self.transcript.prompt_row(top) {
+                        let choice = match k.code {
+                            Char('C') => Some("prompt"),
+                            Char('i') => Some("images"),
+                            _ => None,
+                        };
+                        self.out.push(json!({"action":"promptAction", "draft":self.head["id"], "prompt":prompt, "choice":choice}));
+                    } else {
+                        self.notice = "No prompt at this position".into();
+                    }
+                    return true;
+                }
                 Char('c') if k.modifiers.is_empty() => {
                     if let Some(prompt) = self.transcript.prompt_row(top) {
                         self.out.push(json!({

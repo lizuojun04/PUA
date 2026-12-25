@@ -31,6 +31,8 @@ pub struct Row {
     pub image_marks: Vec<(usize, u64)>,
     #[serde(rename = "imageRefs")]
     pub image_refs: Vec<String>,
+    #[serde(skip)]
+    missing: Vec<usize>,
     pub source: String,
     pub body: Option<String>,
     pub progress: Option<String>,
@@ -595,6 +597,21 @@ impl Row {
         line
     }
 
+    pub fn image_status(&mut self, id: &str, missing: bool) -> bool {
+        let mut changed = false;
+        for (i, key) in self.image_refs.iter().enumerate() {
+            if key == id && self.missing.contains(&i) != missing {
+                if missing {
+                    self.missing.push(i);
+                } else {
+                    self.missing.retain(|n| *n != i);
+                }
+                self.cache = None;
+                changed = true;
+            }
+        }
+        changed
+    }
     pub fn lines(&mut self, width: usize, expanded: bool) -> &Lines {
         if !self
             .cache
@@ -611,7 +628,7 @@ impl Row {
                     let body = if self.image_marks.is_empty() {
                         text.split('\n').map(|s| Line::from(s.to_owned())).collect()
                     } else {
-                        crate::attachments::user_lines(&self.text, &self.image_marks)
+                        crate::attachments::user_lines(&self.text, &self.image_marks, &self.missing)
                     };
                     let height = crate::history::height(self.image_refs.len(), width);
                     let mut content = vec![Line::default(); height];

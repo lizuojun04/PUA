@@ -139,17 +139,13 @@ test('F2 only resumes an unloaded target after confirmation and never applies se
   assert.deepEqual(opened, []);
 });
 
-test('F2 fork loads a sleeping source once after naming and clears progress on success or failure', async () => {
-  for (const failure of [null, 'open', 'attach', 'organize']) {
+test('F2 fork delegates loading a sleeping source to Host after naming and clears progress on success or failure', async () => {
+  for (const failure of [null, 'organize']) {
     const { app, rows, calls, opened, sent } = fixture();
     const call = app.link.call;
     app.link.call = async request => {
       assert.equal(app.ui.pending, true);
       if (request.op === failure) throw Error('Failed to ' + failure);
-      if (request.op === 'open') {
-        calls.push(request);
-        return { key: 'codex/c' };
-      }
       return call(request);
     };
     const run = app.input({ action: 'sessionOptions', value: rows[2].value });
@@ -169,11 +165,10 @@ test('F2 fork loads a sleeping source once after naming and clears progress on s
       assert.deepEqual(opened, []);
       assert.deepEqual(sent.filter(f => f.notice).map(f => f.notice), ['Failed to ' + failure]);
     } else {
-      assert.deepEqual(calls.map(r => r.op), ['open', 'attach', 'organize']);
-      assert.equal(calls[0].target.sessionId, 'c');
-      assert.equal(calls[1].key, 'codex/c');
-      assert.deepEqual(calls[2].messages, [{ role: 'user', text: 'selected' }]);
-      assert.equal(calls[2].value, 'Branch');
+      assert.deepEqual(calls.map(r => r.op), ['organize']);
+      assert.equal(calls[0].sessionId, 'c');
+      assert.equal(calls[0].messages, undefined);
+      assert.equal(calls[0].value, 'Branch');
       assert.deepEqual(opened.map(t => t.session), ['branch']);
     }
   }
@@ -206,10 +201,10 @@ test('fork and handoff read the targeted conversation without taking over the fo
     app.ui.prompt = async () => 'Branch';
     await sessionOptions(app, target);
     assert.equal(app.key, 'codex/a');
-    assert.deepEqual(calls[0], { op: 'attach', key: 'codex/b' });
     if (action === 'fork') {
-      assert.deepEqual(calls[1].messages, [{ role: 'user', text: 'selected' }]);
-      assert.equal(calls[1].sessionId, 'b');
+      assert.equal(calls[0].op, 'organize');
+      assert.equal(calls[0].messages, undefined);
+      assert.equal(calls[0].sessionId, 'b');
       assert.deepEqual(opened, [{ agent: 'codex', session: 'branch', cwd: '/chosen' }]);
     } else {
       assert.deepEqual(calls[1], { op: 'handoff', key: 'codex/b' });

@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/l10n.dart';
 import '../share_code/image_shrink.dart';
 import 'agent_backends_scan_state.dart';
-import 'agent_branch.dart';
 import 'agent_known_state.dart';
 import 'agent_settings_state.dart';
 import 'agent_transcript_cache.dart';
@@ -1242,23 +1241,21 @@ class AgentChatController extends Notifier<AgentChatView> {
     if (action == 'delete' || (action == 'rename' && state.conversationKey != key)) _cache.drop(host, key);
   }
 
-  Future<void> forkConversation({ChatItem? through}) async {
+  Future<void> forkConversation({AssistantChatItem? through, AgentSessionSummary? source}) async {
     final channel = _channel!;
     final key = state.conversationKey;
-    final id = state.sessionId;
+    final id = source?.id ?? state.sessionId;
     if (id == null) throw StateError('session-unavailable');
-    if (state.asleep) await wake();
-    if (!ref.mounted || channel != _channel || state.conversationKey != key || state.session == null) {
-      throw StateError('session-unavailable');
+    final anchor = through?.rowKey;
+    if (through != null && (anchor == null || !anchor.startsWith('a:') || through.streaming || through.interrupted)) {
+      throw StateError('reply-unavailable');
     }
-    final messages = dialogueThrough(state.items, through: through);
     final response = await channel.request('organize', {
       'backend': _backend,
       'sessionId': id,
       'action': 'fork',
-      'messages': messages,
-      'cwd': state.cwd,
-      'value': '${appL10n.agentForkTitle} · ${state.title ?? appL10n.commonNewChat}',
+      if (anchor != null) 'through': anchor.substring(2),
+      'value': '${appL10n.agentForkTitle} · ${source?.title ?? state.title ?? appL10n.commonNewChat}',
     });
     if (ref.mounted && channel == _channel && state.conversationKey == key) {
       await resume(AgentSessionSummary.fromJson(response));
@@ -1309,10 +1306,9 @@ class AgentChatController extends Notifier<AgentChatView> {
   Future<void> saveInstructionFile(String path, String text) =>
       _channel!.saveInstructionFile(state.session!.key, path, text);
 
-  Future<List<int>?> image(String id) async {
-    final key = state.session?.key;
+  Future<List<int>?> image(String key, String id) async {
     final connection = ref.read(chatConnectionProvider);
-    if (key == null || connection == null) return null;
+    if (state.conversationKey != key || connection == null) return null;
     try {
       return await connection.client.agentImage(key, id);
     } catch (_) {

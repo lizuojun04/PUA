@@ -100,7 +100,7 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
     assert.deepEqual(ok(await f.call({ op: 'subagent-stop', key, agentId: 'gone' })), { stopped: false });
     const { events, ...paging } = ok(await f.call({ op: 'subagent-history', key, agentId: 'task1' }));
     assert.deepEqual(events[0].images, [{ id: 'img1', width: 2, height: 3, mediaType: 'image/png' }]);
-    assert.equal(f.hub.image(key, 'img1'), image);
+    assert.equal(await f.hub.image(key, 'img1'), image);
     assert.deepEqual(paging, { parentAgentId: null, uuids: ['u1', 'u2'], hasOlder: true, skippedFromStart: 40, sourceCursor: 'next' });
     ok(await f.call({ op: 'subagent-history', key, agentId: 'task1', window: { count: 20, skipFromStart: 40, sourceCursor: 'next' } }));
     assert.deepEqual(f.calls.slice(2).map(call => call[2]), [undefined, { count: 20, skipFromStart: 40, sourceCursor: 'next' }]);

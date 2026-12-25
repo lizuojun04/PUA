@@ -1,4 +1,5 @@
 import { dimensions } from '../agents/image-input.js';
+import { writeFormats } from './clipboard.js';
 import { exec } from './config.js';
 
 async function fit(bin, original, limits, budget) {
@@ -82,16 +83,33 @@ export async function historyImage(app, { draft, imageId, attachment, number }) 
 }
 
 export async function previewImage(app, gallery, selected) {
-  let index = gallery.indexOf(selected);
+  gallery = gallery.slice();
+  let index = gallery.indexOf(selected), direction = 1;
+  let data;
   for (;;) {
     const image = gallery[index];
     if (image.loading) throw Error('Wait for the image to load.');
     if (image.unavailable) throw Error(image.error || 'Image unavailable. Paste it again.');
-    const data = image.base64 ?? await app.call('result-image', { imageId: image.id });
+    try {
+      data ??= image.base64 ?? await app.call('result-image', { imageId: image.id });
+    } catch (error) {
+      if (!['not-found', 'session-deleted', 'ENOENT'].includes(error.code)) throw error;
+      gallery.splice(index, 1);
+      if (!gallery.length) throw Error('[Image not found]');
+      index = (index + (direction < 0 ? -1 : 0) + gallery.length) % gallery.length;
+      continue;
+    }
     const name = image.name || 'Image';
-    if (gallery.length === 1) return app.ui.view(name, data, 'image');
-    const step = await app.ui.view(`${index + 1}/${gallery.length} · ${name}`, data, 'image', true);
+    const title = gallery.length > 1 ? (index + 1) + '/' + gallery.length + ' · ' + name : name;
+    const step = gallery.length > 1 ? await app.ui.view(title, data, 'image', true) : await app.ui.view(title, data, 'image');
+    if (step === 'copy') {
+      const bytes = Buffer.from(data, 'base64');
+      await writeFormats(app, { [dimensions(bytes).mediaType]: bytes }, 'image');
+      continue;
+    }
     if (!step) return;
+    direction = step;
+    data = undefined;
     index = (index + step + gallery.length) % gallery.length;
   }
 }

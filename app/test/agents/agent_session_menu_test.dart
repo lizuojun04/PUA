@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:dsh_app/desktop/platform.dart';
+import 'package:dsh_app/ui/chat/widgets/attachments.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/gestures.dart';
 import 'package:dsh_app/ui/chat/widgets/message_selection.dart';
-import 'package:dsh_app/state/agent_branch.dart';
 import 'package:dsh_app/ui/chat/agent_chat_list.dart';
 import 'package:dsh_app/ui/shell/drawer/agent_session_list.dart';
 import 'package:dsh_app/ui/shell/drawer/agent_session_menu.dart';
@@ -13,21 +16,29 @@ import '../chat/support/harness.dart';
 
 void main() {
   setUpAll(loadTestFonts);
-  test('Fork and review stop at the chosen message even if the same text is repeated', () {
-    UserChatItem user(int seq, String id) =>
-        UserChatItem(seq: seq, requestId: id, time: DateTime(2026), text: 'same', images: const [], files: const []);
-    const first = AssistantChatItem(id: 'first', text: 'first reply', reasoning: 'secret');
-    const last = AssistantChatItem(id: 'last', text: 'later', reasoning: '', streaming: true);
-    final items = <ChatItem>[user(1, 'one'), first, user(3, 'two'), last];
-    expect(dialogueThrough(items, through: user(5, 'two')).map((m) => m['text']), ['same', 'first reply', 'same']);
-    expect(dialogueThrough(items, through: first), [
-      {'role': 'user', 'text': 'same'},
-      {'role': 'assistant', 'text': 'first reply'},
-    ]);
-    expect(dialogueThrough(items, through: user(1, 'one')), hasLength(1));
-    expect(() => dialogueThrough(items, through: last), throwsStateError);
-    expect(() => dialogueThrough(items, through: user(1, 'absent')), throwsStateError);
+  testWidgets('missing agent photo is a red label in the attachment slot on phone', (tester) async {
+    usePhoneView(tester);
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: SentAttachments.held([
+            (
+              tag: 'gone',
+              name: null,
+              width: null,
+              height: null,
+              watch: (_) => const AsyncData<Uint8List?>(null),
+              read: (_) async => null,
+            ),
+          ]),
+        ),
+      ),
+    );
+    final missing = find.text('[Image not found]');
+    expect(missing, findsOneWidget);
+    expect(tester.widget<Text>(missing).style?.color, Theme.of(tester.element(missing)).colorScheme.error);
   });
+
   testWidgets('long press opens all six session actions without switching', (tester) async {
     usePhoneView(tester);
     const session = AgentSessionSummary(id: 'one', title: '搜索小红书具身智能帖子', cwd: '/root/workspace');
@@ -59,7 +70,7 @@ void main() {
     expect(picked, SessionAction.fork);
   });
 
-  testWidgets('each message forks', (tester) async {
+  testWidgets('only the completed reply offers a fork', (tester) async {
     debugDesktop = true;
     addTearDown(() => debugDesktop = false);
     final items = <ChatItem>[
@@ -83,9 +94,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final forks = find.byTooltip('从这里 Fork');
-    expect(forks, findsNWidgets(2));
-    await tester.tap(forks.first);
-    expect(picked, items.first);
+    expect(forks, findsOneWidget);
     await tester.tap(forks.last);
     expect(picked, items.last);
     Future<void> menu() async {
@@ -98,8 +107,6 @@ void main() {
     }
 
     await menu();
-    await tester.tap(find.text('从这里 Fork'));
-    await tester.pumpAndSettle();
-    expect(picked, items[1]);
+    expect(find.text('从这里 Fork'), findsNothing);
   });
 }

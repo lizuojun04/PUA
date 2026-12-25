@@ -173,7 +173,7 @@ for (const echoed of [undefined, []]) {
     const event = hub.attach(key, () => {}).events.find(e => e.type === 'user.message');
     assert.equal(event.id, 'confirmed');
     assert.deepEqual(Object.keys(event.images[0]).sort(), ['height', 'id', 'mediaType', 'name', 'width']);
-    assert.deepEqual(Buffer.from(await hub.image(key, event.images[0].id).read()), pngBytes);
+    assert.deepEqual(Buffer.from(await (await hub.image(key, event.images[0].id)).read()), pngBytes);
     assert.equal(session.submitted.length, 1);
   });
 }
@@ -259,7 +259,7 @@ for (const image of [true, false, undefined]) {
     const user = events.find(event => event.type === 'user.message');
     assert.equal(user.id, 'image-1');
     assert.equal(user.images?.length, 25);
-    assert.deepEqual(Buffer.from(await hub.image(key, user.images[0].id).read()), pngBytes);
+    assert.deepEqual(Buffer.from(await (await hub.image(key, user.images[0].id)).read()), pngBytes);
     assert.equal(JSON.stringify(events).includes(PNG), false);
     assert.ok(events.some(event => event.type === 'assistant.message' && event.blocks.some(block => block.text === 'image received')));
 
@@ -272,3 +272,43 @@ for (const image of [true, false, undefined]) {
     assert.ok(transcript.rows.some(row => row.kind === 'error' && row.text.includes('Provider refused the image')));
   });
 }
+
+test('native Codex fork includes the selected answer and its images and excludes subsequent turns', async t => {
+  const {codexBackend} = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
+  const cwd = mkdtempSync(join(tmpdir(), 'pua-fork-'));
+  const turns = [1, 2].map(i => ({id:'turn-'+i, status:'completed', items:[
+    {type:'userMessage', id:'user-'+i, clientId:'client-'+i, content:[
+      {type:'text', text:'same'}, {type:'image', url:'data:image/png;base64,'+PNG},
+    ]},
+    {type:'agentMessage', id:'reply-'+i, text:'same answer'},
+  ]}));
+  let branch;
+  const rpc = {
+    async call(method, args) {
+      if (method === 'thread/resume') {
+        const data = args.threadId === 'branch' ? branch : turns;
+        return {model:'test-model', thread:{id:args.threadId, turns:data}, initialTurnsPage:{data:data.toReversed(), nextCursor:null}};
+      }
+      if (method === 'thread/fork') {
+        assert.equal(args.lastTurnId, 'turn-1');
+        branch = turns.slice(0, 1);
+        return {thread:{id:'branch'}};
+      }
+      return {};
+    },
+    attach(){return ()=>{};}, onGlobalRequest(){}, onGlobal(){return ()=>{};},
+  };
+  const backend = {id:'codex', descriptor:{label:'Codex'}, open: target => codexBackend.open(target, {
+    cwd, locale:()=> 'en', debug(){}, sharedCodex:async()=>({hub:rpc,release(){}}),
+  }, {executable:{path:'codex',version:'0.180.0'},env:{HOME:cwd}})};
+  const hub = new AgentHub({dataRoot:cwd, load:async()=>({codexBackend:backend,claudeBackend:{id:'claude'},ACP_PRESETS:[]})});
+  t.after(async()=>{await hub.dispose();rmSync(cwd,{recursive:true,force:true});});
+  const resume = sessionId => hub.start({backendId:'codex', target:{kind:'resume', sessionId, cwd}});
+  await resume('thread');
+  await assert.rejects(hub.organize('codex','thread',{action:'fork',value:'no',through:'client-1'}),{code:'reply-unavailable'});
+  const row = await hub.organize('codex','thread',{action:'fork',value:'new',through:'turn-1#1'});
+  const key = await resume(row.id);
+  const messages = hub.attach(key,()=>{}).events.filter(e=>e.type.endsWith('.message'));
+  assert.deepEqual(messages.map(e=>e.id ?? e.attemptId), ['client-1','turn-1#1']);
+  assert.deepEqual(Buffer.from(await (await hub.image(key,messages[0].images[0].id)).read()),pngBytes);
+});

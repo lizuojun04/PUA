@@ -1,6 +1,7 @@
 import { button, choice, field, form, toggle } from './form.js';
 import { grouped, cancel, option } from './ui.js';
 import { read, update } from './config.js';
+import { previewImage } from './images.js';
 import { permissionOf } from '../agents/asks.js';
 
 export function target(s) {
@@ -185,7 +186,10 @@ async function fileOptions(app, { path, name }) {
         return app.external(path);
       }
       const text = await link.call({ op: 'read', path, image });
-      await ui.view(name, text, image ? 'image' : /\.md$/i.test(name) ? 'assistant' : 'code:' + name.split('.').pop());
+      if (image) {
+        const picture = { name, base64: text };
+        await previewImage(app, [picture], picture);
+      } else await ui.view(name, text, /\.md$/i.test(name) ? 'assistant' : 'code:' + name.split('.').pop());
       return true;
     },
   );

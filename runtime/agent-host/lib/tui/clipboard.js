@@ -35,3 +35,21 @@ export async function copyText(ui, text, label) {
   ui.send({ terminalCopy: text });
   return 'Sent ' + label + ' to terminal clipboard';
 }
+
+export async function writeFormats(app, formats, label) {
+  const { ui } = app;
+  if (app.notificationView?.terminal) {
+    const data = Object.fromEntries(Object.entries(formats).map(([mime, content]) => [mime, Buffer.from(content).toString('base64')]));
+    const { error } = await ui.ask({ clipboard: true, write: data });
+    if (error) throw Error(error);
+    return ui.notice('Copied ' + label);
+  }
+  const [mime, content] = Object.entries(formats)[0];
+  const env = process.env;
+  if (!env.SSH_CONNECTION && !env.SSH_TTY && !env.SSH_CLIENT) {
+    const ok = env.WAYLAND_DISPLAY ? await write(content, 'wl-copy', '--type', mime)
+      : env.DISPLAY && await write(content, 'xclip', '-selection', 'clipboard', '-in', '-t', mime);
+    if (ok) return ui.notice('Copied ' + label + (formats['text/plain'] ? ' for PUA' : ''));
+  }
+  throw Error('Image copy requires a desktop clipboard or Kitty with terminal passthrough.');
+}

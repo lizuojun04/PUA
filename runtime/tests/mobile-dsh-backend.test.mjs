@@ -125,13 +125,10 @@ test('native DSH opens, streams, cancels, previews, resumes, forks and deletes t
   assert.ok(page.events.some(e => e.type === 'assistant.message'));
   assert.ok((await hub.sessions('dsh')).some(s => s.id === sessionId));
   assert.equal(await hub.start({backendId:'dsh',target:{kind:'resume',cwd:dir,sessionId}}), key);
+  const row = await hub.organize('dsh', sessionId, {action:'fork', value:'a new branch'});
   await hub.close(key);
   await hub.close(other);
   assert.equal(engine.endpoint,null);
-  const row = await hub.organize('dsh', sessionId, {
-    action:'fork', value:'a new branch', cwd:dir,
-    messages:[{role:'user',text:'hello'}, {role:'assistant',text:'hello hub'}],
-  });
   const resume = () => hub.start({backendId:'dsh',target:{kind:'resume',cwd:dir,sessionId:row.id}});
   const fork = await resume();
   assert.equal(fork,'dsh/'+row.id);

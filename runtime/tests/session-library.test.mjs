@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -27,10 +27,10 @@ for (const root of ['bridge/pua-bridge','agent-host']) {
           return {
             ref:{backendId:id,sessionId}, cwd:dir,status:'idle',capabilities:{},
             history:async ()=>[...log], subscribe(f) { emit=f;return ()=>{}; },
-            async submit({text,clientMessageId}) {
-              sent.push({id,text});
+            async submit({text,clientMessageId,images}) {
+              sent.push({id,text,images});
               const events = [
-                {type:'user.message',id:clientMessageId,text},
+                {type:'user.message',id:clientMessageId,text,images},
                 {type:'turn.start',turn:1},
                 {type:'assistant.message',attemptId:randomUUID(),blocks:[{type:'text',text:'advice'}]},
                 {type:'turn.end',turn:1,reason:{kind:'completed'}},
@@ -68,10 +68,41 @@ for (const root of ['bridge/pua-bridge','agent-host']) {
     await assert.rejects(next.start({backendId:'one',target:{kind:'resume',sessionId:id}}),{code:'session-deleted'});
   });
 
-  const messages = [{role:'user',text:'question'},{role:'assistant',text:'selected answer'}];
+  test(root+' restores fork image references after detach, never persists bytes and preserves missing slots',async t=>{
+    const {hub,key,id,edit,dir,adapters,restart,sent}=await setup(t);
+    const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const images=[0,3].map((offset,i)=>({base64:png,mediaType:'image/png',mark:[offset,i+1]}));
+    await hub.submit(key,{clientMessageId:'first',text:'前后',images});
+    const raw=(await adapters[0].catalog.preview(id)).events[0];
+    raw.images[0].read=async()=>{throw Object.assign(Error('gone'),{code:'ENOENT'});};
+    raw.images[1].read=async()=>Buffer.from(png,'base64');
+    const through=hub.attach(key,()=>{}).events.find(e=>e.type==='assistant.message').attemptId;
+    await hub.submit(key,{clientMessageId:'last',text:'excluded'});
+    await assert.rejects(edit('fork','bad',{through:'first'}),{code:'reply-unavailable'});
+    await hub.close(key);
+    const row=await edit('fork','images',{through,messages:[{role:'user',text:'forged'}]});
+    const stored=await readFile(join(dir,'conversations',row.id+'.json'),'utf8');
+    assert.ok(!stored.includes(png) && !stored.includes('forged') && !stored.includes('excluded'));
+    const next=await restart();
+    const preview=await next.preview('one',row.id);
+    const saved=preview.events.find(e=>e.type==='user.message');
+    assert.equal((await (await next.image('one/'+row.id,saved.images[1].id)).read()).toString('base64'),png);
+    const branch=await next.start({backendId:'one',target:{kind:'resume',sessionId:row.id,cwd:dir}});
+    const history=next.attach(branch,()=>{}).events;
+    const user=history.find(e=>e.type==='user.message');
+    assert.deepEqual(user.imageMarks,[[0,1],[3,2]]);
+    assert.equal((await (await next.image(branch,user.images[1].id)).read()).toString('base64'),png);
+    await next.submit(branch,{clientMessageId:'another',text:'continue'});
+    assert.ok(sent.at(-1).text.includes('[Image not found]前[Image #1]后'));
+    assert.equal(sent.at(-1).images.length,1);
+    assert.equal((await sent.at(-1).images[0].read()).toString('base64'),png);
+    assert.deepEqual(next.attach(branch,()=>{}).events.filter(e=>e.type==='user.message').map(e=>[e.text,e.images?.length]),[['前后',2],['continue',0]]);
+  });
+
   test(root+' forks a durable dialogue and injects it once without polluting the original',async t=>{
     const {hub,key,edit,restart,dir,sent}=await setup(t);
-    const row=await edit('fork','branch',{messages});
+    await hub.submit(key,{clientMessageId:randomUUID(),text:'question'});
+    const row=await edit('fork','branch');
     const target = {kind:'resume',sessionId:row.id,cwd:dir};
     assert.equal((await hub.preview('one',row.id)).events[0].text,'question');
     const branch = await hub.start({backendId:'one',target});
@@ -79,16 +110,16 @@ for (const root of ['bridge/pua-bridge','agent-host']) {
     const received=[];
     hub.attach(branch,p=>received.push(...p.events??[]));
     await hub.submit(branch,{clientMessageId:randomUUID(),text:'continue'});
-    assert.ok(sent[0].text.includes('selected answer'));
+    assert.ok(sent[1].text.includes('advice'));
     assert.equal(received.find(e=>e.type==='user.message').text,'continue');
-    assert.equal(hub.attach(key,()=>{}).events.filter(e=>e.type==='user.message').length,0);
+    assert.equal(hub.attach(key,()=>{}).events.filter(e=>e.type==='user.message').length,1);
     const next=await restart();
     assert.equal((await next.sessions('one')).length,2);
     assert.equal(await next.start({backendId:'one',target}),branch);
     const history=next.attach(branch,()=>{}).events;
     assert.deepEqual(history.filter(e=>e.type==='user.message').map(e=>e.text),['question','continue']);
     await next.submit(branch,{clientMessageId:randomUUID(),text:'next'});
-    assert.equal(sent[1].text,'next');
+    assert.equal(sent[2].text,'next');
     await next.organize('one',row.id,{action:'delete'});
     assert.equal((await next.sessions('one')).length,1);
   });

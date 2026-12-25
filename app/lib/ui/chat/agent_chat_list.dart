@@ -70,7 +70,7 @@ class AgentChatList extends ConsumerStatefulWidget {
 
   final ValueChanged<String>? onQuote;
 
-  final ValueChanged<ChatItem>? onFork;
+  final ValueChanged<AssistantChatItem>? onFork;
 
   final ValueChanged<int>? onOpenTurn;
 
@@ -244,7 +244,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
   Widget? _sentAttachments(String key, List<String> files) {
     final images = widget.transcript?.imagesOf(key) ?? const [];
     if (images.isEmpty && files.isEmpty) return null;
-    final session = ref.read(agentChatProvider).session?.key ?? '';
+    final session = ref.read(agentChatProvider).conversationKey ?? '';
     return SentAttachments.held(
       files: [for (final path in files) FileAttachment(name: path.split(RegExp(r'[\\/]')).last)],
       <HeldPicture>[
@@ -281,7 +281,17 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
           : item,
       showActions: showActions,
       onQuote: widget.readOnly ? null : widget.onQuote,
-      onBranch: widget.readOnly || widget.onFork == null ? null : () => widget.onFork!(item),
+      onBranch:
+          widget.readOnly ||
+              widget.onFork == null ||
+              !showActions ||
+              (footnote != null && !(footnote.endReason?.isCompleted ?? false)) ||
+              item.streaming ||
+              item.interrupted ||
+              item.isCommentary ||
+              item.text.trim().isEmpty
+          ? null
+          : () => widget.onFork!(item),
       footnote: footnote == null
           ? null
           : TurnFootnote(
@@ -296,7 +306,6 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
   Widget _sent(UserChatItem item, String key) {
     final (:text, :files) = splitUploadedFiles(item.text);
     return UserBubble(
-      onBranch: widget.readOnly || widget.onFork == null ? null : () => widget.onFork!(item),
       text: text,
       attachments: _sentAttachments('u${item.seq}', files),
       onQuote: widget.readOnly ? null : widget.onQuote,

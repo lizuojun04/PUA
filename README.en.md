@@ -22,7 +22,7 @@ Open an agent’s details under **Agents** to uninstall a PUA-managed installati
 
 Long-press a conversation in the left drawer to rename, pin, fork, migrate, archive or delete it. Long-press again to unpin or restore it. The right panel shows a read-only title. Renaming updates an open engine session when supported. PUA stores an alias otherwise. Deletion clears the PUA entry and cache. DSH also deletes the native session. Other CLIs may retain their own histories.
 
-- **Fork** creates an independent conversation with the same agent. Tap the branch icon below a sent message or completed reply to include the dialogue text through that message. AgentHub supplies this context on the first submission. The original conversation stays intact and both sessions share workspace files.
+- **Fork** creates an independent chat with the same agent. Use the branch icon under a completed reply, or press F1 in the TUI, choose a prompt with `[` and `]`, and press Enter. The branch includes that turn’s reply. Forking from the session menu uses the last completed reply. The harness retains the images. Missing images appear as `[Image not found]` in red. The original conversation stays intact and both sessions share workspace files.
 - **Migrate** lets you preview a summary or transcript and continue with another agent. The original conversation remains available.
 
 ## Local Android architecture

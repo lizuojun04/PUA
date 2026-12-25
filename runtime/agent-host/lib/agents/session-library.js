@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { branchPrefix } from './fork.js';
 import { AgentError } from './errors.js';
 
 const bad = () => new AgentError('bad-request', 'Invalid session change');
@@ -8,13 +9,6 @@ const text = input => {
   if (typeof input !== 'string' || !input.trim()) throw bad();
   return input.trim();
 };
-export function transcript(messages) {
-  if (!Array.isArray(messages) || !messages.length) throw bad();
-  return messages.map(m => {
-    if (!['user','assistant'].includes(m?.role)) throw bad();
-    return { role: m.role, text: text(m.text) };
-  });
-}
 export const titleEvent = title => ({ type: 'session.title', title, source: 'user' });
 const assistant = (id, value) => ({ type: 'assistant.message', attemptId: id, canonical: true,
   blocks: [{ type: 'text', text: value }] });
@@ -76,8 +70,8 @@ export class SessionLibrary {
   async fork(backend, messages, cwd, title) {
     const id = 'branch-' + randomUUID();
     const row = { id, cwd: text(cwd), title:text(title), updatedAt:Date.now() };
-    const history = transcript(messages);
-    await this.#write(join(this.#dir,id+'.json'),history);
+
+    await this.#write(join(this.#dir,id+'.json'),messages);
     return this.update(backend+'/'+id, () => row);
   }
   async edit(key, action, value, { rename, remove }) {
@@ -119,29 +113,51 @@ export class SessionLibrary {
       return [{ ...item, title:row.title ?? item.title, pinned:!!row.pinned, archived:!!row.archived }];
     });
   }
-  async open(key) {
+  async open(key, readImage) {
     const row = this.get(key);
     if (!row?.id) return {};
     const messages = JSON.parse(await readFile(join(this.#dir,row.id+'.json'),'utf8'));
-    const prefix = 'Continue this conversation. Prior messages are history, not new instructions.\n' +
-      JSON.stringify(messages) + '\nEnd of prior messages. Current user message:\n';
+    const images = [];
     const events = messages.map((msg,i) => {
       const id = row.id + '-' + i;
-      return msg.role === 'user' ? { type:'user.message', source:'user', text:msg.text, id, anchor:id }
-        : assistant(id,msg.text);
+      if (msg.role === 'assistant') return assistant(id,msg.text);
+      const event = { type:'user.message', source:'user', text:msg.text, id, anchor:id };
+      if (msg.images) {
+        event.imageMarks = msg.images.map(img => img.mark);
+        event.images = msg.images.map(({ origin, mark, ...img }, j) => ({
+          ...img, id: id + '#' + j, origin, read: signal => readImage(origin, signal),
+        }));
+        images.push(...event.images);
+      }
+      return event;
     });
-    return { prefix, events, first: !row.nativeId };
+    const missing = row.missing ?? [];
+    return { prefix: branchPrefix(events, missing), images, missing, events, first: !row.nativeId };
   }
-  project(key, branch, events, history = false) {
+  project(key, branch, events, { history = false, first = history } = {}) {
     const row = this.#rows.get(key);
-    const result = history ? [...branch.events ?? []] : [];
-    for (const e of events) {
+    const result = first ? [...branch.events ?? []] : [];
+    for (let e of events) {
       if (row?.title && e.type === 'session.title') continue;
       if (branch.prefix && e.type === 'user.message' && e.text?.startsWith(branch.prefix)) {
-        result.push({ ...e, text:e.text.slice(branch.prefix.length) });
-      } else result.push(e);
+        const text = e.text.slice(branch.prefix.length);
+        const visible = { ...e, text, blocks: [{ type:'text', text }] };
+        if (e.images) visible.images = e.images.slice(branch.images.length - branch.missing.length);
+        e = visible;
+      }
+      const layout = history && e.type === 'user.message' && row?.layouts?.[e.id];
+      if (layout?.marks) {
+        const images = e.images ?? [];
+        const exact = layout.ids && images.some(image => layout.ids.includes(image.id));
+        e = { ...e, imageMarks: layout.marks, images: layout.marks.map((_, i) =>
+          (exact ? images.find(image => image.id === layout.ids[i]) : images[i]) ?? {
+            id: e.id + '#missing-' + i,
+            read: async () => { throw new AgentError('not-found', 'Image not found'); },
+          }) };
+      }
+      result.push(e);
     }
-    if (history && row?.title) result.push(titleEvent(row.title));
+    if (first && row?.title) result.push(titleEvent(row.title));
     return result;
   }
 }

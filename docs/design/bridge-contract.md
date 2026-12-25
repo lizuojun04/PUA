@@ -498,7 +498,7 @@ Claude 和 Codex 自己排队：回合进行中收到的 `followup` / `steer` �
 
 - `organize` 带 `backend`、`sessionId`、`action`。改名用 `rename` 和字符串 `value`，置顶与归档用 `pinned`、`archived` 和布尔值 `value`。列表行返回相应标记。已打开且支持改名时同步原生引擎。应用别名由主机保存。
 - `delete` 是 `organize` 的操作之一。正在执行或排队时返回 `session-active`。适配器提供安全删除接口时先调用它，失败则不标记已删除。其他引擎保留原生历史。删除后主机拒绝恢复或预览该记录。
-- `organize` 的 `fork` 接受标题 `value`、`cwd` 和截至选中位置的 `messages`，返回可恢复的新会话摘要。每条消息只有 `role`（`user` 或 `assistant`）和 `text`。首次发送时把历史作为上下文交给新会话。文件仍由工作区共享。原生能力标志 `fork` 和 `rewind` 独立于应用分支，主机不提供回滚。
+- `organize` 的 `fork` 接受标题 `value` 与可选的已完成回复 `through`（`assistant.message.attemptId`），省略时使用最后一轮已完成回复。Host 从源会话确定工作区和历史，拒绝进行中、被中断或找不到的目标。原生分支以该轮为截止点。其他引擎使用首轮上下文和按需读取的图片引用。Host 不另存图片。返回可恢复的新会话摘要，文件仍由工作区共享。
 - `review` 带原会话 `key`、目标 `backend`、相同格式的 `messages`、可选 `focus` 和 `lang`。本机检查发起方委托授权。目标 Agent 在独立会话中审查，权限询问默认拒绝。意见通过原会话的 `assistant.message` 返回，断开请求连接会结束审查。
 
 ## 外部 Agent 会话费用

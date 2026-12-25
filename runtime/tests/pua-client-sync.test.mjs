@@ -135,9 +135,13 @@ test('a fork has one public catalog ID before and after its first native submiss
     codexBackend, claudeBackend: { id: 'claude' }, ACP_PRESETS: [],
   }) });
   try {
-    const { id } = await hub.organize('codex', 'parent', {
-      action: 'fork', value: 'forked', cwd: '/w', messages: [{ role: 'user', text: 'start' }],
+    session.history = async () => [{ type:'user.message', text:'start' }, { type:'assistant.message', attemptId:'answer', text:'done' }];
+    const parent = await hub.start({ backendId: 'codex', target: { kind: 'create', cwd: '/w' } });
+    const { id } = await hub.organize('codex', 'native', {
+      action: 'fork', value: 'forked',
     });
+    await hub.close(parent);
+    session.history = async () => [];
     const key = await hub.start({ backendId: 'codex', target: { kind: 'resume', sessionId: id, cwd: '/w' } });
     const rows = async () => (await hub.sessions('codex')).map(row => [row.id, row.title, row.running]);
     assert.deepEqual(await rows(), [[id, 'forked', false]]);

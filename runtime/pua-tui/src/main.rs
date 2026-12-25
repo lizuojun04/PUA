@@ -243,7 +243,7 @@ fn main() -> Result<()> {
                     let message: serde_json::Value = serde_json::from_slice(&pending)?;
                     if message["menu"]["clipboard"] == true {
                         let id = &message["menu"]["id"];
-                        match clipboard::Transfer::start(id.clone()) {
+                        match clipboard::Transfer::start(id.clone(), &message["menu"]["write"]) {
                             Ok(reader) => transfer = Some(reader),
                             Err(error) => writeln!(socket, "{}", json!({"id":id,"error":error}))?,
                         }

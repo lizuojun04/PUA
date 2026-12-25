@@ -289,6 +289,10 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
           if (await confirmSessionRemoval(context, session) != true || !current()) return;
           await chat.changeSession(session.id, 'delete');
         case SessionAction.fork:
+          await chat.forkConversation(source: session);
+          if (!current()) return;
+          setState(() => _archived = false);
+          widget.onClose();
         case SessionAction.migrate:
           if (!row.current) await chat.resume(session);
           if (!current()) return;
@@ -299,15 +303,9 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
             report(context.l10n.agentForkFailed);
             return;
           }
-          if (action == SessionAction.migrate) {
-            await showAgentHandoffSheet(context);
-            if (mounted && host == ref.read(activeHostProvider)) widget.onClose();
-            return;
-          }
-          await chat.forkConversation();
-          if (!current()) return;
-          setState(() => _archived = false);
-          widget.onClose();
+          await showAgentHandoffSheet(context);
+          if (mounted && host == ref.read(activeHostProvider)) widget.onClose();
+          return;
       }
       if (current()) await ref.read(agentSessionsProvider(cwd).notifier).afterChange();
     } catch (e) {
