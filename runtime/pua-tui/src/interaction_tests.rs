@@ -2225,7 +2225,12 @@ fn prompt_actions_keep_draft_and_replace_lost_images_at_their_original_offsets()
     assert_eq!(s.draft.edit.prompt(), "前后");
     press(&mut s, F(1));
     press(&mut s, Char('g'));
-    assert_shortcut(&screen(&mut s, 110, 32), "C prompt");
+    let bar = screen(&mut s, 110, 32);
+    assert!(rows(&bar).contains("c reply · C prompt"));
+    assert_shortcut(&bar, "C prompt");
+    for width in [110, 83, 53, 40, 30, 20] {
+        assert_shortcut(&screen(&mut s, width, 32), "q back");
+    }
     for (key, choice) in [
         (Enter, json!(null)),
         (Char('C'), json!("prompt")),

@@ -453,13 +453,15 @@ impl State {
             if self.reading {
                 self.draft.scroll = Some(start);
                 let progress = format!("{}/{}", (start + 1).min(len), len);
-                let keys = if r.width >= 83 {
-                    "[/] prompt · Enter actions · C prompt · c reply · i images · b/f page · q"
-                } else if r.width >= 53 {
-                    "b/f page · [/] prompt · Enter actions · q"
-                } else {
-                    "[/] · Enter actions · b/f · q"
-                };
+                let keys = [
+                    "[/] prompt · Enter actions · c reply · C prompt · i images · b/f page · q back",
+                    "b/f page · [/] prompt · Enter actions · q back",
+                    "[/] · Enter actions · b/f · q back",
+                    "[/] · Enter · q back",
+                ]
+                .into_iter()
+                .find(|keys| progress.len() + 2 + keys.width() <= usize::from(r.width))
+                .unwrap_or("q back");
                 let mut read_bar = vec![progress.fg(accent).bold(), "  ".into()];
                 read_bar.extend(palette::hint_spans(keys));
                 line(f, r, input.y, Line::from(read_bar));
