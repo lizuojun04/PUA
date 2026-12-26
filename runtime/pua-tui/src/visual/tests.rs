@@ -304,6 +304,34 @@ fn formulas_do_not_escape_table_or_quote_bounds() {
 }
 
 #[test]
+fn picture_frames_have_one_gap_after_content_and_none_at_the_start() {
+    let mut s = chat(
+        "![](first.png)![](second.png)\n\nCaption\n\n![](third.png)\n\n![Alt](alt.png)\n\n[![Link](link.png)](page.md)\n\n|Images|\n|---|\n|![](a.png)![](b.png)|",
+    );
+    let row = &mut s.rows[0];
+    row.lines(80, false, "");
+    for d in &mut row.diagrams {
+        d.art = Some(Art::Text(vec!["pixels".into()]));
+    }
+    row.invalidate_text();
+    for width in [80, 26] {
+        let lines = row.lines(width, false, "");
+        let frames: Vec<_> = lines
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| line.to_string().starts_with("╭─ image"))
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(frames.len(), 7);
+        assert_eq!(frames[0], 0);
+        for &i in &frames[1..] {
+            assert_eq!(lines[i - 1].width(), 0, "missing gap at {i}");
+            assert!(lines[i - 2].width() > 0, "extra gap at {i}");
+        }
+    }
+}
+
+#[test]
 fn markdown_images_load_once_and_ignore_stale_frames() {
     let mut s = chat("before ![Photo](a.png) after\n\n|Image|\n|---|\n|![](missing.jpg)|");
     let frame = rendered(&mut s, 80);

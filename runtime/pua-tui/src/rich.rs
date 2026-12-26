@@ -337,6 +337,12 @@ fn gap(out: &mut Lines) {
         out.push(Line::default());
     }
 }
+fn flush_pictures(out: &mut Lines, pictures: &mut Lines) {
+    for picture in pictures.drain(..) {
+        gap(out);
+        out.push(picture);
+    }
+}
 pub fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
     markdown_body(s, width, cwd, None)
 }
@@ -417,7 +423,7 @@ fn blocks<'a>(
                 lists.flush(&mut out, &mut line, width);
                 gap(&mut out);
                 out.extend(tables(&[std::mem::take(&mut rows)], width, &alignment));
-                out.append(&mut pictures);
+                flush_pictures(&mut out, &mut pictures);
                 gap(&mut out);
             }
             Event::Start(Tag::Heading { level, .. }) => {
@@ -457,12 +463,10 @@ fn blocks<'a>(
                     line.push_span(Span::styled(alt, style.fg(LINK)));
                 }
                 if layout.interactive() {
-                    let picture = Line::from(layout.add(dest_url.to_string(), Kind::Picture));
+                    pictures.push(Line::from(layout.add(dest_url.to_string(), Kind::Picture)));
                     if links.is_empty() && rows.is_empty() {
                         lists.flush(&mut out, &mut line, width);
-                        out.push(picture);
-                    } else {
-                        pictures.push(picture)
+                        flush_pictures(&mut out, &mut pictures);
                     }
                 }
             }
@@ -477,7 +481,7 @@ fn blocks<'a>(
                 reference::finish(&mut line, start, &dest, cwd);
                 if rows.is_empty() && !pictures.is_empty() {
                     lists.flush(&mut out, &mut line, width);
-                    out.append(&mut pictures);
+                    flush_pictures(&mut out, &mut pictures);
                 }
             }
             Event::Start(Tag::List(n)) => {
