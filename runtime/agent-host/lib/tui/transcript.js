@@ -43,7 +43,6 @@ export class Transcript {
   lanes = new Map();
   relays = new Map();
   pictures = new Map();
-  todos = [];
   compacted = undefined;
   pending = new Map();
   outbox = new Map();
@@ -78,6 +77,15 @@ export class Transcript {
     const put = (kind, text, index = this.rows.length, extra = {}) => {
       this.rows[index] = { kind, text, ...extra };
       edits.set(index, this.rows[index]);
+      return index;
+    };
+    const append = (index, chunk) => {
+      const row = this.rows[index];
+      const update = { ...row, text: row.text + chunk };
+      this.rows[index] = update;
+      const change = edits.get(index);
+      // A row created in this batch has not reached the renderer yet.
+      edits.set(index, change?.kind ? update : { append: (change?.append || '') + chunk });
       return index;
     };
     const finishThought = (time, failed = false) => {
@@ -140,9 +148,7 @@ export class Transcript {
           break;
         }
         case 'todo.write': {
-          this.todos = e.items;
-          const items = this.todos.map(item => ({ completed: '✓ ', in_progress: '› ' }[item.status] || ' ') + item.content);
-          this.plan = put('plan', items.join('\n'), this.plan);
+          this.plan = put('plan', '', this.plan, { items: e.items });
           break;
         }
         case 'agent.message': {
@@ -173,11 +179,7 @@ export class Transcript {
           if (!e.delta?.text) break;
           if (e.delta.kind === 'reasoning') {
             if (thought !== undefined && this.thinking === thought) {
-              const row = this.rows[thought];
-              const update = { ...row, text: row.text + e.delta.text };
-              this.rows[thought] = update;
-              const change = edits.get(thought);
-              edits.set(thought, change?.kind ? update : { append: (change?.append || '') + e.delta.text });
+              append(thought, e.delta.text);
               break;
             }
             if (!e.delta.text.trim()) break;
@@ -187,7 +189,7 @@ export class Transcript {
             this.thoughts.set(e.attemptId, this.thinking);
           } else if (e.delta.kind === 'text') {
             finishThought(e.time);
-            const index = put('assistant', (this.rows[attempt]?.text || '') + e.delta.text, attempt);
+            const index = attempt === undefined ? put('assistant', e.delta.text) : append(attempt, e.delta.text);
             this.attempts.set(e.attemptId, index);
             this.generating = index;
           }
@@ -294,7 +296,6 @@ export class Transcript {
           this.turnRow = this.rows.length;
           this.compacted = undefined;
           this.plan = undefined;
-          this.todos = [];
           this.notices.clear();
           this.finalReply = undefined;
           this.finished = false;
@@ -326,6 +327,9 @@ export class Transcript {
           this.status = e.status;
           break;
         case 'turn.end': {
+          if (this.plan !== undefined && this.rows[this.plan].items.some(item => item.status === 'in_progress')) {
+            put('plan', '', this.plan, { items: this.rows[this.plan].items, done: true });
+          }
           this.pending.clear();
           for (const id of this.outbox.keys()) {
             if (!this.queued.some((item) => item.id === id)) this.outbox.delete(id);

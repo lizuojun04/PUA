@@ -339,3 +339,81 @@ fn markdown_images_load_once_and_ignore_stale_frames() {
     press(&mut s, Char('m'));
     assert!(rows(&screen(&mut s, 80, 24)).contains("Image"));
 }
+
+#[test]
+fn streamed_and_final_replies_keep_pending_and_rendered_pictures() {
+    let mut bytes = std::io::Cursor::new(vec![]);
+    image::RgbImage::new(160, 144)
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    let data = STANDARD.encode(bytes.into_inner());
+    for mode in [Mode::Kitty, Mode::Tmux, Mode::Blocks] {
+        let text = "![Todo](sandbox:/mnt/data/todo.png)\n\nAfter";
+        let mut s = chat(text);
+        s.visual.mode = mode;
+        assert!(rendered(&mut s, 80).contains("Loading image"));
+        let request = s.rows[0].diagrams[0].request.unwrap();
+        s.receive(json!({"edits":[[0,{"kind":"assistant","text":format!("{text} A")}]]}))
+            .unwrap();
+        screen(&mut s, 80, 38);
+        assert_eq!(s.rows[0].diagrams[0].request, Some(request));
+        s.receive(json!({"markdownImage":{"draft":"one","request":request,"base64":data}}))
+            .unwrap();
+        let before = rendered(&mut s, 80);
+        let y = |frame: &str| {
+            frame
+                .lines()
+                .position(|line| line.contains("After"))
+                .unwrap()
+        };
+        let src = s.rows[0].diagrams[0].src.clone();
+        let mut gfx = crate::graphics::Graphics::default();
+        let view = Rect::new(0, 0, 80, 38);
+        gfx.sync(&mut vec![], view, &s.placements).unwrap();
+        for change in [
+            json!({"append":" B"}),
+            json!({"kind":"assistant","text":format!("{text} final")}),
+        ] {
+            s.receive(json!({"edits":[[0,change]]})).unwrap();
+            let frame = rows(&screen(&mut s, 80, 38));
+            assert_eq!(y(&frame), y(&before));
+            assert!(!frame.contains("Loading image"));
+            assert!(Arc::ptr_eq(&src, &s.rows[0].diagrams[0].src));
+            assert!(s.visual.job.is_none());
+            let mut commands = vec![];
+            gfx.sync(&mut commands, view, &s.placements).unwrap();
+            assert!(commands.is_empty());
+        }
+        screen(&mut s, 30, 38);
+        assert_eq!(
+            s.out
+                .iter()
+                .filter(|v| v["action"] == "markdownImage")
+                .count(),
+            1
+        );
+        s.receive(json!({"edits":[[0,{"kind":"assistant","text":"![](other.png)"}]]}))
+            .unwrap();
+        assert!(rendered(&mut s, 80).contains("Loading image"));
+        assert_ne!(s.rows[0].diagrams[0].request, Some(request));
+        s.receive(json!({"markdownImage":{"draft":"one","request":request,"base64":data}}))
+            .unwrap();
+        assert!(rendered(&mut s, 80).contains("Loading image"));
+    }
+}
+
+#[test]
+fn reordered_visuals_keep_independent_slots_in_the_final_reply() {
+    let mut s = chat(&format!("$x$\n\n{GRAPH}\n\n$$y$$\n\n$x$"));
+    rendered(&mut s, 100);
+    let ids: Vec<_> = s.rows[0].diagrams.iter().map(|d| d.src.clone()).collect();
+    assert_eq!(ids.len(), 4);
+    let text = format!("{GRAPH}\n\n$x$\n\n$x$\n\n$$y$$");
+    s.receive(json!({"edits":[[0,{"kind":"assistant","text":text}]]}))
+        .unwrap();
+    screen(&mut s, 100, 38);
+    assert!(s.visual.job.is_none());
+    for (idx, old) in [1, 0, 3, 2].into_iter().enumerate() {
+        assert!(Arc::ptr_eq(&ids[old], &s.rows[0].diagrams[idx].src));
+    }
+}

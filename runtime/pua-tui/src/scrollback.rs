@@ -23,6 +23,7 @@ enum Entry {
 #[derive(Default)]
 pub struct Transcript {
     width: usize,
+    dirty: bool,
     cwd: String,
     expanded: bool,
     working: bool,
@@ -57,7 +58,7 @@ impl Transcript {
     }
 
     pub fn invalidate(&mut self) {
-        self.width = 0;
+        self.dirty = true;
     }
 
     fn anchor(&self, index: usize) -> Option<(usize, usize, usize)> {
@@ -91,7 +92,9 @@ impl Transcript {
                 }
             }
         }
-        if self.width != width || self.expanded != expanded || self.working != working {
+        let reflow = self.width != width || self.expanded != expanded;
+        if self.dirty || reflow || self.working != working {
+            self.dirty = false;
             self.working = working;
             let top = reading.and_then(|i| self.anchor(i));
             let on_gap =
@@ -154,7 +157,13 @@ impl Transcript {
                 if let Some((row, offset, old)) = top
                     && row == i
                 {
-                    *reading = Some(self.lines.len() + (offset * height + old / 2) / old);
+                    // An append grows the tail without moving the line being read.
+                    let anchor = if reflow {
+                        (offset * height + old / 2) / old
+                    } else {
+                        offset
+                    };
+                    *reading = Some(self.lines.len() + anchor.min(height.saturating_sub(1)));
                 }
                 if row.kind == "user" {
                     self.prompts.push(self.lines.len());

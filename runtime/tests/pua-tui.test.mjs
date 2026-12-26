@@ -246,7 +246,37 @@ test('Todo uses the Nerd Font pending icon without rewriting task content', () =
     { status: 'pending', content: 'Check the literal ○' },
   ];
   log.apply({ events: [{ type: 'todo.write', items }] });
-  assert.equal(log.rows[0].text, '✓ Fetch\n› Review\n Check the literal ○');
+  assert.deepEqual(log.rows[0].items, items);
+  assert.equal(trajectory(log), '✓ Fetch\n› Review\n Check the literal ○');
+});
+
+test('Todo updates in place, freezes unfinished work and starts a new plan next turn', () => {
+  const log = new Transcript();
+  const plan = status => ({ type: 'todo.write', items: [{ status, content: 'review' }] });
+  log.apply({ events: [{ type: 'turn.start' }, plan('pending')] });
+  assert.deepEqual(log.apply({ events: [plan('in_progress')] }), [[0, log.rows[0]]]);
+  const edits = log.apply({ events: [{ type: 'turn.end', outcome: 'interrupted' }] });
+  assert.equal(edits[0][1].done, true);
+  assert.equal(log.rows[0].items[0].status, 'in_progress');
+  log.apply({ events: [{ type: 'turn.start' }, plan('pending'), plan('completed')] });
+  assert.equal(log.rows.filter(row => row.kind === 'plan').length, 2);
+  assert.equal(log.rows.at(-1).items[0].status, 'completed');
+});
+
+test('streamed replies append only the new text after the initial batch, then accept canonical edits', () => {
+  const log = new Transcript();
+  const delta = (text, attemptId = 'one') => ({ type: 'assistant.delta', attemptId, delta: { kind: 'text', text } });
+  const send = (...events) => log.apply({ events });
+  const photo = '![Todo](sandbox:/mnt/data/chart.png)';
+  assert.deepEqual(send(delta(photo), delta(' A')), [[0, { kind: 'assistant', text: photo + ' A' }]]);
+  assert.deepEqual(send(delta(' B'), delta(' C')), [[0, { append: ' B C' }]]);
+  assert.equal(log.rows[0].text, photo + ' A B C');
+  assert.deepEqual(send(delta('other', 'two'), delta(' D')), [
+    [1, { kind: 'assistant', text: 'other' }], [0, { append: ' D' }],
+  ]);
+  const edits = send(delta(' E'), { type: 'assistant.message', attemptId: 'one', text: photo + ' final' });
+  assert.equal(edits[0][1].text, photo + ' final');
+  assert.equal(log.rows[1].text, 'other');
 });
 
 test('streamed and committed assistant text share a row even across interruptions', () => {

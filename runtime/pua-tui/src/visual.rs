@@ -157,7 +157,7 @@ impl Diagram {
 
 pub struct Layout<'a> {
     cache: Option<&'a mut Vec<Diagram>>,
-    old: std::vec::IntoIter<Diagram>,
+    old: std::collections::VecDeque<Diagram>,
     items: Vec<Diagram>,
 }
 impl<'a> Layout<'a> {
@@ -166,7 +166,7 @@ impl<'a> Layout<'a> {
             .as_deref_mut()
             .map(std::mem::take)
             .unwrap_or_default()
-            .into_iter();
+            .into();
         Self {
             cache,
             old,
@@ -179,8 +179,9 @@ impl<'a> Layout<'a> {
     pub fn add(&mut self, src: String, kind: Kind) -> Span<'static> {
         let mut d = self
             .old
-            .next()
-            .filter(|d| d.kind == kind && *d.src == src)
+            .iter()
+            .position(|d| d.kind == kind && *d.src == src)
+            .and_then(|i| self.old.remove(i))
             .unwrap_or_else(|| Diagram::new(src, kind));
         if self.cache.is_none() {
             d.art = Some(match kind.render(&d.src, false) {

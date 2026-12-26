@@ -256,10 +256,14 @@ impl State {
                     self.rows[i].invalidate_text();
                     continue;
                 }
-                let row: Row = serde_json::from_value(change)?;
+                let mut row: Row = serde_json::from_value(change)?;
                 if i == self.rows.len() {
                     self.rows.push(row);
                 } else if let Some(old) = self.rows.get_mut(i) {
+                    // The committed reply can replace its streaming row while a visual is loading.
+                    if row.kind == "assistant" && old.kind == "assistant" {
+                        row.diagrams = std::mem::take(&mut old.diagrams);
+                    }
                     *old = row;
                 }
             }

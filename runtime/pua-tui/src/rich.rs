@@ -10,6 +10,7 @@ mod math;
 use crate::visual::{Kind, Layout as VisualLayout, placeholder};
 mod reference;
 mod thinking;
+mod todo;
 mod tool_layout;
 mod tool_tree;
 use std::sync::LazyLock;
@@ -35,6 +36,7 @@ pub struct Row {
     #[serde(skip)]
     pub diagrams: Vec<crate::visual::Diagram>,
     pub text: String,
+    items: Vec<todo::Item>,
     #[serde(rename = "imageMarks")]
     pub image_marks: Vec<(usize, u64)>,
     #[serde(rename = "imageRefs")]
@@ -693,7 +695,11 @@ impl Row {
         if !expanded && self.kind == "tool" && index == 0 && !self.done {
             return self.tool_line();
         }
-        self.lines(width, expanded, cwd)[index].clone()
+        let mut line = self.lines(width, expanded, cwd)[index].clone();
+        if self.kind == "plan" && !self.done {
+            todo::animate(&mut line);
+        }
+        line
     }
 
     fn expanded_tool(text: &str, shell: bool, done: bool, failed: bool) -> Lines {
@@ -858,10 +864,7 @@ impl Row {
                         .collect();
                     tables(&groups, width, &[])
                 }
-                "plan" => text
-                    .lines()
-                    .map(|s| Line::from(s.to_string()).fg(palette::AQUA))
-                    .collect(),
+                "plan" => todo::lines(&self.items, width, expanded),
                 "completion" => vec![Line::from(text).gray()],
                 "grid" => crate::grid::table(&text.lines().collect::<Vec<_>>(), width),
                 "warning" | "error" => text

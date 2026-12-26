@@ -1507,13 +1507,60 @@ fn model_tables_keep_menu_actions_visible_and_display_all_in_the_viewer() {
 }
 
 #[test]
+fn streaming_does_not_move_the_reading_position_inside_a_reply() {
+    let mut s = home();
+    let body = "Body line\n\n".repeat(45);
+    s.receive(json!({"head":{"session":true,"id":"chat"},"commands":[],
+        "rows":[{"kind":"assistant","text":body}]}))
+        .unwrap();
+    screen(&mut s, 80, 20);
+    press(&mut s, F(1));
+    key(&mut s, 'u');
+    screen(&mut s, 80, 20);
+    let top = s.draft.scroll.unwrap();
+    assert!(top > 0);
+    s.receive(json!({"edits":[[0,{"append":body}]]})).unwrap();
+    screen(&mut s, 80, 20);
+    assert_eq!(s.draft.scroll, Some(top));
+    press(&mut s, Char('q'));
+    screen(&mut s, 80, 20);
+    assert_eq!(s.draft.scroll, None);
+    assert!(s.max_scroll > top);
+}
+
+#[test]
+fn completed_plan_folds_and_reopens_with_ctrl_t() {
+    let mut s = home();
+    s.receive(json!({"head":{"session":true,"id":"chat"},"commands":[],
+        "rows":[{"kind":"plan","items":[{"status":"completed","content":"Run checks"}]}]}))
+        .unwrap();
+    let folded = rows(&screen(&mut s, 80, 20));
+    assert!(folded.contains("✓ Todo · 1/1  ·  Ctrl+T expand"));
+    assert!(!folded.contains("Run checks"));
+    key(&mut s, 't');
+    assert_eq!(
+        s.out.pop().unwrap(),
+        json!({"action":"quick","name":"tools"})
+    );
+    s.receive(json!({"toggle":true})).unwrap();
+    assert!(rows(&screen(&mut s, 80, 20)).contains("╰─ ✓ Run checks"));
+    press(&mut s, F(1));
+    key(&mut s, 't');
+    press(&mut s, Char('q'));
+    assert_eq!(rows(&screen(&mut s, 80, 20)), folded);
+}
+
+#[test]
 fn host_activity_and_expanded_tool_progress_survive_resizing() {
     let mut s = home();
     s.receive(json!({
         "head":{"session":true,"id":"chat","status":"Working","since":1,"activity":"Compacting context"},
         "commands":[],
         "rows":[
-            {"kind":"plan","text":"✓ Read\n› Check"},
+            {"kind":"plan","items":[
+                {"status":"completed","content":"Read"},
+                {"status":"in_progress","content":"Check"}
+            ]},
             {"kind":"tool","name":"probe","text":"probe","progress":"12s · Processing"}
         ]
     }))
@@ -1524,7 +1571,8 @@ fn host_activity_and_expanded_tool_progress_survive_resizing() {
         for label in [
             "Compacting context (",
             "✓ Read",
-            "› Check",
+            "Todo · 1/2",
+            " Check",
             "12s · Processing",
         ] {
             assert_eq!(page.matches(label).count(), 1, "{page}");

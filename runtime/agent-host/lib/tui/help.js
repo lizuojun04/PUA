@@ -45,7 +45,7 @@ const shortcuts = [
   ['', 'c', 'Copy the reply to this prompt'],
   ['', 'm', 'Preview formulas, images and Mermaid · s source · c copy LaTeX'],
   ['', 'g / G', 'First / last line'],
-  ['', 'Ctrl+T', 'Toggle tools and thinking'],
+  ['', 'Ctrl+T', 'Toggle tools, thinking and completed todos'],
   ['', 'Shift+drag', 'Select text'],
   ['', 'q, Esc or F1', 'Return to prompt'],
 ];
