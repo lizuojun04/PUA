@@ -38,16 +38,27 @@ abstract final class MarkdownLists {
     enabled: config.blocksRenderDirectly,
   );
 
-  static Widget ordered(BuildContext context, String no, Widget child, GptMarkdownConfig config) =>
-      MarkdownTextScaling.wrap(
-        ListItem(marker: '$no.', style: config.style ?? DefaultTextStyle.of(context).style, child: child),
-        enabled: config.blocksRenderDirectly,
-      );
+  static Widget ordered(
+    BuildContext context,
+    String no,
+    Widget child,
+    GptMarkdownConfig config, {
+    bool sections = false,
+  }) => MarkdownTextScaling.wrap(
+    ListItem(
+      marker: '$no.',
+      sections: sections,
+      style: config.style ?? DefaultTextStyle.of(context).style,
+      child: child,
+    ),
+    enabled: config.blocksRenderDirectly,
+  );
 }
 
 class ListItem extends StatelessWidget {
-  const ListItem({super.key, required this.marker, required this.style, required this.child});
+  const ListItem({super.key, this.sections = false, required this.marker, required this.style, required this.child});
 
+  final bool sections;
   final String? marker;
 
   final TextStyle style;
@@ -75,7 +86,12 @@ class ListItem extends StatelessWidget {
       textScaler: scaler,
       dotColor: color,
       textDirection: Directionality.of(context),
-      child: child,
+      child: sections && context.findAncestorWidgetOfExactType<ListItem>() == null
+          ? Padding(
+              padding: EdgeInsets.only(bottom: fontSize),
+              child: child,
+            )
+          : child,
     );
   }
 }

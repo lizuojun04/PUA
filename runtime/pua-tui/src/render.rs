@@ -402,7 +402,7 @@ impl State {
         }
         if self.draft.scroll.is_none() {
             for row in self.sending.iter_mut().rev() {
-                let lines = row.lines(r.width.into(), false);
+                let lines = row.lines(r.width.into(), false, "");
                 let size = lines.len().saturating_sub(1).min(bottom as usize);
                 bottom -= size as u16;
                 for (i, l) in lines.iter().take(size).enumerate() {
@@ -434,6 +434,7 @@ impl State {
             }
             let len = self.transcript.layout(
                 &mut self.rows,
+                self.head["cwd"].as_str().unwrap_or_default(),
                 r.width.into(),
                 self.expanded,
                 busy || h("status") == "Waiting",
@@ -682,7 +683,11 @@ impl State {
         hint.spans.extend(palette::hint_spans(&rich::clean(tip)));
         line(f, r, r.height - 1, hint);
         if let Some(view) = &mut m.view {
-            let lines = view.lines(r.width as usize, false);
+            let lines = view.lines(
+                r.width as usize,
+                false,
+                self.head["cwd"].as_str().unwrap_or_default(),
+            );
             self.max_scroll = lines.len().saturating_sub((r.height - 1).into());
             m.scroll = m.scroll.min(self.max_scroll);
             for (i, l) in lines

@@ -243,6 +243,7 @@ impl State {
                 let (i, change): (usize, Value) = serde_json::from_value(item.take())?;
                 if let Some(chunk) = change["append"].as_str() {
                     self.rows[i].text.push_str(chunk);
+                    self.rows[i].invalidate_text();
                     continue;
                 }
                 let row: Row = serde_json::from_value(change)?;

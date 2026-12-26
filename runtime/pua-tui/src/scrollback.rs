@@ -23,6 +23,7 @@ enum Entry {
 #[derive(Default)]
 pub struct Transcript {
     width: usize,
+    cwd: String,
     expanded: bool,
     working: bool,
     lines: Vec<Entry>,
@@ -75,11 +76,21 @@ impl Transcript {
     pub fn layout(
         &mut self,
         rows: &mut [Row],
+        cwd: &str,
         width: usize,
         expanded: bool,
         working: bool,
         reading: &mut Option<usize>,
     ) -> usize {
+        if self.cwd != cwd {
+            self.cwd = cwd.to_owned();
+            self.invalidate();
+            for row in &mut *rows {
+                if row.kind == "assistant" {
+                    row.invalidate_text();
+                }
+            }
+        }
         if self.width != width || self.expanded != expanded || self.working != working {
             self.working = working;
             let top = reading.and_then(|i| self.anchor(i));
@@ -121,7 +132,7 @@ impl Transcript {
                     }
                     if fold_end < i {
                         for (j, tool) in rows[fold_end..i].iter_mut().enumerate() {
-                            let height = tool.height(width, false);
+                            let height = tool.height(width, false, cwd);
                             if let Some((row, offset, _)) = top
                                 && row == fold_end + j
                                 && !on_gap
@@ -139,7 +150,7 @@ impl Transcript {
                     continue;
                 }
                 let row = &mut rows[i];
-                let height = row.height(width, expanded);
+                let height = row.height(width, expanded, cwd);
                 if let Some((row, offset, old)) = top
                     && row == i
                 {
@@ -175,7 +186,7 @@ impl Transcript {
 
     pub fn line(&self, rows: &mut [Row], index: usize) -> Line<'static> {
         match self.lines[index] {
-            Entry::Text(i, j) => rows[i].transcript_line(self.width, self.expanded, j),
+            Entry::Text(i, j) => rows[i].transcript_line(self.width, self.expanded, j, &self.cwd),
             Entry::Tools { first, count } => Row::tool_summary(&rows[first..first + count]),
             Entry::ToolGap(_) => Line::default(),
         }

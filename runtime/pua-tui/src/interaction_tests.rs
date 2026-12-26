@@ -365,7 +365,7 @@ fn sidebar_reflow_keeps_reading_anchor() {
     screen(&mut s, 150, 30);
     let anchor = s.rows[..10]
         .iter_mut()
-        .map(|r| r.lines(150 - 4, false).len())
+        .map(|r| r.lines(150 - 4, false, "").len())
         .sum();
     s.draft.scroll = Some(anchor);
     assert!(rows(&screen(&mut s, 150, 30)).contains("turn-10 "));
@@ -2244,4 +2244,28 @@ fn prompt_actions_keep_draft_and_replace_lost_images_at_their_original_offsets()
     }
     assert!(s.reading);
     assert_eq!(s.draft.edit.prompt(), "前后");
+}
+
+#[test]
+fn streamed_file_references_use_the_active_workspace_without_editing_the_reply() {
+    let mut state = home();
+    let start = "[main.rs](file:///work/app/src/main.rs";
+    state
+        .receive(json!({
+            "commands":[],"head":{"session":true,"id":"demo","cwd":"/work/app"},
+            "rows":[{"kind":"assistant","text":start}]
+        }))
+        .unwrap();
+    screen(&mut state, 100, 18);
+    state
+        .receive(json!({"edits":[[0,{"append":"#L12-L14)"}]]}))
+        .unwrap();
+    let result = rows(&screen(&mut state, 100, 18));
+    assert!(result.contains("main.rs (src/main.rs:12-14)"));
+    state
+        .receive(json!({"commands":[],"head":{"session":true,"id":"demo","cwd":"/work"}}))
+        .unwrap();
+    let changed = rows(&screen(&mut state, 100, 18));
+    assert!(changed.contains("main.rs (app/src/main.rs:12-14)"));
+    assert_eq!(state.rows[0].text, format!("{start}#L12-L14)"));
 }

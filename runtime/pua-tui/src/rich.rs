@@ -3,6 +3,8 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use ratatui::{prelude::*, style::Stylize};
 use serde::Deserialize;
+mod lists;
+mod reference;
 mod thinking;
 mod tool_layout;
 mod tool_tree;
@@ -59,6 +61,10 @@ pub fn clean(s: &str) -> String {
 }
 
 pub fn wrap(line: Line<'static>, width: usize) -> Lines {
+    wrap_indented(line, width, 0)
+}
+
+fn wrap_indented(line: Line<'static>, width: usize, indent: usize) -> Lines {
     if line.width() <= width {
         return vec![line];
     }
@@ -75,7 +81,10 @@ pub fn wrap(line: Line<'static>, width: usize) -> Lines {
                 }
                 lines.push(current);
                 current = Line::default().style(line.style);
-                x = 0;
+                x = indent;
+                if indent > 0 {
+                    current.push_span(" ".repeat(indent));
+                }
             }
             text.push_str(g);
             x += size;
@@ -193,7 +202,7 @@ fn framed_block(mut body: Lines, label: &str, width: usize, border: Color) -> Li
     lines.push(Line::from(format!("╰{}╯", "─".repeat(inner + 2))).fg(border));
     lines
 }
-fn tables(groups: &[Vec<Vec<String>>], width: usize) -> Lines {
+fn tables(groups: &[Vec<Lines>], width: usize) -> Lines {
     let rows = groups.iter().flatten();
     let n = rows.clone().map(Vec::len).max().unwrap_or(0);
     if n == 0 {
@@ -224,12 +233,12 @@ fn tables(groups: &[Vec<Vec<String>>], width: usize) -> Lines {
     }
     out
 }
-fn draw_table(rows: &[Vec<String>], sizes: &[usize], out: &mut Lines) {
+fn draw_table(rows: &[Lines], sizes: &[usize], out: &mut Lines) {
     for (i, r) in rows.iter().enumerate() {
         let cells = sizes
             .iter()
             .enumerate()
-            .map(|(k, &w)| wrap(Line::from(r.get(k).cloned().unwrap_or_default()), w))
+            .map(|(k, &w)| wrap(r.get(k).cloned().unwrap_or_default(), w))
             .collect::<Vec<_>>();
         for y in 0..cells.iter().map(Vec::len).max().unwrap_or(0) {
             let mut line = Line::default();
@@ -237,9 +246,12 @@ fn draw_table(rows: &[Vec<String>], sizes: &[usize], out: &mut Lines) {
                 if k > 0 {
                     line.push_span(" │ ".fg(TABLE_RULE));
                 }
-                let value = cell.get(y).map(Line::to_string).unwrap_or_default();
-                let pad = size.saturating_sub(value.width());
-                line.push_span(value + &" ".repeat(pad));
+                let mut pad = size;
+                if let Some(value) = cell.get(y) {
+                    pad = size.saturating_sub(value.width());
+                    line.spans.extend(value.spans.iter().cloned());
+                }
+                line.push_span(" ".repeat(pad));
             }
             out.push(if i == 0 { line.bold() } else { line });
         }
@@ -257,47 +269,43 @@ fn draw_table(rows: &[Vec<String>], sizes: &[usize], out: &mut Lines) {
         }
     }
 }
-fn flush(out: &mut Lines, line: &mut Line<'static>) {
-    if !line.spans.is_empty() {
-        out.push(std::mem::take(line));
-    }
-}
 fn gap(out: &mut Lines) {
     if out.last().is_some_and(|line| line.width() > 0) {
         out.push(Line::default());
     }
 }
-fn markdown(s: &str, width: usize) -> Lines {
+fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
     let mut out = vec![];
     let mut line = Line::default();
     let mut style = Style::default();
     let mut styles = vec![];
-    let mut link = None;
-    let mut lists = Vec::<Option<u64>>::new();
+    let mut links = Vec::new();
+    let mut lists = lists::Lists::default();
     let mut fence = None;
     let mut body = String::new();
-    let mut rows: Vec<Vec<String>> = vec![];
-    let mut cell = None;
+    let mut rows: Vec<Lines> = vec![];
     for e in Parser::new_ext(
         s,
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS,
     ) {
         match e {
             Event::Start(Tag::TableHead | Tag::TableRow) => rows.push(vec![]),
-            Event::Start(Tag::TableCell) => cell = Some(String::new()),
-            Event::End(TagEnd::TableCell) => rows.last_mut().unwrap().push(cell.take().unwrap()),
+            Event::Start(Tag::Table(_)) => lists.flush(&mut out, &mut line, width),
+            Event::End(TagEnd::TableCell) => {
+                rows.last_mut().unwrap().push(std::mem::take(&mut line))
+            }
             Event::End(TagEnd::Table) => {
-                flush(&mut out, &mut line);
+                lists.flush(&mut out, &mut line, width);
                 gap(&mut out);
                 out.extend(tables(&[std::mem::take(&mut rows)], width));
                 gap(&mut out);
             }
             Event::Start(Tag::Heading { .. }) => {
-                flush(&mut out, &mut line);
+                lists.flush(&mut out, &mut line, width);
                 style = style.bold().fg(HEADING);
             }
             Event::End(TagEnd::Heading(_)) => {
-                flush(&mut out, &mut line);
+                lists.flush(&mut out, &mut line, width);
                 gap(&mut out);
                 style = Style::default();
             }
@@ -311,38 +319,30 @@ fn markdown(s: &str, width: usize) -> Lines {
             Event::Start(Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. }) => {
                 styles.push(style);
                 style = style.fg(LINK).underlined();
-                link = Some(dest_url.into_string());
+                links.push((line.spans.len(), dest_url));
             }
             Event::End(TagEnd::Link | TagEnd::Image) => {
                 style = styles.pop().unwrap_or_default();
-                if let Some(dest) = link.take()
-                    && cell.is_none()
-                    && !line.to_string().ends_with(&dest)
-                {
-                    line.push_span(format!(" ({dest})").fg(LINK));
-                }
+                let (start, dest) = links.pop().unwrap();
+                reference::finish(&mut line, start, &dest, cwd);
             }
-            Event::Start(Tag::List(n)) => lists.push(n),
+            Event::Start(Tag::List(n)) => {
+                lists.flush(&mut out, &mut line, width);
+                lists.start(n);
+            }
             Event::End(TagEnd::List(_)) => {
-                lists.pop();
-                if lists.is_empty() {
+                lists.end();
+                if lists.empty() {
                     gap(&mut out);
                 }
             }
             Event::Start(Tag::Item) => {
-                flush(&mut out, &mut line);
-                let pad = "  ".repeat(lists.len().saturating_sub(1));
-                let marker = if let Some(Some(n)) = lists.last_mut() {
-                    *n += 1;
-                    format!("{}. ", *n - 1)
-                } else {
-                    "• ".to_string()
-                };
-                line.push_span((pad + &marker).fg(palette::AQUA));
+                lists.flush(&mut out, &mut line, width);
+                lists.item(&mut out, &mut line, width);
             }
             Event::Start(Tag::BlockQuote(_)) => line.push_span("│ ".fg(palette::TEAL)),
             Event::Start(Tag::CodeBlock(block)) => {
-                flush(&mut out, &mut line);
+                lists.flush(&mut out, &mut line, width);
                 gap(&mut out);
                 let lang = match block {
                     CodeBlockKind::Fenced(n) => {
@@ -358,9 +358,6 @@ fn markdown(s: &str, width: usize) -> Lines {
                 body.clear();
             }
             Event::Text(t) if fence.is_some() => body.push_str(&t),
-            Event::Text(t) | Event::Code(t) if cell.is_some() => {
-                cell.as_mut().unwrap().push_str(&t)
-            }
             Event::Text(t) | Event::Html(t) | Event::InlineHtml(t) => {
                 line.push_span(Span::styled(t.into_string(), style))
             }
@@ -372,22 +369,24 @@ fn markdown(s: &str, width: usize) -> Lines {
             }),
             Event::SoftBreak
             | Event::HardBreak
-            | Event::End(TagEnd::Item | TagEnd::BlockQuote(_)) => flush(&mut out, &mut line),
+            | Event::End(TagEnd::Item | TagEnd::BlockQuote(_)) => {
+                lists.flush(&mut out, &mut line, width)
+            }
             Event::End(TagEnd::Paragraph) => {
-                flush(&mut out, &mut line);
-                if lists.is_empty() {
+                lists.flush(&mut out, &mut line, width);
+                if lists.empty() {
                     out.push(Line::default());
                 }
             }
             Event::Rule => {
-                flush(&mut out, &mut line);
+                lists.flush(&mut out, &mut line, width);
                 out.push(Line::from("─".repeat(width)).dark_gray());
                 gap(&mut out);
             }
             _ => {}
         }
     }
-    flush(&mut out, &mut line);
+    lists.flush(&mut out, &mut line, width);
     while out.last().is_some_and(|r| r.spans.is_empty()) {
         out.pop();
     }
@@ -457,12 +456,16 @@ pub fn half_blocks(thumb: &image::RgbImage) -> Lines {
         .collect()
 }
 impl Row {
-    pub fn height(&mut self, width: usize, expanded: bool) -> usize {
+    pub fn invalidate_text(&mut self) {
+        self.cache = None;
+    }
+
+    pub fn height(&mut self, width: usize, expanded: bool, cwd: &str) -> usize {
         if self.kind == "thinking" {
             return self.thinking_height(width, expanded);
         }
         if self.kind != "tool" || !expanded {
-            return self.lines(width, expanded).len();
+            return self.lines(width, expanded, cwd).len();
         }
         let layout = self.tool_layout.get_or_insert_with(|| {
             Box::new(tool_layout::ToolLayout::new(
@@ -475,7 +478,13 @@ impl Row {
         layout.height(width)
     }
 
-    pub fn transcript_line(&mut self, width: usize, expanded: bool, index: usize) -> Line<'static> {
+    pub fn transcript_line(
+        &mut self,
+        width: usize,
+        expanded: bool,
+        index: usize,
+        cwd: &str,
+    ) -> Line<'static> {
         if self.kind == "thinking" {
             return self.thinking_line(index);
         }
@@ -485,7 +494,7 @@ impl Row {
         if !expanded && self.kind == "tool" && index == 0 && !self.done {
             return self.tool_line();
         }
-        self.lines(width, expanded)[index].clone()
+        self.lines(width, expanded, cwd)[index].clone()
     }
 
     fn expanded_tool(text: &str, shell: bool, done: bool, failed: bool) -> Lines {
@@ -612,7 +621,7 @@ impl Row {
         }
         changed
     }
-    pub fn lines(&mut self, width: usize, expanded: bool) -> &Lines {
+    pub fn lines(&mut self, width: usize, expanded: bool, cwd: &str) -> &Lines {
         if !self
             .cache
             .as_ref()
@@ -635,8 +644,20 @@ impl Row {
                     content.extend(body);
                     framed_block(content, "User", width, USER_RULE)
                 }
-                "assistant" => markdown(&text, width),
-                "shortcuts" => tables(&self.tables, width),
+                "assistant" => markdown(&text, width, cwd),
+                "shortcuts" => {
+                    let groups: Vec<Vec<Lines>> = self
+                        .tables
+                        .iter()
+                        .map(|group| {
+                            group
+                                .iter()
+                                .map(|row| row.iter().cloned().map(Line::from).collect())
+                                .collect()
+                        })
+                        .collect();
+                    tables(&groups, width)
+                }
                 "plan" => text
                     .lines()
                     .map(|s| Line::from(s.to_string()).fg(palette::AQUA))
@@ -697,7 +718,7 @@ mod tests {
             text: "1234567中文\n\n  **x**".into(),
             ..Default::default()
         };
-        let lines = row.lines(12, false);
+        let lines = row.lines(12, false, "");
         assert_eq!(
             lines.iter().map(ToString::to_string).collect::<Vec<_>>(),
             [
@@ -718,7 +739,7 @@ mod tests {
                 .add_modifier
                 .contains(Modifier::BOLD)
         );
-        let wide = row.lines(142, true);
+        let wide = row.lines(142, true, "");
         assert_eq!(wide.len(), 6);
         assert!(wide[..5].iter().all(|line| line.width() == 142));
         assert!(code_block("x", "text", 142)[0].width() < 142);
@@ -738,7 +759,7 @@ mod tests {
         for w in [12, 17, 30, 99] {
             for lang in ["text", "diff", "", "verylonglanguage"] {
                 let example = format!("~~~{lang}\n磁盘 usage\n\n+ 268Mi ┌─ /home/测试\n~~~\n正文");
-                let lines = markdown(&example, w);
+                let lines = markdown(&example, w, "");
                 let bottom = lines.len() - 3;
                 let size = lines[0].width();
                 assert!(size <= w);
@@ -763,7 +784,7 @@ mod tests {
     fn text_and_table_have_one_blank_line_before_prose() {
         let mut row=Row{kind:"assistant".into(),text:
            "~~~text\n268Mi ┌─ /home/测试\n~~~\n其中 .pua 占用了 99%\n\n|目录|占用|\n|---|---|\n|.pua/runtime|205 MiB|\n\n上次迁移后".into(),..Default::default()};
-        let rendered = row.lines(46, false);
+        let rendered = row.lines(46, false, "");
         for label in ["其中 .pua 占用了 99%", "上次迁移后"] {
             let i = rendered
                 .iter()
@@ -777,17 +798,17 @@ mod tests {
     #[test]
     fn list_blocks_have_one_gap_on_each_side() {
         let input = "2. **在终端中直接启动**\n   ```bash\n   qq\n   ```\n   或者：\n   ```bash\n   /opt/QQ/qq\n   ```\n   后台运行\n\n- 表格\n\n  |名称|值|\n  |---|---|\n  |a|b|\n\n  说明";
-        let lines = markdown(input, 60);
+        let lines = markdown(input, 60, "");
         let text: Vec<_> = lines.iter().map(Line::to_string).collect();
         for label in ["2. 在终端中直接启动", "或者：", "• 表格"] {
-            let i = text.iter().position(|s| s == label).unwrap();
+            let i = text.iter().position(|s| s.trim_start() == label).unwrap();
             assert!(
                 text[i + 1].is_empty() && !text[i + 2].is_empty(),
                 "{text:?}"
             );
         }
         for label in ["或者：", "后台运行", "说明"] {
-            let i = text.iter().position(|s| s == label).unwrap();
+            let i = text.iter().position(|s| s.trim_start() == label).unwrap();
             assert!(
                 text[i - 1].is_empty() && !text[i - 2].is_empty(),
                 "{text:?}"
@@ -806,7 +827,7 @@ mod tests {
         .unwrap();
         for width in [100, 36, 80] {
             let lines: Vec<_> = row
-                .lines(width, false)
+                .lines(width, false, "")
                 .iter()
                 .map(Line::to_string)
                 .collect();
@@ -821,7 +842,7 @@ mod tests {
 
     #[test]
     fn cjk_tables_and_fences() {
-        let lines = markdown("|名字|N|\n|---|---|\n|A|20|\n\n~~~diff\n+ok\n~~~", 40);
+        let lines = markdown("|名字|N|\n|---|---|\n|A|20|\n\n~~~diff\n+ok\n~~~", 40, "");
         assert_eq!(lines[0].width(), lines[2].width());
         assert_eq!(lines[3].width(), 0);
         assert!(lines[4].to_string().contains("diff"));
@@ -842,7 +863,7 @@ mod tests {
             body: Some("output".into()),
             ..Default::default()
         };
-        let lines = tool.lines(30, true);
+        let lines = tool.lines(30, true, "");
         let colors: std::collections::HashSet<_> = lines
             .iter()
             .flat_map(|l| &l.spans)

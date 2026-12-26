@@ -18,6 +18,7 @@ pulldown-cmark = { version = "0.13", default-features = false }
 base64 = "0.22"
 image = { version = "0.25", default-features = false, features = ["png","jpeg","gif","webp"] }
 qrcode = { version = "0.14", default-features = false }
+percent-encoding = "2.3"
 
 [profile.release]
 strip = true

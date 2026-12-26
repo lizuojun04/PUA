@@ -24,6 +24,7 @@ import '../artifact_preview.dart';
 import '../dsh_ui/dsh_ui.dart';
 import '../dsh_ui/dsh_ui_app_block.dart';
 import 'code_block.dart';
+import 'file_reference.dart';
 import 'html_block.dart';
 import 'markdown_blocks.dart';
 import 'markdown_image.dart';
@@ -621,6 +622,9 @@ class _MarkdownBodyState extends State<MarkdownBody> {
       charactersPerSecond: MarkdownBody._revealPace,
       revealFadeSeconds: MarkdownBody._revealFade,
       inlinePatterns: patterns,
+      inlineLinkBuilder: widget.replyTypography
+          ? (link) => MarkdownBody.bareDomainLink(link.url) == null ? replyFileLink(link) : link.defaultSpan()
+          : null,
       onLinkTap: (url, title) => MarkdownBody._onLinkTap(context, url, title),
       codeBuilder: MarkdownBody._codeBuilder,
       inlineCodeBuilder: MarkdownBody._inlineCodeBuilder,
@@ -629,7 +633,8 @@ class _MarkdownBodyState extends State<MarkdownBody> {
       inlineLatexBuilder: MarkdownMath.inline,
       blockLatexBuilder: MarkdownMath.block,
       imageBuilder: markdownImageBuilder,
-      orderedListBuilder: MarkdownLists.ordered,
+      orderedListBuilder: (context, no, child, config) =>
+          MarkdownLists.ordered(context, no, child, config, sections: widget.replyTypography),
       unOrderedListBuilder: MarkdownLists.unordered,
     );
   }
