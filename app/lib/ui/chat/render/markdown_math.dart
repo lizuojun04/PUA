@@ -5,15 +5,16 @@ import 'package:val_latex_flutter/val_latex_flutter.dart';
 
 import '../../theme/theme.dart';
 import 'formula_preview.dart';
+import 'table_syntax.dart';
 
 const mathScale = 1.2;
 
 abstract final class MarkdownMath {
   static InlineSpan inline(InlineLatexBuildDetails details) =>
-      details.asWidgetSpan(MathFormula(tex: details.tex, style: details.style));
+      details.asWidgetSpan(MathFormula(tex: tableFormulaSource(details.tex), style: details.style));
 
   static Widget block(BlockLatexBuildDetails details) =>
-      MathFormula(tex: details.tex, style: details.style, display: true);
+      MathFormula(tex: tableFormulaSource(details.tex), style: details.style, display: true);
 }
 
 class MathFormula extends StatelessWidget {
@@ -39,10 +40,14 @@ class MathFormula extends StatelessWidget {
       parseOptions: const ParseOptions(strict: Strict.ignore, streaming: false),
       onError: (context, _) => MathSource(source: tex, style: style, display: display),
     );
+    final inTable = context.findAncestorWidgetOfExactType<Table>() != null;
+    if (inTable) {
+      math = FittedBox(fit: BoxFit.scaleDown, child: math);
+    }
     if (display) {
       math = _BottomBaseline(
         child: Center(
-          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: math),
+          child: inTable ? math : SingleChildScrollView(scrollDirection: Axis.horizontal, child: math),
         ),
       );
       math = Padding(

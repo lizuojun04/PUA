@@ -254,6 +254,60 @@ $$
       }
     });
 
+    testWidgets('cell formulas keep their TeX, columns and block placement', (tester) async {
+      await tester.pumpWidget(
+        testApp(
+          _reply(r"""
+| value | test |
+|---|---|
+| $|x|$ | before $$|x|$$ after |
+| $\|x\|$ | $$P(A|B)$$ |
+"""),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final table = tester.widget<Table>(find.byType(Table));
+      expect(table.children.every((row) => row.children.length == 2), isTrue);
+      final math = find.byType(MathFormula);
+      expect(tester.widgetList<MathFormula>(math).map((w) => (w.display, w.tex)), [
+        (false, '|x|'),
+        (true, '|x|'),
+        (false, r'\|x\|'),
+        (true, 'P(A|B)'),
+      ]);
+      final cell = find.byWidget(table.children[1].children[1]);
+      final text = find.descendant(of: cell, matching: find.byType(RichText));
+      final y = tester.getCenter(math.at(1)).dy;
+      double textY(String word) {
+        final paragraph = tester
+            .renderObjectList<RenderParagraph>(text)
+            .firstWhere((p) => p.text.toPlainText().contains(word));
+        final offset = paragraph.text.toPlainText().indexOf(word);
+        final box = paragraph.getBoxesForSelection(TextSelection(baseOffset: offset, extentOffset: offset + 1)).first;
+        return paragraph.localToGlobal(box.toRect().center).dy;
+      }
+
+      expect(textY('before'), lessThan(y));
+      expect(textY('after'), greaterThan(y));
+    });
+
+    testWidgets('wide inline and display formulas fit in table cells', (tester) async {
+      final expr = List.generate(20, (i) => 'a_{$i}').join(' + ');
+      await tester.pumpWidget(testApp(_reply('| A | B |\n|---|---|\n| \$$expr\$ | \$\$$expr\$\$ |')));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final formulas = find.byType(MathFormula);
+      expect(formulas, findsNWidgets(2));
+      for (var i = 0; i < 2; i++) {
+        final math = find.descendant(of: formulas.at(i), matching: find.byType(Math));
+        final box = tester.renderObject<RenderBox>(math);
+        final actual = MatrixUtils.transformRect(box.getTransformTo(null), box.paintBounds);
+        final bounds = tester.getRect(formulas.at(i)).inflate(0.01);
+        expect(bounds.contains(actual.topLeft) && bounds.contains(actual.bottomRight), isTrue);
+      }
+    });
+
     testWidgets('a display formula still streaming shows its source until it closes', (tester) async {
       await tester.pumpWidget(testApp(_reply('矩阵：\n\n\$\$\n\\begin{pmatrix} a & b', streaming: true)));
       await tester.pump();

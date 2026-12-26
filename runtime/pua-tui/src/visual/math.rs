@@ -7,19 +7,19 @@ use resvg::{tiny_skia, usvg};
 use std::sync::LazyLock;
 use unicode_width::UnicodeWidthStr;
 
-pub(super) fn render(src: &str, display: bool, graphics: bool) -> Output {
+pub(super) fn render(src: &str, display: bool, graphics: bool, table: bool) -> Output {
     let Ok(ast) = latex_rust::parse(src) else {
         return Output::Source;
     };
-    if graphics && let Some(png) = raster(&ast, display) {
+    if graphics && let Some(png) = raster(&ast, display, table) {
         return png;
     }
     unicode::render(&ast, display).map_or(Output::Source, Output::Text)
 }
 
-const EM: f32 = 64.;
-const ROW: f32 = 76.;
-fn raster(ast: &MathNode, display: bool) -> Option<Output> {
+pub(super) const EM: f32 = 64.;
+pub(super) const ROW: f32 = 76.;
+fn raster(ast: &MathNode, display: bool, table: bool) -> Option<Output> {
     static FONT: LazyLock<Option<MathFont>> = LazyLock::new(|| MathFont::stix_two_math().ok());
     let font = FONT.as_ref()?;
     let opts = SvgOptions {
@@ -44,8 +44,9 @@ fn raster(ast: &MathNode, display: bool) -> Option<Output> {
     let (cw, ch) = cell_size();
     let row = if display { EM * 0.88 } else { ROW };
     let col = row * cw / ch;
+    let multiline = display || table;
     let scale = (4096. / size.width().max(size.height()))
-        .min(if display {
+        .min(if multiline {
             1.
         } else {
             (row - 4.) / size.height()
@@ -54,7 +55,7 @@ fn raster(ast: &MathNode, display: bool) -> Option<Output> {
     let w = size.width() * scale;
     let h = size.height() * scale;
     let cols = ((w + 6.) / col).ceil().max(2.);
-    let rows = if display {
+    let rows = if multiline {
         ((h + 10.) / row).ceil()
     } else {
         1.
@@ -62,7 +63,7 @@ fn raster(ast: &MathNode, display: bool) -> Option<Output> {
     let mut pixels =
         tiny_skia::Pixmap::new((cols * col).round() as u32, (rows * row).round() as u32)?;
     let dx = (pixels.width() as f32 - w) / 2.;
-    let dy = if display {
+    let dy = if multiline {
         (pixels.height() as f32 - h) / 2.
     } else {
         let ascent = f32::from_bits(layout.height.to_ieee32_bits()) * EM * scale;
@@ -176,7 +177,7 @@ pub(super) fn frame(
             }
             let id = span.content.trim().parse::<usize>().unwrap();
             let next = &mut items[id];
-            if !next.single_line() || !next.measure_formula(width) {
+            if next.cell.is_some() || !next.single_line() || !next.measure_formula(width) {
                 break;
             }
             group.push(id);

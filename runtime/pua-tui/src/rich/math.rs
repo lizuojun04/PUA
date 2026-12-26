@@ -93,3 +93,36 @@ pub(super) fn brackets(s: &str, options: Options) -> Cow<'_, str> {
     output.push_str(&s[last..]);
     Cow::Owned(output)
 }
+
+// The GFM parser splits cells before it parses dollar math. Mask only pipes
+// in complete math spans, then restore the exact TeX for rendering and copy.
+const PIPE: char = '\u{f0000}';
+pub(super) fn protect_pipes(s: &str, options: Options) -> Cow<'_, str> {
+    if !s.contains('|') || !s.contains('$') {
+        return Cow::Borrowed(s);
+    }
+    let mut output = String::new();
+    let mut last = 0;
+    for (event, range) in Parser::new_ext(s, options - Options::ENABLE_TABLES).into_offset_iter() {
+        if matches!(event, Event::InlineMath(_) | Event::DisplayMath(_))
+            && s[range.clone()].contains('|')
+        {
+            output.push_str(&s[last..range.start]);
+            output.extend(
+                s[range.clone()]
+                    .chars()
+                    .map(|c| if c == '|' { PIPE } else { c }),
+            );
+            last = range.end;
+        }
+    }
+    if last == 0 {
+        return Cow::Borrowed(s);
+    }
+    output.push_str(&s[last..]);
+    Cow::Owned(output)
+}
+
+pub(super) fn cell_source(text: &str) -> String {
+    text.trim().replace(PIPE, "|")
+}

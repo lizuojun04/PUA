@@ -296,9 +296,13 @@ fn formulas_do_not_escape_table_or_quote_bounds() {
     for width in [64, 28, 90] {
         screen(&mut s, width, 38);
         assert_eq!(s.placements.len(), 4);
-        for p in &s.placements {
+        for (i, p) in s.placements.iter().enumerate() {
             assert!(p.area.right() <= width);
-            assert_eq!(p.area.height, 1);
+            if i == 2 {
+                assert!(p.area.height > 1);
+            } else {
+                assert_eq!(p.area.height, 1);
+            }
         }
     }
 }
@@ -322,7 +326,18 @@ fn picture_frames_have_one_gap_after_content_and_none_at_the_start() {
             .filter(|(_, line)| line.to_string().starts_with("╭─ image"))
             .map(|(i, _)| i)
             .collect();
-        assert_eq!(frames.len(), 7);
+        assert_eq!(frames.len(), 5);
+        let table = lines
+            .iter()
+            .position(|l| l.to_string().contains("Images"))
+            .unwrap();
+        assert_eq!(
+            lines[table..]
+                .iter()
+                .filter(|l| l.to_string().contains("pixels"))
+                .count(),
+            2
+        );
         assert_eq!(frames[0], 0);
         for &i in &frames[1..] {
             assert_eq!(lines[i - 1].width(), 0, "missing gap at {i}");
@@ -572,4 +587,92 @@ fn scrolling_inside_a_shared_frame_only_previews_visible_formulas() {
     press(&mut s, Char('p'));
     press(&mut s, Char('c'));
     assert_eq!(s.out.last().unwrap()["text"], "y");
+}
+
+#[test]
+fn cells_preserve_tex_and_separate_display_from_surrounding_words() {
+    for mode in [Mode::Kitty, Mode::Tmux, Mode::Blocks] {
+        let mut s = chat(
+            r"| Type | One | Two |
+|---|---|---|
+| value | $|x|$ | $$|x|$$ |
+| norm | $\|x\|$ | $$P(A|B)$$ |
+| test | use $x=2$ now | before $$x=2$$ after |
+
+outside $$x=2$$ end",
+        );
+        s.visual.mode = mode;
+        for width in [82, 38, 69] {
+            let text = rendered(&mut s, width);
+            let items = &s.rows[0].diagrams;
+            assert_eq!(
+                items.iter().map(|d| d.src.as_ref()).collect::<Vec<_>>(),
+                ["|x|", "|x|", r"\|x\|", "P(A|B)", "x=2", "x=2", "x=2"],
+                "{text}"
+            );
+            assert!(items[..6].iter().all(|d| d.cell.is_some()));
+            assert!(items[6].cell.is_none());
+            let before = text.lines().position(|l| l.contains("before")).unwrap();
+            let after = text.lines().position(|l| l.contains("after")).unwrap();
+            assert!(after >= before + 2, "{text}");
+            assert!(items[1].left > items[0].left);
+            assert_eq!(s.visual.visible.len(), 7);
+        }
+    }
+}
+
+#[test]
+fn table_pictures_stay_side_by_side_and_preview_in_source_order() {
+    let mut bytes = std::io::Cursor::new(vec![]);
+    image::RgbImage::new(240, 110)
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    let data = STANDARD.encode(bytes.into_inner());
+    for mode in [Mode::Kitty, Mode::Tmux, Mode::Blocks] {
+        let mut s = chat(
+            "| A | B | C |\n|---|---|---|\n| ![first](a.png) | ![second](b.png) | ![third](c.png) |",
+        );
+        s.visual.mode = mode;
+        rendered(&mut s, 80);
+        for i in [2, 0, 1] {
+            let request = s.rows[0].diagrams[i].request.unwrap();
+            s.receive(json!({"markdownImage":{"draft":"one","request":request,"base64":data}}))
+                .unwrap();
+            rendered(&mut s, 80);
+        }
+        s.receive(json!({"edits":[[0,{"append":"\n\ncontinued"}]]}))
+            .unwrap();
+        for width in [80, 34, 60] {
+            let text = rendered(&mut s, width);
+            assert!(
+                !text.contains("first") && !text.contains("╭─ image") && text.contains("continued"),
+                "{text}"
+            );
+            assert_eq!(s.visual.visible.len(), 3);
+            let d = &s.rows[0].diagrams;
+            for cells in d.windows(2) {
+                assert_eq!(cells[0].top, cells[1].top);
+                assert!(cells[0].left + cells[0].width < cells[1].left);
+            }
+            if mode == Mode::Blocks {
+                assert!(text.contains('▀'));
+            } else {
+                assert_eq!(s.placements.len(), 3);
+                assert!(s.placements[2].area.right() <= width);
+            }
+        }
+        assert_eq!(
+            s.out
+                .iter()
+                .filter(|v| v["action"] == "markdownImage")
+                .count(),
+            3
+        );
+        press(&mut s, F(1));
+        press(&mut s, Char('m'));
+        for (key, n) in [('n', 2), ('n', 3), ('p', 2)] {
+            press(&mut s, Char(key));
+            assert!(rows(&screen(&mut s, 80, 38)).contains(&format!("Image {n}/3")));
+        }
+    }
 }

@@ -2,6 +2,7 @@ mod math;
 mod mermaid;
 mod picture;
 mod preview;
+mod table;
 #[cfg(test)]
 mod tests;
 mod unicode;
@@ -35,11 +36,11 @@ enum Output {
     Source,
 }
 impl Kind {
-    fn render(self, src: &str, graphics: bool) -> Output {
+    fn render(self, src: &str, graphics: bool, table: bool) -> Output {
         match self {
             Self::Picture => picture::render(src, graphics).unwrap_or(Output::Source),
             Self::Mermaid => mermaid::render(src, graphics),
-            _ => math::render(src, self == Self::Display, graphics),
+            _ => math::render(src, self == Self::Display, graphics, table),
         }
     }
 }
@@ -69,6 +70,7 @@ pub struct Diagram {
     art: Option<Art>,
     request: Option<u64>,
     data: Option<String>,
+    cell: Option<table::Cell>,
     top: usize,
     left: usize,
     width: usize,
@@ -82,6 +84,7 @@ impl Diagram {
             art: None,
             request: None,
             data: None,
+            cell: None,
             top: 0,
             left: 0,
             width: 0,
@@ -172,14 +175,17 @@ impl<'a> Layout<'a> {
         self.cache.is_some()
     }
     pub fn add(&mut self, src: String, kind: Kind) -> Span<'static> {
+        self.insert(src, kind, false)
+    }
+    fn insert(&mut self, src: String, kind: Kind, table: bool) -> Span<'static> {
         let mut d = self
             .old
             .iter()
-            .position(|d| d.kind == kind && *d.src == src)
+            .position(|d| d.kind == kind && *d.src == src && d.cell.is_some() == table)
             .and_then(|i| self.old.remove(i))
             .unwrap_or_else(|| Diagram::new(src, kind));
         if self.cache.is_none() {
-            d.art = Some(match kind.render(&d.src, false) {
+            d.art = Some(match kind.render(&d.src, false, table) {
                 Output::Text(lines) => Art::Text(lines),
                 _ => Art::Source,
             });
@@ -187,12 +193,17 @@ impl<'a> Layout<'a> {
         d.width = 0;
         d.height = 0;
         let index = self.items.len();
-        let mark = match (&kind, &d.art) {
-            (Kind::Inline, Some(Art::Source)) => d.src.to_string().fg(palette::TEAL),
-            (Kind::Inline, _) => {
-                Span::raw(format!("{index:<cols$}", cols = d.inline_cols())).hidden()
+        let mark = if table {
+            d.cell.get_or_insert_default();
+            Span::raw(format!("{index:<cols$}", cols = d.cell_cols())).hidden()
+        } else {
+            match (&kind, &d.art) {
+                (Kind::Inline, Some(Art::Source)) => d.src.to_string().fg(palette::TEAL),
+                (Kind::Inline, _) => {
+                    Span::raw(format!("{index:<cols$}", cols = d.inline_cols())).hidden()
+                }
+                _ => Span::raw(index.to_string()).hidden(),
             }
-            _ => Span::raw(index.to_string()).hidden(),
         };
         self.items.push(d);
         mark
@@ -206,12 +217,18 @@ impl<'a> Layout<'a> {
         while let Some(mut line) = lines.next() {
             let mut x = 0;
             let mut block = None;
-            for span in &mut line.spans {
+            let mut cells = vec![];
+            for (k, span) in line.spans.iter_mut().enumerate() {
                 if placeholder(span) {
                     let id = span.content.trim().parse::<usize>().unwrap();
                     let d = &mut self.items[id];
                     d.top = out.len();
                     d.left = x;
+                    if let Some(cell) = &mut d.cell {
+                        cells.push((k, std::mem::take(&mut cell.head.spans)));
+                        x += span.width();
+                        continue;
+                    }
                     if d.kind != Kind::Inline {
                         block = Some(id);
                         break;
@@ -220,6 +237,9 @@ impl<'a> Layout<'a> {
                     *span = d.inline_span(span.width());
                 }
                 x += span.width();
+            }
+            for (k, spans) in cells.into_iter().rev() {
+                line.spans.splice(k..=k, spans);
             }
             if let Some(id) = block {
                 line.spans.pop();
@@ -356,7 +376,7 @@ impl State {
                         }
                         continue;
                     }
-                    batch.push((d.kind, d.src.clone(), d.data.take()));
+                    batch.push((d.kind, d.src.clone(), d.data.take(), d.cell.is_some()));
                 }
                 if matches!(d.art, Some(Art::Image(..) | Art::Text(_))) {
                     self.visual.visible.push((i, k));
@@ -367,7 +387,14 @@ impl State {
                 if d.width == 0 || d.left + d.width > usize::from(rect.width) {
                     continue;
                 }
-                let border = usize::from(matches!(d.kind, Kind::Picture | Kind::Mermaid));
+                let (texture, w, h) = d
+                    .cell
+                    .as_ref()
+                    .and_then(|c| c.fitted.as_ref())
+                    .map_or((texture, w, h), |(t, w, h)| (t, w, h));
+                let border = usize::from(
+                    d.cell.is_none() && matches!(d.kind, Kind::Picture | Kind::Mermaid),
+                );
                 let height = d.height - 2 * border;
                 let y = y + border as isize;
                 let skip = (-y).max(0) as usize;
@@ -399,12 +426,12 @@ impl State {
                 let graphics = self.visual.mode != Mode::Blocks;
                 self.visual.job = Some(Job {
                     row: i,
-                    sources: batch.iter().map(|(_, s, _)| s.clone()).collect(),
+                    sources: batch.iter().map(|(_, s, _, _)| s.clone()).collect(),
                     task: std::thread::spawn(move || {
                         batch
                             .into_iter()
-                            .map(|(kind, src, data)| {
-                                kind.render(data.as_deref().unwrap_or(&src), graphics)
+                            .map(|(kind, src, data, table)| {
+                                kind.render(data.as_deref().unwrap_or(&src), graphics, table)
                             })
                             .collect()
                     }),

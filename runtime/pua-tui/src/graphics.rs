@@ -112,6 +112,18 @@ impl Texture {
         };
         Some(Self::from_png(mode, png))
     }
+    pub fn fit(&self, width: u32, height: u32) -> Option<Self> {
+        let bytes = STANDARD.decode(self.png.as_bytes()).ok()?;
+        let image = image::load_from_memory_with_format(&bytes, ImageFormat::Png).ok()?;
+        let scaled = image.thumbnail(width, height);
+        let mut canvas = image::RgbaImage::new(width, height);
+        let x = (width - scaled.width()) / 2;
+        let y = (height - scaled.height()) / 2;
+        image::imageops::overlay(&mut canvas, &scaled, x.into(), y.into());
+        let mode = if self.tmux { Mode::Tmux } else { Mode::Kitty };
+        Self::new(mode, &DynamicImage::ImageRgba8(canvas), None)
+    }
+
     pub fn from_png(mode: Mode, png: String) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let n = NEXT

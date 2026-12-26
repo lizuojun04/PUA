@@ -3,11 +3,36 @@ String prepareTables(String source) {
   final lines = source.split('\n');
   final headers = _headerRows(lines).toList();
   if (headers.isEmpty) return source;
+  var protected = false;
+  for (final header in headers) {
+    for (var i = header; i < lines.length && lines[i].contains('|'); i++) {
+      final line = _protectMath(lines[i]);
+      if (line != lines[i]) {
+        lines[i] = line;
+        protected = true;
+      }
+    }
+  }
   final breaks = _breaksBeforeHeaders(lines, headers);
   final bolded = _boldHeaders(lines, headers, breaks);
   _insertBreaks(lines, breaks);
-  return bolded || breaks.isNotEmpty ? lines.join('\n') : source;
+  return protected || bolded || breaks.isNotEmpty ? lines.join('\n') : source;
 }
+
+// Keep TeX delimiters out of the Markdown cell splitter, including in headers.
+// Restore them before parsing, previewing or copying the original formula.
+const _mathPipe = '\u{f0000}';
+final _mathOrCode = RegExp(r'(\x60+).*?\1|\\\(.+?\\\)|\\\[.+?\\\]');
+
+String _protectMath(String row) {
+  if (!row.contains(r'\')) return row;
+  return row.replaceAllMapped(_mathOrCode, (match) {
+    final value = match[0]!;
+    return match[1] == null ? value.replaceAll('|', _mathPipe) : value;
+  });
+}
+
+String tableFormulaSource(String tex) => tex.replaceAll(_mathPipe, '|');
 
 bool _mayHaveTable(String source) => source.contains('|') && source.contains('-');
 
@@ -66,7 +91,7 @@ bool _isDelimiterRow(String line, String header) {
   final t = _unquoted(line);
   if (_nonDelimiter.hasMatch(t)) return false;
   final cells = _cellsOf(t);
-  return cells.length == _cellsOf(_unquoted(header)).length && cells.every(_delimiterCell.hasMatch);
+  return cells.length == _cellsOf(_protectMath(_unquoted(header))).length && cells.every(_delimiterCell.hasMatch);
 }
 
 List<String> _cellsOf(String row) {
@@ -107,8 +132,7 @@ bool _needsBreakAbove(String? previous, String line) {
   return !_blockLine.hasMatch(body);
 }
 
-String _quotePrefix(String line) =>
-    _quoteLinePrefix.firstMatch(line)?.group(0)?.trimRight() ?? '';
+String _quotePrefix(String line) => _quoteLinePrefix.firstMatch(line)?.group(0)?.trimRight() ?? '';
 
 final _blockLine = RegExp(
   r'^(?:#{1,6}(?:[ \t]|$)'

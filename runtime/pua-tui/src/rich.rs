@@ -1,6 +1,6 @@
 use crate::palette;
 use base64::{Engine, engine::general_purpose::STANDARD};
-use pulldown_cmark::{Alignment, CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use ratatui::{prelude::*, style::Stylize};
 use serde::Deserialize;
 mod emphasis;
@@ -9,6 +9,7 @@ mod markup;
 mod math;
 use crate::visual::{Kind, Layout as VisualLayout, placeholder};
 mod reference;
+mod table;
 mod thinking;
 mod todo;
 mod tool_layout;
@@ -245,93 +246,6 @@ fn framed_block(
     lines.push(Line::from(format!("╰{}╯", "─".repeat(inner + 2))).fg(border));
     lines
 }
-fn cell_lines<'a>(cell: &'a Line<'static>) -> impl Iterator<Item = &'a [Span<'static>]> {
-    cell.spans.split(|span| span.content == "\n")
-}
-
-fn tables(groups: &[Vec<Lines>], width: usize, align: &[Alignment]) -> Lines {
-    let rows = groups.iter().flatten();
-    let n = rows.clone().map(Vec::len).max().unwrap_or(0);
-    if n == 0 {
-        return vec![];
-    }
-    let mut sizes = (0..n)
-        .map(|i| {
-            rows.clone()
-                .filter_map(|r| r.get(i))
-                .flat_map(cell_lines)
-                .map(|spans| spans.iter().map(Span::width).sum::<usize>())
-                .max()
-                .unwrap_or(1)
-                .max(2)
-        })
-        .collect::<Vec<_>>();
-    let space = width.saturating_sub(3 * (n - 1));
-    let mut budget = space;
-    let mut indices = (0..n).collect::<Vec<_>>();
-    indices.sort_by_key(|&i| sizes[i]);
-    for (j, i) in indices.into_iter().enumerate() {
-        sizes[i] = sizes[i].min((budget / (n - j)).max(3));
-        budget = budget.saturating_sub(sizes[i]);
-    }
-    let mut out = vec![];
-    for rows in groups {
-        gap(&mut out);
-        draw_table(rows, &sizes, align, &mut out);
-    }
-    out
-}
-fn draw_table(rows: &[Lines], sizes: &[usize], align: &[Alignment], out: &mut Lines) {
-    let rule = Line::from(
-        sizes
-            .iter()
-            .map(|w| "─".repeat(*w))
-            .collect::<Vec<_>>()
-            .join("─┼─"),
-    )
-    .fg(TABLE_RULE);
-    for (i, row) in rows.iter().enumerate() {
-        if i > 0 {
-            out.push(rule.clone());
-        }
-        let cells = sizes
-            .iter()
-            .enumerate()
-            .map(|(k, &w)| {
-                row.get(k)
-                    .into_iter()
-                    .flat_map(cell_lines)
-                    .flat_map(|spans| wrap(Line::from(spans.to_vec()), w))
-                    .collect::<Lines>()
-            })
-            .collect::<Vec<_>>();
-        let height = cells.iter().map(Vec::len).max().unwrap_or(0);
-        for y in 0..height {
-            let mut line = Line::default();
-            for (k, (cell, &size)) in cells.iter().zip(sizes).enumerate() {
-                if k > 0 {
-                    line.push_span(" │ ".fg(TABLE_RULE));
-                }
-                let mut pad = size;
-                if let Some(value) = cell.get(y) {
-                    pad = size.saturating_sub(value.width());
-                    let before = match align.get(k) {
-                        Some(Alignment::Center) => pad / 2,
-                        Some(Alignment::Right) => pad,
-                        _ => 0,
-                    };
-                    if before != 0 {
-                        line.push_span(" ".repeat(before));
-                        pad -= before;
-                    }
-                    line.spans.extend(value.spans.iter().cloned());
-                }
-                line.push_span(" ".repeat(pad));
-            }
-            out.push(if i == 0 { line.bold() } else { line });
-        }
-    }
-}
 fn gap(out: &mut Lines) {
     if out.last().is_some_and(|line| line.width() > 0) {
         out.push(Line::default());
@@ -361,9 +275,11 @@ fn markdown_body(
         | Options::ENABLE_MATH;
     let prepared = markup::prepare(s, options);
     let s = prepared.as_ref();
-    let protected = math::protect_dollars(s, options);
-    let normalized = math::brackets(&protected, options);
-    let s = normalized.as_ref();
+    let prose = options - Options::ENABLE_TABLES;
+    let protected = math::protect_dollars(s, prose);
+    let normalized = math::brackets(&protected, prose);
+    let protected = math::protect_pipes(&normalized, options);
+    let s = protected.as_ref();
     let source = emphasis::prepare(s, options);
     let mut events = Parser::new_ext(&source, options)
         .into_offset_iter()
@@ -422,8 +338,12 @@ fn blocks<'a>(
             Event::End(TagEnd::Table) => {
                 lists.flush(&mut out, &mut line, width);
                 gap(&mut out);
-                out.extend(tables(&[std::mem::take(&mut rows)], width, &alignment));
-                flush_pictures(&mut out, &mut pictures);
+                out.extend(table::tables(
+                    &[std::mem::take(&mut rows)],
+                    width,
+                    &alignment,
+                    layout,
+                ));
                 gap(&mut out);
             }
             Event::Start(Tag::Heading { level, .. }) => {
@@ -455,8 +375,12 @@ fn blocks<'a>(
                         _ => {}
                     }
                 }
-                if !alt.is_empty() || !layout.interactive() || !rows.is_empty() || !links.is_empty()
-                {
+                if !rows.is_empty() && layout.interactive() {
+                    let image = layout.add_cell(dest_url.to_string(), Kind::Picture);
+                    table::block(&mut line, image);
+                    continue;
+                }
+                if !alt.is_empty() || !layout.interactive() || !links.is_empty() {
                     if alt.is_empty() {
                         alt = "Image".into()
                     }
@@ -464,7 +388,7 @@ fn blocks<'a>(
                 }
                 if layout.interactive() {
                     pictures.push(Line::from(layout.add(dest_url.to_string(), Kind::Picture)));
-                    if links.is_empty() && rows.is_empty() {
+                    if links.is_empty() {
                         lists.flush(&mut out, &mut line, width);
                         flush_pictures(&mut out, &mut pictures);
                     }
@@ -478,7 +402,14 @@ fn blocks<'a>(
             Event::End(TagEnd::Link) => {
                 style = styles.pop().unwrap_or_default();
                 let (start, dest) = links.pop().unwrap();
-                reference::finish(&mut line, start, &dest, cwd);
+                if line.spans[start.min(line.spans.len())..]
+                    .iter()
+                    .any(placeholder)
+                {
+                    line.push_span(dest.to_string().fg(LINK).underlined());
+                } else {
+                    reference::finish(&mut line, start, &dest, cwd);
+                }
                 if rows.is_empty() && !pictures.is_empty() {
                     lists.flush(&mut out, &mut line, width);
                     flush_pictures(&mut out, &mut pictures);
@@ -554,13 +485,22 @@ fn blocks<'a>(
             Event::DisplayMath(t) if rows.is_empty() => {
                 lists.flush(&mut out, &mut line, width);
                 gap(&mut out);
-                out.push(Line::from(layout.add(t.trim().to_owned(), Kind::Display)));
+                out.push(Line::from(layout.add(math::cell_source(&t), Kind::Display)));
             }
-            Event::InlineMath(t) | Event::DisplayMath(t) => {
+            Event::DisplayMath(t) => {
+                table::block(
+                    &mut line,
+                    layout.add_cell(math::cell_source(&t), Kind::Display),
+                );
+            }
+            Event::InlineMath(t) if !rows.is_empty() => {
+                line.push_span(layout.add_cell(math::cell_source(&t), Kind::Inline));
+            }
+            Event::InlineMath(t) => {
                 if links.is_empty() {
-                    line.push_span(layout.add(t.trim().to_owned(), Kind::Inline));
+                    line.push_span(layout.add(math::cell_source(&t), Kind::Inline));
                 } else {
-                    line.push_span(Span::styled(t.into_string(), style));
+                    line.push_span(Span::styled(math::cell_source(&t), style));
                 }
             }
             Event::Text(t) if fence.is_some() => body.push_str(&t),
@@ -576,6 +516,18 @@ fn blocks<'a>(
                 }
             }
             Event::InlineHtml(t) => markup::inline(&t, &mut style, &mut styles, &mut line),
+            Event::Text(t)
+                if line.spans.last().is_some_and(|s| s.content == "\n")
+                    || (line.spans.is_empty()
+                        && out
+                            .last()
+                            .is_some_and(|l| l.spans.last().is_some_and(placeholder))) =>
+            {
+                let value = t.trim_start();
+                if !value.is_empty() {
+                    line.push_span(Span::styled(value.to_owned(), style));
+                }
+            }
             Event::Text(t) | Event::Html(t) => line.push_span(Span::styled(t.into_string(), style)),
             Event::Code(t) => line.push_span(Span::styled(
                 t.into_string(),
@@ -882,7 +834,7 @@ impl Row {
                                 .collect()
                         })
                         .collect();
-                    tables(&groups, width, &[])
+                    table::tables(&groups, width, &[], &mut VisualLayout::new(None))
                 }
                 "plan" => todo::lines(&self.items, width, expanded),
                 "completion" => vec![Line::from(text).gray()],
