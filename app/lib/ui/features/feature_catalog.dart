@@ -34,7 +34,6 @@ import '../terminal/terminal_page.dart';
 import '../theme/app_icons.dart';
 import '../web/web_target.dart';
 import '../workspace/workspaces_page.dart';
-import 'feature_widgets.dart' show openSessionInChat;
 import 'jobs_page.dart';
 import 'permission_page.dart';
 import 'schedules_page.dart';
@@ -334,7 +333,7 @@ final featureSections = <FeatureSection>[
       action: (context, ref, _) async {
         final id = await showSessionSearch(context);
         if (id != null && context.mounted) {
-          openSessionInChat(context, ref, id);
+          Navigator.of(context).popUntil((route) => route.isFirst);
         }
       },
     ),

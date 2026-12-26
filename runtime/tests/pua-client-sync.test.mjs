@@ -150,3 +150,47 @@ test('a fork has one public catalog ID before and after its first native submiss
     assert.deepEqual(await rows(), [[id, 'forked', true]]);
   } finally { await hub.dispose(); }
 });
+
+test('open host directory refreshes paired devices and SSH hosts together', async () => {
+  const { hosts } = await import('../agent-host/lib/tui/work.js');
+  const done = Promise.withResolvers();
+  const local = {
+    alias: '', peer: 'old', names: [],
+    async call({ op }) {
+      if (op === 'hosts') return { hosts: this.names.map(alias => ({ alias })) };
+      assert.equal(op, 'devices');
+      return { devices: [{ id: this.peer, name: this.peer, dial: true }] };
+    },
+  };
+  let rows;
+  const ui = { active: { id: 1 }, ask(menu) { rows = menu.rows; return done.promise; },
+    send(update) { rows = update.sessionRows; } };
+  const view = hosts({ ui, connection: async () => local, link: local }, false);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(rows.map(row => row.value), ['', '@old']);
+  local.peer = 'new';
+  local.names = ['ssh'];
+  await local.directoryChanged();
+  assert.deepEqual(rows.map(row => row.value), ['', 'ssh', '@new']);
+  const cancel = Error('cancel');
+  done.reject(cancel);
+  await assert.rejects(view, cancel);
+  assert.equal(local.directoryChanged, undefined);
+});
+
+test('a directory update during the initial read cannot leave the switcher on the old revision', async () => {
+  const { hosts } = await import('../agent-host/lib/tui/work.js');
+  const local = {
+    alias: '', snapshot: { directoryRevision: 1 },
+    async call({ op }) {
+      if (op === 'hosts') return { hosts: [] };
+      const revision = this.snapshot.directoryRevision;
+      this.snapshot = { directoryRevision: 2 };
+      return { devices: [{ id: String(revision), name: 'paired', dial: true }] };
+    },
+  };
+  let rows;
+  const ui = { active: {}, ask(menu) { rows = menu.rows; return Promise.reject(Error('close')); } };
+  await assert.rejects(hosts({ ui, connection: async () => local, link: local }, false), /close/);
+  assert.deepEqual(rows.map(row => row.value), ['', '@2']);
+});

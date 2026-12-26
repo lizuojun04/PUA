@@ -15,6 +15,7 @@ import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/state/usage_state.dart';
 import 'package:dsh_app/state/workspaces_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
+import 'package:dsh_app/ui/session/session_detail_page.dart';
 import 'package:dsh_app/ui/chat/empty_state.dart' show chatClock;
 import 'package:dsh_app/ui/chat/widgets/live_clock.dart' show runClock;
 import 'package:dsh_app/ui/shell/home_shell.dart';
@@ -152,7 +153,10 @@ Widget homeApp({
   LayoutPrefs prefs = const LayoutPrefs(loaded: true),
   ChatState Function(String id)? chat,
 }) => testApp(
-  HomeShell(chatBuilder: (openDrawer) => ChatScreen(onOpenDrawer: openDrawer, backdrop: false)),
+  HomeShell(
+    chatBuilder: (openDrawer) => ChatScreen(onOpenDrawer: openDrawer, backdrop: false),
+    panelBuilder: (id) => SessionDetailPage.panel(key: ValueKey(id), sessionId: id),
+  ),
   brightness: brightness,
   overrides: homeOverrides(session: session, prefs: prefs, chat: chat),
 );

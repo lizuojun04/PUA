@@ -280,7 +280,7 @@ class _SetupState extends ConsumerState<_Setup> {
                 title: v.kind,
                 subtitle: v.label,
                 subtitleMaxLines: 4,
-                trailing: v == selected ? const Icon(Icons.check_rounded) : null,
+                trailing: v == selected ? const Icon(AppIcons.selected) : null,
                 onTap: v.supported && v != selected && !saving
                     ? () => setState(() {
                         choice = v;

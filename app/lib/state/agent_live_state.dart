@@ -1,15 +1,13 @@
-import 'host_projection.dart';
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'agent_backend_state.dart';
-import 'connection_state.dart';
+import 'host_projection.dart';
 
 final agentLiveProvider = FutureProvider.autoDispose<List<AgentLiveSession>>((ref) async {
-  final connection = ref.watch(activeConnectionProvider).value;
+  final connection = ref.watch(chatConnectionProvider);
   if (connection == null || !connection.client.canReachAgentBackends) return const [];
   final view = ref.watch(hostProjectionProvider).value;
   if (view != null) return view.live;
@@ -18,7 +16,7 @@ final agentLiveProvider = FutureProvider.autoDispose<List<AgentLiveSession>>((re
 });
 
 final agentHostSettingsProvider = FutureProvider.autoDispose<AgentHostSettings?>((ref) async {
-  final connection = ref.watch(activeConnectionProvider).value;
+  final connection = ref.watch(chatConnectionProvider);
   if (connection == null || !connection.client.canReachAgentBackends) return null;
   ref.watch(hostConfigProvider);
   final channel = connection.client.openAgentChannel();
@@ -32,7 +30,7 @@ final agentHostSettingsProvider = FutureProvider.autoDispose<AgentHostSettings?>
 });
 
 Future<String?> setAgentHostSettings(WidgetRef ref, {int? idleMinutes, int? maxLive, bool? scanWsl}) async {
-  final connection = ref.read(activeConnectionProvider).value;
+  final connection = ref.read(chatConnectionProvider);
   if (connection == null) return '';
   final channel = connection.client.openAgentChannel();
   try {
@@ -47,7 +45,7 @@ Future<String?> setAgentHostSettings(WidgetRef ref, {int? idleMinutes, int? maxL
 }
 
 Future<String?> endAgentSessions(WidgetRef ref, Iterable<String> keys, {bool all = false}) async {
-  final connection = ref.read(activeConnectionProvider).value;
+  final connection = ref.read(chatConnectionProvider);
   if (connection == null) return '';
   final channel = connection.client.openAgentChannel();
   String? failure;

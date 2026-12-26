@@ -8,7 +8,7 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_settings_state.dart';
-import '../../state/connection_state.dart';
+
 import '../bots/bot_sheets.dart' show confirmDelete;
 import '../common/fade_in.dart';
 import '../common/list_page_row.dart';
@@ -19,7 +19,6 @@ import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'agent_api_key_form_page.dart';
-import 'agent_providers_page.dart' show agentSignsInPerService;
 import 'agent_sign_in_page.dart' show AgentRowSpinner, agentApiKeyHint;
 
 class AgentApiKeysPage extends ConsumerStatefulWidget {
@@ -39,10 +38,10 @@ class _AgentApiKeysPageState extends ConsumerState<AgentApiKeysPage> {
 
   String get _id => widget.backendId;
 
-  late final _endpoints = agentSignsInPerService(_id);
+  bool get _endpoints => ref.read(agentFeaturesProvider(_id)).multiple;
 
   Future<bool> _run(String busy, Future<void> Function(AgentChannel channel) change) async {
-    final connection = ref.read(activeConnectionProvider).value;
+    final connection = ref.read(chatConnectionProvider);
     if (connection == null || _busy != null) return false;
     setState(() => _busy = busy);
     final channel = connection.client.openAgentChannel();
@@ -68,8 +67,7 @@ class _AgentApiKeysPageState extends ConsumerState<AgentApiKeysPage> {
     ref.invalidate(agentApiKeysProvider(_id));
     try {
       await ref.read(agentApiKeysProvider(_id).future);
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   void _say(String text) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
@@ -119,7 +117,7 @@ class _AgentApiKeysPageState extends ConsumerState<AgentApiKeysPage> {
         _id;
     final async = ref.watch(agentApiKeysProvider(_id));
     final keys = async.value;
-    final connected = ref.watch(activeConnectionProvider.select((c) => c.value != null));
+    final connected = ref.watch(chatConnectionProvider.select((c) => c != null));
     return AppPage.list(
       title: _endpoints ? l10n.agentEndpointsTitle : l10n.agentSettingsApi,
       subtitle: keys == null || _endpoints
@@ -189,7 +187,7 @@ class _AgentApiKeysPageState extends ConsumerState<AgentApiKeysPage> {
                   ? null
                   : _endpoints
                   ? l10n.agentEndpointsHint
-                  : agentApiKeyHint(l10n, _id),
+                  : agentApiKeyHint(l10n, ref.watch(agentFeaturesProvider(_id)).apiKeyForm),
               subtitleMaxLines: 2,
               chevron: false,
               onTap: idle ? () => unawaited(_edit(keys)) : null,

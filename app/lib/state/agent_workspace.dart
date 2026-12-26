@@ -5,7 +5,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'agent_backend_state.dart';
-import 'connection_state.dart';
 import 'hosts_state.dart';
 import 'workspace_state.dart';
 
@@ -23,7 +22,7 @@ final agentWorkspaceProvider = Provider.autoDispose.family<({String key, String 
 
 WorkspaceSource? agentWorkspaceSource(Ref ref, String id) {
   final session = ref.watch(agentWorkspaceProvider(id));
-  final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
+  final client = ref.watch(chatConnectionProvider.select((c) => c?.client));
   if (session == null || client == null) return null;
   final channel = client.openAgentChannel();
   final changes = StreamController<void>.broadcast();

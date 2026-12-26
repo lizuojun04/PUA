@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { appendFile, chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { Agent, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -48,6 +50,30 @@ async function until(what, check, ms = 40_000) {
 }
 const gone = pid => { try { process.kill(pid, 0); return false; } catch { return true; } };
 const hostFiles = async dataRoot => (await readdir(dataRoot)).filter(name => name.startsWith('host.json'));
+
+test('closing drains an in-flight HTTP response without waiting for its keep-alive client', async t => {
+  const { dataRoot, start } = await directory(t);
+  const host = await start();
+  const found = await findHost(dataRoot);
+  const agent = new Agent({ keepAlive: true });
+  const req = request(new URL(SERVICE, found.url), {
+    agent, method: 'POST',
+    headers: { authorization: 'Bearer ' + found.token, expect: '100-continue', 'content-length': 2 },
+  });
+  try {
+    const response = once(req, 'response');
+    await once(req, 'continue');
+    const stopped = host.close();
+    req.end('{}');
+    const [res] = await response;
+    assert.equal(res.statusCode, 400);
+    res.resume();
+    await once(res, 'end');
+    assert.equal(await Promise.race([stopped.then(() => true), delay(1000, false, { ref: false })]), true);
+  } finally {
+    agent.destroy();
+  }
+});
 
 test('a running host is found through its data directory until it closes', async t => {
   const { dataRoot, start } = await directory(t);

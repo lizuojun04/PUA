@@ -486,7 +486,7 @@ test('DSH effort uses declared levels for the active model without entering the 
         effort: reloaded ? { current: level, levels: [{ id: 'high' }] } : null,
         models: { current: model, options: [{ id: model, label: 'two' }] },
       };
-    if (m.op === 'dsh-reload') {
+    if (m.op === 'session-reload') {
       reloaded = m;
       return { key: m.key };
     }
@@ -504,11 +504,11 @@ test('DSH effort uses declared levels for the active model without entering the 
             endpoints: { openai: 'https://example.org' },
             models: ['one', 'two'],
             uses: [id],
-            dshEfforts: { one: ['low'], two: ['high'] },
+            channelEfforts: { one: ['low'], two: ['high'] },
           },
         ],
         targets: [{ backend: id }],
-        dshEffortLevels: ['low', 'high'],
+        channelEffortLevels: ['low', 'high'],
       };
     assert.equal(m.op, 'channel-save');
     saved = m;
@@ -521,13 +521,13 @@ test('DSH effort uses declared levels for the active model without entering the 
     assert.equal(key, app.key);
     app.caps = await app.call('capabilities');
   };
-  app.agents = [{ id, installed: true, label: 'DSH', activeChannel: { id: 'test' } }];
+  app.agents = [{ id, installed: true, label: 'DSH', features: { channelEffortLevels: ['high'] }, activeChannel: { id: 'test' } }];
   const run = app.input({ text: '/effort', ticket: 1 });
   await tick();
   assert.equal(current().title, 'Thinking effort');
   await choose(' High');
   await run;
-  assert.deepEqual(reloaded, { op: 'dsh-reload', key: app.key, instanceId: 'current', channelId: 'test' });
+  assert.deepEqual(reloaded, { op: 'session-reload', key: app.key, instanceId: 'current', channelId: 'test' });
   assert.equal(frames.filter((f) => f.head).at(-1).head.effort, 'high');
   assert.equal(level, 'high');
   assert.equal(saved, undefined);
@@ -785,11 +785,11 @@ test('DSH effort never opens a channel editor for a model without published leve
   const { app, frames } = fixture(async m => {
     if (m.op === 'capabilities') return { models: { current: 'test', options: [{id:'test',label:'test'}] } };
     assert.equal(m.op,'channels');
-    return { channels: [{ id:'test', models:['test'] }], dshEffortLevels:['high'] };
+    return { channels: [{ id:'test', models:['test'] }], channelEffortLevels:['high'] };
   });
   app.agent = 'acp:dsh';
   app.key = 'acp:dsh/t';
-  app.agents = [{ id: app.agent, installed:true, label:'DSH', activeChannel:{id:'test'} }];
+  app.agents = [{ id: app.agent, installed:true, label:'DSH', features:{channelEffortLevels:['high']}, activeChannel:{id:'test'} }];
   await app.input({ text:'/effort',ticket:1 });
   assert.ok(!frames.some(frame => frame.menu?.form));
   assert.match(JSON.stringify(frames), /No effort levels declared/);

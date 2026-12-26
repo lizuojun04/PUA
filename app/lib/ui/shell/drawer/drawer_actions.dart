@@ -36,7 +36,6 @@ Future<void> openDrawerViewOptions(BuildContext context, WidgetRef ref, {VoidCal
     case DrawerViewAction.archived:
       final sessionId = await showSessionSearch(context, archivedOnly: true);
       if (sessionId == null || !context.mounted) return;
-      ref.read(currentSessionProvider.notifier).select(sessionId);
       onClose?.call();
     case DrawerViewAction.newFolder:
       await createFolderFlow(context, ref);

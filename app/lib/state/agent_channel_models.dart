@@ -1,24 +1,10 @@
-import 'dart:convert';
-
 import 'package:dsh_client/dsh_client.dart';
 
-List<AgentOption> channelModelOptions(String backend, ModelChannel channel) {
-  final options = <String, AgentOption>{};
-  for (final raw in [?channel.modelSlots['default'], ...channel.models]) {
-    final label = backend == 'claude' ? raw : raw.replaceFirst(RegExp(r'\[1m\]$', caseSensitive: false), '');
-    final id = switch (backend) {
-      'acp:dsh' => jsonEncode(['pua', label]),
-      'dsh' => 'pua/$label',
-      'acp:opencode' => 'pua-${channel.id}/$label',
-      _ => label,
-    };
-    options[id] = AgentOption(id: id, label: label);
-  }
-  return options.values.toList();
-}
+List<AgentOption> channelModelOptions(String backend, ModelChannel channel) =>
+    channel.modelOptions[backend] ?? const [];
 
 String? resolveChatModel(List<AgentOption> options, String? choice) {
   if (choice == null) return null;
   if (options.any((m) => m.id == choice)) return choice;
-  return options.where((m) => m.label == choice || m.id.endsWith('/$choice')).firstOrNull?.id;
+  return options.where((m) => m.label == choice).firstOrNull?.id;
 }

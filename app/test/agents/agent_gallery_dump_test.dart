@@ -1,3 +1,5 @@
+import 'advertised_modes.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -52,7 +54,6 @@ import '../chat/support/harness.dart';
 import '../chat/support/sample_chat.dart';
 
 final _outDir = Platform.environment['DSH_AGENT_GALLERY_OUT'];
-
 
 AgentBackendsSnapshot _backends({bool agyInstalled = false}) => AgentBackendsSnapshot.fromJson({
   'backends': [
@@ -360,7 +361,6 @@ class _FakeAgentHost extends DshConnection {
 }
 
 HostConnection _connection() => HostConnection(client: DshClient(_FakeAgentHost()), isLocal: true);
-
 
 final _t0 = DateTime(2026, 10, 23, 14, 30);
 int _at(int seconds) => _t0.add(Duration(seconds: seconds)).millisecondsSinceEpoch;
@@ -994,11 +994,11 @@ AgentChatDefaults _defaultsOf(String backend) => switch (backend) {
       {'id': 'gemini-3-flash', 'label': 'Gemini 3 Flash'},
     ],
     'modes': [
-      for (final mode in agentKnownModes('acp:agy')) {'id': mode.id, 'label': mode.label},
+      for (final mode in fixtureModes('acp:agy')) {'id': mode.id, 'label': mode.label},
     ],
     'images': true,
   }),
-  _ => AgentChatDefaults(modes: agentKnownModes(backend)),
+  _ => AgentChatDefaults(modes: fixtureModes(backend)),
 };
 
 class _FixedDefaults extends AgentChatDefaultsController {
@@ -1046,7 +1046,6 @@ List<Override> _overrides({
   agentApiKeysProvider.overrideWith((ref, backend) async => _keysOf(backend)),
   agentChatDefaultsProvider.overrideWith2(_FixedDefaults.new),
 ];
-
 
 const _dshModel = ModelSelection(provider: 'deepseek-official', model: 'deepseek-v4-pro', reasoningEffort: 'high');
 
@@ -1143,7 +1142,6 @@ HostConnection _dshHost() => HostConnection(
   ),
   isLocal: true,
 );
-
 
 Widget _app(GlobalKey shot, Brightness brightness, List<Override> overrides, Widget home) => RepaintBoundary(
   key: shot,
@@ -1296,9 +1294,7 @@ void main() {
       shot(
         '6-channel-new',
         overrides: _overrides,
-        route: () => MaterialPageRoute<void>(
-          builder: (_) => ModelChannelPage(all: ModelChannels.fromJson(_channels)),
-        ),
+        route: () => MaterialPageRoute<void>(builder: (_) => ModelChannelPage(all: ModelChannels.fromJson(_channels))),
       );
       shot(
         '6-channel-edit',

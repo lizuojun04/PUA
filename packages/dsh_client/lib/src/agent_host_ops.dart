@@ -218,10 +218,12 @@ class ModelChannel {
     required this.id,
     required this.name,
     this.endpoints = const {},
+    this.modelOptions = const {},
+    this.channelEfforts = const {},
     this.models = const [],
     this.keyTail,
     this.piProvider,
-    this.dsh,
+    this.route,
     this.fits = const {},
     this.uses = const {},
     this.note = '',
@@ -241,10 +243,15 @@ class ModelChannel {
       id: asString(map['id']) ?? '',
       name: asString(map['name']) ?? '',
       endpoints: {for (final entry in asMapOrEmpty(map['endpoints']).entries) entry.key: asString(entry.value) ?? ''},
+      modelOptions: {
+        for (final e in asMapOrEmpty(map['modelOptions']).entries)
+          e.key: asListOrEmpty(e.value).map(AgentOption.fromJson).toList(),
+      },
+      channelEfforts: {for (final e in asMapOrEmpty(map['channelEfforts']).entries) e.key: asStringList(e.value)},
       models: asStringList(map['models']),
       keyTail: keyTail,
       piProvider: asString(map['piProvider']),
-      dsh: asString(map['dsh']),
+      route: asString(map['route']),
       fits: asStringList(map['fits']).toSet(),
       uses: asStringList(map['uses']).toSet(),
       note: asString(map['note']) ?? '',
@@ -262,12 +269,14 @@ class ModelChannel {
   final String name;
 
   final Map<String, String> endpoints;
+  final Map<String, List<AgentOption>> modelOptions;
+  final Map<String, List<String>> channelEfforts;
   final List<String> models;
   final String? keyTail;
 
   final String? piProvider;
 
-  final String? dsh;
+  final String? route;
 
   final Set<String> fits;
   final Set<String> uses;
@@ -294,21 +303,13 @@ class ModelChannelTarget {
     this.account,
     String? oauth,
     this.oauthDetail,
+    this.requiresModel = false,
+    this.anyEndpoint = false,
     String? nativeProtocol,
     this.gatewayActive = false,
     this.liveCount = 0,
   }) : oauth = oauth ?? account ?? 'unknown',
-       nativeProtocol =
-           nativeProtocol ??
-           (backend == 'claude'
-               ? 'anthropic'
-               : backend == 'codex'
-               ? 'responses'
-               : backend == 'acp:agy' || backend == 'acp:gemini'
-               ? 'gemini'
-               : backend == 'acp:qwen'
-               ? 'openai'
-               : 'multi');
+       nativeProtocol = nativeProtocol ?? 'multi';
 
   factory ModelChannelTarget.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
@@ -323,6 +324,8 @@ class ModelChannelTarget {
       account: account,
       oauth: _nonEmptyString(map['oauth']) ?? _nonEmptyString(account) ?? 'unknown',
       oauthDetail: asString(map['oauthDetail']),
+      requiresModel: map['requiresModel'] == true,
+      anyEndpoint: map['anyEndpoint'] == true,
       nativeProtocol: _nonEmptyString(map['nativeProtocol']),
       gatewayActive: asBool(map['gatewayActive']) ?? false,
       liveCount: asInt(map['liveCount']) ?? 0,
@@ -341,24 +344,28 @@ class ModelChannelTarget {
   final String oauth;
   final String? oauthDetail;
 
+  final bool requiresModel;
+  final bool anyEndpoint;
   final String nativeProtocol;
   final bool gatewayActive;
   final int liveCount;
 }
 
 class ModelChannels {
-  const ModelChannels({this.channels = const [], this.targets = const [], this.gateway});
+  const ModelChannels({this.channelEffortLevels = const [], this.channels = const [], this.targets = const [], this.gateway});
 
   factory ModelChannels.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
     final gatewayMap = asMap(map['gateway']);
     return ModelChannels(
+      channelEffortLevels: asStringList(map['channelEffortLevels']),
       channels: asListOrEmpty(map['channels']).map(ModelChannel.fromJson).toList(growable: false),
       targets: asListOrEmpty(map['targets']).map(ModelChannelTarget.fromJson).toList(growable: false),
       gateway: gatewayMap == null ? null : AgentGatewayStatus.fromJson(gatewayMap),
     );
   }
 
+  final List<String> channelEffortLevels;
   final List<ModelChannel> channels;
   final List<ModelChannelTarget> targets;
   final AgentGatewayStatus? gateway;

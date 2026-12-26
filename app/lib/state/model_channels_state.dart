@@ -1,17 +1,16 @@
-import 'host_projection.dart';
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'connection_state.dart';
+import 'agent_backend_state.dart';
+import 'host_projection.dart';
 
 export 'model_channel_presets.dart';
 
 final modelChannelsProvider = FutureProvider.autoDispose<ModelChannels?>((ref) async {
   ref.watch(hostConfigProvider);
-  final connection = ref.watch(activeConnectionProvider.select((connection) => connection.value));
+  final connection = ref.watch(chatConnectionProvider);
   if (connection == null || !connection.client.canReachAgentBackends) return null;
   final channel = connection.client.openAgentChannel();
   try {
@@ -27,7 +26,7 @@ class ModelChannelActions {
   final Ref _ref;
 
   Future<T> _ask<T>(Future<T> Function(AgentChannel channel) run, {bool changes = true}) async {
-    final connection = _ref.read(activeConnectionProvider).value;
+    final connection = _ref.read(chatConnectionProvider);
     if (connection == null) throw const DshTransportException('not connected');
     final channel = connection.client.openAgentChannel();
     try {
@@ -51,6 +50,7 @@ class ModelChannelActions {
     Map<String, String> headers = const {},
     Map<String, String> extraEnv = const {},
     String transport = 'gateway',
+    Map<String, List<String>>? channelEfforts,
     List<String> fallbackIds = const [],
   }) => _ask(
     (channel) => channel.saveModelChannel(
@@ -66,6 +66,7 @@ class ModelChannelActions {
       headers: headers,
       extraEnv: extraEnv,
       transport: transport,
+      channelEfforts: channelEfforts,
       fallbackIds: fallbackIds,
     ),
   );

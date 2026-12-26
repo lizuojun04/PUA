@@ -179,14 +179,16 @@ test('keys saved through the older ops become channels, one per service and key,
   await f.run({ op: 'api-key-save', backend: 'acp:agy', name: 'Gemini', key: OTHER });
   await f.run({ op: 'api-key-use', backend: 'acp:agy', keyId: null });
   await f.run({ op: 'channel-save', name: 'Kimi', endpoints: { anthropic: 'https://api.moonshot.cn/anthropic' }, models: ['kimi-k2'], key: OTHER });
-  await f.run({ op: 'channel-dsh', channelId: 'kimi', route: 'kimi' });
+  await f.run({ op: 'channel-route', channelId: 'kimi', route: 'kimi' });
 
   const listed = (await f.run({ op: 'channels' })).result.channels;
+  const options = ['deepseek-chat', 'deepseek-reasoner'].map(id => ({ id, label: id }));
   assert.deepEqual(listed, [
-    { id: 'kimi', name: 'Kimi', endpoints: { anthropic: 'https://api.moonshot.cn/anthropic' }, models: ['kimi-k2'], keyTail: 'oooo', dsh: 'kimi', fits: ['claude', 'acp:pi'], uses: [] },
+    { id: 'kimi', name: 'Kimi', endpoints: { anthropic: 'https://api.moonshot.cn/anthropic' }, models: ['kimi-k2'], keyTail: 'oooo', route: 'kimi', fits: ['claude', 'acp:pi'], uses: [], modelOptions: {} },
     { id: 'deepseek', name: 'DeepSeek', endpoints: { anthropic: 'https://api.deepseek.com/anthropic', openai: 'https://api.deepseek.com' },
-      models: ['deepseek-chat', 'deepseek-reasoner'], keyTail: 'wxyz', fits: ['claude', 'acp:pi'], uses: ['claude', 'acp:pi'] },
-    { id: 'gemini', name: 'Gemini', endpoints: { gemini: '' }, models: [], keyTail: 'oooo', fits: ['acp:agy'], uses: [] },
+      models: ['deepseek-chat', 'deepseek-reasoner'], keyTail: 'wxyz', fits: ['claude', 'acp:pi'], uses: ['claude', 'acp:pi'],
+      modelOptions: { claude: options, 'acp:pi': options } },
+    { id: 'gemini', name: 'Gemini', endpoints: { gemini: '' }, models: [], keyTail: 'oooo', fits: ['acp:agy'], uses: [], modelOptions: {} },
   ]);
   assert.deepEqual((await f.run({ op: 'channels' })).result.channels, listed);
 
@@ -208,7 +210,7 @@ test('frames are checked at the edge', async t => {
   assert.equal((await save({ name: 'relay' })).error.code, 'bad-request');
   assert.equal((await f.run({ op: 'channel-use', channelId: 'nope', backend: 'claude', on: true })).error.code, 'unknown-channel');
   assert.equal((await f.run({ op: 'channel-use', channelId: 'relay', backend: 'acp:opencode', on: true })).error.code, 'bad-request');
-  assert.equal((await f.run({ op: 'channel-dsh', channelId: 'relay', route: 5 })).error.code, 'bad-request');
+  assert.equal((await f.run({ op: 'channel-route', channelId: 'relay', route: 5 })).error.code, 'bad-request');
 });
 
 test('a service is asked which models it serves, with the key typed or the saved one', async t => {
@@ -289,10 +291,10 @@ test('DSH effort is opt-in per model, retained by older editors and cleared expl
   const f = fixture(t);
   const save = details => f.run({ op: 'channel-save', name: 'Test', models: ['first', 'second'], endpoints: { openai: 'https://example.com/v1' }, ...details });
   const levels = { first: ['low', 'high'] };
-  const created = await save({ key: KEY, dshEfforts: levels });
+  const created = await save({ key: KEY, channelEfforts: levels });
   const channelId = created.result.channel.id;
   const { channel } = (await save({ channelId })).result;
-  assert.deepEqual(channel.dshEfforts, levels);
+  assert.deepEqual(channel.channelEfforts, levels);
   const args = resolveDshArgs([], process.env.HOME, channel);
   const profile = JSON.parse(readFileSync(args.at(-1), 'utf8'))[0].config.providers.pua;
   assert.deepEqual(profile.defaultInput, ['text', 'image']);
@@ -300,8 +302,8 @@ test('DSH effort is opt-in per model, retained by older editors and cleared expl
     { id: 'first', reasoningEfforts: { low:'low', high:'high' }, compat: { supportsReasoningEffort: true } },
     { id: 'second' },
   ]);
-  assert.equal((await save({ channelId, dshEfforts: { first: ['unknown'] } })).error.code, 'bad-request');
-  assert.equal((await save({ channelId, dshEfforts: {} })).result.channel.dshEfforts, undefined);
+  assert.equal((await save({ channelId, channelEfforts: { first: ['unknown'] } })).error.code, 'bad-request');
+  assert.equal((await save({ channelId, channelEfforts: {} })).result.channel.channelEfforts, undefined);
 });
 
 test('DSH reload belongs to the current window and cannot retire a shared, busy or newer process', async t => {

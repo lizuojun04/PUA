@@ -76,13 +76,13 @@ class AgentEmptyState extends ConsumerWidget {
     ),
   ];
 
-  static List<String> tips(L10n l10n, String backendId) => [
+  static List<String> tips(L10n l10n, {required bool steer}) => [
     l10n.agentTipDetails,
     l10n.agentTipHistory,
     l10n.viewTipSlash,
     l10n.viewTipContextRing,
     if (isDesktop) l10n.desktopTipShortcuts else l10n.viewTipQuickPanel,
-    if (!backendId.startsWith('acp:')) ...[isDesktop ? l10n.desktopTipSteer : l10n.viewTipSteer, l10n.viewTipMidRun],
+    if (steer) ...[isDesktop ? l10n.desktopTipSteer : l10n.viewTipSteer, l10n.viewTipMidRun],
   ];
 
   @override
@@ -150,7 +150,7 @@ class AgentEmptyState extends ConsumerWidget {
           subtitle: opening ? l10n.agentWelcomeStarting : agentIntro(l10n, backendId) ?? '',
           options: options,
           suggestions: ref.watch(settingsProvider.select((s) => s.chatSuggestions)) ? suggestions(l10n) : const [],
-          tips: tips(l10n, backendId),
+          tips: tips(l10n, steer: ref.watch(agentFeaturesProvider(backendId)).steer),
           onSuggestion: (suggestion) => onSuggestion(suggestion.prompt),
         ),
       ),

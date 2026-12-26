@@ -29,12 +29,34 @@ const agentBackendsCallEndpoint = 'agentBackends/call';
 const agentBackendsWatchEndpoint = 'agentBackends/watch';
 const agentBackendsImageEndpoint = 'agentBackends/image';
 
+class AgentFeatures {
+  const AgentFeatures([this._data = const {}]);
+  final Map<String, dynamic> _data;
+  bool get steer => _data['steer'] == true;
+  bool get supportsApiKey => _data['supportsApiKey'] == true;
+  String? get apiKeyForm => asString(_data['apiKeyForm']);
+  bool get multiple => _data['multiple'] == true;
+  bool get installable => _data['installable'] == true;
+  bool get sessionSource => _data['sessionSource'] == true;
+  bool get bundled => _data['bundled'] == true;
+  bool get component => _data['component'] == true;
+  bool get featured => _data['featured'] == true;
+  bool get executableOverride => _data['executableOverride'] == true;
+  bool get previewBeforeWake => _data['supportsPreviewBeforeWake'] == true;
+  bool get usage => _data['supportsUsage'] == true;
+  String? get modeCommand => asString(_data['modeCommand']);
+  String? get loginCode => asString(_data['loginCode']);
+  String? get installNotice => asString(_data['installNotice']);
+  List<String> get defaultModes => asStringList(_data['defaultModes']);
+}
+
 class AgentBackendInfo {
   const AgentBackendInfo({
     required this.id,
     required this.label,
     required this.acp,
     required this.installed,
+    this.features = const AgentFeatures(),
     this.settingsPage,
     this.auth,
     this.version,
@@ -69,6 +91,7 @@ class AgentBackendInfo {
       label: asString(map['label']) ?? id,
       acp: map['kind'] == 'acp',
       installed: asBool(map['installed']) ?? false,
+      features: AgentFeatures(asMapOrEmpty(map['features'])),
       settingsPage: asString(map['settingsPage']),
       auth: asString(map['auth']),
       version: asString(map['version']),
@@ -102,6 +125,7 @@ class AgentBackendInfo {
 
   final bool acp;
   final bool installed;
+  final AgentFeatures features;
   final String? settingsPage;
 
   final String? auth;
@@ -171,6 +195,7 @@ class AgentBackendInfo {
     'id': id,
     'label': label,
     'kind': acp ? 'acp' : 'native',
+    if (features._data.isNotEmpty) 'features': features._data,
     'installed': installed,
     'settingsPage': ?settingsPage,
     'auth': ?auth,
@@ -479,6 +504,10 @@ class AgentSessionCapabilities {
     this.account = false,
     this.login = false,
     this.queues = false,
+    this.instructionFile = 'AGENTS.md',
+    this.steerImages = false,
+    this.usage = false,
+    this.modeCommand,
     this.steer = false,
     this.goals = false,
     this.subagents = false,
@@ -518,6 +547,10 @@ class AgentSessionCapabilities {
       account: asBool(map['account']) ?? false,
       login: asBool(asMap(map['auth'])?['login']) ?? false,
       queues: asBool(map['queues']) ?? false,
+      instructionFile: asString(map['instructionFile']) ?? 'AGENTS.md',
+      steerImages: map['steerImages'] == true,
+      usage: map['usage'] == true,
+      modeCommand: asString(map['modeCommand']),
       steer: asBool(map['steer']) ?? false,
       goals: asBool(map['goals']) ?? false,
       subagents: asBool(map['subagents']) ?? false,
@@ -556,6 +589,10 @@ class AgentSessionCapabilities {
   final bool login;
 
   final bool queues;
+  final String instructionFile;
+  final bool steerImages;
+  final bool usage;
+  final String? modeCommand;
   final bool steer;
 
   final bool goals;
@@ -604,6 +641,10 @@ class AgentSessionCapabilities {
     account: account,
     login: login,
     queues: queues,
+    instructionFile: instructionFile,
+    steerImages: steerImages,
+    usage: usage,
+    modeCommand: modeCommand,
     steer: steer,
     goals: goals,
     subagents: subagents,

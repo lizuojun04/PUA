@@ -1,3 +1,5 @@
+import 'advertised_modes.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -162,7 +164,8 @@ AgentChatView _liveView(String backendId, {String mode = 'default', bool synthet
   ),
   capabilities: AgentSessionCapabilities(
     mode: mode,
-    modes: agentKnownModes(backendId),
+    modeCommand: backendId == 'codex' ? 'approvals' : 'permissions',
+    modes: fixtureModes(backendId),
     syntheticBypass: syntheticBypass,
   ),
 );
@@ -690,6 +693,11 @@ void main() {
         overrides: [
           activeHostProvider.overrideWith(() => _FixedHost(host)),
           agentBackendsProvider.overrideWith((ref) async => null),
+          agentFeaturesProvider('claude').overrideWithValue(
+            const AgentFeatures({
+              'defaultModes': ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
+            }),
+          ),
           agentChatProvider.overrideWith(() => asleepController),
           riskNoticeStoreProvider.overrideWithValue(_TestRiskStore()),
         ],
@@ -735,6 +743,11 @@ void main() {
           activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
           activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
           agentBackendsProvider.overrideWith((ref) async => null),
+          agentFeaturesProvider('claude').overrideWithValue(
+            const AgentFeatures({
+              'defaultModes': ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
+            }),
+          ),
           agentChatProvider.overrideWith(() => asleepController),
           riskNoticeStoreProvider.overrideWithValue(_TestRiskStore()),
         ],
@@ -898,6 +911,9 @@ void main() {
       backends: [
         AgentBackendInfo(
           id: 'claude',
+          features: AgentFeatures({
+            'defaultModes': ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
+          }),
           label: 'Claude Agent',
           acp: false,
           installed: true,

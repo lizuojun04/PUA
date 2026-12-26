@@ -72,6 +72,7 @@ test('Android control requires owner auth, independent cold start and DSH stop/r
     assert.deepEqual((await post({ action: 'focus', agent: 'codex' })).extensions, {});
     assert.ok((await catalog()).some(row => row.name === 'old'));
     const second = await post({ action: 'focus', agent: 'dsh' });
+    assert.equal(first.extensions.dsh.sessionSource, true);
     assert.ok(first.extensions.dsh.settings.token !== second.extensions.dsh.settings.token);
     const text = '会话记录'.repeat(120000);
     for (const action of ['start','stop','activity']) {

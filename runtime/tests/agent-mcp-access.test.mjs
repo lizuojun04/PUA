@@ -35,6 +35,7 @@ test('grants are explicit, versioned, private, persisted and invalidated by conf
   const access = make(), abort = new AbortController();
   const view = await access.list();
   assert.equal(view.servers[1].available, false);
+  assert.deepEqual(view.servers[0].nativeAccess, { id: 'dsh', label: 'DSH', enabled: false });
   assert.equal(JSON.stringify(view).includes('private-value'), false);
   assert.deepEqual((await access.lend('codex', abort.signal)).servers, []);
   await grant(access, ['codex']);

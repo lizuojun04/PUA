@@ -13,6 +13,7 @@ import '../../l10n/l10n.dart';
 import '../../notify/chat_alerts.dart' show AlertKind, approvalText, questionText;
 import '../../speech/read_aloud.dart';
 import '../../state/agent_backend_state.dart';
+import '../../state/connection_state.dart' show hostNameProvider;
 import '../../state/session_hub.dart';
 import '../../state/workspaces_state.dart';
 import '../shell/drawer/agent_session_list.dart' show agentSessionsProvider;
@@ -25,7 +26,7 @@ import '../../state/chat_error_text.dart';
 import '../../state/chat_state.dart' show SendMode;
 import '../../state/commands_state.dart';
 import '../../state/composer_quote.dart';
-import '../../state/connection_state.dart';
+import '../../state/compose_inbox.dart';
 import '../../state/draft_store.dart';
 import '../../state/hosts_state.dart' show activeHostProvider, hostLabel;
 import '../../state/run_activity.dart';
@@ -152,6 +153,32 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
       if (loaded && _input.text.isEmpty) setState(() => _showDraft(ref.read(draftStoreProvider).drafts[_draftKey]));
     });
     _takeDraft(ref.read(agentDraftProvider));
+    ref.listenManual(readyComposeProvider, (_, request) {
+      if (request != null) scheduleMicrotask(_takeCompose);
+    }, fireImmediately: true);
+  }
+
+  void _takeCompose() {
+    if (!mounted || ref.read(readyComposeProvider) == null) return;
+    final request = ref.read(composeInboxProvider.notifier).take();
+    if (request == null) return;
+    final view = ref.read(agentChatProvider);
+    if (view.conversationKey != null) unawaited(_controller.newChat());
+    _switchDraft(_keyOf(view.backendId, null));
+    final merged = mergeIntoDraft(
+      text: _input.text,
+      attachments: _drafts,
+      request: request,
+      filesAllowed: canStageFiles(ref.read(chatConnectionProvider), ref.read(activeHostProvider)),
+    );
+    setState(() => _drafts = merged.attachments);
+    _suggest(merged.text);
+    _saveDraft();
+    if (request.voice) {
+      _focus.unfocus();
+      unawaited(_voice.start());
+    }
+    if (merged.problem ?? request.note case final line?) _toast(line);
   }
 
   void _takeDraft(String? text) {
@@ -395,15 +422,17 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     unawaited(_send(mode));
   }
 
+  bool _canSteer(AgentChatView view) =>
+      _drafts.any((d) => d.isImage) ? view.capabilities.steerImages : view.steersWhileRunning;
+
   SendMode _busyMode(AgentChatView view) => switch (ref.read(_busySendProvider)) {
     'queue' => SendMode.queue,
-    _ when view.steersWhileRunning => SendMode.steer,
-    'steer' => SendMode.interrupt,
+    _ when _canSteer(view) => SendMode.steer,
     _ => SendMode.queue,
   };
 
-  static Set<SendMode> _sendModes(AgentChatView view) => {
-    if (view.steersWhileRunning) SendMode.steer,
+  Set<SendMode> _sendModes(AgentChatView view) => {
+    if (_canSteer(view)) SendMode.steer,
     SendMode.interrupt,
     if (view.queuesWhileRunning) SendMode.queue,
   };
@@ -718,7 +747,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
       _switchDraft(_keyOf(view.backendId, view.conversationKey));
     });
     _listenFeel();
-    final connection = ref.watch(activeConnectionProvider).value;
+    final connection = ref.watch(chatConnectionProvider);
     final host = ref.watch(activeHostProvider);
     final sessionId = ref.watch(agentSessionIdProvider);
     Widget scoped(Widget child) => sessionId == null || view.cwd == null

@@ -1,9 +1,9 @@
 import { notificationSettings } from './notifications.js';
-import { officialAgy, showUsage } from './usage.js';
+import { hasBackendUsage, showUsage } from './usage.js';
 import { defaultKeys, help } from './help.js';
 import { english, effortLabel, permissionOption, nativeCommandHint } from './labels.js';
 import { hostNetwork } from './network.js';
-import { applyChannelEffort } from './dsh-effort.js';
+import { applyChannelEffort } from './channel-effort.js';
 import { form, field } from './form.js';
 import { sessionTool, sessionTools } from './session-tools.js';
 import { changeSession, sessionOptions } from './session-options.js';
@@ -191,18 +191,17 @@ async function tune(app, name, arg) {
   const kind = name === 'permissions' ? 'mode' : name;
   const options = kind === 'effort' ? caps.effort?.levels : caps[kind + 's']?.options;
   if (kind === 'effort' && !options?.length) {
-    if (app.agent === 'acp:dsh' && app.current?.activeChannel) {
+    if (app.current?.features?.channelEffortLevels?.length && app.current?.activeChannel) {
       if (app.foreground) {
-        await ui.confirm('Open this DSH session?', 'Changing channel effort may reload the selected session.');
+        await ui.confirm('Open this session?', 'Changing channel effort may reload the selected session.');
         await app.foreground.open(app.target);
         return tune(app.foreground, name, arg);
       }
       const all = await app.call('channels');
       const channel = all.channels.find((c) => c.id === app.current.activeChannel.id);
-      if (!all.dshEffortLevels) throw Error('Update PUA Host to configure DSH thinking effort');
       if (!channel) throw Error('Channel no longer available');
       const model = caps.models?.options.find((o) => o.id === caps.models.current)?.label || app.modelName;
-      const levels = channel.dshEfforts?.[model];
+      const levels = channel.channelEfforts?.[model];
       if (levels?.length) return applyChannelEffort(app, channel.id, levels, arg);
       throw Error('No effort levels declared for ' + (model || 'this model') + '. Configure supported levels in Channels → Advanced settings.');
     }
@@ -218,7 +217,7 @@ async function tune(app, name, arg) {
   });
   if (!arg) {
     const current = kind === 'effort' ? caps.effort.current ?? '' : caps[kind + 's']?.current;
-    const effort = kind === 'model' && (caps.effort?.levels?.length || (app.agent === 'acp:dsh' && app.current?.activeChannel));
+    const effort = kind === 'model' && (caps.effort?.levels?.length || (app.current?.features?.channelEffortLevels?.length && app.current?.activeChannel));
     const choices = effort ? grouped([option('Thinking effort', null, caps.effort?.current)], rows) : rows;
     const selected = choices.findIndex(row => row.value !== null && row.value === current);
     for (const row of choices) {
@@ -269,7 +268,7 @@ export async function command(app, name, arg) {
       return;
     }
     case 'usage':
-      if (!app.key && !officialAgy(app)) throw Error('Open a session first');
+      if (!app.key && !hasBackendUsage(app)) throw Error('Open a session first');
       return showUsage(app);
     case 'copy':
       return copyReply(app);

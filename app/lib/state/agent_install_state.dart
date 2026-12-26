@@ -7,7 +7,7 @@ import '../l10n/l10n.dart';
 import 'agent_backend_state.dart';
 import 'agent_settings_state.dart';
 import 'agent_known_state.dart';
-import 'connection_state.dart';
+
 import 'host_projection.dart';
 import 'hosts_state.dart';
 import 'primary_agent.dart';
@@ -43,7 +43,7 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
     bool reload = false,
     bool exact = false,
   }) async {
-    final connection = ref.read(activeConnectionProvider).value;
+    final connection = ref.read(chatConnectionProvider);
     if (connection == null || state.containsKey(backend.id)) {
       return target == null && enable == null && !reload && version == null ? null : appL10n.agentUninstallChanged;
     }
@@ -124,7 +124,7 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
 final agentInstallsProvider = NotifierProvider<AgentInstalls, Map<String, AgentMaintenance>>(AgentInstalls.new);
 
 final agentUpdatesProvider = StreamProvider.autoDispose<Map<String, AgentUpdateInfo>>((ref) async* {
-  final connection = ref.watch(activeConnectionProvider).value;
+  final connection = ref.watch(chatConnectionProvider);
   final supported = ref.watch(agentBackendsProvider.select((snapshot) => snapshot.value?.maintenanceRevision != null));
   if (connection == null || !supported) {
     yield const {};

@@ -3,7 +3,7 @@ import 'dart:ui' show loadFontFromList;
 
 import 'package:dsh_app/desktop/platform.dart';
 import 'package:dsh_app/desktop/this_computer.dart';
-import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
+import 'package:dsh_app/desktop/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_scale.dart';
 import 'package:dsh_app/desktop/ui/pair_card.dart';
 import 'package:dsh_app/l10n/l10n.dart';
@@ -251,13 +251,12 @@ List<Override> desktopOverrides({
     (ref) => [
       for (final source in (hive ?? hiveSample)())
         source.phone
-            ? HiveSource(host: source.host, name: '这台电脑', phone: true, view: source.view, watch: source.watch)
+            ? HiveSource(host: source.host, name: '这台电脑', phone: true, view: source.view)
             : HiveSource(
                 host: source.host,
                 name: source.name == '书房电脑' ? '公司电脑' : source.name,
                 phone: false,
                 view: source.view,
-                watch: source.watch,
               ),
     ],
   ),

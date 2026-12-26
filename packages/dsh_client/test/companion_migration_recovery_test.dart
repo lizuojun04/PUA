@@ -156,6 +156,19 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test('a failed upgrade rolls back the schema and archive identity together', () {
+    final path = '${directory.path}/conflict.sqlite';
+    final db = sqlite3.open(path);
+    db.execute('CREATE TABLE memory_batches (sentinel TEXT)');
+    expect(() => CompanionMemoryStore(db, nowMilliseconds: () => now, createId: createId), throwsA(isA<SqliteException>()));
+
+    final reopened = sqlite3.open(path);
+    addTearDown(reopened.close);
+    expect(reopened.userVersion, 0);
+    expect(reopened.select("SELECT name FROM sqlite_master WHERE name='memory_archive'"), isEmpty);
+    expect(reopened.select('PRAGMA table_info(memory_batches)').single['name'], 'sentinel');
+  });
+
   final legacySqlite = Platform.environment['DSH_TEST_LEGACY_SQLITE'];
   for (final earlyArchive in [false, true]) {
     test('Android SQLite can read the map and reminder tables after migration (early v25: $earlyArchive)', () async {

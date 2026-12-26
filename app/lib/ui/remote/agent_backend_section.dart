@@ -7,8 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_install_state.dart';
-import '../../state/agent_known_state.dart';
-import '../../state/connection_state.dart';
 import '../chat/agent/agent_mark.dart';
 import '../common/app_sheet.dart';
 import '../common/sheet_title_bar.dart';
@@ -31,31 +29,13 @@ class AgentBackendSection extends ConsumerWidget {
     if (snapshot case AsyncData(value: null)) return const SizedBox.shrink();
     final choice = ref.watch(agentBackendChoiceProvider);
     final backends = snapshot.value?.backends ?? const <AgentBackendInfo>[];
-    final hasNativeDsh = hostHasNativeDsh(
-      connectionHasDsh: ref.watch(activeConnectionProvider.select((c) => c.value?.hasDsh)),
-    );
-    final showNativeDsh = !backends.any((b) => b.id == 'dsh') && hasNativeDsh;
-    final shown = [
-      for (final b in backends)
-        if ((!showNativeDsh || b.id != acpDshBackendId) &&
-            (!b.acp || b.id == 'acp:agy' || b.installed || b.id == choice))
-          b,
-    ];
+    final shown = backends;
     final installs = ref.watch(agentInstallsProvider);
 
     return SheetGroup(
       title: title ? l10n.agentBackendGroup : null,
       margin: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
       children: [
-        if (showNativeDsh)
-          _row(
-            context,
-            leading: const AgentMark.dsh(),
-            title: l10n.agentBackendDsh,
-            subtitle: l10n.agentBackendDshSubtitle,
-            selected: choice == null,
-            onTap: () => _choose(context, ref, null),
-          ),
         if (snapshot.isLoading && backends.isEmpty)
           SettingsTile(
             leading: const SizedBox.square(dimension: 16, child: CircularProgressIndicator.adaptive(strokeWidth: 2)),

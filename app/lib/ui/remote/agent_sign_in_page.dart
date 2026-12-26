@@ -15,7 +15,7 @@ import '../../state/agent_backend_state.dart';
 import '../../state/agent_channel_switch.dart';
 import '../../state/agent_settings_state.dart';
 import '../../state/android_features.dart';
-import '../../state/connection_state.dart';
+
 import '../../state/model_channels_state.dart';
 import '../common/app_dialog.dart';
 import '../common/expand_reveal.dart';
@@ -59,16 +59,14 @@ import 'model_channels_page.dart';
   };
 }
 
-bool agentTakesKeys(String backend) => backend == 'claude' || backend == 'codex' || backend == 'acp:agy';
-
-String agentApiKeyHint(L10n l10n, String backend) => switch (backend) {
-  'claude' => l10n.agentApiKeyClaudeHint,
-  'acp:agy' => l10n.agentApiKeyGeminiHint,
+String agentApiKeyHint(L10n l10n, String? formType) => switch (formType) {
+  'anthropic' => l10n.agentApiKeyClaudeHint,
+  'key' => l10n.agentApiKeyGeminiHint,
   _ => l10n.agentApiKeyCodexHint,
 };
 
 Future<void> openAgentSignIn(BuildContext context, WidgetRef ref, String backend) async {
-  if (backend != 'dsh') {
+  if (!ref.read(agentFeaturesProvider(backend)).bundled) {
     await Navigator.of(context).push(AgentSignInPage.route(backend));
     return;
   }
@@ -86,9 +84,11 @@ class AgentSignInPage extends ConsumerStatefulWidget {
   const AgentSignInPage({super.key, required this.backendId, this.choose = false});
 
   static Route<void> route(String backendId, {bool choose = false}) => MaterialPageRoute<void>(
-    builder: (_) => agentSignsInPerService(backendId)
-        ? AgentProvidersPage(backendId: backendId, choose: choose)
-        : AgentSignInPage(backendId: backendId, choose: choose),
+    builder: (_) => Consumer(
+      builder: (_, ref, _) => ref.watch(agentFeaturesProvider(backendId)).multiple
+          ? AgentProvidersPage(backendId: backendId, choose: choose)
+          : AgentSignInPage(backendId: backendId, choose: choose),
+    ),
   );
 
   final String backendId;
@@ -139,7 +139,7 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
   @override
   void initState() {
     super.initState();
-    final connection = ref.read(activeConnectionProvider).value;
+    final connection = ref.read(chatConnectionProvider);
     if (connection == null) {
       _checking = false;
     } else {
@@ -425,7 +425,9 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     final callback = text.contains('antigravity.google/oauth-callback') && text.length < 4096;
     final code =
         text.length < 512 &&
-        (_id == 'claude' ? RegExp(r'^[\w-]{16,}#[\w-]{16,}$').hasMatch(text) : text.startsWith('4/'));
+        (ref.read(agentFeaturesProvider(_id)).loginCode == 'paired'
+            ? RegExp(r'^[\w-]{16,}#[\w-]{16,}$').hasMatch(text)
+            : text.startsWith('4/'));
     if (!mounted || !_pasting || _submitting || !plain || !(callback || code) || text == _code.text.trim()) return;
     _code.text = text;
     setState(() => _codeError = null);
@@ -473,7 +475,7 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     final l10n = context.l10n;
     final snapshot = ref.watch(agentBackendsProvider);
     final backend = snapshot.value?.backends.where((b) => b.id == _id).firstOrNull;
-    final keysAsync = agentTakesKeys(_id) ? ref.watch(agentApiKeysProvider(_id)) : null;
+    final keysAsync = backend?.features.supportsApiKey == true ? ref.watch(agentApiKeysProvider(_id)) : null;
     ref.watch(modelChannelsProvider);
     final keys = keysAsync?.value;
     final label = backend?.label ?? _id;
@@ -526,7 +528,7 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
           icon: AppIcons.account,
           title: !paste
               ? l10n.agentApiKeyUseAccount
-              : _id == 'claude'
+              : ref.read(agentFeaturesProvider(_id)).loginCode == 'paired'
               ? l10n.agentSignInClaude
               : l10n.agentSignInGoogle,
           subtitle: accountOk
@@ -555,11 +557,13 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
           chevron: true,
           onTap: idle ? () => unawaited(_openKeys()) : null,
         )
-      else if (agentTakesKeys(_id))
+      else if (backend.features.supportsApiKey)
         ListPageRow(
           icon: AppIcons.apiKey,
-          title: _id == 'acp:agy' ? l10n.agentApiKeyUseGemini : l10n.agentApiKeyUse,
-          subtitle: keyActive ? agentSignInSummary(l10n, backend, keys: keys).text : agentApiKeyHint(l10n, _id),
+          title: backend.features.apiKeyForm == 'key' ? l10n.agentApiKeyUseGemini : l10n.agentApiKeyUse,
+          subtitle: keyActive
+              ? agentSignInSummary(l10n, backend, keys: keys).text
+              : agentApiKeyHint(l10n, backend.features.apiKeyForm),
           trailing: keyActive ? const SelectedMark() : null,
           chevron: true,
           onTap: idle ? () => unawaited(_openKeys()) : null,
@@ -578,7 +582,7 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
                   setState(() => _flow = _Flow.onHost);
                 },
         ),
-      if (!account && !terminal && !agentTakesKeys(_id))
+      if (!account && !terminal && !backend.features.supportsApiKey)
         ListPageRow(
           icon: accountOk ? AppIcons.success : AppIcons.info,
           iconColor: accountOk ? Theme.of(context).colorScheme.primary : null,
@@ -596,7 +600,7 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
     final switchable = accountOk && (view?.canLogin == true || command != null);
     return [
       ListPageCard(title: l10n.agentSignInMethods, children: methods),
-      if (agentTakesKeys(_id)) FeatureNote(l10n.agentApiKeyNewChatsOnly),
+      if (backend.features.supportsApiKey) FeatureNote(l10n.agentApiKeyNewChatsOnly),
       if (switchable) ...[
         gap,
         ListPageCard(
@@ -703,7 +707,9 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
           ),
           const SizedBox(height: 16),
           FormFieldBlock(
-            label: _id == 'claude' ? l10n.agentSignInCode : l10n.agentSignInGoogleCode,
+            label: ref.read(agentFeaturesProvider(_id)).loginCode == 'paired'
+                ? l10n.agentSignInCode
+                : l10n.agentSignInGoogleCode,
             error: _codeError,
             trailing: FormSmallButton(
               label: l10n.agentSignInGoogleReopen,

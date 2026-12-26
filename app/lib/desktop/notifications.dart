@@ -10,7 +10,7 @@ import '../state/agent_backend_state.dart';
 import '../state/connection_state.dart';
 import '../state/host_projection.dart';
 import '../state/hosts_state.dart';
-import 'ui/desktop_layout_state.dart';
+import 'desktop_layout_state.dart';
 import 'window.dart';
 
 String? notificationAlias(HostRef host, HostsState hosts) {

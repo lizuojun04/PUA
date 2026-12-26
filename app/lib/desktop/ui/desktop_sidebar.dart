@@ -9,7 +9,6 @@ import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_known_state.dart';
 import '../../state/agent_live_state.dart';
-import '../../state/connection_state.dart';
 import '../../state/drawer_view_state.dart';
 import '../../state/hive_state.dart';
 import '../../state/workspaces_state.dart';
@@ -33,7 +32,7 @@ import '../../ui/workspace/workspace_switcher.dart';
 import '../this_computer.dart';
 import 'desktop_bits.dart';
 import 'agent_order.dart';
-import 'desktop_layout_state.dart';
+import '../desktop_layout_state.dart';
 import 'desktop_title_bar.dart';
 
 class DesktopSidebar extends ConsumerWidget {
@@ -413,18 +412,10 @@ class DesktopAgentSwitcher extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
     final backends = ref.watch(agentBackendsProvider.select((s) => s.value?.backends));
     final known = ref.watch(knownAgentsProvider);
     final effectiveKnown = known.isNotEmpty ? known : knownAgentsFromBackends(backends ?? const <AgentBackendInfo>[]);
-    final hasNativeDsh = hostHasNativeDsh(
-      connectionHasDsh: ref.watch(activeConnectionProvider.select((c) => c.value?.hasDsh)),
-    );
-    final detected = resolveAgentEngineOptions(
-      known: effectiveKnown,
-      dshLabel: l10n.agentBackendDsh,
-      hasNativeDsh: hasNativeDsh,
-    );
+    final detected = resolveAgentEngineOptions(known: effectiveKnown);
     if (detected.isEmpty) return const SizedBox.shrink();
     final order = ref.watch(desktopAgentOrder);
     final remaining = {for (final option in detected) option.iconId: option};

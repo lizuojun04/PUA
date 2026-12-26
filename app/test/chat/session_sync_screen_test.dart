@@ -8,6 +8,7 @@ import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/engine_settings_state.dart';
 import 'package:dsh_app/state/features_state.dart';
 import 'package:dsh_app/state/header_schedule_state.dart';
+import 'package:dsh_app/state/host_projection.dart';
 import 'package:dsh_app/state/plugins_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
@@ -71,6 +72,7 @@ Future<SyncHarness> _start(
       h = await SyncHarness.start(
         initialSnapshot: initialSnapshot && !newSession,
         overrides: [
+          hostProjectionProvider.overrideWithValue(const AsyncLoading()),
           for (final override in ui.overrides)
             if (override.origin != activeConnectionProvider && override.origin != chatProvider) override,
           skillsProvider.overrideWith((ref, id) async => const []),

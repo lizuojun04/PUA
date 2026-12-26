@@ -840,7 +840,10 @@ class CurrentSessionController extends Notifier<String?> {
 
   int _selectionRevision = 0;
   int get selectionRevision => _selectionRevision;
-  String? get foregroundSession => state != null && ref.read(agentBackendChoiceProvider) == null ? state : null;
+  @override
+  bool updateShouldNotify(String? previous, String? next) => next != null || previous != next;
+
+  String? get foregroundSession => state != null && (!ref.exists(agentBackendChoiceProvider) || ref.read(agentBackendChoiceProvider) == null) ? state : null;
 
   bool _touched = false;
 

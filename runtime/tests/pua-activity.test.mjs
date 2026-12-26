@@ -76,8 +76,12 @@ test('TUI keeps tool progress, plans, hook outcomes, worker lanes and relays sep
   assert.equal(log.lanes.get('spawn').rows[0].name, 'read');
   assert.equal(log.rows.filter((r) => r.kind === 'plan').length, 1);
   assert.deepEqual(
-    log.rows.map((r) => r.text),
-    ['✓ Check', 'Hook blocked', 'write', 'Agent → worker · Check this · delivered'],
+    log.rows[0].items,
+    [{ content: 'Check', status: 'completed' }],
+  );
+  assert.deepEqual(
+    log.rows.slice(1).map((r) => r.text),
+    ['Hook blocked', 'write', 'Agent → worker · Check this · delivered'],
   );
   assert.equal(log.rows[1].kind, 'warning');
   assert.equal(log.rows[2].progress, '3s · halfway');

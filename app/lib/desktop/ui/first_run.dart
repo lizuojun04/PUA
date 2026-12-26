@@ -233,7 +233,7 @@ class _ScanState extends ConsumerState<_Scan> {
             backend.cliFound ||
             backend.isChecking ||
             backend.installVersion != null ||
-            backend.id == 'acp:agy')
+            backend.features.featured)
           backend,
     ];
     final rows = <Widget>[for (final backend in backends) _AgentRow(backend: backend, lit: true)];
@@ -521,7 +521,7 @@ class _AgentRow extends ConsumerWidget {
     } else {
       about = [
         ?backend.version,
-        if (!installable) state else if (backend.id == 'claude') l10n.desktopNeedsPart else l10n.desktopCanInstall,
+        if (!installable) state else if (backend.features.component) l10n.desktopNeedsPart else l10n.desktopCanInstall,
       ].join(' · ');
     }
     return _FoundRow(

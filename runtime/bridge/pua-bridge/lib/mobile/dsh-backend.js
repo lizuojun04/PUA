@@ -26,7 +26,7 @@ export class DshBackend {
     };
   }
 
-  get extension() { return this.#engine.endpoint && { settings: this.#engine.endpoint }; }
+  get extension() { return this.#engine.endpoint && { sessionSource: true, settings: this.#engine.endpoint }; }
   mcpCatalog() { return this.#engine.catalog(); }
   async detect() { return this.distribution?.detect() ?? { installed: true }; }
 

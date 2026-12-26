@@ -90,35 +90,30 @@ DEFAULT_OUT = os.path.join(APP, 'assets', 'pets')
 DEFAULT_PREVIEW = os.path.join(APP, 'build', 'pet_preview')
 
 SCHEMA = 1
-MAX_SHEET = 4096          # px per sheet side
-OPAQUE = 128              # alpha at or above which a pixel counts as body
+MAX_SHEET = 4096
+OPAQUE = 128
 
-# Clawd on Desk state names, in display order.
 STATES = ['idle', 'thinking', 'working', 'juggling', 'error', 'attention', 'notification',
           'sweeping', 'carrying', 'sleeping', 'waking', 'roam']
 REACTIONS = ['tapLeft', 'tapRight', 'tickle', 'drag']
 
-# The reference timings (Deepy's theme.json): the keys every pack carries; whale-girl
-# replaces the loop-based ones with her page's holds.
 REFERENCE_TIMINGS = {
     'minDisplay': {'attention': 5200, 'error': 4800, 'sweeping': 5600, 'notification': 3200,
                    'carrying': 3200, 'working': 1000, 'thinking': 1000},
     'autoReturn': {'attention': 5200, 'error': 4800, 'sweeping': 300000, 'carrying': 3200},
 }
-HOLDING = ['notification']    # held until resolved: never in autoReturn
-# Entries that are debounce or a safety cap, not a number of loops.
+HOLDING = ['notification']
 NOT_LOOPS = {('minDisplay', 'working'), ('minDisplay', 'thinking'), ('autoReturn', 'sweeping')}
-VARIANT_LOOPS = 2         # an idlePool entry plays this many loops, then back to the base idle
+VARIANT_LOOPS = 2
 IDLE_EVERY_MS = {'mean': 120000, 'min': 45000, 'max': 300000}
 BONUS_CHANCE = 0.2
 SLEEP_AFTER_MS = 60000
 
-# Hit boxes (decision 5).
 OCCUPANCY = 0.25
 WIDE_MARGIN = 2
 OWN_MARGIN = 8
 VACATE = 0.5
-CATCH = 0.9               # every animation's hit box holds at least this share of its body
+CATCH = 0.9
 
 PACKS = {
     'deepy-whale': dict(
@@ -136,13 +131,11 @@ PACKS = {
         author='DSH-TUI',
         license='DSH-TUI 吉祥物，作者授权原项目使用',
         source='https://dshtui.com/pets/whale-girl-emoji/',
-        faces='front',     # she faces the viewer: never mirrored
+        faces='front',
         preview_zoom=3, preview_per_row=12,
     ),
 }
 
-# Whale-girl: Clawd mapping from the page's event table (index.html, AGENT / MOUSE).
-# Each animation's `state` label on the page is checked against this.
 WHALE_GIRL = dict(
     states={
         'idle': ['idle'],
@@ -157,11 +150,10 @@ WHALE_GIRL = dict(
         'juggling': [{'min': 2, 'anim': 'conducting'}, {'min': 1, 'anim': 'music'}],
     },
     idle_pool=['idle-look', 'idle-spout'],
-    # "不绑定事件，可做完成时的随机彩蛋"
     bonus={'attention': ['smile-hearts', 'thumbs-up']},
     reactions={'tapLeft': 'poke-left', 'tapRight': 'poke-right', 'tickle': 'tickle',
                'drag': 'drag'},
-    page_states={         # anim -> the page's `state` label
+    page_states={
         'idle': 'idle', 'idle-look': 'idle', 'idle-spout': 'idle', 'thinking': 'thinking',
         'typing': 'working', 'music': 'working', 'building': 'working',
         'conducting': 'juggling', 'error': 'error', 'happy': 'attention',
@@ -182,7 +174,6 @@ def check(cond, msg):
         raise BuildError(msg)
 
 
-# ---------------------------------------------------------------- decoding
 
 
 def clean(a):
@@ -265,7 +256,6 @@ def merge_repeats(frames, durs):
     return mf, md
 
 
-# ---------------------------------------------------------------- sources
 
 
 def load_clawd(src, meta):
@@ -288,7 +278,6 @@ def load_clawd(src, meta):
         check(all(fr.shape == frames[0].shape for fr in frames), f'{f}: frame sizes differ')
         anims[stem(f)] = dict(frames=frames, durs=delays, source=f)
 
-    # Decision 1: store at 1x only when that is lossless for every frame of every file.
     lossless = all(downscale_exact(fr, factor) is not None
                    for a in anims.values() for fr in a['frames'])
     scale = 1 if lossless else factor
@@ -296,7 +285,6 @@ def load_clawd(src, meta):
         for a in anims.values():
             a['frames'] = [downscale_exact(fr, factor) for fr in a['frames']]
 
-    # Decision 2: the base idle loop replaces idle-follow.svg.
     idle_files = [stem(x['file']) for x in theme.get('idleAnimations', [])]
     base_idle = 'idle' if 'idle' in anims else idle_files[0]
     states = {}
@@ -329,12 +317,10 @@ def load_clawd(src, meta):
     timings = {'minDisplay': dict(tm['minDisplay']),
                'autoReturn': {s: ms for s, ms in tm['autoReturn'].items() if s not in HOLDING},
                'wakeMs': int(tm.get('wakeDuration', sum(anims[states['waking'][0]]['durs'])))}
-    # Reaction durations in theme.json are one loop of the file (they are one-shots).
     for key, rk in (('clickLeft', 'tapLeft'), ('clickRight', 'tapRight'), ('double', 'tickle')):
         if 'duration' in r[key]:
             check(int(r[key]['duration']) == sum(anims[reactions[rk]]['durs']),
                   f'reaction {key}: duration is not one loop')
-    # roamFlipAssets: the art faces left and is mirrored to walk right.
     check(meta['faces'] in ('left', 'right') if theme.get('roamFlipAssets') else True,
           'roamFlipAssets needs faces left or right')
 
@@ -353,7 +339,6 @@ def load_clawd(src, meta):
                 reactions['tickle']}
     for n, a in anims.items():
         a['loop'] = n not in one_shot
-    # theme.json's wake duration and reaction durations are one loop of the file.
     if 'wakeDuration' in tm:
         check(sum(anims[states['waking'][0]]['durs']) == tm['wakeDuration'],
               'wakeDuration is not one loop of the waking animation')
@@ -391,7 +376,6 @@ def load_whale_girl(src, meta):
               f'sheets/{key}.png: {sheet.shape[1]}x{sheet.shape[0]} for {len(durs)} frames of {cw}x{ch}')
         frames = [clean(sheet[:, i * cw:(i + 1) * cw]) for i in range(len(durs))]
 
-        # Cross-check against the GIF export: same timing, same pixels.
         gif = os.path.join(root, 'gifs', f'{a["i"]:02d}-{key}.gif')
         gframes, gdurs = read_gif(gif)
         mf, md = merge_repeats(frames, durs)
@@ -409,7 +393,6 @@ def load_whale_girl(src, meta):
     reactions = dict(W['reactions'])
     loop_ms = {n: sum(a['durs']) for n, a in anims.items()}
 
-    # Her page's rhythm: how many loops the page holds each temporary state.
     holds = page_holds(html)
 
     def held(state):
@@ -438,7 +421,6 @@ def load_whale_girl(src, meta):
     return (cw, ch), 1, 8, anims, mapping
 
 
-# ---------------------------------------------------------------- measuring
 
 
 def ground(fr, scale):
@@ -468,8 +450,6 @@ def measure(anims, scale, base_idle):
     box = dict(x=int(xs_.min() // scale), y=int(ys.min() // scale))
     box['w'] = int(math.ceil((xs_.max() + 1) / scale)) - box['x']
     box['h'] = int(math.ceil((ys.max() + 1) / scale)) - box['y']
-    # Per animation: frames standing exactly on the baseline, and the deepest dip below it
-    # (tilted body corners, a squash, a bob: authored, not an offset).
     contact = {}
     for n, a in anims.items():
         g = [ground(f, scale) for f in a['frames']]
@@ -585,7 +565,6 @@ def hit_boxes(anims, scale, mapping, order):
     return hits, boxes
 
 
-# ---------------------------------------------------------------- writing
 
 
 def anim_box(frames, scale):
@@ -727,7 +706,6 @@ def build(pack_id, src, out_root, log=print):
     with open(os.path.join(out_dir, 'pack.json'), 'w', encoding='utf-8') as fh:
         fh.write(dumps(pack) + '\n')
 
-    # Report.
     total = sum(os.path.getsize(os.path.join(out_dir, f)) for f in os.listdir(out_dir))
     log(f'{pack_id}: {len(anims)} animations, {sum(len(a["durs"]) for a in anims.values())} frames '
         f'({sum(len(set(f["i"] for f in a["frames"])) for a in animations.values())} stored), '
@@ -747,7 +725,6 @@ def build(pack_id, src, out_root, log=print):
     return pack
 
 
-# ---------------------------------------------------------------- preview
 
 
 def load_font(size):
@@ -823,7 +800,6 @@ def render_preview(pack, pack_dir, out_png, zoom, per_row=24):
     d.text((16, 42), f'anchor x {a0["x"]}  baseline {a0["baseline"]}  ·  contentBox {pack["contentBox"]}'
                      f'  ·  红线 = baseline，红点 = anchor.x，橙框 = 这段动画的命中框',
            fill=(90, 94, 120), font=f_cap)
-    # checkerboard tile
     chk = np.zeros((fh, fw, 4), np.uint8)
     yy, xx = np.mgrid[0:fh, 0:fw]
     on = ((yy // 8 + xx // 8) % 2).astype(bool)
@@ -863,7 +839,6 @@ def render_preview(pack, pack_dir, out_png, zoom, per_row=24):
     return out_png
 
 
-# ---------------------------------------------------------------- main
 
 
 def main(argv=None):

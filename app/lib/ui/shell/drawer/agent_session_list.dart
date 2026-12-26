@@ -11,7 +11,6 @@ import '../../../desktop/ui/desktop_bits.dart' show desktopHoverFill;
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/agent_backend_state.dart';
-import '../../../state/connection_state.dart';
 import '../../../state/hosts_state.dart';
 import '../../../state/session_search.dart' show folderLabel;
 import '../../../state/workspaces_state.dart';
@@ -64,7 +63,7 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
 
   @override
   AgentSessionsState build() {
-    final connection = ref.watch(activeConnectionProvider).value;
+    final connection = ref.watch(chatConnectionProvider);
     final backend = ref.watch(activeAgentBackendProvider);
     final host = ref.watch(activeHostProvider);
     _asking = null;
@@ -337,7 +336,7 @@ class _AgentSessionDrawerListState extends ConsumerState<AgentSessionDrawerList>
     final rows = allRows.where((r) => r.session.archived == archived);
     final sessions = ref.read(agentSessionsProvider(cwd).notifier);
 
-    final client = ref.watch(activeConnectionProvider.select((c) => c.value?.client));
+    final client = ref.watch(chatConnectionProvider.select((c) => c?.client));
     final which = (ref.watch(activeHostProvider), client, backend, cwd);
     if (_list != null && which != _list && _archived) {
       scheduleMicrotask(() {

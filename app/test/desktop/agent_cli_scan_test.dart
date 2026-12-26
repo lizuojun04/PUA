@@ -599,6 +599,7 @@ void main() {
             'overridePath': overridePath,
             'item': {
               'id': 'claude',
+              'features': {'executableOverride': true, 'component': true},
               'label': 'Claude Code',
               'kind': 'native',
               'installed': overridePath != null,
@@ -616,6 +617,7 @@ void main() {
           'backends': [
             {
               'id': 'claude',
+              'features': {'executableOverride': true, 'component': true},
               'label': 'Claude Code',
               'kind': 'native',
               'installed': false,

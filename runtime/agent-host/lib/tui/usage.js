@@ -1,17 +1,20 @@
-export function officialAgy(app) {
+export function hasBackendUsage(app) {
   const backend = app.current;
-  return backend?.id === 'acp:agy' && !backend.activeChannel && !backend.apiKey && !backend.maintenance;
+  return backend?.features?.supportsUsage && !backend.activeChannel && !backend.apiKey && !backend.maintenance;
 }
 
 function usage(app, refresh = false) {
   const { link } = app;
-  let cache = link.agyUsage;
+  const usage = link.usage ??= new Map();
+  let cache = usage.get(app.agent);
   if (cache?.pending || (!refresh && cache?.until > Date.now())) return cache;
-  cache = link.agyUsage = { buckets: cache?.buckets || [] };
-  const read = app.key && !refresh
-    ? app.call('harness-usage').then(data => data.allowances ?? [])
-    : app.call('agy-usage', refresh ? { refresh: true } : {});
-  cache.pending = read.then(buckets => {
+  cache = { buckets: cache?.buckets || [] };
+  usage.set(app.agent, cache);
+  const read = app.call('harness-usage', { backend: app.agent, ...(refresh && { detail: 'full' }) });
+  cache.pending = read.then(data => {
+    const buckets = data.allowances ?? [];
+    cache.context = data.contextUsage;
+    cache.contextError = data.contextError;
     const now = Date.now();
     cache.buckets = buckets.filter(b => !(b.resetsAt <= now));
     cache.until = Math.min(now + 30000, ...cache.buckets.map(b => b.resetsAt ?? Infinity));
@@ -19,13 +22,13 @@ function usage(app, refresh = false) {
     cache.until = Date.now() + 30000;
   }).finally(() => {
     delete cache.pending;
-    if (app.link === link && !link.closed && officialAgy(app)) app.header();
+    if (app.link === link && !link.closed && hasBackendUsage(app)) app.header();
   });
   return cache;
 }
 
 export function weeklyLimit(app) {
-  if (!officialAgy(app)) {
+  if (!hasBackendUsage(app)) {
     const weekly = app.log.weekly ?? app.caps?.weekly;
     return weekly?.resetsAt <= Date.now() ? undefined : weekly;
   }
@@ -38,7 +41,7 @@ export function weeklyLimit(app) {
 export async function showUsage(app) {
   const { log, ui } = app;
   const data = { weekly: weeklyLimit(app), context: log.context ?? app.caps?.contextUsage, cost: log.cost };
-  if (officialAgy(app)) {
+  if (hasBackendUsage(app)) {
     const cache = usage(app, true);
     await cache.pending;
     data.weekly = weeklyLimit(app);
@@ -46,8 +49,9 @@ export async function showUsage(app) {
       ? cache.buckets.map(({ group, window, left, resetsAt }) => ({
           group, window, remaining: left + '%', reset: resetsAt && new Date(resetsAt).toISOString(),
         }))
-      : 'Usage unavailable. Check agy usage --json on this host.';
-    if (app.key && app.caps?.context) data.context = await app.call('context', { detail: 'full' });
+      : 'Usage unavailable. Check the agent on this host.';
+    data.context = cache.context ?? data.context;
+    if (cache.contextError) data.contextError = 'Detailed context unavailable';
   } else if (app.key) {
     const usage = await app.call('harness-usage', { detail: 'full' });
     data.context = usage.contextUsage ?? data.context;

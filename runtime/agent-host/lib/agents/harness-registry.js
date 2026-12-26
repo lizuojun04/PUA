@@ -1,3 +1,9 @@
+import { mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { SharedAcp } from './shared-acp.js';
+import { adapterPolicy } from './harness-policy.js';
 import { AgentError } from './errors.js';
 import { bundledClaude, claudeSdkInstalledVersion, useInstalledClaudeSdk } from './claude-sdk.js';
 import { agyApiKeyEnv } from './api-keys.js';
@@ -71,18 +77,61 @@ export async function bundledHarnesses() {
   ] };
 }
 
+export const vendorReady = module => Boolean(module?.acquireCodexHub);
+export const phoneRuntime = () => Boolean(process.env.DSH_GO_RUNTIME_ROOT?.trim() || process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR?.trim());
+
 export class HarnessRegistry {
   backends = new Map();
+  #policies = new Map();
+  #pool = new SharedAcp();
+  #inbox;
+
+  preset(spec, options) {
+    return presetCommand(spec, {
+      ...options,
+      inbox: () => process.platform === 'linux' ? this.#inbox ??= mkdtempSync(join(tmpdir(), 'pua-')) : undefined,
+    });
+  }
+  normalize(id, events) {
+    const { startupDiagnostic } = this.policy(id);
+    if (!startupDiagnostic) return events;
+    return events.map(event => event.type === 'notice' && event.level === 'warning' && startupDiagnostic(event)
+      ? { ...event, diagnostic: true } : event);
+  }
+  async history(id, sessionId, events) {
+    const { history } = this.policy(id);
+    return history ? history(events, sessionId, this.#inbox) : { events };
+  }
+  delivery(id, capabilities) {
+    const policy = this.policy(id);
+    const direct = capabilities.steer ?? policy.steer;
+    const steerText = capabilities.steer !== false && policy.steerText && this.#inbox
+      ? policy.steerText.bind(null, this.#inbox) : undefined;
+    return { direct, steerText, images: capabilities.steerImages ?? direct };
+  }
+
+  launch(id, options) {
+    return this.policy(id).launch?.({ id, shared: this.#pool, ...options });
+  }
+  async resting(id) {
+    await this.#pool.resting(id);
+  }
+  async stop(id) {
+    const { stop } = this.policy(id);
+    if (stop) await stop(this.module);
+    else await this.#pool.stop(id);
+  }
   constructor(adapters, changed) {
     this.changed = changed;
     for (const adapter of adapters) this.register(adapter);
   }
   policy(id) {
-    return this.backends.get(id)?.policy ?? policies.get(id) ?? {};
+    return this.#policies.get(id) ?? adapterPolicy(id, policies.get(id));
   }
   register(adapter) {
     if (this.backends.has(adapter.id)) throw new AgentError('duplicate-backend', 'Duplicate agent id');
     if (adapter.focus) adapter.onExtensionChange = this.changed;
+    this.#policies.set(adapter.id, adapterPolicy(adapter.id, { ...policies.get(adapter.id), ...adapter.policy }));
     this.backends.set(adapter.id, adapter);
   }
   async load(module, { root, peers, custom, preset, user }) {
@@ -103,12 +152,14 @@ export class HarnessRegistry {
       ids.add(id);
     }
     for (const adapter of entries) this.register(adapter);
-    this.cleanup = () => module.closeAllCodexHubs?.();
+    this.module = module;
     return this.backends;
   }
   all() { return [...this.backends.values()]; }
   async dispose() {
+    await this.#pool.dispose();
+    if (this.#inbox) await rm(this.#inbox, { recursive: true, force: true });
     await Promise.all(this.all().map(adapter => adapter.dispose?.()));
-    await this.cleanup?.();
+    await this.module?.closeAllCodexHubs?.();
   }
 }

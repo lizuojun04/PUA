@@ -1,5 +1,6 @@
 import { mobileAgents } from '../agents/pua-home.js';
-import { mountMobileChild } from '../mobile/child.js';
+import { DshBackend } from '../mobile/dsh-backend.js';
+import { localEngine, mountMobileChild } from '../mobile/child.js';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { AgentError, AgentHub } from './hub.js';
@@ -83,21 +84,14 @@ export function mountAgentHost(ctx, { hub: injected, skips } = {}) {
     if (disposed) throw new AgentError('disposed', 'agent hub is closed');
     if (hub) return hub;
     hub = new AgentHub({
-      dataRoot, logger: ctx.logger, peers: [dsh],
+      dataRoot, logger: ctx.logger, peers: [],
+      adapters: ctx.get('sessionController') ? [new DshBackend(localEngine(ctx, skips))] : [],
       mcpAccess: new McpAccess(dataRoot, () => mcpEntries(ctx),
         settings => connectMcp(ctx.get('profileContext')?.installAnchor, settings)),
     });
 
     return hub;
   };
-  const dsh = {
-    owns: key => key.startsWith('dsh/'),
-    agents: async () => ctx.get('sessionController') ? [{ id: 'dsh', label: 'DSH' }] : [],
-    sessions: () => (ctx.get('agents')?.list() ?? [])
-      .filter(agent => agent.session.header.origin !== 'subagent' && !skips?.(agent))
-      .map(({ status }) => ({ agent: 'dsh', busy: status !== 'idle', waiting: status === 'requires-action' })),
-  };
-  ctx.on('agent/status', () => hub?.hive?.look());
   ctx.provide(SERVICE, createAgentRemote(ctx, { getHub }));
   ctx.inject(['typert'], registryCtx => { registryCtx.get('typert').register(AGENT_REMOTE_METADATA); });
   ctx.effect(() => async () => {

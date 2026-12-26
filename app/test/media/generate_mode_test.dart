@@ -247,27 +247,27 @@ void main() {
         expect(exit.center.dy, moreOrLessEquals(capsule.center.dy, epsilon: 0.01));
       });
 
-      testWidgets('with the permission pill: a 34 round ⚠ first, the capsule 8 after it, both one height (×$scale)', (
+      testWidgets('with auto approval: the warning pill first, the capsule 8 after it, both one height (×$scale)', (
         tester,
       ) async {
         await pumpGenerate(
           tester,
-          modes: const SessionModes(preset: 'danger-full-access'),
+          harness: ChatHarness(session: 's1', states: const {'s1': ChatState(autoApprove: true)}),
           scale: scale,
         );
         await enterMode(tester);
-        final pill = tester.getRect(find.byType(PermissionPill));
+        final pill = tester.getRect(find.byType(AutoApprovePill));
         final capsule = tester.getRect(_capsule);
         final composer = tester.getRect(find.byType(Composer));
-        expect(pill.size, const Size.square(PermissionPillMetrics.height));
+        expect(pill.height, PermissionPillMetrics.height);
         expect(pill.left, moreOrLessEquals(composer.left, epsilon: 0.01));
         expect(capsule.left - pill.right, moreOrLessEquals(GenerateCapsuleMetrics.gap, epsilon: 0.01));
         expect(capsule.top, pill.top);
         expect(capsule.height, pill.height);
         final glyph = tester.getRect(
-          find.descendant(of: find.byType(PermissionPill), matching: find.byIcon(AppIcons.permissionRisky)),
+          find.descendant(of: find.byType(AutoApprovePill), matching: find.byIcon(AppIcons.autoApprove)),
         );
-        expect(glyph.center.dx, moreOrLessEquals(pill.center.dx, epsilon: 0.01));
+        expect(glyph.left - pill.left, moreOrLessEquals(10, epsilon: 0.01));
         expect(glyph.center.dy, moreOrLessEquals(pill.center.dy, epsilon: 0.01));
       });
     }
@@ -457,7 +457,7 @@ void main() {
       testWidgets('capsule beside the permission ⚠ ($suffix)', (tester) async {
         await pumpGenerate(
           tester,
-          modes: const SessionModes(preset: 'danger-full-access'),
+          harness: ChatHarness(session: 's1', states: const {'s1': ChatState(autoApprove: true)}),
           brightness: brightness,
         );
         await enterMode(tester);

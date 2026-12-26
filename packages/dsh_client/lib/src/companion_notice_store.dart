@@ -140,10 +140,10 @@ extension CompanionNoticeStore on CompanionMemoryStore {
   bool canSpeakNotice({required String eventId, String? personId, required int nowMs}) =>
       _noticeMaySpeak(eventId: eventId, personId: personId, nowMs: nowMs);
 
-  void _migrateNotices() {
+  void _migrateNotices(int version) {
     _db.execute('PRAGMA foreign_keys=OFF');
     try {
-      _migrateTo(17, () {
+      _migrateTo(version, 17, (_) {
         final triggers = [
           for (final row in _db.select(
             "SELECT sql FROM sqlite_master WHERE type='trigger' AND tbl_name='memory_cards'",

@@ -2,7 +2,6 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { workspaceFiles } from './workspace.js';
 import { BadAnswer } from './asks.js';
-import { DSH_EFFORT_LEVELS } from './channels.js';
 import { AgentError } from './hub.js';
 
 const MAX_MESSAGE = 4 * 1024 * 1024;
@@ -130,19 +129,17 @@ export function createAgentCommands(hub, {
       return hub.removeApiKey(str(message.backend, 128) ?? '', str(message.keyId, 128) ?? '');
     },
     async channels() {
-      const result = await hub.channels();
-      if (result.targets.some(t => t.backend === 'acp:dsh')) result.dshEffortLevels = DSH_EFFORT_LEVELS;
-      return result;
+      return hub.channels();
     },
     async 'channel-save'(message) {
       const {
         name, endpoints, models, key, piProvider,
-        note, modelSlots, authHeader, headers, extraEnv, transport, fallbackIds, dshEfforts,
+        note, modelSlots, authHeader, headers, extraEnv, transport, fallbackIds, channelEfforts,
       } = message;
       return hub.saveChannel({
         channelId: channelIdOf(message, true),
         name, endpoints, models, key, piProvider,
-        note, modelSlots, authHeader, headers, extraEnv, transport, fallbackIds, dshEfforts,
+        note, modelSlots, authHeader, headers, extraEnv, transport, fallbackIds, channelEfforts,
       });
     },
     async 'channel-use'(message) {
@@ -181,10 +178,10 @@ export function createAgentCommands(hub, {
     'gateway-status'() {
       return hub.gatewayStatus();
     },
-    async 'channel-dsh'(message) {
+    async 'channel-route'(message) {
       const route = message.route === null ? null : str(message.route, 256);
-      if (!route && route !== null) throw bad('route must be a DSH route id or null');
-      return hub.channelDsh(channelIdOf(message), route);
+      if (!route && route !== null) throw bad('route must be a route id or null');
+      return hub.channelRoute(channelIdOf(message), route);
     },
     async list(message) {
       const listOpts = {
@@ -358,11 +355,12 @@ export function createAgentCommands(hub, {
     },
     'harness-usage'(message) {
       if (message.detail !== undefined && !CONTEXT_DETAILS.has(message.detail)) throw bad('Invalid context detail');
+      if (!message.key && message.backend) return hub.backendUsage(str(message.backend, 128), message.detail);
       return hub.usage(str(message.key, 1024) ?? '', message.detail);
     },
     async effort(message) {
       const effort = message.effort === null ? null : str(message.effort, 256);
-      if (effort === undefined || (effort === '' && !str(message.key, 1024)?.startsWith('acp:dsh/'))) throw bad('effort must be a level id or null');
+      if (effort === undefined) throw bad('effort must be a level id or null');
       return (await hub.setEffort(str(message.key, 1024) ?? '', effort)) ?? {};
     },
     async compact(message) {

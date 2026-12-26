@@ -6,8 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
+import '../../state/agent_backend_state.dart';
 import '../../l10n/l10n.dart';
-import '../../state/connection_state.dart';
+
 import '../../state/providers_state.dart' show normalizeProviderKey;
 import '../common/capsule_chip.dart';
 import '../common/discard_guard.dart';
@@ -53,15 +54,16 @@ class AgentApiKeyFormPage extends ConsumerStatefulWidget {
 }
 
 class _AgentApiKeyFormPageState extends ConsumerState<AgentApiKeyFormPage> with FieldPaste<AgentApiKeyFormPage> {
-  late final _keyOnly = widget.backend == 'acp:agy';
-  late final _official = switch (widget.backend) {
-    'claude' => _claudeOfficial,
-    'acp:agy' => _gemini,
+  late final _formType = ref.read(agentFeaturesProvider(widget.backend)).apiKeyForm;
+  late final _keyOnly = _formType == 'key';
+  late final _official = switch (_formType) {
+    'anthropic' => _claudeOfficial,
+    'key' => _gemini,
     _ => _codexOfficial,
   };
-  late final _vendors = widget.backend == 'claude' ? _claudeVendors : const <_Preset>[];
+  late final _vendors = _formType == 'anthropic' ? _claudeVendors : const <_Preset>[];
 
-  late final _endpoint = widget.backend == 'acp:pi';
+  late final _endpoint = _formType == 'endpoint';
   final _label = TextEditingController();
   late var _api = widget.existing?.api ?? _endpointApis.first.api;
   String? _modelError;
@@ -149,7 +151,7 @@ class _AgentApiKeyFormPageState extends ConsumerState<AgentApiKeyFormPage> with 
       _modelError = _endpoint && model.isEmpty ? l10n.agentEndpointModelsMissing : null;
       _error = null;
     });
-    final connection = ref.read(activeConnectionProvider).value;
+    final connection = ref.read(chatConnectionProvider);
     if (key.isEmpty || _urlError != null || _modelError != null || connection == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _saving = true);
@@ -293,7 +295,7 @@ class _AgentApiKeyFormPageState extends ConsumerState<AgentApiKeyFormPage> with 
                         helper: _endpoint
                             ? null
                             : custom
-                            ? (widget.backend == 'codex'
+                            ? (_formType == 'responses'
                                   ? l10n.agentApiKeyCustomCodexHint
                                   : l10n.agentApiKeyCustomClaudeHint)
                             : null,
@@ -307,7 +309,7 @@ class _AgentApiKeyFormPageState extends ConsumerState<AgentApiKeyFormPage> with 
                           textInputAction: TextInputAction.next,
                           onChanged: (_) => setState(() => _urlError = null),
                           decoration: InputDecoration(
-                            hintText: widget.backend == 'claude'
+                            hintText: _formType == 'anthropic'
                                 ? 'https://api.example.com'
                                 : 'https://api.example.com/v1',
                             error: _urlError == null ? null : const SizedBox.shrink(),

@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 import 'package:dsh_app/desktop/platform.dart';
 import 'package:dsh_app/desktop/ui/desktop_bits.dart';
 import 'package:dsh_app/desktop/ui/desktop_frame.dart';
-import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
+import 'package:dsh_app/desktop/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_sidebar.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/pets/pet_sheets.dart';

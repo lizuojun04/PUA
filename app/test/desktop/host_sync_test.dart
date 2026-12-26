@@ -7,7 +7,7 @@ import 'package:dsh_client/dsh_client.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  SharedPreferences.setMockInitialValues({});
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   for (final deleted in [false, true]) {
     test('Host catalog overrides sleeping view after ${deleted ? "deletion" : "rename and wake"}', () {
       final c = ProviderContainer(

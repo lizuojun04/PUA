@@ -8,10 +8,9 @@ import math, os, sys
 import xml.etree.ElementTree as ET
 import numpy as np
 
-VB = (-4.5, -7.0, 24.0, 24.0)   # theme.json viewBox
-RENDER = 288                     # 12 px per viewBox unit
+VB = (-4.5, -7.0, 24.0, 24.0)
+RENDER = 288
 
-# ---------------------------------------------------------------- easing
 def bezier(t, x1=0.42, y1=0.0, x2=0.58, y2=1.0):
     """CSS cubic-bezier(x1,y1,x2,y2) at time fraction t -> progress."""
     if t <= 0: return 0.0
@@ -28,7 +27,6 @@ def bezier(t, x1=0.42, y1=0.0, x2=0.58, y2=1.0):
 EASE_IN_OUT = lambda t: bezier(t)
 EASE_OUT = lambda t: bezier(t, 0.0, 0.0, 0.58, 1.0)
 
-# ---------------------------------------------------------------- matrices (a,b,c,d,e,f): x' = a x + c y + e
 I = (1., 0., 0., 1., 0., 0.)
 def mul(m, n):
     a1,b1,c1,d1,e1,f1 = m; a2,b2,c2,d2,e2,f2 = n
@@ -55,8 +53,6 @@ def hex_rgba(s):
     if len(s) == 3: s = ''.join(c*2 for c in s)
     return (int(s[0:2],16), int(s[2:4],16), int(s[4:6],16), 255)
 
-# ---------------------------------------------------------------- animation table
-# 参数抄自 clawd-stickers dev-life/theme/svg.py 的 CSS（见各动画注释）。
 def kf(pairs, easing):
     """keyframes: [(time_fraction, value)], 循环内插值."""
     pts = sorted(pairs)
@@ -87,7 +83,6 @@ def kf_step(pairs):
 def clamp_cycle(t, duration):
     return (t % duration) / duration
 
-# 每个动画名 -> 函数(t_seconds) -> (matrix, opacity)
 def build_anims():
     idle_lid = kf_step([(0.0, 1.0), (0.966, 0.0)])
     breath = kf([(0.0,1.0),(0.5,0.965),(1.0,1.0)], EASE_IN_OUT)
@@ -124,7 +119,6 @@ def build_anims():
     }
 ANIMS = build_anims()
 
-# ---------------------------------------------------------------- SVG rasteriser
 def rasterise(svg_path, anim_name, t):
     if anim_name not in ANIMS:
         raise ValueError('unknown SVG animation ' + repr(anim_name) + '; known: ' + ', '.join(ANIMS))
@@ -134,7 +128,6 @@ def rasterise(svg_path, anim_name, t):
     vb_elem = root.attrib.get('viewBox', '').split()
     vx, vy, vw, vh = [float(x) for x in vb_elem]
     sx = RENDER / vw
-    # output pixel centre -> user coords
     ys, xs = np.mgrid[0:RENDER, 0:RENDER]
     ux = (xs + 0.5) / sx + vx
     uy = (ys + 0.5) / sx + vy
@@ -143,7 +136,6 @@ def rasterise(svg_path, anim_name, t):
     def paint_rect(m, opacity, colour, rx, ry, rw, rh):
         nonlocal img
         inv = invert(m)
-        # 反变换到本地坐标
         lx = inv[0]*ux + inv[2]*uy + inv[4]
         ly = inv[1]*ux + inv[3]*uy + inv[5]
         inside = (lx >= rx) & (lx < rx + rw) & (ly >= ry) & (ly < ry + rh)
@@ -157,7 +149,6 @@ def rasterise(svg_path, anim_name, t):
             sa = (src[3] / 255.0) * opacity
             da = dst[:, 3] / 255.0
             oa = sa + da * (1 - sa)
-            # 逐通道
             out = np.zeros_like(dst)
             for i in range(3):
                 num = src[i] * sa + dst[:, i] * da * (1 - sa)
@@ -189,7 +180,6 @@ def rasterise(svg_path, anim_name, t):
     walk(root, I, '#000000', 1.0, t)
     return img.astype(np.uint8)
 
-# ---------------------------------------------------------------- downsample
     base = '/tmp/clawd-stickers/dev-life/theme/clawd-dev-life/assets'
     jobs = [
         ('idle', 'idle.svg', [(0.0, 5217), (5.217, 183)]),
@@ -203,7 +193,6 @@ def rasterise(svg_path, anim_name, t):
             hi = rasterise(os.path.join(base, f), anim, t)
             lo = downsample(hi)
             tiles.append((lo, hi, ms))
-        # 拼预览：上排 288 原渲染，下排 48 降采样放大
         n = len(tiles)
         canvas = Image.new('RGBA', (n*300, 620), (245,246,250,255))
         for i, (lo, hi, ms) in enumerate(tiles):

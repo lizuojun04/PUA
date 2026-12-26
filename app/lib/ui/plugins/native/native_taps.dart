@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../clipboard/paste_reader.dart';
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
-import '../../../links/chat_links.dart';
+import '../../chat/open_chat_link.dart';
 import '../../../plugins/native/native_capabilities.dart';
 import '../../../plugins/native/native_effects.dart';
 import '../../../plugins/native/native_files.dart';

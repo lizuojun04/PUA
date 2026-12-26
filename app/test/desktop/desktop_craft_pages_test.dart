@@ -1,6 +1,6 @@
 import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/ui/desktop_bits.dart';
-import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
+import 'package:dsh_app/desktop/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/devices_page.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/settings_state.dart';

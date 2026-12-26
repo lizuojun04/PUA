@@ -90,7 +90,7 @@ export class Presence {
     if (this.#disposed || this.#timer) return;
     this.#timer = setTimeout(() => {
       this.#timer = undefined;
-      this.snapshot().catch(e => this.logger?.warn?.(e.message));
+      this.snapshot().catch(e => { if (!this.#disposed) this.logger?.warn?.(e.message); });
     }, 120);
     this.#timer.unref();
   }

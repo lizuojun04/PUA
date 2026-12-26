@@ -8,11 +8,9 @@ import {
 } from './api-keys.js';
 import { PI_APIS, syncAcpChannelFiles } from './acp-env.js';
 
-const ONE_ROUTE_NATIVE = ['claude', 'codex', 'acp:agy'];
-const ACP_BOUND_BUILTIN = ['acp:gemini', 'acp:opencode', 'acp:qwen', 'acp:kimi', 'acp:zcode', 'acp:dsh', 'dsh'];
-export const CHANNEL_TARGETS = [...ONE_ROUTE_NATIVE, 'acp:pi', ...ACP_BOUND_BUILTIN];
+import { channelAdapter, CHANNEL_TARGETS, credentialTargets } from './channel-adapters.js';
+export { CHANNEL_TARGETS };
 
-const ROUTE = { claude: 'anthropic', codex: 'responses', 'acp:agy': 'gemini', 'acp:gemini': 'gemini', 'acp:qwen': 'openai', 'acp:kimi': 'openai', 'acp:zcode': 'openai', 'acp:dsh': 'openai', dsh: 'openai' };
 const PROTOCOL_OF = Object.fromEntries(Object.entries(PI_APIS).map(([protocol, api]) => [api, protocol]));
 export const PROTOCOLS = ['anthropic', 'openai', 'responses', 'gemini'];
 const MODEL_SLOTS = ['default', 'opus', 'sonnet', 'haiku', 'fast', 'subagent'];
@@ -55,8 +53,8 @@ export function targetIdsOf(backends) {
   return [...builtin, ...custom];
 }
 
-const isNativeBacked = backend => ONE_ROUTE_NATIVE.includes(backend);
-const isAcpBound = backend => ACP_BOUND_BUILTIN.includes(backend) || backend.startsWith('acp:custom-');
+const isNativeBacked = backend => channelAdapter(backend)?.storage === 'key';
+const isAcpBound = backend => channelAdapter(backend)?.storage === 'binding';
 const primaryModelOf = channel => channel.modelSlots?.default || channel.models?.[0];
 
 function piRoute(channel, offers, auth) {
@@ -74,19 +72,12 @@ function fitsOf(channel, offers, targetIds, auth) {
   const hasEndpoints = Object.keys(channel.endpoints).length > 0;
   const isGateway = channel.transport === 'gateway';
   return targetIds.filter(backend => {
-    if (backend === 'acp:pi') return piRoute(channel, offers, auth) !== undefined;
-    if (backend === 'acp:dsh' || backend === 'dsh') return Boolean(primaryModelOf(channel)) && hasEndpoints;
-    if (backend === 'acp:kimi' || backend === 'acp:zcode') {
-      return Boolean(primaryModelOf(channel)) && (isGateway ? hasEndpoints : channel.endpoints.openai !== undefined);
-    }
-    if (isGateway) return hasEndpoints;
-    if (backend === 'claude') return channel.endpoints.anthropic !== undefined;
-    if (backend === 'codex') return channel.endpoints.responses !== undefined;
-    if (backend === 'acp:agy') return channel.endpoints.gemini !== undefined;
-    if (backend === 'acp:gemini') return channel.endpoints.gemini !== undefined;
-    if (backend === 'acp:qwen') return channel.endpoints.openai !== undefined;
-    if (backend === 'acp:opencode' || backend.startsWith('acp:custom-')) return hasEndpoints;
-    return false;
+    const adapter = channelAdapter(backend);
+    if (!adapter) return false;
+    if (adapter.storage === 'providers') return piRoute(channel, offers, auth) !== undefined;
+    if (adapter.requiresModel && !primaryModelOf(channel)) return false;
+    if (isGateway || adapter.anyEndpoint || !adapter.protocol) return hasEndpoints;
+    return channel.endpoints[adapter.protocol] !== undefined;
   });
 }
 
@@ -120,15 +111,15 @@ function keyOf(raw) {
   return key && checkedKey(key);
 }
 
-export const DSH_EFFORT_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+export const CHANNEL_EFFORT_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
-function dshEffortsOf(raw, fields) {
-  if (!isObject(raw)) throw bad('dshEfforts must map model ids to effort levels');
+function channelEffortsOf(raw, fields) {
+  if (!isObject(raw)) throw bad('channelEfforts must map model ids to effort levels');
   const models = new Set([...fields.models, primaryModelOf(fields)].filter(Boolean).map(id => id.replace(/\[1m\]$/i, '')));
   const pairs = [];
   for (const [id, levels] of Object.entries(raw)) {
     if (!models.has(id)) continue;
-    if (!Array.isArray(levels) || !levels.every(level => DSH_EFFORT_LEVELS.includes(level))) throw bad('Invalid DSH effort levels');
+    if (!Array.isArray(levels) || !levels.every(level => CHANNEL_EFFORT_LEVELS.includes(level))) throw bad('Invalid channel effort levels');
     if (levels.length) pairs.push([id, [...new Set(levels)]]);
   }
   return pairs.length ? Object.fromEntries(pairs) : undefined;
@@ -313,7 +304,7 @@ function fieldsOf(module, raw) {
 }
 
 function chosenProtocolOf(channel, backendId) {
-  const preferred = ROUTE[backendId];
+  const preferred = channelAdapter(backendId)?.protocol;
   if (preferred && channel.endpoints[preferred] !== undefined) return preferred;
   return PROTOCOLS.find(p => channel.endpoints[p] !== undefined);
 }
@@ -352,7 +343,7 @@ export function activeChannelSummary(file, dirOf, backendId) {
     return null;
   }
   if (!channel) {
-    return { id: fallback.id, name: fallback.name, transport: 'direct', protocol: ROUTE[backendId] ?? null, host: null };
+    return { id: fallback.id, name: fallback.name, transport: 'direct', protocol: channelAdapter(backendId)?.protocol ?? null, host: null };
   }
   const protocol = chosenProtocolOf(channel, backendId) ?? null;
   const host = protocol ? hostForProtocol(protocol, channel.endpoints[protocol]) : null;
@@ -424,7 +415,7 @@ export class ModelChannels {
 
   #natives(bindings) {
     const storedBindings = bindings ?? this.#readStore().bindings;
-    const nativeBackends = [...ONE_ROUTE_NATIVE, 'acp:pi'];
+    const nativeBackends = credentialTargets;
     return {
       rows: Object.fromEntries(nativeBackends.map(backend => [
         backend,
@@ -457,10 +448,10 @@ export class ModelChannels {
       models: channel.models,
       keyTail: (key ?? '').slice(-4),
       ...(channel.piProvider === undefined ? {} : { piProvider: channel.piProvider }),
-      ...(channel.dsh === undefined ? {} : { dsh: channel.dsh }),
+      ...(channel.route === undefined ? {} : { route: channel.route }),
       ...(channel.note === undefined ? {} : { note: channel.note }),
       ...(channel.modelSlots === undefined ? {} : { modelSlots: channel.modelSlots }),
-      ...(channel.dshEfforts === undefined ? {} : { dshEfforts: channel.dshEfforts }),
+      ...(channel.channelEfforts === undefined ? {} : { channelEfforts: channel.channelEfforts }),
       ...(channel.authHeader === undefined ? {} : { authHeader: channel.authHeader }),
       ...(channel.headers === undefined ? {} : { headers: channel.headers }),
       ...(channel.extraEnv === undefined ? {} : { extraEnv: channel.extraEnv }),
@@ -481,12 +472,12 @@ export class ModelChannels {
   #adopt(store, natives) {
     const { channels } = store;
     let changed = false;
-    for (const backend of [...ONE_ROUTE_NATIVE, 'acp:pi']) {
+    for (const backend of credentialTargets) {
       const { keys } = natives.rows[backend];
       for (const row of keys) {
         if (isGatewayUrl(row.baseUrl)) continue;
-        const protocol = backend === 'acp:pi' ? PROTOCOL_OF[row.api] : ROUTE[backend];
-        const address = backend === 'acp:agy' ? '' : row.baseUrl;
+        const protocol = backend === 'acp:pi' ? PROTOCOL_OF[row.api] : channelAdapter(backend).protocol;
+        const address = channelAdapter(backend).implicitEndpoint ? '' : row.baseUrl;
         if (!row.key || protocol === undefined || typeof address !== 'string'
           || channels.some(channel => nativeId(channel, backend) === row.id)) continue;
         const models = backend === 'acp:pi' ? row.models : row.model ? [row.model] : [];
@@ -691,9 +682,9 @@ export class ModelChannels {
         }
       }
       const effectiveKey = isGateway ? gw.token : key;
-      const url = isGateway
-        ? (backend === 'codex' ? gw.v1Url : gw.rootUrl)
-        : (backend === 'acp:agy' ? channel.endpoints.gemini : (channel.endpoints[ROUTE[backend]] || OFFICIAL_BASE[ROUTE[backend]]));
+      const { protocol, gateway = 'rootUrl', implicitEndpoint } = channelAdapter(backend);
+      const url = isGateway ? gw[gateway]
+        : implicitEndpoint ? channel.endpoints[protocol] : channel.endpoints[protocol] || OFFICIAL_BASE[protocol];
       putApiKey(this.#module, backend, this.#dirOf(backend), {
         id: targetId,
         name: channel.name,
@@ -776,8 +767,8 @@ export class ModelChannels {
     const store = this.#readStore();
     const { channels } = store;
     const before = raw.channelId === undefined ? undefined : this.#find(channels, raw.channelId);
-    const efforts = raw.dshEfforts === undefined ? before?.dshEfforts : raw.dshEfforts;
-    if (efforts !== undefined) fields.dshEfforts = dshEffortsOf(efforts, fields);
+    const efforts = raw.channelEfforts === undefined ? before?.channelEfforts : raw.channelEfforts;
+    if (efforts !== undefined) fields.channelEfforts = channelEffortsOf(efforts, fields);
     if (channels.some(channel => channel.id !== raw.channelId && channel.name.toLowerCase() === fields.name.toLowerCase())) {
       throw bad('another channel has this name');
     }
@@ -797,7 +788,7 @@ export class ModelChannels {
       id: before.id,
       ...fields,
       ...(before.native === undefined ? {} : { native: before.native }),
-      ...(before.dsh === undefined ? {} : { dsh: before.dsh }),
+      ...(before.route === undefined ? {} : { route: before.route }),
     };
     if (key !== undefined) this.#storeKey(after.id, key);
     store.channels = channels.map(channel => (channel === before ? after : channel));
@@ -878,11 +869,11 @@ export class ModelChannels {
     return {};
   }
 
-  async dsh(id, route, { targetIds = CHANNEL_TARGETS } = {}) {
+  async bindRoute(id, route, { targetIds = CHANNEL_TARGETS } = {}) {
     const store = this.#readStore();
     const channel = this.#find(store.channels, id);
-    if (route === null) delete channel.dsh;
-    else channel.dsh = route;
+    if (route === null) delete channel.route;
+    else channel.route = route;
     this.#writeStore(store);
     return this.#answer(channel, targetIds);
   }

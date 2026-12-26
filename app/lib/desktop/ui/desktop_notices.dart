@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../ui/theme/app_icons.dart';
-import 'desktop_layout_state.dart';
+import '../desktop_layout_state.dart';
 import 'desktop_title_bar.dart';
 
 class DesktopNotices extends ScaffoldMessenger {

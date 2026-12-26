@@ -13,7 +13,7 @@ import '../../state/adaptive_layout_state.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_settings_state.dart';
 import '../../state/session_hub.dart';
-import '../../state/connection_state.dart';
+
 import '../../state/quick_panel_state.dart';
 import '../../state/session_search.dart' show folderLabel;
 
@@ -386,7 +386,6 @@ class _AgentDetailSheet extends StatelessWidget {
   }
 }
 
-
 class _Overview extends StatelessWidget {
   const _Overview({
     required this.view,
@@ -593,7 +592,6 @@ class _Basics extends ConsumerWidget {
   final AgentChatView view;
   final String? version;
 
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -601,7 +599,7 @@ class _Basics extends ConsumerWidget {
     final transcript = view.transcript;
     final cwd = view.conversationKey == null ? ref.watch(agentNewChatCwdProvider) : view.cwd;
     final workspace = folderLabel(cwd) ?? (view.conversationKey == null ? l10n.desktopPickFolder : null);
-    final connection = ref.watch(activeConnectionProvider).value;
+    final connection = ref.watch(chatConnectionProvider);
     final model = view.model;
     final modelName = caps.models.where((o) => o.id == model).firstOrNull?.label ?? agentShortModel(model);
     final effort = switch (view.effort) {
@@ -730,7 +728,7 @@ class _Basics extends ConsumerWidget {
               setting(
                 key: const ValueKey('agent-overview-init'),
                 icon: AppIcons.instructions,
-                title: l10n.agentControlInit(view.backendId == 'claude' ? 'CLAUDE.md' : 'AGENTS.md'),
+                title: l10n.agentControlInit(caps.instructionFile),
                 onTap: view.running
                     ? null
                     : () {
@@ -821,7 +819,6 @@ class _Subagents extends StatelessWidget {
     );
   }
 }
-
 
 const _paneListPadding = EdgeInsets.only(top: 4, bottom: 16);
 
@@ -1020,7 +1017,6 @@ class _LaneRow extends StatelessWidget {
     );
   }
 }
-
 
 String? _blockedReason(AgentGoal goal) => switch (goal.blocked?.trim()) {
   final reason? when reason.isNotEmpty && goal.phase == 'blocked' => reason,

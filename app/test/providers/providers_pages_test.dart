@@ -1,5 +1,7 @@
 import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/models_state.dart';
+import 'package:dsh_app/ui/remote/agents_page.dart';
 import 'package:dsh_app/state/providers_state.dart';
 import 'package:dsh_app/ui/common/list_page_row.dart';
 import 'package:dsh_app/ui/common/page_hero.dart';
@@ -30,15 +32,16 @@ Future<void> _pump(WidgetTester tester, Widget home, List<Override> overrides) a
 }
 
 void main() {
-  testWidgets('the settings hub has a 模型 row in AI', (tester) async {
-    await _pump(tester, const SettingsScreen(), providerOverrides(sampleBackend()));
-    await tester.scrollUntilVisible(find.text('模型'), 200);
+  testWidgets('the AI settings entry opens the agent list even offline', (tester) async {
+    await _pump(tester, const SettingsScreen(), [
+      ...providerOverrides(sampleBackend()),
+      chatConnectionProvider.overrideWithValue(null),
+    ]);
+    final agents = find.text('Agent');
+    await tester.ensureVisible(agents);
+    await tester.tap(agents);
     await settle(tester);
-    final group = find.ancestor(of: find.text('模型'), matching: find.byType(Column));
-    expect(find.descendant(of: group, matching: find.text('权限')), findsWidgets);
-    await tester.tap(find.text('模型'));
-    await settle(tester);
-    expect(find.byType(ProvidersPage), findsOneWidget);
+    expect(find.byType(AgentsPage), findsOneWidget);
   });
 
   group('list', () {

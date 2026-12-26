@@ -95,6 +95,11 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   const dsh = tools ? { endpoint: async () => null } : createDsh({ dataRoot, ...dshOptions });
 
   const server = createServer((req, res) => {
+    // server.close() drains only sockets already idle. A status poll in flight
+    // at shutdown can otherwise reuse the same connection indefinitely.
+    res.once('finish', () => {
+      if (closing) server.closeIdleConnections();
+    });
     void handle(req, res).catch(() => {
       if (!res.headersSent) error(res, 500, 'failed', 'agent host request failed');
       else res.destroy();
@@ -329,6 +334,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
       target: () => ({ host: local.replace(/^\[|\]$/g, ''), port: address.port }),
       ...process.env.PUA_GATEWAY_HOST ? { listen: { host: process.env.PUA_GATEWAY_HOST } } : {}, ...gatewayOptions,
     });
+    gateway.on('change', directoryChanged);
     notifications.gateway = gateway;
     release = await claimHost(dataRoot, { v: 1, client: 1, url: `http://${local}:${address.port}`, token, pid: process.pid, version: VERSION, build, hostBuild, program: process.execPath });
   } catch (failure) {

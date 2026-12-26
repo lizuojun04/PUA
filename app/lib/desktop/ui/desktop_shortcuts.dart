@@ -6,7 +6,7 @@ import '../../l10n/l10n.dart';
 import '../../ui/common/app_dialog.dart';
 import '../../ui/theme/theme.dart';
 import 'desktop_bits.dart';
-import 'desktop_layout_state.dart';
+import '../desktop_layout_state.dart';
 import 'desktop_title_bar.dart';
 
 class _Search extends Intent {

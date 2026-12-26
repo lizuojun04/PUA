@@ -25,15 +25,6 @@ export function textOf(e) {
   );
 }
 
-function startupDiagnostic({ key, text, level }) {
-  if (level !== 'warning') return false;
-  return (
-    key === 'codex-drift' ||
-    /^Codex is ignoring \d+ unrecognized configuration settings?\b/i.test(text) ||
-    /^Claude (?:CLI|Agent SDK) \S+ (?:is not validated|differs from the validated)/u.test(text)
-  );
-}
-
 export class Transcript {
   rows = [];
   attempts = new Map();
@@ -275,7 +266,7 @@ export class Transcript {
           this.model = e.model;
           break;
         case 'notice':
-          if (startupDiagnostic(e)) {
+          if (e.diagnostic) {
             this.diagnostics.set(e.key || e.text, e.text);
             break;
           }

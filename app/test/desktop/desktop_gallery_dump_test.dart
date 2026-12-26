@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dsh_app/desktop/this_computer.dart';
-import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
+import 'package:dsh_app/desktop/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_shortcuts.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_client/dsh_client.dart';

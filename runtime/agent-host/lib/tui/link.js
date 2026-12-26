@@ -33,8 +33,9 @@ export async function connect(alias = '', host = findHost(), changed) {
     if (frame.op === 'ready') return ready.resolve();
     if (['notification', 'notification-open', 'notification-error'].includes(frame.op)) return notification?.(frame);
     if (frame.op === 'host-state') {
-      if (state && state.directoryRevision !== frame.directoryRevision) directoryChanged?.();
+      const changed = state?.directoryRevision !== frame.directoryRevision;
       state = frame;
+      if (changed) directoryChanged?.();
       return receiveState?.(frame);
     }
     if (frame.op === 'host-changed') return changed?.(frame);

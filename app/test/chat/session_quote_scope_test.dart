@@ -7,6 +7,7 @@ import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/composer_quote.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/draft_store.dart';
+import 'package:dsh_app/state/host_projection.dart';
 import 'package:dsh_app/state/models_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/ui/chat/chat_list.dart';
@@ -50,6 +51,7 @@ class _QuoteFlow {
     final sessions = _QueuedCreate();
     final overrides = <Override>[
       petScopedStateProvider.overrideWith((ref, scope) => const PetState()),
+      hostProjectionProvider.overrideWithValue(const AsyncLoading()),
       for (final override in ChatHarness().overrides)
         if (override.origin != activeConnectionProvider &&
             override.origin != chatProvider &&

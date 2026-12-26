@@ -718,7 +718,7 @@ void main() {
       'models': ['deepseek-chat'],
       'keyTail': 'wxyz',
       'piProvider': 'deepseek',
-      'dsh': 'custom-deepseek',
+      'route': 'custom-deepseek',
       'fits': ['claude', 'acp:pi'],
       'uses': ['claude'],
     };
@@ -731,7 +731,7 @@ void main() {
     };
     final all = await channel.modelChannels();
     final one = all.channels.single;
-    expect((one.keyTail, one.piProvider, one.dsh), ('wxyz', 'deepseek', 'custom-deepseek'));
+    expect((one.keyTail, one.piProvider, one.route), ('wxyz', 'deepseek', 'custom-deepseek'));
     expect(
       [one.fits, one.uses],
       [
@@ -748,7 +748,7 @@ void main() {
     await channel.saveModelChannel(name: 'DeepSeek', endpoints: one.endpoints, models: one.models, key: 'sk-test');
     await channel.saveModelChannel(id: 'deepseek', name: 'DeepSeek', endpoints: one.endpoints);
     await channel.useModelChannel('deepseek', 'acp:pi', on: true);
-    await channel.noteModelChannelDsh('deepseek', null);
+    await channel.noteModelChannelRoute('deepseek', null);
     await channel.removeModelChannel('deepseek');
     socket.result = {
       'models': ['a', 'b'],
@@ -769,7 +769,7 @@ void main() {
         ('channel-save', null, 'sk-test', null, null, false),
         ('channel-save', 'deepseek', null, null, null, false),
         ('channel-use', 'deepseek', null, 'acp:pi', true, false),
-        ('channel-dsh', 'deepseek', null, null, null, true),
+        ('channel-route', 'deepseek', null, null, null, true),
         ('channel-remove', 'deepseek', null, null, null, false),
       ],
     );
@@ -907,11 +907,39 @@ void main() {
         },
       ],
       'targets': [
-        {'backend': 'claude', 'label': 'Claude', 'installed': true, 'mode': 'one', 'account': 'ok'},
-        {'backend': 'codex', 'label': 'Codex', 'installed': true, 'mode': 'one', 'account': 'missing'},
-        {'backend': 'acp:agy', 'label': 'AGY', 'installed': true, 'mode': 'one'},
-        {'backend': 'acp:gemini', 'label': 'Gemini', 'installed': false, 'mode': 'one', 'account': 'missing'},
-        {'backend': 'acp:qwen', 'label': 'Qwen', 'installed': true, 'mode': 'one', 'account': 'unknown'},
+        {
+          'backend': 'claude',
+          'nativeProtocol': 'anthropic',
+          'label': 'Claude',
+          'installed': true,
+          'mode': 'one',
+          'account': 'ok',
+        },
+        {
+          'backend': 'codex',
+          'nativeProtocol': 'responses',
+          'label': 'Codex',
+          'installed': true,
+          'mode': 'one',
+          'account': 'missing',
+        },
+        {'backend': 'acp:agy', 'nativeProtocol': 'gemini', 'label': 'AGY', 'installed': true, 'mode': 'one'},
+        {
+          'backend': 'acp:gemini',
+          'nativeProtocol': 'gemini',
+          'label': 'Gemini',
+          'installed': false,
+          'mode': 'one',
+          'account': 'missing',
+        },
+        {
+          'backend': 'acp:qwen',
+          'nativeProtocol': 'openai',
+          'label': 'Qwen',
+          'installed': true,
+          'mode': 'one',
+          'account': 'unknown',
+        },
         {'backend': 'acp:pi', 'label': 'Pi', 'installed': true, 'mode': 'many', 'account': 'ok'},
         {'backend': 'acp:custom-foo', 'label': 'Custom', 'installed': true, 'mode': 'one'},
       ],
@@ -947,7 +975,7 @@ void main() {
     const targetDraft = ModelChannelTarget(backend: 'codex', label: 'Codex', account: 'ok');
     expect(
       (targetDraft.oauth, targetDraft.nativeProtocol, targetDraft.gatewayActive, targetDraft.liveCount),
-      ('ok', 'responses', false, 0),
+      ('ok', 'multi', false, 0),
     );
 
     socket.result = {

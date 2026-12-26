@@ -236,7 +236,7 @@ void main() {
       expect(container.read(chatRevealProvider), isNull);
     });
 
-    test('a companion task goes back to her room, or leaves the person where it was asked from', () async {
+    test('companion tasks never reopen a private chat on completion', () async {
       await make(running: {'s1'});
       Map<String, Object?> companionEnd(int id, String session) => {
         ...phoneStatus(), 'taskProtocol': 1, 'parallelLimit': 1, 'selectedTaskId': id,
@@ -248,7 +248,7 @@ void main() {
       native.push(companionEnd(1, 'companion:room:t1:r1'));
       await settle();
       expect(finishArgs()['sessionId'], 'companion:room:t1:r1');
-      expect(finishArgs()['reopen'], isTrue);
+      expect(finishArgs()['reopen'], isFalse);
       expect(container.read(chatRevealProvider), isNull);
 
       native.calls.clear();

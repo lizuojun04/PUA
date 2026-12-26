@@ -27,11 +27,7 @@ class PrimaryAgentRow extends ConsumerWidget {
     final active = ref.watch(activeAgentBackendProvider);
     final following = options.where((option) => option.backendId == active).firstOrNull?.label;
     final effective = current.isEmpty ? following : labels[current];
-    Widget mark(String id) => id.isEmpty
-        ? const AgentMark.icon(AppIcons.chat)
-        : id == 'dsh'
-        ? const AgentMark.dsh()
-        : AgentMark(id: id, label: labels[id]!);
+    Widget mark(String id) => id.isEmpty ? const AgentMark.icon(AppIcons.chat) : AgentMark(id: id, label: labels[id]!);
     return ListPageRow(
       leading: const AgentMark.icon(AppIcons.pin),
       title: l10n.agentsPrimary,

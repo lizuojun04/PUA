@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desktop/platform.dart';
-import '../../desktop/ui/desktop_layout_state.dart';
+import '../../desktop/desktop_layout_state.dart';
 import '../../l10n/l10n.dart';
 import '../../state/android_features.dart';
 import '../../usage/usage_net.dart' show UsageBuild;

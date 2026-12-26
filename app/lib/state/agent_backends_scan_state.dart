@@ -1,5 +1,3 @@
-import 'host_projection.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -11,10 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
+
 import 'agent_backend_state.dart';
 import 'agent_known_state.dart';
 import 'agent_live_state.dart';
 import 'connection_state.dart';
+import 'host_projection.dart';
 import 'hosts_state.dart';
 
 String get _scanLang => appL10n.localeName.startsWith('zh') ? 'zh' : 'en';
@@ -105,7 +105,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
 
   @override
   AgentBackendsScanState build() {
-    _connection = ref.watch(activeConnectionProvider).value;
+    _connection = ref.watch(chatConnectionProvider);
     _host = ref.watch(activeHostProvider);
     _generation++;
     _activated = false;
@@ -465,6 +465,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
   }
 
   static AgentBackendInfo _withWslMatches(AgentBackendInfo backend, List<AgentWslMatch> matches) => AgentBackendInfo(
+    features: backend.features,
     id: backend.id,
     label: backend.label,
     settingsPage: backend.settingsPage,
@@ -528,6 +529,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     final existing = snapshot.backends.where((b) => b.id == id).firstOrNull;
     if (existing == null || !existing.isChecking) return snapshot;
     final broken = AgentBackendInfo(
+      features: existing.features,
       id: existing.id,
       label: existing.label,
       settingsPage: existing.settingsPage,
@@ -566,6 +568,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
             b
           else
             AgentBackendInfo(
+              features: b.features,
               id: b.id,
               label: b.label,
               settingsPage: b.settingsPage,

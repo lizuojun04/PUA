@@ -32,7 +32,6 @@ import 'agent_api_keys_page.dart';
 import 'agent_update_card.dart';
 import 'agent_launch_args_sheet.dart';
 import 'agent_inventory_pages.dart';
-import 'agent_providers_page.dart' show agentSignsInPerService;
 import 'agent_scan_widgets.dart';
 import 'agent_sign_in_page.dart';
 import 'channels/channel_bits.dart' show agentRouteLabel;
@@ -52,16 +51,13 @@ import 'model_channels_page.dart';
   return (StatusTone.ok, l10n.agentBackendReady);
 }
 
-const _installable = {'claude', 'codex', 'acp:pi', 'acp:agy', 'acp:kimi', 'acp:zcode'};
-
-bool agentBackendCanInstall(AgentBackendInfo backend) =>
-    _installable.contains(backend.id) || backend.installVersion != null;
+bool agentBackendCanInstall(AgentBackendInfo backend) => backend.features.installable || backend.installVersion != null;
 
 Future<void> installAgentWithNotice(BuildContext context, WidgetRef ref, AgentBackendInfo backend) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   final l10n = context.l10n;
-  if (backend.id == 'acp:zcode') {
-    final connection = ref.read(activeConnectionProvider).value;
+  if (backend.features.installNotice == 'thirdParty') {
+    final connection = ref.read(chatConnectionProvider);
     final confirmed = await showAppDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -73,7 +69,7 @@ Future<void> installAgentWithNotice(BuildContext context, WidgetRef ref, AgentBa
         ],
       ),
     );
-    if (confirmed != true || !context.mounted || !identical(connection, ref.read(activeConnectionProvider).value)) {
+    if (confirmed != true || !context.mounted || !identical(connection, ref.read(chatConnectionProvider))) {
       return;
     }
   }
@@ -130,9 +126,9 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
         ],
       ),
     );
-    if (confirmed != true || !mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
+    if (confirmed != true || !mounted || !identical(connection, ref.read(chatConnectionProvider))) return;
     final failure = await ref.read(agentInstallsProvider.notifier).uninstall(backend, target);
-    if (!mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
+    if (!mounted || !identical(connection, ref.read(chatConnectionProvider))) return;
     if (failure == null) Feel.finished();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -159,7 +155,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
     final l10n = context.l10n;
     final colors = DshColors.of(context);
     void push(Route<void> route) => unawaited(Navigator.of(context).push(route));
-    final connection = ref.watch(activeConnectionProvider).value;
+    final connection = ref.watch(chatConnectionProvider);
     final snapshot = ref.watch(agentBackendsProvider);
     final backend = snapshot.value?.backends.where((b) => b.id == _id).firstOrNull;
     if (backend == null) {
@@ -187,14 +183,16 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
     }
 
     final providers = backend.settingsPage == 'providers';
-    final keys = agentTakesKeys(_id) ? ref.watch(agentApiKeysProvider(_id)).value : null;
+    final keys = (backend.features.supportsApiKey && !backend.features.multiple)
+        ? ref.watch(agentApiKeysProvider(_id)).value
+        : null;
     final signIn = agentSignInSummary(l10n, backend, keys: keys);
     final job = ref.watch(agentInstallsProvider)[_id];
     final progress = job?.line;
     final removing = job?.removing == true;
     final installing = progress != null;
     final (tone, state) = agentBackendStatus(l10n, backend, job: job);
-    final keyHint = agentApiKeyHint(l10n, _id);
+    final keyHint = agentApiKeyHint(l10n, backend.features.apiKeyForm);
     final channels = ref.watch(modelChannelsProvider).value;
     final usedChannels = [
       if (channels != null)
@@ -203,7 +201,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
     ];
     final current = ref.watch(activeAgentBackendProvider) == _id;
     final canInstall = agentBackendCanInstall(backend);
-    final allowOverride = !providers && !_id.startsWith('acp:custom-');
+    final allowOverride = backend.features.executableOverride;
     final source = agentSourceLabel(l10n, backend.source);
     final isStale = backend.stale;
     final showBrokenCard = backend.isBroken && !isStale;
@@ -359,7 +357,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                           : null,
                       onTap: () => push(ModelChannelsPage.route(_id)),
                     )
-                  else if (agentTakesKeys(_id))
+                  else if ((backend.features.supportsApiKey && !backend.features.multiple))
                     ListPageRow(
                       icon: AppIcons.apiKey,
                       title: l10n.agentSettingsApi,
@@ -368,7 +366,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                           : l10n.agentSettingsKeysSaved(keys.keys.length),
                       onTap: () => push(AgentApiKeysPage.route(_id)),
                     )
-                  else if (agentSignsInPerService(_id))
+                  else if (backend.features.multiple)
                     ListPageRow(
                       icon: AppIcons.link,
                       title: l10n.agentProvidersCustom,
@@ -419,7 +417,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                         ? null
                         : () async {
                             final failure = await ref.read(agentInstallsProvider.notifier).toggleExternal(backend);
-                            if (!context.mounted || !identical(connection, ref.read(activeConnectionProvider).value)) {
+                            if (!context.mounted || !identical(connection, ref.read(chatConnectionProvider))) {
                               return;
                             }
                             if (failure != null) {
@@ -562,7 +560,8 @@ class _NewChatDefaults extends ConsumerWidget {
                       options: defaults.modes,
                       current: defaults.mode,
                       labelOf: (o) => o.label,
-                      subtitleOf: (o) => agentModeSubtitle(l10n, backendId, o),
+                      subtitleOf: (o) =>
+                          agentModeSubtitle(l10n, ref.read(agentFeaturesProvider(backendId)).modeCommand, o),
                       onPicked: (mode) async {
                         if (agentModeIsBypass(mode) && !await confirmRisk(context, RiskNotices.fullAccess)) return;
                         await controller.pick(mode: mode);

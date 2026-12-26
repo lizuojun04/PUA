@@ -151,15 +151,15 @@ class CompanionMemoryStore {
       _db.execute('PRAGMA foreign_keys = ON');
       _db.execute('PRAGMA busy_timeout = 1000');
       final version = _supportedSchemaVersion();
-      if (version == 0) {
-        _migrateTo(1, () {
+      // Recheck after acquiring the write lock. Only v17 needs a separate
+      // transaction because SQLite cannot toggle foreign keys inside one.
+      _migrateTo(version, 16, (version) {
+        if (version == 0) {
           _db.execute(_schema);
           _db.execute('INSERT INTO memory_archive(singleton, id) VALUES(1, ?)', [_createId()]);
           _db.execute('PRAGMA user_version = 1');
-        });
-      }
-      if (version < 2) {
-        _migrateTo(2, () {
+        }
+        if (version < 2) {
           _db.execute('ALTER TABLE memory_events ADD COLUMN queued_at_ms INTEGER NOT NULL DEFAULT 0');
           _db.execute('CREATE INDEX memory_events_batch ON memory_events(batch_id,seq)');
           _db.execute('ALTER TABLE memory_requests ADD COLUMN uncertain_at_ms INTEGER');
@@ -173,20 +173,16 @@ class CompanionMemoryStore {
             )
           ''');
           _db.execute('PRAGMA user_version = 2');
-        });
-      }
-      if (version < 3) {
-        _migrateTo(3, () {
+        }
+        if (version < 3) {
           _db.execute('''
             CREATE TABLE memory_deleted_messages (
               id TEXT PRIMARY KEY, first_seq INTEGER NOT NULL
             )
           ''');
           _db.execute('PRAGMA user_version = 3');
-        });
-      }
-      if (version < 4) {
-        _migrateTo(4, () {
+        }
+        if (version < 4) {
           _db.execute('''
             CREATE TABLE memory_host_chat_deliveries (
               id TEXT PRIMARY KEY, host_key TEXT NOT NULL, instance_id TEXT NOT NULL,
@@ -214,18 +210,14 @@ class CompanionMemoryStore {
               ON memory_host_chat_delivery_receipts(receipt_id,delivery_id);
           ''');
           _db.execute('PRAGMA user_version = 4');
-        });
-      }
-      if (version < 5) {
-        _migrateTo(5, () {
+        }
+        if (version < 5) {
           _db.execute('ALTER TABLE memory_migrations ADD COLUMN source_fingerprint TEXT');
           _db.execute('ALTER TABLE memory_migrations ADD COLUMN cleanup_read_revision INTEGER NOT NULL DEFAULT 0');
           _db.execute('UPDATE memory_migrations SET cleanup_read_revision=read_revision');
           _db.execute('PRAGMA user_version = 5');
-        });
-      }
-      if (version < 6) {
-        _migrateTo(6, () {
+        }
+        if (version < 6) {
           _db.execute('ALTER TABLE memory_archive ADD COLUMN followup_after_seq INTEGER NOT NULL DEFAULT 0');
           _db.execute('''
             CREATE TABLE memory_initiative_state (
@@ -255,10 +247,8 @@ class CompanionMemoryStore {
             CREATE INDEX memory_initiative_time ON memory_initiative_spends(reserved_at_ms,state);
           ''');
           _db.execute('PRAGMA user_version = 6');
-        });
-      }
-      if (version < 7) {
-        _migrateTo(7, () {
+        }
+        if (version < 7) {
           _db.execute('''
             CREATE TABLE memory_requests_v7 (
               id TEXT PRIMARY KEY, category TEXT NOT NULL CHECK(category IN ('chat','extract','organize','followup')),
@@ -274,10 +264,8 @@ class CompanionMemoryStore {
             UPDATE memory_followups SET local_line=NULL;
           ''');
           _db.execute('PRAGMA user_version = 7');
-        });
-      }
-      if (version < 8) {
-        _migrateTo(8, () {
+        }
+        if (version < 8) {
           _db.execute('ALTER TABLE memory_cards ADD COLUMN maintenance_row_rev INTEGER NOT NULL DEFAULT 0');
           _db.execute('''
             CREATE TABLE memory_merge_batches (
@@ -287,20 +275,16 @@ class CompanionMemoryStore {
             )
           ''');
           _db.execute('PRAGMA user_version = 8');
-        });
-      }
-      if (version < 9) {
-        _migrateTo(9, () {
+        }
+        if (version < 9) {
           _db.execute("ALTER TABLE memory_topics ADD COLUMN control_anchors TEXT NOT NULL DEFAULT '[]'");
           for (final topic in _db.select("SELECT id FROM memory_topics WHERE mode IN ('less','never')")) {
             final id = topic['id'] as String;
             _db.execute('UPDATE memory_topics SET control_anchors=? WHERE id=?', [jsonEncode(_controlAnchors(id)), id]);
           }
           _db.execute('PRAGMA user_version = 9');
-        });
-      }
-      if (version < 10) {
-        _migrateTo(10, () {
+        }
+        if (version < 10) {
           _db.execute('''
             ALTER TABLE memory_cards ADD COLUMN cleanup_history_complete INTEGER NOT NULL DEFAULT 0
               CHECK(cleanup_history_complete IN (0,1))
@@ -323,53 +307,41 @@ class CompanionMemoryStore {
               AND NOT EXISTS(SELECT 1 FROM memory_card_sources s WHERE s.card_id=memory_cards.id)
           ''');
           _db.execute('PRAGMA user_version = 10');
-        });
-      }
-      if (version < 11) {
-        _migrateTo(11, () {
+        }
+        if (version < 11) {
           _db.execute('ALTER TABLE memory_messages ADD COLUMN zone_id TEXT');
           _db.execute('ALTER TABLE memory_messages ADD COLUMN offset_seconds INTEGER');
           _db.execute(_taskSchema);
           _db.execute('PRAGMA user_version = 11');
-        });
-      }
-      if (version < 12) {
-        _migrateTo(12, () {
+        }
+        if (version < 12) {
           _db.execute(_lookupSchema);
           _db.execute('PRAGMA user_version = 12');
-        });
-      }
-      if (version < 13) {
-        _migrateTo(13, () {
+        }
+        if (version < 13) {
           _db.execute(_hostTaskSchema);
           _db.execute('PRAGMA user_version = 13');
-        });
-      }
-      if (version < 14) {
-        _migrateTo(14, () {
+        }
+        if (version < 14) {
           _db.execute(_mapSchema);
           _db.execute('PRAGMA user_version = 14');
-        });
-      }
-      if (version < 15) {
-        _migrateTo(15, () {
+        }
+        if (version < 15) {
           _db.execute(_agentMemorySchema);
           _db.execute('ALTER TABLE memory_followups ADD COLUMN agent_origin INTEGER NOT NULL DEFAULT 0');
           _db.execute('PRAGMA user_version = 15');
-        });
-      }
-      if (version < 16) {
-        _migrateTo(16, () {
+        }
+        if (version < 16) {
           _db.execute(_memoryScopeSchema16);
           _db.execute(_companionAffinitySchema16);
           _db.execute(_memoryEmbeddingSchema16);
           _migrateAgentMemory16();
           _db.execute('PRAGMA user_version = 16');
-        });
-      }
-      if (version < 17) _migrateNotices();
-      if (version < 18) {
-        _migrateTo(18, () {
+        }
+      });
+      if (version < 17) _migrateNotices(version);
+      _migrateTo(version, 25, (version) {
+        if (version < 18) {
           _db.execute('ALTER TABLE memory_card_cleanup_sources ADD COLUMN direct_source_rev INTEGER');
           _db.execute('''
             UPDATE memory_card_cleanup_sources SET direct_source_rev=(
@@ -380,24 +352,18 @@ class CompanionMemoryStore {
             )
           ''');
           _db.execute('PRAGMA user_version = 18');
-        });
-      }
-      if (version < 19) {
-        _migrateTo(19, () {
+        }
+        if (version < 19) {
           _db.execute("ALTER TABLE memory_events ADD COLUMN excluded_facts TEXT NOT NULL DEFAULT '[]'");
           _db.execute('PRAGMA user_version = 19');
-        });
-      }
-      if (version < 20) {
-        _migrateTo(20, () {
+        }
+        if (version < 20) {
           _db.execute('ALTER TABLE memory_messages ADD COLUMN screen_saw TEXT');
           _db.execute('ALTER TABLE memory_messages ADD COLUMN screen_app_label TEXT');
           _preserveV19Exclusions();
           _db.execute('PRAGMA user_version = 20');
-        });
-      }
-      if (version < 21) {
-        _migrateTo(21, () {
+        }
+        if (version < 21) {
           _db.execute('''
             CREATE TABLE IF NOT EXISTS memory_organize_clock (
               receipt TEXT NOT NULL, recorded_ms INTEGER NOT NULL, observed_ms INTEGER NOT NULL,
@@ -409,10 +375,8 @@ class CompanionMemoryStore {
               WHERE category='organize' AND terminal IS NOT NULL AND state!='released';
           ''');
           _db.execute('PRAGMA user_version = 21');
-        });
-      }
-      if (version < 22) {
-        _migrateTo(22, () {
+        }
+        if (version < 22) {
           _db.execute('''
             CREATE TABLE IF NOT EXISTS memory_message_hosts (
               message_id TEXT PRIMARY KEY NOT NULL REFERENCES memory_messages(id) ON DELETE CASCADE,
@@ -420,27 +384,21 @@ class CompanionMemoryStore {
             )
           ''');
           _db.execute('PRAGMA user_version = 22');
-        });
-      }
-      if (version < 23) {
-        _migrateTo(23, () {
+        }
+        if (version < 23) {
           _db.execute('ALTER TABLE memory_events ADD COLUMN applied_extraction_turn TEXT '
               'REFERENCES memory_agent_turns(id) ON DELETE SET NULL');
           _backfillExtractionWrites();
           _db.execute('PRAGMA user_version = 23');
-        });
-      }
-      if (version < 24) {
-        _migrateTo(24, () {
+        }
+        if (version < 24) {
           final columns = _db.select('PRAGMA table_info(memory_affinity_presentations)');
           if (!columns.any((row) => row['name'] == 'answer_from_seq')) {
             _db.execute('ALTER TABLE memory_affinity_presentations ADD COLUMN answer_from_seq INTEGER');
           }
           _db.execute('PRAGMA user_version = 24');
-        });
-      }
-      if (version < 25) {
-        _migrateTo(25, () {
+        }
+        if (version < 25) {
           _db.execute('''
             CREATE TABLE IF NOT EXISTS memory_legacy_reads (
               legacy_store_id TEXT PRIMARY KEY NOT NULL, read_revision INTEGER NOT NULL
@@ -451,8 +409,8 @@ class CompanionMemoryStore {
             PRAGMA user_version = 25;
           ''');
           _installLegacyReadGuards();
-        });
-      }
+        }
+      });
       _presenceArchiveId = archive['id']! as String;
       _recoveringOnOpen = true;
       _retryMaintenanceUsage();
@@ -5075,9 +5033,13 @@ class CompanionMemoryStore {
     return version;
   }
 
-  void _migrateTo(int version, void Function() upgrade) => _transaction(() {
-    if (_supportedSchemaVersion() < version) upgrade();
-  });
+  void _migrateTo(int initial, int target, void Function(int) upgrade) {
+    if (initial >= target) return;
+    _transaction(() {
+      final current = _supportedSchemaVersion();
+      if (current < target) upgrade(current);
+    });
+  }
 
   T _transaction<T>(T Function() operation) {
     _db.execute('BEGIN IMMEDIATE');

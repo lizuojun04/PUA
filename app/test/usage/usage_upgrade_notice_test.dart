@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dsh_app/desktop/platform.dart';
-import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
+import 'package:dsh_app/desktop/desktop_layout_state.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';

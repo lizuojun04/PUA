@@ -53,6 +53,7 @@ class ChannelDraft extends ChangeNotifier {
       };
       authHeader = channel.authHeader;
       transport = channel.transport;
+      channelEfforts.addAll(channel.channelEfforts);
       fallbackIds.addAll(channel.fallbackIds);
       headers.addAll([for (final entry in channel.headers.entries) _pair(entry.key, entry.value)]);
       extraEnv.addAll([for (final entry in channel.extraEnv.entries) _pair(entry.key, entry.value)]);
@@ -76,6 +77,7 @@ class ChannelDraft extends ChangeNotifier {
   final slots = {for (final slot in channelModelSlots) slot: TextEditingController()};
   var authHeader = 'auto';
   var transport = 'gateway';
+  final channelEfforts = <String, List<String>>{};
   final fallbackIds = <String>{};
   final headers = <PairDraft>[];
   final extraEnv = <PairDraft>[];
@@ -193,6 +195,7 @@ class ChannelDraft extends ChangeNotifier {
     slotMap,
     authHeader,
     transport,
+    channelEfforts,
     fallbackIds.toList()..sort(),
     pairsOf(headers),
     pairsOf(extraEnv),

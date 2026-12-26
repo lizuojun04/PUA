@@ -1,38 +1,14 @@
-import 'dart:async';
-
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../desktop/platform.dart';
-import 'host_projection.dart';
 import '../l10n/l10n.dart';
-import 'computer_introductions.dart';
-import 'computers_state.dart';
+
 import 'connection_state.dart';
+import 'host_projection.dart';
 import 'hosts_state.dart';
 import 'settings_state.dart';
-
-final _hiveNodeProvider = Provider.autoDispose<HiveNode?>((ref) {
-  final across = ref.watch(settingsProvider.select((settings) => settings.loaded && settings.hiveAcross));
-  if (!across) return null;
-  return HiveNode(newHiveId(), may: (_, feed) => _passed.hasMatch(feed));
-});
-
-final _passed = RegExp(r'^[^/]+/hive$');
-
-final hiveWatchProvider = Provider.autoDispose.family<HiveWatch, DshClient>((ref, client) {
-  final watch = HiveWatch(client.openAgentChannel(node: ref.watch(_hiveNodeProvider)));
-  ref.onDispose(() => unawaited(watch.dispose()));
-  unawaited(watch.start().then((_) {}, onError: (Object _) {}));
-  return watch;
-});
-
-final hiveAcrossBridgeProvider = Provider.autoDispose<void>((ref) {
-  final across = ref.watch(settingsProvider.select((s) => s.loaded && s.hiveAcross));
-  if (!across) return;
-  ref.listen(hiveSourcesProvider, (_, _) {});
-});
 
 @immutable
 class HiveSource {
@@ -41,7 +17,6 @@ class HiveSource {
     required this.name,
     required this.phone,
     required this.view,
-    this.watch,
     this.direct = true,
     this.mobileDevice,
   });
@@ -51,7 +26,6 @@ class HiveSource {
 
   final bool phone;
   final HiveHostView view;
-  final HiveWatch? watch;
 
   final bool direct;
 
@@ -60,54 +34,35 @@ class HiveSource {
   bool get mobile => mobileDevice ?? (phone && !isDesktop);
 }
 
-final hiveSourcesProvider = Provider.autoDispose<List<HiveSource>>((ref) => _hiveSources(ref, across: true));
-
-List<HiveSource> _hiveSources(Ref ref, {required bool across}) {
+final hiveSourcesProvider = Provider.autoDispose<List<HiveSource>>((ref) {
   final active = ref.watch(activeHostProvider);
   final here = isDesktop ? HostRef.thisComputer : HostRef.local;
-  final current = ref.watch(activeConnectionProvider).value;
-  final local = !isDesktop
-      ? ref.watch(localConnectionProvider).value
-      : active == here
-      ? current
-      : ref.watch(remoteConnectionProvider(here)).value;
-  final shared = across && ref.watch(settingsProvider.select((s) => s.loaded && s.hiveAcross));
-  final direct = <HostRef, HostConnection?>{here: local, if (active != here) active: current};
-  if (shared) {
-    ref.watch(computerIntroductionsProvider);
-    final peers = {
-      for (final c in ref.watch(computersProvider).computers) HostRef.computer(c.id),
-      for (final c in ref.watch(daemonComputersProvider)) HostRef.computer(c.id),
-    };
-    for (final peer in peers.difference(direct.keys.toSet())) {
-      direct[peer] = ref.watch(remoteConnectionProvider(peer)).value;
-    }
-  }
+  final across = ref.watch(settingsProvider.select((s) => s.loaded && s.hiveAcross));
+  final desktopClient = across && isDesktop && active != here
+      ? ref.watch(remoteConnectionProvider(here)).value?.client
+      : null;
+  final localView = desktopClient == null ? null : ref.watch(clientProjectionProvider(desktopClient)).value;
+  final owner = localView == null ? active : here;
+  final view = localView ?? ref.watch(hostProjectionProvider).value;
+  if (view == null) return const [];
   final sources = <HiveSource>[];
-  for (final entry in direct.entries) {
-    final client = entry.value?.client;
-    if (client == null || !client.canReachAgentBackends) continue;
-    final watch = ref.watch(hiveWatchProvider(client));
-    final view = ref.watch(clientProjectionProvider(client)).value;
-    if (view == null || view.devices.isEmpty) continue;
-    for (final device in shared ? view.devices : view.devices.take(1)) {
-      final own = device.id == view.data['hostId'];
-      final localDevice = own && entry.key == here;
-      sources.add(
-        HiveSource(
-          host: own ? entry.key : HostRef.computer(device.id),
-          name: localDevice ? (isDesktop ? appL10n.desktopThisComputer : appL10n.commonThisPhone) : device.name,
-          phone: localDevice,
-          mobileDevice: device.isPhone,
-          direct: own,
-          view: device,
-          watch: watch,
-        ),
-      );
-    }
+  for (final device in view.devices) {
+    final own = device.id == view.data['hostId'];
+    if (!own && !across) continue;
+    final local = own && owner == here;
+    sources.add(
+      HiveSource(
+        host: own ? owner : HostRef.computer(device.id),
+        name: local ? (isDesktop ? appL10n.desktopThisComputer : appL10n.commonThisPhone) : device.name,
+        phone: local,
+        mobileDevice: device.isPhone,
+        direct: own,
+        view: device,
+      ),
+    );
   }
   return sources;
-}
+});
 
 @immutable
 class HiveCell {

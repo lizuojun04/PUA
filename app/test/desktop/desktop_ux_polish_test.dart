@@ -295,10 +295,7 @@ void main() {
         input.dispose();
       });
 
-      input.value = const TextEditingValue(
-        text: '@main',
-        selection: TextSelection.collapsed(offset: 5),
-      );
+      input.value = const TextEditingValue(text: '@main', selection: TextSelection.collapsed(offset: 5));
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(picker.isOpen, isTrue);
       expect(picker.highlightedItem?.label, 'main.dart');
@@ -351,7 +348,7 @@ void main() {
         AppLocale.use(locale);
         final l10n = lookupL10n(locale);
         final chatTips = defaultTips();
-        final agentTips = AgentEmptyState.tips(l10n, 'claude');
+        final agentTips = AgentEmptyState.tips(l10n, steer: true);
         final activityTips = tipPhrasesFor('windows', desktop: true);
 
         expect(chatTips, isNotEmpty);
@@ -613,57 +610,58 @@ void main() {
       expect(picked, isNull);
     });
 
-    testWidgets('SessionSearchPage keeps visual highlight and Enter target synced when query changes after arrow navigation', (
-      tester,
-    ) async {
-      useDesktop(tester, const Size(1180, 760));
-      final backend = FakeContentSearch(results: {'登录': (items: loginHits, hasMore: false)});
-      String? picked;
+    testWidgets(
+      'SessionSearchPage keeps visual highlight and Enter target synced when query changes after arrow navigation',
+      (tester) async {
+        useDesktop(tester, const Size(1180, 760));
+        final backend = FakeContentSearch(results: {'登录': (items: loginHits, hasMore: false)});
+        String? picked;
 
-      await tester.pumpWidget(
-        goldenApp(
-          brightness: Brightness.light,
-          overrides: [
-            sessionsProvider.overrideWith(() => SearchSessions(sampleSearchSessions(), sampleArchivedSessions())),
-            sessionContentSearchProvider.overrideWithValue(backend),
-            currentSessionProvider.overrideWith(() => FakeCurrentSession(null)),
-          ],
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () async => picked = await showSessionSearch(context),
-                  child: const Text('open-search'),
+        await tester.pumpWidget(
+          goldenApp(
+            brightness: Brightness.light,
+            overrides: [
+              sessionsProvider.overrideWith(() => SearchSessions(sampleSearchSessions(), sampleArchivedSessions())),
+              sessionContentSearchProvider.overrideWithValue(backend),
+              currentSessionProvider.overrideWith(() => FakeCurrentSession(null)),
+            ],
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed: () async => picked = await showSessionSearch(context),
+                    child: const Text('open-search'),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.text('open-search'));
-      await _settle(tester);
+        await tester.tap(find.text('open-search'));
+        await _settle(tester);
 
-      await tester.enterText(find.byType(TextField), '登录');
-      await tester.pump(SessionSearchController.debounce);
-      await _settle(tester, 6);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pump();
-      var tiles = tester.widgetList<SearchResultTile>(find.byType(SearchResultTile)).toList();
-      expect(tiles.where((t) => t.highlighted).map((t) => t.result.session.sessionId).toList(), ['s2']);
+        await tester.enterText(find.byType(TextField), '登录');
+        await tester.pump(SessionSearchController.debounce);
+        await _settle(tester, 6);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        var tiles = tester.widgetList<SearchResultTile>(find.byType(SearchResultTile)).toList();
+        expect(tiles.where((t) => t.highlighted).map((t) => t.result.session.sessionId).toList(), ['s2']);
 
-      await tester.enterText(find.byType(TextField), '加');
-      await tester.pump(SessionSearchController.debounce);
-      await _settle(tester, 6);
-      tiles = tester.widgetList<SearchResultTile>(find.byType(SearchResultTile)).toList();
-      expect(tiles.map((t) => t.result.session.sessionId).toList(), ['s2', 's3', 's4']);
-      final highlightedIds = tiles.where((t) => t.highlighted).map((t) => t.result.session.sessionId).toList();
-      expect(highlightedIds, ['s2']);
+        await tester.enterText(find.byType(TextField), '加');
+        await tester.pump(SessionSearchController.debounce);
+        await _settle(tester, 6);
+        tiles = tester.widgetList<SearchResultTile>(find.byType(SearchResultTile)).toList();
+        expect(tiles.map((t) => t.result.session.sessionId).toList(), ['s2', 's3', 's4']);
+        final highlightedIds = tiles.where((t) => t.highlighted).map((t) => t.result.session.sessionId).toList();
+        expect(highlightedIds, ['s2']);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await _settle(tester);
-      expect(picked, highlightedIds.single);
-    });
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await _settle(tester);
+        expect(picked, highlightedIds.single);
+      },
+    );
 
     testWidgets('Alt+Left and mouse side back button navigate back; Esc ignores active IME composition on subpage', (
       tester,
@@ -717,12 +715,7 @@ void main() {
           overrides: [windowControlsProvider.overrideWithValue(controls)],
           child: testApp(
             Scaffold(
-              body: DesktopTitleBar(
-                folded: false,
-                onFold: () {},
-                onSearch: () {},
-                searchKeys: 'Ctrl K',
-              ),
+              body: DesktopTitleBar(folded: false, onFold: () {}, onSearch: () {}, searchKeys: 'Ctrl K'),
             ),
           ),
         ),

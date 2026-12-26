@@ -1,14 +1,14 @@
 import { choice, field, form, jsonField, secret } from './form.js';
 import { grouped, items, option } from './ui.js';
 
-export async function apiKeys(app, backend) {
+export async function apiKeys(app, backend, formType) {
   const { ui } = app;
   const { active, keys } = await app.call('api-keys', { backend });
-  const pi = backend === 'acp:pi';
+  const endpoint = formType === 'endpoint';
   return ui.menu(
     'API keys · ' + backend,
     grouped(
-      [option('+ Save API key', 'new'), ...(!pi ? [option('Official sign-in', null, active ? '' : '✓')] : [])],
+      [option('+ Save API key', 'new'), ...(!endpoint ? [option('Official sign-in', null, active ? '' : '✓')] : [])],
       keys.map(k => option(k.name, k, [active === k.id ? '✓' : '', k.model].filter(Boolean).join(' '))),
     ),
     async (row) => {
@@ -18,7 +18,7 @@ export async function apiKeys(app, backend) {
           fields: [
             field('name', 'Name'),
             field('baseUrl', 'Base URL'),
-            field('model', pi ? 'Model IDs' : 'Default model', pi ? 'Comma-separated' : 'Optional'),
+            field('model', endpoint ? 'Model IDs' : 'Default model', endpoint ? 'Comma-separated' : 'Optional'),
             secret('key', 'API key', 'Required'),
           ],
           submit: ({ name, baseUrl, model = '', key }) =>
@@ -31,7 +31,7 @@ export async function apiKeys(app, backend) {
           await app.call('api-key-remove', { backend, keyId: row.id });
         };
         if (!row) await use();
-        else if (pi) await remove();
+        else if (endpoint) await remove();
         else
           await ui.menu(row.name, items({ use: 'Use for new chats', remove: 'Remove' }), (action) =>
             action === 'remove' ? remove() : use(),

@@ -595,7 +595,7 @@ void main() {
       await expectLater(library.install(input), throwsA(isA<PetImportException>()));
       expect(kept.readAsBytesSync(), before);
       expect(
-        Directory('${temp.path}/library').listSync().where((e) => e.uri.pathSegments.any((s) => s.startsWith('.'))),
+        Directory('${temp.path}/library').listSync().where((e) => e.uri.pathSegments.lastWhere((s) => s.isNotEmpty).startsWith('.')),
         isEmpty,
       );
       final pack = await library.load(result.id);

@@ -1,11 +1,12 @@
 import 'package:dsh_app/desktop/this_computer.dart';
-import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
+import 'package:dsh_app/desktop/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_sidebar.dart';
 import 'package:dsh_app/desktop/ui/desktop_startup.dart';
 import 'package:dsh_app/desktop/ui/first_run.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/phone_state.dart' show phoneChannelProvider;
-import 'package:dsh_app/state/sessions_state.dart';
+import 'package:dsh_app/state/agent_backend_state.dart';
+import 'package:dsh_app/ui/shell/drawer/agent_session_list.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/common/side_insets.dart';
 import 'package:dsh_app/ui/features/all_features_page.dart';
@@ -49,7 +50,18 @@ Future<ProviderContainer> _pump(WidgetTester tester, {FakeComputer? fake, bool f
   mockClipboard(tester);
   await tester.pumpWidget(
     desktopApp(
-      overrides: desktopOverrides(fake: fake, firstRunDone: firstRunDone),
+      overrides: [
+        ...desktopOverrides(fake: fake, firstRunDone: firstRunDone),
+        agentSessionsProvider(null).overrideWithBuild(
+          (_, _) => const AgentSessionsState(
+            loaded: true,
+            sessions: [
+              AgentSessionSummary(id: 's1', title: '修复登录重复提交', cwd: '/test'),
+              AgentSessionSummary(id: 's2', title: '给设置页加深色模式', cwd: '/test'),
+            ],
+          ),
+        ),
+      ],
     ),
   );
   await _settle(tester);
@@ -139,6 +151,8 @@ void main() {
     tester,
   ) async {
     final container = await _pump(tester);
+    await tester.tap(find.text('修复登录重复提交').first);
+    await _settle(tester);
     await _command(tester, LogicalKeyboardKey.digit3);
     expect(container.read(desktopSectionProvider), DesktopSection.devices);
 
@@ -156,9 +170,11 @@ void main() {
 
   testWidgets('Ctrl+N starts a new conversation', (tester) async {
     final container = await _pump(tester);
-    expect(container.read(currentSessionProvider), 's1');
+    await tester.tap(find.text('修复登录重复提交').first);
+    await _settle(tester);
+    expect(container.read(agentChatProvider).sessionId, 's1');
     await _command(tester, LogicalKeyboardKey.keyN);
-    expect(container.read(currentSessionProvider), isNull);
+    expect(container.read(agentChatProvider).sessionId, isNull);
   });
 
   testWidgets('the sidebar folds to 68 and back, by key and by the title bar', (tester) async {

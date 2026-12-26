@@ -1,7 +1,5 @@
 import 'package:dsh_client/dsh_client.dart';
 
-import 'agent_known_state.dart' show acpDshBackendId;
-
 typedef ChannelPreset = ({
   String id,
   String name,
@@ -95,11 +93,11 @@ bool channelCouldServe(
 }) {
   if (!endpoints.entries.any((entry) => _answers(entry.key, entry.value))) return false;
   final named = models.isNotEmpty || (modelSlots['default']?.isNotEmpty ?? false);
-  if (target.backend == acpDshBackendId || target.backend == 'dsh') return named;
+  if (target.requiresModel && !named) return false;
   if (target.many) {
     return transport == 'gateway' ? named : piProvider != null || named;
   }
-  if (transport == 'gateway' || target.nativeProtocol == 'multi') return true;
+  if (transport == 'gateway' || target.anyEndpoint || target.nativeProtocol == 'multi') return true;
   final url = endpoints[target.nativeProtocol];
   return url != null && _answers(target.nativeProtocol, url);
 }

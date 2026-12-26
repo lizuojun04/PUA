@@ -1,3 +1,4 @@
+import 'package:dsh_app/state/agent_channel_models.dart';
 import 'package:dsh_app/desktop/platform.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/agent_settings_state.dart';
@@ -27,6 +28,34 @@ void main() {
     debugDesktop = true;
   });
   tearDown(() => debugDesktop = null);
+
+  test('an unknown adapter keeps its advertised controls and opaque model IDs across discovery', () {
+    final row = AgentBackendInfo.fromJson({
+      'id': 'sample',
+      'label': 'Sample',
+      'installed': true,
+      'kind': 'native',
+      'features': {
+        'supportsPreviewBeforeWake': true,
+        'supportsApiKey': true,
+        'defaultModes': ['audit'],
+      },
+    });
+    final features = AgentBackendInfo.fromJson(row.toSummaryJson()).features;
+    expect(features.previewBeforeWake, isTrue);
+    expect(features.supportsApiKey, isTrue);
+    expect(advertisedModes(features.defaultModes).single.id, 'audit');
+    expect(features.steer, isFalse);
+    final channel = ModelChannel.fromJson({
+      'modelOptions': {
+        'sample': [
+          {'id': 'opaque/123', 'label': 'Example'},
+        ],
+      },
+    });
+    expect(channelModelOptions('sample', channel).single.id, 'opaque/123');
+    expect(channelModelOptions('other', channel), isEmpty);
+  });
 
   test('assigned gateway models are selectable and persist before the first session', () async {
     Map<String, Object?>? saved;
@@ -68,6 +97,13 @@ void main() {
                 name: 'Gateway',
                 uses: {'acp:dsh', 'codex'},
                 models: ['kimi-k3[1m]', 'glm-5', 'kimi-k3'],
+                modelOptions: {
+                  'acp:dsh': [
+                    AgentOption(id: '["pua","kimi-k3"]', label: 'kimi-k3'),
+                    AgentOption(id: '["pua","glm-5"]', label: 'glm-5'),
+                  ],
+                  'codex': [AgentOption(id: 'glm-5', label: 'glm-5')],
+                },
               ),
               ModelChannel(id: 'other', name: 'Other', uses: {'claude'}, models: ['other-model']),
             ],

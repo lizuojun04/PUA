@@ -101,9 +101,10 @@ class _Harness {
   );
 
   Future<void> select(HostRef host, _Peer peer) async {
+    final returning = host == HostRef.local;
     container.read(activeHostProvider.notifier).select(host);
-    expect(container.read(currentSessionProvider), isNull, reason: 'The actual host selector leaves the old conversation');
-    container.read(currentSessionProvider.notifier).select('S');
+    expect(container.read(currentSessionProvider), returning ? 'S' : null);
+    if (!returning) container.read(currentSessionProvider.notifier).select('S');
     await container.pump();
     await ready(peer);
   }

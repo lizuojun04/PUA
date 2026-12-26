@@ -10,7 +10,7 @@ import '../../launch/launch_state.dart';
 import '../../launch/startup_trace.dart';
 import '../../runtime/local_footprint.dart';
 import '../../desktop/platform.dart';
-import '../../desktop/ui/desktop_layout_state.dart';
+import '../../desktop/desktop_layout_state.dart';
 import '../../desktop/ui/desktop_startup.dart';
 import '../../desktop/window.dart';
 import '../../diagnostics/diagnostics_publish.dart';

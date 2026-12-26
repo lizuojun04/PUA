@@ -3,22 +3,6 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-const NATIVE_PROTOCOL = {
-  claude: 'anthropic',
-  codex: 'responses',
-  'acp:agy': 'gemini',
-  'acp:gemini': 'gemini',
-  'acp:qwen': 'openai',
-  'acp:kimi': 'openai',
-  'acp:zcode': 'openai',
-  'acp:dsh': 'openai',
-  dsh: 'openai',
-};
-
-export function nativeProtocolOf(backendId) {
-  return NATIVE_PROTOCOL[backendId] ?? 'multi';
-}
-
 const isRecord = value => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function resolveHome(env, home) {

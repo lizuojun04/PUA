@@ -1,4 +1,4 @@
-import { applyChannelEffort } from './dsh-effort.js';
+import { applyChannelEffort } from './channel-effort.js';
 import { button, check, choice, csv, field, form, jsonField, section, secret, toggle } from './form.js';
 
 const presets = {
@@ -26,7 +26,7 @@ const labels = (list) => Object.fromEntries(list.map((s) => [s, s]));
 const matches = (a, b) => Object.keys(protocols).every((p) => a[p] === b[p]);
 
 export async function editChannel(app, all, c = {}, configureModel) {
-  const { channels, targets, dshEffortLevels = [] } = all;
+  const { channels, targets, channelEffortLevels = [] } = all;
   const saved = c.endpoints || {};
   const previous = new Set(c.uses);
   let channelId = c.id;
@@ -50,7 +50,7 @@ export async function editChannel(app, all, c = {}, configureModel) {
     headers: c.headers ? JSON.stringify(c.headers) : '',
     env: c.extraEnv ? JSON.stringify(c.extraEnv) : '',
   };
-  for (const [model, levels] of Object.entries(c.dshEfforts || {}))
+  for (const [model, levels] of Object.entries(c.channelEfforts || {}))
     for (const level of levels) values['effort:' + level + ':' + model] = true;
   for (const agent of previous) values['use:' + agent] = true;
   const agents = targets.filter(
@@ -63,17 +63,17 @@ export async function editChannel(app, all, c = {}, configureModel) {
     ...new Set([v.default, ...csv(v.models)].filter(Boolean).map((s) => s.trim().replace(/\[1m\]$/i, ''))),
   ];
   function effortFields(v) {
-    if (!dshEffortLevels.length) return [];
+    if (!channelEffortLevels.length) return [];
     const models = effortModels(v);
     if (!models.length) return [];
     if (!models.includes(v.effortModel)) v.effortModel = models[0];
     return [
-      toggle('levels', 'DSH thinking effort', true),
+      toggle('levels', 'Channel thinking effort', true),
       ...(v.levels
         ? [
-            section('DSH · enable only levels supported by this model'),
+            section('Channel · enable only levels supported by this model'),
             choice('effortModel', 'Model', labels(models), true),
-            ...dshEffortLevels.map((level) => check('effort:' + level + ':' + v.effortModel, level)),
+            ...channelEffortLevels.map((level) => check('effort:' + level + ':' + v.effortModel, level)),
           ]
         : []),
     ];
@@ -201,10 +201,10 @@ export async function editChannel(app, all, c = {}, configureModel) {
         if (v[k]?.trim()) modelSlots[k] = v[k].trim();
         else delete modelSlots[k];
       const spec = source(v);
-      if (dshEffortLevels.length)
-        spec.dshEfforts = Object.fromEntries(
+      if (channelEffortLevels.length)
+        spec.channelEfforts = Object.fromEntries(
           effortModels(v)
-            .map((model) => [model, dshEffortLevels.filter((level) => v['effort:' + level + ':' + model])])
+            .map((model) => [model, channelEffortLevels.filter((level) => v['effort:' + level + ':' + model])])
             .filter(([, levels]) => levels.length),
         );
       const { channel } = await app.call('channel-save', {
@@ -233,13 +233,13 @@ export async function editChannel(app, all, c = {}, configureModel) {
         else previous.delete(backend);
       }
       app.ui.notice('Channel saved · ' + v.name);
-      if (previous.has('acp:dsh')) return spec.dshEfforts;
+      if (previous.has(app.agent)) return spec.channelEfforts;
     },
   });
-  if (efforts && app.key && app.agent === 'acp:dsh' && app.current?.activeChannel?.id === channelId) {
+  if (efforts && app.key && app.current?.features?.channelEffortLevels?.length && app.current?.activeChannel?.id === channelId) {
     const model = configureModel || app.modelName;
     const levels = efforts[model] || [];
-    if (levels.length && (configureModel || levels.join() !== c.dshEfforts?.[model]?.join()))
+    if (levels.length && (configureModel || levels.join() !== c.channelEfforts?.[model]?.join()))
       await applyChannelEffort(app, channelId, levels);
   }
 }

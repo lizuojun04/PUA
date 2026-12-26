@@ -67,9 +67,8 @@ async function effortOptions(ctx, selection) {
   return { current, levels };
 }
 
-export function mountMobileChild(ctx, skips = () => false) {
+function sessionDispatcher(ctx, skips, send) {
   const live = new Map();
-  const send = payload => { if (process.connected) process.send(payload); };
   const emit = (sessionId, ...events) => send({ op: 'events', sessionId, events });
   const status = status => ({ type: 'session.status', status });
   const controller = () => ctx.get('sessionController');
@@ -205,6 +204,24 @@ export function mountMobileChild(ctx, skips = () => false) {
       default: throw new Error('unsupported');
     }
   }
+  return dispatch;
+}
+
+// A co-located bridge can use the same adapter and event conversion without IPC.
+export function localEngine(ctx, skips = () => false) {
+  const engine = {
+    endpoint: true,
+    start: async () => {},
+    stop: async () => {},
+    catalog: () => engine.request({ op: 'catalog' }),
+  };
+  engine.request = sessionDispatcher(ctx, skips, ({ sessionId, events }) => engine.onEvents(sessionId, events));
+  return engine;
+}
+
+export function mountMobileChild(ctx, skips = () => false) {
+  const send = payload => { if (process.connected) process.send(payload); };
+  const dispatch = sessionDispatcher(ctx, skips, send);
   function receive(msg) {
     if (!msg?.id) return;
     dispatch(msg).then(result => send({ op: 'response', id: msg.id, result }),

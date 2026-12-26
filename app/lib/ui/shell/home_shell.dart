@@ -18,16 +18,13 @@ import '../../pets/pet_overlay_bridge.dart';
 import '../../state/adaptive_layout_state.dart';
 import '../../state/android_features.dart';
 import '../../state/drawer_view_state.dart' show drawerSelectionProvider;
-import '../../state/hive_state.dart' show hiveAcrossBridgeProvider;
 import '../../state/quick_panel_state.dart';
 import '../../state/agent_backend_state.dart';
-import '../../state/mobile_runtime.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
 import '../bots/bot_alerts.dart';
 import '../common/fluid_bits.dart' show FluidFadeIn;
 import '../chat/agent_chat_screen.dart';
 import '../remote/agents_page.dart';
-import '../chat/chat_screen.dart';
 import '../chat/composer_toast.dart' show composerToastGap;
 import '../engine/engine_screen.dart';
 import '../engine/reset_outcome.dart';
@@ -45,7 +42,6 @@ import '../remote/host_switcher.dart' show showHostSheet;
 import '../remote/remote_screen.dart';
 import '../safe_mode/safe_mode_notice_listener.dart';
 import '../session/agent_conversation_panel.dart' show AgentDetailPanel;
-import '../session/session_detail_page.dart';
 import '../settings/search/settings_search_page.dart';
 import '../settings/settings_screen.dart';
 import '../share_code/share_code_host.dart';
@@ -57,16 +53,20 @@ import 'adaptive/adaptive_layout.dart';
 import 'adaptive/adaptive_rail.dart';
 import 'adaptive/adaptive_scaffold.dart';
 import 'drawer_drag.dart';
+import 'page_frame.dart' show AppPageBackdrop;
 import 'quick_panel.dart';
 import 'session_search_page.dart' show showSessionSearch;
 import 'sessions_drawer.dart';
 import 'system_entry_host.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
-  const HomeShell({super.key, this.chatBuilder, this.initiallyOpen = false});
+  const HomeShell({super.key, this.chatBuilder, this.panelBuilder, this.initiallyOpen = false});
 
   @visibleForTesting
   final Widget Function(VoidCallback openDrawer)? chatBuilder;
+
+  @visibleForTesting
+  final Widget Function(String sessionId)? panelBuilder;
 
   @visibleForTesting
   final bool initiallyOpen;
@@ -169,9 +169,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
   }
 
   Future<void> _search() async {
-    final sessionId = await showSessionSearch(context);
-    if (sessionId == null || !mounted) return;
-    ref.read(currentSessionProvider.notifier).select(sessionId);
+    await showSessionSearch(context);
   }
 
   void _onDragStart(AnimationController side) {
@@ -266,10 +264,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
       const BackgroundNetHost()
     else ...[
       const BackgroundPauseHost(),
-      if (ref.watch(operatingSystemProvider) == 'ohos') ...[
-        const SystemActionsHost(),
-        const ResetReceiptHost(),
-      ],
+      if (ref.watch(operatingSystemProvider) == 'ohos') ...[const SystemActionsHost(), const ResetReceiptHost()],
     ],
     const UpdateLaunchCheck(),
     const VoiceModelHost(),
@@ -283,27 +278,24 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final desktop = isDesktop;
+    ref.watch(sessionEntryProvider);
     final sessionId = ref.watch(currentSessionProvider);
     final engine = ref.watch(activeAgentBackendProvider);
     final external = engine != null;
-    ref.listen(currentSessionProvider, (previous, next) {
-      if (ref.read(applicationRuntimeProvider) != null) return;
-      if (next != null && next != previous && ref.read(activeAgentBackendProvider) != null) {
-        unawaited(ref.read(agentBackendChoiceProvider.notifier).select(null));
-      }
-    });
+    final detail = external
+        ? const AgentDetailPanel(key: ValueKey('agent-detail-panel'))
+        : sessionId == null
+        ? null
+        : widget.panelBuilder?.call(sessionId);
     final chat =
         widget.chatBuilder?.call(_onMenu) ??
         KeyedSubtree(
           key: ValueKey(engine ?? ''),
           child: external
               ? FluidFadeIn(child: AgentChatScreen(onOpenDrawer: _onMenu))
-              : ref.watch(applicationRuntimeProvider) != null
-              ? const AgentsPage()
-              : ChatScreen(onOpenDrawer: _onMenu, backdrop: false),
+              : AppPageBackdrop(token: null, builder: (_, child) => child, child: const AgentsPage()),
         );
     ref.listen<void>(petOverlayBridgeProvider, (_, _) {});
-    ref.listen<void>(hiveAcrossBridgeProvider, (_, _) {});
 
     if (desktop) {
       return SafeModeNoticeListener(
@@ -318,14 +310,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                   fit: StackFit.expand,
                   children: [
                     ..._backgroundHosts(),
-                    DesktopFrame(
-                      chat: chat,
-                      panel: external
-                          ? const AgentDetailPanel(key: ValueKey('agent-detail-panel'))
-                          : sessionId == null
-                          ? null
-                          : SessionDetailPage.panel(key: ValueKey(sessionId), sessionId: sessionId),
-                    ),
+                    DesktopFrame(chat: chat, panel: detail),
                   ],
                 ),
               ),
@@ -422,13 +407,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                               onWeb: () => _openDestination(DrawerDestination.web),
                               onSettings: () => _openDestination(DrawerDestination.settings),
                             ),
-                            panel: !layout.panelAvailable
-                                ? null
-                                : external
-                                ? const AgentDetailPanel(key: ValueKey('agent-detail-panel'))
-                                : sessionId == null
-                                ? null
-                                : SessionDetailPage.panel(key: ValueKey(sessionId), sessionId: sessionId),
+                            panel: layout.panelAvailable ? detail : null,
                           ),
                         ),
                       ),

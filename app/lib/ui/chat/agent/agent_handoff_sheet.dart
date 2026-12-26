@@ -8,9 +8,6 @@ import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/agent_backend_state.dart';
 import '../../../state/chat_state.dart';
-import '../../../state/composer_insert.dart';
-import '../../../state/connection_state.dart';
-import '../../../state/agent_known_state.dart';
 import '../../../state/mobile_runtime.dart';
 import '../../common/segmented_pill.dart';
 import '../turn_summary.dart';
@@ -108,6 +105,7 @@ class _HandoffSheet extends ConsumerStatefulWidget {
 
 class _HandoffSheetState extends ConsumerState<_HandoffSheet> {
   AgentBackendInfo? _target;
+  late String _source;
   Future<String>? _text;
 
   bool _full = false;
@@ -143,6 +141,7 @@ class _HandoffSheetState extends ConsumerState<_HandoffSheet> {
   void _pick(AgentBackendInfo target, String source) {
     Feel.tick();
     setState(() {
+      _source = source;
       _target = target;
       _failed = false;
       _text = _compose(source);
@@ -159,16 +158,10 @@ class _HandoffSheetState extends ConsumerState<_HandoffSheet> {
     try {
       if (service != null && _full && text.length > 32000) {
         final file = await service.request('handoff', {'text': text});
-        text =
-            '${l10n.agentHandoffLead(widget.sessionId == null ? ref.read(agentChatProvider).backendId : "DSH")}\n${file["path"]}\n${l10n.agentHandoffAsk}';
+        text = '${l10n.agentHandoffLead(_source)}\n${file["path"]}\n${l10n.agentHandoffAsk}';
       }
       if (!mounted) return;
-      if (target == 'dsh' && service == null) {
-        ref.read(composerInsertProvider.notifier).request(ComposerInsert(token: text, sessionId: null));
-        await ref.read(agentBackendChoiceProvider.notifier).select(null);
-      } else {
-        await continueInAgent(ref, target, text);
-      }
+      await continueInAgent(ref, target, text);
       if (navigator.mounted && mounted) navigator.pop();
     } catch (_) {
       if (mounted) {
@@ -184,17 +177,14 @@ class _HandoffSheetState extends ConsumerState<_HandoffSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final current = widget.sessionId == null ? ref.watch(agentChatProvider.select((v) => v.backendId)) : 'dsh';
-    final connection = ref.watch(activeConnectionProvider).value;
-    final native =
-        connection?.hasDsh == true && !(connection?.isLocal == true && ref.watch(mobileRuntimeProvider) != null);
     final backends = ref.watch(agentBackendsProvider).value?.backends ?? const <AgentBackendInfo>[];
-    final source = backends.where((b) => b.id == current).firstOrNull?.label ?? current;
+    final current = widget.sessionId == null
+        ? ref.watch(agentChatProvider.select((v) => v.backendId))
+        : backends.where((b) => b.features.bundled).firstOrNull?.id;
+    final source = backends.where((b) => b.id == current).firstOrNull?.label ?? current ?? l10n.commonThisPhone;
     final targets = [
-      if (native && current != 'dsh')
-        AgentBackendInfo(id: 'dsh', label: l10n.agentBackendDsh, acp: false, installed: true),
       for (final b in backends)
-        if (b.id != current && b.installed && !b.stale && (!native || b.id != acpDshBackendId)) b,
+        if (b.id != current && b.installed && !b.stale) b,
     ];
     final hint = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final target = _target;
@@ -233,7 +223,7 @@ class _HandoffSheetState extends ConsumerState<_HandoffSheet> {
                   children: [
                     for (final b in targets)
                       SettingsTile(
-                        leading: b.id == "dsh" ? const AgentMark.dsh() : AgentMark(id: b.id, label: b.label),
+                        leading: AgentMark(id: b.id, label: b.label),
                         title: b.label,
                         subtitle: b.signInMissing ? l10n.agentBackendNeedsLogin : b.version,
                         onTap: () => _pick(b, source),

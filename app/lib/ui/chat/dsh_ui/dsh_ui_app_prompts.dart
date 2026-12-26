@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../links/chat_links.dart';
+import '../open_chat_link.dart';
 import '../../common/app_dialog.dart';
 
 Future<void> dshAppAlert(BuildContext context, String title, String message) => showAppDialog<void>(

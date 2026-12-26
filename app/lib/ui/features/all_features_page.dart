@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../state/agent_backend_state.dart' show activeAgentBackendProvider;
+import '../../state/agent_backend_state.dart' show activeAgentBackendProvider, agentChatProvider;
 import '../../state/bots_state.dart';
 import '../../state/sessions_state.dart';
 import '../common/app_sheet.dart' show groupTitleStyle;
@@ -21,7 +21,6 @@ import '../plugins/seats/seat_probe.dart';
 import '../settings/search/settings_search_page.dart';
 import '../settings/settings_screen.dart';
 import 'feature_catalog.dart';
-import 'feature_widgets.dart';
 
 typedef DshWebOpener = void Function(BuildContext context, WidgetRef ref, DshWebTarget target);
 
@@ -65,7 +64,13 @@ class AllFeaturesPage extends ConsumerWidget {
       title: l10n.catalogAllFeatures,
       subtitle: Text(l10n.catalogAllFeaturesSubtitle),
       children: [
-        _ConversationCard(sessionId: sessionId, title: (title?.trim().isNotEmpty ?? false) ? title!.trim() : null),
+        if (ref.watch(activeAgentBackendProvider) != null)
+          _ConversationCard(
+            sessionId: ref.watch(agentChatProvider.select((v) => v.sessionId)),
+            title: ref.watch(agentChatProvider.select((v) => v.title)),
+          )
+        else
+          _ConversationCard(sessionId: sessionId, title: (title?.trim().isNotEmpty ?? false) ? title!.trim() : null),
         for (final section in all) ...[
           FeatureGroupLabel(section.title),
           TileGrid(
@@ -195,7 +200,7 @@ class _ConversationCard extends ConsumerWidget {
       leading: OverviewGlyph(open ? AppIcons.chat : AppIcons.conversations, tint: open ? 0 : 7),
       title: Text(open ? (title ?? l10n.commonUntitledChat) : l10n.catalogNoOpenChat),
       subtitle: Text(open ? l10n.catalogOpenChat : l10n.catalogOpenOrCreateChat),
-      onTap: open ? () => openSessionInChat(context, ref, sessionId) : null,
+      onTap: open ? () => Navigator.of(context).popUntil((route) => route.isFirst) : null,
     );
   }
 }

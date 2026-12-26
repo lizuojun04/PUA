@@ -16,6 +16,7 @@ extension AgentChannelModelChannelsApi on AgentChannel {
     Map<String, String>? headers,
     Map<String, String>? extraEnv,
     String? transport,
+    Map<String, List<String>>? channelEfforts,
     List<String>? fallbackIds,
   }) async => ModelChannel.fromJson(
     asMapOrEmpty(
@@ -32,6 +33,7 @@ extension AgentChannelModelChannelsApi on AgentChannel {
         'headers': ?headers,
         'extraEnv': ?extraEnv,
         'transport': ?transport,
+        'channelEfforts': ?channelEfforts,
         'fallbackIds': ?fallbackIds,
       }, timeout: const Duration(minutes: 2)),
     )['channel'],
@@ -92,8 +94,8 @@ extension AgentChannelModelChannelsApi on AgentChannel {
     ];
   }
 
-  Future<ModelChannel> noteModelChannelDsh(String id, String? route) async =>
-      ModelChannel.fromJson(asMapOrEmpty(await request('channel-dsh', {'channelId': id, 'route': route}))['channel']);
+  Future<ModelChannel> noteModelChannelRoute(String id, String? route) async =>
+      ModelChannel.fromJson(asMapOrEmpty(await request('channel-route', {'channelId': id, 'route': route}))['channel']);
 
   Future<ModelChannelTestResult> testModelChannel({
     String? channelId,

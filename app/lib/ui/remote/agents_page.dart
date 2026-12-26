@@ -12,7 +12,7 @@ import '../../state/agent_backend_state.dart';
 import '../../state/agent_install_state.dart';
 import '../../state/agent_known_state.dart';
 import '../../state/agent_live_state.dart';
-import '../../state/connection_state.dart';
+
 import '../../state/mobile_runtime.dart';
 import '../../state/primary_agent.dart';
 import '../../state/model_channels_state.dart';
@@ -60,7 +60,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = DshColors.of(context);
-    final connection = ref.watch(activeConnectionProvider).value;
+    final connection = ref.watch(chatConnectionProvider);
     final snapshot = ref.watch(agentBackendsProvider);
     final backends = snapshot.value?.backends;
     if (connection == null || backends == null) {
@@ -93,16 +93,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final choice = mobile == null ? ref.watch(agentBackendChoiceProvider) : ref.watch(activeAgentBackendProvider);
     final installs = ref.watch(agentInstallsProvider);
     final updates = ref.watch(agentUpdatesProvider).value;
-    final hasNativeDsh = mobile == null && hostHasNativeDsh(connectionHasDsh: connection.hasDsh);
-    final showNativeDsh = hasNativeDsh && !backends.any((b) => b.id == 'dsh');
-    final visibleBackends = [
-      for (final b in backends)
-        if (!showNativeDsh || b.id != acpDshBackendId) b,
-    ];
-    final ordered = [
-      if (showNativeDsh) AgentBackendInfo(id: 'dsh', label: l10n.agentBackendDsh, acp: false, installed: true),
-      ...visibleBackends,
-    ];
+    final ordered = [...backends];
     final preferred = ref.watch(primaryAgentProvider).value ?? choice;
     final first = ordered.indexWhere((b) => b.id == preferred);
     if (first > 0) ordered.insert(0, ordered.removeAt(first));
@@ -120,8 +111,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     }
 
     Widget row(AgentBackendInfo backend) {
-      final builtin = backend.id == 'dsh';
-      final id = builtin && showNativeDsh ? null : backend.id;
+      final id = backend.id;
       final job = installs[backend.id];
       final progress = job?.line;
       final release = updates?[backend.id];
@@ -141,8 +131,6 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       final showBroken = backend.isBroken && !backend.stale;
       if (backend.externalEnabled == false) {
         about = state;
-      } else if (builtin && showNativeDsh) {
-        about = l10n.agentBackendDshSubtitle;
       } else if (installing) {
         about = progress == null
             ? l10n.harnessRunning
@@ -217,7 +205,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           backend.installVersion != null;
 
       final tile = ListPageRow(
-        leading: builtin ? const AgentMark.dsh() : AgentMark(id: backend.id, label: backend.label),
+        leading: AgentMark(id: backend.id, label: backend.label),
         title: backend.label,
         subtitle: about,
         subtitleColor: showBroken ? colors.danger : null,
@@ -264,11 +252,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
             !showUpdatePill &&
             (backend.installed || backend.installVersion == null || showBroken),
         onTap: () async {
-          if (builtin && showNativeDsh) {
-            push(MaterialPageRoute<void>(builder: (_) => const ModelChannelsPage()));
-          } else {
-            push(AgentSettingsPage.route(backend.id));
-          }
+          push(AgentSettingsPage.route(backend.id));
         },
       );
       return path == null ? tile : Tooltip(message: path, child: tile);
@@ -294,16 +278,8 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         ),
         ListPageCard(
           children: [
-            PrimaryAgentRow(
-              options: showNativeDsh && !backends.any((backend) => backend.installed)
-                  ? [AgentEngineOption(backendId: null, iconId: 'dsh', label: l10n.agentBackendDsh)]
-                  : resolveAgentEngineOptions(
-                      known: knownAgentsFromBackends(backends),
-                      dshLabel: l10n.agentBackendDsh,
-                      hasNativeDsh: hasNativeDsh,
-                    ),
-            ),
-            if (mobile != null || hasNativeDsh)
+            PrimaryAgentRow(options: resolveAgentEngineOptions(known: knownAgentsFromBackends(backends))),
+            if (mobile != null || connection.hasDsh)
               ListPageRow(
                 leading: const AgentMark.icon(AppIcons.plugin),
                 title: l10n.connectorsTitle,

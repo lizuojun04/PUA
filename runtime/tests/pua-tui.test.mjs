@@ -1,3 +1,6 @@
+import { createAgentCommands } from '../agent-host/lib/agents/commands.js';
+import { HarnessRegistry } from '../agent-host/lib/agents/harness-registry.js';
+import { agyUsage } from '../agent-host/lib/agents/agy-usage.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFile } from 'node:child_process';
@@ -1001,7 +1004,7 @@ test('startup diagnostics stay accessible in Info and Doctor without hiding runt
     text: 'Codex is ignoring 2 unrecognized configuration settings. Check for typos.',
   };
   app.log.apply({
-    events: [
+    events: new HarnessRegistry([]).normalize(app.agent, [
       drift,
       ignored,
       drift,
@@ -1009,7 +1012,7 @@ test('startup diagnostics stay accessible in Info and Doctor without hiding runt
       { type: 'notice', level: 'warning', key: 'warning:2', text: 'Workspace permissions changed' },
       { type: 'notice', level: 'warning', key: 'retry:3', text: 'Reconnecting' },
       { type: 'notice', level: 'error', key: 'codex-connection', text: 'Connection failed' },
-    ],
+    ]),
   });
   assert.deepEqual(
     app.log.rows.map((r) => r.text),
@@ -1409,9 +1412,12 @@ echo read >> "$0.calls"
 cat >/dev/null
 echo '${JSON.stringify(result)}'
 `, { mode: 0o700 });
-  const backend = { id: 'acp:agy', label: 'Antigravity', executablePath };
-  const hub = { list: async () => [backend] };
-  const actions = ownerActions(hub);
+  const backend = { id: 'acp:agy', label: 'Antigravity', executablePath, features: { supportsUsage: true } };
+  const hub = { list: async () => [backend], backendUsage: async (id, detail) => {
+    assert.equal(id, backend.id);
+    return { allowances: await agyUsage(hub, detail === 'full') };
+  }};
+  const actions = createAgentCommands(hub);
   const heads = [];
   const app = new App(({ head }) => { if (head) heads.push(head); });
   let requests = 0;
@@ -1419,8 +1425,8 @@ echo '${JSON.stringify(result)}'
   app.agents = [backend];
   app.link = { alias: 'lab', call: async request => {
     requests++;
-    assert.deepEqual(request, { op: 'agy-usage' });
-    return actions[request.op]();
+    assert.equal(request.op, 'harness-usage');
+    return actions[request.op](request);
   }};
   app.header();
   app.header();
@@ -1431,18 +1437,18 @@ echo '${JSON.stringify(result)}'
   assert.equal(usage.allowances[1].remaining, '0%');
   assert.equal(heads.at(-1).weekly.left, 0);
   assert.equal(heads.at(-1).weekly.resetsAt, resetsAt);
-  const other = ownerActions(hub);
-  await other['agy-usage']();
+  const other = createAgentCommands(hub);
+  await other['harness-usage']({ backend: backend.id });
   assert.equal(await readFile(executablePath + '.calls', 'utf8'), 'read\n');
-  await Promise.all([actions['agy-usage']({ refresh: true }), other['agy-usage']({ refresh: true })]);
+  await Promise.all([actions['harness-usage']({ backend: backend.id, detail: 'full' }), other['harness-usage']({ backend: backend.id, detail: 'full' })]);
   assert.equal(await readFile(executablePath + '.calls', 'utf8'), 'read\nread\n');
   backend.activeChannel = { name: 'custom' };
   app.header();
   assert.equal(heads.at(-1).weekly, undefined);
-  await assert.rejects(actions['agy-usage'](), /official sign-in/);
+  await assert.rejects(actions['harness-usage']({ backend: backend.id }), /official sign-in/);
   delete backend.activeChannel;
   backend.apiKey = true;
-  await assert.rejects(actions['agy-usage'](), /official sign-in/);
+  await assert.rejects(actions['harness-usage']({ backend: backend.id }), /official sign-in/);
   assert.equal(requests, 1);
 });
 

@@ -1,4 +1,5 @@
 import 'package:dsh_app/runtime/runtime_state.dart';
+import 'package:dsh_app/state/mobile_runtime.dart';
 import 'package:dsh_app/state/session_search.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
@@ -169,6 +170,7 @@ void main() {
       home: SessionSearchPage(now: searchNow),
       brightness: b,
       overrides: [
+        mobileRuntimeProvider.overrideWithValue(null),
         sessionsProvider.overrideWith(() => SearchSessions(sampleSearchSessions(), sampleArchivedSessions())),
         sessionContentSearchProvider.overrideWithValue(
           FakeContentSearch(results: {'登录': (items: loginHits, hasMore: false)}),
@@ -191,7 +193,7 @@ void main() {
     (b) => goldenApp(
       home: const TerminalPage(sessionId: 's1'),
       brightness: b,
-      overrides: terminalOverrides(FakeTerminalBackend()..createdScreen = sampleScreen),
+      overrides: [mobileRuntimeProvider.overrideWithValue(null), ...terminalOverrides(FakeTerminalBackend()..createdScreen = sampleScreen)],
     ),
     only: const [Brightness.light],
     before: settleTerminal,

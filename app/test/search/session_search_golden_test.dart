@@ -1,3 +1,4 @@
+import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/session_search.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/ui/shell/session_search_page.dart';
@@ -20,6 +21,7 @@ void main() {
     'session_search_results',
     () => SessionSearchPage(now: searchNow),
     overrides: () => [
+      activeAgentBackendProvider.overrideWithValue(null),
       sessionsProvider.overrideWith(() => SearchSessions(sampleSearchSessions(), sampleArchivedSessions())),
       sessionContentSearchProvider.overrideWithValue(
         FakeContentSearch(results: {'登录': (items: loginHits, hasMore: false)}),
@@ -33,6 +35,7 @@ void main() {
     'session_search_empty',
     () => SessionSearchPage(now: searchNow),
     overrides: () => [
+      activeAgentBackendProvider.overrideWithValue(null),
       sessionsProvider.overrideWith(() => SearchSessions(sampleSearchSessions(), sampleArchivedSessions())),
       sessionContentSearchProvider.overrideWithValue(FakeContentSearch(error: searchDisabled)),
     ],

@@ -30,7 +30,12 @@ async function invite(ui, local) {
 export async function hosts(app, manage, arg) {
   const { ui } = app;
   const local = await app.connection('');
-  let { hosts: known } = await local.call({ op: 'hosts', action: 'list' });
+  const directory = () => Promise.all([local.call({ op: 'hosts', action: 'list' }), local.call({ op: 'devices' })]);
+  let known, devices, initialRevision;
+  do {
+    initialRevision = local.snapshot?.directoryRevision;
+    [{ hosts: known }, { devices }] = await directory();
+  } while (initialRevision !== local.snapshot?.directoryRevision);
   const active = app.link.alias;
   if (active && !active.startsWith('@') && !known.some(h => h.alias === active))
     known.push({ alias: active });
@@ -42,7 +47,6 @@ export async function hosts(app, manage, arg) {
     if (selected) selected.label = '✓ ' + selected.label;
     return manage ? grouped(rows, [option('Paired devices', ':devices'), option('+ Add SSH host', ':add')]) : rows;
   };
-  const { devices } = await local.call({ op: 'devices' });
   const open = (alias) => known.find(h => h.alias === alias)?.desktop ? ui.notice('This host uses credentials stored in the GUI. Connect there or add an OpenSSH alias.') : hostOptions(app, local, known, devices, manage, alias);
   if (arg) return open(arg);
   let rows = build();
@@ -53,9 +57,10 @@ export async function hosts(app, manage, arg) {
   local.directoryChanged = async () => {
     const current = ++revision;
     try {
-      const result = await local.call({ op: 'hosts', action: 'list' });
+      const [result, paired] = await directory();
       if (current !== revision) return;
       known = result.hosts;
+      devices = paired.devices;
       rows = build();
       if (ui.active?.directory) ui.send({ update: ui.active.id, sessionRows: rows });
     } catch (e) { if (current === revision) ui.notice(e.message); }

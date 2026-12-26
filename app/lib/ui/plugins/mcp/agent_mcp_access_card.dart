@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/agent_known_state.dart';
 import '../../../state/agent_mcp_access.dart';
+import '../../../state/agent_backend_state.dart';
 import '../../../state/connection_state.dart';
 import '../../../state/custom_mcp_state.dart';
 import '../../../state/mobile_runtime.dart';
@@ -88,9 +89,8 @@ class AgentMcpAccessCard extends ConsumerWidget {
     String summary(AgentMcpAccess row) {
       if (!row.available) return l10n.agentMcpUnsupported;
       final names = [
-        if (row.dsh || row.agents.contains("dsh")) l10n.agentBackendDsh,
-        for (final id in row.agents)
-          if (id != "dsh") labels[id] ?? mcpAgentName(id),
+        if (row.nativeAccess case (id: _, label: final label, enabled: true)) label,
+        for (final id in row.agents) labels[id] ?? mcpAgentName(id),
       ];
       return [
         names.isEmpty ? l10n.agentMcpNone : names.join(' · '),
@@ -151,11 +151,12 @@ class McpAccessSheetState extends ConsumerState<McpAccessSheet> {
   late final agents = {...widget.server.agents};
   late bool supervised = widget.server.supervised;
   late bool shared = widget.server.shared;
-  late bool dsh = widget.server.dsh;
+  late bool nativeEnabled = originallyEnabled;
+  bool get originallyEnabled => widget.server.nativeAccess?.enabled ?? false;
 
   bool get accessChanged => !setEquals(agents, widget.server.agents) || shared != widget.server.shared;
 
-  Future<void> _setDsh(bool enabled) async {
+  Future<void> _setNativeEnabled(bool enabled) async {
     final row = widget.server;
     if (row.source == 'host') {
       final error = await ref.read(mcpHostActionsProvider).setEnabled(row.name, enabled);
@@ -201,14 +202,14 @@ class McpAccessSheetState extends ConsumerState<McpAccessSheet> {
   }
 
   Future<void> _save() async {
-    final client = ref.read(activeConnectionProvider).value?.client;
+    final client = ref.read(chatConnectionProvider)?.client;
     if (client == null) return;
     setState(() => saving = true);
     try {
-      if (!dsh && widget.server.dsh) await _setDsh(false);
+      if (!nativeEnabled && originallyEnabled) await _setNativeEnabled(false);
       if (accessChanged) await saveAgentMcpAccess(client, widget.server, agents, shared);
-      if (!mounted || !identical(client, ref.read(activeConnectionProvider).value?.client)) return;
-      if (dsh && !widget.server.dsh) await _setDsh(true);
+      if (!mounted || !identical(client, ref.read(chatConnectionProvider)?.client)) return;
+      if (nativeEnabled && !originallyEnabled) await _setNativeEnabled(true);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
       if (mounted) Navigator.pop(context, false);
@@ -238,7 +239,7 @@ class McpAccessSheetState extends ConsumerState<McpAccessSheet> {
     final ordered = labels.entries.toList();
     final first = ordered.indexWhere((row) => row.key == preferred);
     if (first > 0) ordered.insert(0, ordered.removeAt(first));
-    ref.listen(activeConnectionProvider.select((c) => c.value?.client), (prev, next) {
+    ref.listen(chatConnectionProvider.select((c) => c?.client), (prev, next) {
       if (!identical(prev, next)) Navigator.maybePop(context);
     });
     return SafeArea(
@@ -271,18 +272,18 @@ class McpAccessSheetState extends ConsumerState<McpAccessSheet> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Text(l10n.officialMcpAccount, style: Theme.of(context).textTheme.bodyMedium),
               )
-            else if (widget.server.source != 'mobile' && widget.server.source != 'builtin')
+            else if (widget.server.nativeAccess case final owner?)
               ListPageRow(
-                leading: const AgentMark.dsh(),
-                title: l10n.agentBackendDsh,
+                leading: AgentMark(id: owner.id, label: owner.label),
+                title: owner.label,
                 trailing: Switch.adaptive(
-                  value: dsh,
-                  onChanged: saving || !editable ? null : (on) => setState(() => dsh = on),
+                  value: nativeEnabled,
+                  onChanged: saving || !editable ? null : (on) => setState(() => nativeEnabled = on),
                 ),
               ),
             for (final item in ordered)
               ListPageRow(
-                leading: item.key == 'dsh' ? const AgentMark.dsh() : AgentMark(id: item.key, label: item.value),
+                leading: AgentMark(id: item.key, label: item.value),
                 title: item.value,
                 trailing: Switch.adaptive(
                   value: agents.contains(item.key),
@@ -414,7 +415,7 @@ class McpAccessSheetState extends ConsumerState<McpAccessSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: FilledButton(
-                onPressed: saving || (!accessChanged && dsh == widget.server.dsh) ? null : _save,
+                onPressed: saving || (!accessChanged && nativeEnabled == originallyEnabled) ? null : _save,
                 child: Text(l10n.commonSave),
               ),
             ),

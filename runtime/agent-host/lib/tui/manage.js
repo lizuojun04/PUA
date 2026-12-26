@@ -95,13 +95,13 @@ function agentActions(b) {
   const actions = {};
   if (b.installed)
     Object.assign(actions, { default: 'Set as default', login: 'Login', channel: 'Channel binding' });
-  if (['claude', 'codex', 'acp:agy', 'acp:pi'].includes(b.id)) actions.keys = 'API keys';
+  if (b.features?.supportsApiKey) actions.keys = 'API keys';
   actions.args = 'Launch arguments';
   const maintenance = {};
   if (b.install || (b.uninstallTarget && b.installed)) maintenance.install = b.installed ? 'Update package' : 'Install';
-  if (b.installed && b.id !== 'dsh' && !maintenance.install) maintenance.check = 'Check for updates';
+  if (b.installed && !b.features?.bundled && !maintenance.install) maintenance.check = 'Check for updates';
   if (b.versioned) maintenance.version = 'Install specific version';
-  if (b.installed && b.id !== 'dsh') maintenance.reload = 'Reload runtime';
+  if (b.installed && !b.features?.bundled) maintenance.reload = 'Reload runtime';
   if (b.uninstallTarget) maintenance.uninstall = 'Uninstall · ' + b.uninstallTarget;
   if (b.externalEnabled !== undefined) maintenance.enable = b.externalEnabled ? 'Disable in PUA' : 'Enable in PUA';
   if (b.custom) maintenance.remove = 'Remove from PUA';
@@ -114,7 +114,7 @@ async function agentAction(app, b, list, choice) {
   const backend = b.id;
   switch (choice) {
     case 'keys':
-      return apiKeys(app, backend);
+      return apiKeys(app, backend, b.features.apiKeyForm);
     case 'args':
       return launchArgs(app, backend);
     case 'default':
@@ -230,9 +230,9 @@ export async function login(app, backend = app.agent) {
           );
         if (action === 'submit')
           opts.code = await ui.prompt(prompt?.message || 'Authorization code', '', { secret: true });
-        if (backend === 'codex' && action === 'login' && state.auth === 'ok') {
+        if (app.agents.find(b => b.id === backend)?.features?.signOutBeforeLogin && action === 'login' && state.auth === 'ok') {
           await ui.confirm('Sign in again on ' + app.host + '?',
-            'Codex will sign out first. Finish active tasks before signing in again.');
+            'The agent will sign out first. Finish active tasks before signing in again.');
           opts.force = true;
         }
         return auth(action, opts);

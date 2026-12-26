@@ -20,7 +20,7 @@ import '../../theme/theme.dart';
 bool agentModeRisky(String mode) => agentModeIsBypass(mode);
 
 String agentSafeDefaultMode(String backendId, [List<AgentOption> modes = const []]) {
-  final preferred = backendId == 'codex' ? 'auto' : 'default';
+  final preferred = modes.any((o) => o.id == 'default') ? 'default' : 'auto';
   if (modes.any((o) => o.id == preferred)) return preferred;
   final nonBypass = modes.where((o) => !agentModeIsBypass(o.id)).firstOrNull;
   return nonBypass?.id ?? preferred;
@@ -33,33 +33,33 @@ AgentOption? agentActiveModeOption(AgentChatView view) {
   return modes.where((o) => o.id == target).firstOrNull ?? AgentOption(id: target, label: target);
 }
 
-String? agentModeHint(L10n l10n, String backend, String mode) => switch ((backend, mode)) {
-  ('claude', 'default') => l10n.agentControlModeDefault,
-  ('claude', 'acceptEdits') => l10n.agentControlModeAcceptEdits,
-  ('claude', 'plan') => l10n.agentControlModePlan,
-  ('claude', 'auto') => l10n.agentControlModeAuto,
-  ('claude', 'dontAsk') => l10n.agentControlModeDontAsk,
-  ('claude', 'bypassPermissions') => l10n.agentControlModeBypass,
-  ('codex', 'read-only') => l10n.agentControlModeReadOnly,
-  ('codex', 'auto') => !isDesktop ? l10n.agentControlModeCodexPhone : l10n.agentControlModeWorkspace,
-  ('codex', 'full-access' || 'danger-full-access') => l10n.agentControlModeFullAccess,
-  ('codex', 'plan') => l10n.agentControlModeCodexPlan,
-  ('codex', 'custom') => l10n.agentControlModeCustom,
-  ('acp:agy', 'default') => l10n.agentControlModeAgyDefault,
-  ('acp:agy', 'accept-edits') => l10n.agentControlModeAcceptEdits,
-  ('acp:agy', 'auto') => l10n.agentControlModeAgyAuto,
-  ('acp:agy', 'plan') => l10n.agentControlModePlan,
-  ('acp:agy', 'bypassPermissions') => l10n.agentControlModeBypass,
+String? agentModeHint(L10n l10n, String? command, String mode) => switch ((command, mode)) {
+  ('permissions', 'default') => l10n.agentControlModeDefault,
+  ('permissions', 'acceptEdits') => l10n.agentControlModeAcceptEdits,
+  ('permissions', 'plan') => l10n.agentControlModePlan,
+  ('permissions', 'auto') => l10n.agentControlModeAuto,
+  ('permissions', 'dontAsk') => l10n.agentControlModeDontAsk,
+  ('permissions', 'bypassPermissions') => l10n.agentControlModeBypass,
+  ('approvals', 'read-only') => l10n.agentControlModeReadOnly,
+  ('approvals', 'auto') => !isDesktop ? l10n.agentControlModeCodexPhone : l10n.agentControlModeWorkspace,
+  ('approvals', 'full-access' || 'danger-full-access') => l10n.agentControlModeFullAccess,
+  ('approvals', 'plan') => l10n.agentControlModeCodexPlan,
+  ('approvals', 'custom') => l10n.agentControlModeCustom,
+  ('mode', 'default') => l10n.agentControlModeAgyDefault,
+  ('mode', 'accept-edits') => l10n.agentControlModeAcceptEdits,
+  ('mode', 'auto') => l10n.agentControlModeAgyAuto,
+  ('mode', 'plan') => l10n.agentControlModePlan,
+  ('mode', 'bypassPermissions') => l10n.agentControlModeBypass,
   (_, 'default') => l10n.agentControlModeDefault,
   (_, 'bypassPermissions') => l10n.agentControlModeBypass,
   _ => null,
 };
 
-String? agentModeSubtitle(L10n l10n, String backend, AgentOption option) {
-  if (!isDesktop && backend == 'codex' && option.id == 'auto') return l10n.agentControlModeCodexPhone;
+String? agentModeSubtitle(L10n l10n, String? command, AgentOption option) {
+  if (!isDesktop && command == 'approvals' && option.id == 'auto') return l10n.agentControlModeCodexPhone;
   final desc = option.description?.trim();
   if (desc != null && desc.isNotEmpty) return desc;
-  return agentModeHint(l10n, backend, option.id);
+  return agentModeHint(l10n, command, option.id);
 }
 
 bool agentShowsMode(AgentChatView view) => view.capabilities.modes.isNotEmpty || view.mode != null;
@@ -248,7 +248,7 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
                     inMutuallyExclusiveGroup: true,
                     child: ListPageRow(
                       title: option.label,
-                      subtitle: agentModeSubtitle(l10n, view.backendId, option),
+                      subtitle: agentModeSubtitle(l10n, view.capabilities.modeCommand, option),
                       subtitleMaxLines: 2,
                       onTap: _picked == null ? () => unawaited(_pick(option.id, current)) : null,
                       trailing: _picked == option.id

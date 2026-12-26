@@ -8,10 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'hosts_state.dart';
 
-const acpDshBackendId = 'acp:dsh';
-
-bool hostHasNativeDsh({required bool? connectionHasDsh}) => connectionHasDsh ?? true;
-
 @immutable
 class AgentEngineOption {
   const AgentEngineOption({
@@ -44,33 +40,10 @@ List<KnownAgent> knownAgentsFromBackends(Iterable<AgentBackendInfo> backends) =>
     if (b.installed) KnownAgent(id: b.id, label: b.label, signInMissing: b.signInMissing),
 ];
 
-List<AgentEngineOption> resolveAgentEngineOptions({
-  required List<KnownAgent> known,
-  required String dshLabel,
-  required bool hasNativeDsh,
-}) {
-  if (known.isEmpty) return const [];
-  final native = known.any((agent) => agent.id == 'dsh');
-  if (!hasNativeDsh || native) {
-    return [
-      for (final agent in known)
-        if (!native || agent.id != acpDshBackendId)
-          AgentEngineOption(
-            backendId: agent.id,
-            iconId: agent.id,
-            label: agent.label,
-            signInMissing: agent.signInMissing,
-          ),
-    ];
-  }
-  final others = known.where((agent) => agent.id != acpDshBackendId);
-  if (others.isEmpty) return const [];
-  return [
-    AgentEngineOption(backendId: null, iconId: 'dsh', label: dshLabel),
-    for (final agent in others)
-      AgentEngineOption(backendId: agent.id, iconId: agent.id, label: agent.label, signInMissing: agent.signInMissing),
-  ];
-}
+List<AgentEngineOption> resolveAgentEngineOptions({required List<KnownAgent> known}) => [
+  for (final agent in known)
+    AgentEngineOption(backendId: agent.id, iconId: agent.id, label: agent.label, signInMissing: agent.signInMissing),
+];
 
 @immutable
 class KnownAgent {

@@ -304,7 +304,7 @@ void main() {
     expect(audio.calls, contains('callPause:patient'));
     expect(find.text('深海'), findsOneWidget);
     expect(find.text('选一张图'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('backdrop-companion')));
+    await tester.tap(find.byKey(const ValueKey('backdrop-sea')));
     await tester.pump(const Duration(milliseconds: 300));
     final container = ProviderScope.containerOf(tester.element(find.byType(VoiceCallPage)));
     expect(container.read(callSettingsProvider).backdrop, CallBackdrop.sea);

@@ -16,7 +16,6 @@ const integration = (name, run) => test(name, {
 }, run);
 const original = {
   cordis: '22507e8afba2c336732120c55ca7e41e9a1bba6fed727f7e01446a521b3ec243',
-  'cordis-plugin-loader': '7d434738dbbe5b12db22aba93aa7542a5a0031d1c5340a6e55f8a5547ad8178e',
   'dsh-web': '3baf15a50bb0af333b2868ff7207ac9b271efaa42ed8f6ec9a2bbdf87d574200',
   'dsh-deepseek-auth': '1ffa573f7818e45866f66532dc9183f1379a1330ba94835db1ec5a5fdfa1e346',
   'dsh-deepseek-account': '23f282775261fc30c27c6283245f57a03db6bd2c0916ddc6dda2828e4c689742',
@@ -45,10 +44,15 @@ async function fixture(t, options = {}) {
     if (original[name]) assert.equal(createHash('sha256').update(await readFile(entry)).digest('hex'), original[name], name);
     return modules[name] ??= await import(pathToFileURL(entry));
   };
-  const relative = 'node_modules/@deepseek-ai/dsh-web-deepseek-api/lib/index.js';
   const pins = JSON.parse(await readFile(new URL('../patches/pins.json', import.meta.url), 'utf8'));
-  assert.equal(createHash('sha256').update(await readFile(join(prefix, relative))).digest('hex'),
-    pins.patches['companion/dsh-web-deepseek-api.diff']['0.3.0-rc.2'][relative].after);
+  for (const [name, patch] of [
+    ['cordis-plugin-loader', 'cordis-plugin-loader.diff'],
+    ['dsh-web-deepseek-api', 'companion/dsh-web-deepseek-api.diff'],
+  ]) {
+    const file = 'node_modules/@deepseek-ai/' + name + '/lib/index.js';
+    assert.equal(createHash('sha256').update(await readFile(join(prefix, file))).digest('hex'),
+      pins.patches[patch]['0.3.0-rc.2'][file].after, name);
+  }
   assert.equal(JSON.parse(await readFile(require.resolve('@deepseek-ai/dsh-web-deepseek-api/package.json'), 'utf8')).version, '0.3.0-rc.2');
   const { Context } = await load('cordis');
   const ctx = new Context(), directory = await mkdtemp(join(tmpdir(), 'dsh-lookup-runtime-'));
@@ -115,7 +119,7 @@ async function fixture(t, options = {}) {
     searchBaseURL: searchOrigin + '/v1/tools', searchApiKeyEnv: searchRef, searchBilling: 'auto',
     fetchBaseURL: fetchOrigin + '/v1/tools', fetchApiKeyEnv: fetchRef, fetchBilling: 'auto', ...options.config };
   const module = await load('dsh-web-deepseek-api');
-  await ctx.loader.create({ id: 'lookup', name: pathToFileURL(join(prefix, relative)).href, config: values });
+  await ctx.loader.create({ id: 'lookup', name: pathToFileURL(require.resolve('@deepseek-ai/dsh-web-deepseek-api')).href, config: values });
   const entry = ctx.loader.resolve('lookup'); await entry.fiber.await();
   const abort = new AbortController();
   const observer = { guard() { options.guard?.(); }, observe(event) { events.push(event); options.observe?.(event); } };
@@ -312,7 +316,9 @@ integration('0.3 synchronous fetch failure is an invocation and invalid controls
 
 integration('0.3 old prepared handles remain retired after the real plugin reloads', async t => {
   const f = await fixture(t), old = f.prepare({ kind: 'search', query });
-  await f.entry.fiber.dispose(); await f.entry.init(); await f.entry.fiber.await();
+  await f.entry.update({ disabled: true });
+  await f.entry.update({ disabled: false });
+  await f.entry.fiber.await();
   assert.throws(() => old.invoke(), { code: 'WEB_COMPANION_STALE' });
   await f.prepare({ kind: 'search', query }).invoke();
   assert.equal(f.fetches.length, 1); assert.equal(f.requests.length, 1);

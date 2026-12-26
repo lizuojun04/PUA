@@ -97,7 +97,10 @@ void main() {
 
       final composer = tester.getRect(find.byType(Composer));
       expect(composer.center.dx, _near((68 + 896) / 2));
-      expect(896 - _key(tester, 'chat-new-chat').right, _near(12));
+      expect(pill.right, lessThan(line.left));
+      for (final action in ['chat-quick-panel', 'chat-new-chat']) {
+        expect(find.byKey(ValueKey(action)), findsNothing, reason: 'The panel is already open');
+      }
       expect(find.byKey(const ValueKey('chat-panel-key')), findsNothing);
     });
 

@@ -12,6 +12,7 @@ import 'package:gpt_markdown/gpt_markdown.dart';
 import '../../../desktop/platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../../links/chat_links.dart';
+import '../open_chat_link.dart';
 import '../../../links/page_links.dart' show openReplyPageLink;
 import '../../../state/artifacts.dart';
 import '../../../state/table_tint_state.dart';

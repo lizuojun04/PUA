@@ -10,8 +10,6 @@ import '../runtime/runtime_state.dart';
 import 'settings_state.dart';
 import 'connection_state.dart';
 
-const bundledAgentId = 'dsh';
-
 typedef LocalDsh = ({String baseUrl, String token});
 
 final mobileRuntimeProvider = Provider<MobileRuntime?>((ref) {
@@ -80,7 +78,7 @@ final localDshProvider = StreamProvider<LocalDsh?>((ref) async* {
   var state = await service.request('init', {'agent': ?selected, 'searchKey': ref.read(settingsProvider).apiKey});
   while (ref.mounted) {
     final extensions = state['extensions'] as Map;
-    final dsh = extensions[bundledAgentId]?['settings'] as Map?;
+    final dsh = extensions.values.whereType<Map>().where((e) => e['sessionSource'] == true).firstOrNull?['settings'];
     yield dsh == null ? null : (baseUrl: dsh['baseUrl'] as String, token: dsh['token'] as String);
     if (!ref.mounted) break;
     state = await service.request('wait', {'generation': state['generation']});

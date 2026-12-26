@@ -12,6 +12,7 @@ import 'package:dsh_app/ui/shell/drawer/selection_bars.dart';
 import 'package:dsh_app/ui/shell/drawer/session_deletion.dart';
 import 'package:dsh_app/ui/shell/drawer/session_tile.dart';
 import 'package:dsh_app/ui/shell/home_shell.dart';
+import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,7 +89,10 @@ Future<({DrawerHost host, HostConnection connection, ProviderContainer container
   await tester.pumpWidget(
     goldenApp(
       brightness: Brightness.light,
-      home: HomeShell(chatBuilder: showChat ? null : (_) => const SizedBox.expand(), initiallyOpen: true),
+      home: HomeShell(
+        chatBuilder: (open) => showChat ? ChatScreen(onOpenDrawer: open, backdrop: false) : const SizedBox.expand(),
+        initiallyOpen: true,
+      ),
       overrides: [
         ...workspaceOverrides(host, current: 's1', prefs: const WorkspacePrefs(loaded: true)).skip(1),
         switchConnectionProvider.overrideWith(() => SwitchConnection(connection)),
@@ -292,14 +296,13 @@ void main() {
         ),
       ),
     );
-    String? reason(SessionDeletionSupport support, {List<String> ids = const ['s1']}) =>
-        sessionDeletionDisabledReason(
-          context,
-          available: AsyncData(support),
-          busy: false,
-          sessions: const [],
-          ids: ids,
-        );
+    String? reason(SessionDeletionSupport support, {List<String> ids = const ['s1']}) => sessionDeletionDisabledReason(
+      context,
+      available: AsyncData(support),
+      busy: false,
+      sessions: const [],
+      ids: ids,
+    );
     expect(reason(SessionDeletionSupport.unknown), '永久删除暂不可用，请重连或更新主机（未自动归档）。');
     expect(reason(SessionDeletionSupport.unsupported), '这台主机不支持永久删除，可以先用归档。');
     expect(reason(SessionDeletionSupport.supported, ids: const []), isNull);

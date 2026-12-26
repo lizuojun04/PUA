@@ -101,13 +101,16 @@ integration('0.3 Session replay quarantines restored recall history before Store
   detach();
 });
 
-integration('0.3 batch publication cannot miss a recall event type accepted by the append API', async t => {
+integration('0.3 core batches reject plugin events and plugin publication marks recall before listeners run', async t => {
   const f = await fixture(t), session = await f.create();
   const detach = f.sessions.enter(session); t.after(detach);
   f.sessions.announce(session);
   const flags = [];
   f.ctx.on('session/event', owner => { if (owner === session) flags.push(owner.dshGoRecallHistory); });
-  session.append([[recordType, { v: 1 }], ['session/end-seed', {}]]);
+  assert.throws(() => session.append([[recordType, { v: 1 }], ['session/end-seed', {}]]), /appendPluginRecord/);
+  assert.deepEqual(flags, []);
+  f.store.appendPluginRecord(session, recordType, { v: 1 });
+  session.append('session/end-seed', {});
   assert.equal(session.dshGoRecallHistory, true);
   assert.deepEqual(flags, [true, true]);
 });

@@ -53,7 +53,9 @@ bool _emojiLoaded = false;
 Future<void> loadEmojiFont() async {
   if (_emojiLoaded) return;
   _emojiLoaded = true;
-  final file = File('/usr/share/fonts/noto/NotoColorEmoji.ttf');
+  final directory = Platform.environment['DSH_TEST_FONT_DIR'];
+  final local = File('$directory/NotoColorEmoji.ttf');
+  final file = directory != null && local.existsSync() ? local : File('/usr/share/fonts/noto/NotoColorEmoji.ttf');
   if (!file.existsSync()) return;
   final loader = FontLoader('Noto Color Emoji')..addFont(Future.value(ByteData.view(file.readAsBytesSync().buffer)));
   await loader.load();

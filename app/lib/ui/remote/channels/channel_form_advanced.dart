@@ -20,12 +20,14 @@ class ChannelAdvancedSection extends StatefulWidget {
     required this.draft,
     required this.enabled,
     required this.others,
+    this.effortLevels = const [],
     this.initiallyOpen = false,
   });
 
   final ChannelDraft draft;
   final bool enabled;
 
+  final List<String> effortLevels;
   final List<ModelChannel> others;
   final bool initiallyOpen;
 
@@ -34,6 +36,7 @@ class ChannelAdvancedSection extends StatefulWidget {
 }
 
 class _ChannelAdvancedSectionState extends State<ChannelAdvancedSection> {
+  String? _effortModel;
   late var _open = widget.initiallyOpen;
 
   ChannelDraft get _draft => widget.draft;
@@ -54,6 +57,11 @@ class _ChannelAdvancedSectionState extends State<ChannelAdvancedSection> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final models = {
+      for (final id in [?_draft.slotMap['default'], ..._draft.models])
+        id.replaceFirst(RegExp(r'\[1m\]$', caseSensitive: false), ''),
+    };
+    final model = models.contains(_effortModel) ? _effortModel : models.firstOrNull;
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
     final enabled = widget.enabled;
@@ -91,6 +99,50 @@ class _ChannelAdvancedSectionState extends State<ChannelAdvancedSection> {
                   onChanged: enabled ? (value) => _draft.edit(() => _draft.transport = value) : null,
                 ),
               ),
+              if (widget.effortLevels.isNotEmpty && model != null)
+                FormFieldBlock(
+                  label: l10n.viewModelEffort,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DropdownButton<String>(
+                        isExpanded: true,
+                        value: model,
+                        items: [
+                          for (final id in models)
+                            DropdownMenuItem(
+                              value: id,
+                              child: Text(id, overflow: TextOverflow.ellipsis),
+                            ),
+                        ],
+                        onChanged: enabled ? (next) => setState(() => _effortModel = next) : null,
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final level in widget.effortLevels)
+                            FilterChip(
+                              label: Text(level),
+                              selected: _draft.channelEfforts[model]?.contains(level) == true,
+                              onSelected: enabled
+                                  ? (on) => _draft.edit(() {
+                                      final selected = {...?_draft.channelEfforts[model]};
+                                      if (on) {
+                                        selected.add(level);
+                                      } else {
+                                        selected.remove(level);
+                                      }
+                                      _draft.channelEfforts[model] = widget.effortLevels
+                                          .where(selected.contains)
+                                          .toList();
+                                    })
+                                  : null,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               FormFieldBlock(
                 label: l10n.channelSlots,
                 helper: l10n.channelSlotsHint,

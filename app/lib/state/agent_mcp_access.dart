@@ -1,9 +1,10 @@
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'agent_backend_state.dart';
 import 'connection_state.dart';
-import 'host_projection.dart';
 import 'custom_mcp_state.dart';
+import 'host_projection.dart';
 import 'mcp_host_servers_state.dart';
 
 class AgentMcpAccess {
@@ -22,7 +23,14 @@ class AgentMcpAccess {
       supervised = row['supervised'] == true,
       shared = row['shared'] == true,
       available = row['available'] == true,
-      dsh = row['dsh'] == true;
+      nativeAccess = switch (row['nativeAccess']) {
+        {'id': final String id, 'label': final String label, 'enabled': final bool enabled} => (
+          id: id,
+          label: label,
+          enabled: enabled,
+        ),
+        _ => null,
+      };
 
   final String? origin;
   final String? packageName;
@@ -38,7 +46,7 @@ class AgentMcpAccess {
   final bool supervised;
   final bool shared;
   final bool available;
-  final bool dsh;
+  final ({String id, String label, bool enabled})? nativeAccess;
 }
 
 Future<List<AgentMcpAccess>> _request(DshClient client, String op, Map<String, Object?> args) async {
@@ -52,7 +60,7 @@ Future<List<AgentMcpAccess>> _request(DshClient client, String op, Map<String, O
 }
 
 final agentMcpAccessProvider = FutureProvider.autoDispose<List<AgentMcpAccess>>((ref) {
-  final client = ref.watch(activeConnectionProvider).value?.client;
+  final client = ref.watch(chatConnectionProvider)?.client;
   if (client == null || !client.canReachAgentBackends) return const [];
   if (ref.watch(activeConnectionProvider).value?.hasDsh == true) {
     ref.watch(mcpHostServersProvider);

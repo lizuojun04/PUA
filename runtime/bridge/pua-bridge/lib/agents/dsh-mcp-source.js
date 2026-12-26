@@ -11,7 +11,7 @@ export function mcpEntries(ctx) {
       return;
     }
     const { enabled, ...settings } = config;
-    entries.set(name, { name, source, dsh, excludedAgents: ['dsh'], settings, available: supported(settings),
+    entries.set(name, { name, source, nativeAccess: { id: 'dsh', label: 'DSH', enabled: dsh }, excludedAgents: ['dsh'], settings, available: supported(settings),
       revision: fingerprint([source, settings]) });
   };
   const hosted = ctx.get('mcpManager')?.config.servers.get() ?? {};

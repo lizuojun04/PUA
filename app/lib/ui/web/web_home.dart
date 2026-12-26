@@ -67,12 +67,14 @@ class _WebHomeState extends ConsumerState<WebHome> {
       });
     });
     ref.listenManual(currentSessionProvider, (_, next) {
-      if (next == null || next == _webSession) return;
+      if (next == _webSession) return;
       _webSession = next;
-      if (!_scripted) return;
+      if (next == null || !_scripted) return;
       final link = _link;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && identical(link, _link)) unawaited(link.open(DshWebTarget(sessionId: next)));
+        // A host restore and an explicit selection can arrive in the same frame.
+        if (!mounted || !identical(link, _link) || next != _webSession) return;
+        unawaited(link.open(DshWebTarget(sessionId: next)));
       });
     });
     ref.listenManual(webOpenProvider, (_, request) {

@@ -1,5 +1,3 @@
-import 'host_projection.dart';
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -9,15 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
+
 import 'agent_backend_state.dart';
 import 'agent_channel_models.dart';
-import 'model_channels_state.dart';
-import 'connection_state.dart';
+import 'host_projection.dart';
 import 'hosts_state.dart';
+import 'model_channels_state.dart';
 
 final agentApiKeysProvider = FutureProvider.autoDispose.family<AgentApiKeys?, String>((ref, backend) async {
   ref.watch(hostConfigProvider);
-  final connection = ref.watch(activeConnectionProvider.select((connection) => connection.value));
+  final connection = ref.watch(chatConnectionProvider);
   if (connection == null) return null;
   final channel = connection.client.openAgentChannel();
   try {
@@ -108,7 +107,6 @@ class AgentChatDefaults {
   final List<AgentOption> modes;
   final List<AgentOption> efforts;
 
-
   final List<AgentCommand> commands;
 
   Map<String, Object?> toJson() {
@@ -131,38 +129,26 @@ class AgentChatDefaults {
 bool agentModeIsBypass(String? mode) =>
     mode == 'bypassPermissions' || mode == 'full-access' || mode == 'danger-full-access';
 
-String agentBypassModeFor(String backendId, [List<AgentOption> modes = const []]) {
-  for (final option in modes) {
-    if (agentModeIsBypass(option.id)) return option.id;
-  }
-  return backendId == 'codex' ? 'full-access' : 'bypassPermissions';
-}
+String? agentBypassModeFor(List<AgentOption> modes) => modes.where((o) => agentModeIsBypass(o.id)).firstOrNull?.id;
 
-List<AgentOption> agentKnownModes(String backend) {
+List<AgentOption> advertisedModes(List<String> ids) {
   final l10n = appL10n;
-  AgentOption mode(String id, String label) => AgentOption(id: id, label: label);
-  return switch (backend) {
-    'dsh' || 'acp:dsh' => [mode('default', l10n.commonDefault), mode('bypassPermissions', l10n.agentModeBypass)],
-    'claude' => [
-      mode('default', l10n.commonDefault),
-      mode('acceptEdits', l10n.agentModeAcceptEdits),
-      mode('plan', l10n.agentModePlan),
-      mode('bypassPermissions', l10n.agentModeBypass),
-    ],
-    'codex' => [
-      mode('read-only', l10n.agentModeReadOnly),
-      mode('auto', l10n.agentModeAuto),
-      mode('full-access', l10n.agentModeFullAccess),
-    ],
-    'acp:agy' => [
-      mode('default', l10n.commonDefault),
-      mode('accept-edits', l10n.agentModeAcceptEdits),
-      mode('auto', l10n.agentModeAuto),
-      mode('plan', l10n.agentModePlan),
-      mode('bypassPermissions', l10n.agentModeBypass),
-    ],
-    _ => const [],
-  };
+  return [
+    for (final id in ids)
+      AgentOption(
+        id: id,
+        label: switch (id) {
+          'default' => l10n.commonDefault,
+          'auto' => l10n.agentModeAuto,
+          'bypassPermissions' => l10n.agentModeBypass,
+          'accept-edits' || 'acceptEdits' => l10n.agentModeAcceptEdits,
+          'read-only' => l10n.agentModeReadOnly,
+          'full-access' => l10n.agentModeFullAccess,
+          'plan' => l10n.agentModePlan,
+          _ => id,
+        },
+      ),
+  ];
 }
 
 String _defaultsKey(HostRef host, String backend) => 'agent_capabilities.${host.kind.name}.${host.id}.$backend';
@@ -175,7 +161,7 @@ Future<AgentChatDefaults> readAgentChatDefaults(HostRef host, String backend) as
       if (defaults.learned) return defaults;
     }
   } catch (_) {}
-  return AgentChatDefaults(modes: agentKnownModes(backend), loaded: true);
+  return const AgentChatDefaults(loaded: true);
 }
 
 typedef AgentHostBackend = ({HostRef host, String backend});
@@ -207,7 +193,7 @@ class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
         }
       }),
     );
-    return AgentChatDefaults(modes: agentKnownModes(_arg.backend));
+    return const AgentChatDefaults();
   }
 
   Future<void> pick({Object? model = _keep, Object? mode = _keep, Object? effort = _keep}) async {
@@ -277,7 +263,18 @@ class AgentChatDefaultsController extends Notifier<AgentChatDefaults> {
   @override
   AgentChatDefaults build() {
     _host = ref.watch(activeHostProvider);
-    final defaults = ref.watch(agentHostDefaultsProvider((host: _host, backend: _backend)));
+    final features = ref.watch(agentFeaturesProvider(_backend));
+    final saved = ref.watch(agentHostDefaultsProvider((host: _host, backend: _backend)));
+    final defaults = saved.learned
+        ? saved
+        : AgentChatDefaults(
+            model: saved.model,
+            mode: saved.mode,
+            effort: saved.effort,
+            loaded: saved.loaded,
+            modes: advertisedModes(features.defaultModes),
+            commands: saved.commands,
+          );
     final active = ref.watch(
       agentBackendsProvider.select(
         (s) => s.value?.backends.where((b) => b.id == _backend).firstOrNull?.activeChannel?.id,
@@ -288,7 +285,7 @@ class AgentChatDefaultsController extends Notifier<AgentChatDefaults> {
     if (channels == null) return defaults;
     final models = [
       for (final channel in channels.channels)
-        if (channel.uses.contains(_backend) && (channel.id == active || _backend == 'acp:pi'))
+        if (channel.uses.contains(_backend) && (channel.id == active || features.multiple))
           ...channelModelOptions(_backend, channel),
     ];
     if (models.isEmpty) return defaults;
@@ -326,14 +323,16 @@ final agentChatControlsProvider = Provider<({AgentChatView view, bool unknown})>
   final view = ref.watch(agentChatProvider);
   if (view.started) return (view: view, unknown: false);
   final defaults = ref.watch(agentChatDefaultsProvider(view.backendId));
-  final modes = defaults.modes.isNotEmpty ? defaults.modes : agentKnownModes(view.backendId);
+  final features = ref.watch(agentFeaturesProvider(view.backendId));
   return (
     view: view.withCapabilities(
       AgentSessionCapabilities(
         model: defaults.model,
         models: defaults.models,
         mode: view.saved != null ? (view.pendingMode ?? view.transcript.mode) : defaults.mode,
-        modes: modes,
+        modes: defaults.modes,
+        modeCommand: features.modeCommand,
+        usage: features.usage,
         effort: defaults.effort,
         efforts: defaults.efforts,
       ),

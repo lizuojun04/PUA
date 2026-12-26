@@ -63,9 +63,9 @@ sourceTest('ordinary registered providers keep their existing count and original
 });
 
 for (const [name, change] of [
-  ['endpoint', f => { f.values.baseURL += '/changed'; }],
-  ['credential reference', f => { f.values.apiKeyEnv = 'OTHER_KEY'; }],
-  ['literal key', f => { f.values.apiKey = 'changed-synthetic-key'; }],
+  ['endpoint', f => { f.values.searchBaseURL += '/changed'; }],
+  ['credential reference', f => { f.values.searchApiKeyEnv = 'OTHER_KEY'; }],
+  ['billing', f => { f.values.searchBilling = 'api-key'; }],
   ['plugin disposal', f => f.dispose()],
 ]) {
   sourceTest(`lookup ${name} change during real auth preparation prevents HTTP dispatch`, async t => {

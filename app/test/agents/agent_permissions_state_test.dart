@@ -1,3 +1,5 @@
+import 'advertised_modes.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -103,7 +105,7 @@ Map<String, Object?> _attachment(
     'modes': {
       'current': mode,
       'options': [
-        for (final m in agentKnownModes(backend)) {'id': m.id, 'label': m.label},
+        for (final m in fixtureModes(backend)) {'id': m.id, 'label': m.label},
       ],
     },
     if (syntheticBypass) 'syntheticBypass': true,
@@ -114,27 +116,53 @@ Map<String, Object?> _attachment(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('mode helpers cover dsh, codex, advertised modes, and bypass detection', () {
-    expect(agentKnownModes('dsh').map((m) => m.id), ['default', 'bypassPermissions']);
-    expect(agentKnownModes('acp:dsh').map((m) => m.id), ['default', 'bypassPermissions']);
-
+  test('mode helpers only grant advertised bypass modes', () {
     expect(agentModeIsBypass('bypassPermissions'), isTrue);
     expect(agentModeIsBypass('full-access'), isTrue);
     expect(agentModeIsBypass('danger-full-access'), isTrue);
     expect(agentModeIsBypass('default'), isFalse);
     expect(agentModeIsBypass('acceptEdits'), isFalse);
     expect(agentModeIsBypass(null), isFalse);
+    expect(agentBypassModeFor(const []), isNull);
 
-    expect(agentBypassModeFor('codex'), 'full-access');
-    expect(agentBypassModeFor('claude'), 'bypassPermissions');
-    expect(agentBypassModeFor('dsh'), 'bypassPermissions');
+    expect(agentBypassModeFor(fixtureModes('codex')), 'full-access');
+    expect(agentBypassModeFor(fixtureModes('claude')), 'bypassPermissions');
+    expect(agentBypassModeFor(fixtureModes('dsh')), 'bypassPermissions');
     expect(
-      agentBypassModeFor('codex', const [
+      agentBypassModeFor(const [
         AgentOption(id: 'auto', label: 'Auto'),
         AgentOption(id: 'danger-full-access', label: 'Full'),
       ]),
       'danger-full-access',
     );
+  });
+
+  test('leaving during creation detaches the late attachment without closing a shared session', () async {
+    SharedPreferences.setMockInitialValues({});
+    final server = _FakeAgentServer();
+    final client = server.client();
+    addTearDown(client.close);
+    final opening = Completer<void Function()>();
+    server.handlers['open'] = (request, socket) => opening.complete(() {
+      socket.push({'id': request['id'], 'ok': true, 'result': _attachment('peer', 'pending', mode: 'default')});
+    });
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(() => _FixedHost(const HostRef.ssh('peer'))),
+        activeAgentBackendProvider.overrideWithValue('peer'),
+        chatConnectionProvider.overrideWithValue(HostConnection(client: client, isLocal: false, kind: HostKind.ssh)),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(agentChatProvider.notifier);
+    final pending = controller.send('hello');
+    final finish = await opening.future.timeout(const Duration(seconds: 3));
+    await controller.newChat();
+    finish();
+    await pending;
+    await Future<void>.delayed(Duration.zero);
+    expect(server.requests.where((r) => r['op'] == 'close'), isEmpty);
+    expect(server.requests.where((r) => r['op'] == 'detach').single['key'], 'peer/pending');
   });
 
   test('sleeping Codex refreshes a stale cache without spawning a session', () async {
@@ -194,6 +222,7 @@ void main() {
       overrides: [
         activeHostProvider.overrideWith(() => _FixedHost(host)),
         agentBackendChoiceProvider.overrideWith(() => _FixedChoice('codex')),
+        agentFeaturesProvider('codex').overrideWithValue(const AgentFeatures({'supportsPreviewBeforeWake': true})),
         agentTranscriptCacheProvider.overrideWithValue(cache),
         activeConnectionProvider.overrideWithValue(
           AsyncData<HostConnection?>(
@@ -279,6 +308,11 @@ void main() {
         ),
         activeHostProvider.overrideWith(() => _FixedHost(host)),
         agentBackendChoiceProvider.overrideWith(() => _FixedChoice('claude')),
+        agentFeaturesProvider('claude').overrideWithValue(
+          const AgentFeatures({
+            'defaultModes': ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
+          }),
+        ),
         agentTranscriptCacheProvider.overrideWithValue(cache),
         activeConnectionProvider.overrideWithValue(
           AsyncData<HostConnection?>(

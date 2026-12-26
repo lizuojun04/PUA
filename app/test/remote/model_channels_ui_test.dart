@@ -59,6 +59,7 @@ ModelChannels _state({String? claudeOn, String claudeAccount = 'ok'}) => ModelCh
       backend: 'claude',
       label: 'Claude Code',
       installed: true,
+      nativeProtocol: 'anthropic',
       account: claudeAccount,
       active: claudeOn,
       liveCount: 1,
@@ -110,6 +111,7 @@ class _FakeActions extends ModelChannelActions {
     Map<String, String> headers = const {},
     Map<String, String> extraEnv = const {},
     String transport = 'gateway',
+    Map<String, List<String>>? channelEfforts,
     List<String> fallbackIds = const [],
   }) async {
     host.saves.add({
@@ -210,6 +212,24 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('logic', () {
+    test('a model requirement does not bypass direct protocol matching', () {
+      bool fits(String transport, {bool anyEndpoint = false, List<String> models = const ['model']}) =>
+          channelCouldServe(
+            ModelChannelTarget.fromJson({
+              'backend': 'sample',
+              'requiresModel': true,
+              'anyEndpoint': anyEndpoint,
+              'nativeProtocol': 'openai',
+            }),
+            endpoints: const {'anthropic': 'https://api.anthropic.com'},
+            transport: transport,
+            models: models,
+          );
+      expect(fits('direct'), isFalse);
+      expect(fits('direct', anyEndpoint: true), isTrue);
+      expect(fits('gateway'), isTrue);
+      expect(fits('gateway', models: const []), isFalse);
+    });
     const pi = ModelChannelTarget(backend: 'acp:pi', label: 'Pi', installed: true, many: true);
     test('pi through the gateway needs a model named; directly its provider name will do', () {
       const endpoints = {'anthropic': 'https://api.anthropic.com'};
@@ -335,7 +355,13 @@ void main() {
 
   for (final id in ['dsh', 'acp:dsh']) {
     testWidgets('$id has a single channel target and uses the shared switch', (tester) async {
-      final target = ModelChannelTarget(backend: id, label: 'DSH', installed: true, nativeProtocol: 'openai');
+      final target = ModelChannelTarget(
+        backend: id,
+        label: 'DSH',
+        installed: true,
+        requiresModel: true,
+        nativeProtocol: 'openai',
+      );
       final all = ModelChannels(channels: const [], targets: [target]);
       final host = _Host()..state = all;
       await _pump(tester, const ModelChannelsPage(), _overrides(host));

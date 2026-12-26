@@ -3,12 +3,13 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dsh_app/desktop/ui/desktop_bits.dart';
-import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
+import 'package:dsh_app/desktop/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_sidebar.dart';
 import 'package:dsh_app/desktop/ui/desktop_title_bar.dart';
 import 'package:dsh_app/desktop/ui/window_controls.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/agent_known_state.dart';
+import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/drawer_view_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -193,7 +194,10 @@ void main() {
         await tester.pumpWidget(
           desktopApp(
             locale: locale,
-            overrides: desktopOverrides(layout: const DesktopLayout(loaded: true, sidebarWidth: 256)),
+            overrides: [
+              ...desktopOverrides(layout: const DesktopLayout(loaded: true, sidebarWidth: 256)),
+              activeAgentBackendProvider.overrideWithValue(null),
+            ],
           ),
         );
         await _settle(tester);
@@ -509,19 +513,19 @@ void main() {
           expect(tester.getSize(divider).height, closeTo(0.5, 0.01));
         }
 
-        final claudeHover = tester.widget<DesktopHover>(
+        final otherHover = tester.widget<DesktopHover>(
           find.descendant(
-            of: find.byKey(const ValueKey('desktop-agent-row-claude')),
+            of: find.byKey(const ValueKey('desktop-agent-row-codex')),
             matching: find.byType(DesktopHover),
           ),
         );
-        expect(claudeHover.rest, isNull);
-        final selected = find.byKey(const ValueKey('desktop-agent-row-dsh'));
+        expect(otherHover.rest, isNull);
+        final selected = find.byKey(const ValueKey('desktop-agent-row-claude'));
         final current = tester.widget<DesktopHover>(find.descendant(of: selected, matching: find.byType(DesktopHover)));
         expect(current.selected, isTrue);
         expect(current.rest, sessionSelectionColor(tester.element(selected)));
         expect(current.border?.width, 0.5);
-        expect(claudeHover.cursor, SystemMouseCursors.click);
+        expect(otherHover.cursor, SystemMouseCursors.click);
 
         final container = ProviderScope.containerOf(tester.element(find.byType(DesktopSidebar)));
         await container.read(desktopLayoutProvider.notifier).setFolded(true);

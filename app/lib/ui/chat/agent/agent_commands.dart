@@ -47,11 +47,7 @@ AgentSlashAction? agentSlashAction(String name) => switch (name) {
 List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required String agent, bool channels = false}) {
   final caps = view.capabilities;
   final transcript = view.transcript;
-  final mode = switch (view.backendId) {
-    'claude' => 'permissions',
-    'codex' => 'approvals',
-    _ => 'mode',
-  };
+  final mode = caps.modeCommand ?? 'mode';
   final own = {
     'new',
     if (caps.canSwitchModel || caps.efforts.isNotEmpty) 'model',
@@ -59,7 +55,7 @@ List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required S
     if (caps.context ||
         caps.compact ||
         caps.weeklyLeft != null ||
-        view.backendId == 'acp:agy' ||
+        caps.usage ||
         transcript.contextMax != null ||
         transcript.rateLimits.isNotEmpty)
       'context',

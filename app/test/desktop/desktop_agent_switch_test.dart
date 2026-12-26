@@ -1,5 +1,5 @@
 import 'package:dsh_app/desktop/ui/agent_order.dart';
-import 'package:dsh_app/desktop/ui/desktop_layout_state.dart';
+import 'package:dsh_app/desktop/desktop_layout_state.dart';
 import 'package:dsh_app/desktop/ui/desktop_sidebar.dart';
 import 'package:dsh_app/desktop/ui/first_run.dart';
 import 'package:dsh_app/l10n/l10n.dart';
@@ -81,7 +81,9 @@ class _SessionLink extends FakeMuxLink {
       });
       return;
     }
-    expect(payload['args'], {'request': {'catalog': 'acp:agy'}});
+    expect(payload['args'], {
+      'request': {'catalog': 'acp:agy'},
+    });
     watches.add(streamId);
   }
 
@@ -142,7 +144,7 @@ void main() {
   testWidgets('desktop drag reorders agent rows without activating them', (tester) async {
     final c = await _pumpDesktop(tester);
     final before = c.read(activeAgentBackendProvider);
-    final first = find.byKey(const ValueKey('desktop-agent-row-dsh'));
+    final first = find.byKey(const ValueKey('desktop-agent-row-acp:dsh'));
     final last = find.byKey(const ValueKey('desktop-agent-row-acp:agy'));
     final dest = tester.getCenter(first);
     final mouse = await tester.startGesture(tester.getCenter(last), kind: PointerDeviceKind.mouse);
@@ -202,7 +204,7 @@ void main() {
     await tester.tap(route('dsh'));
     await _settle(tester);
     expect(find.text(l10n.channelSheetTitleOf('DSH')), findsOneWidget);
-    expect(container.read(agentBackendChoiceProvider), 'codex');
+    expect(container.read(activeAgentBackendProvider), 'codex');
     expect(tester.takeException(), isNull);
   });
 
@@ -267,15 +269,15 @@ void main() {
     expect(find.descendant(of: switcher, matching: find.text('Codex')), findsOneWidget);
     expect(find.descendant(of: switcher, matching: find.text('Antigravity')), findsOneWidget);
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('desktop-agent-row-claude')),
-        matching: find.byType(StatusDot),
-      ),
+      find.descendant(of: find.byKey(const ValueKey('desktop-agent-row-claude')), matching: find.byType(StatusDot)),
       findsOneWidget,
     );
     final sidebarRight = tester.getBottomRight(find.byType(DesktopSidebar)).dx;
-    expect(tester.getBottomRight(find.byKey(const ValueKey('desktop-agent-row-acp:agy'))).dx, lessThanOrEqualTo(sidebarRight));
-    expect(find.byType(DrawerFilterBar), findsOneWidget);
+    expect(
+      tester.getBottomRight(find.byKey(const ValueKey('desktop-agent-row-acp:agy'))).dx,
+      lessThanOrEqualTo(sidebarRight),
+    );
+    expect(find.byType(DrawerFilterBar), findsNothing);
 
     container.read(desktopSectionProvider.notifier).show(DesktopSection.hive);
     await _settle(tester);
@@ -296,11 +298,11 @@ void main() {
 
     container.read(desktopSectionProvider.notifier).show(DesktopSection.devices);
     await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('desktop-agent-row-dsh')));
+    await tester.tap(find.byKey(const ValueKey('desktop-agent-row-acp:dsh')));
     await _settle(tester);
-    expect(container.read(agentBackendChoiceProvider), isNull);
+    expect(container.read(agentBackendChoiceProvider), 'acp:dsh');
     expect(container.read(desktopSectionProvider), DesktopSection.chat);
-    expect(find.byType(DrawerFilterBar), findsOneWidget);
+    expect(find.byType(DrawerFilterBar), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -316,84 +318,75 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'active host without native DSH routes single DSH entry to acp:dsh',
-    (tester) async {
-      useDesktop(tester, const Size(1000, 700));
-      final noDshConn = HostConnection(
-        client: fakeConnection.client,
-        isLocal: false,
-        kind: HostKind.computer,
-        hasDsh: false,
-      );
-      var switcherShown = 0;
-      var pageShown = 0;
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(noDshConn)),
-            knownAgentsProvider.overrideWith(() => _FixedKnown(_knownWithAcpDsh)),
-            agentBackendsProvider.overrideWith(
-              (ref) async => const AgentBackendsSnapshot(backends: _allInstalledWithAcpDsh, live: []),
-            ),
-            agentLiveProvider.overrideWith((ref) async => const []),
-            agentHostSettingsProvider.overrideWith((ref) async => null),
-            modelChannelsProvider.overrideWith((ref) async => null),
-          ],
-          child: MaterialApp(
-            theme: testTheme(Brightness.light),
-            locale: AppLocale.zhCN,
-            supportedLocales: AppLocale.supported,
-            localizationsDelegates: const [L10n.delegate, ...GlobalMaterialLocalizations.delegates],
-            home: Scaffold(
-              body: Row(
-                children: [
-                  SizedBox(
-                    width: 256,
-                    child: DesktopAgentSwitcher(onChatShown: () => switcherShown++),
-                  ),
-                  Expanded(child: AgentsPage(onSelected: () => pageShown++)),
-                ],
-              ),
+  testWidgets('active host without native DSH routes single DSH entry to acp:dsh', (tester) async {
+    useDesktop(tester, const Size(1000, 700));
+    final noDshConn = HostConnection(
+      client: fakeConnection.client,
+      isLocal: false,
+      kind: HostKind.computer,
+      hasDsh: false,
+    );
+    var switcherShown = 0;
+    var pageShown = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(noDshConn)),
+          knownAgentsProvider.overrideWith(() => _FixedKnown(_knownWithAcpDsh)),
+          agentBackendsProvider.overrideWith(
+            (ref) async => const AgentBackendsSnapshot(backends: _allInstalledWithAcpDsh, live: []),
+          ),
+          agentLiveProvider.overrideWith((ref) async => const []),
+          agentHostSettingsProvider.overrideWith((ref) async => null),
+          modelChannelsProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: testTheme(Brightness.light),
+          locale: AppLocale.zhCN,
+          supportedLocales: AppLocale.supported,
+          localizationsDelegates: const [L10n.delegate, ...GlobalMaterialLocalizations.delegates],
+          home: Scaffold(
+            body: Row(
+              children: [
+                SizedBox(width: 256, child: DesktopAgentSwitcher(onChatShown: () => switcherShown++)),
+                Expanded(child: AgentsPage(onSelected: () => pageShown++)),
+              ],
             ),
           ),
         ),
-      );
-      await _settle(tester);
+      ),
+    );
+    await _settle(tester);
 
-      final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
-      final switcher = find.byType(DesktopAgentSwitcher);
-      final page = find.byType(AgentsPage);
-      expect(find.descendant(of: switcher, matching: find.text('DSH')), findsOneWidget);
-      expect(find.descendant(of: page, matching: find.text('DSH')), findsOneWidget);
-      expect(find.byKey(const ValueKey('agent-use-dsh')), findsNothing);
-      expect(find.byKey(const ValueKey('agent-use-acp:dsh')), findsOneWidget);
+    final container = ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
+    final switcher = find.byType(DesktopAgentSwitcher);
+    final page = find.byType(AgentsPage);
+    expect(find.descendant(of: switcher, matching: find.text('DSH')), findsOneWidget);
+    expect(find.descendant(of: page, matching: find.text('DSH')), findsNWidgets(2));
+    expect(find.byKey(const ValueKey('agent-use-dsh')), findsNothing);
+    expect(container.read(activeAgentBackendProvider), 'acp:dsh');
 
-      await tester.tap(find.byKey(const ValueKey('desktop-agent-row-acp:dsh')));
-      await _settle(tester);
-      expect(container.read(agentBackendChoiceProvider), 'acp:dsh');
-      expect(switcherShown, 1);
+    await tester.tap(find.byKey(const ValueKey('desktop-agent-row-acp:dsh')));
+    await _settle(tester);
+    expect(container.read(activeAgentBackendProvider), 'acp:dsh');
+    expect(switcherShown, 1);
 
-      await tester.tap(find.byKey(const ValueKey('agent-use-claude')));
-      await _settle(tester);
-      expect(container.read(agentBackendChoiceProvider), 'claude');
-      expect(pageShown, 1);
+    await tester.tap(find.byKey(const ValueKey('agent-use-claude')));
+    await _settle(tester);
+    expect(container.read(agentBackendChoiceProvider), 'claude');
+    expect(pageShown, 1);
 
-      await tester.tap(find.byKey(const ValueKey('agent-use-acp:dsh')));
-      await _settle(tester);
-      expect(container.read(agentBackendChoiceProvider), 'acp:dsh');
-      expect(pageShown, 2);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    await tester.tap(find.byKey(const ValueKey('agent-use-acp:dsh')));
+    await _settle(tester);
+    expect(container.read(agentBackendChoiceProvider), 'acp:dsh');
+    expect(pageShown, 2);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('AgentsPage dedupes acp:dsh, switches in 1 click without drilling in, and row tap opens settings', (
     tester,
   ) async {
-    final container = await _pumpDesktop(
-      tester,
-      extra: [agentApiKeysProvider.overrideWith((ref, id) async => null)],
-    );
+    final container = await _pumpDesktop(tester, extra: [agentApiKeysProvider.overrideWith((ref, id) async => null)]);
     container.read(desktopSectionProvider.notifier).show(DesktopSection.agents);
     await _settle(tester);
 
@@ -413,9 +406,9 @@ void main() {
     await _settle(tester);
     expect(find.descendant(of: primary, matching: find.text('Antigravity')), findsOneWidget);
     expect(find.descendant(of: page, matching: find.text('DSH')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('agent-use-dsh')));
+    await tester.tap(find.byKey(const ValueKey('agent-use-acp:dsh')));
     await _settle(tester);
-    expect(container.read(agentBackendChoiceProvider), isNull);
+    expect(container.read(agentBackendChoiceProvider), 'acp:dsh');
     expect(container.read(desktopSectionProvider), DesktopSection.chat);
 
     container.read(desktopSectionProvider.notifier).show(DesktopSection.agents);
@@ -452,7 +445,9 @@ void main() {
           activeHostProvider.overrideWith(() => _FixedHost(const HostRef.computer('pc-skeleton-test'))),
           activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(conn)),
           activeAgentBackendProvider.overrideWithValue('acp:agy'),
-          agentBackendsProvider.overrideWith((ref) async => const AgentBackendsSnapshot(backends: _allInstalledWithAcpDsh, live: [])),
+          agentBackendsProvider.overrideWith(
+            (ref) async => const AgentBackendsSnapshot(backends: _allInstalledWithAcpDsh, live: []),
+          ),
         ],
         child: MaterialApp(
           theme: testTheme(Brightness.light),
@@ -462,9 +457,7 @@ void main() {
           home: Scaffold(
             body: ValueListenableBuilder<bool>(
               valueListenable: showList,
-              builder: (_, visible, _) => visible
-                  ? AgentSessionDrawerList(onClose: () {})
-                  : const SizedBox.shrink(),
+              builder: (_, visible, _) => visible ? AgentSessionDrawerList(onClose: () {}) : const SizedBox.shrink(),
             ),
           ),
         ),
@@ -490,7 +483,12 @@ void main() {
     await tester.pump();
     expect(find.byType(AgentSessionSkeleton), findsNothing);
     final rows = [
-      {'id': 'sess-recovered', 'title': 'Recovered session', 'cwd': '/work/pua', 'updatedAt': desktopNow.millisecondsSinceEpoch},
+      {
+        'id': 'sess-recovered',
+        'title': 'Recovered session',
+        'cwd': '/work/pua',
+        'updatedAt': desktopNow.millisecondsSinceEpoch,
+      },
     ];
     catalog.send(1, {'sessions': rows});
     await tester.pump();
@@ -499,7 +497,12 @@ void main() {
     catalog.send(0, {'sessions': []});
     await tester.pump();
     expect(find.text('Recovered session'), findsOneWidget);
-    catalog.send(1, {'sessions': [...rows, {'id': 'second', 'title': 'Another session', 'cwd': '/work/pua'}]});
+    catalog.send(1, {
+      'sessions': [
+        ...rows,
+        {'id': 'second', 'title': 'Another session', 'cwd': '/work/pua'},
+      ],
+    });
     await tester.pump();
     expect(find.text('Another session'), findsOneWidget);
     expect(catalog.watches, hasLength(2));
@@ -543,7 +546,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Ctrl+K resurfaces open search from another tab and picking a DSH session switches back from agent', (
+  testWidgets('Ctrl+K resurfaces open search from another tab and a result resumes on the selected agent', (
     tester,
   ) async {
     Future<void> ctrl(LogicalKeyboardKey key) async {
@@ -553,7 +556,17 @@ void main() {
       await _settle(tester);
     }
 
-    final container = await _pumpDesktop(tester);
+    final container = await _pumpDesktop(
+      tester,
+      extra: [
+        agentSessionsProvider(null).overrideWithBuild(
+          (_, _) => const AgentSessionsState(
+            loaded: true,
+            sessions: [AgentSessionSummary(id: 'agent-result', title: '修复登录重复提交', cwd: '/repo')],
+          ),
+        ),
+      ],
+    );
     await container.read(agentBackendChoiceProvider.notifier).select('acp:agy');
     await _settle(tester);
     expect(container.read(agentBackendChoiceProvider), 'acp:agy');
@@ -570,20 +583,15 @@ void main() {
     expect(container.read(desktopSectionProvider), DesktopSection.chat);
     expect(find.byType(SessionSearchPage), findsOneWidget);
 
-    await tester.enterText(
-      find.descendant(of: find.byType(SessionSearchPage), matching: find.byType(TextField)),
-      '修复',
-    );
+    await tester.enterText(find.descendant(of: find.byType(SessionSearchPage), matching: find.byType(TextField)), '修复');
     await _settle(tester);
     await tester.tap(
-      find.descendant(
-        of: find.byType(SessionSearchPage),
-        matching: find.text('修复登录重复提交', findRichText: true),
-      ),
+      find.descendant(of: find.byType(SessionSearchPage), matching: find.text('修复登录重复提交', findRichText: true)),
     );
     await _settle(tester);
     expect(find.byType(SessionSearchPage), findsNothing);
-    expect(container.read(agentBackendChoiceProvider), isNull);
+    expect(container.read(agentBackendChoiceProvider), 'acp:agy');
+    expect(container.read(agentChatProvider).sessionId, 'agent-result');
     expect(container.read(currentSessionProvider), 's1');
     expect(container.read(desktopSectionProvider), DesktopSection.chat);
     expect(tester.takeException(), isNull);

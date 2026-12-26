@@ -223,7 +223,8 @@ void main() {
 
   test('withLogo: level H, versions 4–6, up to 58 bytes', () {
     expect(QrCode.withLogo('a')!.version, 4, reason: 'short text is raised to version 4');
-    expect(QrCode.withLogo('https://github.com/lizuojun04/PUA')!.version, 5);
+    expect(QrCode.withLogo('https://github.com/lizuojun04/PUA')!.version, 4);
+    expect(QrCode.withLogo('https://github.com/lizuojun04/PUA/releases')!.version, 5);
     expect(QrCode.withLogo('x' * 58)!.version, 6);
     expect(QrCode.withLogo('x' * 58)!.ecc, QrEcc.high);
     expect(QrCode.withLogo('x' * 59), isNull);

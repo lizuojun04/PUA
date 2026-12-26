@@ -78,9 +78,9 @@ export class McpAccess {
   async list() {
     await this.#load();
     return { servers: [...(await this.#read()).values()].map(row => {
-      const { name, source, dsh, revision, available, excludedAgents = [], shareable = true } = row;
+      const { name, source, nativeAccess, revision, available, excludedAgents = [], shareable = true } = row;
       const { agents, shared } = this.#policy(row);
-      return { name, source, dsh, revision, available, agents, shared, ...row.info, excludedAgents, shareable, version: fingerprint([revision, agents, shared, excludedAgents, shareable]) };
+      return { name, source, nativeAccess, revision, available, agents, shared, ...row.info, excludedAgents, shareable, version: fingerprint([revision, agents, shared, excludedAgents, shareable]) };
     }) };
   }
 

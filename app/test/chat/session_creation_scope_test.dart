@@ -9,6 +9,7 @@ import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/draft_store.dart';
 import 'package:dsh_app/state/drawer_view_state.dart';
+import 'package:dsh_app/state/host_projection.dart';
 import 'package:dsh_app/state/hosts_state.dart' show HostRef, activeHostProvider;
 import 'package:dsh_app/state/models_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -63,6 +64,7 @@ class _CreationHarness {
     final sessions = _HeldSessions();
     final overrides = [
       petScopedStateProvider.overrideWith((ref, scope) => const PetState()),
+      hostProjectionProvider.overrideWithValue(const AsyncLoading()),
       for (final override in ui.overrides)
         if (override.origin != activeConnectionProvider &&
             override.origin != chatProvider &&

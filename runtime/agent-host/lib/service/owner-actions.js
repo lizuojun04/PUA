@@ -1,5 +1,4 @@
 import { readAgentImage } from '../agents/image-bytes.js';
-import { agyUsage } from '../agents/agy-usage.js';
 import { homedir, hostname } from 'node:os';
 import { readFile, readdir, stat, lstat, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
@@ -147,7 +146,6 @@ export function ownerActions(hub, tools, gateway, view) {
         inviting: !!invitation && state.pairing?.expires === invitation,
       };
     },
-    'agy-usage': ({ refresh } = {}) => agyUsage(hub, refresh),
     snapshot: ({ key }) => agentSnapshot(hub, key),
     async runtime({ runtime }) {
       if (!tools) throw Error('Application tools are unavailable on this host');

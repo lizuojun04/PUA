@@ -189,9 +189,9 @@ export function serve(connection, hub, extra = {}) {
       attached.delete(key);
       return {};
     },
-    async 'dsh-reload'(message) {
+    async 'session-reload'(message) {
       const current = attached.get(str(message.key, 1024));
-      if (current?.backendId !== 'acp:dsh' || current.instanceId !== message.instanceId) throw cancelled();
+      if (!current || current.instanceId !== message.instanceId) throw cancelled();
       const channelId = str(message.channelId, 128);
       if (!channelId) throw new AgentError('bad-request', 'channelId is required');
       const key = await hub.start({

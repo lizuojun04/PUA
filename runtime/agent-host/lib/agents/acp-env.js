@@ -195,7 +195,7 @@ export function dshChannelProfile(channel, gatewayEndpoint) {
     api: PI_APIS[protocol],
     baseURL,
     models: [...new Set([model, ...channel.models.map(idOf)])].map(id => {
-      const levels = channel.dshEfforts?.[id];
+      const levels = channel.channelEfforts?.[id];
       if (!Array.isArray(levels)) return { id };
       return { id, reasoningEfforts: Object.fromEntries(levels.map(level => [level, level])),
         ...(protocol === 'openai' ? { compat: { supportsReasoningEffort: true } } : {}) };

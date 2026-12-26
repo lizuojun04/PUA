@@ -113,7 +113,7 @@ void main() {
       await tester.pumpWidget(_app(const Center(child: DrawerTopLine())));
       await tester.runAsync(pumpEventQueue);
       await tester.pumpAndSettle();
-      expect(find.text('DSH'), findsOneWidget);
+      expect(find.text('PUA'), findsOneWidget);
       expect(find.byType(SlidingNumber), findsNothing);
     });
 
@@ -126,7 +126,7 @@ void main() {
       await tester.pumpWidget(_app(const Center(child: DrawerTopLine())));
       await tester.runAsync(pumpEventQueue);
       await tester.pumpAndSettle();
-      expect(find.text('DSH'), findsNothing);
+      expect(find.text('PUA'), findsNothing);
       expect(find.byType(BrandMark), findsOneWidget);
       expect(find.text('来过'), findsOneWidget);
       expect(topDays(tester), 3);

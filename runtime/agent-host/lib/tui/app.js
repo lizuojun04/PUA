@@ -115,7 +115,7 @@ export class App extends SessionContext {
       let timer;
       link = await connect(alias, undefined, ({ backend }) => {
         if (!link || link.closed) return;
-        if (backend === 'acp:agy' && link.agyUsage) link.agyUsage.until = 0;
+        link.usage?.delete(backend);
         if (this.link !== link || timer) return;
         timer = setTimeout(async () => {
           timer = undefined;
@@ -681,7 +681,7 @@ export class App extends SessionContext {
       }
       const images = selected?.length ? await prepareImages(selected, this.caps?.images, this.renderer) : undefined;
       images?.forEach((image, i) => { image.mark = imageMarks[i]; });
-      placement = this.busy ? (queue || !this.caps.steer ? 'followup' : 'steer') : 'turn';
+      placement = this.busy ? (queue || !(images?.length ? this.caps.steerImages : this.caps.steer) ? 'followup' : 'steer') : 'turn';
       submittedTo = this.id;
       const result = await this.call('submit', { placement, input: { clientMessageId, text, images } });
       if (!result.accepted) throw Error(result.reason || 'Input was declined');

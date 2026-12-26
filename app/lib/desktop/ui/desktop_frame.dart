@@ -11,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/adaptive_layout_state.dart';
 import '../../state/agent_backend_state.dart';
-import '../../state/sessions_state.dart' show currentSessionProvider;
 import '../../ui/chat/chat_chrome.dart' show ChatViewport;
 import '../../ui/features/all_features_page.dart';
 import '../../ui/hive/hive_page.dart';
@@ -26,7 +25,7 @@ import '../../ui/workspace/workspaces_page.dart';
 import '../notifications.dart';
 import 'desktop_bits.dart';
 import 'workspace_panel.dart';
-import 'desktop_layout_state.dart';
+import '../desktop_layout_state.dart';
 import 'desktop_shortcuts.dart';
 import 'desktop_sidebar.dart';
 import 'desktop_startup.dart';
@@ -122,11 +121,6 @@ class DesktopFrameState extends ConsumerState<DesktopFrame> with SingleTickerPro
     try {
       final id = await showSessionSearch(navigator.context);
       if (id == null || !mounted) return;
-      if (ref.read(agentBackendChoiceProvider) != null) {
-        await ref.read(agentBackendChoiceProvider.notifier).select(null);
-        if (!mounted) return;
-      }
-      ref.read(currentSessionProvider.notifier).select(id);
       _showChat();
     } finally {
       _searching = false;

@@ -107,8 +107,8 @@ void main() {
 
   testWidgets('SSH 共用字段组件：提示和错误对齐标签', (tester) async {
     await pump(tester, const SshHostFormPage(), [secretStoreProvider.overrideWithValue(MemorySecretStore())]);
-    aligned(tester, '启动命令', '用 nvm 安装的可以填完整路径');
-    final before = left(tester, '用 nvm 安装的可以填完整路径');
+    aligned(tester, '工作目录（可选）', '新对话默认在这里，支持 ~/');
+    final before = left(tester, '新对话默认在这里，支持 ~/');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     aligned(tester, '主机', '填写主机地址（IP 或域名）', prior: before);

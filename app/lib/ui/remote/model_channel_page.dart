@@ -138,6 +138,7 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
         headers: ChannelDraft.pairsOf(_draft.headers),
         extraEnv: ChannelDraft.pairsOf(_draft.extraEnv),
         transport: _draft.transport,
+        channelEfforts: widget.all.channelEffortLevels.isEmpty ? null : _draft.channelEfforts,
         fallbackIds: [..._draft.fallbackIds],
       );
       final failed = <String>[];
@@ -275,6 +276,7 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
               onModelsEdited: () => setState(() => _modelError = null),
             ),
             ChannelAdvancedSection(
+              effortLevels: widget.all.channelEffortLevels,
               draft: _draft,
               enabled: enabled,
               others: [

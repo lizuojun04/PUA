@@ -5,7 +5,9 @@ import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/plugins/native/native_state.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/account_state.dart';
+import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/bots_state.dart';
+import 'package:dsh_app/state/host_projection.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/drawer_view_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -190,6 +192,7 @@ class _HttpLists {
 
 List<Override> _overrides(DshClient client) => [
   activeHostProvider.overrideWith(FixedHost.new),
+  agentBackendsProvider.overrideWith((ref) async => null),
   switchConnectionProvider.overrideWith(() => SwitchConnection(HostConnection(client: client, isLocal: true))),
   activeConnectionProvider.overrideWith((ref) => ref.watch(switchConnectionProvider)),
   readListIdentityProvider.overrideWithValue(ReadListIdentity.of(['wave7-real-http-fixture'])),
@@ -252,7 +255,7 @@ void main() {
       final host = await _HttpLists.start();
       final client = DshClient(DshConnection(host.uri), backgroundLists: background);
       await client.mux.ready();
-      final c = ProviderContainer(overrides: _overrides(client));
+      final c = ProviderContainer(overrides: [hostProjectionProvider.overrideWithValue(const AsyncLoading()), ..._overrides(client)]);
       addTearDown(() async {
         c.dispose();
         await client.close();

@@ -8,6 +8,7 @@ import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/notify_state.dart' show callChatProvider;
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/ui/shell/home_shell.dart';
+import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,10 +67,12 @@ Future<_App> _open(WidgetTester tester) async {
   await tester.pumpWidget(
     goldenApp(
       brightness: Brightness.light,
-      home: const HomeShell(),
+      home: HomeShell(chatBuilder: (open) => ChatScreen(onOpenDrawer: open, backdrop: false)),
       overrides: [
         localRuntimeProvider.overrideWith(
-          () => FakeRuntime(const LocalRuntimeState(loaded: true, status: RuntimeStatus(phase: RuntimePhase.notInstalled))),
+          () => FakeRuntime(
+            const LocalRuntimeState(loaded: true, status: RuntimeStatus(phase: RuntimePhase.notInstalled)),
+          ),
         ),
         relayBackendProvider.overrideWithValue(backend),
         networkKicksProvider.overrideWithValue(kicks.stream),

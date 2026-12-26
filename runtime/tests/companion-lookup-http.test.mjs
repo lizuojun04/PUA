@@ -193,7 +193,7 @@ for (const change of ['owner', 'model', 'retire', 'config', 'new-revision']) sou
   if (change === 'owner') f.state.owner = false;
   if (change === 'model') f.state.selected = { provider: 'other', model: 'other' };
   if (change === 'retire') f.state.retired = true;
-  if (change === 'config') f.plugin.values.baseURL = f.peer.baseURL + '/changed';
+  if (change === 'config') f.plugin.values.searchBaseURL = f.peer.baseURL + '/changed';
   if (change === 'new-revision') assert.equal((await f.fence({ taskRev: 2, cancelled: false })).status, 200);
   gate.resolve(); const response = await pending;
   assert.equal(response.body.at(-1).dispatched, false); assert.equal(f.peer.requests.length, 0);

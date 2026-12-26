@@ -109,7 +109,7 @@ Future<ProviderContainer> _pumpHome(
     return null;
   });
   addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-  final harness = ChatHarness(session: session);
+  final harness = ChatHarness(session: startHost == null ? session : null);
   final overrides = [
     ...harness.overrides,
     if (operatingSystem != null) operatingSystemProvider.overrideWithValue(operatingSystem),
@@ -265,7 +265,10 @@ void main() {
       expect(original.scripts.where((s) => s.startsWith('window.__dshAppOpen &&')), isEmpty);
       await tester.pump();
       await _finishWebPage(tester);
-      expect(_opened(), isEmpty);
+      expect(_page, isNot(same(original)));
+      expect(_opened(), [
+        {'session': 'old-loading'},
+      ], reason: 'Only the new page restores the conversation for this host');
     });
 
     testWidgets('a session selected before the same host page is ready opens once', (tester) async {

@@ -12,7 +12,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../l10n/l10n.dart';
 import '../../desktop/platform.dart';
 import 'preview/desktop_document.dart';
-import '../../links/chat_links.dart';
+import 'open_chat_link.dart';
 import '../../media/gallery.dart' show imageProviderBytes, mediaChannelProvider;
 import '../../media/video.dart';
 import '../../state/android_features.dart';

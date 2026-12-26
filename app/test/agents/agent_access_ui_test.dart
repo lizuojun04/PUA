@@ -1,5 +1,7 @@
+import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/remote/computer/computer_road.dart';
 import 'package:dsh_app/state/mobile_runtime.dart';
+import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/mobile_connectors.dart';
 import 'package:dsh_app/ui/plugins/mobile_connectors_card.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
@@ -50,6 +52,9 @@ class _Connectors extends MobileConnectors {
 
 class _Chat extends AgentChatController {
   final List<String> created = [];
+  final List<String> opened = [];
+  @override
+  Future<void> resume(AgentSessionSummary summary) async => opened.add('${state.backendId}/${summary.id}');
   @override
   AgentChatView build() => AgentChatView(backendId: ref.watch(activeAgentBackendProvider) ?? '');
   @override
@@ -57,6 +62,49 @@ class _Chat extends AgentChatController {
 }
 
 void main() {
+  test('system entries resume through the advertised session source after discovery', () async {
+    SharedPreferences.setMockInitialValues({});
+    final client = DshClient.withCarrier(FakePluginCarrier());
+    addTearDown(client.close);
+    final chat = _Chat();
+    final container = ProviderContainer(
+      overrides: [
+        ...pluginOverrides(fakeHost(client)),
+        chatConnectionProvider.overrideWithValue(fakeHost(client)),
+        agentBackendsProvider.overrideWith(
+          (_) async => AgentBackendsSnapshot.fromJson({
+            'backends': [
+              {'id': 'another', 'installed': true},
+              {
+                'id': 'sample',
+                'installed': true,
+                'features': {'sessionSource': true},
+              },
+            ],
+          }),
+        ),
+        agentChatProvider.overrideWith(() => chat),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(sessionEntryProvider, (_, _) {});
+    final current = container.read(currentSessionProvider.notifier);
+    current.select('obsolete');
+    current.select('target');
+    await container.pump();
+    expect(chat.opened, ['sample/target']);
+    current.select('target');
+    await container.pump();
+    expect(chat.opened, ['sample/target', 'sample/target']);
+    current.select('stale');
+    container.read(activeHostProvider.notifier).select(const HostRef.ssh('remote'));
+    await container.pump();
+    expect(chat.opened, ['sample/target', 'sample/target']);
+    current.select('remote');
+    await container.pump();
+    expect(chat.opened.last, 'sample/remote');
+  });
+
   testWidgets('official connector row opens account, uninstall and the same grant controls together', (tester) async {
     usePhoneView(tester);
     final carrier = FakePluginCarrier();
@@ -71,7 +119,6 @@ void main() {
       'source': 'official',
       'shareable': false,
       'version': 'v1',
-      'dsh': false,
       'agents': ['codex'],
       'available': true,
     });
@@ -115,17 +162,15 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('a registered native backend takes precedence over its ACP fallback', () {
+  test('the picker preserves every distinct backend published by the registry', () {
     final choices = resolveAgentEngineOptions(
       known: const [
         KnownAgent(id: 'dsh', label: 'DSH'),
         KnownAgent(id: 'acp:dsh', label: 'DSH CLI'),
         ..._agents,
       ],
-      dshLabel: 'DSH',
-      hasNativeDsh: false,
     );
-    expect(choices.map((option) => option.backendId), ['dsh', 'codex', 'acp:agy']);
+    expect(choices.map((option) => option.backendId), ['dsh', 'acp:dsh', 'codex', 'acp:agy']);
   });
 
   testWidgets('new chat selects the primary engine before resetting the conversation', (tester) async {
@@ -167,6 +212,7 @@ void main() {
       overrides: [
         hostPreferencesProvider.overrideWith((ref) => {}),
         mobileRuntimeProvider.overrideWithValue(runtime),
+        agentBackendsProvider.overrideWith((_) async => null),
         knownAgentsProvider.overrideWith(_CodexFirst.new),
       ],
     );
@@ -245,9 +291,7 @@ void main() {
         testApp(
           hostPreferences: preferences,
           Scaffold(
-            body: PrimaryAgentRow(
-              options: resolveAgentEngineOptions(known: _agents, dshLabel: 'DSH', hasNativeDsh: true),
-            ),
+            body: PrimaryAgentRow(options: resolveAgentEngineOptions(known: _agents)),
           ),
           brightness: Brightness.dark,
         ),
@@ -290,7 +334,6 @@ void main() {
       'source': 'official',
       'shareable': false,
       'version': 'v1',
-      'dsh': false,
       'agents': ['codex'],
       'available': true,
     });
@@ -361,7 +404,6 @@ void main() {
       'name': 'rednote',
       'source': 'host',
       'version': 'v1',
-      'dsh': false,
       'agents': ['codex'],
       'available': true,
     });

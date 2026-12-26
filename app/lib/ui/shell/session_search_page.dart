@@ -9,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../desktop/platform.dart';
 import '../../desktop/ui/desktop_bits.dart' show desktopFocusRing, desktopHoverFill;
 import '../../l10n/l10n.dart';
+import '../../state/agent_backend_state.dart';
 import '../../state/connection_state.dart';
+import 'drawer/agent_session_list.dart';
 import '../../state/hosts_state.dart';
 import '../../state/session_deletion_state.dart';
 import '../../state/session_list_refresh.dart';
@@ -44,7 +46,6 @@ class SessionSearchBar extends ConsumerWidget {
   Future<void> _open(BuildContext context, WidgetRef ref) async {
     final sessionId = await showSessionSearch(context);
     if (sessionId == null || !context.mounted) return;
-    ref.read(currentSessionProvider.notifier).select(sessionId);
     onClose();
   }
 
@@ -96,8 +97,11 @@ class SessionSearchBar extends ConsumerWidget {
   }
 }
 
-Future<String?> showSessionSearch(BuildContext context, {bool archivedOnly = false}) {
-  return Navigator.of(context).push<String>(
+Future<String?> showSessionSearch(BuildContext context, {bool archivedOnly = false}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final host = container.read(activeHostProvider);
+  final backend = container.read(activeAgentBackendProvider);
+  final id = await Navigator.of(context).push<String>(
     PageRouteBuilder<String>(
       transitionDuration: AppMotion.of(context, AppMotion.standard),
       reverseTransitionDuration: AppMotion.of(context, AppMotion.quick),
@@ -114,6 +118,21 @@ Future<String?> showSessionSearch(BuildContext context, {bool archivedOnly = fal
       },
     ),
   );
+  if (id == null ||
+      !context.mounted ||
+      container.read(activeHostProvider) != host ||
+      container.read(activeAgentBackendProvider) != backend) {
+    return null;
+  }
+  if (backend == null) {
+    container.read(currentSessionProvider.notifier).select(id);
+  } else {
+    final rows = container.read(agentSessionsProvider(null)).sessions;
+    final target = rows.where((s) => s.id == id).firstOrNull;
+    if (target == null) return null;
+    unawaited(container.read(agentChatProvider.notifier).resume(target));
+  }
+  return id;
 }
 
 class SessionSearchPage extends ConsumerStatefulWidget {
@@ -140,11 +159,18 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
   int _selectedIndex = 0;
   String _resultSignature = '';
   List<SessionSearchResult> _flatResults = const [];
+  List<AgentSessionRow>? _agentRows;
 
   @override
   void initState() {
     super.initState();
-    _field.addListener(() => ref.read(sessionSearchProvider.notifier).setInput(_field.value));
+    _field.addListener(() {
+      if (ref.read(activeAgentBackendProvider) == null) {
+        ref.read(sessionSearchProvider.notifier).setInput(_field.value);
+      } else {
+        setState(() => _selectedIndex = 0);
+      }
+    });
   }
 
   @override
@@ -173,6 +199,31 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
     return _selectedIndex;
   }
 
+  Widget _agentResults(List<AgentSessionRow> rows) {
+    final list = ref.watch(agentSessionsProvider(null));
+    final l10n = context.l10n;
+    if (rows.isEmpty && !list.loaded && !list.failed) return const AgentSessionSkeleton();
+    if (rows.isEmpty) {
+      return _Notice(
+        icon: AppIcons.noResults,
+        title: list.failed ? l10n.agentBackendHistoryFailed : l10n.shellNoMatchingChats,
+        body: l10n.shellSearchDifferentKeywords,
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      children: [
+        for (final (index, row) in rows.indexed)
+          AgentSessionTile(
+            key: index == _selectedIndex ? _highlightedKey : ValueKey(row.session.id),
+            row: (session: row.session, running: row.running, current: index == _selectedIndex),
+            folder: true,
+            onTap: () => Navigator.of(context).pop(row.session.id),
+          ),
+      ],
+    );
+  }
+
   void _scrollHighlightedIntoView(bool toStart) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = _highlightedKey.currentContext;
@@ -191,7 +242,7 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
   }
 
   void _moveSelection(int delta) {
-    final count = _flatResults.length;
+    final count = _agentRows?.length ?? _flatResults.length;
     if (count == 0) return;
     final base = _selectedIndex < 0 ? 0 : _selectedIndex;
     var next = (base + delta) % count;
@@ -202,6 +253,11 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
   }
 
   bool _activateHighlighted() {
+    if (_agentRows case final rows?) {
+      if (rows.isEmpty) return false;
+      Navigator.of(context).pop(rows[_selectedIndex].session.id);
+      return true;
+    }
     if (_flatResults.isEmpty) return false;
     final index = _selectedIndex.clamp(0, _flatResults.length - 1);
     final result = _flatResults[index];
@@ -245,6 +301,17 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final padding = MediaQuery.paddingOf(context);
+    final backend = ref.watch(activeAgentBackendProvider);
+    final query = _field.text.trim().toLowerCase();
+    final rows = _agentRows = backend == null
+        ? null
+        : [
+            for (final row in ref.watch(agentSessionRowsProvider(null)))
+              if ((!widget.archivedOnly || row.session.archived) &&
+                  (row.session.title.toLowerCase().contains(query) || row.session.cwd.toLowerCase().contains(query)))
+                row,
+          ];
+    if (rows != null && (_selectedIndex >= rows.length || _selectedIndex < 0)) _selectedIndex = 0;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dshSystemOverlay(theme.brightness),
       child: Focus(
@@ -306,13 +373,15 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
                   ),
                   Expanded(
                     child: ScrollEdgeFade(
-                      child: _SearchBody(
-                        now: widget.now,
-                        archivedOnly: widget.archivedOnly,
-                        highlightedKey: _highlightedKey,
-                        onResults: _syncResults,
-                        onPick: (id) => Navigator.of(context).pop(id),
-                      ),
+                      child: rows != null
+                          ? _agentResults(rows)
+                          : _SearchBody(
+                              now: widget.now,
+                              archivedOnly: widget.archivedOnly,
+                              highlightedKey: _highlightedKey,
+                              onResults: _syncResults,
+                              onPick: (id) => Navigator.of(context).pop(id),
+                            ),
                     ),
                   ),
                 ],
@@ -537,76 +606,76 @@ Future<void> _openArchived(
   SessionSummary session,
   ValueChanged<String> onPick,
 ) async {
-    final container = ProviderScope.containerOf(context, listen: false);
-    final owner = container.read(activeHostProvider);
-    final connection = container.read(activeConnectionProvider).value;
-    final generation = connection?.client.mux.generation;
-    final deletionOwner = captureSessionDeletionOwner(ref);
-    var retired = false;
-    final hosts = container.listen(activeHostProvider, (_, next) {
-      if (next != owner) retired = true;
-    });
-    final connections = container.listen(activeConnectionProvider, (_, next) {
-      if (next.isLoading || next.hasError || !identical(next.value, connection)) retired = true;
-    }, fireImmediately: true);
-    bool owned() =>
-        !retired && !hosts.closed && !connections.closed && identical(connection?.client.mux.generation, generation);
-    try {
-      final action = await showAppSheet<_ArchivedAction>(
-        context,
-        builder: (sheet) => SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SheetHeader(sessionTitle(session)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(kSheetGutter, 0, kSheetGutter, 8),
-                child: Text(
-                  context.l10n.shellRestoreBeforeOpening,
-                  style: Theme.of(sheet).textTheme.bodyMedium
-                      ?.copyWith(color: Theme.of(sheet).colorScheme.onSurfaceVariant),
+  final container = ProviderScope.containerOf(context, listen: false);
+  final owner = container.read(activeHostProvider);
+  final connection = container.read(activeConnectionProvider).value;
+  final generation = connection?.client.mux.generation;
+  final deletionOwner = captureSessionDeletionOwner(ref);
+  var retired = false;
+  final hosts = container.listen(activeHostProvider, (_, next) {
+    if (next != owner) retired = true;
+  });
+  final connections = container.listen(activeConnectionProvider, (_, next) {
+    if (next.isLoading || next.hasError || !identical(next.value, connection)) retired = true;
+  }, fireImmediately: true);
+  bool owned() =>
+      !retired && !hosts.closed && !connections.closed && identical(connection?.client.mux.generation, generation);
+  try {
+    final action = await showAppSheet<_ArchivedAction>(
+      context,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SheetHeader(sessionTitle(session)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(kSheetGutter, 0, kSheetGutter, 8),
+              child: Text(
+                context.l10n.shellRestoreBeforeOpening,
+                style: Theme.of(sheet).textTheme.bodyMedium
+                    ?.copyWith(color: Theme.of(sheet).colorScheme.onSurfaceVariant),
+              ),
+            ),
+            SheetGroup(
+              children: [
+                ListTile(
+                  leading: const Icon(AppIcons.unarchive),
+                  title: Text(context.l10n.shellRestoreAndOpen),
+                  onTap: () => Navigator.pop(sheet, _ArchivedAction.restore),
                 ),
-              ),
-              SheetGroup(
-                children: [
-                  ListTile(
-                    leading: const Icon(AppIcons.unarchive),
-                    title: Text(context.l10n.shellRestoreAndOpen),
-                    onTap: () => Navigator.pop(sheet, _ArchivedAction.restore),
-                  ),
-                  SessionDeleteTile(
-                    ids: [session.sessionId],
-                    owner: deletionOwner,
-                    archived: true,
-                    onTap: () => Navigator.pop(sheet, _ArchivedAction.delete),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-            ],
-          ),
+                SessionDeleteTile(
+                  ids: [session.sessionId],
+                  owner: deletionOwner,
+                  archived: true,
+                  onTap: () => Navigator.pop(sheet, _ArchivedAction.delete),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
         ),
-      );
-      if (!context.mounted) return;
-      if (action == _ArchivedAction.delete && deletionOwner != null) {
-        await deleteSessionsFlow(context, ref, [session.sessionId], owner: deletionOwner, archived: true);
-        return;
-      }
-      if (action != _ArchivedAction.restore || !owned()) return;
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      try {
-        await unarchiveSession(ref, session.sessionId);
-        if (context.mounted && owned()) onPick(session.sessionId);
-      } catch (_) {
-        if (context.mounted && owned()) messenger?.showSnackBar(SnackBar(content: Text(appL10n.shellRestoreFailed)));
-      }
-    } finally {
-      deletionOwner?.close();
-      hosts.close();
-      connections.close();
+      ),
+    );
+    if (!context.mounted) return;
+    if (action == _ArchivedAction.delete && deletionOwner != null) {
+      await deleteSessionsFlow(context, ref, [session.sessionId], owner: deletionOwner, archived: true);
+      return;
     }
+    if (action != _ArchivedAction.restore || !owned()) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await unarchiveSession(ref, session.sessionId);
+      if (context.mounted && owned()) onPick(session.sessionId);
+    } catch (_) {
+      if (context.mounted && owned()) messenger?.showSnackBar(SnackBar(content: Text(appL10n.shellRestoreFailed)));
+    }
+  } finally {
+    deletionOwner?.close();
+    hosts.close();
+    connections.close();
+  }
 }
 
 class SearchResultTile extends StatelessWidget {
@@ -677,9 +746,7 @@ class SearchResultTile extends StatelessWidget {
               builder: (context, t, child) {
                 final base = sessionSelectionColor(context);
                 final currentFill = base.withValues(alpha: base.a * t);
-                final fill = highlighted
-                    ? Color.alphaBlend(desktopHoverFill(context), currentFill)
-                    : currentFill;
+                final fill = highlighted ? Color.alphaBlend(desktopHoverFill(context), currentFill) : currentFill;
                 return Ink(
                   decoration: ShapeDecoration(color: fill, shape: shape),
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),

@@ -8,7 +8,7 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/agent_install_state.dart';
 import '../../state/host_projection.dart';
-import '../../state/connection_state.dart';
+import '../../state/agent_backend_state.dart';
 import '../common/app_dialog.dart';
 import '../common/list_page_row.dart';
 import '../theme/app_icons.dart';
@@ -22,7 +22,7 @@ Future<void> confirmAgentMaintenance(
   String? version,
   String? current,
 }) async {
-  final connection = ref.read(activeConnectionProvider).value;
+  final connection = ref.read(chatConnectionProvider);
   if (connection == null) return;
   final l10n = context.l10n;
   final title = version != null
@@ -47,14 +47,14 @@ Future<void> confirmAgentMaintenance(
       ],
     ),
   );
-  if (confirmed != true || !context.mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
+  if (confirmed != true || !context.mounted || !identical(connection, ref.read(chatConnectionProvider))) return;
   final jobs = ref.read(agentInstallsProvider.notifier);
   final failure = await (version != null
       ? jobs.update(backend, version, exact: true)
       : update == null
       ? jobs.reload(backend)
       : jobs.update(backend, update.latest!));
-  if (!context.mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
+  if (!context.mounted || !identical(connection, ref.read(chatConnectionProvider))) return;
   if (failure == null) Feel.finished();
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
@@ -81,7 +81,7 @@ class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
   bool checking = false;
 
   Future<void> _check({bool versions = false}) async {
-    final connection = ref.read(activeConnectionProvider).value;
+    final connection = ref.read(chatConnectionProvider);
     if (connection == null) return;
     setState(() => checking = true);
     final channel = connection.client.openAgentChannel();
@@ -89,7 +89,7 @@ class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
       if (versions) {
         final backend = widget.backend;
         final releases = await channel.backendVersions(backend.id);
-        if (!mounted || !identical(connection, ref.read(activeConnectionProvider).value)) return;
+        if (!mounted || !identical(connection, ref.read(chatConnectionProvider))) return;
         var matches = releases.versions;
         final picked = await showAppDialog<String>(
           context: context,
@@ -118,7 +118,7 @@ class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
                           return ListTile(
                             title: Text(version),
                             selected: version == releases.current,
-                            trailing: version == releases.current ? const Icon(Icons.check) : null,
+                            trailing: version == releases.current ? const Icon(AppIcons.selected) : null,
                             onTap: () => Navigator.pop(dialog, version),
                           );
                         },
@@ -134,13 +134,13 @@ class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
         if (mounted &&
             picked != null &&
             picked != releases.current &&
-            identical(connection, ref.read(activeConnectionProvider).value)) {
+            identical(connection, ref.read(chatConnectionProvider))) {
           await confirmAgentMaintenance(context, ref, backend, version: picked, current: releases.current);
         }
         return;
       }
       await channel.backendUpdates(backend: widget.backend.id, refresh: true);
-      if (mounted && identical(connection, ref.read(activeConnectionProvider).value)) {
+      if (mounted && identical(connection, ref.read(chatConnectionProvider))) {
         ref.invalidate(agentUpdatesProvider);
       }
     } on DshException catch (error) {
