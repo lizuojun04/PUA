@@ -417,3 +417,131 @@ fn reordered_visuals_keep_independent_slots_in_the_final_reply() {
         assert!(Arc::ptr_eq(&ids[old], &s.rows[0].diagrams[idx].src));
     }
 }
+
+#[test]
+fn adjacent_display_formulas_share_a_frame_but_keep_individual_previews() {
+    for mode in [Mode::Kitty, Mode::Tmux] {
+        let mut s = chat(
+            "$$x$$\n\\[y^2\\]\n\n~~~math\nz^3\n~~~\n\nText\n\n$$a$$\n\n$$b$$\n\n### Heading\n\n$$c$$",
+        );
+        s.visual.mode = mode;
+        for width in [90, 32, 100] {
+            let text = rendered(&mut s, width);
+            assert_eq!(text.matches('╭').count(), 3, "{text}");
+            assert_eq!(text.matches('╰').count(), 3);
+            assert_eq!(s.placements.len(), 6);
+            assert_eq!(s.visual.visible.len(), 6);
+            for i in [0, 1, 3] {
+                let upper = s.placements[i].area;
+                let lower = s.placements[i + 1].area;
+                assert_eq!(upper.bottom() + 1, lower.top());
+                assert!(lower.right() < width);
+            }
+        }
+        press(&mut s, F(1));
+        press(&mut s, Char('m'));
+        press(&mut s, Char('n'));
+        press(&mut s, Char('c'));
+        assert_eq!(s.out.last().unwrap()["text"], "y^2");
+    }
+}
+
+#[test]
+fn streaming_wider_formula_expands_the_whole_frame_and_preserves_the_first_image() {
+    let mut s = chat("$$a$$");
+    s.visual.mode = Mode::Kitty;
+    rendered(&mut s, 112);
+    let first = s.rows[0].diagrams[0].src.clone();
+    s.receive(json!({"edits":[[0,{"append":"\n\n$$a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r$$"}]]}))
+        .unwrap();
+    rendered(&mut s, 112);
+    assert!(Arc::ptr_eq(&first, &s.rows[0].diagrams[0].src));
+    let lines = s.rows[0].lines(108, false, "");
+    let borders: Vec<_> = lines.iter().filter(|line| line.width() != 0).collect();
+    let size = borders[0].width();
+    assert!(size > 56 && size <= 108);
+    assert!(borders.iter().all(|l| l.width() == size));
+    assert!(
+        borders[1..borders.len() - 1]
+            .iter()
+            .all(|l| l.to_string().trim().starts_with('│'))
+    );
+    s.receive(json!({"edits":[[0,{"append":"\n\n$x$\n\n$$b$$"}]]}))
+        .unwrap();
+    assert_eq!(rendered(&mut s, 112).matches('╭').count(), 2);
+}
+
+#[test]
+fn shared_formula_frames_respect_quotes_and_fallback_content() {
+    let mut s = chat("> $$a$$\n>\n> $$b$$\n\n$$c$$\n\n$$\\unknown{x}$$\n\n$$d$$");
+    s.visual.mode = Mode::Kitty;
+    let text = rendered(&mut s, 76);
+    assert_eq!(text.matches('╭').count(), 4, "{text}");
+    assert!(text.contains(r"\unknown{x}"));
+    assert_eq!(s.placements.len(), 4);
+    assert_eq!(
+        s.placements[0].area.bottom() + 1,
+        s.placements[1].area.top()
+    );
+}
+
+#[test]
+fn content_frames_use_muted_edges_and_hints_with_bright_titles() {
+    let mut s = chat(
+        "~~~python\nx = 1\n~~~\n\n![test](plot.png)\n\n~~~mermaid\nflowchart LR\n A --> B\n~~~",
+    );
+    s.rows[0].lines(80, false, "");
+    for d in &mut s.rows[0].diagrams {
+        d.art = Some(Art::Image(
+            Texture::from_png(Mode::Kitty, String::new()),
+            120,
+            60,
+        ));
+    }
+    s.rows[0].invalidate_text();
+    let buf = screen(&mut s, 84, 38);
+    let mut titles = vec![];
+    for cells in buf.content.chunks(84) {
+        let Some(x) = cells.iter().position(|c| c.symbol() == "╭") else {
+            continue;
+        };
+        let title = cells[x + 3..]
+            .iter()
+            .take_while(|c| c.symbol() != " ")
+            .map(|c| c.symbol())
+            .collect::<String>();
+        let end = cells.iter().position(|c| c.symbol() == "╮").unwrap();
+        for (i, cell) in cells[x..=end].iter().enumerate() {
+            let expected = if (3..3 + title.len()).contains(&i) {
+                palette::AQUA
+            } else {
+                palette::OVERLAY1
+            };
+            assert_eq!(cell.fg, expected, "{title} at {i}");
+        }
+        titles.push(title);
+    }
+    assert_eq!(titles, ["python", "image", "mermaid"]);
+    assert_eq!(rows(&buf).matches("F1 m preview").count(), 2);
+}
+
+#[test]
+fn scrolling_inside_a_shared_frame_only_previews_visible_formulas() {
+    let mut s = chat(&("$$x$$\n\n".repeat(6) + "$$y$$"));
+    s.visual.mode = Mode::Kitty;
+    rendered(&mut s, 80);
+    press(&mut s, F(1));
+    press(&mut s, Home);
+    screen(&mut s, 80, 12);
+    assert_eq!(s.visual.visible.first(), Some(&(0, 0)));
+    assert!(s.visual.visible.len() < 7);
+    press(&mut s, End);
+    screen(&mut s, 80, 12);
+    assert_ne!(s.visual.visible.first(), Some(&(0, 0)));
+    assert_eq!(s.visual.visible.last(), Some(&(0, 6)));
+    assert_eq!(s.placements.len(), s.visual.visible.len());
+    press(&mut s, Char('m'));
+    press(&mut s, Char('p'));
+    press(&mut s, Char('c'));
+    assert_eq!(s.out.last().unwrap()["text"], "y");
+}

@@ -24,7 +24,6 @@ use unicode_width::UnicodeWidthStr;
 
 pub type Lines = Vec<Line<'static>>;
 const USER_RULE: Color = palette::SAPPHIRE;
-const CODE_RULE: Color = palette::AQUA;
 const HEADING: Color = palette::SAPPHIRE;
 const INLINE_CODE: Color = palette::AQUA;
 const LINK: Color = palette::SAPPHIRE;
@@ -207,16 +206,33 @@ pub(crate) fn code_block(src: &str, lang: &str, width: usize) -> Lines {
     let label = if lang.is_empty() { "text" } else { lang };
     let content = body.iter().map(Line::width).max().unwrap_or(0);
     let natural = (content + 4).max(label.width() + 6);
-    framed_block(body, label, width.min(natural), CODE_RULE)
+    content_frame(body, label, "", width.min(natural))
 }
-pub(crate) fn framed_block(mut body: Lines, label: &str, width: usize, border: Color) -> Lines {
+pub(crate) fn content_frame(body: Lines, label: &str, hint: &str, width: usize) -> Lines {
+    framed_block(body, label, hint, width, palette::OVERLAY1, palette::AQUA)
+}
+fn framed_block(
+    mut body: Lines,
+    label: &str,
+    hint: &str,
+    width: usize,
+    border: Color,
+    title: Color,
+) -> Lines {
     if width < 7 {
         return body;
     }
-    let label = crate::sessions::clip(label.to_owned(), (width - 6) as u16, false);
+    let label = crate::sessions::clip(label.to_owned(), (width - 6 - hint.width()) as u16, false);
     let inner = width - 4;
-    let rule = "─".repeat(inner - label.width() - 1);
-    let mut lines = vec![Line::from(format!("╭─ {label} {rule}╮")).fg(border)];
+    let rule = "─".repeat(inner - label.width() - hint.width() - 1);
+    let mut lines = vec![
+        Line::from(vec![
+            "╭─ ".into(),
+            label.fg(title),
+            format!("{hint} {rule}╮").into(),
+        ])
+        .fg(border),
+    ];
     if body.is_empty() {
         body.push(Line::default());
     }
@@ -847,7 +863,7 @@ impl Row {
                     let height = crate::history::height(self.image_refs.len(), width);
                     let mut content = vec![Line::default(); height];
                     content.extend(body);
-                    framed_block(content, "User", width, USER_RULE)
+                    framed_block(content, "User", "", width, USER_RULE, USER_RULE)
                 }
                 "assistant" => markdown_body(&text, width, cwd, Some(&mut self.diagrams)),
                 "markdown" => markdown(&text, width, cwd),

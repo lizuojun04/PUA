@@ -1,4 +1,4 @@
-use super::{Art, Diagram, Output, cell_size, palette, rich, unicode};
+use super::{Art, Diagram, Kind, Output, cell_size, palette, placeholder, rich, unicode};
 use latex_rust::{
     Color, Dim, MathFont, MathNode, MathStyle, SvgOptions, layout_with_em_size_pt, render_svg,
 };
@@ -104,33 +104,26 @@ impl Diagram {
         let pad = " ".repeat(cols.saturating_sub(text.width()));
         (text + &pad).fg(palette::TEAL)
     }
-    pub(super) fn formula(&mut self, width: usize) -> rich::Lines {
-        let inner = width.saturating_sub(4);
+    fn measure_formula(&mut self, width: usize) -> bool {
+        let (Kind::Display, Some(Art::Image(_, w, h))) = (self.kind, &self.art) else {
+            return false;
+        };
+        let (cw, ch) = cell_size();
+        let natural = (*w as f32 * ch / (cw * EM * 0.88)).round() as usize;
+        self.width = natural.clamp(1, width - 4);
+        self.height = (self.width as f32 * cw * (*h as f32) / (*w as f32 * ch))
+            .round()
+            .max(1.) as usize;
+        true
+    }
+
+    fn single_line(&self) -> bool {
+        let src = self.src.trim();
+        !src.contains('\n') && !src.contains(r"\\")
+    }
+
+    pub(super) fn formula_text(&self, width: usize) -> rich::Lines {
         match &self.art {
-            Some(Art::Image(_, w, h)) if width >= 7 => {
-                let (cw, ch) = cell_size();
-                let natural = (*w as f32 * ch / (cw * EM * 0.88)).round() as usize;
-                self.width = natural.clamp(1, inner);
-                let rows = (self.width as f32 * cw * (*h as f32) / (*w as f32 * ch))
-                    .round()
-                    .max(1.) as usize;
-                let frame = (self.width + 8).max(56).min(width);
-                let margin = (width - frame) / 2;
-                self.left += margin + (frame - self.width) / 2;
-                let mut lines = vec![
-                    Line::from(format!("{}╭{}╮", " ".repeat(margin), "─".repeat(frame - 2)))
-                        .fg(palette::OVERLAY1),
-                ];
-                let middle =
-                    Line::from(format!("{}│{}│", " ".repeat(margin), " ".repeat(frame - 2)))
-                        .fg(palette::OVERLAY1);
-                lines.resize(rows + 1, middle);
-                lines.push(
-                    Line::from(format!("{}╰{}╯", " ".repeat(margin), "─".repeat(frame - 2)))
-                        .fg(palette::OVERLAY1),
-                );
-                lines
-            }
             Some(Art::Text(lines)) => {
                 let cols = lines.iter().map(Line::width).max().unwrap_or(0);
                 if cols > width {
@@ -149,4 +142,66 @@ impl Diagram {
             _ => rich::code_block(&self.src, "math", width),
         }
     }
+}
+
+// Each formula needs its own image bounds and source for scrolling and F1 preview.
+pub(super) fn frame(
+    items: &mut [Diagram],
+    first: usize,
+    prefix: &Line<'static>,
+    lines: &mut std::vec::IntoIter<Line<'static>>,
+    width: usize,
+    top: usize,
+) -> Option<rich::Lines> {
+    if width < 7 || !items[first].measure_formula(width) {
+        return None;
+    }
+    let mut group = vec![first];
+    let mut widest = items[first].width;
+    if items[first].single_line() {
+        let mut consumed = 0;
+        for (i, row) in lines.as_slice().iter().enumerate() {
+            let Some(rest) = row.spans.strip_prefix(prefix.spans.as_slice()) else {
+                break;
+            };
+            if rest
+                .iter()
+                .all(|s| !placeholder(s) && s.content.trim().is_empty())
+            {
+                continue;
+            }
+            let [span] = rest else { break };
+            if !placeholder(span) {
+                break;
+            }
+            let id = span.content.trim().parse::<usize>().unwrap();
+            let next = &mut items[id];
+            if !next.single_line() || !next.measure_formula(width) {
+                break;
+            }
+            group.push(id);
+            widest = widest.max(next.width);
+            consumed = i + 1;
+        }
+        if consumed > 0 {
+            lines.nth(consumed - 1);
+        }
+    }
+    let frame = (widest + 8).max(56).min(width);
+    let margin = (width - frame) / 2;
+    let pad = " ".repeat(margin);
+    let rule = "─".repeat(frame - 2);
+    let mut body = vec![Line::from(format!("{pad}╭{rule}╮")).fg(palette::OVERLAY1)];
+    let middle = Line::from(format!("{pad}│{}│", " ".repeat(frame - 2))).fg(palette::OVERLAY1);
+    for (index, id) in group.into_iter().enumerate() {
+        let d = &mut items[id];
+        if index > 0 {
+            body.push(middle.clone());
+        }
+        d.top = top + body.len();
+        d.left = prefix.width() + margin + (frame - d.width) / 2;
+        body.resize(body.len() + d.height, middle.clone());
+    }
+    body.push(Line::from(format!("{pad}╰{rule}╯")).fg(palette::OVERLAY1));
+    Some(body)
 }

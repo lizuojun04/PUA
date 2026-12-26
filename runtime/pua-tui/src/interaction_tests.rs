@@ -576,7 +576,7 @@ fn user_and_code_frames_have_distinct_foregrounds_and_no_background() {
         let (user, code) = if theme == "plain" {
             (Color::Reset, Color::Reset)
         } else {
-            (crate::palette::SAPPHIRE, crate::palette::AQUA)
+            (crate::palette::SAPPHIRE, crate::palette::OVERLAY1)
         };
         assert_eq!(borders, [[user; 6], [code; 6]].concat());
         assert!(buf.content.iter().all(|cell| cell.bg == Color::Reset));
@@ -627,7 +627,7 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
             .unwrap()
             .fg
     };
-    assert_eq!(fg("╭"), crate::palette::AQUA);
+    assert_eq!(fg("╭"), crate::palette::OVERLAY1);
     assert_eq!(fg("┼"), crate::palette::AQUA);
     assert_eq!(fg("K"), crate::palette::TEXT);
     assert_eq!(fg("B"), crate::palette::TEXT);

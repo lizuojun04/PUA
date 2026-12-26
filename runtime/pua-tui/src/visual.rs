@@ -91,15 +91,15 @@ impl Diagram {
 
     fn lines(&mut self, width: usize, interactive: bool) -> Lines {
         if self.kind == Kind::Display {
-            return self.formula(width);
+            return self.formula_text(width);
         }
         let available = width.saturating_sub(4);
         let picture = self.kind == Kind::Picture;
         let name = if picture { "image" } else { "mermaid" };
         let hint = if interactive && width >= 30 {
-            format!("{name} · F1 m preview")
+            " · F1 m preview"
         } else {
-            name.to_owned()
+            ""
         };
         let (lines, cols) = match &self.art {
             Some(Art::Image(_, w, h)) if width >= 7 => {
@@ -135,12 +135,7 @@ impl Diagram {
                             first
                         })
                         .collect();
-                    return rich::framed_block(
-                        rows,
-                        &format!("{name} · F1 m pan"),
-                        width,
-                        palette::AQUA,
-                    );
+                    return rich::content_frame(rows, name, " · F1 m pan", width);
                 }
                 (lines.clone(), cols)
             }
@@ -148,10 +143,10 @@ impl Diagram {
             _ if picture => return vec![Line::from("[Image not found]".fg(palette::CORAL))],
             _ => return rich::code_block(&self.src, "mermaid", width),
         };
-        let frame = (cols + 4).max(hint.width() + 6).min(width);
+        let frame = (cols + 4).max(name.width() + hint.width() + 6).min(width);
         self.left += (frame - cols) / 2;
         self.width = cols;
-        rich::framed_block(lines, &hint, frame, palette::AQUA)
+        rich::content_frame(lines, name, hint, frame)
     }
 }
 
@@ -207,7 +202,8 @@ impl<'a> Layout<'a> {
             return lines;
         }
         let mut out = Lines::new();
-        for mut line in lines {
+        let mut lines = lines.into_iter();
+        while let Some(mut line) = lines.next() {
             let mut x = 0;
             let mut block = None;
             for span in &mut line.spans {
@@ -227,9 +223,15 @@ impl<'a> Layout<'a> {
             }
             if let Some(id) = block {
                 line.spans.pop();
-                let d = &mut self.items[id];
-                let body = d.lines(width.saturating_sub(x).max(1), self.cache.is_some());
-                d.height = body.len();
+                let available = width.saturating_sub(x).max(1);
+                let body =
+                    math::frame(&mut self.items, id, &line, &mut lines, available, out.len())
+                        .unwrap_or_else(|| {
+                            let d = &mut self.items[id];
+                            let body = d.lines(available, self.cache.is_some());
+                            d.height = body.len();
+                            body
+                        });
                 for mut row in body {
                     row.spans.splice(0..0, line.spans.clone());
                     out.push(row);
@@ -365,7 +367,7 @@ impl State {
                 if d.width == 0 || d.left + d.width > usize::from(rect.width) {
                     continue;
                 }
-                let border = usize::from(d.kind != Kind::Inline);
+                let border = usize::from(matches!(d.kind, Kind::Picture | Kind::Mermaid));
                 let height = d.height - 2 * border;
                 let y = y + border as isize;
                 let skip = (-y).max(0) as usize;
