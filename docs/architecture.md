@@ -155,7 +155,7 @@ app/lib/main.dart (帧探针 -> 并行加载语言/LocalPaths -> Feel.load -> �
   - **iOS 专有**：`dsh/guest`（+ `/events`）、`dsh/phone_link`（+ `/events`）、`dsh/startup`（以及 `dsh/phone` 子集）。
   - **HarmonyOS 专有**：`dsh/attachment-files`、`dsh/authorized-workspaces`、`dsh/paste`、`dsh/secrets`、`dsh/streaming_asr`。
 
-桌面对话和工作区 Markdown 预览共用 `app/lib/ui/chat/render/markdown_body.dart`。`markdown_spacing.dart` 根据实际折行调整一级列表及表格行距。任一数据行折行时，整张表的数据行之间统一留一行，表尾不追加。表格列宽拖动由 `table_resize.dart` 处理，`mermaid_preview.dart` 在桌面使用 Flutter 本地绘图，移动端使用 WebView。
+桌面和移动端的对话与工作区 Markdown 预览共用 `app/lib/ui/chat/render/markdown_body.dart`。`markdown_spacing.dart` 根据实际折行调整一级列表行距。TUI、桌面和移动端的 Markdown 表格在相邻行之间始终显示一条横线，单元格折行时不额外留白，表尾不加线。表格列宽拖动由 `table_resize.dart` 处理，`mermaid_preview.dart` 在桌面使用 Flutter 本地绘图，移动端使用 WebView。
 
 ### 2.2 统一连接装配与对话事件流
 

@@ -240,27 +240,31 @@ fn tables(groups: &[Vec<Lines>], width: usize) -> Lines {
     out
 }
 fn draw_table(rows: &[Lines], sizes: &[usize], out: &mut Lines) {
-    let cells = rows
-        .iter()
-        .map(|r| {
-            sizes
-                .iter()
-                .enumerate()
-                .map(|(k, &w)| {
-                    r.get(k)
-                        .into_iter()
-                        .flat_map(cell_lines)
-                        .flat_map(|spans| wrap(Line::from(spans.to_vec()), w))
-                        .collect::<Lines>()
-                })
-                .collect::<Vec<_>>()
-        })
-        .collect::<Vec<_>>();
-    let spaced = cells.iter().skip(1).flatten().any(|cell| cell.len() > 1);
-    for (i, cells) in cells.into_iter().enumerate() {
+    let rule = Line::from(
+        sizes
+            .iter()
+            .map(|w| "─".repeat(*w))
+            .collect::<Vec<_>>()
+            .join("─┼─"),
+    )
+    .fg(TABLE_RULE);
+    for (i, row) in rows.iter().enumerate() {
+        if i > 0 {
+            out.push(rule.clone());
+        }
+        let cells = sizes
+            .iter()
+            .enumerate()
+            .map(|(k, &w)| {
+                row.get(k)
+                    .into_iter()
+                    .flat_map(cell_lines)
+                    .flat_map(|spans| wrap(Line::from(spans.to_vec()), w))
+                    .collect::<Lines>()
+            })
+            .collect::<Vec<_>>();
         let height = cells.iter().map(Vec::len).max().unwrap_or(0);
-        let spacer = spaced && i > 0 && i + 1 < rows.len();
-        for y in 0..height + usize::from(spacer) {
+        for y in 0..height {
             let mut line = Line::default();
             for (k, (cell, &size)) in cells.iter().zip(sizes).enumerate() {
                 if k > 0 {
@@ -274,18 +278,6 @@ fn draw_table(rows: &[Lines], sizes: &[usize], out: &mut Lines) {
                 line.push_span(" ".repeat(pad));
             }
             out.push(if i == 0 { line.bold() } else { line });
-        }
-        if i == 0 {
-            out.push(
-                Line::from(
-                    sizes
-                        .iter()
-                        .map(|w| "─".repeat(*w))
-                        .collect::<Vec<_>>()
-                        .join("─┼─"),
-                )
-                .fg(TABLE_RULE),
-            );
         }
     }
 }
@@ -975,40 +967,36 @@ mod flow_tests {
         let rows: Vec<_> = lines.iter().map(ToString::to_string).collect();
         assert_eq!(rows.len(), 7, "{rows:?}");
         assert!(rows[4].ends_with("three"));
-        assert_eq!(rows[5].trim(), "│");
+        assert_eq!(rows[5], rows[1]);
         assert!(rows[6].contains("<br>"));
         assert!(lines.iter().all(|l| l.width() == lines[0].width()));
     }
 
     #[test]
-    fn only_the_last_row_wraps_but_all_rows_are_spaced() {
+    fn rules_precede_each_row_even_when_only_the_last_wraps() {
         let lines = markdown("|a|b|\n|---|---|\n|x|1|\n|y|2|\n|z|3<br>4|", 40, "");
         let rows: Vec<_> = lines.iter().map(ToString::to_string).collect();
         assert_eq!(rows.len(), 8);
-        assert_eq!(rows[3].trim(), "│");
-        assert_eq!(rows[5].trim(), "│");
+        assert_eq!(rows[3], rows[1]);
+        assert_eq!(rows[5], rows[1]);
         assert!(rows[7].trim_end().ends_with('4'));
     }
 
     #[test]
-    fn wrapping_spaces_every_body_row_and_never_extends_the_last_row() {
+    fn rules_separate_logical_rows_at_every_width_without_a_bottom_rule() {
         let text =
             "|A|B|C|\n|---|---|---|\n|x|abcdefghij|123456789012|\n|y|b|c|\n|z|long entry|end|";
-        for (width, expected) in [(80, 0), (20, 2), (80, 0)] {
+        for width in [80, 20, 80] {
             let lines = markdown(text, width, "");
             let rows: Vec<_> = lines.iter().map(ToString::to_string).collect();
-            let blank = |s: &String| s.chars().all(|c| c == ' ' || c == '│');
-            assert_eq!(
-                rows.iter().filter(|s| blank(s)).count(),
-                expected,
-                "{rows:?}"
-            );
-            let next = rows.iter().position(|s| s.starts_with('y')).unwrap();
-            let spaced = expected > 0;
-            assert_eq!(blank(&rows[next - 1]), spaced);
-            assert_eq!(blank(&rows[next + 1]), spaced);
-            assert!(rows[next + 1 + usize::from(spaced)].starts_with('z'));
-            assert!(!blank(rows.last().unwrap()));
+            assert_eq!(rows[1].matches('┼').count(), 2);
+            assert_eq!(rows.iter().filter(|s| s.contains('┼')).count(), 3);
+            for label in ['x', 'y', 'z'] {
+                let start = rows.iter().position(|s| s.starts_with(label)).unwrap();
+                assert_eq!(lines[start - 1], lines[1]);
+            }
+            assert!(rows.last().unwrap().contains('│'));
+            assert!(rows.iter().all(|s| !s.trim_matches([' ', '│']).is_empty()));
             assert!(lines.iter().all(|l| l.width() == lines[0].width()));
         }
     }

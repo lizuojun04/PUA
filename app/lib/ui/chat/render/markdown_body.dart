@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show DshRemoteException;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderTable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
@@ -31,7 +32,6 @@ import 'markdown_image.dart';
 import 'markdown_math.dart';
 import 'markdown_prepare.dart';
 import 'markdown_split.dart';
-import 'markdown_spacing.dart';
 import 'math_syntax.dart';
 import 'stream_repair.dart';
 import 'table_resize.dart';
@@ -213,7 +213,7 @@ class MarkdownBody extends StatefulWidget {
           borderRadius: Radius.zero,
           headerBackground: tableFills.header,
           rowStripeColor: tableFills.stripe,
-          cellPadding: markdownCellPadding,
+          cellPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           columnWidth: const _CappedIntrinsicColumnWidth(_maxColumnWidth),
           overflow: TableOverflow.scroll,
         ),
@@ -744,7 +744,11 @@ class _CappedIntrinsicColumnWidth extends TableColumnWidth {
 
   double _widest(Iterable<RenderBox> cells, double Function(RenderBox) measure) {
     if (cells.isNotEmpty) {
-      scheduleTableSpacing(cells.first);
+      // gpt_markdown exposes only a uniform border. Keep its rich cells and inner rules.
+      final table = cells.first.parent;
+      if (table case RenderTable(:final border?) when border.bottom != BorderSide.none) {
+        table.border = TableBorder.symmetric(inside: border.horizontalInside);
+      }
       final width = manualColumnWidth(cells.first);
       if (width != null) return width;
     }

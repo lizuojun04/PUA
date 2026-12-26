@@ -684,8 +684,9 @@ test(
     await send('%0', 'Escape');
     await expect('%0', 'Select before sending');
     await send('%0', '/help', 'Enter');
-    await expect('%0', 'Ctrl+B / Ctrl+F');
     await expect('%0', '─┼─');
+    await send('%0', 'PageDown');
+    await expect('%0', 'Ctrl+B / Ctrl+F');
     await send('%0', 'G');
     await expect('%0', 'Leave this window');
     await send('%0', 'Escape');

@@ -94,19 +94,22 @@ void main() {
         expect(tester.getTopLeft(quote).dx, greaterThan(tester.getTopLeft(body).dx));
         expect(boxes.last.left, closeTo(boxes.first.left, 1));
       });
-      testWidgets('any wrapped row spaces all data rows except the last', (tester) async {
+      testWidgets('tables keep only inner rules and no added gaps as cells wrap', (tester) async {
         const long = 'a long table cell that wraps onto the next line';
         double? compactHeight;
         for (final wrapped in [-1, 0, 1, 2, -1]) {
           final rows = List.generate(3, (i) => '|$i|${wrapped == i ? long : 'short'}|');
           await show(tester, ['|Key|Value|', '|---|---|', ...rows].join('\n'), 560);
           final grid = tester.renderObject<RenderTable>(find.byType(Table));
-          double height(int i) => grid.row(i + 1).first.size.height;
+          final border = grid.border!;
+          expect(border.horizontalInside.style, BorderStyle.solid);
+          expect(border.verticalInside, border.horizontalInside);
+          expect(border.bottom, BorderSide.none);
+          expect(border.top, BorderSide.none);
+          double height(int i) => grid.getRowBox(i + 1).height;
           compactHeight ??= height(0);
           for (var i = 0; i < 3; i++) {
-            if (i == wrapped) continue;
-            final spaced = wrapped >= 0 && i != 2;
-            expect(height(i) - compactHeight, spaced ? greaterThan(10) : closeTo(0, 1));
+            expect(height(i) - compactHeight, i == wrapped ? greaterThan(10) : closeTo(0, 1));
           }
         }
       });
