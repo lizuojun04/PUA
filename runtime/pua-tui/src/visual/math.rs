@@ -19,6 +19,7 @@ pub(super) fn render(src: &str, display: bool, graphics: bool, table: bool) -> O
 
 pub(super) const EM: f32 = 64.;
 pub(super) const ROW: f32 = 76.;
+const FRAME_INSET: usize = 4;
 fn raster(ast: &MathNode, display: bool, table: bool) -> Option<Output> {
     static FONT: LazyLock<Option<MathFont>> = LazyLock::new(|| MathFont::stix_two_math().ok());
     let font = FONT.as_ref()?;
@@ -111,7 +112,7 @@ impl Diagram {
         };
         let (cw, ch) = cell_size();
         let natural = (*w as f32 * ch / (cw * EM * 0.88)).round() as usize;
-        self.width = natural.clamp(1, width - 4);
+        self.width = natural.clamp(1, width.saturating_sub(2 * FRAME_INSET).max(1));
         self.height = (self.width as f32 * cw * (*h as f32) / (*w as f32 * ch))
             .round()
             .max(1.) as usize;
@@ -188,7 +189,7 @@ pub(super) fn frame(
             lines.nth(consumed - 1);
         }
     }
-    let frame = (widest + 8).max(56).min(width);
+    let frame = (widest + 2 * FRAME_INSET).min(width);
     let margin = (width - frame) / 2;
     let pad = " ".repeat(margin);
     let rule = "─".repeat(frame - 2);

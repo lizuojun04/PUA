@@ -308,6 +308,61 @@ fn formulas_do_not_escape_table_or_quote_bounds() {
 }
 
 #[test]
+fn adjacent_blocks_share_one_gap_and_do_not_touch_prose() {
+    let mut s = chat(
+        "当 $$x=2$$ 时\n\n~~~python\nx = 2\n~~~\n![](a.png)\n~~~mermaid\nflowchart LR\n A --> B\n~~~\n\n![](b.png) after",
+    );
+    let row = &mut s.rows[0];
+    row.lines(80, false, "");
+    for d in &mut row.diagrams {
+        d.art = Some(Art::Image(
+            Texture::from_png(Mode::Kitty, String::new()),
+            128,
+            64,
+        ));
+    }
+    row.invalidate_text();
+    for width in [80, 28] {
+        let lines = row.lines(width, false, "");
+        let mut blocks = vec![];
+        for (i, line) in lines.iter().enumerate() {
+            let text = line.to_string();
+            if text.trim_start().starts_with('╭') {
+                blocks.push(i);
+                assert_eq!(lines[i - 1].width(), 0);
+                assert_ne!(lines[i - 2].width(), 0);
+            } else if text.trim_start().starts_with('╰') {
+                assert_eq!(lines[i + 1].width(), 0);
+                assert_ne!(lines[i + 2].width(), 0);
+            }
+        }
+        assert_eq!(blocks.len(), 5);
+        assert_eq!(lines[0].to_string().trim(), "当");
+        assert_eq!(lines[blocks[1] - 2].to_string(), "时");
+        assert_eq!(lines[lines.len() - 2].to_string(), "after");
+    }
+}
+
+#[test]
+fn centered_frame_follows_the_widest_formula_even_below_56_columns() {
+    for source in ["$$y=x^2$$", "$$x$$\n\n$$a+b=c$$"] {
+        let mut s = chat(source);
+        s.visual.mode = Mode::Kitty;
+        for width in [96, 23, 110] {
+            rendered(&mut s, width);
+            let row = &mut s.rows[0];
+            let available = usize::from(width - 4);
+            let top = row.lines(available, false, "")[0].to_string();
+            let frame = top.trim().chars().count();
+            let widest = row.diagrams.iter().max_by_key(|d| d.width).unwrap();
+            assert_eq!(frame, widest.width + 8);
+            assert_eq!(top.find('╭'), Some((available - frame) / 2));
+            assert_eq!(widest.left, (available - frame) / 2 + 4);
+        }
+    }
+}
+
+#[test]
 fn picture_frames_have_one_gap_after_content_and_none_at_the_start() {
     let mut s = chat(
         "![](first.png)![](second.png)\n\nCaption\n\n![](third.png)\n\n![Alt](alt.png)\n\n[![Link](link.png)](page.md)\n\n|Images|\n|---|\n|![](a.png)![](b.png)|",

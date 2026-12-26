@@ -251,10 +251,18 @@ fn gap(out: &mut Lines) {
         out.push(Line::default());
     }
 }
+
+// Space whole blocks before resolving visual placeholders. Neighbours share
+// the same gap, and blocks() removes the final gap at each nesting level.
+fn push_block(out: &mut Lines, block: impl IntoIterator<Item = Line<'static>>) {
+    gap(out);
+    out.extend(block);
+    gap(out);
+}
+
 fn flush_pictures(out: &mut Lines, pictures: &mut Lines) {
     for picture in pictures.drain(..) {
-        gap(out);
-        out.push(picture);
+        push_block(out, [picture]);
     }
 }
 pub fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
@@ -337,14 +345,8 @@ fn blocks<'a>(
             }
             Event::End(TagEnd::Table) => {
                 lists.flush(&mut out, &mut line, width);
-                gap(&mut out);
-                out.extend(table::tables(
-                    &[std::mem::take(&mut rows)],
-                    width,
-                    &alignment,
-                    layout,
-                ));
-                gap(&mut out);
+                let table = table::tables(&[std::mem::take(&mut rows)], width, &alignment, layout);
+                push_block(&mut out, table);
             }
             Event::Start(Tag::Heading { level, .. }) => {
                 lists.flush(&mut out, &mut line, width);
@@ -438,10 +440,10 @@ fn blocks<'a>(
             Event::FootnoteReference(name) => line.push_span(format!("[{name}]").fg(palette::SKY)),
             Event::Start(Tag::BlockQuote(alert)) => {
                 lists.flush(&mut out, &mut line, width);
-                gap(&mut out);
+                let mut quote = vec![];
                 let rail = if let Some(kind) = alert {
                     let (name, color) = markup::alert(kind);
-                    out.push(Line::from(format!("│ {name}")).fg(color).bold());
+                    quote.push(Line::from(format!("│ {name}")).fg(color).bold());
                     color
                 } else {
                     palette::TEAL
@@ -451,14 +453,13 @@ fn blocks<'a>(
                     if width > 2 {
                         row.spans.insert(0, "│ ".fg(rail));
                     }
-                    out.push(row);
+                    quote.push(row);
                 }
-                gap(&mut out);
+                push_block(&mut out, quote);
             }
             Event::End(TagEnd::BlockQuote(_)) => break,
             Event::Start(Tag::CodeBlock(block)) => {
                 lists.flush(&mut out, &mut line, width);
-                gap(&mut out);
                 let lang = match block {
                     CodeBlockKind::Fenced(n) => {
                         n.split_whitespace().next().unwrap_or("").to_owned()
@@ -469,23 +470,23 @@ fn blocks<'a>(
             }
             Event::End(TagEnd::CodeBlock) => {
                 let (lang, diagram) = fence.take().unwrap_or_default();
-                if diagram {
+                let block = if diagram {
                     let kind = if lang.eq_ignore_ascii_case("mermaid") {
                         Kind::Mermaid
                     } else {
                         Kind::Display
                     };
-                    out.push(Line::from(layout.add(std::mem::take(&mut body), kind)));
+                    vec![Line::from(layout.add(std::mem::take(&mut body), kind))]
                 } else {
-                    out.extend(code_block(&body, &lang, width));
-                }
-                gap(&mut out);
+                    code_block(&body, &lang, width)
+                };
+                push_block(&mut out, block);
                 body.clear();
             }
             Event::DisplayMath(t) if rows.is_empty() => {
                 lists.flush(&mut out, &mut line, width);
-                gap(&mut out);
-                out.push(Line::from(layout.add(math::cell_source(&t), Kind::Display)));
+                let formula = layout.add(math::cell_source(&t), Kind::Display);
+                push_block(&mut out, [Line::from(formula)]);
             }
             Event::DisplayMath(t) => {
                 table::block(
@@ -519,9 +520,7 @@ fn blocks<'a>(
             Event::Text(t)
                 if line.spans.last().is_some_and(|s| s.content == "\n")
                     || (line.spans.is_empty()
-                        && out
-                            .last()
-                            .is_some_and(|l| l.spans.last().is_some_and(placeholder))) =>
+                        && out.last().is_some_and(|l| l.spans.is_empty())) =>
             {
                 let value = t.trim_start();
                 if !value.is_empty() {
@@ -548,13 +547,12 @@ fn blocks<'a>(
             Event::End(TagEnd::Paragraph) => {
                 lists.flush(&mut out, &mut line, width);
                 if lists.empty() {
-                    out.push(Line::default());
+                    gap(&mut out);
                 }
             }
             Event::Rule => {
                 lists.flush(&mut out, &mut line, width);
-                out.push(Line::from("─".repeat(width)).dark_gray());
-                gap(&mut out);
+                push_block(&mut out, [Line::from("─".repeat(width)).dark_gray()]);
             }
             _ => {}
         }
