@@ -295,6 +295,26 @@ test('copy uses original Markdown and stays within the requested prompt', async 
   assert.equal(frames.length, 3);
 });
 
+test('copying a formula uses the local terminal clipboard only in the current session', async () => {
+  const frames = [];
+  const app = new App(msg => frames.push(msg));
+  app.link = { alias: 'lab' };
+  const text = String.raw`\frac{n(n+1)}{2}`;
+  const { SSH_TTY, TMUX } = process.env;
+  try {
+    process.env.SSH_TTY = 'test';
+    delete process.env.TMUX;
+    await app.input({ action: 'copyFormula', draft: 'another chat', text });
+    assert.deepEqual(frames, []);
+    await app.input({ action: 'copyFormula', draft: app.id, text });
+    assert.deepEqual(frames, [{ terminalCopy: text }, { notice: 'Sent LaTeX to terminal clipboard' }]);
+  } finally {
+    if (SSH_TTY === undefined) delete process.env.SSH_TTY;
+    else process.env.SSH_TTY = SSH_TTY;
+    if (TMUX !== undefined) process.env.TMUX = TMUX;
+  }
+});
+
 test('failed commands remain foldable tools, independent of session errors', () => {
   const log = new Transcript();
   log.apply({

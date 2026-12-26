@@ -6,6 +6,9 @@ rust-version = "1.89"
 license = "AGPL-3.0-only"
 
 [dependencies]
+latex-rust = "2.1.1"
+mmdflux = { version = "2.6.1", default-features = false }
+resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 rustix = { version = "0.38", features = ["event"] }
 ratatui = "0.29"
 crossterm = "0.28"

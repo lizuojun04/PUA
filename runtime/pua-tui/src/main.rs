@@ -22,6 +22,7 @@ mod scrollback;
 mod sessions;
 mod state;
 mod viewer;
+mod visual;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use crossterm::{
@@ -103,6 +104,14 @@ fn edit(text: &str) -> io::Result<String> {
 const FRAME: Duration = Duration::from_millis(50);
 
 fn main() -> Result<()> {
+    if env::args().nth(1).as_deref() == Some("--licenses") {
+        print!(
+            "latex-rust\n{}\nSTIX Two Math\n{}",
+            include_str!("../licenses/latex-rust-MIT.txt"),
+            include_str!("../licenses/STIX-Two-Math.txt")
+        );
+        return Ok(());
+    }
     if env::args().nth(1).as_deref() == Some("--fit-image") {
         return image_input::run();
     }
@@ -111,9 +120,12 @@ fn main() -> Result<()> {
     let mut pending = Vec::new();
     let mut chunk = [0; 65536];
     let panic = std::panic::take_hook();
+    let ui_thread = std::thread::current().id();
     std::panic::set_hook(Box::new(move |info| {
-        restore();
-        panic(info);
+        if std::thread::current().id() == ui_thread {
+            restore();
+            panic(info);
+        }
     }));
     let _screen = Screen;
     start()?;
@@ -121,7 +133,8 @@ fn main() -> Result<()> {
     let mut terminal = Terminal::new(CrosstermBackend::new(output))?;
     let mut state = State::default();
     state.transcript.tmux = env::var_os("TMUX_PANE").is_some();
-    let kitty = graphics::Mode::detect() != graphics::Mode::Blocks;
+    state.visual.mode = graphics::Mode::detect();
+    let kitty = state.visual.mode != graphics::Mode::Blocks;
     state
         .out
         .push(json!({"action":"notificationView","view":{"focused":true,"terminal":kitty}}));
@@ -156,6 +169,7 @@ fn main() -> Result<()> {
             graphics.clear(terminal.backend_mut())?;
             break;
         }
+        dirty |= state.finish_diagram();
         let animating = state.pasting.is_some()
             || state.resuming.is_some()
             || state.animating_recent()
@@ -176,15 +190,20 @@ fn main() -> Result<()> {
                     execute!(stdout(), DisableMouseCapture)?;
                 }
             }
-            if overlay != state.menu.is_some() {
-                overlay = state.menu.is_some();
+            let covering = state.menu.is_some() || state.visual.preview.is_some();
+            if overlay != covering {
+                overlay = covering;
                 graphics.clear(terminal.backend_mut())?;
                 terminal.backend_mut().write_all(b"\x1b[2J\x1b[H")?;
                 terminal.swap_buffers();
             }
             let image_colors = no_color
                 && state.menu.as_ref().map_or_else(
-                    || !state.draft.edit.images.is_empty() || !state.history.is_empty(),
+                    || {
+                        !state.draft.edit.images.is_empty()
+                            || !state.history.is_empty()
+                            || state.diagram_image()
+                    },
                     |m| m.picture.is_some(),
                 );
             if image_colors {

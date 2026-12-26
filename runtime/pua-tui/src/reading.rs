@@ -74,6 +74,10 @@ impl State {
                     }
                     return true;
                 }
+                Char('m') if k.modifiers.is_empty() => {
+                    self.open_diagram(0);
+                    return true;
+                }
                 Char('u') => -(page / 2).max(1),
                 Char('d') => (page / 2).max(1),
                 Up | Char('k') => -1,

@@ -8,9 +8,14 @@ use image::{DynamicImage, GenericImageView, ImageFormat};
 use ratatui::{prelude::*, widgets::Paragraph};
 use serde_json::{Value, json};
 
+enum Picture {
+    Graphic(Texture),
+    Blocks(DynamicImage),
+}
+
 pub struct Viewer {
-    texture: Option<Texture>,
-    image: DynamicImage,
+    picture: Picture,
+    size: (f32, f32),
     zoom: Option<f32>,
     scale: f32,
     center: (f32, f32),
@@ -28,14 +33,25 @@ impl Viewer {
             (format == ImageFormat::Png).then_some(data),
         );
         let (w, h) = image.dimensions();
-        Some(Self {
-            texture,
-            image,
+        Some(match texture {
+            Some(texture) => Self::graphic(texture, w, h),
+            None => Self::from_picture(Picture::Blocks(image), w, h),
+        })
+    }
+
+    pub fn graphic(texture: Texture, w: u32, h: u32) -> Self {
+        Self::from_picture(Picture::Graphic(texture), w, h)
+    }
+
+    fn from_picture(picture: Picture, w: u32, h: u32) -> Self {
+        Self {
+            picture,
+            size: (w as f32, h as f32),
             zoom: None,
             scale: 1.,
             center: (w as f32 / 2., h as f32 / 2.),
             visible: (w as f32, h as f32),
-        })
+        }
     }
 
     pub fn event(&mut self, event: Event, menu: &Value, out: &mut Vec<Value>) {
@@ -46,7 +62,6 @@ impl Viewer {
             _ => return,
         };
         let id = &menu["id"];
-        let (w, h) = self.visible;
         match key {
             Char('q') => out.push(json!({"id":id,"cancel":true})),
             Char('c') => out.push(json!({"id":id,"step":"copy"})),
@@ -54,6 +69,13 @@ impl Viewer {
                 let step = if key == Char('p') { -1 } else { 1 };
                 out.push(json!({"id":id,"step":step}));
             }
+            _ => self.adjust(key),
+        }
+    }
+
+    pub fn adjust(&mut self, key: crossterm::event::KeyCode) {
+        let (w, h) = self.visible;
+        match key {
             Char('+' | '=') => self.zoom = Some(self.scale * 1.25),
             Char('-') => self.zoom = Some(self.scale / 1.25),
             Char('0') => self.zoom = None,
@@ -76,8 +98,22 @@ impl Viewer {
         if rect.height < 2 || rect.width == 0 {
             return;
         }
+        let size = self.canvas(f, rect, placements);
+        let switch = if gallery { "p/n switch  " } else { "" };
+        let mode = if matches!(self.picture, Picture::Blocks(_)) {
+            " · blocks"
+        } else {
+            ""
+        };
+        let mut hint = Line::from(format!("{size}{mode}   ").fg(palette::SAPPHIRE));
+        hint.spans.extend(palette::hint_spans(&format!(
+            "+/- zoom  c copy  0 fit  1 actual  hjkl pan  {switch}q back"
+        )));
+        f.render_widget(hint, Rect::new(rect.x, rect.bottom() - 1, rect.width, 1));
+    }
+    pub fn canvas(&mut self, f: &mut Frame, rect: Rect, placements: &mut Vec<Placement>) -> String {
         let (cw, ch) = cell_size();
-        let (iw, ih) = (self.image.width() as f32, self.image.height() as f32);
+        let (iw, ih) = self.size;
         let (aw, ah) = (rect.width as f32, (rect.height - 1) as f32);
         let fit = (aw * cw / iw).min(ah * ch / ih);
         self.scale = self
@@ -105,44 +141,36 @@ impl Viewer {
         let (x, width) = axis(iw, aw * cw, &mut self.center.0);
         let (y, height) = axis(ih, ah * ch, &mut self.center.1);
         self.visible = (width as f32, height as f32);
-        if let Some(texture) = &self.texture {
-            texture.place(
-                f,
-                area,
-                Some(Crop {
-                    x,
-                    y,
-                    width,
-                    height,
-                    actual: self.scale == 1.,
-                }),
-                placements,
-            );
-        } else {
-            let pixels = self.image.view(x, y, width, height);
-            let thumb = image::imageops::thumbnail(&*pixels, w.into(), u32::from(h) * 2);
-            f.render_widget(
-                Paragraph::new(rich::half_blocks(
-                    &DynamicImage::ImageRgba8(thumb).into_rgb8(),
-                )),
-                area,
-            );
+        match &self.picture {
+            Picture::Graphic(texture) => {
+                texture.place(
+                    f,
+                    area,
+                    Some(Crop {
+                        x,
+                        y,
+                        width,
+                        height,
+                        actual: self.scale == 1.,
+                    }),
+                    placements,
+                );
+            }
+            Picture::Blocks(image) => {
+                let pixels = image.view(x, y, width, height);
+                let thumb = image::imageops::thumbnail(&*pixels, w.into(), u32::from(h) * 2);
+                f.render_widget(
+                    Paragraph::new(rich::half_blocks(
+                        &DynamicImage::ImageRgba8(thumb).into_rgb8(),
+                    )),
+                    area,
+                );
+            }
         }
-        let size = if self.zoom.is_none() {
+        if self.zoom.is_none() {
             "Fit".to_owned()
         } else {
             format!("{:.0}%", self.scale * 100.)
-        };
-        let switch = if gallery { "p/n switch  " } else { "" };
-        let mode = if self.texture.is_none() {
-            " · blocks"
-        } else {
-            ""
-        };
-        let mut hint = Line::from(format!("{size}{mode}   ").fg(palette::SAPPHIRE));
-        hint.spans.extend(palette::hint_spans(&format!(
-            "+/- zoom  c copy  0 fit  1 actual  hjkl pan  {switch}q back"
-        )));
-        f.render_widget(hint, Rect::new(rect.x, rect.bottom() - 1, rect.width, 1));
+        }
     }
 }

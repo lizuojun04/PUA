@@ -11,8 +11,9 @@ use std::{
 
 pub const ANCHOR: &str = "\u{10eeee}\u{305}\u{305}";
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Mode {
+    #[default]
     Blocks,
     Kitty,
     Tmux,
@@ -109,17 +110,20 @@ impl Texture {
                 STANDARD.encode(buf.into_inner())
             }
         };
+        Some(Self::from_png(mode, png))
+    }
+    pub fn from_png(mode: Mode, png: String) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let n = NEXT
             .fetch_add(1, Ordering::Relaxed)
             .wrapping_add(std::process::id());
         let tmux = mode == Mode::Tmux;
         let id = 256 + n;
-        Some(Self {
+        Self {
             id,
             png: Rc::new(png),
             tmux,
-        })
+        }
     }
 
     // https://sw.kovidgoyal.net/kitty/graphics-protocol/#relative-placements

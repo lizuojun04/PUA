@@ -1,0 +1,304 @@
+use super::*;
+use crate::interaction_tests::{press, rows, screen};
+use crossterm::event::KeyCode::*;
+use serde_json::json;
+use std::time::{Duration, Instant};
+
+const GRAPH: &str = "```mermaid\nflowchart LR\n A[Browser] --> B[Gateway]\n```";
+
+fn chat(text: &str) -> State {
+    let mut s = State::default();
+    s.receive(json!({"head":{"id":"one","session":true}, "commands":[],
+        "rows":[{"kind":"assistant","text":text}]}))
+        .unwrap();
+    s
+}
+
+fn rendered(s: &mut State, width: u16) -> String {
+    let start = Instant::now();
+    loop {
+        let frame = screen(s, width, 38);
+        if s.visual.job.is_none() {
+            return rows(&frame);
+        }
+        while !s.finish_diagram() {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+#[test]
+fn only_closed_mermaid_fences_are_rendered() {
+    let mut s = chat("```rust\nflowchart LR\n```\n\n````Mermaid\nflowchart LR\nA --> B\n");
+    assert!(rendered(&mut s, 85).contains("A --> B"));
+    assert!(s.rows[0].diagrams.is_empty());
+    s.receive(json!({"edits":[[0,{"append":"````\n"}]]}))
+        .unwrap();
+    let frame = rendered(&mut s, 85);
+    assert!(!frame.contains("A --> B"));
+    assert_eq!(frame.matches("flowchart LR").count(), 1);
+    let id = s.rows[0].diagrams[0].src.clone();
+    s.receive(json!({"edits":[[0,{"append":"\ncontinued"}]]}))
+        .unwrap();
+    assert!(rows(&screen(&mut s, 74, 28)).contains("continued"));
+    assert!(Arc::ptr_eq(&id, &s.rows[0].diagrams[0].src));
+    assert!(s.visual.job.is_none());
+}
+
+#[test]
+fn multiple_diagrams_and_source_are_local_to_reading_mode() {
+    let mut s = chat(&format!(
+        "{GRAPH}\n\n> ~~~mermaid\n> sequenceDiagram\n> User->>Host: Hello\n> ~~~\n"
+    ));
+    let text = rendered(&mut s, 96);
+    assert!(text.contains("Browser") && text.contains("Hello"), "{text}");
+    assert_eq!(s.visual.visible.len(), 2);
+    press(&mut s, F(1));
+    assert!(rows(&screen(&mut s, 96, 38)).contains("m preview"));
+    press(&mut s, Char('m'));
+    assert!(rows(&screen(&mut s, 96, 38)).contains("Mermaid 1/2"));
+    press(&mut s, Char('n'));
+    press(&mut s, Char('s'));
+    assert!(rows(&screen(&mut s, 96, 38)).contains("User->>Host: Hello"));
+    press(&mut s, Char('p'));
+    assert!(rows(&screen(&mut s, 96, 38)).contains("Browser"));
+    press(&mut s, Char('q'));
+    assert!(s.reading && s.visual.preview.is_none());
+    assert!(s.out.is_empty());
+}
+
+#[test]
+fn unicode_diagram_can_pan_when_narrow_and_refits_on_resize() {
+    let mut s = chat("```mermaid\nflowchart LR\n A[浏览器] --> B[Mihomo] --> C[Destination]\n```");
+    assert!(rendered(&mut s, 37).contains("F1 m pan"));
+    press(&mut s, F(1));
+    press(&mut s, Char('m'));
+    for _ in 0..20 {
+        press(&mut s, Right);
+    }
+    assert!(rows(&screen(&mut s, 37, 20)).contains("Destination"));
+    press(&mut s, Char('q'));
+    assert!(rows(&screen(&mut s, 110, 28)).contains("Destination"));
+    assert!(s.visual.job.is_none());
+}
+
+#[test]
+fn invalid_or_unsupported_diagram_keeps_readable_source() {
+    let mut s = chat("```mermaid\nunknownDiagram\nraw text\n```");
+    assert!(rendered(&mut s, 72).contains("raw text"));
+    assert!(!s.visual.visible());
+    assert!(matches!(s.rows[0].diagrams[0].art, Some(Art::Source)));
+}
+
+#[test]
+fn late_render_cannot_land_in_a_different_session() {
+    let mut s = chat(GRAPH);
+    screen(&mut s, 80, 28);
+    assert!(s.visual.job.is_some());
+    s.receive(json!({"head":{"id":"two","session":true},"commands":[],
+        "rows":[{"kind":"assistant","text":"```mermaid\nflowchart TD\n X --> Y\n```"}]}))
+        .unwrap();
+    let result = rendered(&mut s, 80);
+    assert!(!result.contains("Browser") && result.contains("Y"));
+    assert_eq!(s.visual.visible.len(), 1);
+}
+
+#[test]
+fn graphic_is_clipped_to_the_viewport_and_reused_for_zoom() {
+    let mut s = chat(GRAPH);
+    s.rows[0].lines(75, false, "");
+    let d = &mut s.rows[0].diagrams[0];
+    d.art = Some(Art::Image(
+        Texture::from_png(Mode::Kitty, String::new()),
+        1200,
+        1600,
+    ));
+    s.rows[0].invalidate_text();
+    screen(&mut s, 80, 18);
+    let rect = s.placements[0].area;
+    assert!(rect.bottom() < 18 && rect.height > 0);
+    press(&mut s, F(1));
+    press(&mut s, Char('m'));
+    assert!(rows(&screen(&mut s, 80, 18)).contains("Fit"));
+    press(&mut s, Char('+'));
+    assert!(rows(&screen(&mut s, 80, 18)).contains('%'));
+    press(&mut s, Char('s'));
+    assert!(rows(&screen(&mut s, 80, 18)).contains("flowchart LR"));
+    assert!(s.placements.is_empty());
+}
+
+#[test]
+fn all_supported_diagram_families_work_in_text_only_terminals() {
+    for (source, label) in [
+        ("graph LR\n A --> Browser", "Browser"),
+        ("classDiagram\n Client --> Server", "Client"),
+        ("stateDiagram-v2\n Ready --> Running", "Ready"),
+        ("sequenceDiagram\n Alice->>Bob: Hello", "Hello"),
+    ] {
+        let lines = rich::markdown(&format!("```mermaid\n{source}\n```"), 120, "");
+        assert!(lines.iter().any(|l| l.to_string().contains(label)));
+        assert!(
+            !lines
+                .iter()
+                .any(|l| l.to_string().contains(source.lines().next().unwrap())),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn offscreen_diagrams_are_not_rendered_until_scrolled_into_view() {
+    let mut s = chat(&format!("{GRAPH}\n\n{}", "Other text\n".repeat(50)));
+    screen(&mut s, 80, 20);
+    assert!(s.visual.job.is_none());
+    assert!(!s.visual.visible());
+    press(&mut s, F(1));
+    press(&mut s, Home);
+    assert!(rendered(&mut s, 80).contains("Browser"));
+}
+
+#[test]
+fn math_delimiters_respect_markdown_code_prices_and_escapes() {
+    let mut s = chat(
+        r"价格$10，$20 和 $5 and $10，变量 $HOME 和 $PATH。\$x\$ `$x^2$` `\(x\)`
+
+$x$和\(y^2\) 与 $\alpha$。
+
+\[
+\frac{1}{2}
+\]
+
+```math
+\sqrt{3}
+```
+
+```rust
+let s = $a$;
+```",
+    );
+    let text = rendered(&mut s, 100);
+    for part in [
+        "$10， $20",
+        "$5 and $10",
+        "$HOME",
+        "$PATH",
+        "$x$",
+        "$x^2$",
+        r"\(x\)",
+        "x和 y² 与  α。",
+        "√3",
+        "$a$",
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    assert_eq!(s.visual.visible.len(), 5, "{text}");
+}
+
+const FORMULAS: &str = r"当 $\alpha > 0$ 时，积分为
+
+$$\int_{-\infty}^{+\infty} e^{-\alpha x^2}\,\mathrm{d}x = \sqrt{\frac{\pi}{\alpha}}$$
+
+$$ A^{-1} = \frac{1}{ad-bc}\begin{pmatrix} d & -b \\ -c & a \end{pmatrix} $$";
+
+#[test]
+fn real_formula_images_resize_preview_and_copy_the_original_source() {
+    for mode in [Mode::Kitty, Mode::Tmux] {
+        let mut s = chat(FORMULAS);
+        s.visual.mode = mode;
+        let text = rendered(&mut s, 90);
+        assert_eq!(s.placements.len(), 3, "{text}");
+        assert_eq!(s.placements[0].area.height, 1);
+        assert!(s.placements[1].area.height > 1);
+        assert!(!text.contains(r"\int"));
+        screen(&mut s, 32, 36);
+        for p in &s.placements {
+            assert!(p.area.right() <= 32);
+        }
+        assert!(s.visual.job.is_none());
+        press(&mut s, F(1));
+        press(&mut s, Char('m'));
+        assert!(rows(&screen(&mut s, 110, 36)).contains("Formula 1/3"));
+        press(&mut s, Char('n'));
+        press(&mut s, Char('s'));
+        assert!(rows(&screen(&mut s, 110, 36)).contains(r"\int"));
+        press(&mut s, Char('c'));
+        s.receive(json!({"notice":"Copied LaTeX"})).unwrap();
+        assert!(rows(&screen(&mut s, 110, 36)).contains("Copied LaTeX"));
+        assert_eq!(
+            s.out.last().unwrap(),
+            &json!({"action":"copyFormula", "draft":"one", "text":FORMULAS.split("$$").nth(1).unwrap()})
+        );
+    }
+}
+
+#[test]
+fn text_math_uses_vertical_layout_in_blocks_and_flat_layout_in_tables() {
+    let mut s = chat(&format!(
+        "{FORMULAS}\n\n> $$\\sum_{{k=1}}^n k$$\n\n|a|b|\n|---|---|\n|$x_1$|$\\frac{{a}}{{b}}$|"
+    ));
+    let text = rendered(&mut s, 75);
+    for expected in [
+        "α > 0",
+        "∫",
+        "√(π/α)",
+        "⎛",
+        "⎠",
+        "A⁻¹",
+        "ad - bc",
+        "∑",
+        "k = 1",
+        "x₁",
+        "a/b",
+    ] {
+        assert!(text.contains(expected), "{expected}: {text}");
+    }
+    assert!(s.placements.is_empty());
+    assert_eq!(s.visual.visible.len(), 6);
+}
+
+#[test]
+fn streamed_math_and_mermaid_share_the_viewer_without_consuming_unclosed_input() {
+    let mut s = chat(&format!("{GRAPH}\n\n$$\\frac{{a}}{{b}}"));
+    assert!(rendered(&mut s, 80).contains(r"\frac"));
+    assert_eq!(s.visual.visible.len(), 1);
+    s.receive(json!({"edits":[[0,{"append":"$$\n\n$\\unknown{foo}$"}]]}))
+        .unwrap();
+    let text = rendered(&mut s, 80);
+    assert!(text.contains(r"\unknown{foo}"), "{text}");
+    assert_eq!(s.visual.visible.len(), 2);
+    press(&mut s, F(1));
+    press(&mut s, Char('m'));
+    press(&mut s, Char('n'));
+    assert!(rows(&screen(&mut s, 80, 38)).contains("Formula 2/2"));
+    press(&mut s, Char('s'));
+    assert!(rows(&screen(&mut s, 80, 38)).contains(r"\frac{a}{b}"));
+}
+
+#[test]
+fn missing_font_glyphs_keep_readable_system_text_and_grouped_exponents_keep_their_meaning() {
+    let mut s = chat(r"$\text{总计}=x$");
+    s.visual.mode = Mode::Kitty;
+    let text = rendered(&mut s, 68);
+    assert!(text.contains("总 计 "), "{text}");
+    assert!(s.placements.is_empty());
+    let text = rich::markdown(r"${a+b}^2$ 与 $\frac{a}{b}^3$", 80, "");
+    assert_eq!(text[0].to_string(), "(a + b)² 与 (a/b)³");
+}
+
+#[test]
+fn formulas_do_not_escape_table_or_quote_bounds() {
+    let mut s = chat(
+        "> $x^2$ and $y$\n\n| Name | Value |\n|--|--|\n| v | $\\frac{1}{2}$ |\n\n- 中文 $x+1$",
+    );
+    s.visual.mode = Mode::Tmux;
+    rendered(&mut s, 64);
+    for width in [64, 28, 90] {
+        screen(&mut s, width, 38);
+        assert_eq!(s.placements.len(), 4);
+        for p in &s.placements {
+            assert!(p.area.right() <= width);
+            assert_eq!(p.area.height, 1);
+        }
+    }
+}

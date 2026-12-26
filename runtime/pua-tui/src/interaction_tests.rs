@@ -5,7 +5,7 @@ use crossterm::event::{
 use ratatui::{backend::TestBackend, prelude::*};
 use serde_json::json;
 
-fn screen(state: &mut State, w: u16, h: u16) -> Buffer {
+pub(crate) fn screen(state: &mut State, w: u16, h: u16) -> Buffer {
     let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
     term.draw(|f| state.draw(f)).unwrap();
     term.backend().buffer().clone()
@@ -15,11 +15,11 @@ fn key(state: &mut State, c: char) {
     state.event(Event::Key(KeyEvent::new(Char(c), M::CONTROL)));
 }
 
-fn press(state: &mut State, code: KeyCode) {
+pub(crate) fn press(state: &mut State, code: KeyCode) {
     state.event(Event::Key(KeyEvent::new(code, M::NONE)));
 }
 
-fn rows(buf: &Buffer) -> String {
+pub(crate) fn rows(buf: &Buffer) -> String {
     buf.content
         .chunks(buf.area.width as usize)
         .map(|r| r.iter().map(|c| c.symbol()).collect::<String>())

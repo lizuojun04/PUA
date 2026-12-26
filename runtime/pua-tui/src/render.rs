@@ -176,6 +176,8 @@ impl State {
         };
         if self.menu.is_some() {
             self.overlay(f, accent);
+        } else if let Some(preview) = &mut self.visual.preview {
+            preview.draw(f, &mut self.placements, &self.notice);
         } else {
             let chat = self.draw_panels(f, accent);
             if !chat.is_empty() {
@@ -451,22 +453,6 @@ impl State {
                 self.max_scroll
             };
             let start = self.draft.scroll.unwrap_or(self.max_scroll).min(limit);
-            if self.reading {
-                self.draft.scroll = Some(start);
-                let progress = format!("{}/{}", (start + 1).min(len), len);
-                let keys = [
-                    "[/] prompt · Enter actions · c reply · C prompt · i images · b/f page · q back",
-                    "b/f page · [/] prompt · Enter actions · q back",
-                    "[/] · Enter actions · b/f · q back",
-                    "[/] · Enter · q back",
-                ]
-                .into_iter()
-                .find(|keys| progress.len() + 2 + keys.width() <= usize::from(r.width))
-                .unwrap_or("q back");
-                let mut read_bar = vec![progress.fg(accent).bold(), "  ".into()];
-                read_bar.extend(palette::hint_spans(keys));
-                line(f, r, input.y, Line::from(read_bar));
-            }
             for (i, index) in (start..len).take(height).enumerate() {
                 line(
                     f,
@@ -475,11 +461,34 @@ impl State {
                     self.transcript.line(&mut self.rows, index),
                 );
             }
-            self.draw_history_images(
-                f,
-                Rect::new(r.x, r.y + fixed as u16, r.width, height as u16),
-                start,
-            );
+            let viewport = Rect::new(r.x, r.y + fixed as u16, r.width, height as u16);
+            self.draw_history_images(f, viewport, start);
+            self.draw_diagrams(f, viewport, start);
+            if self.reading {
+                self.draft.scroll = Some(start);
+                let progress = format!("{}/{}", (start + 1).min(len), len);
+                let keys = if self.visual.visible() {
+                    [
+                        "[/] prompt · Enter actions · c reply · C prompt · i images · m preview · b/f page · q back",
+                        "[/] prompt · Enter actions · m preview · b/f page · q back",
+                        "[/] · Enter · m preview · b/f · q back",
+                        "m preview · q back",
+                    ]
+                } else {
+                    [
+                        "[/] prompt · Enter actions · c reply · C prompt · i images · b/f page · q back",
+                        "b/f page · [/] prompt · Enter actions · q back",
+                        "[/] · Enter actions · b/f · q back",
+                        "[/] · Enter · q back",
+                    ]
+                }
+                .into_iter()
+                .find(|keys| progress.len() + 2 + keys.width() <= usize::from(r.width))
+                .unwrap_or("q back");
+                let mut read_bar = vec![progress.fg(accent).bold(), "  ".into()];
+                read_bar.extend(palette::hint_spans(keys));
+                line(f, r, input.y, Line::from(read_bar));
+            }
         } else {
             self.max_scroll = 0;
             let mut y = 0;

@@ -34,6 +34,9 @@ pub struct Menu {
 impl Menu {
     fn set_view(&mut self, value: Value) -> serde_json::Result<()> {
         let mut row: Row = serde_json::from_value(value)?;
+        if row.kind == "assistant" {
+            row.kind = "markdown".into();
+        }
         self.picture = if row.kind == "image" {
             crate::viewer::Viewer::new(std::mem::take(&mut row.text))
         } else {
@@ -92,6 +95,7 @@ fn fuzzy(q: &str, s: &str) -> bool {
 
 #[derive(Default)]
 pub struct State {
+    pub visual: crate::visual::Session,
     pub transcript: crate::scrollback::Transcript,
     pub head: Value,
     pub rows: Vec<Row>,
@@ -150,6 +154,7 @@ impl State {
             }
             if !self.head.is_null() && h["id"] != self.head["id"] {
                 self.history.clear();
+                self.visual.reset();
                 self.reading = false;
                 self.skill_dismissed = false;
                 let id = string(&self.head["id"]);
@@ -225,6 +230,7 @@ impl State {
             self.history.clear();
             self.draft.recall = None;
             self.transcript.reset();
+            self.visual.reset();
             self.rows = serde_json::from_value(v["rows"].take())?;
         }
         if v["recent"].is_array() {
@@ -483,6 +489,9 @@ impl State {
     }
 
     fn handle_event(&mut self, e: Event) {
+        if self.menu.is_none() && self.diagram_event(&e) {
+            return;
+        }
         if self.reading_event(&e) {
             return;
         }

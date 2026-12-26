@@ -8,7 +8,7 @@ import { basename, resolve } from 'node:path';
 import { dimensions } from '../agents/image-input.js';
 import { prepareImages, historyImage } from './images.js';
 import { promptAction, promptMime, pastePrompt } from './prompt-actions.js';
-import { copyReply } from './clipboard.js';
+import { copyReply, copyText } from './clipboard.js';
 import { connect } from './link.js';
 import { UI, cancel, option } from './ui.js';
 import { read, save, update, pane, paneFile, exec } from './config.js';
@@ -750,6 +750,10 @@ export class App extends SessionContext {
     if (event.action === 'hiveLayout') return cycleHiveLayout(this, event.menu);
     if (event.action === 'historyImage') return historyImage(this, event);
     if (event.action === 'removeImages') return this.removeImages(event.draft, event.ids);
+    if (event.action === 'copyFormula') {
+      if (event.draft === this.id) this.ui.notice(await copyText(this.ui, event.text, 'LaTeX'));
+      return;
+    }
     if (event.action === 'copy') {
       if (event.draft === this.id) await copyReply(this, event.prompt);
       return;

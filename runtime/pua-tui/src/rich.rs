@@ -5,6 +5,8 @@ use ratatui::{prelude::*, style::Stylize};
 use serde::Deserialize;
 mod emphasis;
 mod lists;
+mod math;
+use crate::visual::{Kind, Layout as VisualLayout, placeholder};
 mod reference;
 mod thinking;
 mod tool_layout;
@@ -29,6 +31,8 @@ const TABLE_RULE: Color = palette::AQUA;
 #[serde(default)]
 pub struct Row {
     pub kind: String,
+    #[serde(skip)]
+    pub diagrams: Vec<crate::visual::Diagram>,
     pub text: String,
     #[serde(rename = "imageMarks")]
     pub image_marks: Vec<(usize, u64)>,
@@ -73,6 +77,25 @@ fn wrap_indented(line: Line<'static>, width: usize, indent: usize) -> Lines {
     let mut current = Line::default().style(line.style);
     let mut x = 0;
     for span in line.spans {
+        if placeholder(&span) {
+            if x + span.width() > width && x > indent {
+                lines.push(current);
+                current = Line::default().style(line.style);
+                x = indent;
+                if indent > 0 {
+                    current.push_span(" ".repeat(indent));
+                }
+            }
+            let mut mark = span;
+            let n = mark.width().min(width.saturating_sub(x));
+            if n < mark.width() {
+                let len = n.max(mark.content.trim_end().len());
+                mark.content.to_mut().truncate(len);
+            }
+            x += mark.width();
+            current.push_span(mark);
+            continue;
+        }
         let mut text = String::new();
         for g in span.content.graphemes(true) {
             let size = g.width();
@@ -176,14 +199,14 @@ fn code(src: &str, lang: &str) -> Lines {
         })
         .collect()
 }
-fn code_block(src: &str, lang: &str, width: usize) -> Lines {
+pub(crate) fn code_block(src: &str, lang: &str, width: usize) -> Lines {
     let body = code(src, lang);
     let label = if lang.is_empty() { "text" } else { lang };
     let content = body.iter().map(Line::width).max().unwrap_or(0);
     let natural = (content + 4).max(label.width() + 6);
     framed_block(body, label, width.min(natural), CODE_RULE)
 }
-fn framed_block(mut body: Lines, label: &str, width: usize, border: Color) -> Lines {
+pub(crate) fn framed_block(mut body: Lines, label: &str, width: usize, border: Color) -> Lines {
     if width < 7 {
         return body;
     }
@@ -287,27 +310,56 @@ fn gap(out: &mut Lines) {
     }
 }
 pub fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
-    let options =
-        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    markdown_body(s, width, cwd, None)
+}
+
+fn markdown_body(
+    s: &str,
+    width: usize,
+    cwd: &str,
+    diagrams: Option<&mut Vec<crate::visual::Diagram>>,
+) -> Lines {
+    let options = Options::ENABLE_TABLES
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_MATH;
+    let protected = math::protect_dollars(s, options);
+    let normalized = math::brackets(&protected, options);
+    let s = normalized.as_ref();
     let source = emphasis::prepare(s, options);
-    if matches!(source, std::borrow::Cow::Borrowed(_)) {
-        return blocks(&mut Parser::new_ext(s, options), width, cwd);
-    }
     let mut events = Parser::new_ext(&source, options)
         .into_offset_iter()
         .map(|(event, range)| {
+            if let Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) = &event
+                && info.split_whitespace().next().is_some_and(|lang| {
+                    lang.eq_ignore_ascii_case("mermaid") || lang.eq_ignore_ascii_case("math")
+                })
+                && crate::visual::closed(&source[range.clone()])
+            {
+                return (event, true);
+            }
+            if matches!(source, std::borrow::Cow::Borrowed(_)) {
+                return (event, false);
+            }
             if let Event::Text(ref text) = event
                 && text.as_ref() == &source[range.clone()]
                 && source[range.clone()] != s[range.clone()]
             {
-                return Event::Text(s[range].into());
+                return (Event::Text(s[range].into()), false);
             }
-            event
+            (event, false)
         });
-    blocks(&mut events, width, cwd)
+    let mut layout = VisualLayout::new(diagrams);
+    let lines = blocks(&mut events, width, cwd, &mut layout);
+    layout.finish(lines, width)
 }
 
-fn blocks<'a>(events: &mut impl Iterator<Item = Event<'a>>, width: usize, cwd: &str) -> Lines {
+fn blocks<'a>(
+    events: &mut impl Iterator<Item = (Event<'a>, bool)>,
+    width: usize,
+    cwd: &str,
+    layout: &mut VisualLayout<'_>,
+) -> Lines {
     let mut out = vec![];
     let mut line = Line::default();
     let mut style = Style::default();
@@ -317,7 +369,7 @@ fn blocks<'a>(events: &mut impl Iterator<Item = Event<'a>>, width: usize, cwd: &
     let mut fence = None;
     let mut body = String::new();
     let mut rows: Vec<Lines> = vec![];
-    while let Some(e) = events.next() {
+    while let Some((e, diagram)) = events.next() {
         match e {
             Event::Start(Tag::TableHead | Tag::TableRow) => rows.push(vec![]),
             Event::Start(Tag::Table(_)) => lists.flush(&mut out, &mut line, width),
@@ -374,7 +426,7 @@ fn blocks<'a>(events: &mut impl Iterator<Item = Event<'a>>, width: usize, cwd: &
                 lists.flush(&mut out, &mut line, width);
                 gap(&mut out);
                 let inner = width.saturating_sub(2).max(1);
-                for mut row in blocks(events, inner, cwd) {
+                for mut row in blocks(events, inner, cwd, layout) {
                     if width > 2 {
                         row.spans.insert(0, "│ ".fg(palette::TEAL));
                     }
@@ -392,12 +444,34 @@ fn blocks<'a>(events: &mut impl Iterator<Item = Event<'a>>, width: usize, cwd: &
                     }
                     _ => String::new(),
                 };
-                fence = Some(lang);
+                fence = Some((lang, diagram));
             }
             Event::End(TagEnd::CodeBlock) => {
-                out.extend(code_block(&body, &fence.take().unwrap_or_default(), width));
+                let (lang, diagram) = fence.take().unwrap_or_default();
+                if diagram {
+                    let kind = if lang.eq_ignore_ascii_case("mermaid") {
+                        Kind::Mermaid
+                    } else {
+                        Kind::Display
+                    };
+                    out.push(Line::from(layout.add(std::mem::take(&mut body), kind)));
+                } else {
+                    out.extend(code_block(&body, &lang, width));
+                }
                 gap(&mut out);
                 body.clear();
+            }
+            Event::DisplayMath(t) if rows.is_empty() => {
+                lists.flush(&mut out, &mut line, width);
+                gap(&mut out);
+                out.push(Line::from(layout.add(t.trim().to_owned(), Kind::Display)));
+            }
+            Event::InlineMath(t) | Event::DisplayMath(t) => {
+                if links.is_empty() {
+                    line.push_span(layout.add(t.trim().to_owned(), Kind::Inline));
+                } else {
+                    line.push_span(Span::styled(t.into_string(), style));
+                }
             }
             Event::Text(t) if fence.is_some() => body.push_str(&t),
             Event::InlineHtml(t)
@@ -695,7 +769,8 @@ impl Row {
                     content.extend(body);
                     framed_block(content, "User", width, USER_RULE)
                 }
-                "assistant" => markdown(&text, width, cwd),
+                "assistant" => markdown_body(&text, width, cwd, Some(&mut self.diagrams)),
+                "markdown" => markdown(&text, width, cwd),
                 "shortcuts" => {
                     let groups: Vec<Vec<Lines>> = self
                         .tables
