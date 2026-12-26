@@ -20,15 +20,22 @@ for (const base of ['bridge/pua-bridge', 'agent-host']) {
     await symlink('../outside', join(cwd, 'outside.md'));
     await symlink('missing', join(cwd, 'broken.md'));
     await symlink('loop.md', join(cwd, 'loop.md'));
+    const image = 'sandbox:/mnt/data/%E5%9B%BE%20one.png';
+    const reply = { type: 'assistant.message', blocks: [
+      { type: 'text', text: '![chart](' + image + ') [Download](sandbox:/mnt/data/PUA.apk)' },
+    ] };
     let opens = 0;
     const backendId = base === 'agent-host' ? 'codex' : 'acp:agy';
     const backend = {
       id: backendId, descriptor: { label: backendId },
-      catalog: { list: async () => [{ id: 'saved', cwd }] },
+      catalog: {
+        list: async () => [{ id: 'saved', cwd }],
+        preview: async () => ({ events: [reply] }),
+      },
       async open(target) {
         opens++;
         return { ref: { backendId, sessionId: target.sessionId }, cwd, status: 'idle',
-          capabilities: { native: {} }, history: async () => [], subscribe: () => () => {}, dispose: async () => {} };
+          capabilities: { native: {} }, history: async () => [reply], subscribe: () => () => {}, dispose: async () => {} };
       },
     };
     const hub = new AgentHub({ dataRoot: dir, load: async () => ({
@@ -41,6 +48,15 @@ for (const base of ['bridge/pua-bridge', 'agent-host']) {
     const commands = createAgentCommands(hub);
     const key = await hub.start({ backendId, target: { kind: 'resume', sessionId: 'live', cwd } });
     const call = (action, path, extra) => runAgentCommand(commands, { op: 'workspace', key, path, action, ...extra });
+    const saved = backendId + '/saved';
+    const outside = 'workspace-file/outside-workspace';
+    assert.deepEqual([...hub.sandboxFiles(key)], ['/mnt/data/图 one.png', '/mnt/data/PUA.apk']);
+    assert.equal((await call('stat', image, { key: saved })).error.code, outside);
+    assert.equal((await call('list', image)).error.code, outside);
+    assert.equal((await call('search', image, { query: 'x' })).error.code, outside);
+    assert.equal((await call('stat', 'sandbox:/mnt/data/other.png')).error.code, outside);
+    await hub.preview(backendId, 'saved', { cwd });
+    assert.deepEqual(hub.sandboxFiles(saved), hub.sandboxFiles(key));
     assert.ok((await call('list', cwd)).result.entries.some(x => x.name === 'docs' && x.type === 'directory'));
     const listing = (await call('list', cwd)).result.entries;
     const type = name => listing.find(entry => entry.name === name).type;
@@ -70,7 +86,22 @@ for (const base of ['bridge/pua-bridge', 'agent-host']) {
     assert.equal((await call('list', '', { key: backendId + '/missing' })).error.code, 'workspace-file/not-found');
     assert.equal((await call('list', '', { key: backendId + '/saved' })).ok, true);
     await hub.close(key);
+    assert.ok(hub.sandboxFiles(key).has('/mnt/data/PUA.apk'));
     assert.equal((await call('list', cwd)).ok, true);
     assert.equal(opens, 1);
   });
 }
+
+test('only session reply links can name a sandbox file, even across streaming boundaries', async () => {
+  const { SandboxLinks, sandboxPath } = await import('../agent-host/lib/agents/sandbox-links.js');
+  const links = new SandboxLinks();
+  const text = '![image](sandbox:/mnt/data/name%2520.png#one) [file](<sandbox:/mnt/data/文 档.zip>)';
+  links.accept({ type: 'user.message', text });
+  links.accept({ type: 'assistant.delta', delta: { kind: 'reasoning', text } });
+  assert.equal(links.files.size, 0);
+  for (const char of text) links.accept({ type: 'assistant.delta', delta: { kind: 'text', text: char } });
+  assert.deepEqual([...links.files], ['/mnt/data/name%20.png', '/mnt/data/文 档.zip']);
+  for (const part of ['../x', '%2E%2e/x', 'a%2f..%2fx', '%FF', '/etc', 'a%00b', 'a%5cb', '']) {
+    assert.equal(sandboxPath('sandbox:/mnt/data/' + part), undefined);
+  }
+});

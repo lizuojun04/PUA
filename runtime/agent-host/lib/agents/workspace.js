@@ -1,6 +1,7 @@
 import { constants } from 'node:fs';
 import { open, opendir, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { sandboxPath, sandboxRoot } from './sandbox-links.js';
 import { AgentError } from './errors.js';
 
 const windowBytes = 2 * 1024 * 1024;
@@ -79,21 +80,27 @@ async function textPage(file, offset, limit) {
   return { text: lines.join('\n'), lines: lines.length, eof: true };
 }
 
-export async function workspaceFiles(cwd, { action, path = '', query, offset, length, limit }) {
+export async function workspaceFiles(cwd, { action, path = '', query, offset, length, limit }, sandboxFiles) {
   if (!cwd || !isAbsolute(cwd)) throw failure('not-found');
   if (typeof path !== 'string' || path.includes('\0')) throw failure('bad-request');
   try {
-    const root = await realpath(cwd);
+    const sandbox = /^sandbox:/i.test(path);
+    const target = sandbox ? sandboxPath(path) : resolve(cwd, path);
+    const linked = sandbox || sandboxFiles?.has(path);
+    if (linked && (!sandboxFiles?.has(target) || !['stat', 'read', 'bytes'].includes(action))) {
+      throw failure('outside-workspace');
+    }
+    const root = await realpath(linked ? sandboxRoot : cwd);
     if (action === 'search') {
       if (typeof query !== 'string' || !query.trim()) throw failure('bad-request');
       return await search(root, query.trim().toLowerCase());
     }
-    const target = resolve(cwd, path);
-    if (!inside(cwd, target)) throw failure('outside-workspace');
+    if (!linked && !inside(cwd, target)) throw failure('outside-workspace');
     const canonical = await realpath(target);
-    if (!inside(root, canonical)) throw failure('outside-workspace');
+    if (!inside(root, canonical) || (linked && canonical !== target)) throw failure('outside-workspace');
     if (action === 'list') return await list(root, canonical);
     const info = await stat(canonical, { bigint: true });
+    if (linked && !info.isFile()) throw failure('not-allowed');
     if (action === 'stat') return metadata(target, info);
     if (!info.isFile()) throw failure('not-allowed');
     const file = await open(canonical, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);

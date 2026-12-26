@@ -1,5 +1,6 @@
 mod math;
 mod mermaid;
+mod picture;
 mod preview;
 #[cfg(test)]
 mod tests;
@@ -24,6 +25,7 @@ pub fn placeholder(span: &Span) -> bool {
 #[derive(Copy, Clone, Eq, PartialEq)]
 pub enum Kind {
     Mermaid,
+    Picture,
     Inline,
     Display,
 }
@@ -35,6 +37,7 @@ enum Output {
 impl Kind {
     fn render(self, src: &str, graphics: bool) -> Output {
         match self {
+            Self::Picture => picture::render(src, graphics).unwrap_or(Output::Source),
             Self::Mermaid => mermaid::render(src, graphics),
             _ => math::render(src, self == Self::Display, graphics),
         }
@@ -64,6 +67,8 @@ pub struct Diagram {
     kind: Kind,
     src: Arc<str>,
     art: Option<Art>,
+    request: Option<u64>,
+    data: Option<String>,
     top: usize,
     left: usize,
     width: usize,
@@ -75,6 +80,8 @@ impl Diagram {
             kind,
             src: src.into(),
             art: None,
+            request: None,
+            data: None,
             top: 0,
             left: 0,
             width: 0,
@@ -87,15 +94,22 @@ impl Diagram {
             return self.formula(width);
         }
         let available = width.saturating_sub(4);
+        let picture = self.kind == Kind::Picture;
+        let name = if picture { "image" } else { "mermaid" };
         let hint = if interactive && width >= 30 {
-            "mermaid · F1 m preview"
+            format!("{name} · F1 m preview")
         } else {
-            "mermaid"
+            name.to_owned()
         };
         let (lines, cols) = match &self.art {
             Some(Art::Image(_, w, h)) if width >= 7 => {
                 let (cw, ch) = cell_size();
-                let cols = available.min((*w as f32 / 3. / 8.).ceil() as usize).max(1);
+                let natural = if picture {
+                    (*w as f32 / cw).min(14. * ch * (*w as f32) / (*h as f32 * cw))
+                } else {
+                    *w as f32 / 24.
+                };
+                let cols = available.min(natural.ceil() as usize).max(1);
                 let height = (cols as f32 * cw * (*h as f32) / (*w as f32 * ch))
                     .ceil()
                     .max(1.) as usize;
@@ -104,7 +118,7 @@ impl Diagram {
             Some(Art::Text(lines)) => {
                 let cols = lines.iter().map(Line::width).max().unwrap_or(0);
                 if cols > available {
-                    if !interactive || width < 30 {
+                    if !picture && (!interactive || width < 30) {
                         return rich::code_block(&self.src, "mermaid", width);
                     }
                     // Clip each row at the same column; wrapping would break the edges.
@@ -115,21 +129,29 @@ impl Diagram {
                             if line.width() <= available {
                                 return line;
                             }
-                            let mut first = rich::wrap(line, available - 1).remove(0);
+                            let mut first =
+                                rich::wrap(line, available.saturating_sub(1).max(1)).remove(0);
                             first.push_span("…".fg(palette::AQUA));
                             first
                         })
                         .collect();
-                    return rich::framed_block(rows, "mermaid · F1 m pan", width, palette::AQUA);
+                    return rich::framed_block(
+                        rows,
+                        &format!("{name} · F1 m pan"),
+                        width,
+                        palette::AQUA,
+                    );
                 }
                 (lines.clone(), cols)
             }
+            None if picture => return vec![Line::from("Loading image…".fg(palette::SUBTEXT0))],
+            _ if picture => return vec![Line::from("[Image not found]".fg(palette::CORAL))],
             _ => return rich::code_block(&self.src, "mermaid", width),
         };
         let frame = (cols + 4).max(hint.width() + 6).min(width);
         self.left += (frame - cols) / 2;
         self.width = cols;
-        rich::framed_block(lines, hint, frame, palette::AQUA)
+        rich::framed_block(lines, &hint, frame, palette::AQUA)
     }
 }
 
@@ -150,6 +172,9 @@ impl<'a> Layout<'a> {
             old,
             items: vec![],
         }
+    }
+    pub fn interactive(&self) -> bool {
+        self.cache.is_some()
     }
     pub fn add(&mut self, src: String, kind: Kind) -> Span<'static> {
         let mut d = self
@@ -228,6 +253,7 @@ struct Job {
 pub struct Session {
     pub mode: Mode,
     job: Option<Job>,
+    next_image: u64,
     visible: Vec<(usize, usize)>,
     pub preview: Option<preview::Preview>,
 }
@@ -242,6 +268,27 @@ impl Session {
 }
 
 impl State {
+    pub fn markdown_image(&mut self, result: &serde_json::Value) {
+        if result["draft"] != self.head["id"] {
+            return;
+        }
+        let Some(request) = result["request"].as_u64() else {
+            return;
+        };
+        for row in &mut self.rows {
+            if let Some(d) = row.diagrams.iter_mut().find(|d| d.request == Some(request)) {
+                d.request = None;
+                if let Some(data) = result["base64"].as_str() {
+                    d.data = Some(data.to_owned());
+                } else {
+                    d.art = Some(Art::Source);
+                    row.invalidate_text();
+                    self.transcript.invalidate();
+                }
+                break;
+            }
+        }
+    }
     pub fn diagram_image(&self) -> bool {
         self.visual.preview.is_some()
             || self.rows.iter().any(|r| {
@@ -292,13 +339,21 @@ impl State {
         self.visual.visible.clear();
         for (i, top) in self.transcript.visible_rows(start, rect.height.into()) {
             let mut batch = vec![];
-            for (k, d) in self.rows[i].diagrams.iter().enumerate() {
+            for (k, d) in self.rows[i].diagrams.iter_mut().enumerate() {
                 let y = top + d.top as isize;
                 if d.height == 0 || y >= rect.height as isize || y + d.height as isize <= 0 {
                     continue;
                 }
                 if d.art.is_none() && self.visual.job.is_none() {
-                    batch.push((d.kind, d.src.clone()));
+                    if d.kind == Kind::Picture && d.data.is_none() {
+                        if d.request.is_none() {
+                            self.visual.next_image += 1;
+                            d.request = Some(self.visual.next_image);
+                            self.out.push(serde_json::json!({"action":"markdownImage","draft":self.head["id"],"request":self.visual.next_image,"url":d.src.as_ref()}));
+                        }
+                        continue;
+                    }
+                    batch.push((d.kind, d.src.clone(), d.data.take()));
                 }
                 if matches!(d.art, Some(Art::Image(..) | Art::Text(_))) {
                     self.visual.visible.push((i, k));
@@ -341,11 +396,13 @@ impl State {
                 let graphics = self.visual.mode != Mode::Blocks;
                 self.visual.job = Some(Job {
                     row: i,
-                    sources: batch.iter().map(|(_, s)| s.clone()).collect(),
+                    sources: batch.iter().map(|(_, s, _)| s.clone()).collect(),
                     task: std::thread::spawn(move || {
                         batch
                             .into_iter()
-                            .map(|(kind, src)| kind.render(&src, graphics))
+                            .map(|(kind, src, data)| {
+                                kind.render(data.as_deref().unwrap_or(&src), graphics)
+                            })
                             .collect()
                     }),
                 });

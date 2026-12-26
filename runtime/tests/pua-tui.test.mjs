@@ -238,6 +238,17 @@ test('workspace skills can be edited without overwriting concurrent changes', as
   assert.equal(await readFile(path, 'utf8'), 'two');
 });
 
+test('Todo uses the Nerd Font pending icon without rewriting task content', () => {
+  const log = new Transcript();
+  const items = [
+    { status: 'completed', content: 'Fetch' },
+    { status: 'in_progress', content: 'Review' },
+    { status: 'pending', content: 'Check the literal ○' },
+  ];
+  log.apply({ events: [{ type: 'todo.write', items }] });
+  assert.equal(log.rows[0].text, '✓ Fetch\n› Review\n Check the literal ○');
+});
+
 test('streamed and committed assistant text share a row even across interruptions', () => {
   const log = new Transcript();
   log.apply({
@@ -1419,4 +1430,46 @@ test('F2 name ordering preserves pins and sorts duplicate titles by session ID',
   };
   assert.deepEqual(order('name'), ['4', '1', '2', '3', '0']);
   assert.deepEqual(order('recent'), ['4', '3', '2', '1', '0']);
+});
+
+test('Markdown previews read images on the selected host and discard stale replies', async () => {
+  const frames = [], calls = [];
+  const app = new App(frame => frames.push(frame));
+  app.cwd = '/workspace';
+  app.link = { alias: 'lab', call: async task => {
+    calls.push(task);
+    if (task.path.endsWith('late.png')) app.key = 'other';
+    return 'YWJj';
+  } };
+  const load = url => app.input({ action: 'markdownImage', request: 17, draft: app.id, url });
+  await load('images/a%20b.png?ver=3');
+  await load('file:///workspace/preview.png');
+  await load('data:image/png;base64,YWJj');
+  assert.deepEqual(calls, ['/workspace/images/a b.png', '/workspace/preview.png'].map(path => ({ op: 'read', path, image: true })));
+  assert.deepEqual(frames.map(f => f.markdownImage.base64), ['YWJj', 'YWJj', 'YWJj']);
+  for (const url of ['http://127.0.0.1/img', 'http://[::1]/', 'http://169.254.169.254/img', 'ftp://server/image']) {
+    await load(url);
+    assert.equal(frames.at(-1).markdownImage.base64, undefined);
+  }
+  await load('late.png');
+  assert.equal(frames.length, 7);
+});
+
+test('sandbox previews read versioned chunks from the session workspace', async () => {
+  const frames = [], calls = [];
+  const app = new App(frame => frames.push(frame));
+  const key = app.key = 'codex/sample';
+  const url = 'sandbox:/mnt/data/chart.png';
+  let changed = false;
+  app.link = { alias: 'lab', call: async task => {
+    calls.push(task);
+    return { data: task.offset ? 'Yw==' : 'YWI=', version: task.offset && changed ? 'new' : 'v1', bytes: 3, eof: !!task.offset };
+  } };
+  const load = () => app.input({ action: 'markdownImage', request: 11, draft: app.id, url });
+  await load();
+  assert.deepEqual(calls, [0, 2].map(offset => ({ op: 'workspace', key, path: url, action: 'bytes', offset, length: 262144 })));
+  assert.equal(frames.at(-1).markdownImage.base64, 'YWJj');
+  changed = true;
+  await load();
+  assert.equal(frames.at(-1).markdownImage.base64, undefined);
 });

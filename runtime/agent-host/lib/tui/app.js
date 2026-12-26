@@ -6,6 +6,7 @@ import { checkUpdates } from './harness-updates.js';
 import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
 import { dimensions } from '../agents/image-input.js';
+import { markdownImage } from './markdown-image.js';
 import { prepareImages, historyImage } from './images.js';
 import { promptAction, promptMime, pastePrompt } from './prompt-actions.js';
 import { copyReply, copyText } from './clipboard.js';
@@ -748,6 +749,7 @@ export class App extends SessionContext {
       return this.showRecent();
     }
     if (event.action === 'hiveLayout') return cycleHiveLayout(this, event.menu);
+    if (event.action === 'markdownImage') return markdownImage(this, event);
     if (event.action === 'historyImage') return historyImage(this, event);
     if (event.action === 'removeImages') return this.removeImages(event.draft, event.ids);
     if (event.action === 'copyFormula') {

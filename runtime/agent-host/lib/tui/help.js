@@ -43,7 +43,7 @@ const shortcuts = [
   ['', 'Shift+C', 'Copy the prompt with images'],
   ['', 'i', 'View prompt images · c copies the current image'],
   ['', 'c', 'Copy the reply to this prompt'],
-  ['', 'm', 'Preview formulas and Mermaid · s source · c copy LaTeX'],
+  ['', 'm', 'Preview formulas, images and Mermaid · s source · c copy LaTeX'],
   ['', 'g / G', 'First / last line'],
   ['', 'Ctrl+T', 'Toggle tools and thinking'],
   ['', 'Shift+drag', 'Select text'],

@@ -65,7 +65,7 @@ pub(super) fn finish(line: &mut Line<'static>, start: usize, dest: &str, cwd: &s
             line.push_span(format!(" ({target})").fg(palette::SUBTEXT0));
         }
     } else if dest != label {
-        line.push_span(format!(" ({dest})").fg(LINK));
+        line.push_span(format!(" ({dest})").fg(palette::SUBTEXT0));
     }
 }
 

@@ -5,14 +5,20 @@ import '../../../state/artifacts.dart';
 import 'markdown_image.dart';
 
 final _location = RegExp(r'^L(\d+)(?:-L?(\d+))?$');
-final _pathLabel = RegExp(r'^(?:file:|/|\.{1,2}/|[A-Za-z]:[\\/])', caseSensitive: false);
+final _pathLabel = RegExp(r'^(?:file:|sandbox:|/|\.{1,2}/|[A-Za-z]:[\\/])', caseSensitive: false);
 final _controls = RegExp(r'[\x00-\x1f\x7f]');
 
-InlineSpan replyFileLink(LinkBuildDetails link) {
-  final cwd = MarkdownImageScope.maybeOf(link.context)?.baseDir;
+InlineSpan markdownLink(LinkBuildDetails link, {Uri? site}) {
+  if (link.labelSpans.any((span) => span is WidgetSpan)) return link.defaultSpan();
+  final url = site?.toString() ?? link.url;
+  if (url.startsWith('https://') || url.startsWith('http://')) {
+    final title = link.label.isEmpty || link.label == link.url ? url : link.label;
+    return _reference(link, title, url);
+  }
   final path = resolveWorkspaceLink(link.url);
   if (path == null || path.endsWith('/') || _controls.hasMatch(path)) return link.defaultSpan();
   final name = baseName(path);
+  final cwd = path.startsWith('/') ? MarkdownImageScope.maybeOf(link.context)?.baseDir : null;
   final root = cwd == null || cwd.isEmpty ? null : (cwd.endsWith('/') ? cwd : '$cwd/');
   final relative = root != null && path.startsWith(root) ? path.substring(root.length) : path;
   final hash = link.url.indexOf('#');
@@ -21,11 +27,16 @@ InlineSpan replyFileLink(LinkBuildDetails link) {
   final suffix = lines == null
       ? (fragment.isEmpty ? '' : '#$fragment')
       : ':${lines[1]}${lines[2] == null ? '' : '-${lines[2]}'}';
-  final target = '$relative$suffix';
+  final display = isSandboxLink(path) ? Uri.decodeComponent(path.substring('sandbox:'.length)) : relative;
+  final target = '$display$suffix';
   final label = link.label;
   final short = _pathLabel.hasMatch(label) || label == path || label == relative || label == link.url;
   final text = short ? name : label;
   if (text.isEmpty) return link.defaultSpan();
+  return _reference(link, text, target);
+}
+
+InlineSpan _reference(LinkBuildDetails link, String text, String target) {
   final dark = Theme.of(link.context).brightness == Brightness.dark;
   final color = dark ? const Color(0xff52bdff) : const Color(0xff0065a4);
   final style = link.style.copyWith(color: color, decorationColor: color, decoration: TextDecoration.underline);

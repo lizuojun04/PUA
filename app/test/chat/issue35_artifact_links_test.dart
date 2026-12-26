@@ -22,6 +22,8 @@ class _ImageReader implements WorkspaceImageReader {
 void main() {
   const cwd = '/root/workspace';
   final cases = <String, String>{
+    'sandbox:/mnt/data/PUA.apk?dl=1#file': 'sandbox:/mnt/data/PUA.apk',
+    'sandbox:/mnt/data/chart%2520v1.png': 'sandbox:/mnt/data/chart%2520v1.png',
     'out/Q3%20report.docx': '$cwd/out/Q3 report.docx',
     '<out/Q3%20report.docx>': '$cwd/out/Q3 report.docx',
     'out/report%23v1.docx#page2': '$cwd/out/report#v1.docx',
@@ -60,6 +62,12 @@ void main() {
     'javascript:alert(1)',
     'file%3A%2F%2F%252Froot',
     'bad%FFname.docx',
+    'sandbox://elsewhere/mnt/data/file.pdf',
+    'sandbox:/mnt/data/%2e%2e/secret',
+    'sandbox:/mnt/data/a%2F..%2Fb',
+    'sandbox:/mnt/data/%FF',
+    'sandbox:/mnt/data/',
+    'sandbox:/etc/hosts',
   ]) {
     test('a nonlocal or invalid link does not become an artifact: $target', () {
       expect(MarkdownBody.workspaceLinkPath(target, baseDir: cwd), isNull);
@@ -140,6 +148,29 @@ void main() {
     );
     await tester.pump();
     expect(reader.calls, [('s1', '/root/chart%20v1.png')]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sandbox images and downloads stay on the session host', (tester) async {
+    const url = 'sandbox:/mnt/data/%E5%9B%BE%20one.png';
+    final reader = _ImageReader();
+    await tester.pumpWidget(
+      testApp(
+        const MarkdownImageScope(
+          sessionId: 's1',
+          baseDir: cwd,
+          child: Material(child: MarkdownBody(text: '![chart]($url)\n\n[Download](sandbox:/mnt/data/PUA.apk)')),
+        ),
+        overrides: [
+          activeConnectionProvider.overrideWithValue(const AsyncData(null)),
+          workspaceImageReaderProvider.overrideWithValue(CachedImageReader(reader)),
+        ],
+      ),
+    );
+    await tester.pump();
+    expect(reader.calls, [('s1', url)]);
+    expect(imageDisplayName(url), '图 one.png');
+    expect(find.textContaining('Download (/mnt/data/PUA.apk)', findRichText: true), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

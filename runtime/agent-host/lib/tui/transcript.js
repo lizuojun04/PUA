@@ -141,7 +141,7 @@ export class Transcript {
         }
         case 'todo.write': {
           this.todos = e.items;
-          const items = this.todos.map(item => ({ completed: '✓ ', in_progress: '› ' }[item.status] || '○ ') + item.content);
+          const items = this.todos.map(item => ({ completed: '✓ ', in_progress: '› ' }[item.status] || ' ') + item.content);
           this.plan = put('plan', items.join('\n'), this.plan);
           break;
         }

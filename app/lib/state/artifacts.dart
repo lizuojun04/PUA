@@ -132,7 +132,27 @@ String _extension(String path) {
   return dot <= 0 ? '' : name.substring(dot + 1).toLowerCase();
 }
 
+const _sandboxPrefix = 'sandbox:/mnt/data/';
+
+bool isSandboxLink(String path) => path.startsWith(_sandboxPrefix);
+
+String? _sandboxName(String path) {
+  try {
+    final name = Uri.decodeComponent(path.substring(_sandboxPrefix.length));
+    if (name.contains(RegExp(r'[\x00-\x1f\x7f\\]')) ||
+        name.split('/').any((part) => part.isEmpty || part == '.' || part == '..')) {
+      return null;
+    }
+    return name;
+  } on FormatException {
+    return null;
+  } on ArgumentError {
+    return null;
+  }
+}
+
 String baseName(String path) {
+  if (isSandboxLink(path)) path = _sandboxName(path) ?? path;
   final cut = path.lastIndexOf(RegExp(r'[/\\]'));
   return cut < 0 ? path : path.substring(cut + 1);
 }
@@ -245,6 +265,11 @@ String? resolveWorkspaceLink(String url, {String? baseDir}) {
   var target = url.trim();
   final bracketed = target.startsWith('<') && target.endsWith('>');
   if (bracketed) target = target.substring(1, target.length - 1).trim();
+  if (target.toLowerCase().startsWith('sandbox:')) {
+    final value = 'sandbox:${target.substring(8).split(RegExp('[?#]')).first}';
+    // Preserve the scheme until the session host checks this reply's file grant.
+    return isSandboxLink(value) && _sandboxName(value) != null ? value : null;
+  }
   if (_drive.hasMatch(target)) return _drivePath(target, decode: !bracketed, cwd: baseDir);
   if (target.isEmpty || target.startsWith('#') || target.startsWith('?') || target.startsWith('//')) return null;
   final uri = Uri.tryParse(target);
@@ -278,7 +303,8 @@ String? _drivePath(String target, {required bool decode, String? cwd}) {
   if (decode) {
     try {
       target = Uri.decodeFull(target);
-    } on ArgumentError catch (_) {} on FormatException {
+    } on ArgumentError catch (_) {
+    } on FormatException {
       return null;
     }
   }
@@ -672,8 +698,7 @@ class PhoneOutputsController extends Notifier<List<PhoneOutput>> {
       if (!ref.mounted || !_enabled) return;
       if (_same(files, state)) return;
       state = List.unmodifiable(files);
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   static bool _same(List<PhoneOutput> a, List<PhoneOutput> b) {
@@ -728,7 +753,10 @@ List<TurnArtifacts> _linkedArtifacts(SessionTimeline timeline, String root) {
       if (seq != null && seq > end) break;
       if (seq != null && seq >= turn.startSeq) {
         paths.addAll(
-          linkedPaths(reply.text, cwd: root).where((path) => path.startsWith(prefix) && isArtifactPath(path)),
+          linkedPaths(
+            reply.text,
+            cwd: root,
+          ).where((path) => (path.startsWith(prefix) || isSandboxLink(path)) && isArtifactPath(path)),
         );
       }
       hasReply = replies.moveNext();

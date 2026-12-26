@@ -88,13 +88,13 @@ void main() {
     final cachedTap = oldMarkdown.onLinkTap!;
     final oldRich = tester
         .widgetList<RichText>(find.byWidgetPredicate((w) => w is RichText))
-        .where((w) => w.text.toPlainText() == 'file')
+        .where((w) => w.text.toPlainText() == 'file (lesson01-demo.js)')
         .toList();
     expect(oldRich, isNotEmpty);
     await tester.pumpWidget(app('new-session', '/root/new'));
     final newRich = tester
         .widgetList<RichText>(find.byWidgetPredicate((w) => w is RichText))
-        .where((w) => w.text.toPlainText() == 'file')
+        .where((w) => w.text.toPlainText() == 'file (lesson01-demo.js)')
         .toList();
     expect(
       identical(oldRich.single, newRich.single),

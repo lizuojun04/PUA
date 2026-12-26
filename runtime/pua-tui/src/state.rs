@@ -181,6 +181,9 @@ impl State {
         if let Some(msg) = v["notice"].as_str() {
             self.notice = rich::clean(msg).replace('\n', " ");
         }
+        if let Some(data) = v.get("markdownImage") {
+            self.markdown_image(data);
+        }
         if let Some(data) = v["historyImage"].as_object() {
             self.receive_history_image(data);
         }

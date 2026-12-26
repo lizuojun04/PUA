@@ -15,6 +15,7 @@ import 'preview/desktop_document.dart';
 import '../../links/chat_links.dart';
 import '../../media/gallery.dart' show imageProviderBytes, mediaChannelProvider;
 import '../../media/video.dart';
+import '../../state/android_features.dart';
 import '../../state/artifact_files.dart';
 import '../../state/artifacts.dart';
 import '../../state/image_snapshots.dart';
@@ -348,7 +349,7 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
   }
 
   void _follow() {
-    if (_artifact.snapshotImage) return;
+    if (_artifact.snapshotImage || isSandboxLink(_artifact.path)) return;
     final epoch = _watchEpoch;
     final source = ref.read(workspaceSourceProvider(widget.sessionId));
     if (source == null) return;
@@ -608,6 +609,13 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
             });
             return true;
           },
+        ),
+        _ when isSandboxLink(_artifact.path) => PreviewNotice(
+          glyph: FileGlyph(name: _artifact.name, size: 56),
+          title: _artifact.name,
+          message: _artifact.typeLabel,
+          actionLabel: ArtifactAction.save.labelOn(harmony: ref.watch(operatingSystemProvider) == 'ohos'),
+          onAction: _busy ? null : () => _act(ArtifactAction.save),
         ),
         _ => PreviewNotice(
           glyph: FileGlyph(name: _artifact.name, size: 56),

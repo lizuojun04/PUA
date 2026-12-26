@@ -7,6 +7,8 @@ license = "AGPL-3.0-only"
 
 [dependencies]
 latex-rust = "2.1.1"
+oxmaid = { version = "0.7.0", default-features = false }
+htmd = "0.8.1"
 mmdflux = { version = "2.6.1", default-features = false }
 resvg = { version = "0.51", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 rustix = { version = "0.38", features = ["event"] }
@@ -19,7 +21,7 @@ serde = { version = "1", features = ["derive"] }
 syntect = { version = "5", default-features = false, features = ["default-fancy"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 base64 = "0.22"
-image = { version = "0.25", default-features = false, features = ["png","jpeg","gif","webp"] }
+image = { version = "0.25", default-features = false, features = ["png","jpeg","gif","webp","bmp","ico"] }
 qrcode = { version = "0.14", default-features = false }
 percent-encoding = "2.3"
 

@@ -1,10 +1,11 @@
 use crate::palette;
 use base64::{Engine, engine::general_purpose::STANDARD};
-use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{Alignment, CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use ratatui::{prelude::*, style::Stylize};
 use serde::Deserialize;
 mod emphasis;
 mod lists;
+mod markup;
 mod math;
 use crate::visual::{Kind, Layout as VisualLayout, placeholder};
 mod reference;
@@ -230,7 +231,7 @@ fn cell_lines<'a>(cell: &'a Line<'static>) -> impl Iterator<Item = &'a [Span<'st
     cell.spans.split(|span| span.content == "\n")
 }
 
-fn tables(groups: &[Vec<Lines>], width: usize) -> Lines {
+fn tables(groups: &[Vec<Lines>], width: usize, align: &[Alignment]) -> Lines {
     let rows = groups.iter().flatten();
     let n = rows.clone().map(Vec::len).max().unwrap_or(0);
     if n == 0 {
@@ -258,11 +259,11 @@ fn tables(groups: &[Vec<Lines>], width: usize) -> Lines {
     let mut out = vec![];
     for rows in groups {
         gap(&mut out);
-        draw_table(rows, &sizes, &mut out);
+        draw_table(rows, &sizes, align, &mut out);
     }
     out
 }
-fn draw_table(rows: &[Lines], sizes: &[usize], out: &mut Lines) {
+fn draw_table(rows: &[Lines], sizes: &[usize], align: &[Alignment], out: &mut Lines) {
     let rule = Line::from(
         sizes
             .iter()
@@ -296,6 +297,15 @@ fn draw_table(rows: &[Lines], sizes: &[usize], out: &mut Lines) {
                 let mut pad = size;
                 if let Some(value) = cell.get(y) {
                     pad = size.saturating_sub(value.width());
+                    let before = match align.get(k) {
+                        Some(Alignment::Center) => pad / 2,
+                        Some(Alignment::Right) => pad,
+                        _ => 0,
+                    };
+                    if before != 0 {
+                        line.push_span(" ".repeat(before));
+                        pad -= before;
+                    }
                     line.spans.extend(value.spans.iter().cloned());
                 }
                 line.push_span(" ".repeat(pad));
@@ -322,7 +332,11 @@ fn markdown_body(
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_GFM
+        | Options::ENABLE_FOOTNOTES
         | Options::ENABLE_MATH;
+    let prepared = markup::prepare(s, options);
+    let s = prepared.as_ref();
     let protected = math::protect_dollars(s, options);
     let normalized = math::brackets(&protected, options);
     let s = normalized.as_ref();
@@ -369,44 +383,84 @@ fn blocks<'a>(
     let mut fence = None;
     let mut body = String::new();
     let mut rows: Vec<Lines> = vec![];
+    let mut alignment = vec![];
+    let mut pictures = vec![];
     while let Some((e, diagram)) = events.next() {
         match e {
             Event::Start(Tag::TableHead | Tag::TableRow) => rows.push(vec![]),
-            Event::Start(Tag::Table(_)) => lists.flush(&mut out, &mut line, width),
+            Event::Start(Tag::Table(a)) => {
+                alignment = a;
+                lists.flush(&mut out, &mut line, width)
+            }
             Event::End(TagEnd::TableCell) => {
                 rows.last_mut().unwrap().push(std::mem::take(&mut line))
             }
             Event::End(TagEnd::Table) => {
                 lists.flush(&mut out, &mut line, width);
                 gap(&mut out);
-                out.extend(tables(&[std::mem::take(&mut rows)], width));
+                out.extend(tables(&[std::mem::take(&mut rows)], width, &alignment));
+                out.append(&mut pictures);
                 gap(&mut out);
             }
-            Event::Start(Tag::Heading { .. }) => {
+            Event::Start(Tag::Heading { level, .. }) => {
                 lists.flush(&mut out, &mut line, width);
-                style = style.bold().fg(HEADING);
+                style = markup::heading(level);
             }
             Event::End(TagEnd::Heading(_)) => {
                 lists.flush(&mut out, &mut line, width);
                 gap(&mut out);
                 style = Style::default();
             }
-            Event::Start(Tag::Strong | Tag::Emphasis | Tag::Strikethrough) => {
+            Event::Start(tag @ (Tag::Strong | Tag::Emphasis | Tag::Strikethrough)) => {
                 styles.push(style);
-                style = style.bold();
+                style = match tag {
+                    Tag::Emphasis => style.italic(),
+                    Tag::Strikethrough => style.crossed_out(),
+                    _ => style.bold(),
+                };
             }
             Event::End(TagEnd::Strong | TagEnd::Emphasis | TagEnd::Strikethrough) => {
                 style = styles.pop().unwrap_or_default()
             }
-            Event::Start(Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. }) => {
+            Event::Start(Tag::Image { dest_url, .. }) => {
+                let mut alt = String::new();
+                for (e, _) in events.by_ref() {
+                    match e {
+                        Event::End(TagEnd::Image) => break,
+                        Event::Text(t) | Event::Code(t) => alt.push_str(&t),
+                        _ => {}
+                    }
+                }
+                if !alt.is_empty() || !layout.interactive() || !rows.is_empty() || !links.is_empty()
+                {
+                    if alt.is_empty() {
+                        alt = "Image".into()
+                    }
+                    line.push_span(Span::styled(alt, style.fg(LINK)));
+                }
+                if layout.interactive() {
+                    let picture = Line::from(layout.add(dest_url.to_string(), Kind::Picture));
+                    if links.is_empty() && rows.is_empty() {
+                        lists.flush(&mut out, &mut line, width);
+                        out.push(picture);
+                    } else {
+                        pictures.push(picture)
+                    }
+                }
+            }
+            Event::Start(Tag::Link { dest_url, .. }) => {
                 styles.push(style);
                 style = style.fg(LINK).underlined();
                 links.push((line.spans.len(), dest_url));
             }
-            Event::End(TagEnd::Link | TagEnd::Image) => {
+            Event::End(TagEnd::Link) => {
                 style = styles.pop().unwrap_or_default();
                 let (start, dest) = links.pop().unwrap();
                 reference::finish(&mut line, start, &dest, cwd);
+                if rows.is_empty() && !pictures.is_empty() {
+                    lists.flush(&mut out, &mut line, width);
+                    out.append(&mut pictures);
+                }
             }
             Event::Start(Tag::List(n)) => {
                 lists.flush(&mut out, &mut line, width);
@@ -422,13 +476,27 @@ fn blocks<'a>(
                 lists.flush(&mut out, &mut line, width);
                 lists.item(&mut out, &mut line, width);
             }
-            Event::Start(Tag::BlockQuote(_)) => {
+            Event::Start(Tag::FootnoteDefinition(name)) => {
                 lists.flush(&mut out, &mut line, width);
                 gap(&mut out);
+                line.push_span(format!("[{name}] ").fg(palette::SKY).bold());
+            }
+            Event::End(TagEnd::FootnoteDefinition) => lists.flush(&mut out, &mut line, width),
+            Event::FootnoteReference(name) => line.push_span(format!("[{name}]").fg(palette::SKY)),
+            Event::Start(Tag::BlockQuote(alert)) => {
+                lists.flush(&mut out, &mut line, width);
+                gap(&mut out);
+                let rail = if let Some(kind) = alert {
+                    let (name, color) = markup::alert(kind);
+                    out.push(Line::from(format!("│ {name}")).fg(color).bold());
+                    color
+                } else {
+                    palette::TEAL
+                };
                 let inner = width.saturating_sub(2).max(1);
                 for mut row in blocks(events, inner, cwd, layout) {
                     if width > 2 {
-                        row.spans.insert(0, "│ ".fg(palette::TEAL));
+                        row.spans.insert(0, "│ ".fg(rail));
                     }
                     out.push(row);
                 }
@@ -485,10 +553,16 @@ fn blocks<'a>(
                     line.push_span("\n");
                 }
             }
-            Event::Text(t) | Event::Html(t) | Event::InlineHtml(t) => {
-                line.push_span(Span::styled(t.into_string(), style))
-            }
-            Event::Code(t) => line.push_span(t.into_string().fg(INLINE_CODE)),
+            Event::InlineHtml(t) => markup::inline(&t, &mut style, &mut styles, &mut line),
+            Event::Text(t) | Event::Html(t) => line.push_span(Span::styled(t.into_string(), style)),
+            Event::Code(t) => line.push_span(Span::styled(
+                t.into_string(),
+                if links.is_empty() {
+                    style.fg(INLINE_CODE)
+                } else {
+                    style
+                },
+            )),
             Event::TaskListMarker(checked) => line.push_span(if checked {
                 "[x] ".fg(palette::MINT)
             } else {
@@ -782,7 +856,7 @@ impl Row {
                                 .collect()
                         })
                         .collect();
-                    tables(&groups, width)
+                    tables(&groups, width, &[])
                 }
                 "plan" => text
                     .lines()

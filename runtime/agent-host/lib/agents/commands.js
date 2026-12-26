@@ -316,7 +316,7 @@ export function createAgentCommands(hub, {
       const key = str(message.key, 1024);
       if (!key) throw bad('key is required');
       const cwd = await hub.workspaceRoot(key);
-      return fitting(message, await workspaceFiles(cwd, message), 'workspace-file/too-large', 'workspace');
+      return fitting(message, await workspaceFiles(cwd, message, hub.sandboxFiles(key)), 'workspace-file/too-large', 'workspace');
     },
     handoff(message) {
       return fitting(message, hub.handoff(str(message.key, 1024) ?? ''), 'handoff-too-large', 'handoff');

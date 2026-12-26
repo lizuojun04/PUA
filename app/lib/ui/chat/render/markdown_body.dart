@@ -43,6 +43,22 @@ const _cursorSentinel = '\uE000';
 final Map<String, HtmlTag?> _htmlTags = {
   'details': const HtmlTag.block(MarkdownDisclosure.build),
   'summary': const HtmlTag.block(),
+  'dl': HtmlTag.wrapper,
+  'dt': HtmlTag.bold,
+  'dd': HtmlTag.wrapper,
+  'address': HtmlTag.italic,
+  'time': HtmlTag.content,
+  'dfn': HtmlTag.italic,
+  'output': HtmlTag.code,
+  'bdi': HtmlTag.content,
+  'bdo': HtmlTag.content,
+  'wbr': HtmlTag.content,
+  'button': HtmlTag.content,
+  'form': HtmlTag.wrapper,
+  'textarea': HtmlTag.code,
+  'fieldset': HtmlTag.wrapper,
+  'legend': HtmlTag.bold,
+  'label': HtmlTag.content,
 };
 
 final _markdownHtml = GptMarkdownConfig(htmlTags: _htmlTags).markdownHtml;
@@ -221,6 +237,19 @@ class MarkdownBody extends StatefulWidget {
     );
   }
 
+  static final _highlight = InlinePattern(
+    pattern: RegExp(r'(?<![=\\])==(?!=|\s)([^=\n]*?\S)==(?!=)'),
+    builder: (context, match, style) {
+      final dsh = DshColors.of(context);
+      return TextSpan(
+        text: match[1],
+        style: style.copyWith(backgroundColor: dsh.warningContainer, color: dsh.onWarningContainer),
+      );
+    },
+  );
+  static final _highlights = [_highlight];
+  static final _highlightWith = Expando<List<InlinePattern>>();
+
   static final _cursorPattern = InlinePattern(
     pattern: RegExp(_cursorSentinel),
     builder: (context, match, style) => _cursorSpan(style),
@@ -287,8 +316,7 @@ class MarkdownBody extends StatefulWidget {
     WorkspaceSource? source;
     try {
       source = ProviderScope.containerOf(context, listen: false).read(workspaceSourceProvider(sessionId));
-    } catch (_) {
-    }
+    } catch (_) {}
     var file = false;
     if (source != null) {
       try {
@@ -296,8 +324,7 @@ class MarkdownBody extends StatefulWidget {
         file = true;
       } on DshRemoteException catch (e) {
         file = e.code == 'workspace-file/not-regular-file';
-      } catch (_) {
-      }
+      } catch (_) {}
     }
     if (!context.mounted) return;
     if (file) {
@@ -410,7 +437,8 @@ class MarkdownBody extends StatefulWidget {
   static final _hostTerminator = RegExp('[/?#]');
   static final _alphaEnding = RegExp(r'^[a-z]{2,}$');
 
-  /// names a website without `https://` — as the https URL; null for
+  static InlineSpan _link(LinkBuildDetails link) => markdownLink(link, site: bareDomainLink(link.url));
+
   @visibleForTesting
   static Uri? bareDomainLink(String url) {
     var target = url.trim();
@@ -471,6 +499,9 @@ class MarkdownBody extends StatefulWidget {
     if ((language?.toLowerCase() == 'html' || language?.toLowerCase() == 'htm') && htmlPreviewSupported) {
       return HtmlFenceBlock(code: code.replaceAll(_cursorSentinel, ''), closed: closed);
     }
+    if (closed && language?.toLowerCase() == 'math') {
+      return MathFormula(tex: code.trim(), style: AppType.chatBody(context), display: true);
+    }
     if (language == pendingMathLanguage) {
       final style = AppType.chatBody(context);
       return MathSource(
@@ -479,11 +510,7 @@ class MarkdownBody extends StatefulWidget {
         trailing: code.contains(_cursorSentinel) ? _cursorSpan(style) : null,
       );
     }
-    return CodeBlock(
-      code: code.replaceAll(_cursorSentinel, ''),
-      language: language,
-      replyActions: true,
-    );
+    return CodeBlock(code: code.replaceAll(_cursorSentinel, ''), language: language, replyActions: true);
   }
 
   static Widget _headingBuilder(BuildContext context, int level, Widget content, HeadingStyle style) {
@@ -624,10 +651,12 @@ class _MarkdownBodyState extends State<MarkdownBody> {
       blockAnimation: widget.reveal ? GptMarkdownBlockAnimation.fadeIn : GptMarkdownBlockAnimation.none,
       charactersPerSecond: MarkdownBody._revealPace,
       revealFadeSeconds: MarkdownBody._revealFade,
-      inlinePatterns: patterns,
-      inlineLinkBuilder: widget.replyTypography
-          ? (link) => MarkdownBody.bareDomainLink(link.url) == null ? replyFileLink(link) : link.defaultSpan()
-          : null,
+      inlinePatterns: !data.contains('==')
+          ? patterns
+          : patterns == null
+          ? MarkdownBody._highlights
+          : MarkdownBody._highlightWith[patterns] ??= [MarkdownBody._highlight, ...patterns],
+      inlineLinkBuilder: MarkdownBody._link,
       onLinkTap: (url, title) => MarkdownBody._onLinkTap(context, url, title),
       codeBuilder: MarkdownBody._codeBuilder,
       inlineCodeBuilder: MarkdownBody._inlineCodeBuilder,

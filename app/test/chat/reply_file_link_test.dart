@@ -97,7 +97,7 @@ void main() {
         expect(texts, contains('network.js (runtime/tui/network.js:12)'));
         expect(texts, contains('效果图 (.harness-tmp/shot 1.png)'));
         expect(texts, isNot(contains('file:///')));
-        expect(texts, isNot(contains('https://example.com/docs')));
+        expect(texts, contains('docs (https://example.com/docs)'));
         final host = find
             .byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('runtime/agents/'))
             .last;

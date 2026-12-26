@@ -22,6 +22,7 @@ import { isAbsolute, join } from 'node:path';
 import { HarnessRegistry, bundledHarnesses, presetCommand, loginOptions, multiProviderRoute } from './harness-registry.js';
 import { CliEnvironmentManager, fallbackLocateExecutable, normalizeEnv, pathKeyOf, splitPathEnv } from './cli-env.js';
 import { launchOptions, normalizeArgs } from './launch-args.js';
+import { SandboxLinks } from './sandbox-links.js';
 import { CliPaths } from './cli-paths.js';
 import { WslScanner, indexWslMatches } from './wsl-scan.js';
 import { uninstallPlan } from './agent-uninstall.js';
@@ -1489,7 +1490,19 @@ export class AgentHub {
     return result;
   }
 
-  async preview(backendId, sessionId, { cwd, limit, before } = {}) {
+  async preview(backendId, sessionId, options) {
+    const page = await this.#preview(backendId, sessionId, options);
+    if (page) {
+      const key = backendId + '/' + sessionId;
+      const record = this.#live.get(key) ?? this.#closedLogs.get(key) ?? {};
+      const links = record.sandbox ??= new SandboxLinks();
+      for (const event of page.events) links.accept(event);
+      if (links.files.size && !this.#live.has(key)) this.#rememberWorkspace(key, record);
+    }
+    return page;
+  }
+
+  async #preview(backendId, sessionId, { cwd, limit, before } = {}) {
     this.#checkEnabled(backendId);
     const backend = (await this.#backends()).backends.get(backendId);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
@@ -1848,6 +1861,10 @@ export class AgentHub {
       commands: await commandsOf(capabilities).catch(() => []),
       auth: capabilities.auth === undefined ? null : { login: typeof capabilities.auth.login === 'function' },
     };
+  }
+
+  sandboxFiles(key) {
+    return (this.#live.get(key) ?? this.#closedLogs.get(key))?.sandbox?.files;
   }
 
   async workspaceRoot(key) {
@@ -2673,6 +2690,7 @@ export class AgentHub {
   }
 
   #log(live, event) {
+    (live.sandbox ??= new SandboxLinks()).accept(event);
     live.activity.apply(event);
     if (event.type === 'rate-limit') {
       const window = event.info.windows.find(w => w.name === 'seven_day');
@@ -2724,11 +2742,15 @@ export class AgentHub {
   }
 
 
+  #rememberWorkspace(key, record) {
+    this.#closedLogs.delete(key);
+    this.#closedLogs.set(key, record);
+    if (this.#closedLogs.size > CLOSED_LOGS) this.#closedLogs.delete(this.#closedLogs.keys().next().value);
+  }
+
   #end(live, reason) {
     this.notifications?.events.end(live, reason);
-    this.#closedLogs.delete(live.key);
-    this.#closedLogs.set(live.key, { cwd: live.session.cwd });
-    if (this.#closedLogs.size > CLOSED_LOGS) this.#closedLogs.delete(this.#closedLogs.keys().next().value);
+    this.#rememberWorkspace(live.key, { cwd: live.session.cwd, sandbox: live.sandbox });
     live.route?.close();
     live.lent?.end();
     this.#changed(live.backendId, true, false);

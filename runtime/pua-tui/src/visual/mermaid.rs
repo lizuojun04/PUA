@@ -48,35 +48,78 @@ pub(super) fn text(src: &str) -> Option<Lines> {
 }
 
 pub(super) fn render(src: &str, graphics: bool) -> Output {
-    if graphics {
-        static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
-            let mut db = usvg::fontdb::Database::new();
-            db.load_system_fonts();
-            let name = [
-                "Noto Sans CJK SC",
-                "Noto Sans",
-                "DejaVu Sans",
-                "Liberation Sans",
-                "Arial",
-            ]
-            .into_iter()
-            .find(|name| {
-                db.faces()
-                    .any(|f| f.families.iter().any(|(n, _)| n == name))
-            })
-            .map(str::to_owned)
-            .or_else(|| db.faces().next()?.families.first().map(|f| f.0.clone()));
-            if let Some(name) = name {
-                db.set_sans_serif_family(name);
-            }
-            Arc::new(db)
-        });
-        let fonts = usvg::FontdbResolver::new(|| FONTS.clone());
-        if let Some(output) = raster(src, &fonts) {
-            return output;
-        }
+    let fonts = fonts();
+    if graphics && let Some(output) = raster(src, &fonts) {
+        return output;
     }
-    text(src).map(Output::Text).unwrap_or(Output::Source)
+    if let Some(lines) = text(src) {
+        return Output::Text(lines);
+    }
+    extended(src, graphics, &fonts).unwrap_or(Output::Source)
+}
+pub(super) fn fonts() -> impl usvg::FontResolver {
+    static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
+        let mut db = usvg::fontdb::Database::new();
+        db.load_system_fonts();
+        let name = [
+            "Noto Sans CJK SC",
+            "Noto Sans",
+            "DejaVu Sans",
+            "Liberation Sans",
+            "Arial",
+        ]
+        .into_iter()
+        .find(|name| {
+            db.faces()
+                .any(|f| f.families.iter().any(|(n, _)| n == name))
+        })
+        .map(str::to_owned)
+        .or_else(|| db.faces().next()?.families.first().map(|f| f.0.clone()));
+        if let Some(name) = name {
+            db.set_sans_serif_family(name);
+        }
+        Arc::new(db)
+    });
+    usvg::FontdbResolver::new(|| FONTS.clone())
+}
+fn extended(src: &str, graphics: bool, fonts: &dyn usvg::FontResolver) -> Option<Output> {
+    let theme = r##"%%{init: {"theme":"dark","htmlLabels":false,"themeVariables":{"pie1":"#166498","pie2":"#11766f","pie3":"#7752a0","pie4":"#a45127","pie5":"#a33961"}}}%%"##;
+    let source = if src.trim_start().starts_with("---") {
+        src.to_owned()
+    } else {
+        format!("{theme}\n{src}")
+    };
+    let svg = oxmaid::render(&source).ok()?;
+    let svg = svg.replacen("width=\"100%\"", "", 1);
+    let doc = usvg::roxmltree::Document::parse(&svg).ok()?;
+    let labels: Vec<_> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("text"))
+        .map(|n| {
+            n.descendants()
+                .filter(|c| c.is_text())
+                .filter_map(|c| c.text())
+                .collect::<String>()
+        })
+        .filter(|t| !t.trim().is_empty())
+        .collect();
+    let image = raster_svg(&svg, labels.len(), fonts);
+    if graphics && image.is_some() {
+        return image;
+    }
+    let mut lines = match image {
+        Some(Output::Png(bytes, ..)) => {
+            super::picture::blocks(&image::load_from_memory(&bytes).ok()?)
+        }
+        _ => vec![],
+    };
+    if !labels.is_empty() {
+        lines.extend(rich::wrap(
+            Line::raw(rich::clean(&labels.join(" · ")).to_string()),
+            56,
+        ));
+    }
+    (!lines.is_empty()).then_some(Output::Text(lines))
 }
 
 fn complete(group: &usvg::Group, count: &mut usize) -> bool {
@@ -147,6 +190,13 @@ fn raster(src: &str, fonts: &dyn usvg::FontResolver) -> Option<Output> {
     };
     let svg = render_diagram(src, OutputFormat::Svg, &config).ok()?;
     let (svg, labels) = style_nodes(&svg)?;
+    raster_svg(&svg, labels, fonts)
+}
+pub(super) fn raster_svg(
+    svg: &str,
+    labels: usize,
+    fonts: &dyn usvg::FontResolver,
+) -> Option<Output> {
     let opts = usvg::Options {
         style_sheet: Some("text { font-family: sans-serif; }".into()),
         ..Default::default()
@@ -159,7 +209,7 @@ fn raster(src: &str, fonts: &dyn usvg::FontResolver) -> Option<Output> {
             resolve_string: Box::new(|_, _, _| None),
         },
     };
-    let tree = usvg::Tree::from_str(&svg, &opts, &resolvers).ok()?;
+    let tree = usvg::Tree::from_str(svg, &opts, &resolvers).ok()?;
     let mut count = 0;
     if !complete(tree.root(), &mut count) || count < labels {
         return None;
@@ -218,6 +268,33 @@ mod tests {
                 .unwrap()
                 .iter()
                 .any(|l| l.to_string().contains("浏览器"))
+        );
+    }
+}
+
+#[test]
+fn extended_charts_rasterize_or_keep_text_without_fonts() {
+    let resolver = fonts();
+    for (name, src) in [
+        ("pie", "pie title Status\n \"Good\" : 70\n \"Bad\" : 30"),
+        ("mindmap", "mindmap\n  root((PUA))\n    Agent\n    GUI"),
+        ("xy", "xychart-beta\n x-axis [Jan, Feb, Mar]\n bar [1,2,3]"),
+        (
+            "gantt",
+            "gantt\n dateFormat YYYY-MM-DD\n section Demo\n Test :a1, 2025-01-01, 2d",
+        ),
+        ("er", "erDiagram\n CUSTOMER ||--o{ ORDER : places"),
+        ("git", "gitGraph\n commit\n branch dev\n commit"),
+        ("timeline", "timeline\n  2024 : Hello\n  2025 : World"),
+        ("sankey", "sankey-beta\n\nA,B,12\nB,C,10"),
+    ] {
+        let art = extended(src, true, &resolver).unwrap_or_else(|| panic!("{name}"));
+        if std::env::var_os("PUA_TEST_SYSTEM_FONTS").is_some() {
+            assert!(matches!(art, Output::Png(..)), "{name}");
+        }
+        assert!(
+            matches!(extended(src, false, &resolver), Some(Output::Text(..))),
+            "{name}"
         );
     }
 }

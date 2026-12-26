@@ -18,7 +18,7 @@ pub struct Preview {
 impl State {
     pub fn open_diagram(&mut self, index: usize) {
         let Some(&(i, k)) = self.visual.visible.get(index) else {
-            self.notice = "No formula or diagram in view".into();
+            self.notice = "No formula, image or diagram in view".into();
             return;
         };
         let Some(d) = self.rows.get(i).and_then(|r| r.diagrams.get(k)) else {
@@ -68,12 +68,12 @@ impl State {
         self.notice.clear();
         match key {
             Esc | Char('q') | F(1) => self.visual.preview = None,
-            Char('c') if p.kind != Kind::Mermaid => {
+            Char('c') if matches!(p.kind, Kind::Inline | Kind::Display) => {
                 self.out.push(serde_json::json!({
                     "action":"copyFormula", "draft":self.head["id"], "text":p.source.trim()
                 }));
             }
-            Char('s') => {
+            Char('s') if p.kind != Kind::Picture => {
                 p.show_source = !p.show_source;
                 p.scroll = (0, 0);
             }
@@ -103,18 +103,22 @@ impl Preview {
         } else {
             String::new()
         };
-        let title = if self.kind == Kind::Mermaid {
+        let title = if self.kind == Kind::Picture {
+            "Image"
+        } else if self.kind == Kind::Mermaid {
             "Mermaid"
         } else {
             "Formula"
         };
         let mut label = Line::from(format!("{title}{page}").fg(palette::AQUA).bold());
-        let mut hints = String::from(if self.show_source {
+        let mut hints = String::from(if self.kind == Kind::Picture {
+            ""
+        } else if self.show_source {
             "s preview  "
         } else {
             "s source  "
         });
-        if self.kind != Kind::Mermaid {
+        if matches!(self.kind, Kind::Inline | Kind::Display) {
             hints.push_str("c copy  ");
         }
         if self.count > 1 {
@@ -161,8 +165,12 @@ impl Preview {
             label = Line::default();
         }
         if hints.len() + 3 > width {
-            hints = "s  ".into();
-            if self.kind != Kind::Mermaid {
+            hints = if self.kind == Kind::Picture {
+                String::new()
+            } else {
+                "s  ".into()
+            };
+            if matches!(self.kind, Kind::Inline | Kind::Display) {
                 hints.push_str("c  ");
             }
             if self.count > 1 {

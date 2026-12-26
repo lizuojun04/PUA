@@ -74,6 +74,7 @@ ImageSource imageSourceOf(String url) {
 }
 
 String workspaceImagePath(String path, {String? baseDir, String? cwd, bool local = false}) {
+  if (isSandboxLink(path)) return path;
   final base = baseDir ?? cwd ?? (local ? localWorkspaceDir : null);
   return resolveSessionPath(path, cwd: base);
 }

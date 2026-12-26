@@ -302,3 +302,40 @@ fn formulas_do_not_escape_table_or_quote_bounds() {
         }
     }
 }
+
+#[test]
+fn markdown_images_load_once_and_ignore_stale_frames() {
+    let mut s = chat("before ![Photo](a.png) after\n\n|Image|\n|---|\n|![](missing.jpg)|");
+    let frame = rendered(&mut s, 80);
+    assert!(frame.contains("Photo") && frame.contains("after") && frame.contains("Loading image"));
+    rendered(&mut s, 60);
+    let requests: Vec<_> = s
+        .out
+        .iter()
+        .filter(|v| v["action"] == "markdownImage")
+        .cloned()
+        .collect();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(requests[0]["url"], "a.png");
+    let request = &requests[0]["request"];
+    s.receive(json!({"markdownImage":{"draft":"two","request":request}}))
+        .unwrap();
+    let mut bytes = std::io::Cursor::new(vec![]);
+    image::RgbImage::from_pixel(16, 8, image::Rgb([0, 128, 255]))
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    let data = STANDARD.encode(bytes.into_inner());
+    assert!(matches!(
+        picture::render(&data, true),
+        Some(Output::Png(_, 16, 8))
+    ));
+    s.receive(json!({"markdownImage":{"draft":"one","request":request,"base64":data}}))
+        .unwrap();
+    s.receive(json!({"markdownImage":{"draft":"one","request":requests[1]["request"]}}))
+        .unwrap();
+    let frame = rendered(&mut s, 80);
+    assert!(frame.contains("[Image not found]") && frame.contains("image · F1 m"));
+    press(&mut s, F(1));
+    press(&mut s, Char('m'));
+    assert!(rows(&screen(&mut s, 80, 24)).contains("Image"));
+}

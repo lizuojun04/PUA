@@ -4,6 +4,7 @@ import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart';
 
 import '../../theme/theme.dart';
+import 'formula_preview.dart';
 
 const mathScale = 1.2;
 
@@ -49,7 +50,10 @@ class MathFormula extends StatelessWidget {
         child: math,
       );
     }
-    return math;
+    return MouseRegion(
+      cursor: SystemMouseCursors.zoomIn,
+      child: GestureDetector(onTap: () => showFormulaPreview(context, tex), child: math),
+    );
   }
 }
 

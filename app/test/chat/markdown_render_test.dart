@@ -16,6 +16,7 @@ import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -67,12 +68,104 @@ Widget _reply(String text, {bool streaming = false, double width = 358}) => Mate
 void main() {
   setUpAll(loadTestFonts);
 
+  testWidgets('highlight renders in prose and preserves code, html and footnote bodies', (tester) async {
+    await tester.pumpWidget(
+      testApp(
+        _reply(r'''==高亮== `==literal==` <dfn>定义</dfn>[^1]
+
+[^1]: 内容'''),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final text = _paintedText(tester);
+    expect(text, contains('高亮'));
+    expect(text, isNot(contains('==高亮==')));
+    expect(text, contains('==literal=='));
+    expect(text, contains('定义'));
+    expect(text, contains('内容'));
+    expect(text, isNot(contains('<dfn>')));
+  });
+
+  testWidgets('web and workspace references keep the full destination separate from their blue title', (tester) async {
+    await tester.pumpWidget(
+      testApp(
+        MarkdownImageScope(
+          sessionId: 's',
+          baseDir: '/src',
+          child: _reply('[Guide](https://example.org/page?q=1#ref) [Run](file:///src/lib/main.dart#L3-L5)'),
+        ),
+        brightness: Brightness.dark,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final spans = <String, TextStyle?>{};
+    for (final text in tester.widgetList<RichText>(find.byWidgetPredicate((w) => w is RichText))) {
+      text.text.visitChildren((s) {
+        if (s is TextSpan && s.text != null) spans[s.text!] = s.style;
+        return true;
+      });
+    }
+    for (final title in ['Guide', 'Run']) {
+      expect(spans[title]?.decoration, TextDecoration.underline);
+      expect(spans[title]?.color, const Color(0xff52bdff));
+    }
+    for (final dest in [' (https://example.org/page?q=1#ref)', ' (lib/main.dart:3-5)']) {
+      expect(spans[dest]?.color, const Color(0xff8ca6b8));
+      expect(spans[dest]?.decoration, TextDecoration.none);
+    }
+  });
+
+  testWidgets('inline, display and fenced maths open the same zoom and source preview', (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+      return null;
+    });
+    usePhoneView(tester);
+    await tester.pumpWidget(
+      testApp(
+        _reply(r'''Inline $x^2$.
+
+$$
+a+b=c
+$$
+
+```math
+\frac{a}{b}
+```
+'''),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final formulas = find.byType(MathFormula);
+    expect(formulas, findsNWidgets(3));
+    for (var i = 0; i < 3; i++) {
+      final tex = tester.widget<MathFormula>(formulas.at(i)).tex;
+      await tester.tap(formulas.at(i));
+      await tester.pumpAndSettle();
+      final viewer = tester.widget<InteractiveViewer>(find.byType(InteractiveViewer));
+      await tester.tap(find.byIcon(AppIcons.add));
+      await tester.pump();
+      expect(viewer.transformationController!.value.getMaxScaleOnAxis(), greaterThan(1));
+      await tester.tap(find.byIcon(AppIcons.fullscreen));
+      await tester.pump();
+      expect(viewer.transformationController!.value.getMaxScaleOnAxis(), 1);
+      await tester.tap(find.byIcon(AppIcons.code));
+      await tester.pumpAndSettle();
+      expect(find.text(tex), findsOneWidget);
+      await tester.tap(find.byIcon(AppIcons.copy));
+      await tester.pumpAndSettle();
+      expect(copied.last, tex);
+      await tester.tap(find.byIcon(AppIcons.close));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+    }
+  });
+
   testWidgets('a column divider resizes one rich column and allows horizontal overflow', (tester) async {
     debugDesktop = true;
     addTearDown(() => debugDesktop = false);
-    await tester.pumpWidget(
-      testApp(_reply('|Title|Count|\n|---|---:|\n|[link](https://example.org)|`10`|', width: 220)),
-    );
+    await tester.pumpWidget(testApp(_reply('|Title|Count|\n|---|---:|\n|[link](https://a.io)|`10`|', width: 220)));
     await tester.pumpAndSettle();
     final grid = tester.renderObject<RenderTable>(find.byType(Table));
     final cells = grid.row(0).toList();
