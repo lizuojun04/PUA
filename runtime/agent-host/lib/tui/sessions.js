@@ -196,6 +196,7 @@ async function fileOptions(app, { path, name }) {
 }
 
 const questionTitle = 'Queued question';
+const questionLayout = { detailDivider: true, detailMarkdown: true };
 
 export async function respond(app) {
   const { ui, log } = app;
@@ -234,11 +235,11 @@ export async function respond(app) {
             rows,
             !rows.length || !part.hideCustomInput ? [option('Type an answer', null)] : [],
           );
-          const choice = await ui.choose(questionTitle, choices, detail, { cursor, detailDivider: true });
+          const choice = await ui.choose(questionTitle, choices, detail, { cursor, ...questionLayout });
           if (choice === false) break;
           if (choice === null) {
             try {
-              custom = await ui.prompt(questionTitle, '', { detail, detailDivider: true, secret: !!part.secret });
+              custom = await ui.prompt(questionTitle, '', { detail, ...questionLayout, secret: !!part.secret });
             } catch (e) {
               if (e !== cancel) throw e;
               continue;
@@ -253,7 +254,7 @@ export async function respond(app) {
       }
       await app.call('question', { requestId: id, answers: { answers } });
     } else {
-      const text = await ui.prompt(questionTitle, '', { detail: e.question || e.text || e.title, detailDivider: true });
+      const text = await ui.prompt(questionTitle, '', { detail: e.question || e.text || e.title, ...questionLayout });
       await app.call('ask-answer', { ask: id, text });
     }
     log.pending.delete(id);

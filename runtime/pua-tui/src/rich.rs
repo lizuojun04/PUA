@@ -3,6 +3,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use ratatui::{prelude::*, style::Stylize};
 use serde::Deserialize;
+mod emphasis;
 mod lists;
 mod reference;
 mod thinking;
@@ -202,6 +203,10 @@ fn framed_block(mut body: Lines, label: &str, width: usize, border: Color) -> Li
     lines.push(Line::from(format!("╰{}╯", "─".repeat(inner + 2))).fg(border));
     lines
 }
+fn cell_lines<'a>(cell: &'a Line<'static>) -> impl Iterator<Item = &'a [Span<'static>]> {
+    cell.spans.split(|span| span.content == "\n")
+}
+
 fn tables(groups: &[Vec<Lines>], width: usize) -> Lines {
     let rows = groups.iter().flatten();
     let n = rows.clone().map(Vec::len).max().unwrap_or(0);
@@ -212,7 +217,8 @@ fn tables(groups: &[Vec<Lines>], width: usize) -> Lines {
         .map(|i| {
             rows.clone()
                 .filter_map(|r| r.get(i))
-                .map(|s| s.width())
+                .flat_map(cell_lines)
+                .map(|spans| spans.iter().map(Span::width).sum::<usize>())
                 .max()
                 .unwrap_or(1)
                 .max(2)
@@ -234,13 +240,27 @@ fn tables(groups: &[Vec<Lines>], width: usize) -> Lines {
     out
 }
 fn draw_table(rows: &[Lines], sizes: &[usize], out: &mut Lines) {
-    for (i, r) in rows.iter().enumerate() {
-        let cells = sizes
-            .iter()
-            .enumerate()
-            .map(|(k, &w)| wrap(r.get(k).cloned().unwrap_or_default(), w))
-            .collect::<Vec<_>>();
-        for y in 0..cells.iter().map(Vec::len).max().unwrap_or(0) {
+    let cells = rows
+        .iter()
+        .map(|r| {
+            sizes
+                .iter()
+                .enumerate()
+                .map(|(k, &w)| {
+                    r.get(k)
+                        .into_iter()
+                        .flat_map(cell_lines)
+                        .flat_map(|spans| wrap(Line::from(spans.to_vec()), w))
+                        .collect::<Lines>()
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    let spaced = cells.iter().skip(1).flatten().any(|cell| cell.len() > 1);
+    for (i, cells) in cells.into_iter().enumerate() {
+        let height = cells.iter().map(Vec::len).max().unwrap_or(0);
+        let spacer = spaced && i > 0 && i + 1 < rows.len();
+        for y in 0..height + usize::from(spacer) {
             let mut line = Line::default();
             for (k, (cell, &size)) in cells.iter().zip(sizes).enumerate() {
                 if k > 0 {
@@ -274,7 +294,28 @@ fn gap(out: &mut Lines) {
         out.push(Line::default());
     }
 }
-fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
+pub fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
+    let options =
+        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    let source = emphasis::prepare(s, options);
+    if matches!(source, std::borrow::Cow::Borrowed(_)) {
+        return blocks(&mut Parser::new_ext(s, options), width, cwd);
+    }
+    let mut events = Parser::new_ext(&source, options)
+        .into_offset_iter()
+        .map(|(event, range)| {
+            if let Event::Text(ref text) = event
+                && text.as_ref() == &source[range.clone()]
+                && source[range.clone()] != s[range.clone()]
+            {
+                return Event::Text(s[range].into());
+            }
+            event
+        });
+    blocks(&mut events, width, cwd)
+}
+
+fn blocks<'a>(events: &mut impl Iterator<Item = Event<'a>>, width: usize, cwd: &str) -> Lines {
     let mut out = vec![];
     let mut line = Line::default();
     let mut style = Style::default();
@@ -284,10 +325,7 @@ fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
     let mut fence = None;
     let mut body = String::new();
     let mut rows: Vec<Lines> = vec![];
-    for e in Parser::new_ext(
-        s,
-        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS,
-    ) {
+    while let Some(e) = events.next() {
         match e {
             Event::Start(Tag::TableHead | Tag::TableRow) => rows.push(vec![]),
             Event::Start(Tag::Table(_)) => lists.flush(&mut out, &mut line, width),
@@ -331,7 +369,7 @@ fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
                 lists.start(n);
             }
             Event::End(TagEnd::List(_)) => {
-                lists.end();
+                lists.end(&mut out);
                 if lists.empty() {
                     gap(&mut out);
                 }
@@ -340,7 +378,19 @@ fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
                 lists.flush(&mut out, &mut line, width);
                 lists.item(&mut out, &mut line, width);
             }
-            Event::Start(Tag::BlockQuote(_)) => line.push_span("│ ".fg(palette::TEAL)),
+            Event::Start(Tag::BlockQuote(_)) => {
+                lists.flush(&mut out, &mut line, width);
+                gap(&mut out);
+                let inner = width.saturating_sub(2).max(1);
+                for mut row in blocks(events, inner, cwd) {
+                    if width > 2 {
+                        row.spans.insert(0, "│ ".fg(palette::TEAL));
+                    }
+                    out.push(row);
+                }
+                gap(&mut out);
+            }
+            Event::End(TagEnd::BlockQuote(_)) => break,
             Event::Start(Tag::CodeBlock(block)) => {
                 lists.flush(&mut out, &mut line, width);
                 gap(&mut out);
@@ -358,6 +408,17 @@ fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
                 body.clear();
             }
             Event::Text(t) if fence.is_some() => body.push_str(&t),
+            Event::InlineHtml(t)
+                if ["<br>", "<br/>", "<br />"]
+                    .iter()
+                    .any(|br| t.eq_ignore_ascii_case(br)) =>
+            {
+                if rows.is_empty() {
+                    lists.flush(&mut out, &mut line, width);
+                } else {
+                    line.push_span("\n");
+                }
+            }
             Event::Text(t) | Event::Html(t) | Event::InlineHtml(t) => {
                 line.push_span(Span::styled(t.into_string(), style))
             }
@@ -367,9 +428,7 @@ fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
             } else {
                 "[ ] ".dark_gray()
             }),
-            Event::SoftBreak
-            | Event::HardBreak
-            | Event::End(TagEnd::Item | TagEnd::BlockQuote(_)) => {
+            Event::SoftBreak | Event::HardBreak | Event::End(TagEnd::Item) => {
                 lists.flush(&mut out, &mut line, width)
             }
             Event::End(TagEnd::Paragraph) => {
@@ -390,7 +449,7 @@ fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
     while out.last().is_some_and(|r| r.spans.is_empty()) {
         out.pop();
     }
-    out
+    out.into_iter().flat_map(|line| wrap(line, width)).collect()
 }
 fn pairing(data: &str, width: usize) -> Lines {
     let Ok(code) = qrcode::QrCode::new(data) else {
@@ -882,5 +941,75 @@ mod tests {
                 .fg,
             Some(Color::Gray)
         );
+    }
+}
+
+#[cfg(test)]
+mod flow_tests {
+    use super::markdown;
+
+    #[test]
+    fn quotes_align_every_wrapped_line_paragraph_and_nested_quote() {
+        let lines = markdown(
+            "> 第一段很长需要换行\n>\n> > nested quote\n>\n> tail\n\n正文",
+            14,
+            "",
+        );
+        let rows: Vec<_> = lines.iter().map(ToString::to_string).collect();
+        assert!(lines.iter().all(|l| l.width() <= 14));
+        assert!(
+            rows[..rows.len() - 2].iter().all(|s| s.starts_with("│ ")),
+            "{rows:?}"
+        );
+        assert!(rows.iter().any(|s| s.starts_with("│ │ ")));
+        assert_eq!(rows[rows.len() - 2..], ["", "正文"]);
+    }
+
+    #[test]
+    fn explicit_cell_breaks_count_toward_row_height_but_inline_code_stays_literal() {
+        let lines = markdown(
+            "|a|b|\n|---|---|\n|x|one<br>two<br />three|\n|y|`<br>`|",
+            64,
+            "",
+        );
+        let rows: Vec<_> = lines.iter().map(ToString::to_string).collect();
+        assert_eq!(rows.len(), 7, "{rows:?}");
+        assert!(rows[4].ends_with("three"));
+        assert_eq!(rows[5].trim(), "│");
+        assert!(rows[6].contains("<br>"));
+        assert!(lines.iter().all(|l| l.width() == lines[0].width()));
+    }
+
+    #[test]
+    fn only_the_last_row_wraps_but_all_rows_are_spaced() {
+        let lines = markdown("|a|b|\n|---|---|\n|x|1|\n|y|2|\n|z|3<br>4|", 40, "");
+        let rows: Vec<_> = lines.iter().map(ToString::to_string).collect();
+        assert_eq!(rows.len(), 8);
+        assert_eq!(rows[3].trim(), "│");
+        assert_eq!(rows[5].trim(), "│");
+        assert!(rows[7].trim_end().ends_with('4'));
+    }
+
+    #[test]
+    fn wrapping_spaces_every_body_row_and_never_extends_the_last_row() {
+        let text =
+            "|A|B|C|\n|---|---|---|\n|x|abcdefghij|123456789012|\n|y|b|c|\n|z|long entry|end|";
+        for (width, expected) in [(80, 0), (20, 2), (80, 0)] {
+            let lines = markdown(text, width, "");
+            let rows: Vec<_> = lines.iter().map(ToString::to_string).collect();
+            let blank = |s: &String| s.chars().all(|c| c == ' ' || c == '│');
+            assert_eq!(
+                rows.iter().filter(|s| blank(s)).count(),
+                expected,
+                "{rows:?}"
+            );
+            let next = rows.iter().position(|s| s.starts_with('y')).unwrap();
+            let spaced = expected > 0;
+            assert_eq!(blank(&rows[next - 1]), spaced);
+            assert_eq!(blank(&rows[next + 1]), spaced);
+            assert!(rows[next + 1 + usize::from(spaced)].starts_with('z'));
+            assert!(!blank(rows.last().unwrap()));
+            assert!(lines.iter().all(|l| l.width() == lines[0].width()));
+        }
     }
 }

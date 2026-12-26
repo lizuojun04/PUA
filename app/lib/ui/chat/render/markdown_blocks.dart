@@ -9,6 +9,7 @@ import '../../../l10n/l10n.dart';
 import '../../common/smooth_size.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
+import 'markdown_spacing.dart';
 
 const listGutterEm = 1.375;
 
@@ -42,12 +43,10 @@ abstract final class MarkdownLists {
     BuildContext context,
     String no,
     Widget child,
-    GptMarkdownConfig config, {
-    bool sections = false,
-  }) => MarkdownTextScaling.wrap(
+    GptMarkdownConfig config,
+  ) => MarkdownTextScaling.wrap(
     ListItem(
       marker: '$no.',
-      sections: sections,
       style: config.style ?? DefaultTextStyle.of(context).style,
       child: child,
     ),
@@ -56,9 +55,8 @@ abstract final class MarkdownLists {
 }
 
 class ListItem extends StatelessWidget {
-  const ListItem({super.key, this.sections = false, required this.marker, required this.style, required this.child});
+  const ListItem({super.key, required this.marker, required this.style, required this.child});
 
-  final bool sections;
   final String? marker;
 
   final TextStyle style;
@@ -86,12 +84,7 @@ class ListItem extends StatelessWidget {
       textScaler: scaler,
       dotColor: color,
       textDirection: Directionality.of(context),
-      child: sections && context.findAncestorWidgetOfExactType<ListItem>() == null
-          ? Padding(
-              padding: EdgeInsets.only(bottom: fontSize),
-              child: child,
-            )
-          : child,
+      child: child,
     );
   }
 }
@@ -611,6 +604,31 @@ class _RenderListItem extends RenderShiftedBox implements ListItemGeometry {
   }
 
   double _baseline = 0;
+  double _gap = 0;
+
+  static final _pending = <_RenderListItem>{};
+
+  void _scheduleSpacing() {
+    if (_pending.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        while (_pending.isNotEmpty) {
+          final first = _pending.first;
+          _pending.remove(first);
+          if (!first.attached) continue;
+          final group = first._listItems();
+          final spacing = markdownRowGap(group.map((item) => item.child!));
+          for (final item in group) {
+            _pending.remove(item);
+            final gap = item == group.last ? 0.0 : spacing;
+            if (gap == item._gap) continue;
+            item._gap = gap;
+            item.markNeedsLayout();
+          }
+        }
+      });
+    }
+    _pending.add(this);
+  }
 
   _RenderTaskBox? _taskBox;
   set taskBox(_RenderTaskBox? value) {
@@ -627,11 +645,11 @@ class _RenderListItem extends RenderShiftedBox implements ListItemGeometry {
 
   @override
   double computeMinIntrinsicHeight(double width) =>
-      child?.getMinIntrinsicHeight(math.max(0, width - _columnPx)) ?? _fontSize;
+      (child?.getMinIntrinsicHeight(math.max(0, width - _columnPx)) ?? _fontSize) + _gap;
 
   @override
   double computeMaxIntrinsicHeight(double width) =>
-      child?.getMaxIntrinsicHeight(math.max(0, width - _columnPx)) ?? _fontSize;
+      (child?.getMaxIntrinsicHeight(math.max(0, width - _columnPx)) ?? _fontSize) + _gap;
 
   @override
   Size computeDryLayout(BoxConstraints constraints) {
@@ -639,7 +657,7 @@ class _RenderListItem extends RenderShiftedBox implements ListItemGeometry {
     if (child == null) return constraints.smallest;
     final indent = _columnPx;
     final size = child.getDryLayout(constraints.deflate(EdgeInsets.only(left: indent)));
-    return constraints.constrain(Size(indent + size.width, size.height));
+    return constraints.constrain(Size(indent + size.width, size.height + _gap));
   }
 
   @override
@@ -664,7 +682,8 @@ class _RenderListItem extends RenderShiftedBox implements ListItemGeometry {
     _baseline = childBaseline + shift;
     final ltr = _textDirection == TextDirection.ltr;
     (child.parentData! as BoxParentData).offset = Offset(ltr ? indent : 0, shift);
-    size = constraints.constrain(Size(indent + child.size.width, child.size.height + shift));
+    size = constraints.constrain(Size(indent + child.size.width, child.size.height + shift + _gap));
+    if (_verticalColumn != null) _scheduleSpacing();
   }
 
   @override

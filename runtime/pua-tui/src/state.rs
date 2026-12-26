@@ -26,6 +26,7 @@ pub struct Menu {
     pub picture: Option<crate::viewer::Viewer>,
     pub scroll: usize,
     pub detail_page: usize,
+    pub detail: (usize, rich::Lines),
     pub select: usize,
     pub matches: Vec<usize>,
     pub vim: bool,

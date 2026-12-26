@@ -13842,7 +13842,10 @@ function replayClaudeTranscript(messages, options) {
       case "prompt":
         if (!kind2.queued) closeTurn2();
         translator.registerInput(uuid, kind2.text, "turn", transcriptImages(rec(message.message)?.content, uuid));
-        out.push(...translator.translate({ type: "command_lifecycle", command_uuid: uuid, state: "started" }));
+        for (const event of translator.translate({ type: "command_lifecycle", command_uuid: uuid, state: "started" })) {
+          const imageTime = event.images && Date.parse(message.timestamp);
+          out.push(imageTime > 0 ? { ...event, imageTime } : event);
+        }
         return;
       case "interrupt":
         interrupted = true;
@@ -21380,7 +21383,8 @@ function rememberAnchor(ctx, anchor) {
   ctx.anchorTurns.set(anchor, ctx.turnId);
   if (ctx.anchorTurns.size > MAX_ANCHORS) ctx.anchorTurns.delete(ctx.anchorTurns.keys().next().value);
 }
-function itemEvents(item, phase, ctx, time) {
+function itemEvents(item, phase, ctx, time, startedAt) {
+  const imageDate = startedAt > 0 ? { imageTime: startedAt * 1000 } : {};
   const out = [];
   const type = str3(item.type);
   const id = str3(item.id) ?? "";
@@ -21407,7 +21411,7 @@ function itemEvents(item, phase, ctx, time) {
         source: output === null ? "user" : "command-output",
         text: output === null ? text2 : output[1].trim(),
         blocks,
-        ...images.length === 0 ? {} : { images }
+        ...images.length === 0 ? {} : { images, ...imageDate }
       });
       return out;
     }
@@ -21530,7 +21534,7 @@ ${reasoning}`;
       time,
       content: result.content,
       text: result.text,
-      ...images.length === 0 ? {} : { images },
+      ...images.length === 0 ? {} : { images, ...imageDate },
       ...result.errorText === void 0 ? {} : { errorText: result.errorText },
       ...result.structured === void 0 ? {} : { structured: result.structured },
       ...result.presentation === void 0 ? {} : { presentation: result.presentation }
@@ -21560,9 +21564,9 @@ function replayTurns(turns, ctx) {
     for (const entry of arr3(turn.items)) {
       const item = rec4(entry);
       if (item === void 0) continue;
-      out.push(...itemEvents(item, "started", ctx, start));
+      out.push(...itemEvents(item, "started", ctx, start, startedAt));
       if (running && str3(item.status) === "inProgress") continue;
-      out.push(...itemEvents(item, "completed", ctx, start));
+      out.push(...itemEvents(item, "completed", ctx, start, startedAt));
     }
     if (!running) closeTurn(ctx, out, turnEndReason(turn), end);
   }
@@ -23202,6 +23206,7 @@ function todoStatus(status) {
   return status === "completed" ? "completed" : status === "inProgress" || status === "in_progress" ? "in_progress" : "pending";
 }
 function createLiveTranslator(ctx, settings, sandboxAvailable) {
+  let imageTurn;
   let contextWindow;
   const turnNumbers = /* @__PURE__ */ new Map();
   const closedTurns = /* @__PURE__ */ new Set();
@@ -23225,6 +23230,7 @@ function createLiveTranslator(ctx, settings, sandboxAvailable) {
     switch (method) {
       case NOTIFY.turnStarted: {
         const id = str3(rec4(params.turn)?.id);
+        imageTurn = { id, startedAt: num3(params.turn?.startedAt) };
         if (id !== void 0 && !ctx.turnOpen) ctx.turnId = id;
         return out;
       }
@@ -23247,7 +23253,7 @@ function createLiveTranslator(ctx, settings, sandboxAvailable) {
         if (item === void 0) return out;
         const turnId = str3(params.turnId);
         if (turnId !== void 0 && !ctx.turnOpen) ctx.turnId = turnId;
-        const events = itemEvents(item, method === NOTIFY.itemStarted ? "started" : "completed", ctx, now2);
+        const events = itemEvents(item, method === NOTIFY.itemStarted ? "started" : "completed", ctx, now2, turnId && turnId === imageTurn?.id ? imageTurn.startedAt : undefined);
         if (turnId !== void 0) {
           turnNumbers.set(turnId, ctx.turn);
           if (turnNumbers.size > 64) turnNumbers.delete(turnNumbers.keys().next().value);

@@ -274,7 +274,11 @@ class _QuestionBlock extends StatelessWidget {
         if (scheduleAuthorization)
           ScheduleQuestionBody(text: question.question)
         else
-          Text(question.question, style: theme.textTheme.bodyLarge?.copyWith(color: colors.onSurface, height: 1.5)),
+          MarkdownBody(
+            text: question.question,
+            selectable: false,
+            style: theme.textTheme.bodyLarge?.copyWith(color: colors.onSurface, height: 1.5),
+          ),
         if (question.detail case final detail? when detail.trim().isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),

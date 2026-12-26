@@ -79,7 +79,12 @@ class _PlanReviewCardState extends State<PlanReviewCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_question.question.trim().isNotEmpty)
-                Text(_question.question, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                MarkdownBody(
+                  text: _question.question,
+                  secondary: true,
+                  selectable: false,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
               if (plan.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 AgentPlanWell(text: plan, expanded: _expanded),
@@ -269,7 +274,6 @@ class _AgentAuthCardState extends State<AgentAuthCard> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final question = widget.request.questions.first;
     final link = widget.request.link;
     final secret = widget.request.isSecret;
@@ -287,7 +291,12 @@ class _AgentAuthCardState extends State<AgentAuthCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(question.question, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              MarkdownBody(
+                text: question.question,
+                secondary: true,
+                selectable: false,
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
               if (question.detail?.trim().isNotEmpty == true) ...[
                 const SizedBox(height: 8),
                 SelectableText(question.detail!.trim(), style: AppType.mono()),

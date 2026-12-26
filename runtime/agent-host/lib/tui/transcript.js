@@ -52,6 +52,11 @@ export class Transcript {
   notices = new Map();
   diagnostics = new Map();
   turnRow = 0;
+
+  rememberImage(image, event) {
+    this.pictures.set(image.id, event.imageTime ? { ...image, time: event.imageTime } : image);
+  }
+
   get activity() {
     const a = this.hostActivity;
     if (a?.kind === 'compaction' || this.compaction !== undefined) return 'Compacting context';
@@ -114,7 +119,7 @@ export class Transcript {
       }
       if (e.type === 'tool.result' || e.type === 'assistant.message') {
         for (const image of e.images || []) {
-          this.pictures.set(image.id, image);
+          this.rememberImage(image, e);
           put('meta', 'Image · ' + (image.name || image.id) + ' · /images to preview');
         }
       }
@@ -156,7 +161,7 @@ export class Transcript {
           const imageMarks = pending?.imageMarks ?? e.imageMarks ?? e.images?.map((_, i) => [Buffer.byteLength(text), i + 1]);
           const refs = e.images?.map(image => image.id);
           const attached = refs?.length && refs.every(Boolean);
-          if (attached) for (const image of e.images) this.pictures.set(image.id, image);
+          if (attached) for (const image of e.images) this.rememberImage(image, e);
           put('user', text, undefined, {
             ...(imageMarks?.length ? { imageMarks } : {}),
             ...(attached ? { imageRefs: refs } : {}),

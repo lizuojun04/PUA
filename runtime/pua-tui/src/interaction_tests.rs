@@ -1603,6 +1603,25 @@ fn network_results_align_and_both_socks_schemes_match_http() {
 }
 
 #[test]
+fn attachment_minutes_stay_right_aligned_on_narrow_screens() {
+    let mut s = home();
+    s.receive(json!({"menu":{"id":1, "title":"Attachments","rows":[
+        {"label":"Preview · 01a2a830-e912-733b-8ab2-e2ef8d7fc151#2","detail":"2026-12-26 15:32"},
+        {"label":"Preview · a.png","detail":"2026-12-25 00:03"},
+        {"label":"Preview · b.png","detail":""}
+    ]}}))
+    .unwrap();
+    for width in [96, 40, 64] {
+        let view = rows(&screen(&mut s, width, 14));
+        let previews: Vec<_> = view.lines().filter(|l| l.contains("Preview")).collect();
+        assert_eq!(previews.len(), 3);
+        assert!(previews[0].ends_with("2026-12-26 15:32 │"), "{view}");
+        assert!(previews[1].ends_with("2026-12-25 00:03 │"), "{view}");
+        assert!(!previews[2].contains("2026-"));
+    }
+}
+
+#[test]
 fn long_model_and_attachment_menus_keep_the_selected_row_visible() {
     let mut s = home();
     let mut models = vec![json!({"label":"Thinking effort","detail":"high"})];
@@ -2268,4 +2287,33 @@ fn streamed_file_references_use_the_active_workspace_without_editing_the_reply()
     let changed = rows(&screen(&mut state, 100, 18));
     assert!(changed.contains("main.rs (app/src/main.rs:12-14)"));
     assert_eq!(state.rows[0].text, format!("{start}#L12-L14)"));
+}
+
+#[test]
+fn question_body_uses_markdown_without_changing_command_or_answer_text() {
+    let mut s = home();
+    for input in [false, true] {
+        for md in [true, false] {
+            let mut menu = json!({"id":1,"title":"Dialog","detail":"**Confirm** `config.toml`","detailDivider":true,"detailMarkdown":md,"input":input});
+            if !input {
+                menu["rows"] = json!([{"label":"Yes"}]);
+            }
+            s.receive(json!({"menu":menu})).unwrap();
+            let buf = screen(&mut s, 58, 11);
+            let page = rows(&buf);
+            assert_eq!(page.contains("**Confirm** `config.toml`"), !md);
+            if md {
+                assert!(page.contains("Confirm config.toml"));
+                assert!(
+                    buf.content.iter().any(|c| c.symbol() == "C"
+                        && c.modifier.contains(ratatui::style::Modifier::BOLD))
+                );
+                assert!(
+                    buf.content
+                        .iter()
+                        .any(|c| c.symbol() == "c" && c.fg == crate::palette::AQUA)
+                );
+            }
+        }
+    }
 }

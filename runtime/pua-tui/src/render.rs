@@ -592,10 +592,24 @@ impl State {
         } else {
             a.width.min(96)
         };
-        let detail: Vec<_> = rich::clean(m.data["detail"].as_str().unwrap_or(""))
-            .lines()
-            .flat_map(|s| rich::wrap(Line::from(s.to_owned()), usize::from(w - 4)))
-            .collect();
+        let width = usize::from(w - 4);
+        if m.detail.0 != width {
+            let content = rich::clean(m.data["detail"].as_str().unwrap_or(""));
+            let lines = if m.data["detailMarkdown"] == true {
+                rich::markdown(
+                    &content,
+                    width,
+                    self.head["cwd"].as_str().unwrap_or_default(),
+                )
+            } else {
+                content
+                    .lines()
+                    .flat_map(|s| rich::wrap(Line::from(s.to_owned()), width))
+                    .collect()
+            };
+            m.detail = (width, lines);
+        }
+        let detail = &m.detail.1;
         let actions = m.data["rows"].as_array().map_or(0, Vec::len);
         let rows = m.data["rows"]
             .as_array()
@@ -704,13 +718,8 @@ impl State {
             return;
         }
         m.scroll = m.scroll.min(self.max_scroll);
-        for (i, text) in detail
-            .into_iter()
-            .skip(m.scroll)
-            .take(info.into())
-            .enumerate()
-        {
-            line(f, r, i as u16, text);
+        for (i, text) in detail.iter().skip(m.scroll).take(info.into()).enumerate() {
+            line(f, r, i as u16, text.clone());
         }
         if detail_divider {
             line(

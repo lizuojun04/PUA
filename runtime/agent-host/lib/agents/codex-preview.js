@@ -26,9 +26,11 @@ export async function codexPreview(sessionId, { limit, home, before }, loadCatal
   const preview = await loadCatalog();
   if (!preview) return page && { ...page, paginated: true };
   if (!page) return preview;
-  const pictures = new Map(page.events.filter(e => e.images).map(e => [e.anchor, e.images]));
-  return { ...preview, events: preview.events.map(e => e.type === 'user.message' && pictures.has(e.anchor)
-    ? { ...e, images: pictures.get(e.anchor) } : e) };
+  const pictures = new Map(page.events.filter(e => e.images).map(e => [e.anchor, e]));
+  return { ...preview, events: preview.events.map(e => {
+    const source = e.type === 'user.message' && pictures.get(e.anchor);
+    return source ? { ...e, images: source.images, imageTime: source.imageTime ?? e.imageTime } : e;
+  }) };
 }
 
 async function rolloutFiles(home) {
@@ -98,10 +100,10 @@ async function* completedItems(parts, size, before = size) {
           const line = page.subarray(start + 1, stop);
           stop = start;
           if (!line.subarray(0, 150).includes('"event_msg"')) continue;
-          const { type, payload, ordinal } = JSON.parse(line);
+          const { type, payload, ordinal, timestamp } = JSON.parse(line);
           if (type !== 'event_msg' || (until != null && ordinal >= until)) continue;
           if (payload.type === 'thread_rolled_back') return;
-          if (payload.type === 'item_completed' && payload.thread_id === sessionId) yield { payload, lineEnd, cwd };
+          if (payload.type === 'item_completed' && payload.thread_id === sessionId) yield { payload, lineEnd, cwd, timestamp };
         }
         end = offset + (stop >= 0 && stop < last ? stop + 1 : 0);
       }
@@ -119,7 +121,7 @@ async function scanRollout(sessionId, { limit = 200, home = process.env.CODEX_HO
   const large = size > 64 * 1024 * 1024;
   const events = [];
   let bytes = 0, next;
-  for await (const { payload, lineEnd, cwd } of completedItems(parts, size, before)) {
+  for await (const { payload, lineEnd, cwd, timestamp } of completedItems(parts, size, before)) {
     const item = payload.item;
     if (item?.type !== 'UserMessage' && item?.type !== 'AgentMessage') continue;
     const user = item.type === 'UserMessage';
@@ -141,8 +143,13 @@ async function scanRollout(sessionId, { limit = 200, home = process.env.CODEX_HO
     }
     const id = item.id || 'rollout-' + lineEnd;
     const common = { id, time: payload.completed_at_ms, anchor: id };
+    if (images.length) {
+      common.images = images;
+      const time = payload.completed_at_ms ?? Date.parse(timestamp);
+      if (time > 0) common.imageTime = time;
+    }
     events.push(user
-      ? { ...common, id: item.client_id ?? id, type: 'user.message', source: 'user', text, blocks: [], ...(images.length && { images }) }
+      ? { ...common, id: item.client_id ?? id, type: 'user.message', source: 'user', text, blocks: [] }
       : { ...common, type: 'assistant.message', canonical: true, attemptId: payload.turn_id && item.phase !== 'commentary' ? 'codex-turn:' + payload.turn_id : id,
           ...(item.phase === 'commentary' ? { phase: 'commentary' } : {}), blocks: [{ type: 'text', text }] });
   }

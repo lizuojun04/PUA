@@ -53,12 +53,17 @@ test('Codex paginated history resolves image-only prompts by item and content in
   const completed = item => ({type:'event_msg', payload:{ type:'item_completed', thread_id:id, turn_id:'turn', item }});
   const lines = [
     {type:'session_meta', payload:{id, cwd:home, history_mode:'paginated'}},
-    completed({ type:'UserMessage', id:'item', client_id:'client', content }),
+    { ...completed({ type:'UserMessage', id:'item', client_id:'client', content }), timestamp:'2026-05-08T01:00:00Z' },
     completed({ type:'AgentMessage', id:'final', content:[{ type:'Text', text:'done' }] }),
   ];
   await writeFile(file, lines.map(e => JSON.stringify(e)).join('\n') + '\n');
   const {events} = await codexPreview(id, {home}, () => undefined);
   assert.equal(events[0].id, 'client');
+  assert.equal(events[0].imageTime, Date.parse(lines[1].timestamp));
+  const preview = await codexPreview(id, {home}, () => ({
+    events: [{ type: 'user.message', anchor: 'item', time: 123, imageTime: 456 }],
+  }));
+  assert.equal(preview.events[0].imageTime, events[0].imageTime);
   assert.deepEqual(events[0].images, [{id:'item#0'}, {id:'item#1'}]);
   assert.equal(events[1].attemptId, 'codex-turn:turn');
   assert.ok(!JSON.stringify(events).includes(png));

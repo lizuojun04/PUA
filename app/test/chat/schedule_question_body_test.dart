@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
+import 'package:dsh_app/ui/chat/render/markdown_body.dart';
 import 'package:dsh_app/ui/chat/widgets/question_card.dart';
 import 'package:dsh_app/ui/chat/widgets/schedule_question_body.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -159,7 +160,13 @@ void main() {
           ),
         ),
       );
-      expect(find.text(text), findsOneWidget);
+      if (purpose == 'ordinary') {
+        expect(tester.widget<MarkdownBody>(find.byType(MarkdownBody)).text, text);
+        expect(find.text('Complete future question', findRichText: true), findsOneWidget);
+        expect(find.text('{"unclosed":', findRichText: true), findsOneWidget);
+      } else {
+        expect(find.text(text), findsOneWidget);
+      }
       expect(find.byType(ScheduleQuestionBody), purpose == 'ordinary' ? findsNothing : findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -214,7 +221,7 @@ void main() {
     await _chat(tester, request);
     expect(find.byType(ScheduleQuestionBody), findsNothing);
     expect(find.text('其他回答'), findsOneWidget);
-    expect(find.text(request.questions.single.question), findsOneWidget);
+    expect(tester.widget<MarkdownBody>(find.byType(MarkdownBody)).text, request.questions.single.question);
     expect(tester.takeException(), isNull);
   });
 }

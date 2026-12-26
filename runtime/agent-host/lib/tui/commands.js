@@ -18,6 +18,8 @@ import { agents, channels, mcp, login, launchArgs } from './manage.js';
 import { hive, setHiveLayout } from './hive.js';
 import { hosts, profiles } from './work.js';
 
+const imageDateTime = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' });
+
 export const commands = {
   new: 'Start a new chat',
   sessions: 'Toggle sessions sidebar · F2',
@@ -331,7 +333,10 @@ export async function command(app, name, arg) {
         'Attachments',
         grouped(
           [option('Paste from clipboard', -1), option('Image path', -2)],
-          gallery.map(img => option('Preview · ' + (img.name || img.id), img)),
+          gallery.map(img => {
+            const time = img.time ?? log.pictures.get(img.source)?.time;
+            return option('Preview · ' + (img.name || img.id), img, time > 0 ? imageDateTime.format(time) : '');
+          }),
           images.map((img, i) => option('Remove ' + img.name, i)),
         ),
         async (i) => {

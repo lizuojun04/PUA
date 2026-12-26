@@ -62,6 +62,7 @@ export async function agyHistory(events, id, home = homedir()) {
   return events.map(event => {
     if (!turns.has(event.turn)) return event;
     const turn = turns.get(event.turn);
+    if (event.images?.length && turn?.start) event = { ...event, imageTime: turn.start };
     if (event.type === 'turn.start' || event.type === 'user.message') return { ...event, time: turn?.start };
     if (event.type === 'turn.end') return { ...event, time: turn && turn.end >= turn.start ? turn.end : undefined };
     return event;

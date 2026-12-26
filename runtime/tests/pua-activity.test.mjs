@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { SessionActivity } from '../agent-host/lib/agents/session-activity.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
 import { App } from '../agent-host/lib/tui/app.js';
-import { codexBackend } from '../agent-host/lib/vendor/agent-backends/agent-backends.mjs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { claudeBackend, codexBackend } from '../agent-host/lib/vendor/agent-backends/agent-backends.mjs';
 
 test('settling requests reveals the still-running tool, then the subagent, until interrupted', () => {
   const activity = new SessionActivity();
@@ -279,4 +282,92 @@ test('clipboard paste closes the gallery and clears its animation on a local rea
   app.working = true;
   await app.input({ action: 'paste' });
   assert.deepEqual(frames.at(-2), { pasting: false });
+});
+
+test('/images shows local dates and minutes on the right for inputs, restored drafts, tools and subagents only', async () => {
+  const app = new App(() => {});
+  app.key = 'codex/thread';
+  app.link = { alias: 'local' };
+  const imageTime = new Date(2026, 4, 8, 15, 7, 55).getTime();
+  app.log.apply({ events: [
+    { type: 'user.message', id: 'u', images: [{ id: 'a' }, { id: 'b' }], imageTime },
+    { type: 'assistant.message', images: [{ id: 'reply' }], imageTime: new Date(2026, 4, 9, 0, 3).getTime() },
+    { type: 'tool.result', callId: 'view', images: [{ id: 'view' }], imageTime },
+    { type: 'tool.result', parentCallId: 'child', callId: 'v', images: [{ id: 'sub' }], imageTime },
+    { type: 'user.message', id: 'unknown', images: [{ id: 'unknown' }], time: Date.now() },
+  ] });
+  app.images.set(app.id, [{ id: 1, name: 'draft' }, { id: 2, name: 'restored', source: 'a' }]);
+  app.ui.menu = (_, rows) => {
+    const previews = rows.filter(r => r.label.startsWith('Preview'));
+    assert.deepEqual(previews.map(r => [r.value.id, r.detail]), [
+      [1, ''], [2, '2026-05-08 15:07'], ['unknown', ''], ['sub', '2026-05-08 15:07'],
+      ['view', '2026-05-08 15:07'], ['reply', '2026-05-09 00:03'], ['b', '2026-05-08 15:07'],
+    ]);
+  };
+  await app.command('images');
+});
+
+test('Codex image dates use real turn start, never the replay or receipt clock', async t => {
+  let client;
+  const item = id => ({ id, type: 'userMessage', content: [{ type: 'localImage', path: 'demo.png' }] });
+  const turn = (id, startedAt) => ({ id, startedAt, status: 'completed', items: [item(id)] });
+  const turns = [turn('a', 1700000000), turn('b')];
+  const hub = {
+    async call(method) {
+      if (method === 'thread/resume') return {
+        thread: { id: 'thread', turns }, initialTurnsPage: { data: turns.slice().reverse(), nextCursor: null },
+      };
+      return {};
+    },
+    attach(_, sink) { client = sink; return () => {}; },
+    onGlobalRequest() {},
+    onGlobal() { return () => {}; },
+  };
+  const cwd = process.cwd();
+  const session = await codexBackend.open(
+    { kind: 'resume', sessionId: 'thread', cwd },
+    { cwd, locale: () => 'en', debug() {}, sharedCodex: async () => ({ hub, release() {} }) },
+    { executable: { path: 'codex', version: '0.180.0' }, env: { HOME: cwd } },
+  );
+  t.after(() => session.dispose());
+  const history = (await session.history()).filter(e => e.images);
+  assert.equal(history.find(e => e.anchor === 'a').imageTime, 1700000000000);
+  assert.equal(history.find(e => e.anchor === 'b').imageTime, undefined);
+  const events = [];
+  session.subscribe(batch => events.push(...batch));
+  for (const [id, startedAt] of [['c', 1800000000], ['d', undefined]]) {
+    const feed = (method, data) => client.notification(method, { threadId: 'thread', turnId: id, ...data });
+    feed('turn/started', { turn: { id, startedAt, status: 'inProgress', items: [] } });
+    feed('item/started', { item: item(id) });
+    const view = { type: 'imageView', id: 'view-' + id, path: '/fixture.png' };
+    feed('item/started', { item: view });
+    feed('item/completed', { item: view });
+    feed('turn/completed', { turn: turn(id, startedAt) });
+  }
+  assert.deepEqual(events.filter(e => e.images).map(e => e.imageTime), [1800000000000, 1800000000000, undefined, undefined]);
+});
+
+test('Claude prompt images use the message timestamp without inheriting an earlier date', async t => {
+  const home = await mkdtemp(join(tmpdir(), 'pua-claude-preview-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const project = join(home, 'projects', 'demo');
+  await mkdir(project, { recursive: true });
+  const message = (uuid, parentUuid, timestamp) => ({
+    type: 'user', uuid, parentUuid, timestamp,
+    message: { role: 'user', content: [
+      { type: 'text', text: 'Describe this' },
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'YQ==' } },
+    ] },
+  });
+  const stamp = '2026-05-11T11:00:00.000Z';
+  const entries = [message('first', null, stamp), message('second', 'first')];
+  await writeFile(join(project, 'thread.jsonl'), entries.map(e => JSON.stringify(e)).join('\n') + '\n');
+  const previous = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = home;
+  t.after(() => {
+    if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = previous;
+  });
+  const { events } = await claudeBackend.catalog.preview('thread');
+  assert.deepEqual(events.filter(e => e.images).map(e => e.imageTime), [Date.parse(stamp), undefined]);
 });

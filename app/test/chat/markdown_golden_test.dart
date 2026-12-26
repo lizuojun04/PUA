@@ -118,7 +118,7 @@ void main() {
 
     testWidgets('headings, lists, quotes and alerts ($suffix)', (tester) async {
       usePhoneView(tester);
-      tester.view.physicalSize = const Size(780, 3100);
+      tester.view.physicalSize = const Size(780, 3440);
       await tester.pumpWidget(testApp(_page(_textReply), brightness: brightness));
       await pumpFrames(tester, 2);
       expect(tester.takeException(), isNull);

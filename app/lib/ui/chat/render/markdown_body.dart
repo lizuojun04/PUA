@@ -31,6 +31,7 @@ import 'markdown_image.dart';
 import 'markdown_math.dart';
 import 'markdown_prepare.dart';
 import 'markdown_split.dart';
+import 'markdown_spacing.dart';
 import 'math_syntax.dart';
 import 'stream_repair.dart';
 import 'table_resize.dart';
@@ -66,6 +67,7 @@ class MarkdownBody extends StatefulWidget {
     this.reveal = false,
     this.selectable = true,
     this.secondary = false,
+    this.style,
     this.repairBareViews = false,
     this.replyTypography = false,
   });
@@ -77,6 +79,7 @@ class MarkdownBody extends StatefulWidget {
   final bool selectable;
 
   final bool secondary;
+  final TextStyle? style;
 
   final bool repairBareViews;
 
@@ -210,7 +213,7 @@ class MarkdownBody extends StatefulWidget {
           borderRadius: Radius.zero,
           headerBackground: tableFills.header,
           rowStripeColor: tableFills.stripe,
-          cellPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          cellPadding: markdownCellPadding,
           columnWidth: const _CappedIntrinsicColumnWidth(_maxColumnWidth),
           overflow: TableOverflow.scroll,
         ),
@@ -633,8 +636,7 @@ class _MarkdownBodyState extends State<MarkdownBody> {
       inlineLatexBuilder: MarkdownMath.inline,
       blockLatexBuilder: MarkdownMath.block,
       imageBuilder: markdownImageBuilder,
-      orderedListBuilder: (context, no, child, config) =>
-          MarkdownLists.ordered(context, no, child, config, sections: widget.replyTypography),
+      orderedListBuilder: MarkdownLists.ordered,
       unOrderedListBuilder: MarkdownLists.unordered,
     );
   }
@@ -681,9 +683,11 @@ class _MarkdownBodyState extends State<MarkdownBody> {
     final theme = Theme.of(context);
     final themeStyle = DshThemeStyle.of(context);
     final reply = widget.replyTypography && themeStyle.pack != null;
-    final baseBody = widget.secondary
-        ? AppType.chatBody(context, scale: 0.9, color: theme.colorScheme.onSurfaceVariant)
-        : AppType.chatBody(context, color: themeStyle.onAssistantBubble ?? theme.colorScheme.onSurface);
+    final baseBody =
+        widget.style ??
+        (widget.secondary
+            ? AppType.chatBody(context, scale: 0.9, color: theme.colorScheme.onSurfaceVariant)
+            : AppType.chatBody(context, color: themeStyle.onAssistantBubble ?? theme.colorScheme.onSurface));
     final body = (widget.replyTypography && themeStyle.components.useReadingFontForReply)
         ? themeStyle.readingTextStyle(baseBody)
         : baseBody;
@@ -740,6 +744,7 @@ class _CappedIntrinsicColumnWidth extends TableColumnWidth {
 
   double _widest(Iterable<RenderBox> cells, double Function(RenderBox) measure) {
     if (cells.isNotEmpty) {
+      scheduleTableSpacing(cells.first);
       final width = manualColumnWidth(cells.first);
       if (width != null) return width;
     }

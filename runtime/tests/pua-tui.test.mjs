@@ -402,6 +402,7 @@ test('questions keep the complete prompt visible when switching to a custom answ
   const menu = frames.at(-1).menu;
   assert.equal(menu.title, 'Queued question');
   assert.equal(menu.detailDivider, true);
+  assert.equal(menu.detailMarkdown, true);
   assert.equal(menu.detail, ['Check', question, 'Details'].join('\n'));
   assert.equal(menu.rows[0].label, '确认');
   app.ui.answer({ id: menu.id, index: 1 });
@@ -409,6 +410,7 @@ test('questions keep the complete prompt visible when switching to a custom answ
   const prompt = frames.at(-1).menu;
   assert.equal(prompt.title, menu.title);
   assert.equal(prompt.detailDivider, true);
+  assert.equal(prompt.detailMarkdown, true);
   assert.equal(prompt.detail, menu.detail);
   app.ui.answer({ id: prompt.id, text: '回答' });
   await run;
@@ -437,6 +439,7 @@ test('queued questions keep progress and long headers inside the border', async 
   const { menu } = frames.at(-1);
   assert.equal(menu.title, 'Queued question');
   assert.equal(menu.detailDivider, true);
+  assert.equal(menu.detailMarkdown, true);
   assert.equal(menu.detail, header);
   app.ui.answer({ id: menu.id, text: 'OK' });
   await free;

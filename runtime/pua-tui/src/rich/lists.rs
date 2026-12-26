@@ -6,7 +6,7 @@ struct Level {
     number: Option<u64>,
     indent: usize,
     first_line: bool,
-    nested: bool,
+    starts: Vec<usize>,
 }
 
 #[derive(Default)]
@@ -18,25 +18,32 @@ impl Lists {
     }
 
     pub fn start(&mut self, number: Option<u64>) {
-        if let Some(parent) = self.0.last_mut() {
-            parent.nested = true;
-        }
         self.0.push(Level {
             number,
             indent: 0,
             first_line: true,
-            nested: false,
+            starts: Vec::new(),
         });
     }
 
-    pub fn end(&mut self) {
-        self.0.pop();
+    pub fn end(&mut self, out: &mut Lines) {
+        let level = self.0.pop().unwrap();
+        let starts = level.starts;
+        if starts.len() < 2 || out.len() - starts[0] == starts.len() {
+            return;
+        }
+        let mut body = out.split_off(starts[0]).into_iter();
+        for pair in starts.windows(2) {
+            out.extend(body.by_ref().take(pair[1] - pair[0]));
+            gap(out);
+        }
+        out.extend(body);
     }
 
     pub fn item(&mut self, out: &mut Lines, line: &mut Line<'static>, width: usize) {
         let (level, parents) = self.0.split_last_mut().unwrap();
-        if parents.is_empty() && level.nested {
-            gap(out);
+        if parents.is_empty() {
+            level.starts.push(out.len());
         }
         let marker = if let Some(n) = &mut level.number {
             let text = format!("{n}. ");
@@ -48,7 +55,6 @@ impl Lists {
         let pad = parents.last().map_or(0, |l| l.indent);
         level.indent = (pad + marker.width()).min(width.saturating_sub(2));
         level.first_line = true;
-        level.nested = false;
         line.push_span((" ".repeat(pad) + &marker).fg(palette::AQUA));
     }
 
@@ -97,5 +103,55 @@ mod tests {
     fn tight_lists_remain_compact() {
         let lines = markdown("- first\n- second\n- third", 30, "");
         assert_eq!(lines.len(), 3);
+    }
+}
+
+#[cfg(test)]
+mod spacing_tests {
+    use super::super::{Row, markdown};
+    #[test]
+    fn resize_reflows_all_siblings_in_both_directions() {
+        for text in [
+            "- first\n- middle item wraps\n- last",
+            "1. first\n2. middle item wraps\n3. last",
+        ] {
+            let mut row = Row {
+                kind: "assistant".into(),
+                text: text.into(),
+                ..Default::default()
+            };
+            for (width, expected) in [(50, 0), (13, 2), (50, 0)] {
+                let lines = row.lines(width, false, "");
+                let body = &lines[..lines.len() - 1];
+                assert_eq!(body.iter().filter(|l| l.width() == 0).count(), expected);
+                if expected == 2 {
+                    assert_eq!(body[1].width(), 0);
+                    assert_eq!(body[body.len() - 2].width(), 0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_nested_or_multiline_item_separates_all_top_level_siblings_only() {
+        for src in [
+            "1. A\n2. B\n   - b1\n   - b2\n3. C",
+            "1. A\n2. B  \n   continuation\n3. C",
+            "1. A\n2. B\n3. C\n   - c1\n   - c2",
+        ] {
+            let lines = markdown(src, 50, "");
+            assert_eq!(
+                lines.iter().filter(|l| l.width() == 0).count(),
+                2,
+                "{lines:?}"
+            );
+            for marker in ["2.", "3."] {
+                let index = lines
+                    .iter()
+                    .position(|l| l.to_string().starts_with(marker))
+                    .unwrap();
+                assert_eq!(lines[index - 1].width(), 0);
+            }
+        }
     }
 }
