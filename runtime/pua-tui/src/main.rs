@@ -21,6 +21,7 @@ mod rich;
 mod scrollback;
 mod sessions;
 mod state;
+mod title;
 mod viewer;
 mod visual;
 
@@ -139,6 +140,7 @@ fn main() -> Result<()> {
         .out
         .push(json!({"action":"notificationView","view":{"focused":true,"terminal":kitty}}));
     let mut graphics = graphics::Graphics::default();
+    let mut title = title::Title::default();
     let mut dirty = true;
     let mut last_draw = Instant::now();
     let no_color = env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
@@ -169,6 +171,7 @@ fn main() -> Result<()> {
             graphics.clear(terminal.backend_mut())?;
             break;
         }
+        title.tick(terminal.backend_mut())?;
         dirty |= state.finish_diagram();
         let animating = state.pasting.is_some()
             || state.resuming.is_some()
@@ -266,6 +269,11 @@ fn main() -> Result<()> {
                             Ok(reader) => transfer = Some(reader),
                             Err(error) => writeln!(socket, "{}", json!({"id":id,"error":error}))?,
                         }
+                        pending.clear();
+                        continue;
+                    }
+                    if let Some(data) = message.get("terminalTitle") {
+                        title.set(terminal.backend_mut(), data, state.transcript.tmux)?;
                         pending.clear();
                         continue;
                     }

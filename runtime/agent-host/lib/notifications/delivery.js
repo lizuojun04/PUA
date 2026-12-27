@@ -1,10 +1,8 @@
 import { cleanAgentDiagnostic } from '../agents/diagnostics.js';
 import { execFile, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { notificationLogo } from '../service/install.js';
 
-const logo = fileURLToPath(new URL('./pua.png', import.meta.url));
-const icon = readFileSync(logo).toString('base64').match(/.{1,1536}/g);
 const base64 = text => Buffer.from(text).toString('base64');
 const clean = value => cleanAgentDiagnostic(String(value || '')).replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/gu, ' ').trim();
 const clip = (text, n) => Array.from(text).length > n ? Array.from(text).slice(0, n - 1).join('') + '…' : text;
@@ -35,6 +33,7 @@ export function kittyNotification(id, notice, tmux) {
     return tmux ? '\x1bPtmux;' + bytes.replaceAll('\x1b', '\x1b\x1b') + '\x1b\\' : bytes;
   };
   if (!notice) return osc('p=close');
+  const icon = readFileSync(notificationLogo()).toString('base64').match(/.{1,1536}/g);
   return osc('d=0:e=1:f=' + base64('PUA') + ':u=' + (notice.critical ? 2 : 1), base64(notice.title)) +
     icon.map(chunk => osc('d=0:e=1:p=icon', chunk)).join('') +
     osc('p=body:e=1', base64(notice.body));
@@ -43,7 +42,7 @@ export function kittyNotification(id, notice, tmux) {
 const markup = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 export function desktop(notice, open, done) {
-  const args = ['-a', 'PUA', '-i', logo, '-p', '-u', notice.critical ? 'critical' : 'normal'];
+  const args = ['-a', 'PUA', '-i', notificationLogo(), '-p', '-u', notice.critical ? 'critical' : 'normal'];
   if (open) args.push('-A', 'default=Open session');
   args.push('--', notice.title, markup(notice.body));
   return new Promise((resolve, reject) => {

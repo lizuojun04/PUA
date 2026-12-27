@@ -476,8 +476,46 @@ test('questions keep the complete prompt visible when switching to a custom answ
   assert.equal(prompt.detailDivider, true);
   assert.equal(prompt.detailMarkdown, true);
   assert.equal(prompt.detail, menu.detail);
+  assert.deepEqual(prompt.referenceRows, [{ label: '确认', detail: '' }]);
   app.ui.answer({ id: prompt.id, text: '回答' });
   await run;
+});
+
+test('custom replies keep all choices and selected marks without exposing menu actions', async () => {
+  const frames = [];
+  const app = new App(frame => frames.push(frame));
+  const part = {
+    id: 'q', question: 'Choose targets', multiSelect: true,
+    options: [{ label: 'Linux', description: 'Desktop' }, { label: 'Android', description: 'Phone' }],
+  };
+  app.log.apply({ events: [{ type: 'question.request', request: { requestId: 'a', questions: [part] } }] });
+  const calls = [];
+  app.call = async (op, data) => calls.push([op, data]);
+  const run = respond(app);
+  const answer = async result => {
+    app.ui.answer({ id: frames.at(-1).menu.id, ...result });
+    await delay(0);
+    return frames.at(-1).menu;
+  };
+  await answer({ index: 1 });
+  const prompt = await answer({ index: 3, filter: 'type' });
+  assert.deepEqual(prompt.referenceRows, [
+    { label: 'Linux', detail: 'Desktop' },
+    { label: '✓ Android', detail: 'Phone' },
+  ]);
+  assert.equal(prompt.input, true);
+  assert.equal(prompt.rows, undefined);
+  assert.equal(prompt.value, '');
+  const back = await answer({ cancel: true });
+  assert.equal(back.rows[2].label, '✓ Android');
+  assert.equal(back.selected, 3);
+  assert.equal(calls.length, 0);
+  await answer({ index: 3 });
+  await answer({ text: 'Also tablet' });
+  await run;
+  assert.deepEqual(calls, [['question', {
+    requestId: 'a', answers: { answers: [{ id: 'q', selected: ['Android'], custom: 'Also tablet' }] },
+  }]]);
 });
 
 test('queued questions keep progress and long headers inside the border', async () => {
@@ -649,6 +687,11 @@ test(
       assert.fail(text + ' missing in ' + (await screen(id)));
     }
     await tm('new-session', '-d', '-s', 'test', '-x', '106', '-y', '28', '/bin/sh');
+    await tm('select-pane', '-t', '%0', '-T', 'Shell ##1');
+    await tm('set-option', '-t', '%0', 'set-titles-string', '#S · #T');
+    const titleState = () => tm('display-message', '-p', '-t', '%0',
+      '#{pane_title}|#{set-titles}|#{set-titles-string}|#{focus-events}');
+    const beforeTitles = await titleState();
     await send('%0', 'node "$PUA_ENTRY" --agent ' + agent.id, 'Enter');
     await expect('%0', 'Select before sending');
     const homeScreen = await screen('%0');
@@ -689,7 +732,8 @@ test(
     await expect('%0', 'F2 Agents');
     await send('%0', 'j', 'l');
     await expect('%0', '  Agents');
-    await expect('%0', '󰒓  Maintenance');
+    await expect('%0', '  Settings');
+    await expect('%0', '  Maintenance');
     await send('%0', 'j', 'j', 'Enter');
     await expect('%0', 'Servers and agent access');
     await send('%0', 'h');
@@ -714,7 +758,7 @@ test(
     await send('%0', 'h');
     await expect('%0', '› 󰒍  Model channels');
     await send('%0', 'j', 'j', 'j', 'l');
-    await expect('%0', 'tmux window titles');
+    await expect('%0', 'Terminal and tmux titles');
     await send('%0', 'h');
     await expect('%0', '›   Windows');
     await send('%0', 'h');
@@ -729,6 +773,18 @@ test(
     await expect('%0', 'Choose agent');
     await send('%0', 'Escape');
     await expect('%0', 'Select before sending');
+    const toggleTitles = async (enable, expected) => {
+      await send('%0', '/titles', 'Enter');
+      await expect('%0', 'Terminal and tmux titles');
+      await send('%0', enable ? 'Home' : 'Down', 'Enter');
+      await expect('%0', 'Select before sending');
+      for (let i = 0; i < 40 && await titleState() !== expected; i++) await delay(50);
+      assert.equal(await titleState(), expected);
+    };
+    const puaTitles = ' PUA|1|#T|1\n';
+    assert.equal(await titleState(), puaTitles);
+    await toggleTitles(false, beforeTitles);
+    await toggleTitles(true, puaTitles);
     await send('%0', '/settings', 'Enter');
     await expect('%0', 'Mouse capture');
     await send('%0', 'h');

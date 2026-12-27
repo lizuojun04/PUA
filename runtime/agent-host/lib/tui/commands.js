@@ -63,7 +63,7 @@ export const commands = {
   open: 'Open window or split',
   layout: 'Save tmux layout',
   restore: 'Restore layout',
-  titles: 'tmux window titles',
+  titles: 'Terminal and tmux titles',
   profile: 'Save and open profiles',
   settings: 'Preferences',
   theme: 'Colors',

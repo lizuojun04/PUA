@@ -28,7 +28,8 @@ export async function terminal(bin, opts, version) {
   const app = new App((data) => {
     if (ipc.writable) ipc.write(JSON.stringify(data) + '\n');
   }, version, bin);
-  if (pane) app.windowTitle = new WindowTitle(pane);
+  if (pane || process.env.TERM === 'xterm-kitty' || process.env.KITTY_WINDOW_ID)
+    app.windowTitle = new WindowTitle(pane, app.ui.send);
   const lines = createInterface({ input: ipc });
   lines.on('line', (line) => app.input(JSON.parse(line)).catch((e) => app.ui.notice(e.message)));
   ipc.on('error', () => child.kill());
@@ -49,8 +50,10 @@ export async function terminal(bin, opts, version) {
     refreshing = true;
     const link = app.link;
     try {
-      if (link.closed) await app.reconnect();
-      else if (app.links.get('')?.closed) {
+      if (link.closed) {
+        app.header();
+        await app.reconnect();
+      } else if (app.links.get('')?.closed) {
         await app.connection('');
         syncNotifications(app);
       }
@@ -71,7 +74,7 @@ export async function terminal(bin, opts, version) {
     const title = app.windowTitle;
     app.windowTitle = undefined;
     for (const link of app.links.values()) link.close();
-    await title?.set(undefined);
+    await title?.clear();
     if (pane) forget(paneFile(pane));
   }
 }

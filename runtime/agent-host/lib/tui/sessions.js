@@ -239,7 +239,12 @@ export async function respond(app) {
           if (choice === false) break;
           if (choice === null) {
             try {
-              custom = await ui.prompt(questionTitle, '', { detail, ...questionLayout, secret: !!part.secret });
+              custom = await ui.prompt(questionTitle, '', {
+                detail,
+                ...questionLayout,
+                secret: !!part.secret,
+                referenceRows: rows.map(({ label, detail }) => ({ label, detail })),
+              });
             } catch (e) {
               if (e !== cancel) throw e;
               continue;

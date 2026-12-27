@@ -435,7 +435,11 @@ fn markdown_images_load_once_and_ignore_stale_frames() {
     assert!(frame.contains("[Image not found]") && frame.contains("image · F1 m"));
     press(&mut s, F(1));
     press(&mut s, Char('m'));
-    assert!(rows(&screen(&mut s, 80, 24)).contains("Image"));
+    let preview = rows(&screen(&mut s, 80, 24));
+    assert!(preview.contains("Image") && preview.contains("q/m back"));
+    assert!(rows(&screen(&mut s, 32, 24)).contains("q/m"));
+    press(&mut s, Char('m'));
+    assert!(s.reading && s.visual.preview.is_none());
 }
 
 #[test]

@@ -62,6 +62,40 @@ async function echoAgent(home, rpc) {
   return rpc({op:'custom-agent-add',agent:{label:'Echo',command:process.execPath,args:[file]}});
 }
 
+test('a logo-only update reaches desktop and Kitty notifications without restarting the Host', linux, async t => {
+  const { home, env } = await host(t);
+  const root = join(home, '.pua/host');
+  const before = await findHost(join(home, '.pua/agents'));
+  const link = await connect('', before);
+  t.after(() => link.close());
+  await writeFile(join(home, '.pua/bin/notify-send'), '#!/bin/sh\necho "$4" > "$HOME/icon"\necho 1\n', { mode: 0o700 });
+  await link.call({ op: 'notifications', action: 'settings', changes: { method: 'Desktop' } });
+  async function desktopIcon() {
+    assert.equal((await link.call({ op: 'notifications', action: 'test' })).via, 'Desktop');
+    return (await readFile(join(home, 'icon'), 'utf8')).trim();
+  }
+  const first = await desktopIcon();
+  const source = join(home, 'update');
+  const installed = join(root, 'versions', before.build);
+  await cp(installed, source, { recursive: true });
+  const icon = 'lib/notifications/pua.png';
+  await appendFile(join(source, icon), 'updated');
+  await exec(process.execPath, [join(source, 'bin/pua.js'), 'update'], { env });
+  const { current } = JSON.parse(await readFile(join(root, 'state.json')));
+  assert.notEqual(current.hash, before.build);
+  assert.equal(current.hostBuild, before.hostBuild);
+  const latest = await desktopIcon();
+  assert.notEqual(latest, first);
+  assert.equal(latest, join(root, 'versions', current.hash, icon));
+  const { stdout } = await exec(process.execPath, ['--input-type=module', '-e', `
+    import { kittyNotification } from './lib/notifications/delivery.js';
+    process.stdout.write(kittyNotification('pua-a', {title:'Test', body:'Test'}, false));
+  `], { env, cwd: installed });
+  const parts = [...stdout.matchAll(/p=icon;([^\x1b]+)/g)].map(m => m[1]);
+  assert.deepEqual(Buffer.from(parts.join(''), 'base64'), await readFile(join(source, icon)));
+  assert.equal((await findHost(join(home, '.pua/agents'))).pid, before.pid);
+});
+
 test('client updates leave the Host running and Host updates wait for the last chat reader', linux, async t => {
   const { home, env, rpc } = await host(t);
   const data = join(home, '.pua/agents');

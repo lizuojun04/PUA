@@ -454,11 +454,7 @@ export class App extends SessionContext {
       running: this.live.filter((s) => s.status === 'running').length,
       waiting: this.live.filter((s) => s.status === 'requires-action').length,
     };
-    if (this.windowTitle) {
-      const tag = log.pending.size ? '◆' : this.busy ? '●' : log.failed ? '×' : log.finished ? '✓' : '';
-      const title = tag + ' ' + head.agent + (this.cwd ? '·' + basename(this.cwd) : '');
-      this.windowTitle.set(settings.titles === false ? undefined : title);
-    }
+    this.windowTitle?.update(this, head, edits);
     const signature = JSON.stringify([head, native]);
     if (!rows && signature === this.lastHeader) {
       if (edits?.length) ui.send({ edits });
@@ -545,11 +541,13 @@ export class App extends SessionContext {
         if (!log.rows.length) return;
         this.previewing = true;
         const id = JSON.stringify([link.alias, backend + '/' + sessionId, backend]);
-        this.ui.send({ rows: log.rows, commands: [], head: {
+        const head = {
           id, host: this.host, session: true, agentId: backend, agent: agent.label, cwd: target.cwd,
           title: this.recent.find(s => s.backendId === backend && s.sessionId === sessionId)?.title,
           status: 'Resuming',
-        } });
+        };
+        this.windowTitle?.update(this, head);
+        this.ui.send({ rows: log.rows, commands: [], head });
       }).catch(() => {});
     }
     link
@@ -767,7 +765,9 @@ export class App extends SessionContext {
   }
   async input(event) {
     if (event.action === 'notificationView') {
+      const gained = this.notificationView?.focused === false && event.view.focused;
       this.notificationView = { ...this.notificationView, ...event.view };
+      if (gained) this.windowTitle?.focus(this);
       return syncNotifications(this);
     }
     if (event.id) {

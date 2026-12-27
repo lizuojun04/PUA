@@ -81,6 +81,19 @@ fn styled_choice_label(label: &str) -> Vec<Span<'static>> {
     vec![label.to_owned().into()]
 }
 
+fn reference_row(row: &serde_json::Value, width: usize) -> rich::Lines {
+    let label = string(&row["label"]);
+    let detail = string(&row["detail"]);
+    let mut spans = styled_choice_label(&label);
+    if !label.starts_with("✓ ") {
+        spans.insert(0, " ".dark_gray());
+    }
+    if !detail.is_empty() {
+        spans.push(format!("  {detail}").gray());
+    }
+    rich::wrap_indented(Line::from(spans), width, 2)
+}
+
 fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accent: Color) {
     let right = if detail.is_empty() {
         0
@@ -330,19 +343,20 @@ impl State {
         );
         if !self.reading {
             if edit.text.is_empty() {
+                let shortcut = |key: &'static str| key.fg(palette::AQUA).bold();
                 line(
                     f,
                     r,
                     input.y,
                     Line::from(vec![
                         "  Ask anything, ".gray(),
-                        "@".fg(palette::AQUA).bold(),
+                        shortcut("@"),
                         " file, ".gray(),
-                        "$".fg(palette::AQUA).bold(),
+                        shortcut("$"),
                         " skill, ".gray(),
-                        "!".fg(palette::SAPPHIRE).bold(),
+                        shortcut("!"),
                         " shell or ".gray(),
-                        "/".fg(palette::SKY).bold(),
+                        shortcut("/"),
                         " commands".gray(),
                     ]),
                 );
@@ -604,7 +618,7 @@ impl State {
         let width = usize::from(w - 4);
         if m.detail.0 != width {
             let content = rich::clean(m.data["detail"].as_str().unwrap_or(""));
-            let lines = if m.data["detailMarkdown"] == true {
+            let mut lines = if m.data["detailMarkdown"] == true {
                 rich::markdown(
                     &content,
                     width,
@@ -616,6 +630,18 @@ impl State {
                     .flat_map(|s| rich::wrap(Line::from(s.to_owned()), width))
                     .collect()
             };
+            if let Some(rows) = m.data["referenceRows"].as_array()
+                && !rows.is_empty()
+            {
+                if !lines.is_empty() {
+                    lines.push(Line::default());
+                }
+                // Start near the choices if a long question fills the viewport.
+                if m.detail.0 == 0 {
+                    m.scroll = lines.len();
+                }
+                lines.extend(rows.iter().flat_map(|row| reference_row(row, width)));
+            }
             m.detail = (width, lines);
         }
         let detail = &m.detail.1;

@@ -72,7 +72,7 @@ pub fn wrap(line: Line<'static>, width: usize) -> Lines {
     wrap_indented(line, width, 0)
 }
 
-fn wrap_indented(line: Line<'static>, width: usize, indent: usize) -> Lines {
+pub(crate) fn wrap_indented(line: Line<'static>, width: usize, indent: usize) -> Lines {
     if line.width() <= width {
         return vec![line];
     }

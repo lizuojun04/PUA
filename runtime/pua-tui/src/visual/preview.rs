@@ -67,7 +67,7 @@ impl State {
         };
         self.notice.clear();
         match key {
-            Esc | Char('q') | F(1) => self.visual.preview = None,
+            Esc | Char('q' | 'm') | F(1) => self.visual.preview = None,
             Char('c') if matches!(p.kind, Kind::Inline | Kind::Display) => {
                 self.out.push(serde_json::json!({
                     "action":"copyFormula", "draft":self.head["id"], "text":p.source.trim()
@@ -156,7 +156,7 @@ impl Preview {
             ));
             f.render_widget(Paragraph::new(lines).scroll(self.scroll), area);
         }
-        hints.push_str("hjkl pan  q back");
+        hints.push_str("hjkl pan  q/m back");
         let width = usize::from(r.width);
         if label.width() + 3 + hints.len() > width {
             hints = hints.replace("0 fit  1 actual  ", "");
@@ -179,7 +179,7 @@ impl Preview {
             if self.graphic() {
                 hints.push_str("+/-  ");
             }
-            hints.push_str("hjkl  q");
+            hints.push_str("hjkl  q/m");
         }
         if !label.spans.is_empty() {
             label.push_span("   ");

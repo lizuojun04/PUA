@@ -61,7 +61,7 @@ const menu = grouped([
 ], [
   option('  Windows', 'windows'),
   option('  Settings', 'settings'),
-  option('󰒓  Maintenance', 'maintenance'),
+  option('  Maintenance', 'maintenance'),
 ], [
   option('  Help', 'help'),
   option('󰈆  Exit', 'exit'),

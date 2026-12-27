@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { chmod, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { watch } from 'node:fs';
+import { readFileSync, watch } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -16,6 +16,14 @@ const launcher = join(dirname(PROGRAM_ROOT), 'bin', 'pua');
 const stateFile = join(PROGRAM_ROOT, 'state.json');
 const versions = join(PROGRAM_ROOT, 'versions');
 export const RUNNER = join(PROGRAM_ROOT, 'run.mjs');
+
+const icon = 'lib/notifications/pua.png';
+export function notificationLogo() {
+  // A busy Host and attached terminals can outlive multiple client updates.
+  if (!PACKAGE.startsWith(versions + '/')) return join(PACKAGE, icon);
+  const { current } = JSON.parse(readFileSync(stateFile, 'utf8'));
+  return join(versions, current.hash, icon);
+}
 
 export async function readInstalled() {
   try { return JSON.parse(await readFile(stateFile, 'utf8')); } catch { return undefined; }
@@ -42,7 +50,7 @@ export async function packageBuilds(root = PACKAGE) {
     const bytes = contents[i];
     const header = `${name}\0${bytes.length}\0`;
     hash.update(header).update(bytes);
-    if (name !== 'lib/cli.js' && !name.startsWith('lib/tui/')) host.update(header).update(bytes);
+    if (name !== icon && name !== 'lib/cli.js' && !name.startsWith('lib/tui/')) host.update(header).update(bytes);
   }
   return { build: hash.digest('hex').slice(0, 16), hostBuild: host.digest('hex').slice(0, 16) };
 }

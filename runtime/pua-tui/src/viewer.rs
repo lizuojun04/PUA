@@ -63,7 +63,7 @@ impl Viewer {
         };
         let id = &menu["id"];
         match key {
-            Char('q') => out.push(json!({"id":id,"cancel":true})),
+            Char('q' | 'm') => out.push(json!({"id":id,"cancel":true})),
             Char('c') => out.push(json!({"id":id,"step":"copy"})),
             Char('p' | 'n') if menu["gallery"] == true => {
                 let step = if key == Char('p') { -1 } else { 1 };
@@ -106,9 +106,24 @@ impl Viewer {
             ""
         };
         let mut hint = Line::from(format!("{size}{mode}   ").fg(palette::SAPPHIRE));
-        hint.spans.extend(palette::hint_spans(&format!(
-            "+/- zoom  c copy  0 fit  1 actual  hjkl pan  {switch}q back"
-        )));
+        let width = usize::from(rect.width);
+        let mut keys = format!("+/- zoom  c copy  0 fit  1 actual  hjkl pan  {switch}q/m back");
+        if hint.width() + keys.len() > width {
+            keys = keys.replace("0 fit  1 actual  ", "");
+        }
+        if hint.width() + keys.len() > width {
+            let switch = if gallery { "p/n " } else { "" };
+            keys = format!("+/- c 0 1 hjkl {switch}q/m back");
+        }
+        if hint.width() + keys.len() > width {
+            hint = Line::default();
+        }
+        hint.spans
+            .extend(palette::hint_spans(if keys.len() <= width {
+                &keys
+            } else {
+                "q/m back"
+            }));
         f.render_widget(hint, Rect::new(rect.x, rect.bottom() - 1, rect.width, 1));
     }
     pub fn canvas(&mut self, f: &mut Frame, rect: Rect, placements: &mut Vec<Placement>) -> String {

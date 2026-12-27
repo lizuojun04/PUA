@@ -70,6 +70,29 @@ fn home_opens_the_session_panel_with_keyboard_focus() {
 }
 
 #[test]
+fn prompt_shortcuts_share_one_color_and_weight() {
+    let buf = screen(&mut home(), 100, 25);
+    let row = buf
+        .content
+        .chunks(100)
+        .find(|row| {
+            row.iter()
+                .map(|c| c.symbol())
+                .collect::<String>()
+                .contains("Ask anything")
+        })
+        .unwrap();
+    for key in ["@", "$", "!", "/"] {
+        let cell = row.iter().find(|cell| cell.symbol() == key).unwrap();
+        assert_eq!(cell.fg, crate::palette::AQUA, "{key}");
+        assert!(
+            cell.modifier.contains(ratatui::style::Modifier::BOLD),
+            "{key}"
+        );
+    }
+}
+
+#[test]
 fn image_gallery_zooms_resets_and_navigates_without_editing_the_draft() {
     let mut s = home();
     let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
@@ -87,9 +110,12 @@ fn image_gallery_zooms_resets_and_navigates_without_editing_the_draft() {
         "1 actual",
         "hjkl pan",
         "p/n switch",
-        "q back",
+        "q/m back",
     ] {
         assert_shortcut(&buf, hint);
+    }
+    for width in [32, 48, 64] {
+        assert_shortcut(&screen(&mut s, width, 20), "q/m back");
     }
     press(&mut s, Char('c'));
     assert_eq!(s.out.pop(), Some(json!({"id":33,"step":"copy"})));
@@ -109,6 +135,8 @@ fn image_gallery_zooms_resets_and_navigates_without_editing_the_draft() {
     press(&mut s, Char('p'));
     press(&mut s, Char('n'));
     assert!(s.out.is_empty());
+    press(&mut s, Char('m'));
+    assert_eq!(s.out.pop(), Some(json!({"id":34,"cancel":true})));
     assert!(s.draft.edit.text.is_empty());
 }
 
@@ -224,6 +252,57 @@ fn menu_refresh_keeps_the_selected_filtered_row_and_vim_keys() {
     assert_eq!(state.out.last().unwrap()["index"], 2);
     press(&mut state, Char('h'));
     assert_eq!(state.out.last().unwrap(), &json!({"id":2,"cancel":true}));
+}
+
+#[test]
+fn custom_answers_keep_choices_visible_without_filtering_or_selecting_them() {
+    let mut s = home();
+    s.receive(json!({"menu":{
+        "id":6,"input":true,"title":"Queued question","detail":"**Targets**",
+        "detailMarkdown":true,"detailDivider":true,
+        "referenceRows":[{"label":"Linux","detail":"Desktop"},{"label":"✓ Android","detail":"Phone"}]
+    }})).unwrap();
+    press(&mut s, Char('x'));
+    s.event(Event::Paste("yz".into()));
+    let page = rows(&screen(&mut s, 60, 20));
+    for part in ["Targets", "Linux  Desktop", "✓ Android  Phone", "› xyz"] {
+        assert!(page.contains(part), "{page}");
+    }
+    assert!(!page.contains("**") && !page.contains(" "));
+    assert!(s.hit.is_empty());
+    press(&mut s, Enter);
+    assert_eq!(s.out.last().unwrap(), &json!({"id":6,"text":"xyz"}));
+}
+
+#[test]
+fn custom_answers_page_through_long_questions_and_wrapped_choices() {
+    let mut s = home();
+    s.receive(json!({"menu":{
+        "id":7,"input":true,"secret":true,"title":"Queued question",
+        "detail":format!("Start\n{}", "details\n".repeat(15)), "detailDivider":true,
+        "referenceRows":[{"label":"Yes","detail":"Long description that wraps on narrow terminals"},
+                         {"label":"No","detail":"Stop"}]
+    }}))
+    .unwrap();
+    s.event(Event::Paste("hidden".into()));
+    let first = rows(&screen(&mut s, 40, 10));
+    assert!(
+        first.contains("Yes") && first.contains("terminals") && first.contains("No  Stop"),
+        "{first}"
+    );
+    assert!(!first.contains("hidden") && first.contains("PgUp/PgDn"));
+    for _ in 0..6 {
+        press(&mut s, PageUp);
+    }
+    assert!(rows(&screen(&mut s, 40, 10)).contains("Start"));
+    for _ in 0..6 {
+        press(&mut s, PageDown);
+    }
+    assert_eq!(rows(&screen(&mut s, 40, 10)), first);
+    let wide = rows(&screen(&mut s, 100, 30));
+    assert!(wide.contains("Start") && wide.contains("No  Stop") && !wide.contains("hidden"));
+    press(&mut s, Esc);
+    assert_eq!(s.out.last().unwrap(), &json!({"id":7,"cancel":true}));
 }
 
 #[test]
