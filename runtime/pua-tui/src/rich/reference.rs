@@ -1,4 +1,4 @@
-use super::{LINK, palette};
+use super::palette;
 use percent_encoding::percent_decode_str;
 use ratatui::prelude::*;
 
@@ -71,7 +71,7 @@ fn file_target(url: &str, cwd: &str) -> Option<(String, String)> {
     Some((path.into_owned(), target))
 }
 
-pub(super) fn finish(line: &mut Line<'static>, start: usize, dest: &str, cwd: &str) {
+pub(super) fn finish(line: &mut Line<'static>, start: usize, dest: &str, cwd: &str, picture: bool) {
     let spans = &line.spans[start.min(line.spans.len())..];
     let label: String = spans.iter().map(|s| s.content.as_ref()).collect();
     if let Some((path, target)) = file_target(dest, cwd) {
@@ -87,7 +87,12 @@ pub(super) fn finish(line: &mut Line<'static>, start: usize, dest: &str, cwd: &s
             &label
         };
         line.spans.truncate(start);
-        line.push_span(title.to_owned().fg(LINK).underlined());
+        let color = if picture {
+            palette::PICTURE
+        } else {
+            palette::FILE_LINK
+        };
+        line.push_span(title.to_owned().fg(color).underlined());
         if title != target {
             line.push_span(format!(" ({target})").fg(palette::SUBTEXT0));
         }
@@ -110,7 +115,7 @@ mod tests {
             "network.js (runtime/tui/network.js:33-56) network.js (runtime/agents/network.js:7) 效果图 (.harness-tmp/shot 1.png)"
         );
         let title = &lines[0].spans[0];
-        assert_eq!(title.style.fg, Some(LINK));
+        assert_eq!(title.style.fg, Some(palette::FILE_LINK));
         assert!(title.style.add_modifier.contains(Modifier::UNDERLINED));
         assert_eq!(lines[0].spans[1].style.fg, Some(palette::SUBTEXT0));
         assert!(
@@ -147,7 +152,7 @@ mod tests {
         let lines = markdown("|Path|\n|---|\n|[main.rs](src/main.rs#L9)|", 60, "/a");
         let row = lines.last().unwrap();
         assert_eq!(row.to_string().trim(), "main.rs (src/main.rs:9)");
-        assert_eq!(row.spans[0].style.fg, Some(LINK));
+        assert_eq!(row.spans[0].style.fg, Some(palette::FILE_LINK));
         assert_eq!(row.spans[1].style.fg, Some(palette::SUBTEXT0));
     }
 }

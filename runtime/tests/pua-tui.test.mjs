@@ -778,6 +778,21 @@ test(
     await expect('%0', 'Choose agent');
     await send('%0', 'Escape');
     await expect('%0', 'Select before sending');
+    const settings = join(home, '.pua/config/tui/settings.json');
+    await send('%0', '/theme', 'Enter');
+    await expect('%0', '› Terminal');
+    await expect('%0', 'Tokyo Night');
+    await expect('%0', 'Monochrome');
+    await send('%0', 'Down', 'Enter');
+    await expect('%0', 'Select before sending');
+    assert.equal(JSON.parse(await readFile(settings, 'utf8')).theme, 'tide');
+    await send('%0', '/settings', 'Enter');
+    await expect('%0', '  Colors');
+    await send('%0', 'Down', 'Enter');
+    await expect('%0', '› Tide');
+    await send('%0', 'Up', 'Enter');
+    await expect('%0', 'Select before sending');
+    assert.equal(JSON.parse(await readFile(settings, 'utf8')).theme, 'terminal');
     const toggleTitles = async (enable, expected) => {
       await send('%0', '/titles', 'Enter');
       await expect('%0', 'Terminal and tmux titles');
@@ -798,7 +813,6 @@ test(
     await expect('%0', 'Agent matrix');
     await send('%0', 'Escape');
     await expect('%0', 'Select before sending');
-    const settings = join(home, '.pua/config/tui/settings.json');
     assert.equal(JSON.parse(await readFile(settings, 'utf8')).hiveLayout, 'D');
     await send('%0', '/hive', 'Enter');
     await expect('%0', 'Agent matrix');

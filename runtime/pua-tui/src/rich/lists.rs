@@ -55,7 +55,7 @@ impl Lists {
         let pad = parents.last().map_or(0, |l| l.indent);
         level.indent = (pad + marker.width()).min(width.saturating_sub(2));
         level.first_line = true;
-        line.push_span((" ".repeat(pad) + &marker).fg(palette::AQUA));
+        line.push_span((" ".repeat(pad) + &marker).fg(palette::LIST_MARKER));
     }
 
     pub fn flush(&mut self, out: &mut Lines, line: &mut Line<'static>, width: usize) {

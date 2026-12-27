@@ -86,7 +86,7 @@ impl State {
         ) {
             let left = 100u64.saturating_sub(used * 100 / max);
             let ctx_color = if left <= 15 {
-                palette::PEACH
+                palette::LOW_CONTEXT
             } else {
                 palette::SKY
             };
@@ -226,13 +226,7 @@ impl State {
                 line("No tool calls".gray().into());
             }
             for tool in tools.into_iter().rev() {
-                let mark = if tool.failed || tool.kind == "error" {
-                    "× ".red()
-                } else if tool.done {
-                    "✓ ".green()
-                } else {
-                    "• ".yellow()
-                };
+                let mark = palette::task_mark(tool.done, tool.failed || tool.kind == "error");
                 line(Line::from(vec![
                     mark,
                     clip(clean(&tool.text).replace('\n', " "), w - 2, false).into(),

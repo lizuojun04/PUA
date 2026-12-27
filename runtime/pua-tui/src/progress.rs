@@ -31,9 +31,9 @@ pub fn draw(
     let p = &data["progress"];
     let done = p["done"] == true;
     let color = if p["failed"] == true {
-        Color::Red
+        palette::TASK_FAILURE
     } else if done {
-        Color::Green
+        palette::TASK_SUCCESS
     } else {
         accent
     };

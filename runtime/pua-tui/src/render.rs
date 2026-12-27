@@ -139,42 +139,13 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
         palette::select_row(f, r);
     }
 }
-pub fn apply_theme(buffer: &mut Buffer, theme: &str) {
-    if matches!(theme, "" | "terminal") {
-        for cell in &mut buffer.content {
-            cell.fg = match cell.fg {
-                Color::Reset => palette::TEXT,
-                Color::DarkGray => palette::OVERLAY1,
-                Color::Gray => palette::SUBTEXT0,
-                Color::Cyan => palette::AQUA,
-                Color::LightBlue | Color::Blue => palette::SAPPHIRE,
-                Color::LightGreen => palette::MINT,
-                Color::Green => palette::GREEN,
-                Color::LightYellow | Color::Yellow => palette::PEACH,
-                Color::LightRed | Color::Red => palette::CORAL,
-                other => other,
-            };
-        }
-    } else if theme == "night" {
-        for cell in buffer.content.iter_mut() {
-            if cell.fg == Color::Reset {
-                cell.fg = Color::Rgb(192, 202, 245);
-            } else if cell.fg == Color::DarkGray {
-                cell.fg = Color::Rgb(113, 124, 160);
-            }
-        }
-    } else if theme == "plain" {
-        for cell in buffer.content.iter_mut() {
-            if matches!(cell.symbol(), crate::graphics::ANCHOR | "▀") {
-                continue;
-            }
-            cell.fg = Color::Reset;
-            cell.bg = Color::Reset;
-        }
-    }
-}
 impl State {
     pub fn draw(&mut self, f: &mut Frame) {
+        self.draw_frame(f);
+        palette::apply_theme(f.buffer_mut(), self.head["theme"].as_str().unwrap_or(""));
+    }
+
+    fn draw_frame(&mut self, f: &mut Frame) {
         let rect = f.area();
         self.hit.clear();
         self.placements.clear();
@@ -226,7 +197,6 @@ impl State {
         if self.transcript.tmux {
             crate::scrollback::align_emoji(f.buffer_mut());
         }
-        apply_theme(f.buffer_mut(), self.head["theme"].as_str().unwrap_or(""));
     }
 
     fn content(&mut self, f: &mut Frame, r: Rect, accent: Color) {
@@ -444,7 +414,7 @@ impl State {
                         "PUA  ".fg(accent).bold(),
                         title.bold(),
                         if self.draft.scroll.is_some() {
-                            "   ↑ reading · Esc to follow".yellow()
+                            "   ↑ reading · Esc to follow".fg(palette::READING_HINT)
                         } else {
                             "".into()
                         },

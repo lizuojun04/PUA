@@ -726,21 +726,24 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
 }
 
 #[test]
-fn monochrome_keeps_image_data_and_clears_text_colors() {
+fn themes_preserve_kitty_anchors_and_half_block_pixels() {
     let mut buf = Buffer::empty(Rect::new(0, 0, 3, 1));
     buf[(0, 0)]
         .set_symbol(crate::graphics::ANCHOR)
-        .set_fg(Color::Indexed(47));
+        .set_fg(Color::Indexed(16));
     buf[(1, 0)]
         .set_symbol("▀")
-        .set_fg(Color::Blue)
-        .set_bg(Color::Green);
+        .set_fg(crate::palette::SAPPHIRE)
+        .set_bg(crate::palette::SELECT_BG);
     buf[(2, 0)].set_symbol("x").set_fg(Color::Red);
-    crate::render::apply_theme(&mut buf, "plain");
-    assert_eq!(buf[(0, 0)].fg, Color::Indexed(47));
-    assert_eq!(buf[(1, 0)].fg, Color::Blue);
-    assert_eq!(buf[(1, 0)].bg, Color::Green);
-    assert_eq!(buf[(2, 0)].fg, Color::Reset);
+    for theme in ["tide", "plain", "terminal", "night"] {
+        let mut frame = buf.clone();
+        crate::palette::apply_theme(&mut frame, theme);
+        assert_eq!(frame.content[..2], buf.content[..2]);
+        if theme == "plain" {
+            assert_eq!(frame[(2, 0)].fg, Color::Reset);
+        }
+    }
 }
 
 #[test]

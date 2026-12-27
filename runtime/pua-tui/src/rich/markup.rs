@@ -1,4 +1,4 @@
-use super::{HEADING, palette};
+use super::palette;
 use htmd::{
     HtmlToMarkdown,
     element_handler::{Element, Handlers},
@@ -7,16 +7,24 @@ use pulldown_cmark::{BlockQuoteKind, Event, HeadingLevel, Options, Parser, Tag, 
 use ratatui::prelude::*;
 use std::borrow::Cow;
 
+pub(super) fn strong(style: Style) -> Style {
+    if style.fg.is_some() {
+        style.bold()
+    } else {
+        style.bold().fg(palette::STRONG)
+    }
+}
+
 pub(super) fn heading(level: HeadingLevel) -> Style {
     use HeadingLevel::*;
     let strong = Style::new().bold();
     match level {
-        H1 => strong.fg(palette::SKY).underlined(),
-        H2 => strong.fg(palette::SKY),
-        H3 => strong.fg(HEADING),
-        H4 => strong.fg(palette::TEAL),
-        H5 => strong.fg(palette::SUBTEXT1),
-        H6 => strong.fg(palette::SUBTEXT0).italic(),
+        H1 => strong.fg(palette::H1).underlined(),
+        H2 => strong.fg(palette::H2),
+        H3 => strong.fg(palette::H3),
+        H4 => strong.fg(palette::H4),
+        H5 => strong.fg(palette::H5),
+        H6 => strong.fg(palette::H6).italic(),
     }
 }
 pub(super) fn alert(k: BlockQuoteKind) -> (&'static str, Color) {
@@ -183,11 +191,11 @@ pub(super) fn inline(
             .fg(Color::from_u32(0xffdf88))
             .bg(Color::from_u32(0x493819))
             .bold(),
-        "b" | "strong" => style.bold(),
+        "b" | "strong" => strong(*style),
         "i" | "em" | "cite" => style.italic(),
         "del" | "s" | "strike" => style.crossed_out(),
         "u" | "ins" => style.underlined(),
-        "kbd" | "code" | "samp" => style.fg(palette::AQUA),
+        "kbd" | "code" | "samp" => style.fg(palette::INLINE_CODE),
         "sup" | "sub" => {
             line.push_span(if t.starts_with("</") {
                 ")"

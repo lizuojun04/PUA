@@ -21,7 +21,7 @@ pub(super) fn lines(items: &[Item], width: usize, expanded: bool) -> Lines {
         .count();
     if done == total && !expanded {
         return vec![Line::from(vec![
-            "✓ ".fg(palette::MINT),
+            "✓ ".fg(palette::TASK_DONE),
             format!("Todo · {done}/{total}  ·  Ctrl+T expand").fg(palette::SUBTEXT0),
         ])];
     }
@@ -29,12 +29,15 @@ pub(super) fn lines(items: &[Item], width: usize, expanded: bool) -> Lines {
         "╷ ".fg(palette::SAPPHIRE),
         "Todo".fg(palette::SAPPHIRE).bold(),
         " · ".fg(palette::OVERLAY1),
-        done.to_string().fg(palette::MINT),
+        done.to_string().fg(palette::TASK_DONE),
         format!("/{total}").fg(palette::SUBTEXT0),
     ])];
     for item in items {
         let (mark, style) = match item.status.as_str() {
-            "completed" => ("✓ ".fg(palette::MINT), Style::new().fg(palette::SUBTEXT0)),
+            "completed" => (
+                "✓ ".fg(palette::TASK_DONE),
+                Style::new().fg(palette::SUBTEXT0),
+            ),
             "in_progress" => ("› ".fg(palette::SKY), Style::new().fg(palette::TEXT).bold()),
             _ => (
                 " ".fg(palette::SUBTEXT0),

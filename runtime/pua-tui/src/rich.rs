@@ -27,9 +27,6 @@ use unicode_width::UnicodeWidthStr;
 
 pub type Lines = Vec<Line<'static>>;
 const USER_RULE: Color = palette::SAPPHIRE;
-const HEADING: Color = palette::SAPPHIRE;
-const INLINE_CODE: Color = palette::AQUA;
-const LINK: Color = palette::SAPPHIRE;
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub struct Row {
@@ -373,7 +370,7 @@ fn blocks<'a>(
                 style = match tag {
                     Tag::Emphasis => style.italic(),
                     Tag::Strikethrough => style.crossed_out(),
-                    _ => style.bold(),
+                    _ => markup::strong(style),
                 };
             }
             Event::End(TagEnd::Strong | TagEnd::Emphasis | TagEnd::Strikethrough) => {
@@ -397,7 +394,7 @@ fn blocks<'a>(
                     if alt.is_empty() {
                         alt = "Image".into()
                     }
-                    line.push_span(Span::styled(alt, style.fg(LINK)));
+                    line.push_span(Span::styled(alt, style.fg(palette::PICTURE)));
                 }
                 if layout.interactive() {
                     pictures.push(Line::from(layout.add(dest_url.to_string(), Kind::Picture)));
@@ -409,20 +406,25 @@ fn blocks<'a>(
             }
             Event::Start(Tag::Link { dest_url, .. }) => {
                 styles.push(style);
-                style = style.fg(LINK).underlined();
-                links.push((line.spans.len(), dest_url));
+                let picture = reference::picture(&dest_url);
+                let color = if picture {
+                    palette::PICTURE
+                } else {
+                    palette::WEB_LINK
+                };
+                style = style.fg(color).underlined();
+                links.push((line.spans.len(), dest_url, picture));
             }
             Event::End(TagEnd::Link) => {
-                style = styles.pop().unwrap_or_default();
-                let (start, dest) = links.pop().unwrap();
+                let (start, dest, picture) = links.pop().unwrap();
                 if line.spans[start.min(line.spans.len())..]
                     .iter()
                     .any(placeholder)
                 {
-                    line.push_span(dest.to_string().fg(LINK).underlined());
+                    line.push_span(Span::styled(dest.to_string(), style));
                 } else {
-                    reference::finish(&mut line, start, &dest, cwd);
-                    if layout.interactive() && pictures.is_empty() && reference::picture(&dest) {
+                    reference::finish(&mut line, start, &dest, cwd, picture);
+                    if layout.interactive() && pictures.is_empty() && picture {
                         if rows.is_empty() {
                             pictures.push(Line::from(layout.add(dest.to_string(), Kind::Picture)));
                         } else {
@@ -433,6 +435,7 @@ fn blocks<'a>(
                         }
                     }
                 }
+                style = styles.pop().unwrap_or_default();
                 if rows.is_empty() && !pictures.is_empty() {
                     lists.flush(&mut out, &mut line, width);
                     flush_pictures(&mut out, &mut pictures);
@@ -551,13 +554,13 @@ fn blocks<'a>(
             Event::Code(t) => line.push_span(Span::styled(
                 t.into_string(),
                 if links.is_empty() {
-                    style.fg(INLINE_CODE)
+                    style.fg(palette::INLINE_CODE)
                 } else {
                     style
                 },
             )),
             Event::TaskListMarker(checked) => line.push_span(if checked {
-                "[x] ".fg(palette::MINT)
+                "[x] ".fg(palette::TASK_DONE)
             } else {
                 "[ ] ".dark_gray()
             }),
@@ -693,13 +696,7 @@ impl Row {
     }
 
     fn expanded_tool(text: &str, shell: bool, done: bool, failed: bool) -> Lines {
-        let mark = if failed {
-            "× ".red()
-        } else if done {
-            "✓ ".green()
-        } else {
-            "• ".yellow()
-        };
+        let mark = palette::task_mark(done, failed);
         let (name, detail) = text.split_once("  ").unwrap_or((text, ""));
         let mut lines = if shell && !detail.is_empty() {
             let mut highlighted = code(detail, "sh");
@@ -718,10 +715,8 @@ impl Row {
     }
 
     fn activity_icon(&self) -> Span<'static> {
-        if self.failed {
-            "× ".red()
-        } else if self.done {
-            "✓ ".green()
+        if self.failed || self.done {
+            palette::task_mark(self.done, self.failed)
         } else {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -732,9 +727,9 @@ impl Row {
 
     fn tool_line(&self) -> Line<'static> {
         let status = if self.failed {
-            "failed".red()
+            "failed".fg(palette::TASK_FAILURE)
         } else if self.done {
-            "done".fg(palette::MINT)
+            "done".fg(palette::TASK_DONE)
         } else {
             "running".cyan()
         };
@@ -759,13 +754,7 @@ impl Row {
         let count = tools.iter().filter(|r| r.kind == "tool").count();
         let failed = tools.iter().filter(|r| r.failed).count();
         let running = tools.iter().filter(|r| !r.done).count();
-        let mark = if failed > 0 {
-            "× ".red()
-        } else if running > 0 {
-            "• ".yellow()
-        } else {
-            "✓ ".green()
-        };
+        let mark = palette::task_mark(running == 0, failed > 0);
         let label = if count == 1 {
             "tool call"
         } else {
@@ -791,7 +780,7 @@ impl Row {
             line.push_span(format!("{count} {label}").gray());
         }
         if failed > 0 {
-            line.push_span(format!(" · {failed} failed").red());
+            line.push_span(format!(" · {failed} failed").fg(palette::TASK_FAILURE));
         }
         if running > 0 {
             line.push_span(format!(" · {running} running").yellow());
@@ -875,7 +864,7 @@ impl Row {
                     .lines()
                     .map(|s| {
                         if self.kind == "error" {
-                            Line::from(format!("× {s}")).red()
+                            Line::from(format!("× {s}")).fg(palette::TASK_FAILURE)
                         } else {
                             Line::from(format!("! {s}")).yellow()
                         }
@@ -1079,7 +1068,7 @@ mod tests {
             .collect();
         assert!(colors.len() >= 3, "{colors:?}");
         assert!(lines.iter().all(|l| l.width() <= 30));
-        assert_eq!(lines[0].spans[0].style.fg, Some(Color::Green));
+        assert_eq!(lines[0].spans[0].style.fg, Some(palette::TASK_SUCCESS));
         assert_eq!(
             lines
                 .iter()

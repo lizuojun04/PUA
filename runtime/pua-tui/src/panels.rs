@@ -345,15 +345,15 @@ impl State {
         let current = self.is_current(item);
         if let Some(action) = item["value"]["action"].as_str() {
             let (icon, row_color) = match action {
-                "agent" if current => (Some((" ", accent)), Some(accent)),
-                "agent" => (Some((" ", palette::MINT)), None),
-                "host" => (Some((" ", palette::SAPPHIRE)), Some(palette::SAPPHIRE)),
-                "hive" => (Some((" ", palette::MINT)), None),
-                "menu" => (Some((" ", palette::AQUA)), None),
-                "workspace" => (Some((" ", palette::MINT)), None),
-                "new" => (Some((" ", accent)), None),
-                "resume" => (Some((" ", palette::SAPPHIRE)), None),
-                "archives" => (Some((" ", palette::SUBTEXT0)), None),
+                "agent" if current => (Some(("", accent)), Some(accent)),
+                "agent" => (Some(("", palette::MINT)), None),
+                "host" => (Some(("", palette::SAPPHIRE)), Some(palette::SAPPHIRE)),
+                "hive" => (Some(("", palette::MINT)), None),
+                "menu" => (Some(("", palette::AQUA)), None),
+                "workspace" => (Some(("", palette::MINT)), None),
+                "new" => (Some(("", accent)), None),
+                "resume" => (Some(("", palette::SAPPHIRE)), None),
+                "archives" => (Some(("", palette::SUBTEXT0)), None),
                 _ => (None, None),
             };
             let mut title = string(&item["title"]);
@@ -374,7 +374,7 @@ impl State {
         } else {
             item["status"].as_str().unwrap_or("idle")
         };
-        let (title, color) = crate::sessions::title(item, status, self.resuming.as_ref());
+        let (icon, title, color) = crate::sessions::title(item, status, self.resuming.as_ref());
         let path = string(&item["path"]);
         let folder = path.trim_end_matches('/').rsplit('/').next().unwrap_or("");
         let agent = string(&item["agent"]);
@@ -383,11 +383,12 @@ impl State {
         } else {
             format!("{agent} · {folder}")
         };
-        (None, title, detail, current, Some(color))
+        (Some((icon, color)), title, detail, current, Some(color))
     }
 
     pub fn draw_panels(&mut self, f: &mut Frame, accent: Color) -> Rect {
         let chat = self.panels.layout(f.area());
+        let tide = self.head["theme"] == "tide";
         for side in [Sessions, Details] {
             let focused = self.panels.focus == Some(side);
             let n = self.panel_len(side);
@@ -412,7 +413,7 @@ impl State {
             if a.is_empty() {
                 continue;
             }
-            let border_color = if focused {
+            let border_color = if focused && !tide {
                 palette::SAPPHIRE
             } else {
                 Color::DarkGray
@@ -493,14 +494,24 @@ impl State {
                     "  ".into()
                 }];
                 let rest_width = if let Some((prefix, ic_color)) = icon {
-                    spans.push(prefix.fg(if active { accent } else { ic_color }));
-                    width.saturating_sub(prefix.width() as u16)
+                    let color = if active && i < controls {
+                        accent
+                    } else {
+                        ic_color
+                    };
+                    spans.push(prefix.fg(color));
+                    spans.push(" ".into());
+                    width.saturating_sub(prefix.width() as u16 + 1)
                 } else {
                     width
                 };
                 spans.push(clip(title, rest_width, false).into());
                 let mut text = Line::from(spans);
-                if let Some(color) = status {
+                if tide && i >= controls {
+                    if current || active {
+                        text = text.fg(palette::TIDE_SESSION).bold();
+                    }
+                } else if let Some(color) = status {
                     text = text.fg(if active && i < controls {
                         accent
                     } else {

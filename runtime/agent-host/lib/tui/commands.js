@@ -108,8 +108,12 @@ async function preference(app, key) {
     update(app.prefs, { auto: !!id });
     return;
   }
-  if (key === 'theme')
-    patch.theme = await ui.choose('Colors', items({ terminal: 'Terminal', night: 'Tokyo Night', plain: 'Monochrome' }));
+  if (key === 'theme') {
+    const themes = items({ terminal: 'Terminal', tide: 'Tide', night: 'Tokyo Night', plain: 'Monochrome' });
+    const selected = Math.max(0, themes.findIndex(row => row.value === settings.theme));
+    themes[selected].detail = 'Current';
+    patch.theme = await ui.choose('Colors', themes, '', { selected });
+  }
   if (key === 'keys') {
     const keys = [...'abcdefghijklmnopqrstuvwxyz'].filter((c) => c !== 'n' && c !== 'p').map((c) => 'ctrl+' + c);
     patch.keys = await form(ui, {

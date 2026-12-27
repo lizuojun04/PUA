@@ -68,7 +68,11 @@ impl Resume {
     }
 }
 
-pub fn title(item: &Value, status: &str, resuming: Option<&Resume>) -> (String, Color) {
+pub fn title(
+    item: &Value,
+    status: &str,
+    resuming: Option<&Resume>,
+) -> (&'static str, String, Color) {
     let (icon, color) = if let Some(opening) = resuming.filter(|r| r.matches(&item["value"])) {
         (resume_frame(opening.started), Color::Cyan)
     } else {
@@ -80,7 +84,7 @@ pub fn title(item: &Value, status: &str, resuming: Option<&Resume>) -> (String, 
         }
     };
     let pin = if item["pinned"] == true { "󰐃 " } else { "" };
-    (format!("{icon} {pin}{}", string(&item["title"])), color)
+    (icon, format!("{pin}{}", string(&item["title"])), color)
 }
 
 pub fn draw<'a>(
@@ -147,11 +151,11 @@ pub fn draw<'a>(
             agent.push('@');
             agent.push_str(&host);
         }
-        let (label, color) = title(s, s["status"].as_str().unwrap_or("idle"), resuming);
+        let (icon, label, color) = title(s, s["status"].as_str().unwrap_or("idle"), resuming);
         let rect = draw_row(
             f,
             area.y + 1 + (i - offset) as u16,
-            [agent, string(&s["path"]), label],
+            [agent, string(&s["path"]), format!("{icon} {label}")],
             selected == Some(i),
             Some(color),
         );
