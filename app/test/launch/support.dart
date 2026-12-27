@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -55,6 +54,8 @@ class FakeLaunchChannel extends LaunchChannel {
 Future<ui.Image> shippedIcon(int px, {String variant = 'mist'}) async {
   final suffix = variant == 'mist' ? '' : '_$variant';
   final xml = File('android/app/src/main/res/drawable/ic_launcher${suffix}_background.xml').readAsStringSync();
+  double attr(String key) => double.parse(RegExp('android:$key="([-0-9.]+)"').firstMatch(xml)![1]!);
+  final stops = RegExp('android:offset="([0-9.]+)"').allMatches(xml).map((m) => double.parse(m[1]!)).toList();
   final colours = [
     for (final m in RegExp(r'android:color="#([0-9A-Fa-f]{8})"').allMatches(xml))
       Color(int.parse(m.group(1)!, radix: 16)),
@@ -72,7 +73,13 @@ Future<ui.Image> shippedIcon(int px, {String variant = 'mist'}) async {
     ..translate(-18, -18)
     ..drawRect(
       const Rect.fromLTWH(0, 0, 108, 108),
-      Paint()..shader = ui.Gradient.linear(const Offset(7.57, -5.87), const Offset(100.43, 113.87), colours),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(attr('startX'), attr('startY')),
+          Offset(attr('endX'), attr('endY')),
+          colours,
+          stops,
+        ),
     )
     ..drawImageRect(
       foreground,

@@ -4,10 +4,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../launch/brand_glyph.g.dart';
 import '../../launch/custom_launch.dart';
 import '../../launch/whale_motion.dart';
 import '../../state/app_info.dart';
-import '../shell/brand_glyph.g.dart';
+import '../shell/brand_mark.dart';
 import '../theme/theme.dart';
 
 typedef _W = WhaleMotion;
@@ -122,7 +123,6 @@ class WhalePainter extends CustomPainter {
     _blow(canvas, t);
   }
 
-
   void _hop(Canvas canvas, double t, Path above, double coverSide) {
     if (t >= _W.hop.$2) return;
     final g = span(t, _W.gather), h = span(t, _W.hop);
@@ -157,7 +157,6 @@ class WhalePainter extends CustomPainter {
     canvas.restore();
   }
 
-
   void _mark(Canvas canvas, double t) {
     if (t < _W.morph.$2) return;
     final land = _W.landScale(t), impact = _W.impact(t);
@@ -169,16 +168,16 @@ class WhalePainter extends CustomPainter {
       ..rotate(_W.catchTilt(t))
       ..scale(land * sx, (2 - land) * sy)
       ..translate(-pivot.dx, -pivot.dy);
-    _glyph(canvas, _W.k, 1, ball: false, flick: _W.flick(t));
+    _glyph(canvas, _W.k, 1, cursor: false);
     final glow = _W.seal(t);
     if (glow > 0.01) {
       canvas
         ..save()
         ..translate(_W.cx - 54 * _W.k, _W.cy - 54 * _W.k)
         ..scale(_W.k);
-      _edge(canvas, BrandGlyph.body, glow, 1);
+      _edge(canvas, BrandGlyph.arrow, glow, 1);
       canvas
-        ..clipPath(BrandGlyph.body)
+        ..clipPath(BrandGlyph.arrow)
         ..drawRect(const Rect.fromLTWH(20, 20, 70, 70), Paint()..color = _innerGlow(glow))
         ..restore();
     }
@@ -197,7 +196,6 @@ class WhalePainter extends CustomPainter {
   }
 
   Color _innerGlow(double glow) => _c.glowInner.withValues(alpha: _c.glowPeak * 0.42 * glow);
-
 
   void _bead(Canvas canvas, double t) {
     if (t < _W.bead.$1) return;
@@ -258,7 +256,17 @@ class WhalePainter extends CustomPainter {
       ..rotate(turn)
       ..scale(size / sy, size * sy)
       ..translate(-ball.dx, -ball.dy);
-    _glyph(canvas, _W.k, 1 - water * 0.26, body: false);
+    final landing = smooth(span(t, (_W.bead.$2 - 100, _W.bead.$2 + 100)));
+    final cursor = _W.cursor;
+    final bar = Rect.fromCenter(center: ball, width: cursor.width * _W.k, height: cursor.height * _W.k);
+    canvas.drawRRect(
+      RRect.lerp(
+        RRect.fromRectAndRadius(Rect.fromCircle(center: ball, radius: 6), const Radius.circular(6)),
+        RRect.fromRectAndRadius(bar, Radius.zero),
+        landing,
+      )!,
+      Paint()..color = Color.lerp(_c.drop, BrandGlyph.primaryColor, landing)!,
+    );
     if (water > 0) {
       canvas
         ..drawCircle(ball.translate(-3.6, -4.2), 3.2, Paint()..color = Color.fromRGBO(255, 255, 255, 0.85 * water))
@@ -285,7 +293,6 @@ class WhalePainter extends CustomPainter {
     }
   }
 
-
   void _sweep(Canvas canvas, double t) {
     final sw = span(t, _W.sweep);
     if (sw <= 0 || sw >= 1) return;
@@ -310,9 +317,11 @@ class WhalePainter extends CustomPainter {
   }
 
   static final _markInk = Path()
-    ..addPath(BrandGlyph.body, Offset.zero)
-    ..addPath(BrandGlyph.bubble, Offset.zero);
-
+    ..fillType = PathFillType.evenOdd
+    ..addPath(BrandGlyph.frame, Offset.zero)
+    ..addPath(BrandGlyph.arrow, Offset.zero)
+    ..addPath(BrandGlyph.primary, Offset.zero)
+    ..addPath(BrandGlyph.secondary, Offset.zero);
 
   void _waterline(Canvas canvas, double t, WaterState w, ({double y, double half, double alpha}) line) {
     if (line.alpha <= 0 || line.half <= 0.5) return;
@@ -338,7 +347,6 @@ class WhalePainter extends CustomPainter {
         ),
     );
   }
-
 
   void _wordmark(Canvas canvas, double t, double lineAlpha) {
     if (t < _W.letters) return;
@@ -399,52 +407,15 @@ class WhalePainter extends CustomPainter {
     }
   }
 
-
-  void _glyph(Canvas canvas, double unit, double alpha, {bool body = true, bool ball = true, double flick = 0}) {
+  void _glyph(Canvas canvas, double unit, double alpha, {bool cursor = true}) {
     if (alpha <= 0) return;
-    final dark = scene.dark;
-    Paint fill(Shader shader) => Paint()
-      ..shader = shader
-      ..color = Color.fromRGBO(0, 0, 0, alpha);
     canvas
       ..save()
       ..translate(_W.cx - 54 * unit, _W.cy - 54 * unit)
       ..scale(unit);
-    if (body) {
-      final wags = flick.abs() > 0.002;
-      if (wags) {
-        canvas
-          ..save()
-          ..clipPath(_notFin)
-          ..drawPath(BrandGlyph.body, fill(dark ? BrandGlyph.tailDark : BrandGlyph.tailLight))
-          ..restore()
-          ..drawCircle(
-            WhaleMotion.finJoint.translate(0, -0.2),
-            1.9,
-            Paint()..color = _c.finJoint.withValues(alpha: alpha),
-          );
-      } else {
-        canvas.drawPath(BrandGlyph.body, fill(dark ? BrandGlyph.tailDark : BrandGlyph.tailLight));
-      }
-      const j = WhaleMotion.finJoint;
-      canvas
-        ..save()
-        ..translate(j.dx, j.dy)
-        ..rotate(flick)
-        ..translate(-j.dx, -j.dy)
-        ..drawPath(BrandGlyph.fin, fill(dark ? BrandGlyph.finDark : BrandGlyph.finLight))
-        ..restore()
-        ..drawPath(BrandGlyph.belly, fill(dark ? BrandGlyph.bellyDark : BrandGlyph.bellyLight));
-    }
-    if (ball) canvas.drawPath(BrandGlyph.bubble, fill(dark ? BrandGlyph.bubbleDark : BrandGlyph.bubbleLight));
+    BrandArt.draw(canvas, alpha: alpha, cursor: cursor);
     canvas.restore();
   }
-
-  static final _notFin = Path()
-    ..fillType = PathFillType.evenOdd
-    ..addRect(const Rect.fromLTWH(0, 0, 108, 108))
-    ..addPath(BrandGlyph.fin, Offset.zero);
-
 
   Path _surface(double t, WaterState w, Rect view, {required bool down}) {
     final path = Path()..moveTo(view.left - 4, down ? view.bottom : view.top);
@@ -618,7 +589,6 @@ class WhalePainter extends CustomPainter {
     'M6 -3 L-4 -6 C-12 1 -22 9 -35 19 C-39 22 -43 24 -44 27 C-45 31 -38 31 -32 28 C-14 20 -2 9 6 -3 Z',
   ).path();
 
-
   void _splash(Canvas canvas, double t, double at, double x0, List<Drop> drops) {
     const g = 1480.0;
     for (final d in drops) {
@@ -667,7 +637,6 @@ class WhalePainter extends CustomPainter {
       );
     }
   }
-
 
   void _whaleInAir(Canvas canvas, double t, Path above) {
     if (t < _W.breach - 60 || t >= _W.morph.$2) return;
@@ -794,80 +763,43 @@ class WhalePainter extends CustomPainter {
     Offset blend(Offset w, Offset g) => ac + Offset.lerp(w - wc, g - gc, shape)!;
     final points = [for (var i = 0; i < whale.length; i++) blend(whale[i], _W.glyphLoop[i])];
     final outline = Path()..addPolygon(points, true);
-    final belly = Path()
-      ..addPolygon([
-        for (var i = 0; i < _W.whaleBelly.length; i++)
-          blend(pose.point(_W.whaleBelly[i].dx, _W.whaleBelly[i].dy), _W.glyphBelly[i]),
-      ], true);
-    final fin = Path()..addPolygon([...points.skip(_W.finFrom), points.first], true);
     final c = _c.toward(shape * 0.5, detail);
-    final markIn = smooth(shape), finIn = smooth(clamp01((shape - 0.12) / 0.88));
-    final dark = scene.dark;
-    final drift = ac - wc, shift = ac - gc;
-    void inWhale() => canvas
-      ..translate(pose.at.dx + drift.dx, pose.at.dy + drift.dy)
-      ..rotate(pose.angle)
-      ..scale(pose.scale)
-      ..translate(-WhaleBody.pivot, 0);
-    void inGrid() => canvas
-      ..translate(shift.dx + _W.cx - 54 * _W.k, shift.dy + _W.cy - 54 * _W.k)
-      ..scale(_W.k);
-
+    final drift = ac - wc;
+    final markIn = smooth(shape);
     canvas
       ..save()
       ..clipPath(outline)
-      ..save();
-    inWhale();
-    canvas
-      ..drawPaint(_fill(_linear(0, -36, 0, 30, c.back)))
-      ..restore();
-    if (markIn > 0.005) {
-      canvas.save();
-      inGrid();
-      canvas
-        ..drawRect(_grid, _fill(dark ? BrandGlyph.tailDark : BrandGlyph.tailLight, markIn))
-        ..restore();
-    }
-    if (finIn > 0.005) {
-      canvas
-        ..save()
-        ..clipPath(fin);
-      inGrid();
-      canvas
-        ..drawRect(_grid, _fill(dark ? BrandGlyph.finDark : BrandGlyph.finLight, finIn))
-        ..restore();
-    }
-    canvas
       ..save()
-      ..clipPath(belly)
-      ..save();
-    inWhale();
-    canvas
-      ..drawPaint(_fill(_linear(0, 14, 0, 34, c.belly)))
-      ..restore();
-    if (markIn > 0.005) {
-      canvas.save();
-      inGrid();
-      canvas
-        ..drawPaint(_fill(dark ? BrandGlyph.bellyDark : BrandGlyph.bellyLight, markIn))
-        ..restore();
-    }
-    canvas.restore();
+      ..translate(pose.at.dx + drift.dx, pose.at.dy + drift.dy)
+      ..rotate(pose.angle)
+      ..scale(pose.scale)
+      ..translate(-WhaleBody.pivot, 0)
+      ..drawPaint(_fill(_linear(0, -36, 0, 30, c.back)));
+    final sp = pose.spine;
+    canvas.drawPath(WhaleBody.belly.path(sp.map), _fill(_linear(0, 14, 0, 34, c.belly)));
     if (detail > 0.01) {
-      canvas.save();
-      inWhale();
-      final sp = pose.spine;
       _markings(canvas, sp, c);
       _knobs(canvas, sp, c);
       _face(canvas, sp, c);
-      canvas.restore();
     }
+    canvas
+      ..restore()
+      ..drawPaint(Paint()..color = BrandGlyph.arrowColor.withValues(alpha: markIn));
     if (glow > 0.01) canvas.drawPaint(Paint()..color = _innerGlow(glow));
     canvas.restore();
     if (glow > 0.01) _edge(canvas, outline, glow, _W.k);
-  }
 
-  static const _grid = Rect.fromLTWH(0, 0, 108, 108);
+    final fade = smooth(clamp01((shape - 0.65) / 0.35));
+    if (fade > 0) {
+      canvas
+        ..save()
+        ..translate(_W.cx - 54 * _W.k, _W.cy - 54 * _W.k)
+        ..scale(_W.k)
+        ..drawPath(BrandGlyph.frame, Paint()..color = BrandGlyph.frameColor.withValues(alpha: fade))
+        ..drawPath(BrandGlyph.secondary, Paint()..color = BrandGlyph.secondaryColor.withValues(alpha: fade))
+        ..restore();
+    }
+  }
 
   void _markings(Canvas canvas, Spine sp, WhaleColours c) {
     for (final groove in WhaleBody.grooves) {
@@ -908,7 +840,6 @@ class WhalePainter extends CustomPainter {
     colours,
     [for (var i = 0; i < colours.length; i++) i / (colours.length - 1)],
   );
-
 
   void _blow(Canvas canvas, double t) {
     final since = (t - _W.spout) / 1000;
@@ -954,7 +885,6 @@ class WhaleColours {
     required this.knob,
     required this.markBack,
     required this.markBelly,
-    required this.finJoint,
     required this.water,
     required this.waterLine,
     required this.waterFill,
@@ -981,7 +911,6 @@ class WhaleColours {
 
   final List<Color> markBack;
   final List<Color> markBelly;
-  final Color finJoint;
 
   final Color water;
   final double waterLine;
@@ -1014,7 +943,6 @@ class WhaleColours {
       eyeAlpha: k,
       markBack: markBack,
       markBelly: markBelly,
-      finJoint: finJoint,
       water: water,
       waterLine: waterLine,
       waterFill: waterFill,
@@ -1040,7 +968,6 @@ class WhaleColours {
     knob: Color.fromRGBO(255, 255, 255, 0.55),
     markBack: [Color(0xFF4261CD), Color(0xFF5E93E1)],
     markBelly: [Color(0xFF7B8DE0), Color(0xFF7075D2)],
-    finJoint: Color(0xFF4E68CE),
     water: Color.fromRGBO(123, 141, 224, 1),
     waterLine: 0.58,
     waterFill: 0.22,
@@ -1065,7 +992,6 @@ class WhaleColours {
     knob: Color.fromRGBO(255, 255, 255, 0.62),
     markBack: [Color(0xFF8FAFFA), Color(0xFFDDEEFD)],
     markBelly: [Color(0xFFCCD8FB), Color(0xFFECEAFE)],
-    finJoint: Color(0xFF8EADFB),
     water: Color.fromRGBO(166, 195, 250, 1),
     waterLine: 0.54,
     waterFill: 0.16,

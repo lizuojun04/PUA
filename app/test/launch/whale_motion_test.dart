@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:dsh_app/launch/brand_glyph.g.dart';
 import 'package:dsh_app/launch/whale_motion.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -78,10 +79,12 @@ void main() {
     expect(WhaleMotion.spoutAt.at, top.blowhole().at);
   });
 
-  test('the bead leaves the blowhole and lands on the mark\'s bubble', () {
+  test('the bead leaves the blowhole and lands on the prompt cursor', () {
     final blowhole = WhaleMotion.pose(WhaleMotion.bead.$1).blowhole();
     expect((WhaleMotion.beadAt(WhaleMotion.bead.$1) - blowhole.at).distance, lessThan(1e-6));
     expect((WhaleMotion.beadAt(WhaleMotion.bead.$2) - WhaleMotion.ballAt).distance, lessThan(1e-6));
+    final cursor = BrandGlyph.primary.getBounds().center;
+    expect(WhaleMotion.ballAt, WhaleMotion.grid(cursor.dx, cursor.dy));
     final mid = WhaleMotion.beadAt((WhaleMotion.bead.$1 + WhaleMotion.bead.$2) / 2);
     expect(mid.dy, lessThan((blowhole.at.dy + WhaleMotion.ballAt.dy) / 2));
     expect(WhaleMotion.beadVelocity(WhaleMotion.bead.$2).dy, greaterThan(0));
@@ -90,7 +93,7 @@ void main() {
   test('the mark settles, and only moves under the bead once it has landed', () {
     expect(WhaleMotion.landScale(WhaleMotion.rest), 1);
     expect(WhaleMotion.landScale(WhaleMotion.total.inMilliseconds.toDouble()), closeTo(1, 1e-4));
-    for (final f in [WhaleMotion.impact, WhaleMotion.catchTilt, WhaleMotion.flick]) {
+    for (final f in [WhaleMotion.impact, WhaleMotion.catchTilt]) {
       expect(f(WhaleMotion.bead.$2), 0);
       expect(f(WhaleMotion.bead.$2 + 100), isNot(0));
       expect(f(WhaleMotion.total.inMilliseconds.toDouble()).abs(), lessThan(1e-4));
@@ -103,11 +106,15 @@ void main() {
   test('the morph: both outlines sampled to the same points, the mark\'s on the mark', () {
     expect(WhaleMotion.whaleLoop, hasLength(164));
     expect(WhaleMotion.glyphLoop, hasLength(164));
-    expect(WhaleMotion.finFrom, 126);
-    expect(WhaleMotion.whaleBelly, hasLength(WhaleMotion.glyphBelly.length));
-    expect((WhaleMotion.glyphLoop.first - WhaleMotion.grid(41.533, 42.237)).distance, lessThan(1e-9));
+    for (final point in BrandGlyph.arrowPoints) {
+      expect(WhaleMotion.glyphLoop, contains(WhaleMotion.grid(point.dx, point.dy)));
+    }
     expect(WhaleMotion.whaleLoop.first, (true, const Offset(-14, 1)));
-    final box = Rect.fromPoints(WhaleMotion.grid(26.7, 28), WhaleMotion.grid(81.3, 80.1));
+    final bounds = BrandGlyph.arrow.getBounds();
+    final box = Rect.fromPoints(
+      WhaleMotion.grid(bounds.left, bounds.top),
+      WhaleMotion.grid(bounds.right, bounds.bottom),
+    ).inflate(0.001);
     for (var i = 0; i < WhaleMotion.glyphLoop.length; i++) {
       final p = WhaleMotion.glyphLoop[i];
       expect(box.contains(p), isTrue);

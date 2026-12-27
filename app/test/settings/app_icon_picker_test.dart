@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:dsh_app/launch/brand_glyph.g.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/app_icon_state.dart';
 import 'package:dsh_app/ui/settings/appearance/app_icon_picker.dart';
@@ -59,7 +60,10 @@ Future<void> _pump(
     goldenApp(
       home: _page(),
       brightness: brightness,
-      overrides: [launcherIconChannelProvider.overrideWithValue(launcher), operatingSystemProvider.overrideWithValue(os)],
+      overrides: [
+        launcherIconChannelProvider.overrideWithValue(launcher),
+        operatingSystemProvider.overrideWithValue(os),
+      ],
     ),
   );
   await tester.pumpAndSettle();
@@ -266,26 +270,44 @@ void main() {
             Color(int.parse(m.group(1)!, radix: 16)),
         ];
         final art = AppIconArt.of(icon);
-        expect(colors, [art.from, art.to], reason: file);
-        expect(Offset(attr('startX'), attr('startY')), AppIconArt.start, reason: file);
-        expect(Offset(attr('endX'), attr('endY')), AppIconArt.end, reason: file);
+        expect(colors, art.colors, reason: file);
+        final stops = RegExp('android:offset="([0-9.]+)"').allMatches(xml).map((m) => double.parse(m[1]!));
+        expect(stops, art.stops, reason: file);
+        expect(Offset(attr('startX'), attr('startY')), art.start, reason: file);
+        expect(Offset(attr('endX'), attr('endY')), art.end, reason: file);
       }
     });
 
-    testWidgets("墨's glyph colour", (tester) async {
-      final bytes = File('$res/mipmap-xxxhdpi/ic_launcher_ink_foreground.png').readAsBytesSync();
-      final rgba = await tester.runAsync(() async {
-        final frame = await (await ui.instantiateImageCodec(bytes)).getNextFrame();
-        return (await frame.image.toByteData())!;
+    for (final icon in AppIcon.values) {
+      testWidgets('${icon.name} keeps the hexagon open and inside the adaptive mask', (tester) async {
+        final suffix = icon == AppIcon.mist ? '' : '_${icon.name}';
+        final bytes = File('$res/mipmap-xxxhdpi/ic_launcher${suffix}_foreground.png').readAsBytesSync();
+        final rgba = await tester.runAsync(() async {
+          final codec = await ui.instantiateImageCodec(bytes);
+          final image = (await codec.getNextFrame()).image;
+          final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+          image.dispose();
+          codec.dispose();
+          return data!;
+        });
+        int pixel(Offset point) => 4 * ((point.dy * 4).floor() * 432 + (point.dx * 4).floor());
+        expect(rgba!.getUint8(pixel(BrandGlyph.box.center) + 3), 0);
+        final at = pixel(BrandGlyph.primary.getBounds().center);
+        final cursor = AppIconArt.of(icon).mono ?? BrandGlyph.primaryColor;
+        expect(rgba.getUint8(at + 3), 255);
+        for (final (i, c) in [cursor.r, cursor.g, cursor.b].indexed) {
+          expect(rgba.getUint8(at + i), closeTo((c * 255).round(), 2));
+        }
+        var radius = 0.0;
+        for (var i = 0; i < 432 * 432; i++) {
+          if (rgba.getUint8(4 * i + 3) == 0) continue;
+          final p = Offset(i % 432 + 0.5, i ~/ 432 + 0.5) / 4;
+          radius = math.max(radius, (p - BrandGlyph.box.center).distance);
+        }
+        expect(radius, closeTo(BrandGlyph.box.height / 2, 0.5));
+        expect(radius, lessThan(33));
       });
-      final at = (280 * 432 + 214) * 4;
-      final pixel = [for (var i = 0; i < 4; i++) rgba!.getUint8(at + i)];
-      final mono = AppIconArt.of(AppIcon.ink).mono!;
-      expect(pixel[3], 255);
-      expect(pixel[0], closeTo((mono.r * 255).round(), 2));
-      expect(pixel[1], closeTo((mono.g * 255).round(), 2));
-      expect(pixel[2], closeTo((mono.b * 255).round(), 2));
-    });
+    }
   });
 
   goldenBoth(

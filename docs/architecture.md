@@ -296,6 +296,7 @@ AgentHub 的 `preview` 按通道容量分页。支持唤醒前预览的后端可
    - 界面文案：`app/lib/l10n/parts/`（`*_{zh,en}.arb` 同步）→ `python3 app/tool/l10n_merge.py`（校验 `--check`）
    - 用户指南：`docs/guide/`→ `python3 app/tool/guide_sync.py`（校验 `--check`）
    - 回放查看器：`site/share/` → `python3 app/tool/make_replay_viewer.py`（校验 `--check`）
+   - PUA 标识：`app/assets/brand/glyph-light.svg`、`glyph-mono.svg` 和 Android 启动器背景 → `python3 app/tool/make_brand_mark.py`（使用 `rsvg-convert`）→ Flutter 共用图形 `app/lib/launch/brand_glyph.g.dart`、Linux 图标、Host 通知、Android 启动器与状态栏、网站图标。应用内与桌面通知使用透明底原色标识，默认启动图标使用蓝绿渐变背景，Android 按系统蒙版裁切。
    - 插件 SDK（按序）：`node sdk/plugin-kit/scripts/gen-types.mjs` → `sync-bridge.mjs` → `sync-messages.mjs` → `gen-parity.mjs` → `gen-controls-parity.mjs` → `sync-skill.mjs`（`(cd sdk/plugin-kit && npm test)` 统一防过期）
 4. **平台分支与运行时边界**
    - 桌面 GUI 和 TUI 通过同一 Host 接入。Android 的原生能力由平台通道提供。

@@ -4,6 +4,8 @@ import 'dart:ui' show Offset, Path;
 
 import 'package:flutter/animation.dart';
 
+import 'brand_glyph.g.dart';
+
 abstract final class WhaleMotion {
   static const total = Duration(milliseconds: 4300);
 
@@ -62,11 +64,10 @@ abstract final class WhaleMotion {
 
   static Offset grid(double gx, double gy, [double unit = k]) => Offset(cx + (gx - 54) * unit, cy + (gy - 54) * unit);
 
-  static final markAt = grid(53.57, 57.73);
-  static final ballAt = grid(72.14, 50.37);
-  static const finJoint = Offset(40.4, 44.0);
-
-  static final bellyPivot = grid(53.6, 76.0);
+  static const markAt = Offset(cx, cy);
+  static final cursor = BrandGlyph.primary.getBounds();
+  static final ballAt = grid(cursor.center.dx, cursor.center.dy);
+  static final bellyPivot = grid(54, BrandGlyph.box.bottom);
 
   static const baseline = cy + (80 - 54) * k + 30 + 24;
 
@@ -137,7 +138,6 @@ abstract final class WhaleMotion {
     );
   }();
 
-
   static double landScale(double t) {
     final tau = (t - rest) / 1000;
     return tau > 0 ? spring(tau, -0.026, 0.16, 0.30) : 1;
@@ -153,16 +153,10 @@ abstract final class WhaleMotion {
     return tau > 0 ? 0.075 * math.exp(-tau / 0.175) * math.sin(2 * math.pi * tau / 0.29) : 0;
   }
 
-  static double flick(double t) {
-    final tau = (t - bead.$2) / 1000;
-    return tau > 0 ? -0.44 * math.exp(-tau / 0.19) * math.sin(2 * math.pi * tau / 0.28) : 0;
-  }
-
   static double seal(double t) {
     final p = span(t, become);
     return p > 0 && p < 1 ? math.pow(math.sin(math.pi * p), 1.3).toDouble() : 0;
   }
-
 
   static WaterState waterAt(double t) {
     final grow = easeOutCubic(span(t, water));
@@ -217,7 +211,6 @@ abstract final class WhaleMotion {
     Offset(leapX + 40, waterY + 52),
     Offset(leapX - 4, waterY + 26),
   ];
-
 
   static final plopDrops = _fan(3, 12, 1.55, 145, 295);
   static final breachDrops = [for (final d in _fan(7, 16, 1.35, 240, 450, -math.pi / 2 + 0.12)) d.shift(55)];
@@ -298,29 +291,21 @@ abstract final class WhaleMotion {
     Spark(angle: 0.32, from: 13, reach: 12, radius: 1.35, delay: 20),
   ];
 
+  // Match the tail notch and nose to the inner and outer tips of the prompt.
+  static const _stretches = [16, 8, 58, 58, 8, 16];
 
-  static const _stretches = [20, 22, 40, 44, 20, 18];
-
-  static final finFrom = _stretches.take(4).fold(0, (a, b) => a + b);
-
-  static final glyphLoop = [
-    for (final (i, d) in const [
-      'M41.533 42.237C44.542 35.225 52.318 30.559 59.471 28.765C60.371 28.538 62.707 28.015 63.555 28.015'
-          'C64.422 28.015 64.421 28.514 64.421 29.29',
-      'M64.421 29.29C64.421 31.68 63.303 34.553 62.143 36.621C55.998 47.579 48.019 44.056 43.838 46.999',
-      'M43.838 46.999C43.15 47.483 42.766 48.054 42.766 48.912C42.766 50.39 43.965 52.011 44.897 53.082'
-          'C45.928 54.267 47.16 55.238 48.469 56.094C55.176 60.483 63.472 60.609 71.206 61.347'
-          'C74.082 61.621 79.534 62.636 79.534 66.422',
-      'M79.534 66.422C79.534 68.215 78.222 70.141 77.075 71.438C71.344 77.92 61.895 80.004 53.58 80.004'
-          'C44.713 80.004 35.314 77.576 31.142 68.924C30.012 66.582 29.365 64.181 29.365 61.571'
-          'C29.365 55.356 33.535 50.83 37.86 46.956C38.345 46.522 38.831 46.123 39.305 45.676',
-      'M39.305 45.676C38.855 45.728 38.235 45.778 37.786 45.778C33.274 45.778 29.511 43.364 27.53 39.337'
-          'C27.273 38.812 26.75 37.645 26.75 37.084',
-      'M26.75 37.084C26.75 36.858 26.762 36.709 26.938 36.537C27.598 35.893 30.489 35.739 31.449 35.739'
-          'C34.863 35.739 39.247 36.73 40.913 40.064C41.275 40.789 41.476 41.422 41.533 42.237',
-    ].indexed)
-      for (final p in PathCommands.parse(d).sample(_stretches[i])) grid(p.dx, p.dy),
-  ];
+  static final glyphLoop = () {
+    const arrow = BrandGlyph.arrowPoints;
+    final loop = <Offset>[];
+    for (final (i, count) in _stretches.indexed) {
+      final a = arrow[(i + 4) % arrow.length], b = arrow[(i + 5) % arrow.length];
+      for (var j = 0; j < count; j++) {
+        final p = Offset.lerp(a, b, j / count)!;
+        loop.add(grid(p.dx, p.dy));
+      }
+    }
+    return loop;
+  }();
   static final glyphCentre = centre(glyphLoop);
 
   static final whaleLoop = [
@@ -333,25 +318,6 @@ abstract final class WhaleMotion {
       (true, 'M-31 33 C-31 26 -29 18 -24 11 C-21 7 -18 4 -14 1'),
     ].indexed)
       for (final p in PathCommands.parse(d).sample(_stretches[i])) (fluke, p),
-  ];
-
-  static final glyphBelly = [
-    for (final d in const [
-      'M79.534 66.422C79.534 68.215 78.222 70.141 77.075 71.438C71.344 77.92 61.895 80.004 53.58 80.004'
-          'C44.713 80.004 35.314 77.576 31.142 68.924C30.012 66.582 29.365 64.181 29.365 61.571'
-          'C29.365 55.356 33.535 50.83 37.86 46.956',
-      'M37.86 46.956C36.25 49.744 34.973 51.951 34.973 55.33C34.973 60.404 38.211 65.143 42.955 66.973'
-          'C44.549 67.587 46.222 67.824 47.922 67.824C55.125 67.824 60.394 63.817 66.806 62.094'
-          'C68.398 61.666 69.588 61.553 71.206 61.347C74.082 61.621 79.534 62.636 79.534 66.422',
-    ])
-      for (final p in PathCommands.parse(d).sample(32)) grid(p.dx, p.dy),
-  ];
-  static final whaleBelly = [
-    for (final d in const [
-      'M149 10 C147 18 137 24 122 28 C96 34 62 30 36 19',
-      'M36 19 C48 22 62 23 80 23 C104 23 130 18 149 10',
-    ])
-      ...PathCommands.parse(d).sample(32),
   ];
 
   static Offset centre(List<Offset> points) {

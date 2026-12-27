@@ -1,9 +1,11 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../../launch/brand_glyph.g.dart';
 import '../../state/app_info.dart';
 import '../theme/theme.dart';
-import 'brand_glyph.g.dart';
 
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 28, this.color, this.tile = false});
@@ -26,66 +28,63 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = tile
-        ? _Style.tile
-        : color != null
-        ? _Style.mono
-        : Theme.of(context).brightness == Brightness.dark
-        ? _Style.dark
-        : _Style.light;
     return Semantics(
       label: AppInfo.wordmark,
       image: true,
       child: CustomPaint(
         size: tile ? Size.square(size) : Size(size * aspect, size),
-        painter: _BrandPainter(style, color),
+        painter: _BrandPainter(tile, color),
       ),
     );
   }
 }
 
-enum _Style { light, dark, mono, tile }
+/// Every rendering uses the same 108-unit grid as the Android foreground.
+abstract final class BrandArt {
+  static final tileFill = ui.Gradient.linear(
+    BrandGlyph.tileStart,
+    BrandGlyph.tileEnd,
+    BrandGlyph.tileColors,
+    BrandGlyph.tileStops,
+  );
+
+  static void draw(Canvas canvas, {Color? mono, double alpha = 1, bool cursor = true}) {
+    final paint = Paint();
+    void layer(Path path, Color original, double opacity) {
+      final color = mono ?? original;
+      paint.color = color.withValues(alpha: color.a * alpha * (mono == null ? 1 : opacity));
+      canvas.drawPath(path, paint);
+    }
+
+    layer(BrandGlyph.frame, BrandGlyph.frameColor, BrandGlyph.frameOpacity);
+    layer(BrandGlyph.arrow, BrandGlyph.arrowColor, BrandGlyph.arrowOpacity);
+    if (cursor) layer(BrandGlyph.primary, BrandGlyph.primaryColor, BrandGlyph.primaryOpacity);
+    layer(BrandGlyph.secondary, BrandGlyph.secondaryColor, BrandGlyph.secondaryOpacity);
+  }
+}
 
 class _BrandPainter extends CustomPainter {
-  const _BrandPainter(this.style, this.color);
+  const _BrandPainter(this.tile, this.color);
 
-  final _Style style;
+  final bool tile;
   final Color? color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.save();
-    if (style == _Style.tile) {
-      const box = BrandGlyph.tileBox;
-      canvas.scale(size.width / box.width, size.height / box.height);
-      canvas.translate(-box.left, -box.top);
-      canvas.drawPath(BrandGlyph.tile, Paint()..shader = BrandGlyph.tileFill);
-      _glass(canvas, dark: true);
-    } else {
-      const box = BrandGlyph.box;
-      canvas.scale(size.height / box.height);
-      canvas.translate(-box.left, -box.top);
-      if (style == _Style.mono) {
-        final paint = Paint()..color = color!;
-        canvas.drawPath(BrandGlyph.body, paint);
-        canvas.drawPath(BrandGlyph.bubble, paint);
-      } else {
-        _glass(canvas, dark: style == _Style.dark);
-      }
+    final box = tile ? BrandGlyph.tileBox : BrandGlyph.box;
+    canvas
+      ..save()
+      ..scale(size.height / box.height)
+      ..translate(-box.left, -box.top);
+    if (tile) {
+      canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(16)), Paint()..shader = BrandArt.tileFill);
     }
+    BrandArt.draw(canvas, mono: tile ? null : color);
     canvas.restore();
   }
 
-  static void _glass(Canvas canvas, {required bool dark}) {
-    canvas
-      ..drawPath(BrandGlyph.body, Paint()..shader = dark ? BrandGlyph.tailDark : BrandGlyph.tailLight)
-      ..drawPath(BrandGlyph.fin, Paint()..shader = dark ? BrandGlyph.finDark : BrandGlyph.finLight)
-      ..drawPath(BrandGlyph.belly, Paint()..shader = dark ? BrandGlyph.bellyDark : BrandGlyph.bellyLight)
-      ..drawPath(BrandGlyph.bubble, Paint()..shader = dark ? BrandGlyph.bubbleDark : BrandGlyph.bubbleLight);
-  }
-
   @override
-  bool shouldRepaint(_BrandPainter old) => old.style != style || old.color != color;
+  bool shouldRepaint(_BrandPainter old) => old.tile != tile || old.color != color;
 }
 
 class BrandLockup extends StatelessWidget {

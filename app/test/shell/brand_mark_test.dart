@@ -1,5 +1,5 @@
+import 'package:dsh_app/launch/brand_glyph.g.dart';
 import 'package:dsh_app/ui/share/share_card.dart';
-import 'package:dsh_app/ui/shell/brand_glyph.g.dart';
 import 'package:dsh_app/ui/shell/brand_mark.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
@@ -23,12 +23,13 @@ void main() {
     var cy = 0.0;
     var box = Rect.zero;
     var first = true;
-    for (final path in [BrandGlyph.body, BrandGlyph.bubble]) {
-      for (final poly in _outline(path)) {
+    for (final path in [BrandGlyph.frame, BrandGlyph.arrow, BrandGlyph.primary, BrandGlyph.secondary]) {
+      for (final (i, poly) in _outline(path).indexed) {
+        final sign = i == 0 ? 1 : -1;
         for (var i = 0; i < poly.length; i++) {
           final a = poly[i];
           final b = poly[(i + 1) % poly.length];
-          final k = a.dx * b.dy - b.dx * a.dy;
+          final k = sign * (a.dx * b.dy - b.dx * a.dy);
           area += k;
           cx += (a.dx + b.dx) * k;
           cy += (a.dy + b.dy) * k;
@@ -46,8 +47,10 @@ void main() {
     expect(box.right, closeTo(BrandGlyph.box.right, 0.01));
     expect(box.bottom, closeTo(BrandGlyph.box.bottom, 0.01));
     expect(BrandGlyph.aspect, closeTo(BrandGlyph.box.width / BrandGlyph.box.height, 1e-5));
-    final body = BrandGlyph.body.getBounds();
-    for (final layer in [BrandGlyph.fin, BrandGlyph.belly]) {
+    final body = BrandGlyph.frame.getBounds();
+    expect(BrandGlyph.frame.contains(body.center), isFalse);
+    expect(BrandGlyph.frame.contains(body.topCenter.translate(0, 0.5)), isTrue);
+    for (final layer in [BrandGlyph.arrow, BrandGlyph.primary, BrandGlyph.secondary]) {
       final b = layer.getBounds();
       expect(b.left >= body.left - 1e-3 && b.right <= body.right + 1e-3, isTrue);
       expect(b.top >= body.top - 1e-3 && b.bottom <= body.bottom + 1e-3, isTrue);

@@ -6,9 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../launch/brand_glyph.g.dart';
 import '../../../state/app_icon_state.dart';
 import '../../common/pressable.dart';
-import '../../shell/brand_glyph.g.dart';
+import '../../shell/brand_mark.dart';
 import '../../theme/theme.dart';
 import '../../common/brief_notice.dart';
 
@@ -169,26 +170,32 @@ class _RingPainter extends CustomPainter {
 }
 
 class AppIconArt {
-  const AppIconArt._(this.from, this.to, this.glyph, [this.mono]);
+  const AppIconArt._(
+    this.colors, {
+    this.start = const Offset(7.57, -5.87),
+    this.end = const Offset(100.43, 113.87),
+    this.stops = const [0, 1],
+    this.mono,
+  });
 
-  final Color from;
-  final Color to;
-  final AppIconGlyph glyph;
-
+  final List<Color> colors;
+  final Offset start;
+  final Offset end;
+  final List<double> stops;
   final Color? mono;
 
-  static const start = Offset(7.57, -5.87);
-  static const end = Offset(100.43, 113.87);
-
   static AppIconArt of(AppIcon icon) => switch (icon) {
-    AppIcon.mist => const AppIconArt._(Color(0xFF9AB0E8), Color(0xFF405AAD), AppIconGlyph.glassDark),
-    AppIcon.night => const AppIconArt._(Color(0xFF2C3D6C), Color(0xFF0C122D), AppIconGlyph.glassDark),
-    AppIcon.frost => const AppIconArt._(Color(0xFFFCFDFF), Color(0xFFDDE5F8), AppIconGlyph.glassLight),
-    AppIcon.ink => const AppIconArt._(Color(0xFF292B30), Color(0xFF0D0E11), AppIconGlyph.mono, Color(0xFFF5F7FB)),
+    AppIcon.mist => const AppIconArt._(
+      BrandGlyph.tileColors,
+      start: BrandGlyph.tileStart,
+      end: BrandGlyph.tileEnd,
+      stops: BrandGlyph.tileStops,
+    ),
+    AppIcon.night => const AppIconArt._([Color(0xFF0F1C23), Color(0xFF020509)]),
+    AppIcon.frost => const AppIconArt._([Color(0xFFFCFDFF), Color(0xFFDDE5F8)]),
+    AppIcon.ink => const AppIconArt._([Color(0xFF292B30), Color(0xFF0D0E11)], mono: BrandGlyph.monoColor),
   };
 }
-
-enum AppIconGlyph { glassDark, glassLight, mono }
 
 class AppIconPreview extends StatelessWidget {
   const AppIconPreview(this.icon, {super.key, this.size = AppIconPicker.maxIcon, this.mask});
@@ -223,22 +230,9 @@ class _IconPainter extends CustomPainter {
       ..translate(-18, -18)
       ..drawRect(
         const Rect.fromLTWH(0, 0, 108, 108),
-        Paint()..shader = ui.Gradient.linear(AppIconArt.start, AppIconArt.end, [art.from, art.to]),
+        Paint()..shader = ui.Gradient.linear(art.start, art.end, art.colors, art.stops),
       );
-    switch (art.glyph) {
-      case AppIconGlyph.mono:
-        final paint = Paint()..color = art.mono!;
-        canvas
-          ..drawPath(BrandGlyph.body, paint)
-          ..drawPath(BrandGlyph.bubble, paint);
-      case AppIconGlyph.glassDark || AppIconGlyph.glassLight:
-        final dark = art.glyph == AppIconGlyph.glassDark;
-        canvas
-          ..drawPath(BrandGlyph.body, Paint()..shader = dark ? BrandGlyph.tailDark : BrandGlyph.tailLight)
-          ..drawPath(BrandGlyph.fin, Paint()..shader = dark ? BrandGlyph.finDark : BrandGlyph.finLight)
-          ..drawPath(BrandGlyph.belly, Paint()..shader = dark ? BrandGlyph.bellyDark : BrandGlyph.bellyLight)
-          ..drawPath(BrandGlyph.bubble, Paint()..shader = dark ? BrandGlyph.bubbleDark : BrandGlyph.bubbleLight);
-    }
+    BrandArt.draw(canvas, mono: art.mono);
     canvas
       ..restore()
       ..drawPath(
