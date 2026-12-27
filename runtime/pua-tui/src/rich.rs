@@ -33,6 +33,10 @@ const TABLE_RULE: Color = palette::AQUA;
 #[serde(default)]
 pub struct Row {
     pub kind: String,
+    #[serde(rename = "detailRef")]
+    pub detail_ref: Option<String>,
+    #[serde(skip)]
+    pub detail_requested: bool,
     #[serde(skip)]
     pub diagrams: Vec<crate::visual::Diagram>,
     pub text: String,
@@ -411,6 +415,16 @@ fn blocks<'a>(
                     line.push_span(dest.to_string().fg(LINK).underlined());
                 } else {
                     reference::finish(&mut line, start, &dest, cwd);
+                    if layout.interactive() && pictures.is_empty() && reference::picture(&dest) {
+                        if rows.is_empty() {
+                            pictures.push(Line::from(layout.add(dest.to_string(), Kind::Picture)));
+                        } else {
+                            table::block(
+                                &mut line,
+                                layout.add_cell(dest.to_string(), Kind::Picture),
+                            );
+                        }
+                    }
                 }
                 if rows.is_empty() && !pictures.is_empty() {
                     lists.flush(&mut out, &mut line, width);

@@ -2444,3 +2444,29 @@ fn question_body_uses_markdown_without_changing_command_or_answer_text() {
         }
     }
 }
+
+#[test]
+fn folded_history_only_requests_visible_tool_details_once_per_expansion() {
+    let mut s = home();
+    s.receive(json!({
+        "head":{"session":true,"id":"active","status":"Ready"},
+        "commands":[],
+        "rows":[{"kind":"tool","text":"read","detailRef":"epoch","done":true}]
+    }))
+    .unwrap();
+    screen(&mut s, 90, 22);
+    assert!(!s.out.iter().any(|m| m["action"] == "toolDetail"));
+    s.receive(json!({"toggle":true})).unwrap();
+    screen(&mut s, 90, 22);
+    screen(&mut s, 80, 22);
+    let requests: Vec<_> = s
+        .out
+        .iter()
+        .filter(|m| m["action"] == "toolDetail")
+        .collect();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(
+        requests[0],
+        &json!({"action":"toolDetail","draft":"active","instance":"epoch","row":0})
+    );
+}

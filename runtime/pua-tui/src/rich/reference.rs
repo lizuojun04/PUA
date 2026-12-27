@@ -12,6 +12,33 @@ fn location(fragment: &str) -> Option<String> {
     digits(text).then(|| format!(":{text}"))
 }
 
+pub(super) fn picture(url: &str) -> bool {
+    let path = url.split(['?', '#']).next().unwrap_or_default();
+    if path.starts_with("//")
+        || (path.split('/').next().unwrap().contains(':')
+            && ![
+                "file:///",
+                "file://localhost/",
+                "sandbox:/",
+                "http://",
+                "https://",
+            ]
+            .iter()
+            .any(|prefix| path.starts_with(prefix)))
+    {
+        return false;
+    }
+    let Ok(path) = percent_decode_str(path).decode_utf8() else {
+        return false;
+    };
+    path.rsplit_once('.').is_some_and(|(_, ext)| {
+        matches!(
+            ext.to_ascii_lowercase().as_str(),
+            "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico"
+        )
+    })
+}
+
 fn file_target(url: &str, cwd: &str) -> Option<(String, String)> {
     let (path, fragment) = url.split_once('#').unwrap_or((url, ""));
     let path = path.split('?').next()?;

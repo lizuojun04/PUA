@@ -283,12 +283,12 @@ export function createAgentCommands(hub, {
       const mode = str(message.mode, 128) || undefined;
       const key = await hub.start({ backendId, opening: true, target: targetOf(message.target), ...(mode ? { mode } : {}) });
       const defer = message.deferCatalog === true;
-      return message.feed === true ? hub.view(key, defer) : attach(key, defer);
+      return message.feed === true ? hub.view(key, defer) : attach(key, defer, message.thin === true);
     },
     async attach(message) {
       const key = str(message.key, 1024) ?? '';
       const defer = message.deferCatalog === true;
-      return message.feed === true ? hub.view(key, defer) : attach(key, defer);
+      return message.feed === true ? hub.view(key, defer) : attach(key, defer, message.thin === true);
     },
     async 'release-idle'(message) {
       const key = str(message.key, 1024), instanceId = str(message.instanceId, 128);
@@ -304,6 +304,11 @@ export function createAgentCommands(hub, {
       const backend = message.backend === undefined ? undefined : str(message.backend, 128);
       if (message.backend !== undefined && !backend) throw bad('backend must be a nonempty backend id');
       return hub.closeAll(backend);
+    },
+    'tool-detail'(message) {
+      const key = str(message.key, 1024), instance = str(message.instanceId, 128), call = str(message.callId);
+      if (!key || !instance || !call) throw bad('key, instanceId and callId are required');
+      return hub.toolDetail(key, instance, call);
     },
     async capabilities(message) {
       return hub.capabilities(str(message.key, 1024) ?? '');

@@ -1,3 +1,4 @@
+import { compactHistory } from './session-history.js';
 import { acceptUpgrade } from '../ws.js';
 import { AgentError } from './hub.js';
 import { agentString as str, createAgentCommands } from './commands.js';
@@ -103,7 +104,7 @@ export function serve(connection, hub, extra = {}) {
   let link;
   const push = message => { if (!closed) connection.send(JSON.stringify(message)); };
   const cancelled = () => new AgentError('attachment-cancelled', 'the attachment was cancelled or replaced');
-  const attach = async (key, deferCatalog) => {
+  const attach = async (key, deferCatalog, thin) => {
     const pending = {};
     attaching.set(key, pending);
     try {
@@ -127,6 +128,7 @@ export function serve(connection, hub, extra = {}) {
       });
       attached.set(key, attachment);
       const { detach, ...view } = attachment;
+      if (thin) view.events = compactHistory(view.events, view.instanceId);
       const release = () => { for (const message of held) deliver(message); held = null; };
       return { ...view, [SNAPSHOT]: { current, release } };
     } finally {

@@ -27834,7 +27834,7 @@ function agyTodoItems(input) {
   const items = [];
   for (const value of steps) {
     const step = record3(value);
-    const status = step?.status;
+    const status = step?.status === "done" ? "completed" : step?.status;
     if (typeof step?.title !== "string" || status !== "pending" && status !== "in_progress" && status !== "completed") return void 0;
     items.push({ content: step.title, status });
   }

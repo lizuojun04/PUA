@@ -40,7 +40,7 @@ InlineSpan _reference(LinkBuildDetails link, String text, String target) {
   final dark = Theme.of(link.context).brightness == Brightness.dark;
   final color = dark ? const Color(0xff52bdff) : const Color(0xff0065a4);
   final style = link.style.copyWith(color: color, decorationColor: color, decoration: TextDecoration.underline);
-  return link.defaultSpan(
+  final title = link.defaultSpan(
     style: style.copyWith(decoration: TextDecoration.none),
     children: [
       TextSpan(text: text, style: style),
@@ -55,4 +55,15 @@ InlineSpan _reference(LinkBuildDetails link, String text, String target) {
         ),
     ],
   );
+  final path = Uri.tryParse(link.url)?.pathSegments.lastOrNull;
+  if (path == null || !_picture.hasMatch(path)) return title;
+  return TextSpan(
+    children: [
+      title,
+      const TextSpan(text: '\n'),
+      WidgetSpan(child: MarkdownImage(url: link.url)),
+    ],
+  );
 }
+
+final _picture = RegExp(r'\.(?:png|jpe?g|gif|webp|bmp|ico|svg)$', caseSensitive: false);

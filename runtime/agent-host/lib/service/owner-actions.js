@@ -29,7 +29,7 @@ export function ownerActions(hub, tools, gateway, view) {
     const cwd = path(m.cwd || '~');
     switch (m.op) {
       case 'info':
-        return { hostname: hostname(), home };
+        return { hostname: hostname(), home, applicationTools: !!tools };
       case 'path':
         if (!(await stat(cwd)).isDirectory()) throw Error('Not a directory');
         return cwd;

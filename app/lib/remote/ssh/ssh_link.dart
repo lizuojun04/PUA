@@ -92,6 +92,7 @@ class SshHostLink implements HostLink {
   Future<DshClient>? _opening;
   Timer? _keepAlive;
   int _missedPings = 0;
+  int _missedHostProbes = 0;
   bool _closed = false;
   Future<DshClient>? _recovery;
   SshHostConfig get config => _config;
@@ -228,12 +229,13 @@ class SshHostLink implements HostLink {
     at(HostLinkStep.startHost, detail: appL10n.puaStarting);
     try {
       final host = AgentHostLink(() async => transport);
+      final tools = transport is OpenSshTransport ? await transport.startRelay() : null;
       final running = await host.runningPua();
       _checkOpen();
       DshClient? client;
       if (running != null) {
         try {
-          client = await _attach(transport, running, at);
+          client = await _attach(transport, running, at, tools);
         } on HostLinkError catch (error) {
           if (error.diagnosticCode != HostLinkDiagnosticCode.sshTunnelRefused &&
               !(transport is OpenSshTransport &&
@@ -249,7 +251,7 @@ class SshHostLink implements HostLink {
         _checkOpen();
         final started = await host.startPua(package);
         _checkOpen();
-        client = await _attach(transport, started, at);
+        client = await _attach(transport, started, at, tools);
       }
       _checkOpen();
       _connectingTransport = null;
@@ -279,6 +281,7 @@ class SshHostLink implements HostLink {
     SshTransport transport,
     PuaEndpoint endpoint,
     void Function(HostLinkStep, {String? detail}) at,
+    bool? relayTools,
   ) async {
     at(HostLinkStep.tunnel, detail: '127.0.0.1:${endpoint.port}');
     if (transport is! OpenSshTransport) {
@@ -326,7 +329,7 @@ class SshHostLink implements HostLink {
         client = reuse ? existing : await connect(address);
       } else {
         client = reuse ? existing : DshClient(address.connect());
-        toolsAddress = await client.connection.agentHostPing() ? address : null;
+        toolsAddress = (relayTools ?? await client.connection.agentHostPing()) ? address : null;
       }
       _checkOpen();
     } catch (e) {
@@ -345,6 +348,8 @@ class SshHostLink implements HostLink {
       }
       rethrow;
     }
+    client.thinHistory = true;
+    if (transport is OpenSshTransport) client.agentRelay = transport.agentRelay;
     _client = client;
     if (!reuse && existing != null) {
       _clients.add(client);
@@ -411,6 +416,8 @@ class SshHostLink implements HostLink {
   void _startKeepAlive() {
     _keepAlive?.cancel();
     _missedPings = 0;
+    _missedHostProbes = 0;
+    if (_transport is OpenSshTransport) return;
     _keepAlive = Timer.periodic(keepAliveInterval, (_) => unawaited(_keepAliveTick()));
   }
 
@@ -423,8 +430,9 @@ class SshHostLink implements HostLink {
     final client = _client;
     try {
       await client?.connection.agentHostPing(timeout: keepAliveTimeout);
+      if (identical(client, _client)) _missedHostProbes = 0;
     } on DshException catch (e) {
-      if (identical(client, _client)) {
+      if (identical(client, _client) && (e is! DshTransportException || ++_missedHostProbes >= 2)) {
         _lost(HostLinkError(HostLinkErrorKind.tunnelFailed, appL10n.puaTunnelFailed, detail: '$e', retryable: true));
       }
     }

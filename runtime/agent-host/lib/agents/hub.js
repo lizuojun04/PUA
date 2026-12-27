@@ -1,3 +1,4 @@
+import { MAX_LOG, logOf, notesOf, retain, recovery } from './session-history.js';
 import { SessionTitle } from './session-title.js';
 import { CommandRegistry } from './command-registry.js';
 import { credentialsDir } from './pua-home.js';
@@ -55,60 +56,11 @@ const DETECT_TIMEOUT_MS = 20_000;
 const PHONE_ACP_DETECT_TIMEOUT_MS = 45_000;
 const ENV_REFRESH_DEBOUNCE_MS = 2_000;
 const TIMED_OUT = Symbol('timed-out');
-const MAX_LOG = 20_000;
 const CLOSED_LOGS = 16;
 const MAX_IMAGES = 200;
 const MAX_QUEUED = 20;
 const CONTEXT_MOVES = new Set(['turn.end', 'compaction.end', 'model.changed']);
-const notesOf = event => {
-  switch (event.type) {
-    case 'assistant.delta': return { k: `a/${event.attemptId}` };
-    case 'assistant.attempt.end': return { x: `a/${event.attemptId}` };
-    case 'tool.progress': return { k: `p/${event.parentCallId ?? ''}/${event.callId}`, x: `p/${event.parentCallId ?? ''}/${event.callId}` };
-    case 'tool.output': return { k: `o/${event.parentCallId ?? ''}/${event.callId}` };
-    case 'tool.result': return { x: `o/${event.parentCallId ?? ''}/${event.callId}` };
-    case 'context.usage': case 'host.state': return { k: event.type, x: event.type };
-  }
-  return undefined;
-};
 const textOf = event => (event.blocks ?? []).filter(block => block.type === 'text').map(block => block.text).join('');
-const logOf = live => [...recovery(live), ...[...live.feed.entries.values()]
-  .map(([, event]) => event).filter(event => !event.type.startsWith('host.'))];
-
-function recovery(live) {
-  return [...live.retained.values()].filter(item => item.pos <= live.feed.floor)
-    .sort((a, b) => a.pos - b.pos).map(item => item.event);
-}
-
-function retain(live, pos, event) {
-  const { type } = event;
-  const key = event.request?.requestId ?? event.requestId ?? event.askId ?? event.id;
-  switch (type) {
-    case 'ask.request': case 'permission.request': case 'question.request':
-      live.retained.set('request/' + key, { pos, event });
-      break;
-    case 'ask.settled': case 'permission.settled': case 'question.settled':
-      live.retained.delete('request/' + key);
-      break;
-    case 'session.reset':
-      live.retained.clear();
-      break;
-    case 'turn.end':
-      if (!event.parentCallId) {
-        for (const name of live.retained.keys()) if (name.startsWith('request/')) live.retained.delete(name);
-      }
-      break;
-    case 'pending.changed':
-      if (event.items?.length) live.retained.set(type, { pos, event: { type, items: event.items } });
-      else live.retained.delete(type);
-      break;
-    case 'command.started': live.retained.set('command/' + event.id, { pos, event }); break;
-    case 'command.result': live.retained.delete('command/' + event.id); break;
-    case 'rate-limit': case 'context.usage': case 'context.capacity':
-    case 'effort.changed': case 'mode.changed': case 'commands.changed':
-      if (!event.parentCallId) live.retained.set(type, { pos, event });
-  }
-}
 const FOLLOW_GRACE_MS = 15_000;
 const IMAGE_EVENTS = new Set(['user.message', 'assistant.message', 'tool.result']);
 const FLAGS = ['permissions', 'questions', 'compact', 'init', 'context', 'tasks', 'account', 'fork', 'rewind', 'goals', 'subagents', 'rename'];
@@ -1818,6 +1770,21 @@ export class AgentHub {
       if (this.#live.get(live.key) !== live) throw new AgentError('not-live', 'this session is no longer running on the host');
       return caps;
     } finally { live.attaching--; }
+  }
+
+  toolDetail(key, instanceId, callId) {
+    const live = this.#require(key);
+    const events = [];
+    if (live.instanceId === instanceId) {
+      for (const [, event] of live.feed.entries.values()) {
+        if (event.callId === callId && !event.parentCallId &&
+            (event.type === 'tool.call' || event.type === 'tool.result')) events.push(event);
+      }
+    }
+    if (events.length !== 2 || events[0].type !== 'tool.call' || events[1].type !== 'tool.result') {
+      throw new AgentError('tool-detail-unavailable', 'Tool detail is no longer available');
+    }
+    return { events };
   }
 
   async view(key, deferCatalog) {

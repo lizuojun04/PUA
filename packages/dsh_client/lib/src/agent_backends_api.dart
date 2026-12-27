@@ -818,9 +818,10 @@ final class AgentChannelDown extends AgentChannelPush {
 }
 
 class AgentChannel {
-  AgentChannel(this._connect, {HiveNode? node}) : _remote = null, _node = node;
+  AgentChannel(this._connect, {HiveNode? node, this.thinHistory = false}) : _remote = null, _node = node;
   AgentChannel._viaRemote(DshClient client, {HiveNode? node})
-    : _connect = null,
+    : thinHistory = false,
+      _connect = null,
       _remote = _AgentRemoteChannel(client),
       _node = node {
     _remote!._onUnlinked = () {
@@ -830,6 +831,7 @@ class AgentChannel {
     };
   }
 
+  final bool thinHistory;
   final Future<WebSocket> Function()? _connect;
   final _AgentRemoteChannel? _remote;
   final HiveNode? _node;
@@ -935,6 +937,7 @@ class AgentChannel {
   }
 
   Future<AgentAttachment> _attachment(String op, Map<String, Object?> args) async {
+    if (thinHistory) return AgentAttachment.fromJson(await request(op, {...args, 'thin': true}));
     var linked = _linkedValue;
     if (linked == null) {
       final key = op == 'attach' ? asString(args['key']) : null;
@@ -1419,6 +1422,14 @@ extension AgentBackendsApi on DshClient {
     List<String>? only,
     String? mode,
   }) async {
+    if (agentRelay != null) {
+      final channel = openAgentChannel();
+      try {
+        return await channel.list(lang: lang, refresh: refresh, only: only, mode: mode);
+      } finally {
+        await channel.dispose();
+      }
+    }
     if (carrier is! DshHttpCarrier) {
       return AgentBackendsSnapshot.fromJson(
         await _agentRemoteCall(this, {
@@ -1472,6 +1483,17 @@ extension AgentBackendsApi on DshClient {
   }
 
   Future<List<AgentSessionSummary>> agentBackendSessions(String backend, {String? cwd, String lang = 'zh'}) async {
+    if (agentRelay != null) {
+      final channel = openAgentChannel();
+      try {
+        final result = await channel.request('sessions', {'backend': backend, 'cwd': ?cwd, 'lang': lang});
+        return asListOrEmpty(
+          asMapOrEmpty(result)['sessions'],
+        ).map(AgentSessionSummary.fromJson).toList(growable: false);
+      } finally {
+        await channel.dispose();
+      }
+    }
     if (carrier is! DshHttpCarrier) {
       final result = asMapOrEmpty(
         await _agentRemoteCall(this, {
@@ -1510,7 +1532,11 @@ extension AgentBackendsApi on DshClient {
 
   AgentChannel openAgentChannel({HiveNode? node}) {
     if (carrier is! DshHttpCarrier && canReachAgentBackends) return AgentChannel._viaRemote(this, node: node);
-    return AgentChannel(() async => (await _agentConnection()).connectWebSocket(agentBackendsChannelPath), node: node);
+    return AgentChannel(
+      () async => agentRelay?.call() ?? (await _agentConnection()).connectWebSocket(agentBackendsChannelPath),
+      node: node,
+      thinHistory: thinHistory || agentRelay != null,
+    );
   }
 
   Future<DshConnection> _agentConnection() async {

@@ -39,7 +39,14 @@ function fixture(t, implementation, { discardTokens = false } = {}) {
     "  if (message.method === 'authenticate') send(message.id,{});",
     "  if (message.method === 'session/list') send(message.id,{sessions:[{sessionId:'saved',cwd:process.cwd(),title:'Saved'}]});",
     "  if (message.method === 'session/new') send(message.id,{sessionId:'session-' + process.pid});",
-    "  if (message.method === 'session/prompt') send(message.id,{stopReason:'end_turn'});",
+    "  if (message.method === 'session/prompt') {",
+    "    for (const [n,statuses] of [['in_progress','pending'],['done','in_progress'],['done','done']].entries()) {",
+    "      const steps = statuses.map((status,i) => ({status,title:'Step '+i}));",
+    "      const update = {sessionUpdate:'tool_call',toolCallId:'plan-'+n,name:'update_steps',title:'Update',status:'completed',rawInput:{steps}};",
+    "      console.log(JSON.stringify({jsonrpc:'2.0',method:'session/update',params:{sessionId:message.params.sessionId,update}}));",
+    "    }",
+    "    send(message.id,{stopReason:'end_turn'});",
+    "  }",
     "});",
   ].join('\n'));
   const backend = id => ({ id, descriptor: { label: id }, async detect() { return { installed: true }; } });
@@ -83,6 +90,29 @@ function fixture(t, implementation, { discardTokens = false } = {}) {
 
 for (const implementation of implementations) {
   const [name] = implementation;
+  test(name + ': Antigravity update_steps publishes partial and final completions to replay', { timeout: 15000 }, async t => {
+    const f = fixture(t, implementation);
+    const key = await f.open();
+    const finished = Promise.withResolvers();
+    const watch = f.hub.attach(key, frame => {
+      if (frame.events?.some(e => e.type === 'turn.end')) finished.resolve();
+    });
+    const result = await f.hub.submit(key, { text: 'Plan', clientMessageId: 'plan' });
+    assert.equal(result.accepted, true);
+    await finished.promise;
+    watch.detach();
+    const snapshot = f.hub.attach(key, () => {});
+    snapshot.detach();
+    const plans = snapshot.events.filter(e => e.type === 'todo.write');
+    const { callId } = snapshot.events.find(e => e.type === 'tool.call');
+    const pair = f.hub.toolDetail(key, snapshot.instanceId, callId);
+    assert.deepEqual(pair.events.map(e => e.type), ['tool.call', 'tool.result']);
+    assert.throws(() => f.hub.toolDetail(key, 'stale', callId), { code: 'tool-detail-unavailable' });
+    assert.deepEqual(plans.map(e => e.items.map(i => i.status)), [
+      ['in_progress','pending'], ['completed','in_progress'], ['completed','completed'],
+    ]);
+  });
+
   test(name + ': the local ACP fixture lists and opens with only the inherited synthetic key', { timeout: 20_000 }, async t => {
     const f = fixture(t, implementation);
     assert.equal((await f.detect()).find(row => row.id === 'acp:agy').resumable, true);

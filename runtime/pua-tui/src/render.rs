@@ -467,6 +467,20 @@ impl State {
                 self.max_scroll
             };
             let start = self.draft.scroll.unwrap_or(self.max_scroll).min(limit);
+            if self.expanded {
+                for (row, _) in self.transcript.visible_rows(start, height) {
+                    let item = &mut self.rows[row];
+                    if let Some(instance) = &item.detail_ref
+                        && !item.detail_requested
+                    {
+                        item.detail_requested = true;
+                        self.out.push(serde_json::json!({
+                            "action": "toolDetail", "draft": self.head["id"],
+                            "row": row, "instance": instance
+                        }));
+                    }
+                }
+            }
             for (i, index) in (start..len).take(height).enumerate() {
                 line(
                     f,

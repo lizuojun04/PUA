@@ -61,6 +61,7 @@ class ToolRow extends StatefulWidget {
     this.onAllowForSession,
     this.autoAnswered = const {},
     this.onOpenSubagent,
+    this.loadDetail,
     this.card = ToolCardPlacement.inline,
   });
 
@@ -78,6 +79,7 @@ class ToolRow extends StatefulWidget {
   final Set<String> autoAnswered;
 
   final SubagentOpener? onOpenSubagent;
+  final Future<ToolChatItem> Function(String, String)? loadDetail;
 
   @override
   State<ToolRow> createState() => _ToolRowState();
@@ -89,8 +91,37 @@ class _ToolRowState extends State<ToolRow> {
   VoidCallback? _onHeaderTap;
 
   bool? _toggled;
+  ToolChatItem? _detail;
+  bool _loading = false;
+  Object? _loadError;
 
-  ToolView get view => _view = ToolView.of(widget.item, _view);
+  Future<void> _load(String instance) async {
+    final item = widget.item;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final detail = await widget.loadDetail!(instance, item.callId);
+      if (mounted && widget.item == item) setState(() => _detail = detail);
+    } catch (e) {
+      if (mounted && widget.item == item) setState(() => _loadError = e);
+    } finally {
+      if (mounted && widget.item == item) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  void didUpdateWidget(ToolRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.item != oldWidget.item) {
+      _detail = null;
+      _loadError = null;
+      _loading = false;
+    }
+  }
+
+  ToolView get view => _view = ToolView.of(_detail ?? widget.item, _view);
 
   bool _expandedFor(ToolView v) =>
       _toggled ?? (widget.card == ToolCardPlacement.inline && (v.pluginView is DshUiParsed || v.media != null));
@@ -125,6 +156,10 @@ class _ToolRowState extends State<ToolRow> {
     _onHeaderTap = () {
       if (child != null && opener!(child)) return;
       setState(() => _toggled = !expanded);
+      if (widget.item.meta case {'detailRef': final String instance}
+          when !expanded && widget.loadDetail != null && _detail == null && !_loading) {
+        unawaited(_load(instance));
+      }
     };
     final l10n = context.l10n;
     final blocked = v.sandboxBlocked;
@@ -161,6 +196,8 @@ class _ToolRowState extends State<ToolRow> {
           child: Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 8),
             child: switch (v.pluginView) {
+              _ when _loading => const LinearProgressIndicator(),
+              _ when _loadError != null => Text('$_loadError'),
               _ when v.media != null && widget.card == ToolCardPlacement.inline => MediaCard(meta: v.media!),
               final parse? when widget.card == ToolCardPlacement.inline => PluginToolCard(
                 parse: parse,
@@ -658,6 +695,7 @@ class ToolGroup extends StatefulWidget {
     this.onAllowForSession,
     this.autoAnswered = const {},
     this.onOpenSubagent,
+    this.loadDetail,
     this.live = false,
   });
 
@@ -669,6 +707,7 @@ class ToolGroup extends StatefulWidget {
   final ApprovalAllowForSession? onAllowForSession;
   final Set<String> autoAnswered;
   final SubagentOpener? onOpenSubagent;
+  final Future<ToolChatItem> Function(String, String)? loadDetail;
 
   @override
   State<ToolGroup> createState() => _ToolGroupState();
@@ -715,6 +754,7 @@ class _ToolGroupState extends State<ToolGroup> {
     onAllowForSession: widget.onAllowForSession,
     autoAnswered: widget.autoAnswered,
     onOpenSubagent: widget.onOpenSubagent,
+    loadDetail: widget.loadDetail,
   );
 
   @override

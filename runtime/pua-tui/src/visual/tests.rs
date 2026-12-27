@@ -402,6 +402,25 @@ fn picture_frames_have_one_gap_after_content_and_none_at_the_start() {
 }
 
 #[test]
+fn image_file_links_keep_their_label_and_request_one_preview() {
+    let mut s = chat(
+        "[chart](file:///work/chart%201.PNG)\n\n[![thumb](small.png)](large.png)\n\n[doc](out.md) [not an image](out.png.txt)\n\n|image|\n|---|\n|[table](img/b.jpeg)|",
+    );
+    let frame = rendered(&mut s, 88);
+    assert!(frame.contains("chart") && frame.contains("chart 1.PNG") && frame.contains("table"));
+    let urls: Vec<_> = s
+        .out
+        .iter()
+        .filter(|v| v["action"] == "markdownImage")
+        .map(|v| v["url"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        urls,
+        ["file:///work/chart%201.PNG", "small.png", "img/b.jpeg"]
+    );
+}
+
+#[test]
 fn markdown_images_load_once_and_ignore_stale_frames() {
     let mut s = chat("before ![Photo](a.png) after\n\n|Image|\n|---|\n|![](missing.jpg)|");
     let frame = rendered(&mut s, 80);

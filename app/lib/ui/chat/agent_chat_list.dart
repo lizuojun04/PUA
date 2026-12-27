@@ -243,6 +243,9 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
     );
   }
 
+  Future<ToolChatItem> _loadDetail(String instance, String callId) =>
+      ref.read(agentChatProvider.notifier).loadToolDetail(instance, callId);
+
   Widget? _sentAttachments(String key, List<String> files) {
     final images = widget.transcript?.imagesOf(key) ?? const [];
     if (images.isEmpty && files.isEmpty) return null;
@@ -346,6 +349,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       ToolCallRow(:final item, :final card) => _withImages(
         ToolRow(
           item: item,
+          loadDetail: _loadDetail,
           card: card,
           onRespond: respond,
           onAllowAlways: widget.readOnly || !(item.pendingApproval?.offersAllowAlways ?? false)
@@ -358,6 +362,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       ),
       ToolGroupRow(:final tools, :final live) => ToolGroup(
         tools: tools,
+        loadDetail: _loadDetail,
         live: live,
         onRespond: respond,
         onAllowAlways: widget.readOnly ? null : widget.onAllowAlways,

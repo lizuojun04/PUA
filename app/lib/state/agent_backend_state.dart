@@ -1258,6 +1258,16 @@ class AgentChatController extends Notifier<AgentChatView> {
     state = _view(capabilities: state.capabilities.copyWith(effort: effort));
   });
 
+  Future<ToolChatItem> loadToolDetail(String instance, String callId) async {
+    final channel = _channel, key = _key;
+    if (channel == null || key == null) throw const DshClosedException('No session attached');
+    final result = await channel.request('tool-detail', {'key': key, 'instanceId': instance, 'callId': callId});
+    if (!ref.mounted || channel != _channel || key != _key) throw const DshClosedException('Session changed');
+    final detail = AgentTranscript(language: () => _lang);
+    detail.apply((result as Map)['events'].cast<AgentEvent>());
+    return detail.items.whereType<ToolChatItem>().single;
+  }
+
   Future<void> compact() => _control((key) => _channel!.compact(key));
 
   Future<void> init() => _control((key) => _channel!.init(key));

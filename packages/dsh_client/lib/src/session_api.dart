@@ -2,6 +2,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show WebSocket;
 import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
@@ -153,6 +154,8 @@ class DshClient {
        );
 
   Future<DshConnection?> Function()? agentHost;
+  Future<WebSocket> Function()? agentRelay;
+  bool thinHistory = false;
 
   DshClient.withCarrier(
     this.carrier, {

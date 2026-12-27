@@ -6,6 +6,8 @@ export function withLaunchOptions(bundle) {
   const replay = source.match(/if \(supportsAcpResume\(init\)\) \{\n +if \(init\.agentCapabilities\?\.loadSession === true\) \{[\s\S]*?await replay\.close\(\);\n +\}\n +\}/);
   if (!replay) throw Error('Review ACP session restoration');
   for (const [from, to] of [
+    // Antigravity emits "done" in update_steps, while ACP plan uses "completed".
+    ['const status = step?.status;', 'const status = step?.status === "done" ? "completed" : step?.status;'],
     // Resume already returns the active model. Load the optional catalog via
     // models.list, without holding up thread history or permission handling.
     ['controls.initialize(), tasks.initialize()', 'controls.initialize(deps.target.kind !== "resume"), tasks.initialize()'],

@@ -52,6 +52,7 @@ class SessionContext {
     const scoped =
       [
         'result-image',
+        'tool-detail',
         'submit',
         'submission',
         'cancel',
@@ -775,6 +776,22 @@ export class App extends SessionContext {
       return this.showRecent();
     }
     if (event.action === 'hiveLayout') return cycleHiveLayout(this, event.menu);
+    if (event.action === 'toolDetail') {
+      const { log } = this, row = log.rows[event.row];
+      if (event.draft !== this.id || !row?.detailRef || event.instance !== row.detailRef) return;
+      try {
+        const full = new Transcript();
+        full.apply(await this.call('tool-detail', { instanceId: row.detailRef, callId: row.callId }));
+        const tool = full.rows[full.tools.get(row.callId)];
+        if (tool && log === this.log && log.rows[event.row] === row) {
+          log.rows[event.row] = tool;
+          this.header([[event.row, tool]]);
+        }
+      } catch (error) {
+        if (log === this.log) this.ui.notice(error.message);
+      }
+      return;
+    }
     if (event.action === 'markdownImage') return markdownImage(this, event);
     if (event.action === 'historyImage') return historyImage(this, event);
     if (event.action === 'removeImages') return this.removeImages(event.draft, event.ids);

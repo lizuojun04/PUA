@@ -123,16 +123,22 @@ void main() {
       Future<int> connect() async {
         final link = SshHostLink(
           config: restored,
+          localHost: () async {
+            final path =
+                Platform.environment['PUA_TEST_HOST_FILE'] ?? '${Platform.environment['HOME']}/.pua/agents/host.json';
+            return AgentHostPlace.parse(await File(path).readAsString())!;
+          },
           loadSecrets: () async => throw StateError('no passwords'),
           retryFirstOpen: false,
         );
         try {
           final client = await link.open();
-          expect(link.toolsAddress, isNotNull);
+          expect(client.agentRelay, isNotNull);
           final channel = client.openAgentChannel();
           try {
-            final result = await channel.request('job', {'action': 'list'}) as Map;
-            expect(result['value'], isA<List>());
+            final info = await channel.request('info', {}) as Map;
+            expect(link.toolsAddress != null, info['applicationTools'] == true);
+            expect((await client.watchHostState().first).data['jobs'], isA<List>());
             expect((await channel.request('list', {}) as Map)['backends'], isA<List>());
           } finally {
             await channel.dispose();

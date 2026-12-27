@@ -821,7 +821,11 @@ class AgentTranscript {
         status: pending != null ? ToolStatus.awaitingApproval : ToolStatus.running,
         seq: seq,
         pendingApproval: pending,
-        meta: {...?normal.meta, if (normal.name == 'subagent' && normal.meta?['collab'] == null) 'subagentId': callId},
+        meta: {
+          ...?normal.meta,
+          'detailRef': ?asString(event['detailRef']),
+          if (normal.name == 'subagent' && normal.meta?['collab'] == null) 'subagentId': callId,
+        },
       ),
     );
   }

@@ -291,9 +291,18 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
         const kind = url.searchParams.has('computer') ? 'computer' : 'ssh';
         const alias = url.searchParams.get(kind);
         if (!alias) return serveOwner(view);
+        // The GUI may write its first request immediately after the WS upgrade.
+        socket.pause();
+        const early = [];
+        const hold = text => early.push(text);
+        view.on('message', hold);
         connections.acquire({ kind, alias }, socket).then(link => link.channel()).then(async channel => {
           if (kind === 'ssh') await directory.change({ action: 'add', record: sshAlias(alias) });
-          if (!socket.destroyed) channel.attach(view);
+          if (socket.destroyed || view.closed) return;
+          view.off('message', hold);
+          channel.attach(view);
+          for (const text of early) view.emit('message', text);
+          socket.resume();
         }).catch(e => {
           view.send(JSON.stringify({ op: 'error', message: e.message }));
           view.close();

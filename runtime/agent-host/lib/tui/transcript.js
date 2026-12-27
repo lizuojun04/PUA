@@ -239,6 +239,7 @@ export class Transcript {
           const shell = e.presentation?.command || /^(?:bash|sh|shell|user_shell|shell_command|exec_command|run_command|run_shell_command|terminal)$/i.test(name);
           const summary = toolSummary(e, name, shell, detail);
           const index = put('tool', [e.name, detail].filter(Boolean).join('  '), this.tools.get(e.callId), {
+            ...(e.detailRef && { detailRef: e.detailRef, callId: e.callId }),
             name, ...(shell && detail && { shell: true }), ...(summary.length && { summary }),
           });
           this.tools.set(e.callId, index);

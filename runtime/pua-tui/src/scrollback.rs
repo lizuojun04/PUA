@@ -110,6 +110,7 @@ impl Transcript {
                     let mut live = None;
                     let mut tail = first;
                     while i < rows.len() && rows[i].is_activity() {
+                        rows[i].detail_requested = false;
                         if rows[i].kind == "thinking" {
                             tail = i + 1;
                         } else if !rows[i].done && live.is_none() {

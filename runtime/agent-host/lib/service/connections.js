@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { checkAlias, diagnostic, ensureRemote, ssh, withControl, remote, peer } from './ssh.js';
 import { sshPresence } from './ssh-presence.js';
 import { multiplex } from './multiplex.js';
+import { sharedViews } from './shared-views.js';
 
 export class Connections {
   #entries = new Map();
@@ -120,7 +121,7 @@ export async function openSsh(alias, hive, notifications) {
     relay = withControl(controlPath, () => remote(alias, 'exec "$HOME/.pua/bin/pua" relay', ['pipe', 'pipe', 'ignore']));
     relay.on('error', () => relay.kill());
     relay.on('close', () => { pending = undefined; });
-    pending = multiplex(relay.stdout, relay.stdin);
+    pending = sharedViews(multiplex(relay.stdout, relay.stdin));
     notifications?.subscribe(pending, alias);
     return pending;
   }

@@ -140,7 +140,7 @@ export function toolSummary(event, name, shell, detail) {
     .slice(0, 4)
     .map(
       (d) =>
-        (d.oldText === null ? 'A' : d.newText === null || (d.oldStart && d.newText === '') ? 'D' : 'M') +
+        (d.kind === 'add' || d.oldText === null ? 'A' : d.kind === 'delete' || d.newText === null || (d.oldStart && d.newText === '') ? 'D' : 'M') +
         '  ' +
         filename(d.path),
     );

@@ -406,6 +406,32 @@ $$
       expect(reader.calls, hasLength(1));
     });
 
+    testWidgets('image links keep captions, respect workspace paths and do not duplicate linked images', (
+      tester,
+    ) async {
+      final reader = _FakeReader(image: RasterImage(MemoryImage(tinyPng)));
+      await tester.pumpWidget(
+        testApp(
+          MarkdownImageScope(
+            sessionId: 's9',
+            baseDir: '/work',
+            child: _reply(
+              '[Chart](file:///work/chart%201.PNG)\n\n[![Thumb](small.png)](large.png)\n\n'
+              '[Doc](out.md) [Text](out.png.txt)\n\n| Chart |\n|---|\n| [Table](plot.jpeg) |',
+            ),
+          ),
+          overrides: _imageOverrides(reader),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(
+        reader.calls,
+        unorderedEquals([('s9', '/work/chart 1.PNG'), ('s9', '/work/small.png'), ('s9', '/work/plot.jpeg')]),
+      );
+      expect(find.byType(MarkdownImage), findsNWidgets(3));
+    });
+
     testWidgets('a previewed Markdown file resolves images from its own folder', (tester) async {
       final reader = _FakeReader(image: RasterImage(MemoryImage(tinyPng)));
       await tester.pumpWidget(

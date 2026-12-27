@@ -8,6 +8,35 @@ import 'support/sample_chat.dart';
 
 void main() {
   setUpAll(loadTestFonts);
+  testWidgets('remote tool history loads on expansion and renders the original result', (tester) async {
+    usePhoneView(tester);
+    var loads = 0;
+    final transcript = AgentTranscript()
+      ..apply([
+        {'type': 'tool.call', 'name': 'shell', 'callId': 'a', 'argsJson': '{"command":"pwd"}', 'detailRef': 'instance'},
+        {'type': 'tool.result', 'callId': 'a'},
+      ]);
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: ToolRow(
+            item: transcript.items.whereType<ToolChatItem>().single,
+            onRespond: (_, _) async {},
+            loadDetail: (instance, callId) async {
+              expect([instance, callId], ['instance', 'a']);
+              loads++;
+              return tool(callId, 'bash', {'command': 'pwd'}, result: 'original output');
+            },
+          ),
+        ),
+      ),
+    );
+    expect(loads, 0);
+    await tester.tap(find.byType(ToolRow));
+    await pumpFrames(tester, 16);
+    expect(loads, 1);
+    expect(find.textContaining('original output', findRichText: true), findsWidgets);
+  });
   testWidgets('completed live rows stay until replaced by the next batch', (tester) async {
     usePhoneView(tester);
     final base = [

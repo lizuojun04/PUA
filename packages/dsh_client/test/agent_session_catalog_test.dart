@@ -6,6 +6,45 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('SSH sessions, catalog and chat share the owner relay without an extra feed link', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final requests = <String>[];
+    server.listen((req) async {
+      expect(req.uri.path, '/pua/client');
+      final socket = await WebSocketTransformer.upgrade(req);
+      socket.listen((data) {
+        final request = jsonDecode(data as String) as Map;
+        requests.add(request['op'] as String);
+        if (request['op'] == 'attach') expect(request['thin'], true);
+        if (request['op'] == 'catalog-watch') socket.add(jsonEncode({'op': 'session-catalog', 'sessions': []}));
+        socket.add(
+          jsonEncode({
+            'id': request['id'],
+            'ok': true,
+            'result': {
+              'key': 'custom/abc',
+              'backendId': 'custom',
+              'sessionId': 'abc',
+              'sessions': [],
+              'backends': [],
+              'events': [],
+            },
+          }),
+        );
+      });
+    });
+    final client = DshClient(DshConnection(Uri.parse('http://127.0.0.1:1')))
+      ..agentRelay = () => WebSocket.connect('ws://127.0.0.1:${server.port}/pua/client?ssh=lab');
+    addTearDown(client.close);
+    await client.agentBackends();
+    await client.agentBackendSessions('custom');
+    await client.watchAgentSessions('custom').first;
+    final channel = client.openAgentChannel();
+    addTearDown(channel.dispose);
+    expect((await channel.attach('custom/abc')).session.key, 'custom/abc');
+    expect(requests, ['list', 'sessions', 'catalog-watch', 'attach']);
+  });
   test('the catalog receives early snapshots and recovers on the same owner socket', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
