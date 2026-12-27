@@ -2,7 +2,7 @@ import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 
 export function resting(live) {
-  return live.session.status === 'idle' && !live.activeTurn && !live.cancellation &&
+  return live.session.status === 'idle' && !live.commands.busy && !live.activeTurn && !live.cancellation &&
     !live.queue.length && !live.nativePending && !live.asks.list().length && !live.pendingPermissions.size && !live.autoApprovedIds.size &&
     ![...live.submissions.values()].some(s => s.receipt.state === 'received');
 }
@@ -34,6 +34,8 @@ async function resume(live, current, receive, restore) {
     const history = await next.history();
     if (!current(live)) { off(); return await next.dispose(); }
     const last = history.reduce((max, event) => Math.max(max, event.seq ?? -Infinity), -Infinity);
+    live.titles.close();
+    live.commands.close();
     live.session = next;
     live.unsubscribe = off;
     live.instructionFiles.clear();

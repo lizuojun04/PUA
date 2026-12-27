@@ -404,7 +404,17 @@ class AgentOption {
 }
 
 class AgentCommand {
-  const AgentCommand({required this.name, this.description, this.argumentHint});
+  const AgentCommand({
+    required this.name,
+    this.description,
+    this.argumentHint,
+    this.invocation,
+    this.aliasOf,
+    this.execution,
+    this.active,
+    this.enabled = true,
+    this.disabledReason,
+  });
 
   factory AgentCommand.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
@@ -412,12 +422,36 @@ class AgentCommand {
       name: (asString(map['name']) ?? '').replaceFirst(RegExp(r'^/'), ''),
       description: asString(map['description']),
       argumentHint: asString(map['argumentHint']),
+      invocation: asString(map['invocation']),
+      aliasOf: asString(map['aliasOf']),
+      execution: asString(map['execution']),
+      active: asBool(map['active']),
+      enabled: asBool(map['enabled']) ?? true,
+      disabledReason: asString(map['disabledReason']),
     );
   }
 
   final String name;
   final String? description;
   final String? argumentHint;
+  final String? invocation;
+  final String? aliasOf;
+  final String? execution;
+  final bool? active;
+  final bool enabled;
+  final String? disabledReason;
+
+  JsonMap toJson() => {
+    'name': name,
+    'description': ?description,
+    'argumentHint': ?argumentHint,
+    'invocation': ?invocation,
+    'aliasOf': ?aliasOf,
+    'execution': ?execution,
+    'active': ?active,
+    if (!enabled) 'enabled': false,
+    'disabledReason': ?disabledReason,
+  };
 }
 
 class AgentImageLimits {
@@ -731,7 +765,13 @@ class AgentSessionPreview {
 }
 
 class AgentSubmitReceipt {
-  const AgentSubmitReceipt({required this.accepted, this.reason, this.dropped = false});
+  const AgentSubmitReceipt({
+    required this.accepted,
+    this.reason,
+    this.dropped = false,
+    this.command = false,
+    this.code,
+  });
 
   factory AgentSubmitReceipt.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
@@ -739,12 +779,16 @@ class AgentSubmitReceipt {
       accepted: asBool(map['accepted']) ?? false,
       reason: asString(map['reason']),
       dropped: asBool(map['dropped']) ?? false,
+      command: asBool(map['command']) ?? false,
+      code: asString(map['code']),
     );
   }
 
   final bool accepted;
   final String? reason;
   final bool dropped;
+  final bool command;
+  final String? code;
 }
 
 sealed class AgentChannelPush {

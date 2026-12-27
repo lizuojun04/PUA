@@ -21,7 +21,7 @@ export function activity(s) {
 
 export function sessionRows(rows) {
   return rows.map((s) => {
-    const tag = { running: '󰐊', waiting: '󰏤', active: '󰍡', idle: '' }[activity(s)];
+    const tag = { running: '', waiting: '󰏤', active: '󰸳', idle: '' }[activity(s)];
     return option(
       tag + ' ' + (s.title || s.summary || s.sessionId || s.id),
       target(s),

@@ -73,9 +73,9 @@ pub fn title(item: &Value, status: &str, resuming: Option<&Resume>) -> (String, 
         (resume_frame(opening.started), Color::Cyan)
     } else {
         match status {
-            "running" => ("󰐊", Color::LightGreen),
+            "running" => ("", Color::LightGreen),
             "waiting" => ("󰏤", Color::LightYellow),
-            "active" => ("󰍡", Color::LightBlue),
+            "active" => ("󰸳", Color::LightBlue),
             _ => ("", Color::Reset),
         }
     };

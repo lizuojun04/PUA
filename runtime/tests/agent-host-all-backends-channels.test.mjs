@@ -243,7 +243,7 @@ function fixture(t, { realAcp = false, gatewayOpts } = {}) {
     native: (id, dr = dataRoot) => json(join(dr, 'backends', id.replace(':', '-'), id === 'acp:agy' ? 'api-keys.json' : 'channels.json')),
     piAuth: () => json(join(piDir, 'auth.json')) ?? {},
     piModels: () => json(join(piDir, 'models.json'))?.providers ?? {},
-    token: ref => vendor.fileChannelTokens().read(ref),
+    token: ref => vendor.fileChannelTokens(join(dataRoot, 'credentials')).read(ref),
     async run(message, targetHub = hub) {
       const cmds = targetHub === hub ? commands : createAgentCommands(targetHub);
       const reply = await runAgentCommand(cmds, { id: 1, ...message });
@@ -769,7 +769,7 @@ test('P2-6 & P2-7 regressions: missing-key channel refuses activation cleanly, a
     models: ['m1'],
     key: KEY_A,
   });
-  writeFileSync(join(process.env.DSH_HOME, '.credentials.yaml'), 'refs: {}\n');
+  writeFileSync(join(f.dataRoot, 'credentials', '.credentials.yaml'), 'refs: {}\n');
   const listed = (await f.run({ op: 'channels' })).result.channels.find(c => c.id === 'lost-key');
   assert.equal(listed.hasKey, false);
 

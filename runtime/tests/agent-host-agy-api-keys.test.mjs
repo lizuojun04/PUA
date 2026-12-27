@@ -109,7 +109,7 @@ for (const implementation of implementations) {
     assert.equal(existsSync(join(f.dir, 'prefs.json')), false);
     assert.equal(existsSync(join(f.dir, '..', 'acp:agy')), false);
     if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
-    const tokens = f.vendor.fileChannelTokens();
+    const tokens = f.vendor.fileChannelTokens(join(f.root, 'agents', 'credentials'));
     assert.equal(tokens.read(f.tokenRef('gemini-a')), KEY_A);
     assert.deepEqual((await f.run({ op: 'api-keys' }, f.makeHub())).result, saved.result);
     assert.equal((await f.save('Gemini B', KEY_B)).result.active, 'gemini-b');
@@ -175,7 +175,7 @@ for (const implementation of implementations) {
     assert.equal(f.last('session/list').present, false);
     assert.equal(f.last('session/list').key, null);
     assert.equal((await f.run({ op: 'api-key-use', keyId: 'gemini-a' })).ok, true);
-    f.vendor.fileChannelTokens().erase(f.tokenRef('gemini-a'));
+    f.vendor.fileChannelTokens(join(f.root, 'agents', 'credentials')).erase(f.tokenRef('gemini-a'));
     process.env.GEMINI_API_KEY = PARENT_KEY;
     const count = f.calls().length;
     await assert.rejects(f.hub.sessions('acp:agy'));

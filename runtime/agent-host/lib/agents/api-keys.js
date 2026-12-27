@@ -1,3 +1,4 @@
+import { credentialsDir } from './pua-home.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -34,8 +35,8 @@ export function writeJson(file, data) {
   }
 }
 
-export function prepareChannelCredentials() {
-  const home = process.env.DSH_HOME || join(homedir(), '.dsh');
+export function prepareChannelCredentials(dataRoot) {
+  const home = credentialsDir(dataRoot);
   mkdirSync(home, { recursive: true, mode: 0o700 });
   try { writeFileSync(join(home, '.credentials.yaml'), 'version: 1\n', { flag: 'wx', mode: 0o600 }); }
   catch (error) { if (error.code !== 'EEXIST') throw storeFailed(); }
@@ -87,7 +88,7 @@ function storesOf(module, backend, dir, debug, scope) {
     backend, dir,
     channels: agy ? agyMetadata(dir) : claude ? module.fileClaudeChannels(dir, debug) : module.fileCodexChannels(dir, debug),
     prefs: agy ? undefined : claude ? module.fileClaudePrefs(dir, debug) : module.fileCodexPrefs(dir, debug),
-    tokens: module.fileChannelTokens(undefined, debug),
+    tokens: module.fileChannelTokens(credentialsDir(dirname(dirname(dir))), debug),
     ref: id => module.channelTokenRef(`pua-${derivedScope}-${backend}-${id}`),
   };
 }
@@ -277,7 +278,7 @@ export function piOAuthBackupRef(dir, provider, scope) {
 }
 
 export function backupPiOAuth(dir, provider, entry, { tokens, module, debug, scope } = {}) {
-  const tokenStore = tokens ?? module?.fileChannelTokens?.(undefined, debug);
+  const tokenStore = tokens ?? module?.fileChannelTokens?.(credentialsDir(dirname(dirname(dir))), debug);
   if (!tokenStore) throw storeFailed();
   const ref = piOAuthBackupRef(dir, provider, scope);
   if (tokenStore.read(ref) !== undefined) return;
@@ -287,7 +288,7 @@ export function backupPiOAuth(dir, provider, entry, { tokens, module, debug, sco
 }
 
 export function restorePiOAuth(dir, provider, { tokens, module, debug, scope } = {}) {
-  const tokenStore = tokens ?? module?.fileChannelTokens?.(undefined, debug);
+  const tokenStore = tokens ?? module?.fileChannelTokens?.(credentialsDir(dirname(dirname(dir))), debug);
   const ref = piOAuthBackupRef(dir, provider, scope);
   const raw = tokenStore?.read(ref);
   if (raw === undefined) return false;
@@ -396,7 +397,7 @@ export function putApiKey(module, backend, dir, { id, name, key, url, model, mod
   if (typeof key !== 'string' || !key) throw new AgentError('missing-key', 'the channel API key is missing on this host');
   const stores = storesOf(module, backend, dir, debug, scope);
   const tokenRef = stores.ref(id);
-  prepareChannelCredentials();
+  prepareChannelCredentials(dirname(dirname(dir)));
   stores.tokens.write(tokenRef, key);
   if (stores.tokens.read(tokenRef) !== key) throw storeFailed();
   let row;

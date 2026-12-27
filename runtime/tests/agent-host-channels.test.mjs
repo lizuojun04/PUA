@@ -80,7 +80,7 @@ function fixture(t) {
     channelRef: id => vendor.channelTokenRef(`pua-ch-${credentialScopeOf(dataRoot)}-${id}`),
     piAuth: () => json(join(agentDir, 'auth.json')) ?? {},
     piModels: () => json(join(agentDir, 'models.json'))?.providers ?? {},
-    token: ref => vendor.fileChannelTokens().read(ref),
+    token: ref => vendor.fileChannelTokens(join(dataRoot, 'credentials')).read(ref),
     async run(message) {
       const reply = await runAgentCommand(commands, { id: 1, ...message });
       assert.doesNotMatch(JSON.stringify(reply), /dsh-test-key/);
@@ -97,6 +97,7 @@ test('a channel fits the agents its protocols reach; a one-route agent runs on i
   assert.deepEqual(created.result.channel, { id: 'deepseek', name: 'DeepSeek', endpoints: { anthropic: 'https://api.deepseek.com/anthropic', openai: 'https://api.deepseek.com' },
     models: ['deepseek-chat'], keyTail: 'wxyz', fits: ['claude', 'acp:pi'], uses: [] });
   const gemini = await f.run({ op: 'channel-save', name: 'Gemini', endpoints: { gemini: '' }, key: OTHER });
+  assert.equal(existsSync(process.env.DSH_HOME), false);
   assert.deepEqual(gemini.result.channel.fits, ['acp:agy']);
   assert.equal((await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'codex', on: true })).error.code, 'channel-unfit');
 

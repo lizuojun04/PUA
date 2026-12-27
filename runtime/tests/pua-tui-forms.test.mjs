@@ -734,7 +734,7 @@ test('agent command changes update slash suggestions alone, route collisions and
     if (message.op === 'commands') return { commands: [] };
     assert.equal(message.op, 'submit');
     submitted.push(message.input.text);
-    return { accepted: true };
+    return submitted.length === 1 ? { accepted: true } : { accepted: false, reason: 'Unknown agent command.' };
   });
   await app.open({ key: 'codex/t' });
   const change = commands => receive({ events: [{ type: 'commands.changed', commands }] });
@@ -743,14 +743,14 @@ test('agent command changes update slash suggestions alone, route collisions and
   change([{ name: 'fast', active: false }, { name: '/ultrafast', active: true }]);
   assert.deepEqual(states(), { Fast: false, Ultrafast: true });
   const native = () => frames.findLast(f => f.commands).commands.filter(([name]) => name.startsWith('agent:'));
-  change([{ name: '/status', argumentHint: '<task>' }]);
+  change([{ name: 'status', invocation: 'agent:status', argumentHint: '<task>' }]);
   assert.deepEqual(states(), {});
   assert.deepEqual(native(), [['agent:status', 'Codex · <task>']]);
   await app.input({ text: '/agent:status abc', ticket: 1 });
   change([]);
   assert.deepEqual(native(), []);
   await app.input({ text: '/agent:status abc', ticket: 2 });
-  assert.deepEqual(submitted, ['/status abc']);
+  assert.deepEqual(submitted, ['/agent:status abc', '/agent:status abc']);
   assert.ok(frames.some(f => f.rejected === 2));
 });
 
@@ -778,7 +778,7 @@ test('native commands use submit, with English descriptions and no PUA service t
   await app.input({ text: '/agent:fast off', ticket: 2 });
   assert.equal(new Map(rows).get('$review'), 'Codex · Review skill');
   await app.input({ text: 'Use $review here', ticket: 3 });
-  assert.deepEqual(sent, ['/fast on', '/fast off', 'Use $review here']);
+  assert.deepEqual(sent, ['/fast on', '/agent:fast off', 'Use $review here']);
 });
 
 test('DSH effort never opens a channel editor for a model without published levels', async () => {

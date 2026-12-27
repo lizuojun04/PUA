@@ -55,6 +55,39 @@ Event turnEnd(String kind, [int turn = 1]) => {
 T only<T>(AgentTranscript transcript) => transcript.items.whereType<T>().single;
 
 void main() {
+  test('host command metadata, aliases and refusals survive the wire and the display cache', () {
+    final row = {
+      'name': 'ask', 'invocation': 'agent:ask', 'aliasOf': 'side', 'execution': 'host',
+      'argumentHint': '<question>', 'enabled': false, 'disabledReason': 'Not ready', 'active': true,
+    };
+    expect(AgentCommand.fromJson(row).toJson(), row);
+    expect(AgentSubmitReceipt.fromJson({'accepted': true, 'command': true}).command, isTrue);
+    expect(AgentSubmitReceipt.fromJson({'accepted': false, 'code': 'unknown-command'}).code, 'unknown-command');
+  });
+
+  test('command output replaces its pending row without claiming a turn, including replay', () {
+    final log = AgentTranscript();
+    final events = <Event>[
+      {'type': 'command.started', 'id': 'q', 'name': 'side'},
+      turnStart(),
+      {'type': 'command.result', 'id': 'q', 'name': 'side', 'text': 'Answer'},
+      {'type': 'commands.changed', 'parentCallId': 'nested', 'commands': []},
+    ];
+    log.apply([events.first]);
+    expect(log.recorded('q'), isTrue);
+    final seq = log.outputs.single.seq;
+    expect(log.outputs.single.done, isFalse);
+    log.apply(events.skip(1).toList());
+    expect(log.outputs.single.seq, seq);
+    expect(log.outputs.single.done, isTrue);
+    expect(log.outputs.single.text, 'Answer');
+    expect(log.commandsRevision, 0);
+    log.reset(events);
+    expect(log.outputs.single.label, '/side');
+    log.reset([{'type': 'command.result', 'id': 'e', 'name': 'side', 'error': true, 'text': 'Declined'}]);
+    expect(log.outputs.single.success, isFalse);
+  });
+
   test('the same replay renders notices in each viewport language and preserves raw text', () {
     final events = [
       {'type': 'notice', 'level': 'warning', 'text': 'Retrying', 'localizedText': {'zh': '正在重试'}},

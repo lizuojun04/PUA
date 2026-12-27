@@ -118,10 +118,7 @@ class AgentChatDefaults {
       'models': rows(models),
       'modes': rows(modes),
       'efforts': rows(efforts),
-      'commands': [
-        for (final command in commands)
-          {'name': command.name, 'description': ?command.description, 'argumentHint': ?command.argumentHint},
-      ],
+      'commands': [for (final command in commands) command.toJson()],
     };
   }
 }
@@ -217,7 +214,7 @@ class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
       models: caps.models,
       modes: caps.modes,
       efforts: caps.efforts,
-      commands: caps.commands.isEmpty ? d.commands : caps.commands,
+      commands: caps.commands,
     ),
   );
 

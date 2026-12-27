@@ -86,7 +86,17 @@ class AgentCompaction {
 }
 
 class AgentCommandOutput {
-  const AgentCommandOutput({required this.seq, required this.label, required this.text});
+  const AgentCommandOutput({
+    required this.seq,
+    required this.label,
+    required this.text,
+    this.id,
+    this.done = true,
+    this.success = true,
+  });
+  final String? id;
+  final bool done;
+  final bool success;
 
   final int seq;
   final String label;
@@ -393,8 +403,27 @@ class AgentTranscript {
         } else if (mode != null && !const {'bypassPermissions', 'full-access', 'danger-full-access'}.contains(mode)) {
           syntheticBypass = false;
         }
+      case 'command.started':
+      case 'command.result':
+        final id = asString(event['id']);
+        if (id == null) break;
+        _claimed.add(id);
+        final index = _outputs.indexWhere((item) => item.id == id);
+        final output = AgentCommandOutput(
+          id: id,
+          seq: index < 0 ? ++_cursor : _outputs[index].seq,
+          label: '/${asString(event['name'])}',
+          text: asString(event['text']) ?? '',
+          done: event['type'] == 'command.result',
+          success: event['error'] != true,
+        );
+        if (index < 0) {
+          _outputs.add(output);
+        } else {
+          _outputs[index] = output;
+        }
       case 'commands.changed':
-        commandsRevision++;
+        if (event['parentCallId'] == null) commandsRevision++;
       case 'turn.start':
         final number = asInt(event['turn']) ?? (_turns.keys.lastOrNull ?? 0) + 1;
         _openTurn = number;

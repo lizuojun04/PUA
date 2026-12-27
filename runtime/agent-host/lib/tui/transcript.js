@@ -26,6 +26,7 @@ export function textOf(e) {
 }
 
 export class Transcript {
+  commandRows = new Map();
   rows = [];
   attempts = new Map();
   thoughts = new Map();
@@ -126,6 +127,14 @@ export class Transcript {
       const attempt = this.attempts.get(e.attemptId);
       const thought = this.thoughts.get(e.attemptId);
       switch (e.type) {
+        case 'command.started':
+          this.outbox.delete(e.id);
+          this.commandRows.set(e.id, put('meta', '/' + e.name + ' …'));
+          break;
+        case 'command.result':
+          put(e.error ? 'error' : 'command', '/' + e.name + '\n\n' + e.text, this.commandRows.get(e.id));
+          this.commandRows.delete(e.id);
+          break;
         case 'compaction.start':
           finishThought(e.time);
           this.compaction = put('meta', 'Compacting context', this.compaction);
@@ -151,6 +160,10 @@ export class Transcript {
           break;
         }
         case 'user.message': {
+          if (e.source === 'command-output') {
+            put('command', (e.label || '') + '\n\n' + textOf(e));
+            break;
+          }
           const pending = this.outbox.get(e.id);
           this.outbox.delete(e.id);
           const text = pending?.imageMarks ? pending.text : textOf(e);
@@ -263,6 +276,7 @@ export class Transcript {
           this.pending.delete(e.requestId ?? e.askId ?? e.id);
           break;
         case 'session.ready':
+          if (e.title) this.title = e.title;
           this.model = e.model;
           break;
         case 'notice':

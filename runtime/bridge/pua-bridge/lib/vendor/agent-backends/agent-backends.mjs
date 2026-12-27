@@ -16119,28 +16119,15 @@ var import_yaml = __toESM(require_dist(), 1);
 import { readFileSync as readFileSync6 } from "node:fs";
 import { join as join8 } from "node:path";
 
-// src/utils/credentials.ts
-import { homedir as homedir4 } from "node:os";
-import { join as join7 } from "node:path";
-function dshHomeDir() {
-  return process.env.DSH_HOME || join7(homedir4(), ".dsh");
-}
-function credentialStoreFiles(home = dshHomeDir()) {
-  const active = join7(home, ".credentials.yaml");
-  const fallback = join7(homedir4(), ".dsh", ".credentials.yaml");
-  return active === fallback ? [active] : [active, fallback];
-}
-
 // src/backends/shared/channel-tokens.ts
 function channelTokenRef(id) {
   const cleaned = id.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
   return "CHANNEL_" + (cleaned === "" ? "CHANNEL" : cleaned) + "_TOKEN";
 }
 var FILE3 = ".credentials.yaml";
-function fileChannelTokens(home = dshHomeDir(), debug = () => void 0) {
+function fileChannelTokens(home, debug = () => void 0) {
   const path = join8(home, FILE3);
-  const files = credentialStoreFiles(home);
-  const filesFor = (ref) => ref.startsWith("CHANNEL_") ? [path] : files;
+  const filesFor = () => [path];
   const load = (file) => {
     let text2;
     try {
@@ -16214,7 +16201,6 @@ function fileChannelTokens(home = dshHomeDir(), debug = () => void 0) {
     declared: (ref) => filesFor(ref).some((file) => refsAt(file)?.has(ref) === true)
   };
 }
-var fileClaudeChannelTokens = fileChannelTokens;
 
 // src/backends/claude/sdk.ts
 import { readFileSync as readFileSync7 } from "node:fs";
@@ -18370,7 +18356,7 @@ async function openClaudeSession(input) {
   const forceSettleMs = deps.forceSettleMs ?? 3e4;
   const prefs = deps.prefs ?? memoryClaudePrefs();
   const channels = deps.channels ?? (deps.host.dataDir === void 0 ? memoryClaudeChannels({ channels: [] }) : fileClaudeChannels(deps.host.dataDir, (message) => deps.host.debug(message)));
-  const channelTokens = deps.channelTokens ?? fileClaudeChannelTokens(void 0, (message) => deps.host.debug(message));
+  const channelTokens = deps.channelTokens ?? deps.host.tokenStore;
   const listeners = /* @__PURE__ */ new Set();
   const backlog = [];
   const deliveries = [];
@@ -19193,7 +19179,7 @@ ${found.hint}`,
     let authHint;
     try {
       const active = host.dataDir === void 0 ? void 0 : activeProfileOf(fileClaudeChannels(host.dataDir, host.debug).read());
-      const connection = channelConnectionOf(active, fileClaudeChannelTokens(void 0, host.debug));
+      const connection = channelConnectionOf(active, host.tokenStore);
       auth = connection === void 0 ? await detectClaudeAuth(env, host.oauthCredential?.(CLAUDE_OAUTH_PROVIDER)) : await detectClaudeAuth((await resolveClaudeAuth(buildClaudeEnv({ appVersion: host.appVersion, base: env }), void 0, { channel: connection })).env, void 0);
     } catch (error) {
       if (error instanceof ClaudeChannelConflictError) {
@@ -19314,7 +19300,7 @@ ${found.hint}`,
     const baseEnv = buildClaudeEnv({ appVersion: host.appVersion, base: effectiveEnv });
     const settings = async () => (await sdk.resolveSettings({ cwd, settingSources: ["user", "project", "local"] })).effective;
     const channels = host.dataDir === void 0 ? memoryClaudeChannels({ channels: [] }) : fileClaudeChannels(host.dataDir, (message) => host.debug(message));
-    const tokens = fileClaudeChannelTokens(void 0, (message) => host.debug(message));
+    const tokens = host.tokenStore;
     const activeAtStart = activeProfileOf(channels.read());
     const connection = channelConnectionOf(activeAtStart, tokens);
     const connectionEnv = Object.entries(connection?.env ?? {});

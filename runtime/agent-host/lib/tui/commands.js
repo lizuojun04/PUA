@@ -20,59 +20,8 @@ import { hosts, profiles } from './work.js';
 
 const imageDateTime = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' });
 
-export const commands = {
-  new: 'Start a new chat',
-  sessions: 'Toggle sessions sidebar · F2',
-  details: 'Toggle details sidebar · F3',
-  resume: 'Resume a session',
-  switch: 'Switch session · Ctrl+K',
-  search: 'Search message history',
-  agent: 'Choose an agent',
-  workspace: 'Choose workspace',
-  model: 'Model and effort',
-  effort: 'Thinking effort',
-  channel: 'Model channels',
-  permissions: 'Permission mode',
-  answer: 'Answer a question or approval',
-  stop: 'Stop current turn',
-  queue: 'Pending inputs',
-  status: 'Session details',
-  trajectory: 'Trajectory',
-  args: 'Launch arguments',
-  usage: 'Limits, context and cost',
-  fork: 'Branch this conversation',
-  rename: 'Rename session',
-  compact: 'Compact context',
-  copy: 'Copy the last assistant reply',
-  export: 'Export Markdown',
-  handoff: 'Hand off to another agent',
-  agents: 'Manage agents',
-  login: 'Sign in',
-  mcp: 'Connectors and MCP',
-  skills: 'Skills',
-  instructions: 'Edit instructions',
-  files: 'Browse and reference files',
-  images: 'Attach or preview images',
-  diff: 'Inspect changes',
-  tools: 'Expand or collapse tools, thinking and completed todos',
-  host: 'Switch host',
-  hosts: 'Manage hosts and devices',
-  hive: 'Agent status across devices',
-  ...sessionTools,
-  release: 'Close live sessions',
-  open: 'Open window or split',
-  layout: 'Save tmux layout',
-  restore: 'Restore layout',
-  titles: 'Terminal and tmux titles',
-  profile: 'Save and open profiles',
-  settings: 'Preferences',
-  theme: 'Colors',
-  keys: 'Keyboard shortcuts',
-  doctor: 'Check environment',
-  update: 'Update PUA from an extracted release',
-  help: 'Commands and shortcuts',
-  exit: 'Leave this window',
-};
+import { commands } from '../agents/command-actions.js';
+export { commands };
 
 export async function openTarget(app, t, open = false) {
   if (!open) return app.open(t);
@@ -244,11 +193,6 @@ async function tune(app, name, arg) {
     if (kind === 'effort' || kind === 'model') app.log.metrics.effort = app.caps.effort?.current;
   }
 }
-export function nativeName(command) {
-  const name = command.replace(/^\//, '');
-  return Object.hasOwn(commands, name) ? 'agent:' + name : name;
-}
-
 export async function command(app, name, arg) {
   const { ui, log } = app;
   if (!Object.hasOwn(commands, name)) return false;
@@ -258,13 +202,13 @@ export async function command(app, name, arg) {
       const { commands: catalog } = await app.call('commands');
       app.caps.commands = catalog;
       app.header();
-      const commands = catalog.filter(c => !c.name.startsWith('$'));
+      const commands = catalog.filter(c => !c.name.startsWith('$') && c.enabled !== false);
       if (!commands.length) return ui.notice('No native commands reported by this agent.');
       const row = await ui.choose(
         'Agent commands',
         commands.map((c) => option(c.name, c, nativeCommandHint(c))),
       );
-      ui.send({ insert: '/' + nativeName(row.name) + ' ' });
+      ui.send({ insert: '/' + (row.invocation ?? row.name) + ' ' });
       return;
     }
     case 'usage':

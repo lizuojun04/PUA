@@ -116,6 +116,75 @@ Map<String, Object?> _attachment(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Host commands use the advertised invocation and change in place during an active turn', () async {
+    const host = HostRef.ssh('command-host');
+    final dir = await Directory.systemTemp.createTemp('agent_command_');
+    addTearDown(() => dir.delete(recursive: true));
+    final cache = AgentTranscriptCache(root: () async => dir);
+    addTearDown(cache.flush);
+    SharedPreferences.setMockInitialValues({});
+    final server = _FakeAgentServer();
+    server.handlers['open'] = (request, socket) => socket.push({
+      'id': request['id'],
+      'ok': true,
+      'result': _attachment('claude', 's1'),
+    });
+    server.handlers['submit'] = (request, socket) => socket.push({
+      'id': request['id'],
+      'ok': true,
+      'result': {'accepted': true, 'command': true},
+    });
+    final client = server.client();
+    addTearDown(client.close);
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(() => _FixedHost(host)),
+        agentBackendChoiceProvider.overrideWith(() => _FixedChoice('claude')),
+        agentTranscriptCacheProvider.overrideWithValue(cache),
+        activeConnectionProvider.overrideWithValue(
+          AsyncData<HostConnection?>(
+            HostConnection(client: client, isLocal: false, kind: HostKind.ssh, hostId: 'command-host'),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(agentChatProvider, (_, _) {});
+    addTearDown(sub.close);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    final controller = container.read(agentChatProvider.notifier);
+    expect(await controller.send('/initial'), isTrue);
+    Future<void> push(List<Map<String, Object?>> events) async {
+      server.lastSocket!.push({'op': 'events', 'key': 'claude/s1', 'events': events});
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    await push([
+      {'type': 'turn.start', 'turn': 1},
+      {
+        'type': 'commands.changed',
+        'commands': [
+          {'name': 'status', 'invocation': 'agent:status', 'execution': 'host'},
+        ],
+      },
+    ]);
+    expect(container.read(agentChatProvider).running, isTrue);
+    expect(await controller.send('/agent:status check'), isTrue);
+    final request = server.requests.lastWhere((r) => r['op'] == 'submit');
+    final input = request['input'] as Map;
+    expect(input['text'], '/agent:status check');
+    expect(request['placement'], 'turn');
+    expect(container.read(agentChatProvider).pending, isNull);
+    await push([
+      {'type': 'command.result', 'name': 'status', 'id': input['clientMessageId'], 'text': 'OK'},
+      {'type': 'commands.changed', 'commands': []},
+    ]);
+    final view = container.read(agentChatProvider);
+    expect(view.capabilities.commands, isEmpty);
+    expect(view.transcript.outputs.single.text, 'OK');
+    expect(server.requests.any((r) => r['op'] == 'commands'), isFalse);
+  });
+
   test('mode helpers only grant advertised bypass modes', () {
     expect(agentModeIsBypass('bypassPermissions'), isTrue);
     expect(agentModeIsBypass('full-access'), isTrue);

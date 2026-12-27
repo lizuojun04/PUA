@@ -834,7 +834,7 @@ test(
     await send('%0', 'j', 'Enter');
     await expect('%0', 'Title');
     await send('%0', 'C-u', 'first-chat', 'Enter');
-    await expect('%0', '󰍡 first-chat');
+    await expect('%0', '󰸳 first-chat');
     await send('%0', 'l');
     await expect('%0', 'Fork conversation');
     await send('%0', 'jjjj', 'Enter');
@@ -854,7 +854,7 @@ test(
     await send('%0', 'G', 'l');
     await expect('%0', 'Unpin');
     await send('%0', 'jjjj', 'Enter');
-    await expect('%0', '󰍡 first-chat');
+    await expect('%0', '󰸳 first-chat');
     await send('%0', 'h', 'F2', 'C-r');
     await expect('%0', 'Resume session');
     await expect('%0', 'Example Project');
@@ -932,13 +932,13 @@ test(
     await expect('%1', 'phase-one');
     await send('%1', 'C-t');
     await send('%1', 'F2');
-    await expect('%1', '󰐊 forked');
+    await expect('%1', ' forked');
     await send('%1', 'G', 'Enter');
-    await expect('%1', '󰍡 first-chat');
+    await expect('%1', '󰸳 first-chat');
     await expect('%1', 'PUA  first-chat');
-    await expect('%1', '󰐊 forked');
+    await expect('%1', ' forked');
     await writeFile(join(home, 'done'), '');
-    await expect('%1', '󰍡 forked');
+    await expect('%1', '󰸳 forked');
     await send('%1', 'Tab', 'k', 'Enter');
     await expect('%1', 'PUA  forked');
     await expect('%1', 'F2 Agents');
@@ -1121,9 +1121,9 @@ test('F2 discovers Agent commands and uploads local files through the selected r
   await writeFile(file, bytes);
   const chunks = [],
     drafts = [];
-  const app = terminalMenu(['more', 'native', '/status', 'more', 'upload'], async (m) => {
+  const app = terminalMenu(['more', 'native', 'status', 'more', 'upload'], async (m) => {
     assert.equal(m.key, 'active');
-    if (m.op === 'commands') return { commands: [{ name: '/status', description: 'Agent status' }, { name: '$status' }] };
+    if (m.op === 'commands') return { commands: [{ name: 'status', invocation: 'agent:status', description: 'Agent status' }, { name: '$status' }] };
     assert.equal(m.op, 'put-file');
     assert.equal(m.name, 'local note.txt');
     assert.equal(m.upload, chunks.length ? 'chunk-id' : undefined);
@@ -1134,7 +1134,7 @@ test('F2 discovers Agent commands and uploads local files through the selected r
   app.cwd = '/work';
   const choose = app.ui.choose;
   app.ui.choose = (title, rows) => {
-    if (title === 'Agent commands') assert.deepEqual(rows.map(row => row.label), ['/status']);
+    if (title === 'Agent commands') assert.deepEqual(rows.map(row => row.label), ['status']);
     return choose(title, rows);
   };
   let suggestions;

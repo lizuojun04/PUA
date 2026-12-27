@@ -168,6 +168,25 @@ export function withLaunchOptions(bundle) {
     ['const startOverrides = resolveCodexStartOptions(startPrefs, deps.config, deps.host.sandboxAvailable, deps.host.mcpServers);',
       `const startOverrides = resolveCodexStartOptions(startPrefs, deps.config, deps.host.sandboxAvailable, deps.host.mcpServers);
   if (deps.sharedSandbox && !startPrefs.mode) startOverrides.sandbox = deps.sharedSandbox;`],
+    ['fileClaudeChannelTokens(void 0, host.debug)', 'host.tokenStore'],
+    ['fileClaudeChannelTokens(void 0, (message) => host.debug(message))', 'host.tokenStore'],
+    ['fileClaudeChannelTokens(void 0, (message) => deps.host.debug(message))', 'deps.host.tokenStore'],
+    [`// src/utils/credentials.ts
+import { homedir as homedir4 } from "node:os";
+import { join as join7 } from "node:path";
+function dshHomeDir() {
+  return process.env.DSH_HOME || join7(homedir4(), ".dsh");
+}
+function credentialStoreFiles(home = dshHomeDir()) {
+  const active = join7(home, ".credentials.yaml");
+  const fallback = join7(homedir4(), ".dsh", ".credentials.yaml");
+  return active === fallback ? [active] : [active, fallback];
+}
+
+`, ''],
+    ['function fileChannelTokens(home = dshHomeDir(),', 'function fileChannelTokens(home,'],
+    ['var fileClaudeChannelTokens = fileChannelTokens;\n', ''],
+    ['const files = credentialStoreFiles(home);\n  const filesFor = (ref) => ref.startsWith("CHANNEL_") ? [path] : files;', 'const filesFor = () => [path];'],
     ['return openClaudeSession({\n      sdk,', 'return openClaudeSession({\n      sdk: host.configureClaudeSdk?.(sdk) ?? sdk,'],
     ['const initialLaunch = { ...selectedLaunch, env: snapshotLaunchEnv(selectedLaunch.env) };',
       `const initialLaunch = { ...selectedLaunch, env: snapshotLaunchEnv(selectedLaunch.env) };

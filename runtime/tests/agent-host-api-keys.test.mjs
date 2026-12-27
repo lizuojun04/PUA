@@ -54,7 +54,8 @@ function fixture(t, { realCodex = false } = {}) {
     detections,
     hosts,
     dir,
-    credentials: () => readFileSync(join(root, 'dsh', '.credentials.yaml'), 'utf8'),
+    dataRoot,
+    credentials: () => readFileSync(join(dataRoot, 'credentials', '.credentials.yaml'), 'utf8'),
     channels: id => JSON.parse(readFileSync(join(dir(id), 'channels.json'), 'utf8')),
     prefs: id => JSON.parse(readFileSync(join(dir(id), 'prefs.json'), 'utf8')),
     seedPrefs: (id, prefs) => {
@@ -83,9 +84,9 @@ test('a Claude Code key becomes the active channel the backend reads, and only i
   assert.equal(channels.channels[0].env.ANTHROPIC_MODEL, 'deepseek-flash[1m]');
   assert.equal(channels.channels[0].env.ANTHROPIC_DEFAULT_HAIKU_MODEL, 'deepseek-flash[1m]');
   assert.doesNotMatch(readFileSync(join(f.dir('claude'), 'channels.json'), 'utf8'), /sk-test/);
-  const tokens = vendor.fileChannelTokens();
+  const tokens = vendor.fileChannelTokens(join(f.dataRoot, 'credentials'));
   assert.equal(tokens.read(channels.channels[0].tokenRef), KEY);
-  if (process.platform !== 'win32') assert.equal(statSync(join(process.env.DSH_HOME, '.credentials.yaml')).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(statSync(join(f.dataRoot, 'credentials', '.credentials.yaml')).mode & 0o777, 0o600);
   assert.deepEqual(f.prefs('claude'), { effort: 'high' });
   assert.deepEqual((await f.row('claude')).apiKey, { id: 'deepseek', name: 'DeepSeek' });
 });
@@ -132,7 +133,8 @@ test('removing a key erases its token and nothing another channel stored', async
   assert.deepEqual(removed.result.keys.map(key => key.id), ['api-example-com']);
   assert.equal(removed.result.active, 'api-example-com');
   const store = f.credentials();
-  assert.match(store, /CHANNEL_KIMI_TOKEN: tui-token/);
+  assert.doesNotMatch(store, /CHANNEL_KIMI_TOKEN/);
+  assert.equal(readFileSync(join(process.env.DSH_HOME, '.credentials.yaml'), 'utf8'), 'refs:\n  CHANNEL_KIMI_TOKEN: tui-token\n');
   assert.ok(!store.includes(`CHANNEL_PUA_${f.scope}_CLAUDE_KIMI_TOKEN`));
   assert.ok(store.includes(`CHANNEL_PUA_${f.scope}_CLAUDE_API_EXAMPLE_COM_TOKEN`));
 });

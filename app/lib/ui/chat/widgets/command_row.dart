@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../state/chat_state.dart';
+import '../render/markdown_body.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../slash_palette.dart' show slashIconFor;
@@ -64,10 +65,12 @@ class CommandRow extends StatelessWidget {
                 if (result != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: SelectableText(
-                      result,
-                      style: StreamRow.detail(context)?.copyWith(height: 1.45, color: failed ? dsh.danger : null),
-                    ),
+                    child: notice.markdown && !failed
+                        ? MarkdownBody(text: result)
+                        : SelectableText(
+                            result,
+                            style: StreamRow.detail(context)?.copyWith(height: 1.45, color: failed ? dsh.danger : null),
+                          ),
                   ),
               ],
             ),

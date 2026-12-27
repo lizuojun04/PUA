@@ -1,3 +1,4 @@
+import { credentialsDir } from './pua-home.js';
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { AgentError } from './errors.js';
@@ -373,7 +374,7 @@ export class ModelChannels {
     this.#dirOf = dirOf;
     this.#debug = debug;
     this.#login = login;
-    this.#tokens = module.fileChannelTokens(undefined, debug);
+    this.#tokens = module.fileChannelTokens(credentialsDir(this.#dataRoot), debug);
     this.#scope = credentialScopeOf(this.#dataRoot);
   }
 
@@ -408,7 +409,7 @@ export class ModelChannels {
 
   #storeKey(id, key) {
     const ref = this.#scopedRef(id);
-    prepareChannelCredentials();
+    prepareChannelCredentials(this.#dataRoot);
     this.#tokens.write(ref, key);
     if (this.#tokens.read(ref) !== key) throw storeFailed();
   }

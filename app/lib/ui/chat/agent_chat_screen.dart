@@ -352,7 +352,11 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     if (typed.isEmpty && drafts.isEmpty) return;
     final view = ref.read(agentChatProvider);
     final question = drafts.isEmpty && quote == null && mode == SendMode.now ? _composerQuestion(view) : null;
-    if (view.running && question == null && mode == SendMode.now) mode = _busyMode(view);
+    if (question == null && quote == null && view.hostCommand(typed)) {
+      mode = SendMode.now;
+    } else if (view.running && question == null && mode == SendMode.now) {
+      mode = _busyMode(view);
+    }
     if (view.running && question == null && mode == SendMode.queue && !view.queuesWhileRunning) {
       showBriefNotice(context, context.l10n.agentBackendBusy);
       return;

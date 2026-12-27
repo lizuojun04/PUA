@@ -193,6 +193,7 @@ class CommandNotice {
     this.seq,
     this.done = false,
     this.success = true,
+    this.markdown = false,
     this.text,
   });
 
@@ -205,6 +206,7 @@ class CommandNotice {
   final int? seq;
   final bool done;
   final bool success;
+  final bool markdown;
 
   final String? text;
 

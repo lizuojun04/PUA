@@ -95,8 +95,8 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
     assert.equal(caps.weekly.left, 63);
     assert.deepEqual(caps.contextUsage, { used: 700, max: 10000 });
     assert.deepEqual(ok(await call('harness-usage')), { weekly: caps.weekly, contextUsage: caps.contextUsage });
-    assert.deepEqual(caps.commands, [{ name: 'usage' }, { name: 'fast', active: true }]);
-    assert.deepEqual(ok(await call('commands')).commands, [{ name: 'status', argumentHint: 'id' }, { name: 'fast', active: false }]);
+    assert.deepEqual(caps.commands, [{ name: 'usage', invocation: 'agent:usage' }, { name: 'fast', active: true }]);
+    assert.deepEqual(ok(await call('commands')).commands, [{ name: 'status', invocation: 'agent:status', argumentHint: 'id' }, { name: 'fast', active: false }]);
   });
 
   test(`${name}: native quota refresh follows completed turns and explicit usage reads`, async t => {

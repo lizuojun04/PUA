@@ -139,7 +139,9 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
           id: 'out-${o.seq}',
           name: o.label.replaceFirst(RegExp(r'^/'), '').isEmpty ? '!' : o.label.replaceFirst(RegExp(r'^/'), ''),
           seq: o.seq,
-          done: true,
+          done: o.done,
+          success: o.success,
+          markdown: o.id != null,
           text: o.text,
         ),
     ];

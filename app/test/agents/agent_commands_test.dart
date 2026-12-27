@@ -18,8 +18,9 @@ void main() {
       agent: 'Claude',
     );
     final rows = menu(const [
-      AgentCommand(name: 'usage'),
-      AgentCommand(name: 'new', argumentHint: '<name>'),
+      AgentCommand(name: 'usage', invocation: 'agent:usage'),
+      AgentCommand(name: 'off', enabled: false),
+      AgentCommand(name: 'new', invocation: 'agent:new', argumentHint: '<name>'),
       AgentCommand(name: 'review'),
       AgentCommand(name: r'$review'),
     ]);
@@ -28,6 +29,7 @@ void main() {
       expect(find(name).kind, SlashCommandKind.app);
       expect(find('agent:$name').kind, SlashCommandKind.host);
     }
+    expect(rows.any((row) => row.name == 'off'), isFalse);
     expect(find('agent:new').takesInput, isTrue);
     expect(find('review').kind, SlashCommandKind.host);
     expect(find(r'$review').kind, SlashCommandKind.skill);

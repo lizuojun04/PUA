@@ -23,7 +23,13 @@ export class SessionLibrary {
     this.#dir = join(root, 'conversations');
     this.#index = join(this.#dir, 'index.json');
   }
+  get pending() { return this.#writes; }
   async ready() {
+    // A title event may be followed immediately by detach and a catalog read.
+    await this.#writes;
+    return this.#load();
+  }
+  async #load() {
     if (!this.#rows) {
       let rows;
       try { rows = JSON.parse(await readFile(this.#index, 'utf8')); }
@@ -55,9 +61,10 @@ export class SessionLibrary {
   }
   update(key, change) {
     const task = this.#writes.then(async () => {
-      await this.ready();
+      await this.#load();
       const row = this.get(key) ?? {};
       const changed = await change(row);
+      if (changed === row) return row;
       const next = new Map(this.#rows);
       next.set(key, changed);
       await this.#write(this.#index, [...next]);
@@ -69,10 +76,11 @@ export class SessionLibrary {
   }
   async fork(backend, messages, cwd, title) {
     const id = 'branch-' + randomUUID();
-    const row = { id, cwd: text(cwd), title:text(title), updatedAt:Date.now() };
+    const row = { id, cwd: text(cwd), forkTitle:text(title), updatedAt:Date.now() };
 
     await this.#write(join(this.#dir,id+'.json'),messages);
-    return this.update(backend+'/'+id, () => row);
+    await this.update(backend+'/'+id, () => row);
+    return { id, cwd: row.cwd, title: row.forkTitle };
   }
   async edit(key, action, value, { rename, remove }) {
     return this.update(key, async row => {
@@ -103,14 +111,17 @@ export class SessionLibrary {
       if (!key.startsWith(prefix)) continue;
       if (row.nativeId && !row.id && !row.deleted) aliases.set(row.nativeId, key.slice(prefix.length));
       else if (row.nativeId) internal.add(row.nativeId);
-      if (row.id && !projected.has(row.id) && (!cwd || cwd === row.cwd)) branches.push({ id:row.id, title:row.title, cwd:row.cwd, updatedAt:row.updatedAt });
+      if (row.id && !projected.has(row.id) && (!cwd || cwd === row.cwd)) branches.push({ id:row.id, title:row.title || row.suggestedTitle || row.forkTitle, cwd:row.cwd, updatedAt:row.updatedAt });
     }
     return [...branches,...rows].flatMap(item => {
       if (aliases.has(item.id)) item = { ...item, id: aliases.get(item.id) };
       const row = this.#rows.get(prefix+item.id);
       if (row?.deleted || internal.has(item.id)) return [];
-      if (!row) return [item];
-      return [{ ...item, title:row.title ?? item.title, pinned:!!row.pinned, archived:!!row.archived }];
+      const { titleSource, ...summary } = item;
+      if (!row) return [summary];
+      const native = !['fallback', 'prompt'].includes(titleSource) && item.title;
+      const title = row.title || native || row.suggestedTitle || row.forkTitle || item.title;
+      return [{ ...summary, title, pinned:!!row.pinned, archived:!!row.archived }];
     });
   }
   async open(key, readImage) {
@@ -139,6 +150,7 @@ export class SessionLibrary {
     const result = first ? [...branch.events ?? []] : [];
     for (let e of events) {
       if (row?.title && e.type === 'session.title') continue;
+      if (row?.title && e.type === 'session.ready') e = { ...e, title: row.title };
       if (branch.prefix && e.type === 'user.message' && e.text?.startsWith(branch.prefix)) {
         const text = e.text.slice(branch.prefix.length);
         const visible = { ...e, text, blocks: [{ type:'text', text }] };
@@ -158,6 +170,10 @@ export class SessionLibrary {
       result.push(e);
     }
     if (first && row?.title) result.push(titleEvent(row.title));
+    else if (first && (row?.suggestedTitle || row?.forkTitle) &&
+        !result.some(e => (e.type === 'session.ready' || e.type === 'session.title') && e.title)) {
+      result.push({ type: 'session.title', source: 'generated', title: row.suggestedTitle || row.forkTitle });
+    }
     return result;
   }
 }

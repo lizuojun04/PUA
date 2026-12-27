@@ -1,3 +1,6 @@
+import { SessionTitle } from './session-title.js';
+import { CommandRegistry } from './command-registry.js';
+import { credentialsDir } from './pua-home.js';
 import { describeHarness, channelOptions } from './harness-policy.js';
 import { HostNetwork } from './network.js';
 import { replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
@@ -99,6 +102,8 @@ function retain(live, pos, event) {
       if (event.items?.length) live.retained.set(type, { pos, event: { type, items: event.items } });
       else live.retained.delete(type);
       break;
+    case 'command.started': live.retained.set('command/' + event.id, { pos, event }); break;
+    case 'command.result': live.retained.delete('command/' + event.id); break;
     case 'rate-limit': case 'context.usage': case 'context.capacity':
     case 'effort.changed': case 'mode.changed': case 'commands.changed':
       if (!event.parentCallId) live.retained.set(type, { pos, event });
@@ -117,17 +122,7 @@ const withTimeout = (promise, ms, fallback) => {
 
 const optional = (name, value) => (value === undefined ? {} : { [name]: value });
 const levelOf = level => ({ id: level.id, label: level.label, ...optional('description', level.description) });
-const commandOf = ({ name, description, argumentHint, active }) => ({
-  name, ...optional('description', description), ...optional('argumentHint', argumentHint), ...optional('active', active),
-});
 const imageOf = ref => ({ id: ref.id, width: ref.width, height: ref.height, ...optional('mediaType', ref.mediaType), ...optional('name', ref.name) });
-async function commandsOf({ commands }, refresh = false) {
-  if (!commands) return [];
-  const rows = await (refresh && commands.refresh ? commands.refresh() : commands.list());
-  return [...new Map(rows.map(commandOf).map(row => [row.name, row])).values()];
-}
-
-
 
 function commandExistsOnPath(command, env = process.env) {
   const candidates = [];
@@ -472,7 +467,7 @@ export class AgentHub {
         if (!gatewayEndpoint) throw new AgentError('gateway-unavailable', 'Channel gateway is unavailable');
         return { channel, token: gatewayEndpoint.token, gatewayEndpoint };
       },
-      get tokenStore() { return hub.#tokens ??= hub.#vendor.fileChannelTokens(undefined, hub.#debug); },
+      get tokenStore() { return hub.#tokens ??= hub.#vendor.fileChannelTokens(credentialsDir(hub.#dataRoot), hub.#debug); },
       debug: this.#debug,
       warn: message => logger?.warn?.(`agents: ${cleanAgentDiagnostic(message)}`),
       stderr: line => logger?.debug?.(`agents[${backendId}]: ${cleanAgentDiagnostic(line)}`),
@@ -1283,6 +1278,7 @@ export class AgentHub {
       receive: (live, batch) => this.#receive(live, batch),
       restore: async (live, settings) => {
         await this.#setUp(live.key, settings);
+        await live.commands.discover(true).catch(error => this.#debug(error.message));
         this.#publish(live, [{ type: 'session.status', status: live.session.status }]);
         this.#readContext(live);
       },
@@ -1427,7 +1423,7 @@ export class AgentHub {
         fork = { id, cwd, title: value };
         const layouts = Object.fromEntries(events.filter(e => e.type === 'user.message' && e.images?.length)
           .map(e => [e.id, { marks: e.imageMarks ?? e.images.map((_, i) => [Buffer.byteLength(e.text), i + 1]), ids: e.images.map(img => img.id) }]));
-        await this.#library.update(backendId + '/' + id, row => ({ ...row, title: value, layouts }));
+        await this.#library.update(backendId + '/' + id, row => ({ ...row, forkTitle: value, layouts }));
       } else {
         fork = await this.#library.fork(backendId, forkMessages(live, events), cwd, value);
       }
@@ -1438,7 +1434,7 @@ export class AgentHub {
     const edit = async () => {
       const live = this.#live.get(key);
       const row = await this.#library.edit(key, action, value, {
-        rename: live?.session.capabilities.rename ? title => this.rename(key,title) : undefined,
+        rename: live?.session.capabilities.rename ? title => live.session.capabilities.rename.rename(title) : undefined,
         remove: async record => {
           if (live && !sessionResting(live))
             throw new AgentError('session-active','Finish or stop the turn before deleting');
@@ -1449,7 +1445,7 @@ export class AgentHub {
         },
       });
       if (action === 'rename' && live) {
-        live.title = row.title;
+        live.titles.observe(titleEvent(row.title));
         this.#publish(live,[titleEvent(row.title)]);
       }
       this.#invalidateCatalog(backendId);
@@ -1539,7 +1535,9 @@ export class AgentHub {
         if (!saved && !running && !live.firstInput) continue;
         if (id === nativeId && saved?.title && !running && !live.title) continue;
         present.delete(id);
-        active.push({ ...saved, id, cwd: live.session.cwd, title: live.title || saved?.title || live.firstInput || "",
+        const preferSaved = id === nativeId && live.titleSource === 'generated' && saved?.title && !['fallback', 'prompt'].includes(saved.titleSource);
+        active.push({ ...saved, id, cwd: live.session.cwd, title: preferSaved ? saved.title : live.title || saved?.title || live.firstInput || '',
+          titleSource: preferSaved || !live.title ? saved?.titleSource : live.titleSource,
           updatedAt: running ? live.lastActive : saved?.updatedAt ?? live.lastActive, running });
       }
       return this.#library.list(backendId, cwd, [...active.sort((a,b) => b.updatedAt - a.updatedAt), ...present.values()]);
@@ -1572,6 +1570,7 @@ export class AgentHub {
       const summaries = (await query).map(row => ({
         id: row.id,
         title: policy.title?.(row) ?? row.title?.text ?? '',
+        titleSource: row.title?.source,
         cwd: row.cwd,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
@@ -1713,6 +1712,11 @@ export class AgentHub {
       instanceId: randomUUID(), turnToken: 0, activeTurn: null, openTurns: new Map(), cancellation: undefined,
       tellsContext: false, contextReads: 0,
     };
+    live.titles = new SessionTitle(live, this.#library, event => this.#receive(live, [event]),
+      error => this.#logger?.warn?.('Could not save session title: ' + error.code));
+    live.commands = new CommandRegistry(live, this.#registry.policy(backendId), event => {
+      if (this.#live.get(key) === live) this.#publish(live, [event]);
+    });
     let buffered = [];
     let history;
     try {
@@ -1739,10 +1743,10 @@ export class AgentHub {
     }
     const watermark = history.reduce((max, event) => (event.seq === undefined ? max : Math.max(max, event.seq)), -Infinity);
     this.#updateTurns(live, history);
-    this.#updateMetadata(live, history);
+    this.#updateMetadata(live, history, true);
     this.#trackPermissions(live, history);
     live.cost.accept(history);
-    for (const event of this.#withContext(live, history)) this.#log(live, this.#relay(live, event));
+    for (const event of this.#withContext(live, history)) this.#log(live, this.#relay(live, live.commands.update(event)));
     this.#tellState(live, { instanceId: live.instanceId, activeTurn: live.activeTurn, cost: live.cost.snapshot() });
     live.feed.onLeft = () => { live.awaited = 0; live.lastActive = Date.now(); if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap(); };
     if (opening) this.#follow(live);
@@ -1839,7 +1843,7 @@ export class AgentHub {
     const pending = deferCatalog && ((!live.route && capabilities.models) || capabilities.commands);
     const [modelOptions, commands] = pending ? [[], []] : await Promise.all([
       live.route || !capabilities.models ? [] : capabilities.models.list().catch(() => []),
-      commandsOf(capabilities).catch(() => []),
+      live.commands.discover().catch(() => live.commands.list()),
     ]);
     let modes = null;
     if (capabilities.modes !== undefined) {
@@ -1959,6 +1963,11 @@ export class AgentHub {
     let staged;
     try {
       await this.#network?.ready();
+      if (input.text.trimStart().startsWith('/')) {
+        input = { ...input };
+        const command = await live.commands.dispatch(input);
+        if (command) return command;
+      }
       if (images.length > 0) staged = await live.staged.stage(images);
     } catch (error) {
       return refuse(String(error?.message ?? error));
@@ -1968,6 +1977,7 @@ export class AgentHub {
     const policy = this.#registry.policy(live.backendId);
     const delivery = this.#registry.delivery(live.backendId, live.session.capabilities);
     const canSteer = staged ? delivery.images : delivery.direct;
+    if (input.nativeCommand && placement === 'steer') placement = entry.placement = 'followup';
     if (placement === 'steer' && delivery.steerText && live.activeTurn && !staged) {
       const turn = live.activeTurn.turn;
       const result = await delivery.steerText(live.session.ref.sessionId, input.text);
@@ -1996,6 +2006,10 @@ export class AgentHub {
   }
 
   async #send(live, input, staged, placement) {
+    if (input.nativeCommand && !live.commands.accepts(input.nativeCommand)) {
+      await staged?.release();
+      return { accepted: false, dropped: true, code: 'command-disabled', reason: 'This command is no longer available.' };
+    }
     let layout;
     if (staged) {
       const marks = input.images.map(image => image.mark);
@@ -2004,7 +2018,7 @@ export class AgentHub {
       layout = { marks: marked ? marks : staged.refs.map((_, i) => [Buffer.byteLength(input.text), i + 1]) };
       live.inputImages.set(input.clientMessageId, { refs: staged.refs, layout });
     }
-    const seed = live.branch.first;
+    const seed = live.branch.first && !input.nativeCommand;
     let result;
     if (seed) live.branch.seeding = true;
     try {
@@ -2332,7 +2346,9 @@ export class AgentHub {
   }
 
   async rename(key, title) {
-    await this.#capability(key, 'rename', 'cannot be renamed').rename(title);
+    this.#capability(key, 'rename', 'cannot be renamed');
+    const live = this.#require(key);
+    await this.organize(live.backendId, key.slice(live.backendId.length + 1), { action: 'rename', value: title });
   }
 
   async stopTask(key, taskId) {
@@ -2348,7 +2364,7 @@ export class AgentHub {
   }
 
   async commands(key) {
-    return commandsOf(this.#require(key).session.capabilities, true);
+    return this.#require(key).commands.discover(true);
   }
 
   async inventory(key) {
@@ -2478,6 +2494,7 @@ export class AgentHub {
     this.#stopInstall.abort();
     await Promise.all([this.#drainOperations(), this.#channelOps, this.#settings.pending, this.#cliPaths.pending, this.#launchArgs.pending, this.#sessionModes.pending, ...this.#detecting, ...this.#querying, ...[...this.#installing.values()].map(job => job.promise.catch(() => {})), this.#login.dispose(), ...[...this.#live.keys()].map(key => this.close(key))]);
     await Promise.all(this.#closing);
+    await this.#library.pending;
     await this.#gateway?.close().catch(() => {});
 
     await this.#peerServer?.close();
@@ -2532,7 +2549,11 @@ export class AgentHub {
       batch = [...batch, this.#pending(live, { dropped })];
     }
     if (batch.length > 0) {
+      if (batch.some(e => e.type === 'commands.changed')) batch = batch.map(e => live.commands.update(e));
       this.#publish(live, this.#withContext(live, batch));
+      if (!disposed && batch.some(e => e.type === 'turn.end' && !e.parentCallId && e.reason?.kind === 'completed')) {
+        void live.titles.complete();
+      }
       this.hive?.look();
       if (batch.some(event => CONTEXT_MOVES.has(event.type))) this.#readContext(live);
       if (!disposed && batch.some(e => e.type === 'turn.end' && !e.parentCallId)) this.#refreshUsage(live);
@@ -2675,6 +2696,8 @@ export class AgentHub {
   }
 
   #retire(live, disposeBackend) {
+    live.titles.close();
+    live.commands.close();
     const closing = (async () => {
       if (disposeBackend) await this.#disposeSession(live.key, live.session);
       await live.staged.dispose().catch(error => {
@@ -2784,14 +2807,11 @@ export class AgentHub {
     for (const client of live.clients) client({ op: 'closed', key: live.key, reason });
   }
 
-  #updateMetadata(live, batch) {
+  #updateMetadata(live, batch, replay = false) {
     for (const event of batch) {
       if (event.type === 'pending.changed') live.nativePending = event.items?.length;
-      if (event.type === 'user.message' && event.source === 'user' && !live.firstInput) {
-        live.firstInput = event.text?.trim().replace(/\s+/g, ' ').slice(0, 80);
-      }
+      live.titles.observe(event, replay);
       if ((event.type === 'session.ready' || event.type === 'model.changed') && event.model !== undefined) live.model = live.route?.current ?? event.model;
-      if ((event.type === 'session.ready' || event.type === 'session.title') && event.title !== undefined) live.title = event.title;
     }
   }
 

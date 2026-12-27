@@ -5,15 +5,7 @@ import { basename, resolve } from 'node:path';
 import { grouped, option, items } from './ui.js';
 import { Transcript } from './transcript.js';
 
-export const sessionTools = {
-  native: 'Agent commands',
-  upload: 'Upload a local file',
-  goal: 'Manage session goal',
-  workers: 'Subagents & background tasks',
-  account: 'Account & limits',
-  init: 'Initialize workspace instructions',
-  servers: 'Session MCP servers',
-};
+export { sessionTools } from '../agents/command-actions.js';
 
 async function uploadFile(app, input) {
   const path = resolve(homedir(), input.replace(/^~\//, ''));

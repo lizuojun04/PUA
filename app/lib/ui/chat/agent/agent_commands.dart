@@ -69,11 +69,12 @@ List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required S
     'terminal',
     'settings',
     for (final command in caps.commands)
-      if (switch (command.name) {
-        'cost' || 'usage' || 'agents' || 'mcp' => true,
-        'mode' || 'permissions' || 'approvals' => caps.modes.isNotEmpty,
-        _ => false,
-      })
+      if (command.enabled &&
+          switch (command.name) {
+            'cost' || 'usage' || 'agents' || 'mcp' => true,
+            'mode' || 'permissions' || 'approvals' => caps.modes.isNotEmpty,
+            _ => false,
+          })
         command.name,
   };
   final group = l10n.agentSlashGroupApp;
@@ -83,17 +84,7 @@ List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required S
       if (_faceOf(l10n, name) case final face?)
         SlashCommand(name: name, label: face.label, description: face.hint, kind: SlashCommandKind.app, group: group),
     for (final command in caps.commands)
-      if (own.contains(command.name))
-        SlashCommand(
-          name: 'agent:${command.name}',
-          label: command.name,
-          description: command.description ?? '',
-          hint: command.argumentHint,
-          kind: SlashCommandKind.host,
-          group: agent,
-        )
-      else
-        _agentRow(l10n, command, group: agent, preferLocalized: preferLocalized),
+      if (command.enabled) _agentRow(l10n, command, group: agent, preferLocalized: preferLocalized),
   ];
 }
 
@@ -102,7 +93,7 @@ SlashCommand _agentRow(L10n l10n, AgentCommand command, {required String group, 
   final native = command.description?.trim() ?? '';
   final hint = command.argumentHint?.trim();
   return SlashCommand(
-    name: command.name,
+    name: command.invocation ?? command.name,
     label: face?.label ?? command.name,
     description: face != null && (native.isEmpty || (preferLocalized && !_cjk.hasMatch(native))) ? face.hint : native,
     hint: hint == null || hint.isEmpty ? null : hint,

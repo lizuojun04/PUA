@@ -298,6 +298,12 @@ class AgentChatView {
 
   bool get queuesWhileRunning => steersWhileRunning || capabilities.queues;
 
+  bool hostCommand(String text) {
+    if (!text.startsWith('/')) return false;
+    final token = text.substring(1).split(RegExp(r'\s')).first;
+    return capabilities.commands.any((c) => c.enabled && c.execution == 'host' && (c.invocation ?? c.name) == token);
+  }
+
   double? get contextFraction {
     final used = transcript.contextUsed;
     final max = transcript.contextMax;
@@ -902,7 +908,10 @@ class AgentChatController extends Notifier<AgentChatView> {
         }
         if (commandsChanged) {
           _commandsRevision = _transcript.commandsRevision;
-          unawaited(_refreshCommands());
+          final changed = events.where((e) => e['type'] == 'commands.changed' && e['parentCallId'] == null).lastOrNull;
+          if (changed?['commands'] case final List rows) {
+            _applyCommands(rows.map(AgentCommand.fromJson).toList());
+          }
         }
       case AgentClosedPush(:final key) when key == state.session?.key:
         _ended();
@@ -973,7 +982,7 @@ class AgentChatController extends Notifier<AgentChatView> {
     final trimmed = text.trim();
     if (channel == null || (trimmed.isEmpty && images.isEmpty) || _pending != null) return false;
     if (images.isEmpty && trimmed == '/login' && await _login(channel)) return true;
-    final running = state.running;
+    final running = state.running && !state.hostCommand(trimmed);
     if (running && !state.queuesWhileRunning) {
       state = _view(error: appL10n.agentBackendBusy);
       return false;
@@ -1014,7 +1023,7 @@ class AgentChatController extends Notifier<AgentChatView> {
       ];
       Future<AgentSubmitReceipt> submit(String key) => channel.submit(
         key,
-        withUploadedFiles(trimmed.replaceFirst(RegExp(r'^/agent:'), '/'), files),
+        withUploadedFiles(trimmed, files),
         clientMessageId: id,
         placement: running ? (insert ? 'steer' : 'followup') : 'turn',
         images: pictures,
@@ -1038,7 +1047,7 @@ class AgentChatController extends Notifier<AgentChatView> {
         state = _view(error: receipt.reason ?? appL10n.agentBackendBusy);
         return false;
       }
-      if (running) {
+      if (running || receipt.command) {
         _pending = null;
         state = _view();
       }
@@ -1382,23 +1391,15 @@ class AgentChatController extends Notifier<AgentChatView> {
     }
   }
 
-  Future<void> _refreshCommands() async {
-    final key = state.session?.key;
-    if (key == null || _channel == null) return;
-    try {
-      final commands = await _channel!.commands(key);
-      if (!ref.mounted || key != state.session?.key) return;
-      state = _view(
-        capabilities: state.capabilities.copyWith(commands: commands),
-        opening: state.opening,
-        stopping: state.stopping,
-        error: state.error,
-        retryable: state.retryable,
-      );
-      if (commands.isNotEmpty) {
-        unawaited(ref.read(agentChatDefaultsProvider(_backend).notifier).learnCommands(commands));
-      }
-    } catch (_) {}
+  void _applyCommands(List<AgentCommand> commands) {
+    state = _view(
+      capabilities: state.capabilities.copyWith(commands: commands),
+      opening: state.opening,
+      stopping: state.stopping,
+      error: state.error,
+      retryable: state.retryable,
+    );
+    unawaited(ref.read(agentChatDefaultsProvider(_backend).notifier).learnCommands(commands));
   }
 
   Future<void> _control(Future<void> Function(String key) action) async {

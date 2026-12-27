@@ -18,7 +18,7 @@ import { mergeSessions, pickWorkspace, respond } from './sessions.js';
 import { sidebar, navigation } from './navigation.js';
 import { sessionOptions } from './session-options.js';
 import { refreshCatalog } from './catalog.js';
-import { commands, command, nativeName, openTarget } from './commands.js';
+import { commands, command, openTarget } from './commands.js';
 
 class SessionContext {
   get host() {
@@ -401,9 +401,9 @@ export class App extends SessionContext {
     if (this.previewing) return;
     syncNotifications(this);
     const { ui, log, current, settings } = this;
-    const nativeCommands = this.caps?.commands || [];
+    const nativeCommands = (this.caps?.commands || []).filter(c => c.enabled !== false);
     const native = nativeCommands.map((c) => [
-      nativeName(c.name),
+      c.invocation ?? c.name,
       [current?.label || 'Agent', nativeCommandHint(c)].filter(Boolean).join(' · '),
     ]);
     const status =
@@ -596,7 +596,7 @@ export class App extends SessionContext {
         const before = this.log.firstPrompt;
         const edits = this.log.apply(frame);
         if (!initial) for (const event of frame.events || []) {
-          if (event.type === 'commands.changed') this.caps.commands = event.commands;
+          if (event.type === 'commands.changed' && !event.parentCallId) this.caps.commands = event.commands;
         }
         if (initial && this.caps?.effort) this.log.metrics.effort = this.caps.effort.current;
         if (!before && this.log.firstPrompt) this.showRecent();
@@ -702,19 +702,13 @@ export class App extends SessionContext {
           this.images.delete(draft);
         }
       }
-      if (text.startsWith('/agent:')) {
-        const name = text.slice(7).split(/\s/, 1)[0];
-        const matches = c => c.name.replace(/^\//, '') === name;
-        if (!this.caps.commands?.some(matches)) this.caps.commands = (await this.call('commands')).commands;
-        if (!this.caps.commands.some(matches)) throw Error('Unknown agent command. Use /native to refresh.');
-        text = '/' + text.slice(7);
-      }
       const images = selected?.length ? await prepareImages(selected, this.caps?.images, this.renderer) : undefined;
       images?.forEach((image, i) => { image.mark = imageMarks[i]; });
       placement = this.busy ? (queue || !(images?.length ? this.caps.steerImages : this.caps.steer) ? 'followup' : 'steer') : 'turn';
       submittedTo = this.id;
       const result = await this.call('submit', { placement, input: { clientMessageId, text, images } });
       if (!result.accepted) throw Error(result.reason || 'Input was declined');
+      if (result.command) { outbox.delete(clientMessageId); placement = 'command'; this.header(); }
     } catch (e) {
       if (submittedTo && (this.link.closed || e.code === 'submission-unknown'))
         this.uncertain.set(submittedTo, { signature, id: clientMessageId });

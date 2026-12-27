@@ -95,16 +95,16 @@ async function localAsk(entry, prompt, sessionId) {
 }
 
 function dshHome(t) {
-  const previous = process.env.DSH_HOME, home = mkdtempSync(join(tmpdir(), 'ask-discovery-'));
-  process.env.DSH_HOME = home;
+  const previous = process.env.HOME, home = mkdtempSync(join(tmpdir(), 'ask-discovery-'));
+  process.env.HOME = home;
   const services = [];
   t.after(async () => {
     for (const service of services.reverse()) await service.close();
-    if (previous === undefined) delete process.env.DSH_HOME;
-    else process.env.DSH_HOME = previous;
+    if (previous === undefined) delete process.env.HOME;
+    else process.env.HOME = previous;
     rmSync(home, { recursive: true, force: true });
   });
-  return { home, file: join(home, 'pua', 'ask.json'), async start(dsh, options) {
+  return { home, file: join(home, '.pua', 'ask.json'), async start(dsh, options) {
     const service = createDshAsk(() => dsh, options);
     services.push(service);
     await service.publish();
@@ -116,7 +116,7 @@ const mcpEntry = async (cwd, key) => (await mcpServers(cwd, key))[0];
 
 test('ask discovery is private, and closing an older service retains its replacement', async t => {
   const f = dshHome(t);
-  mkdirSync(join(f.home, 'pua'));
+  mkdirSync(join(f.home, '.pua'));
   writeFileSync(f.file, '{}', { mode: 0o644 });
   const first = await f.start(controller([]));
   const original = JSON.parse(readFileSync(f.file, 'utf8'));

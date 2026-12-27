@@ -1,3 +1,4 @@
+import { agyCommands } from './agy-artifacts.js';
 import { inspectAgy } from './native-agent.js';
 import { agyHistory } from './agy-history.js';
 import { agyUsage, invalidateAgyUsage } from './agy-usage.js';
@@ -39,6 +40,7 @@ const adapters = {
     forkAnchor: (user) => user?.anchor,
   },
   'acp:agy': {
+    commands: agyCommands,
     ...pool, modeCommand: 'mode', apiKeyForm: 'key', featured: true,
     defaultModes: ['default', 'accept-edits', 'auto', 'plan', 'bypassPermissions'],
     environment: env => ({ ...env, AGY_ENABLE_SHARED_SERVER: '0' }),

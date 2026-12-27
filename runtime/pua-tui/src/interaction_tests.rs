@@ -513,8 +513,8 @@ fn session_colors_survive_focus_and_separators_are_not_clickable() {
     assert_eq!(buf[(3, 5)].bg, crate::palette::SELECT_BG);
     for (i, (icon, color)) in [
         ("", crate::palette::TEXT),
-        ("󰍡", crate::palette::SAPPHIRE),
-        ("󰐊", crate::palette::MINT),
+        ("󰸳", crate::palette::SAPPHIRE),
+        ("", crate::palette::MINT),
         ("󰏤", crate::palette::PEACH),
     ]
     .into_iter()

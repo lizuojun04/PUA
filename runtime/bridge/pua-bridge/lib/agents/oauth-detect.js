@@ -1,3 +1,4 @@
+import { credentialsDir } from './pua-home.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -62,12 +63,12 @@ function detectCodex(env, home) {
   return { status: 'missing' };
 }
 
-function detectPiBackedUpProviders(env, home, dataDir) {
+function detectPiBackedUpProviders(dataDir) {
   if (!dataDir) return [];
-  const dshHome = expandTilde(env.DSH_HOME?.trim(), home) || join(home, '.dsh');
-  const credsText = readTextQuiet(join(dshHome, '.credentials.yaml'));
+  const root = dirname(dirname(dataDir));
+  const credsText = readTextQuiet(join(credentialsDir(root), '.credentials.yaml'));
   if (!credsText) return [];
-  const scope = createHash('sha256').update(resolve(dirname(dirname(dataDir)))).digest('hex').slice(0, 8).toUpperCase();
+  const scope = createHash('sha256').update(resolve(root)).digest('hex').slice(0, 8).toUpperCase();
   const re = new RegExp(`^[ \\t]+["']?CHANNEL_PUA_${scope}_PI_OAUTH_BACKUP_([A-Z0-9_]+)_TOKEN["']?[ \\t]*:[ \\t]*\\S`, 'gm');
   const providers = [];
   for (const match of credsText.matchAll(re)) providers.push(match[1].toLowerCase());
@@ -78,7 +79,7 @@ function detectPi(env, home, dataDir) {
   const configured = expandTilde(env.PI_CODING_AGENT_DIR?.trim(), home);
   const agentDir = configured || join(home, '.pi', 'agent');
   const auth = readJsonQuiet(join(agentDir, 'auth.json'), { jsonc: true }) ?? {};
-  const providers = new Set(detectPiBackedUpProviders(env, home, dataDir));
+  const providers = new Set(detectPiBackedUpProviders(dataDir));
   for (const [provider, entry] of Object.entries(auth)) {
     if (entry === 'oauth' || (isRecord(entry) && entry.type === 'oauth')) providers.add(provider);
   }

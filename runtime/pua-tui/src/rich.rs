@@ -819,7 +819,9 @@ impl Row {
                     content.extend(body);
                     framed_block(content, "User", "", width, USER_RULE, USER_RULE)
                 }
-                "assistant" => markdown_body(&text, width, cwd, Some(&mut self.diagrams)),
+                "assistant" | "command" => {
+                    markdown_body(&text, width, cwd, Some(&mut self.diagrams))
+                }
                 "markdown" => markdown(&text, width, cwd),
                 "shortcuts" => {
                     let groups: Vec<Vec<Lines>> = self

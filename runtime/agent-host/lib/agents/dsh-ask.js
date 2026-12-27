@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { puaHome } from './pua-home.js';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const MCP_SCRIPT = fileURLToPath(new URL('./dsh-ask-mcp.js', import.meta.url));
 
 export async function dshMcpServers(cwd, key) {
-  const file = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'pua', 'ask.json');
+  const file = join(puaHome(), 'ask.json');
   let discovery;
   try { discovery = JSON.parse(await readFile(file, 'utf8')); } catch { return []; }
   const { url, token } = discovery ?? {};

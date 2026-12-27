@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { homedir } from 'node:os';
+import { puaHome } from './pua-home.js';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -130,9 +130,9 @@ export function createDshAsk(getController, { maxWaitMs = ASK_TIMEOUT_MS } = {})
   return {
     publish() {
       return published ??= (async () => {
-        const file = join(process.env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'pua', 'ask.json');
+        const file = join(puaHome(), 'ask.json');
         const temporary = `${file}.${randomUUID()}.tmp`, body = `${JSON.stringify({ url: await listen(), token })}\n`;
-        await mkdir(dirname(file), { recursive: true });
+        await mkdir(dirname(file), { recursive: true, mode: 0o700 });
         try {
           await writeFile(temporary, body, { flag: 'wx', mode: 0o600 });
           await rename(temporary, file);
