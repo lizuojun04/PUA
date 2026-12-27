@@ -2053,6 +2053,35 @@ fn thinking_preview_tracks_visual_lines_and_folds_before_the_reply() {
 }
 
 #[test]
+fn thinking_time_is_muted_in_live_expanded_and_collapsed_rows() {
+    let mut s = home();
+    for (done, expanded) in [(false, false), (true, false), (true, true)] {
+        s.receive(
+            json!({"head":{"session":true,"id":"a"},"commands":[],"rows":[
+                {"kind":"thinking","duration":8000,"text":"step","done":done},
+                {"kind":"tool","name":"read","text":"error","done":true,"failed":true}
+            ]}),
+        )
+        .unwrap();
+        s.expanded = expanded;
+        let buf = screen(&mut s, 100, 20);
+        let check = |label: &str, fg| {
+            let cells = buf
+                .content
+                .windows(label.len())
+                .find(|cells| cells.iter().map(|c| c.symbol()).collect::<String>() == label)
+                .unwrap_or_else(|| panic!("{label}: {}", rows(&buf)));
+            assert!(cells.iter().all(|cell| cell.fg == fg), "{label}");
+        };
+        check("8s", crate::palette::SUBTEXT0);
+        if done && !expanded {
+            check("1 tool call", crate::palette::SUBTEXT0);
+            check("1 failed", crate::palette::CORAL);
+        }
+    }
+}
+
+#[test]
 fn mixed_activity_folds_per_reply_and_keeps_live_thinking_visible() {
     let mut s = home();
     s.receive(
@@ -2264,9 +2293,11 @@ fn prompt_history_loads_visible_images_and_restores_offsets_without_clobbering_e
     assert_eq!(s.out[0]["imageId"], "a");
     assert_eq!(s.out[1]["imageId"], "b");
     s.out.clear();
-    for id in ["a", "b"] {
-        s.receive(json!({"historyImage":{"draft":"a","imageId":id,"base64":png}}))
-            .unwrap();
+    for (request, id) in [(1, "a"), (2, "b")] {
+        s.receive(
+            json!({"historyImage":{"draft":"a","imageId":id,"base64":png,"request":request}}),
+        )
+        .unwrap();
     }
     let buf = rows(&screen(&mut s, 90, 28));
     assert!(buf.contains('▀') || !s.placements.is_empty(), "{buf}");
@@ -2352,7 +2383,7 @@ fn prompt_actions_keep_draft_and_replace_lost_images_at_their_original_offsets()
     )
     .unwrap();
     screen(&mut s, 110, 32);
-    s.receive(json!({"historyImage":{"draft":"chat","imageId":"a"}}))
+    s.receive(json!({"historyImage":{"draft":"chat","imageId":"a","request":1}}))
         .unwrap();
     let buf = screen(&mut s, 110, 32);
     let text = rows(&buf);
@@ -2492,7 +2523,7 @@ fn block_navigation_follows_prompts_and_copies_unwrapped_source() {
     let buf = screen(&mut s, 108, 18);
     assert!(rows(&buf).contains("Block 3/3"));
     assert_shortcut(&buf, "{/} block");
-    assert_shortcut(&buf, "y copy");
+    assert_shortcut(&buf, "y code");
     press(&mut s, Char('y'));
     assert_eq!(s.out.pop().unwrap()["text"], "last\n");
     press(&mut s, Char('['));

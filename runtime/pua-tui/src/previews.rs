@@ -14,6 +14,10 @@ pub struct Preview {
 }
 
 impl Preview {
+    pub fn bytes(&self) -> usize {
+        self.pixels.as_bytes().len() + self.texture.as_ref().map_or(0, Texture::bytes)
+    }
+
     pub fn ratio(&self) -> f32 {
         if self.pixels.width() == 0 {
             return 2.;

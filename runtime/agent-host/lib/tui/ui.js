@@ -101,7 +101,13 @@ export class UI {
   async confirm(title, detail = '') {
     if (!(await this.choose(title, [option('Cancel', false), option('Confirm', true)], detail))) throw cancel;
   }
-  async view(title, data, kind = 'assistant', gallery = false) {
+  async view(title, data, kind = 'assistant', gallery = false, asset) {
+    if (asset) {
+      // Let the renderer reuse decoded pixels before reading the original over SSH.
+      const show = text => this.ask({ title, view: { kind, asset, text }, gallery });
+      const { step } = await show();
+      return step === 'load' ? (await show(await data())).step : step;
+    }
     const text = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
     const result = await this.ask({ title, view: { kind, text: text || 'No content' }, gallery });
     return result.step;

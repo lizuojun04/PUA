@@ -60,7 +60,7 @@ impl Row {
             ]);
             if let Some(ms) = self.duration.or_else(|| self.since.map(elapsed)) {
                 line.push_span(" · ".dark_gray());
-                line.push_span(duration(ms).fg(palette::AQUA));
+                line.push_span(duration(ms).gray());
             }
             return line;
         }

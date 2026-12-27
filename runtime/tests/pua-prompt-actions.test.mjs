@@ -79,7 +79,7 @@ test('F1 gallery skips missing photos, keeps later ones and reports an entirely 
   const log = new Transcript();
   log.apply({events:[{type:'user.message', id:'u', text:'', images:[{id:'a'},{id:'b'}]}]});
   let shown;
-  const view = {log, id:'chat', ui:{finish(){},view:async (_, data)=>{shown=data;}},
+  const view = {log, id:'chat', ui:{finish(){},view:async (_, load)=>{shown=await load();}},
     call: async (_, {imageId}) => {
       if (imageId==='a') throw Object.assign(Error('gone'),{code:'not-found'});
       return png;

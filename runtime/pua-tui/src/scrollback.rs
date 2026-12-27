@@ -34,6 +34,13 @@ impl Block {
     }
 }
 
+pub struct Media {
+    pub row: usize,
+    pub slot: usize,
+    pub start: usize,
+    pub end: usize,
+}
+
 #[derive(Default)]
 pub struct Transcript {
     width: usize,
@@ -44,6 +51,7 @@ pub struct Transcript {
     lines: Vec<Entry>,
     prompts: Vec<usize>,
     blocks: Vec<Block>,
+    pub media: Vec<Media>,
     selected: Option<usize>,
     pub tmux: bool,
 }
@@ -54,6 +62,7 @@ impl Transcript {
         self.width = 0;
         self.prompts.clear();
         self.blocks.clear();
+        self.media.clear();
         self.clear_block();
     }
 
@@ -106,6 +115,28 @@ impl Transcript {
 
     pub fn block_status(&self) -> Option<(usize, usize)> {
         self.selected.map(|i| (i + 1, self.blocks.len()))
+    }
+
+    pub fn media_at(&self, top: usize, page: usize) -> Option<usize> {
+        // Cells and inline formulas may share a line. Keep Markdown order for ties.
+        let next = self.prompt(top, true).unwrap_or(self.lines.len());
+        let start = self
+            .prompts
+            .iter()
+            .rev()
+            .find(|&&p| p <= top)
+            .copied()
+            .unwrap_or(0);
+        self.media
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, m)| {
+                let visible = m.end > top && m.start < top + page;
+                let in_reply = m.start >= start && m.start < next;
+                let distance = m.start.saturating_sub(top) + (top + 1).saturating_sub(m.end);
+                (!visible, !visible && !in_reply, distance)
+            })
+            .map(|(index, _)| index)
     }
 
     pub fn prompt(&self, top: usize, next: bool) -> Option<usize> {
@@ -177,6 +208,7 @@ impl Transcript {
                 (b.id, reading.unwrap_or(0).saturating_sub(b.start))
             });
             self.blocks.clear();
+            self.media.clear();
             let mut i = 0;
             while i < rows.len() {
                 if !expanded && rows[i].is_activity() {
@@ -242,6 +274,16 @@ impl Transcript {
                 }
                 if row.kind == "user" {
                     self.prompts.push(self.lines.len());
+                }
+                for (slot, diagram) in row.diagrams.iter().enumerate() {
+                    if let Some(lines) = diagram.lines_in_row() {
+                        self.media.push(Media {
+                            row: i,
+                            slot,
+                            start: self.lines.len() + lines.start,
+                            end: self.lines.len() + lines.end,
+                        });
+                    }
                 }
                 for (n, snippet) in row.snippets.iter().enumerate() {
                     let start = self.lines.len() + snippet.lines.start;

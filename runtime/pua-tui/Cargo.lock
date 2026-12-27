@@ -983,6 +983,7 @@ dependencies = [
  "htmd",
  "image",
  "latex-rust",
+ "lru",
  "mmdflux",
  "oxmaid",
  "percent-encoding",

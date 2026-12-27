@@ -187,10 +187,13 @@ impl State {
         } else {
             palette::SKY
         };
+        if self.menu.is_some() || self.visual.preview.is_some() {
+            self.trim_diagrams(None);
+        }
         if self.menu.is_some() {
             self.overlay(f, accent);
-        } else if let Some(preview) = &mut self.visual.preview {
-            preview.draw(f, &mut self.placements, &self.notice);
+        } else if self.visual.preview.is_some() {
+            self.draw_preview(f);
         } else {
             let chat = self.draw_panels(f, accent);
             if !chat.is_empty() {
@@ -448,25 +451,31 @@ impl State {
                     ]),
                 );
             }
-            let len = self.transcript.layout(
-                &mut self.rows,
-                self.head["cwd"].as_str().unwrap_or_default(),
-                r.width.into(),
-                self.expanded,
-                busy || h("status") == "Waiting",
-                &mut self.draft.scroll,
-            );
             let height = (bottom as usize).saturating_sub(fixed);
             if !showing {
                 self.page = height;
             }
-            self.max_scroll = len.saturating_sub(height);
-            let limit = if self.reading {
-                len.saturating_sub(1)
-            } else {
-                self.max_scroll
+            let (len, start) = loop {
+                let len = self.transcript.layout(
+                    &mut self.rows,
+                    self.head["cwd"].as_str().unwrap_or_default(),
+                    r.width.into(),
+                    self.expanded,
+                    busy || self.head["status"] == "Waiting",
+                    &mut self.draft.scroll,
+                );
+                self.max_scroll = len.saturating_sub(height);
+                let limit = if self.reading {
+                    len.saturating_sub(1)
+                } else {
+                    self.max_scroll
+                };
+                let start = self.draft.scroll.unwrap_or(self.max_scroll).min(limit);
+                if !self.restore_diagrams(start, height) {
+                    break (len, start);
+                }
             };
-            let start = self.draft.scroll.unwrap_or(self.max_scroll).min(limit);
+            self.trim_diagrams(Some(start..start + height));
             if self.expanded {
                 for (row, _) in self.transcript.visible_rows(start, height) {
                     let item = &mut self.rows[row];
@@ -498,7 +507,7 @@ impl State {
                     Some((index, count)) => format!("Block {index}/{count}"),
                     None => format!("{}/{}", (start + 1).min(len), len),
                 };
-                let keys = if !self.transcript.has_blocks() && self.visual.visible() {
+                let keys = if !self.transcript.has_blocks() && !self.transcript.media.is_empty() {
                     [
                         "[/] prompt · Enter actions · c reply · C prompt · i images · m preview · b/f page · q back",
                         "[/] prompt · Enter actions · m preview · b/f page · q back",
@@ -512,19 +521,19 @@ impl State {
                         "[/] · Enter actions · b/f · q back",
                         "[/] · Enter · q back",
                     ]
-                } else if self.visual.visible() {
+                } else if !self.transcript.media.is_empty() {
                     [
-                        "[/] prompt · Enter actions · c reply · C prompt · i images · {/} block · y copy · m preview · b/f page · q back",
-                        "[/] prompt · {/} block · y copy · Enter actions · m preview · b/f page · q back",
-                        "[/] · {/} block · y copy · m preview · b/f · q back",
-                        "{/} · y copy · m preview · q back",
+                        "[/] prompt · Enter actions · c reply · C prompt · i images · {/} block · y code · m preview · b/f page · q back",
+                        "[/] prompt · {/} block · y code · Enter actions · m preview · b/f page · q back",
+                        "[/] · {/} block · y code · m preview · b/f · q back",
+                        "{/} · y code · m preview · q back",
                     ]
                 } else {
                     [
-                        "[/] prompt · Enter actions · c reply · C prompt · i images · {/} block · y copy · b/f page · q back",
-                        "b/f page · [/] prompt · {/} block · y copy · Enter actions · q back",
-                        "[/] · {/} block · y copy · b/f page · q back",
-                        "[/] · {/} block · y copy · q back",
+                        "[/] prompt · Enter actions · c reply · C prompt · i images · {/} block · y code · b/f page · q back",
+                        "b/f page · [/] prompt · {/} block · y code · Enter actions · q back",
+                        "[/] · {/} block · y code · b/f page · q back",
+                        "[/] · {/} block · y code · q back",
                     ]
                 }
                 .into_iter()

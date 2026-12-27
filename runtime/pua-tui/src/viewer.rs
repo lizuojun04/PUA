@@ -8,11 +8,13 @@ use image::{DynamicImage, GenericImageView, ImageFormat};
 use ratatui::{prelude::*, widgets::Paragraph};
 use serde_json::{Value, json};
 
+#[derive(Clone)]
 enum Picture {
     Graphic(Texture),
-    Blocks(DynamicImage),
+    Blocks(std::rc::Rc<DynamicImage>),
 }
 
+#[derive(Clone)]
 pub struct Viewer {
     picture: Picture,
     size: (f32, f32),
@@ -23,6 +25,12 @@ pub struct Viewer {
 }
 
 impl Viewer {
+    pub fn bytes(&self) -> usize {
+        match &self.picture {
+            Picture::Blocks(img) => img.as_bytes().len(),
+            Picture::Graphic(t) => t.bytes(),
+        }
+    }
     pub fn new(data: String) -> Option<Self> {
         let bytes = STANDARD.decode(&data).ok()?;
         let format = image::guess_format(&bytes).ok()?;
@@ -35,7 +43,7 @@ impl Viewer {
         let (w, h) = image.dimensions();
         Some(match texture {
             Some(texture) => Self::graphic(texture, w, h),
-            None => Self::from_picture(Picture::Blocks(image), w, h),
+            None => Self::from_picture(Picture::Blocks(image.into()), w, h),
         })
     }
 

@@ -1,0 +1,325 @@
+use super::{Art, Diagram, Kind};
+use crate::{previews::Preview, viewer::Viewer};
+use lru::LruCache;
+use std::{rc::Rc, sync::Arc};
+
+// The draft id includes the host alias, session key and backend. Relative
+// Markdown paths are also scoped to the workspace that resolved them.
+#[derive(Clone, Eq, Hash, PartialEq)]
+enum Resource {
+    Diagram(Kind, Arc<str>, bool),
+    Thumbnail(String),
+    Gallery(String),
+}
+
+#[derive(Clone, Eq, Hash, PartialEq)]
+pub(super) struct Key {
+    draft: Rc<str>,
+    cwd: Rc<str>,
+    resource: Resource,
+}
+
+enum Asset {
+    Download(String),
+    Rendered(Art),
+    Thumbnail(Rc<Preview>),
+    Gallery(Viewer),
+}
+
+pub struct Cache {
+    draft: Rc<str>,
+    cwd: Rc<str>,
+    entries: LruCache<Key, (Asset, usize)>,
+    bytes: usize,
+    limit: usize,
+    pub(super) trimmed: bool,
+}
+
+impl Default for Cache {
+    fn default() -> Self {
+        Self {
+            draft: Rc::default(),
+            cwd: Rc::default(),
+            entries: LruCache::unbounded(),
+            bytes: 0,
+            limit: 128 * 1024 * 1024,
+            trimmed: false,
+        }
+    }
+}
+
+impl Cache {
+    pub fn scope(&mut self, draft: &str, cwd: &str) {
+        if &*self.draft != draft || &*self.cwd != cwd {
+            self.draft = draft.into();
+            self.cwd = cwd.into();
+        }
+    }
+
+    fn key(&self, resource: Resource) -> Key {
+        Key {
+            draft: self.draft.clone(),
+            cwd: self.cwd.clone(),
+            resource,
+        }
+    }
+
+    fn insert(&mut self, key: Key, value: Asset, payload: usize) {
+        let name = match &key.resource {
+            Resource::Diagram(_, s, _) => s.len(),
+            Resource::Thumbnail(id) | Resource::Gallery(id) => id.capacity(),
+        };
+        let bytes =
+            payload + name + size_of::<(Key, Asset, usize)>() + key.draft.len() + key.cwd.len();
+        if let Some((_, old)) = self.entries.pop(&key) {
+            self.bytes -= old;
+        }
+        if bytes > self.limit {
+            self.trimmed = true;
+            return;
+        }
+        while self.bytes + bytes > self.limit {
+            let (_, (_, old)) = self.entries.pop_lru().unwrap();
+            self.bytes -= old;
+            self.trimmed = true;
+        }
+        self.entries.put(key, (value, bytes));
+        self.bytes += bytes;
+    }
+
+    pub(super) fn diagram_key(&self, d: &Diagram) -> Key {
+        self.source_key(d.kind, &d.src, d.cell.is_some())
+    }
+
+    pub(super) fn source_key(&self, kind: Kind, src: &Arc<str>, table: bool) -> Key {
+        self.key(Resource::Diagram(
+            kind,
+            src.clone(),
+            table && kind != Kind::Picture,
+        ))
+    }
+
+    // A reply can arrive after scrolling away, or while the decoder is busy.
+    // Account for it in the same budget until a visible item consumes it.
+    pub(super) fn download(&mut self, src: &Arc<str>, data: &str) {
+        let key = self.source_key(Kind::Picture, src, false);
+        if !self.contains(&key) {
+            self.insert(key, Asset::Download(data.to_owned()), data.len());
+        }
+    }
+
+    pub(super) fn take_download(&mut self, key: &Key) -> Option<String> {
+        if !matches!(self.entries.peek(key), Some((Asset::Download(_), _))) {
+            return None;
+        }
+        let (Asset::Download(data), bytes) = self.entries.pop(key)? else {
+            unreachable!()
+        };
+        self.bytes -= bytes;
+        Some(data)
+    }
+
+    pub(super) fn rendered(&mut self, key: &Key) -> Option<&Art> {
+        match self.entries.get(key)? {
+            (Asset::Rendered(art), _) => Some(art),
+            _ => None,
+        }
+    }
+
+    pub(super) fn contains(&self, key: &Key) -> bool {
+        self.entries.contains(key)
+    }
+
+    pub(super) fn store_art(&mut self, key: Key, art: &Art) {
+        let bytes = match art {
+            Art::Image(t, ..) => t.bytes(),
+            Art::Text(lines) => {
+                lines.capacity() * size_of::<ratatui::text::Line>()
+                    + lines
+                        .iter()
+                        .map(|l| {
+                            l.spans.capacity() * size_of::<ratatui::text::Span>()
+                                + l.spans.iter().map(|s| s.content.len()).sum::<usize>()
+                        })
+                        .sum::<usize>()
+            }
+            Art::Source => return,
+        };
+        self.insert(key, Asset::Rendered(art.clone()), bytes);
+    }
+
+    pub fn thumbnail(&mut self, id: &str) -> Option<Rc<Preview>> {
+        match self
+            .entries
+            .get(&self.key(Resource::Thumbnail(id.into())))?
+        {
+            (Asset::Thumbnail(t), _) => Some(t.clone()),
+            _ => None,
+        }
+    }
+
+    pub fn store_thumbnail(&mut self, id: &str, thumb: Rc<Preview>) {
+        let bytes = thumb.bytes();
+        self.insert(
+            self.key(Resource::Thumbnail(id.into())),
+            Asset::Thumbnail(thumb),
+            bytes,
+        );
+    }
+
+    pub fn gallery(&mut self, id: &str) -> Option<Viewer> {
+        match self.entries.get(&self.key(Resource::Gallery(id.into())))? {
+            (Asset::Gallery(v), _) => Some(v.clone()),
+            _ => None,
+        }
+    }
+
+    pub fn store_gallery(&mut self, id: &str, viewer: &Viewer) {
+        self.insert(
+            self.key(Resource::Gallery(id.into())),
+            Asset::Gallery(viewer.clone()),
+            viewer.bytes(),
+        );
+    }
+
+    pub fn forget(&mut self, draft: &str) {
+        self.remove_if(|k| &*k.draft == draft)
+    }
+
+    fn remove_if(&mut self, remove: impl Fn(&Key) -> bool) {
+        let keys: Vec<_> = self
+            .entries
+            .iter()
+            .filter(|(k, _)| remove(k))
+            .map(|(k, _)| k.clone())
+            .collect();
+        for key in keys {
+            self.bytes -= self.entries.pop(&key).unwrap().1;
+        }
+    }
+}
+
+fn image_path(cwd: &str, raw: &str) -> std::path::PathBuf {
+    let mut path = std::path::PathBuf::from(cwd);
+    for part in std::path::Path::new(raw).components() {
+        match part {
+            std::path::Component::ParentDir => {
+                path.pop();
+            }
+            other => path.push(other),
+        }
+    }
+    path
+}
+
+fn changed(cwd: &str, url: &str, paths: &serde_json::Value) -> bool {
+    if ["https:", "http:", "data:"]
+        .iter()
+        .any(|p| url.starts_with(p))
+    {
+        return false;
+    }
+    let local = url
+        .strip_prefix("file://")
+        .or_else(|| url.strip_prefix("sandbox:"))
+        .unwrap_or(url);
+    let raw = local.split(['?', '#']).next().unwrap();
+    let decoded = percent_encoding::percent_decode_str(raw).decode_utf8_lossy();
+    let src = image_path(cwd, &decoded);
+    paths
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str())
+        .any(|p| image_path(cwd, p) == src)
+}
+
+impl super::State {
+    pub fn invalidate_media(&mut self, changes: &serde_json::Value) {
+        let Some(draft) = changes["draft"].as_str() else {
+            return;
+        };
+        let paths = &changes["paths"];
+        let ids = &changes["images"];
+        self.visual.cache.remove_if(|key| {
+            &*key.draft == draft
+                && match &key.resource {
+                    Resource::Diagram(Kind::Picture, src, _) => changed(&key.cwd, src, paths),
+                    Resource::Thumbnail(id) => {
+                        ids.as_array().is_some_and(|v| v.iter().any(|i| i == id))
+                    }
+                    Resource::Gallery(id) => {
+                        ids.as_array().is_some_and(|v| v.iter().any(|i| i == id))
+                    }
+                    _ => false,
+                }
+        });
+        if self.head["id"] != draft {
+            return;
+        }
+        for id in ids
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str())
+        {
+            self.forget_thumbnail(id);
+        }
+        let cwd = self.head["cwd"].as_str().unwrap_or_default();
+        let mut reload = false;
+        for row in &mut self.rows {
+            let mut dirty = false;
+            for d in &mut row.diagrams {
+                if d.kind != Kind::Picture || !changed(cwd, &d.src, paths) {
+                    continue;
+                }
+                // New identity rejects results from an earlier in-flight render.
+                d.src = Arc::from(&*d.src);
+                d.art = None;
+                d.request = None;
+                if let Some(cell) = &mut d.cell {
+                    cell.fitted = None;
+                }
+                dirty = true;
+            }
+            if dirty {
+                row.invalidate_text();
+                reload = true;
+            }
+        }
+        if reload {
+            self.transcript.invalidate();
+            self.refresh_preview();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::graphics::{Mode, Texture};
+
+    #[test]
+    fn budget_evicts_least_recent_and_oversize_never_flushes_other_entries() {
+        let mut cache = Cache::default();
+        let art = Art::Image(Texture::from_png(Mode::Kitty, "x".repeat(1024)), 1, 1);
+        let [a, b, c] =
+            ["a", "b", "c"].map(|name| cache.source_key(Kind::Picture, &name.into(), false));
+        cache.store_art(a.clone(), &art);
+        cache.limit = 2 * cache.bytes;
+        cache.store_art(b.clone(), &art);
+        assert!(cache.rendered(&a).is_some());
+        cache.store_art(c.clone(), &art);
+        assert_eq!(cache.bytes, cache.limit);
+        assert!(cache.contains(&a) && !cache.contains(&b) && cache.contains(&c));
+        let huge = Art::Image(
+            Texture::from_png(Mode::Kitty, "z".repeat(cache.limit + 1)),
+            1,
+            1,
+        );
+        cache.store_art(b.clone(), &huge);
+        assert!(cache.contains(&a) && !cache.contains(&b) && cache.contains(&c));
+        cache.forget("");
+        assert_eq!(cache.bytes, 0);
+    }
+}

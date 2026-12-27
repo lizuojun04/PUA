@@ -197,9 +197,9 @@ fn main() -> Result<()> {
             let covering = state.menu.is_some() || state.visual.preview.is_some();
             if overlay != covering {
                 overlay = covering;
-                graphics.clear(terminal.backend_mut())?;
-                terminal.backend_mut().write_all(b"\x1b[2J\x1b[H")?;
-                terminal.swap_buffers();
+                // ED 2 discards hidden textures on Kitty. Let ratatui diff the
+                // overlay against the existing text instead of clearing the screen.
+                graphics.hide(terminal.backend_mut())?;
             }
             let image_colors = no_color
                 && state.menu.as_ref().map_or_else(

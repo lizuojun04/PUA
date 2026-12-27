@@ -16,31 +16,68 @@ pub struct Preview {
 }
 
 impl State {
-    pub fn open_diagram(&mut self, index: usize) {
-        let Some(&(i, k)) = self.visual.visible.get(index) else {
-            self.notice = "No formula, image or diagram in view".into();
-            return;
-        };
-        let Some(d) = self.rows.get(i).and_then(|r| r.diagrams.get(k)) else {
-            return;
-        };
-        let (image, text) = match &d.art {
-            Some(Art::Image(texture, w, h)) => {
-                (Some(Viewer::graphic(texture.clone(), *w, *h)), vec![])
+    pub fn open_diagram(&mut self, top: usize) {
+        if let Some(index) = self.transcript.media_at(top, self.page) {
+            self.select_diagram(index);
+        } else {
+            self.notice = "No formula, image or diagram in this conversation".into();
+        }
+    }
+
+    pub(super) fn refresh_preview(&mut self) {
+        if let Some(p) = &self.visual.preview {
+            let m = &self.transcript.media[p.index];
+            if self.rows[m.row]
+                .diagrams
+                .get(m.slot)
+                .is_some_and(|d| !Arc::ptr_eq(&p.source, &d.src))
+            {
+                self.select_diagram(p.index);
             }
-            Some(Art::Text(lines)) => (None, lines.clone()),
-            _ => return,
+        }
+    }
+
+    fn select_diagram(&mut self, index: usize) {
+        let item = &self.transcript.media[index];
+        let Some(d) = self.rows[item.row].diagrams.get(item.slot) else {
+            self.visual.reset();
+            return;
         };
         self.visual.preview = Some(Preview {
             index,
-            count: self.visual.visible.len(),
+            count: self.transcript.media.len(),
             kind: d.kind,
             source: d.src.clone(),
             show_source: false,
-            image,
-            text,
+            image: None,
+            text: vec![],
             scroll: (0, 0),
         });
+    }
+
+    pub fn draw_preview(&mut self, f: &mut Frame) {
+        let p = self.visual.preview.as_ref().unwrap();
+        let (i, n) = (p.index, p.count);
+        self.prepare_window(i, n);
+        let p = self.visual.preview.as_mut().unwrap();
+        let m = &self.transcript.media[i];
+        if p.image.is_none() && p.text.is_empty() {
+            let art = self.rows[m.row]
+                .diagrams
+                .get(m.slot)
+                .and_then(|d| d.art.as_ref())
+                .or_else(|| self.visual.window.art(&p.source));
+            match art {
+                Some(Art::Image(t, w, h)) => p.image = Some(Viewer::graphic(t.clone(), *w, *h)),
+                Some(Art::Text(lines)) => p.text = lines.as_ref().clone(),
+                Some(Art::Source) if p.kind == Kind::Picture => {
+                    p.text = vec![Line::from("[Image not found]".fg(palette::CORAL))]
+                }
+                Some(Art::Source) => p.show_source = true,
+                None => {}
+            }
+        }
+        p.draw(f, &mut self.placements, &self.notice);
     }
 
     pub fn diagram_event(&mut self, event: &Event) -> bool {
@@ -67,7 +104,10 @@ impl State {
         };
         self.notice.clear();
         match key {
-            Esc | Char('q' | 'm') | F(1) => self.visual.preview = None,
+            Esc | Char('q' | 'm') | F(1) => {
+                self.visual.preview = None;
+                self.visual.window.clear();
+            }
             Char('c') if matches!(p.kind, Kind::Inline | Kind::Display) => {
                 self.out.push(serde_json::json!({
                     "action":"copyFormula", "draft":self.head["id"], "text":p.source.trim()
@@ -79,7 +119,7 @@ impl State {
             }
             Char('p' | 'n') if p.count > 1 => {
                 let index = (p.index + if key == Char('p') { p.count - 1 } else { 1 }) % p.count;
-                self.open_diagram(index);
+                self.select_diagram(index);
             }
             _ if p.graphic() => p.image.as_mut().unwrap().adjust(key),
             Char('h') | Left => p.scroll.1 = p.scroll.1.saturating_sub(4),
@@ -136,6 +176,8 @@ impl Preview {
                     .lines()
                     .map(|s| Line::from(s.to_owned()))
                     .collect()
+            } else if self.text.is_empty() {
+                vec![Line::from("Loading…".fg(palette::SUBTEXT0))]
             } else {
                 self.text.clone()
             };
@@ -162,9 +204,9 @@ impl Preview {
             hints = hints.replace("0 fit  1 actual  ", "");
         }
         if label.width() + 3 + hints.len() > width {
-            label = Line::default();
+            label = Line::from(format!("{title}{page}").fg(palette::AQUA).bold());
         }
-        if hints.len() + 3 > width {
+        if label.width() + hints.len() + 3 > width {
             hints = if self.kind == Kind::Picture {
                 String::new()
             } else {
@@ -181,7 +223,17 @@ impl Preview {
             }
             hints.push_str("hjkl  q/m");
         }
-        if !label.spans.is_empty() {
+        if label.width() + 3 + hints.len() > width {
+            label = Line::from(page.trim().to_owned().fg(palette::AQUA).bold());
+        }
+        if label.width() + 3 + hints.len() > width {
+            hints = if self.count > 1 {
+                "p/n  q/m".into()
+            } else {
+                "q/m".into()
+            };
+        }
+        if label.width() > 0 {
             label.push_span("   ");
         }
         label.spans.extend(palette::hint_spans(&hints));

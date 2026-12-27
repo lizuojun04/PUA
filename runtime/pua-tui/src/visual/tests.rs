@@ -1,3 +1,5 @@
+mod cycle;
+mod reuse;
 use super::*;
 use crate::interaction_tests::{press, rows, screen};
 use crossterm::event::KeyCode::*;
@@ -12,6 +14,22 @@ fn chat(text: &str) -> State {
         "rows":[{"kind":"assistant","text":text}]}))
         .unwrap();
     s
+}
+
+fn visible(s: &State) -> Vec<(usize, usize)> {
+    let top = s.draft.scroll.unwrap_or(s.max_scroll);
+    s.transcript
+        .media
+        .iter()
+        .filter(|m| m.start < top + s.page && m.end > top)
+        .filter(|m| {
+            matches!(
+                s.rows[m.row].diagrams[m.slot].art,
+                Some(Art::Image(..) | Art::Text(_))
+            )
+        })
+        .map(|m| (m.row, m.slot))
+        .collect()
 }
 
 fn rendered(s: &mut State, width: u16) -> String {
@@ -53,7 +71,7 @@ fn multiple_diagrams_and_source_are_local_to_reading_mode() {
     ));
     let text = rendered(&mut s, 96);
     assert!(text.contains("Browser") && text.contains("Hello"), "{text}");
-    assert_eq!(s.visual.visible.len(), 2);
+    assert_eq!(visible(&s).len(), 2);
     press(&mut s, F(1));
     assert!(rows(&screen(&mut s, 96, 38)).contains("m preview"));
     press(&mut s, Char('m'));
@@ -87,7 +105,7 @@ fn unicode_diagram_can_pan_when_narrow_and_refits_on_resize() {
 fn invalid_or_unsupported_diagram_keeps_readable_source() {
     let mut s = chat("```mermaid\nunknownDiagram\nraw text\n```");
     assert!(rendered(&mut s, 72).contains("raw text"));
-    assert!(!s.visual.visible());
+    assert!(visible(&s).is_empty());
     assert!(matches!(s.rows[0].diagrams[0].art, Some(Art::Source)));
 }
 
@@ -101,7 +119,7 @@ fn late_render_cannot_land_in_a_different_session() {
         .unwrap();
     let result = rendered(&mut s, 80);
     assert!(!result.contains("Browser") && result.contains("Y"));
-    assert_eq!(s.visual.visible.len(), 1);
+    assert_eq!(visible(&s).len(), 1);
 }
 
 #[test]
@@ -152,7 +170,7 @@ fn offscreen_diagrams_are_not_rendered_until_scrolled_into_view() {
     let mut s = chat(&format!("{GRAPH}\n\n{}", "Other text\n".repeat(50)));
     screen(&mut s, 80, 20);
     assert!(s.visual.job.is_none());
-    assert!(!s.visual.visible());
+    assert!(visible(&s).is_empty());
     press(&mut s, F(1));
     press(&mut s, Home);
     assert!(rendered(&mut s, 80).contains("Browser"));
@@ -192,7 +210,7 @@ let s = $a$;
     ] {
         assert!(text.contains(part), "{part}: {text}");
     }
-    assert_eq!(s.visual.visible.len(), 5, "{text}");
+    assert_eq!(visible(&s).len(), 5, "{text}");
 }
 
 const FORMULAS: &str = r"当 $\alpha > 0$ 时，积分为
@@ -254,19 +272,19 @@ fn text_math_uses_vertical_layout_in_blocks_and_flat_layout_in_tables() {
         assert!(text.contains(expected), "{expected}: {text}");
     }
     assert!(s.placements.is_empty());
-    assert_eq!(s.visual.visible.len(), 6);
+    assert_eq!(visible(&s).len(), 6);
 }
 
 #[test]
 fn streamed_math_and_mermaid_share_the_viewer_without_consuming_unclosed_input() {
     let mut s = chat(&format!("{GRAPH}\n\n$$\\frac{{a}}{{b}}"));
     assert!(rendered(&mut s, 80).contains(r"\frac"));
-    assert_eq!(s.visual.visible.len(), 1);
+    assert_eq!(visible(&s).len(), 1);
     s.receive(json!({"edits":[[0,{"append":"$$\n\n$\\unknown{foo}$"}]]}))
         .unwrap();
     let text = rendered(&mut s, 80);
     assert!(text.contains(r"\unknown{foo}"), "{text}");
-    assert_eq!(s.visual.visible.len(), 2);
+    assert_eq!(visible(&s).len(), 2);
     press(&mut s, F(1));
     press(&mut s, Char('m'));
     press(&mut s, Char('n'));
@@ -370,7 +388,7 @@ fn picture_frames_have_one_gap_after_content_and_none_at_the_start() {
     let row = &mut s.rows[0];
     row.lines(80, false, "");
     for d in &mut row.diagrams {
-        d.art = Some(Art::Text(vec!["pixels".into()]));
+        d.art = Some(Art::Text(vec!["pixels".into()].into()));
     }
     row.invalidate_text();
     for width in [80, 26] {
@@ -378,7 +396,7 @@ fn picture_frames_have_one_gap_after_content_and_none_at_the_start() {
         let frames: Vec<_> = lines
             .iter()
             .enumerate()
-            .filter(|(_, line)| line.to_string().starts_with("╭─ image"))
+            .filter(|(_, line)| line.to_string().starts_with("╭─  image"))
             .map(|(i, _)| i)
             .collect();
         assert_eq!(frames.len(), 5);
@@ -551,7 +569,7 @@ fn adjacent_display_formulas_share_a_frame_but_keep_individual_previews() {
             assert_eq!(text.matches('╭').count(), 3, "{text}");
             assert_eq!(text.matches('╰').count(), 3);
             assert_eq!(s.placements.len(), 6);
-            assert_eq!(s.visual.visible.len(), 6);
+            assert_eq!(visible(&s).len(), 6);
             for i in [0, 1, 3] {
                 let upper = s.placements[i].area;
                 let lower = s.placements[i + 1].area;
@@ -627,7 +645,8 @@ fn content_frames_use_muted_edges_and_hints_with_bright_titles() {
             continue;
         };
         let code = cells[x + 3].symbol() == "";
-        let start = if code { 5 } else { 3 };
+        let picture = cells[x + 3].symbol() == "";
+        let start = if code || picture { 5 } else { 3 };
         let title = cells[x + start..]
             .iter()
             .take_while(|c| c.symbol() != " ")
@@ -638,6 +657,8 @@ fn content_frames_use_muted_edges_and_hints_with_bright_titles() {
             let expected = if (3..start + title.len()).contains(&i) {
                 if code {
                     Color::from_u32(0xffbc03)
+                } else if picture {
+                    Color::from_u32(0x00bcd4)
                 } else {
                     palette::AQUA
                 }
@@ -653,24 +674,27 @@ fn content_frames_use_muted_edges_and_hints_with_bright_titles() {
 }
 
 #[test]
-fn scrolling_inside_a_shared_frame_only_previews_visible_formulas() {
+fn scrolling_inside_a_shared_frame_anchors_the_full_formula_cycle() {
     let mut s = chat(&("$$x$$\n\n".repeat(6) + "$$y$$"));
     s.visual.mode = Mode::Kitty;
     rendered(&mut s, 80);
     press(&mut s, F(1));
     press(&mut s, Home);
     screen(&mut s, 80, 12);
-    assert_eq!(s.visual.visible.first(), Some(&(0, 0)));
-    assert!(s.visual.visible.len() < 7);
+    assert_eq!(visible(&s).first(), Some(&(0, 0)));
+    assert!(visible(&s).len() < 7);
     press(&mut s, End);
     screen(&mut s, 80, 12);
-    assert_ne!(s.visual.visible.first(), Some(&(0, 0)));
-    assert_eq!(s.visual.visible.last(), Some(&(0, 6)));
-    assert_eq!(s.placements.len(), s.visual.visible.len());
+    assert_ne!(visible(&s).first(), Some(&(0, 0)));
+    assert_eq!(visible(&s).last(), Some(&(0, 6)));
+    let first = visible(&s)[0].1;
+    assert_eq!(s.placements.len(), visible(&s).len());
     press(&mut s, Char('m'));
+    assert!(rows(&screen(&mut s, 80, 12)).contains(&format!("Formula {}/7", first + 1)));
     press(&mut s, Char('p'));
+    assert!(rows(&screen(&mut s, 80, 12)).contains(&format!("Formula {first}/7")));
     press(&mut s, Char('c'));
-    assert_eq!(s.out.last().unwrap()["text"], "y");
+    assert_eq!(s.out.last().unwrap()["text"], "x");
 }
 
 #[test]
@@ -700,7 +724,7 @@ outside $$x=2$$ end",
             let after = text.lines().position(|l| l.contains("after")).unwrap();
             assert!(after >= before + 2, "{text}");
             assert!(items[1].left > items[0].left);
-            assert_eq!(s.visual.visible.len(), 7);
+            assert_eq!(visible(&s).len(), 7);
         }
     }
 }
@@ -729,10 +753,12 @@ fn table_pictures_stay_side_by_side_and_preview_in_source_order() {
         for width in [80, 34, 60] {
             let text = rendered(&mut s, width);
             assert!(
-                !text.contains("first") && !text.contains("╭─ image") && text.contains("continued"),
+                !text.contains("first")
+                    && !text.contains("╭─  image")
+                    && text.contains("continued"),
                 "{text}"
             );
-            assert_eq!(s.visual.visible.len(), 3);
+            assert_eq!(visible(&s).len(), 3);
             let d = &s.rows[0].diagrams;
             for cells in d.windows(2) {
                 assert_eq!(cells[0].top, cells[1].top);

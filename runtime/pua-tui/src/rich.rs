@@ -209,10 +209,7 @@ fn code(src: &str, lang: &str) -> Lines {
         })
         .collect()
 }
-pub(crate) fn content_frame(body: Lines, label: &str, hint: &str, width: usize) -> Lines {
-    framed_block(body, label, hint, width, palette::OVERLAY1, palette::AQUA)
-}
-fn framed_block(
+pub(crate) fn framed_block(
     mut body: Lines,
     label: &str,
     hint: &str,
@@ -784,7 +781,7 @@ impl Row {
                 .sum();
             if let Some(ms) = elapsed {
                 line.push_span(" · ".dark_gray());
-                line.push_span(crate::details::duration(ms).fg(palette::AQUA));
+                line.push_span(crate::details::duration(ms).gray());
             }
             if count > 0 {
                 line.push_span(" · ".dark_gray());

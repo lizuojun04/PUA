@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SessionActivity } from '../agent-host/lib/agents/session-activity.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
+import { mediaChanges } from '../agent-host/lib/tui/images.js';
 import { App } from '../agent-host/lib/tui/app.js';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -99,8 +100,10 @@ test('result images in /images use the session scoped host reference', async () 
   };
   let shown;
   app.ui.menu = (_, rows, choose) => choose(rows.find((row) => row.value.id === 'pic').value);
-  app.ui.view = (...args) => {
-    shown = args;
+  app.ui.view = async (title, load, kind, gallery, asset) => {
+    assert.deepEqual(asset, { draft: app.id, id: 'pic' });
+    assert.equal(gallery, false);
+    shown = [title, await load(), kind];
   };
   await app.command('images');
   assert.deepEqual(shown, ['preview.png', 'bytes', 'image']);
@@ -121,8 +124,8 @@ test('/images navigates between drafts and results and fetches only the selected
   };
   app.images.set(app.id, [draft]);
   app.ui.menu = (_, rows, choose) => choose(rows.find((row) => row.label === 'Preview · draft.png').value);
-  app.ui.view = (...args) => {
-    views.push(args);
+  app.ui.view = async (title, load, kind, gallery) => {
+    views.push([title, await load(), kind, gallery]);
     return [-1, 1][views.length - 1];
   };
   await app.command('images');
@@ -374,4 +377,32 @@ test('Claude prompt images use the message timestamp without inheriting an earli
   });
   const { events } = await claudeBackend.catalog.preview('thread');
   assert.deepEqual(events.filter(e => e.images).map(e => e.imageTime), [Date.parse(stamp), undefined]);
+});
+
+test('gallery cache hits navigate without fetching the original from the host', async () => {
+  const requests = [];
+  const steps = ['load', 1, -1];
+  const app = new App(({ menu }) => {
+    requests.push(menu.view);
+    app.ui.answer({ id: menu.id, step: steps.shift() });
+  });
+  let reads = 0;
+  const asset = { draft: 'a', id: 'pic' };
+  const open = () => app.ui.view('Picture', async () => { reads++; return 'data'; }, 'image', true, asset);
+  assert.equal(await open(), 1);
+  assert.equal(await open(), -1);
+  assert.equal(reads, 1);
+  assert.deepEqual(requests.map(view => view.text), [undefined, 'data', undefined]);
+  assert.ok(requests.every(view => view.asset === asset));
+});
+
+test('only confirmed edits and reused image ids invalidate cached media', () => {
+  const frames = [];
+  const app = { id: 'A', log: { pictures: new Map([['old', {}]]) }, ui: { send: f => frames.push(f) } };
+  mediaChanges(app, [{ type: 'user.message', images: [{ id: 'new' }] },
+    { type: 'tool.result', isError: true, structured: { diffs: [{ path: 'wrong' }] } }]);
+  assert.equal(frames.length, 0);
+  mediaChanges(app, [{ type: 'tool.result', images: [{ id: 'old' }],
+    presentation: { diffs: [{ path: 'a', movePath: 'b' }], card: 'files', files: [{ path: 'a' }, { path: 'c' }] } }]);
+  assert.deepEqual(frames, [{ mediaChanges: { draft: 'A', paths: ['a', 'b', 'c'], images: ['old'] } }]);
 });

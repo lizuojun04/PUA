@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
 import { dimensions } from '../agents/image-input.js';
 import { markdownImage } from './markdown-image.js';
-import { prepareImages, historyImage } from './images.js';
+import { prepareImages, historyImage, mediaChanges } from './images.js';
 import { promptAction, promptMime, pastePrompt } from './prompt-actions.js';
 import { copyReply, copyText } from './clipboard.js';
 import { connect } from './link.js';
@@ -129,7 +129,21 @@ export class App extends SessionContext {
         }, 120);
       });
       let proxyError = link.snapshot?.network?.error;
+      let previousLibrary;
+      const forgetDeleted = library => {
+        const drafts = [];
+        for (const [key, entry] of Object.entries(library || {})) {
+          if (entry.deleted && !previousLibrary?.[key]?.deleted) {
+            drafts.push(JSON.stringify([alias, key, key.split('/', 1)[0]]));
+          }
+        }
+        previousLibrary = library;
+        if (drafts.length) this.ui.send({ forgetMedia: drafts });
+      };
+      if (this.links.has(alias)) forgetDeleted(link.snapshot?.library);
+      else previousLibrary = link.snapshot?.library;
       link.receiveState = ({ live, library, network }) => {
+        forgetDeleted(library);
         if (this.link === link && network?.error !== proxyError) {
           this.ui.notice(network?.error ? 'Host proxy unavailable · ' + network.error : 'Host proxy reconnected');
         }
@@ -595,6 +609,7 @@ export class App extends SessionContext {
           this.showRecent();
         }
         const before = this.log.firstPrompt;
+        if (!initial && frame.events) mediaChanges(this, frame.events);
         const edits = this.log.apply(frame);
         if (!initial) for (const event of frame.events || []) {
           if (event.type === 'commands.changed' && !event.parentCallId) this.caps.commands = event.commands;

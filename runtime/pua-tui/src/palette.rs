@@ -3,6 +3,7 @@ use ratatui::prelude::*;
 // High-saturation Sky-Sapphire Blue, Electric Cyan, Lagoon Aqua & Cool Mint-Jade (#37DDB1) spectrum.
 pub const SAPPHIRE: Color = Color::from_u32(0x52bdff);
 pub const SKY: Color = Color::from_u32(0x00e5ff);
+pub const IMAGE_TITLE: Color = Color::from_u32(0x00bcd4);
 pub const AQUA: Color = Color::from_u32(0x24dcd4);
 pub const TEAL: Color = Color::from_u32(0x45e3d8);
 pub const MINT: Color = Color::from_u32(0x37ddb1);

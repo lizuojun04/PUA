@@ -1,11 +1,12 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use image::{DynamicImage, ImageFormat};
+use lru::LruCache;
 use ratatui::prelude::*;
 use std::{
     env,
     io::{self, Cursor, Write},
     process::Command,
-    rc::Rc,
+    rc::{Rc, Weak},
     sync::atomic::{AtomicU32, Ordering},
 };
 
@@ -79,6 +80,7 @@ pub struct Texture {
     id: u32,
     png: Rc<String>,
     tmux: bool,
+    pixels: usize,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -93,6 +95,7 @@ pub struct Crop {
 #[derive(Clone)]
 pub struct Placement {
     texture: Texture,
+    anchor: u8,
     pub area: Rect,
     crop: Option<Crop>,
 }
@@ -112,6 +115,10 @@ impl Texture {
         };
         Some(Self::from_png(mode, png))
     }
+    pub fn bytes(&self) -> usize {
+        self.png.capacity()
+    }
+
     pub fn fit(&self, width: u32, height: u32) -> Option<Self> {
         let bytes = STANDARD.decode(self.png.as_bytes()).ok()?;
         let image = image::load_from_memory_with_format(&bytes, ImageFormat::Png).ok()?;
@@ -131,8 +138,19 @@ impl Texture {
             .wrapping_add(std::process::id());
         let tmux = mode == Mode::Tmux;
         let id = 256 + n;
+        // Account for decoded pixels at the terminal, not compressed PNG size.
+        let pixels = png
+            .get(..32)
+            .and_then(|s| STANDARD.decode(s).ok())
+            .filter(|b| b.starts_with(b"\x89PNG\r\n\x1a\n"))
+            .map_or(png.len(), |b| {
+                let w = u32::from_be_bytes(b[16..20].try_into().unwrap()) as usize;
+                let h = u32::from_be_bytes(b[20..24].try_into().unwrap()) as usize;
+                w.saturating_mul(h).saturating_mul(4)
+            });
         Self {
             id,
+            pixels,
             png: Rc::new(png),
             tmux,
         }
@@ -149,13 +167,22 @@ impl Texture {
         crop: Option<Crop>,
         placements: &mut Vec<Placement>,
     ) {
+        // A cached image may occur more than once in the same frame.
+        let mut anchor = self.anchor();
+        for _ in 0..240 {
+            if !placements.iter().any(|p| p.anchor == anchor) {
+                break;
+            }
+            anchor = anchor.checked_add(1).unwrap_or(16);
+        }
         if self.tmux {
             f.buffer_mut()[(area.x, area.y)]
                 .set_symbol(ANCHOR)
-                .set_fg(Color::Indexed(self.anchor()));
+                .set_fg(Color::Indexed(anchor));
         }
         placements.push(Placement {
             texture: self.clone(),
+            anchor,
             area,
             crop,
         });
@@ -164,24 +191,23 @@ impl Texture {
 
 impl Placement {
     fn command(&self, out: &mut impl Write, cmd: &str) -> io::Result<()> {
-        if self.texture.tmux {
-            write!(out, "\x1bPtmux;\x1b\x1b_G{cmd}\x1b\x1b\\\x1b\\")
-        } else {
-            write!(out, "\x1b_G{cmd}\x1b\\")
-        }
+        command(out, self.texture.tmux, cmd)
     }
-
-    fn upload(&self, out: &mut impl Write) -> io::Result<()> {
+    fn upload_anchor(&self, out: &mut impl Write) -> io::Result<()> {
         if self.texture.tmux {
             self.command(
                 out,
                 &format!(
                     "a=T,U=1,f=32,s=1,v=1,i={},p=1,c=1,r=1,q=2;AAAAAA==",
-                    self.texture.anchor()
+                    self.anchor
                 ),
             )?;
         }
+        Ok(())
+    }
+    fn upload(&self, out: &mut impl Write) -> io::Result<()> {
         let mut chunks = self.texture.png.as_bytes().chunks(4096).peekable();
+
         let mut first = format!("a=t,f=100,i={},", self.texture.id);
         while let Some(chunk) = chunks.next() {
             let more = u8::from(chunks.peek().is_some());
@@ -199,7 +225,7 @@ impl Placement {
 
     fn display(&self, out: &mut impl Write) -> io::Result<()> {
         let a = self.area;
-        let mut cmd = format!("a=p,i={},C=1,q=2", self.texture.id);
+        let mut cmd = format!("a=p,i={},p={},C=1,q=2", self.texture.id, self.anchor);
         if !self.crop.is_some_and(|crop| crop.actual) {
             cmd.push_str(&format!(",c={},r={}", a.width, a.height));
         }
@@ -214,7 +240,7 @@ impl Placement {
             cmd.push_str(&format!(",x={x},y={y},w={width},h={height}"));
         }
         if self.texture.tmux {
-            cmd.push_str(&format!(",p=2,P={},Q=1", self.texture.anchor()));
+            cmd.push_str(&format!(",P={},Q=1", self.anchor));
             self.command(out, &cmd)
         } else {
             write!(out, "\x1b7\x1b[{};{}H", a.y + 1, a.x + 1)?;
@@ -227,17 +253,63 @@ impl Placement {
         Rc::ptr_eq(&self.texture.png, &other.texture.png)
     }
     fn unchanged(&self, other: &Self) -> bool {
-        self.same_image(other) && self.area == other.area && self.crop == other.crop
+        self.same_image(other)
+            && self.anchor == other.anchor
+            && self.area == other.area
+            && self.crop == other.crop
     }
 }
 
-#[derive(Default)]
+fn command(out: &mut impl Write, tmux: bool, cmd: &str) -> io::Result<()> {
+    if tmux {
+        write!(out, "\x1bPtmux;\x1b\x1b_G{cmd}\x1b\x1b\\\x1b\\")
+    } else {
+        write!(out, "\x1b_G{cmd}\x1b\\")
+    }
+}
+
+struct Upload {
+    png: Weak<String>,
+    bytes: usize,
+    tmux: bool,
+}
+
 pub struct Graphics {
     viewport: Rect,
     placements: Vec<Placement>,
+    hidden: LruCache<u32, Upload>,
+    bytes: usize,
+    limit: usize,
 }
+
+impl Default for Graphics {
+    fn default() -> Self {
+        Self {
+            viewport: Rect::default(),
+            placements: Vec::new(),
+            hidden: LruCache::unbounded(),
+            bytes: 0,
+            limit: 64 * 1024 * 1024,
+        }
+    }
+}
+
 impl Graphics {
+    fn release(&mut self, out: &mut impl Write, id: u32) -> io::Result<()> {
+        let upload = self.hidden.pop(&id).unwrap();
+        self.bytes -= upload.bytes;
+        command(out, upload.tmux, &format!("a=d,d=I,i={id},q=2"))
+    }
+
     pub fn clear(&mut self, out: &mut impl Write) -> io::Result<()> {
+        self.hide(out)?;
+        while let Some((&id, _)) = self.hidden.peek_lru() {
+            self.release(out, id)?;
+        }
+        out.flush()
+    }
+
+    pub fn hide(&mut self, out: &mut impl Write) -> io::Result<()> {
         self.sync(out, self.viewport, &[])
     }
 
@@ -247,36 +319,74 @@ impl Graphics {
         viewport: Rect,
         images: &[Placement],
     ) -> io::Result<()> {
-        let resized = self.viewport != viewport;
-        self.viewport = viewport;
+        if self.viewport != viewport {
+            // A terminal resize can clear all Kitty image ids.
+            self.clear(out)?;
+            self.viewport = viewport;
+        }
         for old in &self.placements {
-            if !resized && images.iter().any(|p| old.unchanged(p)) {
+            if images.iter().any(|p| old.unchanged(p)) {
                 continue;
             }
-            let d = if !resized && images.iter().any(|p| old.same_image(p)) {
-                'i'
-            } else {
-                'I'
-            };
-            if old.texture.tmux && d == 'I' {
-                old.command(out, &format!("a=d,d=I,i={},q=2", old.texture.anchor()))?;
+            let t = &old.texture;
+            old.command(out, &format!("a=d,d=i,i={},p={},q=2", t.id, old.anchor))?;
+            if t.tmux && !images.iter().any(|p| p.anchor == old.anchor) {
+                old.command(out, &format!("a=d,d=I,i={},q=2", old.anchor))?;
             }
-            old.command(out, &format!("a=d,d={d},i={},q=2", old.texture.id))?;
+            if images.iter().any(|p| old.same_image(p)) {
+                continue;
+            }
+            let upload = Upload {
+                png: Rc::downgrade(&t.png),
+                bytes: t.pixels,
+                tmux: t.tmux,
+            };
+            if self.hidden.put(t.id, upload).is_none() {
+                self.bytes += t.pixels;
+            }
         }
-        if resized {
-            self.placements.clear();
-        }
-        for p in images {
+        for (i, p) in images.iter().enumerate() {
             if self.placements.iter().any(|old| p.unchanged(old)) {
                 continue;
             }
-            if !self.placements.iter().any(|old| p.same_image(old)) {
-                p.upload(out)?;
+            if !self.placements.iter().any(|old| p.anchor == old.anchor) {
+                p.upload_anchor(out)?;
+            }
+            if !self
+                .placements
+                .iter()
+                .chain(&images[..i])
+                .any(|old| p.same_image(old))
+            {
+                if let Some(upload) = self.hidden.pop(&p.texture.id) {
+                    self.bytes -= upload.bytes;
+                } else {
+                    p.upload(out)?;
+                }
             }
             p.display(out)?;
         }
         self.placements.clear();
         self.placements.extend_from_slice(images);
+        let expired = self
+            .hidden
+            .iter()
+            .filter(|(_, u)| u.png.strong_count() == 0)
+            .map(|(&id, _)| id)
+            .collect::<Vec<_>>();
+        for id in expired {
+            self.release(out, id)?;
+        }
+        let shown = images
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| !images[..*i].iter().any(|old| p.same_image(old)))
+            .map(|(_, p)| p.texture.pixels)
+            .sum::<usize>();
+        while self.bytes > self.limit.saturating_sub(shown) {
+            let (&id, _) = self.hidden.peek_lru().unwrap();
+            self.release(out, id)?;
+        }
         out.flush()
     }
 }
@@ -309,6 +419,7 @@ mod tests {
     fn resize_restores_unchanged_draft_and_history_placements() {
         for mode in [Mode::Kitty, Mode::Tmux] {
             let images = [Rect::new(3, 4, 20, 1), Rect::new(1, 16, 26, 2)].map(|area| Placement {
+                anchor: 16 + area.x as u8,
                 texture: Texture::new(mode, &DynamicImage::default(), Some("AAAA".into())).unwrap(),
                 area,
                 crop: None,
@@ -335,9 +446,56 @@ mod tests {
     }
 
     #[test]
+    fn hidden_uploads_reuse_pixels_until_eviction_or_exit() {
+        for mode in [Mode::Kitty, Mode::Tmux] {
+            let view = Rect::new(0, 0, 80, 24);
+            let p = Placement {
+                texture: Texture::from_png(mode, "AAAA".into()),
+                anchor: 16,
+                area: view,
+                crop: None,
+            };
+            let q = Placement {
+                texture: Texture::from_png(mode, "BBBB".into()),
+                ..p.clone()
+            };
+            let mut g = Graphics {
+                limit: 4,
+                ..Default::default()
+            };
+            let draw = |g: &mut Graphics, images: &[Placement]| {
+                let mut out = vec![];
+                g.sync(&mut out, view, images).unwrap();
+                String::from_utf8(out).unwrap()
+            };
+            let one = std::slice::from_ref(&p);
+            let delete = format!("d=I,i={},", p.texture.id);
+            assert!(draw(&mut g, one).contains("a=t,"));
+            assert!(!draw(&mut g, &[]).contains(&delete));
+            let back = draw(&mut g, one);
+            assert!(back.contains("a=p,") && !back.contains("a=t,"));
+            assert!(draw(&mut g, &[q]).contains(&delete));
+            let other = Placement {
+                anchor: 17,
+                ..p.clone()
+            };
+            let twice = draw(&mut g, &[p.clone(), other]);
+            assert_eq!(twice.matches("a=t,").count(), 1);
+            assert_eq!(twice.matches("a=p,").count(), 2);
+            let remove = draw(&mut g, one);
+            assert!(remove.contains(",p=17,") && !remove.contains(&delete));
+            let mut out = vec![];
+            g.clear(&mut out).unwrap();
+            assert!(String::from_utf8(out).unwrap().contains(&delete));
+            assert!(g.hidden.is_empty() && g.placements.is_empty() && g.bytes == 0);
+        }
+    }
+
+    #[test]
     fn pan_reuses_the_uploaded_image_and_close_releases_it() {
         for mode in [Mode::Kitty, Mode::Tmux] {
             let mut p = Placement {
+                anchor: 16,
                 texture: Texture::new(mode, &DynamicImage::default(), Some("A".repeat(4100)))
                     .unwrap(),
                 area: Rect::new(4, 2, 32, 16),

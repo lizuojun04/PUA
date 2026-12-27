@@ -148,6 +148,25 @@ impl State {
                 .is_object()
                 .then(|| crate::sessions::Resume::new(target.take()));
         }
+        if let Some(drafts) = v["forgetMedia"].as_array() {
+            for draft in drafts.iter().filter_map(Value::as_str) {
+                self.visual.cache.forget(draft);
+                if self.head["id"] == draft {
+                    self.history.clear();
+                    self.visual.reset();
+                    self.rows.clear();
+                    self.transcript.reset();
+                    if self.menu.as_ref().is_some_and(|m| m.picture.is_some()) {
+                        self.out.push(
+                            json!({"id": self.menu.take().unwrap().data["id"], "cancel":true}),
+                        );
+                    }
+                }
+            }
+        }
+        if let Some(changes) = v.get("mediaChanges") {
+            self.invalidate_media(changes);
+        }
         if let Some(h) = v.get("head") {
             if h["id"] != self.head["id"] || h["stopTarget"] != self.head["stopTarget"] {
                 self.interrupt = None;
@@ -167,6 +186,10 @@ impl State {
                     self.panels.focus = None;
                 }
             }
+            self.visual.cache.scope(
+                h["id"].as_str().unwrap_or_default(),
+                h["cwd"].as_str().unwrap_or_default(),
+            );
             self.head = h.clone();
             self.sending = if v["head"]["sending"].is_array() {
                 serde_json::from_value(v["head"]["sending"].take())?
@@ -294,7 +317,28 @@ impl State {
                 };
                 if menu.data["view"].is_object() {
                     let view = menu.data["view"].take();
-                    menu.set_view(view)?;
+                    if let Some(asset) = view["asset"].as_object() {
+                        let id = asset["id"].as_str().unwrap();
+                        if asset["draft"] != self.head["id"] {
+                            self.out.push(json!({"id":menu.data["id"],"cancel":true}));
+                            return Ok(());
+                        }
+                        if view["text"].is_string() {
+                            let id = id.to_owned();
+                            menu.set_view(view)?;
+                            if let Some(image) = &menu.picture {
+                                self.visual.cache.store_gallery(&id, image);
+                            }
+                        } else if let Some(image) = self.visual.cache.gallery(id) {
+                            menu.picture = Some(image);
+                            menu.view = Some(serde_json::from_value(json!({"kind":"image"}))?);
+                        } else {
+                            self.out.push(json!({"id":menu.data["id"],"step":"load"}));
+                            return Ok(());
+                        }
+                    } else {
+                        menu.set_view(view)?;
+                    }
                 }
                 menu.filter();
                 if let Some(index) = menu.data["selected"].as_u64()

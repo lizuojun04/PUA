@@ -1,3 +1,4 @@
+pub(crate) mod cache;
 mod math;
 mod mermaid;
 mod picture;
@@ -6,6 +7,7 @@ mod table;
 #[cfg(test)]
 mod tests;
 mod unicode;
+mod window;
 
 use crate::{
     graphics::{Crop, Mode, Texture, cell_size},
@@ -23,7 +25,7 @@ use unicode_width::UnicodeWidthStr;
 pub fn placeholder(span: &Span) -> bool {
     span.style.add_modifier.contains(Modifier::HIDDEN)
 }
-#[derive(Copy, Clone, Eq, PartialEq)]
+#[derive(Copy, Clone, Eq, Hash, PartialEq)]
 pub enum Kind {
     Mermaid,
     Picture,
@@ -59,9 +61,10 @@ pub fn closed(raw: &str) -> bool {
     fence >= 3 && last.len() >= fence && last.bytes().all(|b| b == first.trim_start().as_bytes()[0])
 }
 
+#[derive(Clone)]
 enum Art {
     Image(Texture, u32, u32),
-    Text(Lines),
+    Text(std::rc::Rc<Lines>),
     Source,
 }
 pub struct Diagram {
@@ -69,7 +72,6 @@ pub struct Diagram {
     src: Arc<str>,
     art: Option<Art>,
     request: Option<u64>,
-    data: Option<String>,
     cell: Option<table::Cell>,
     top: usize,
     left: usize,
@@ -83,7 +85,6 @@ impl Diagram {
             src: src.into(),
             art: None,
             request: None,
-            data: None,
             cell: None,
             top: 0,
             left: 0,
@@ -92,13 +93,22 @@ impl Diagram {
         }
     }
 
+    pub fn lines_in_row(&self) -> Option<std::ops::Range<usize>> {
+        (self.height > 0 && !matches!(self.art, Some(Art::Source)))
+            .then_some(self.top..self.top + self.height)
+    }
+
     fn lines(&mut self, width: usize, interactive: bool) -> Lines {
         if self.kind == Kind::Display {
             return self.formula_text(width);
         }
         let available = width.saturating_sub(4);
         let picture = self.kind == Kind::Picture;
-        let name = if picture { "image" } else { "mermaid" };
+        let (name, title) = if picture {
+            (" image", palette::IMAGE_TITLE)
+        } else {
+            ("mermaid", palette::AQUA)
+        };
         let hint = if interactive && width >= 30 {
             " · F1 m preview"
         } else {
@@ -138,9 +148,16 @@ impl Diagram {
                             first
                         })
                         .collect();
-                    return rich::content_frame(rows, name, " · F1 m pan", width);
+                    return rich::framed_block(
+                        rows,
+                        name,
+                        " · F1 m pan",
+                        width,
+                        palette::OVERLAY1,
+                        title,
+                    );
                 }
-                (lines.clone(), cols)
+                (lines.as_ref().clone(), cols)
             }
             None if picture => return vec![Line::from("Loading image…".fg(palette::SUBTEXT0))],
             _ if picture => return vec![Line::from("[Image not found]".fg(palette::CORAL))],
@@ -149,7 +166,7 @@ impl Diagram {
         let frame = (cols + 4).max(name.width() + hint.width() + 6).min(width);
         self.left += (frame - cols) / 2;
         self.width = cols;
-        rich::content_frame(lines, name, hint, frame)
+        rich::framed_block(lines, name, hint, frame, palette::OVERLAY1, title)
     }
 }
 
@@ -186,7 +203,7 @@ impl<'a> Layout<'a> {
             .unwrap_or_else(|| Diagram::new(src, kind));
         if self.cache.is_none() {
             d.art = Some(match kind.render(&d.src, false, table) {
-                Output::Text(lines) => Art::Text(lines),
+                Output::Text(lines) => Art::Text(lines.into()),
                 _ => Art::Source,
             });
         }
@@ -268,25 +285,61 @@ impl<'a> Layout<'a> {
 }
 
 struct Job {
-    row: usize,
-    sources: Vec<Arc<str>>,
+    // Preview-only results live outside the transcript and never trigger reflow.
+    row: Option<usize>,
+    sources: Vec<(Arc<str>, cache::Key)>,
     task: JoinHandle<Vec<Output>>,
 }
 #[derive(Default)]
 pub struct Session {
     pub mode: Mode,
+    pub cache: cache::Cache,
     job: Option<Job>,
     next_image: u64,
-    visible: Vec<(usize, usize)>,
+    window: window::Window,
     pub preview: Option<preview::Preview>,
 }
 impl Session {
-    pub fn visible(&self) -> bool {
-        !self.visible.is_empty()
+    fn start_job(
+        &mut self,
+        row: Option<usize>,
+        batch: Vec<(Kind, Arc<str>, Option<String>, bool)>,
+    ) {
+        let graphics = self.mode != Mode::Blocks;
+        self.job = Some(Job {
+            row,
+            sources: batch
+                .iter()
+                .map(|(kind, s, _, table)| (s.clone(), self.cache.source_key(*kind, s, *table)))
+                .collect(),
+            task: std::thread::spawn(move || {
+                batch
+                    .into_iter()
+                    .map(|(kind, src, data, table)| {
+                        kind.render(data.as_deref().unwrap_or(&src), graphics, table)
+                    })
+                    .collect()
+            }),
+        });
     }
+
     pub fn reset(&mut self) {
         self.preview = None;
-        self.visible.clear();
+        self.window = window::Window::default();
+    }
+
+    fn request_image(
+        &mut self,
+        out: &mut Vec<serde_json::Value>,
+        draft: &serde_json::Value,
+        src: &str,
+    ) -> u64 {
+        self.next_image += 1;
+        let request = self.next_image;
+        out.push(
+            serde_json::json!({"action":"markdownImage","draft":draft,"request":request,"url":src}),
+        );
+        request
     }
 }
 
@@ -298,11 +351,26 @@ impl State {
         let Some(request) = result["request"].as_u64() else {
             return;
         };
+        if let Some(source) = self.visual.window.complete(request) {
+            // A stale response must not repopulate an invalidated path.
+            if let Some(data) = result["base64"].as_str()
+                && self
+                    .rows
+                    .iter()
+                    .flat_map(|r| &r.diagrams)
+                    .any(|d| Arc::ptr_eq(&source, &d.src))
+            {
+                self.visual.cache.download(&source, data);
+            } else if let Some(slot) = self.visual.window.art_slot(&source) {
+                *slot = Some(Art::Source);
+            }
+            return;
+        }
         for row in &mut self.rows {
             if let Some(d) = row.diagrams.iter_mut().find(|d| d.request == Some(request)) {
                 d.request = None;
                 if let Some(data) = result["base64"].as_str() {
-                    d.data = Some(data.to_owned());
+                    self.visual.cache.download(&d.src, data);
                 } else {
                     d.art = Some(Art::Source);
                     row.invalidate_text();
@@ -331,55 +399,144 @@ impl State {
             return false;
         }
         let job = self.visual.job.take().unwrap();
-        let Some(row) = self.rows.get_mut(job.row) else {
-            return true;
-        };
         let mut answers = job.task.join().unwrap_or_default().into_iter();
-        for source in job.sources {
+        for (source, key) in job.sources {
             let result = answers.next().unwrap_or(Output::Source);
-            let Some(slot) = row
-                .diagrams
-                .iter_mut()
-                .find(|d| Arc::ptr_eq(&source, &d.src))
-            else {
+            // A preview may close while decoding. Keep the result if its
+            // source still belongs to this transcript and has not changed.
+            let window = &mut self.visual.window;
+            if job.row.is_none()
+                && window.art_slot(&source).is_none()
+                && !self
+                    .rows
+                    .iter()
+                    .flat_map(|r| &r.diagrams)
+                    .any(|d| Arc::ptr_eq(&source, &d.src))
+            {
                 continue;
+            }
+            let target = match job.row {
+                Some(i) => self
+                    .rows
+                    .get_mut(i)
+                    .and_then(|r| r.diagrams.iter_mut().find(|d| Arc::ptr_eq(&source, &d.src)))
+                    .map(|d| &mut d.art),
+                None => window.art_slot(&source),
             };
-            slot.art = Some(match result {
+            if target.is_none() && job.row.is_some() {
+                continue;
+            }
+            let art = match result {
                 Output::Png(bytes, w, h) => Art::Image(
                     Texture::from_png(self.visual.mode, STANDARD.encode(bytes)),
                     w,
                     h,
                 ),
-                Output::Text(lines) => Art::Text(lines),
+                Output::Text(lines) => Art::Text(lines.into()),
                 Output::Source => Art::Source,
-            });
+            };
+            self.visual.cache.store_art(key, &art);
+            if let Some(slot) = target {
+                *slot = Some(art);
+            }
+            if let Some(i) = job.row {
+                self.rows[i].invalidate_text();
+                self.transcript.invalidate();
+            }
         }
-        row.invalidate_text();
-        self.transcript.invalidate();
         true
     }
+    // Restore before painting so a cache hit never flashes a loading placeholder.
+    pub fn restore_diagrams(&mut self, start: usize, height: usize) -> bool {
+        let mut changed = false;
+        let cache = &mut self.visual.cache;
+        for (i, top) in self.transcript.visible_rows(start, height) {
+            let row = &mut self.rows[i];
+            let mut restored = false;
+            for d in &mut row.diagrams {
+                let y = top + d.top as isize;
+                if d.height == 0 || y >= height as isize || y + d.height as isize <= 0 {
+                    continue;
+                }
+                let key = cache.diagram_key(d);
+                if let Some(art) = cache.rendered(&key)
+                    && d.art.is_none()
+                {
+                    d.art = Some(art.clone());
+                    d.request = None;
+                    restored = true;
+                }
+            }
+            if restored {
+                row.invalidate_text();
+                changed = true;
+            }
+        }
+        if changed {
+            self.transcript.invalidate();
+        }
+        changed
+    }
+
+    // The active viewport may be larger than the cache budget. Its rows can keep
+    // their live textures only until they leave the screen.
+    pub fn trim_diagrams(&mut self, viewport: Option<std::ops::Range<usize>>) {
+        let cache = &mut self.visual.cache;
+        if !cache.trimmed {
+            return;
+        }
+        cache.trimmed = false;
+        for item in &self.transcript.media {
+            let Some(d) = self.rows[item.row].diagrams.get_mut(item.slot) else {
+                continue;
+            };
+            if matches!(d.art, None | Some(Art::Source)) || cache.contains(&cache.diagram_key(d)) {
+                continue;
+            }
+            if viewport
+                .as_ref()
+                .is_some_and(|v| item.start < v.end && item.end > v.start)
+            {
+                cache.trimmed = true;
+            } else {
+                d.art = None;
+                if let Some(cell) = &mut d.cell {
+                    cell.fitted = None;
+                }
+            }
+        }
+    }
+
     pub fn draw_diagrams(&mut self, f: &mut Frame, rect: Rect, start: usize) {
-        self.visual.visible.clear();
         for (i, top) in self.transcript.visible_rows(start, rect.height.into()) {
             let mut batch = vec![];
-            for (k, d) in self.rows[i].diagrams.iter_mut().enumerate() {
+            for d in &mut self.rows[i].diagrams {
                 let y = top + d.top as isize;
                 if d.height == 0 || y >= rect.height as isize || y + d.height as isize <= 0 {
                     continue;
                 }
                 if d.art.is_none() && self.visual.job.is_none() {
-                    if d.kind == Kind::Picture && d.data.is_none() {
-                        if d.request.is_none() {
-                            self.visual.next_image += 1;
-                            d.request = Some(self.visual.next_image);
-                            self.out.push(serde_json::json!({"action":"markdownImage","draft":self.head["id"],"request":self.visual.next_image,"url":d.src.as_ref()}));
+                    let data = if d.kind == Kind::Picture {
+                        self.visual
+                            .cache
+                            .take_download(&self.visual.cache.diagram_key(d))
+                    } else {
+                        None
+                    };
+                    if d.kind == Kind::Picture && data.is_none() {
+                        if d.request.is_none()
+                            && !self.visual.window.loading(&d.src)
+                            && !batch.iter().any(|(_, src, _, _)| src == &d.src)
+                        {
+                            d.request = Some(self.visual.request_image(
+                                &mut self.out,
+                                &self.head["id"],
+                                &d.src,
+                            ));
                         }
                         continue;
                     }
-                    batch.push((d.kind, d.src.clone(), d.data.take(), d.cell.is_some()));
-                }
-                if matches!(d.art, Some(Art::Image(..) | Art::Text(_))) {
-                    self.visual.visible.push((i, k));
+                    batch.push((d.kind, d.src.clone(), data, d.cell.is_some()));
                 }
                 let Some(Art::Image(texture, w, h)) = &d.art else {
                     continue;
@@ -423,19 +580,7 @@ impl State {
                 texture.place(f, area, crop, &mut self.placements);
             }
             if !batch.is_empty() {
-                let graphics = self.visual.mode != Mode::Blocks;
-                self.visual.job = Some(Job {
-                    row: i,
-                    sources: batch.iter().map(|(_, s, _, _)| s.clone()).collect(),
-                    task: std::thread::spawn(move || {
-                        batch
-                            .into_iter()
-                            .map(|(kind, src, data, table)| {
-                                kind.render(data.as_deref().unwrap_or(&src), graphics, table)
-                            })
-                            .collect()
-                    }),
-                });
+                self.visual.start_job(Some(i), batch);
             }
         }
     }

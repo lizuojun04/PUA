@@ -117,6 +117,7 @@ export async function changeSession(app, target, action, value, through) {
   const catalog = (link.catalog ??= []);
   const index = catalog.findIndex((s) => s.backendId === backend && s.sessionId === sessionId);
   if (result.deleted) {
+    app.ui.send({ forgetMedia: [JSON.stringify([link.alias, key, backend])] });
     if (index >= 0) catalog.splice(index, 1);
     app.live = link.live = app.live.filter((s) => s.key !== key);
     if (app.key === key) return app.home();

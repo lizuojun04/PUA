@@ -6,6 +6,7 @@ rust-version = "1.89"
 license = "AGPL-3.0-only"
 
 [dependencies]
+lru = "0.12.5"
 latex-rust = "2.1.1"
 oxmaid = { version = "0.7.0", default-features = false }
 htmd = "0.8.1"
