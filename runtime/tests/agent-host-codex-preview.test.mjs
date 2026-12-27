@@ -57,6 +57,9 @@ test('Codex paginated history resolves image-only prompts by item and content in
     completed({ type:'AgentMessage', id:'final', content:[{ type:'Text', text:'done' }] }),
   ];
   await writeFile(file, lines.map(e => JSON.stringify(e)).join('\n') + '\n');
+  const tail = await codexPreview(id, {home, limit:1}, () => assert.fail('tail should not start a catalog scan'));
+  assert.equal(tail.events[0].anchor, 'final');
+  assert.ok(tail.next);
   const {events} = await codexPreview(id, {home}, () => undefined);
   assert.equal(events[0].id, 'client');
   assert.equal(events[0].imageTime, Date.parse(lines[1].timestamp));

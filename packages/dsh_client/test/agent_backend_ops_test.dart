@@ -687,7 +687,15 @@ void main() {
         if (page > 1) 'next': page - 1,
       });
     };
-    final preview = await channel.preview('codex', 's');
+    final first = <String>[];
+    final preview = await channel.preview(
+      'codex',
+      's',
+      onFirstPage: (page) {
+        first.add(page.events.single['id'] as String);
+      },
+    );
+    expect(first, ['u3']);
     expect(preview!.events.map((e) => e['id']), ['u1', 'u2', 'u3']);
     expect(preview.hasEarlier, isFalse);
   });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -404,7 +404,15 @@ const rl = require('node:readline').createInterface({ input: process.stdin })
 const send = m => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n')
 rl.on('line', line => {
   const m = JSON.parse(line)
-  if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {} } })
+  require('node:fs').appendFileSync(__dirname + '/calls', m.method + '\n')
+  if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: {
+    loadSession: !require('node:fs').existsSync(__dirname + '/resume-only'), sessionCapabilities: { resume: {} }
+  } } })
+  if (m.method === 'session/load') {
+    send({ method: 'session/update', params: { sessionId: m.params.sessionId, update: { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'history' } } } })
+    return send({ id: m.id, result: {} })
+  }
+  if (m.method === 'session/resume') return send({ id: m.id, result: {} })
   if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 'acp-1' } })
   if (m.method === 'session/prompt') {
     send({ method: 'session/update', params: { sessionId: 'acp-1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'pong: ' + m.params.prompt[0].text } } } })
@@ -427,16 +435,35 @@ rl.on('line', line => {
     assert.equal(opened.ok, true, JSON.stringify(opened.error));
     const { key } = opened.result;
     assert.equal(key, 'acp:echo/acp-1');
-    await socket.request({ id: 2, op: 'submit', key, input: { text: 'ping', clientMessageId: 'c1' } });
-    const deadline = Date.now() + 5000;
-    let message;
-    while (Date.now() < deadline) {
-      const events = socket.sent.filter(m => m.op === 'events').flatMap(m => m.events);
-      message = events.find(e => e.type === 'assistant.message');
-      if (events.some(e => e.type === 'turn.end')) break;
-      await new Promise(resolve => setTimeout(resolve, 20));
+    const ping = async (text, id) => {
+      const start = socket.sent.length;
+      const reply = await socket.request({ id, op: 'submit', key, input: { text, clientMessageId: 'c' + id } });
+      assert.equal(reply.ok, true, JSON.stringify(reply.error));
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        const events = socket.sent.slice(start).filter(m => m.op === 'events').flatMap(m => m.events);
+        if (events.some(e => e.type === 'turn.end')) {
+          assert.deepEqual(events.find(e => e.type === 'assistant.message')?.blocks, [{ type: 'text', text: 'pong: ' + text }]);
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      assert.fail('ACP prompt did not complete');
+    };
+    await ping('ping', 2);
+    const calls = join(dir, 'calls');
+    let requestId = 2;
+    for (const method of ['session/load', 'session/resume']) {
+      await hub.close(key);
+      writeFileSync(calls, '');
+      if (method === 'session/resume') writeFileSync(join(dir, 'resume-only'), '');
+      const resumed = await socket.request({ id: ++requestId, op: 'open', backend: 'acp:echo',
+        target: { kind: 'resume', sessionId: 'acp-1', cwd: dir } });
+      assert.equal(resumed.ok, true, JSON.stringify(resumed.error));
+      assert.deepEqual(readFileSync(calls, 'utf8').trim().split('\n'), ['initialize', method]);
+      if (method === 'session/load') assert.equal(resumed.result.events.filter(e => e.text === 'history').length, 1);
+      await ping(method, ++requestId);
     }
-    assert.deepEqual(message?.blocks, [{ type: 'text', text: 'pong: ping' }]);
   } finally {
     await hub.dispose();
     try { rmSync(dir, { recursive: true, force: true }); } catch {  }
@@ -469,4 +496,68 @@ test('release-idle checks the selected instance and rejects a turn arriving duri
   } finally {
     await cleanup();
   }
+});
+
+test('resume shares only the same launch, reserves capacity and releases it after failure', async t => {
+  const fake = fakeModule();
+  const { hub, cleanup } = hubWith(fake, { maxLive: 2 });
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  t.after(async () => { release.resolve(); await cleanup(); });
+  const original = fake.module.codexBackend.open;
+  const starts = [];
+  fake.module.codexBackend.open = async (target, host) => {
+    starts.push(target.sessionId);
+    if (target.sessionId === 'slow' && starts.length === 1) {
+      entered.resolve();
+      await release.promise;
+      throw Error('launch failed');
+    }
+    return original(target, host);
+  };
+  const resume = sessionId => hub.start({ backendId: 'codex', target: { kind: 'resume', sessionId } });
+  const first = resume('slow');
+  await entered.promise;
+  const same = resume('slow');
+  assert.equal(first, same);
+  assert.equal(hub.busy, true);
+  const other = await resume('fast');
+  const attached = hub.attach(other, () => {});
+  assert.deepEqual(starts, ['slow', 'fast']);
+  await assert.rejects(resume('overflow'), { code: 'too-many-sessions' });
+  release.resolve();
+  await assert.rejects(first, /launch failed/);
+  assert.equal(await resume('slow'), 'codex/slow');
+  assert.equal(hub.busy, false);
+  assert.deepEqual(starts, ['slow', 'fast', 'slow']);
+  attached.detach();
+});
+
+test('deferred discovery keeps live controls and history available while both catalogs load', async t => {
+  const fake = fakeModule();
+  const { hub, cleanup } = hubWith(fake);
+  t.after(cleanup);
+  const key = await hub.start({ backendId: 'codex', target: { kind: 'resume', sessionId: 'a' } });
+  const cap = fake.opened[0].capabilities;
+  const calls = [], gate = Promise.withResolvers();
+  for (const name of ['models', 'commands']) {
+    const list = cap[name].list;
+    cap[name].list = async () => { calls.push(name); await gate.promise; return list(); };
+  }
+  const ops = createAgentCommands(hub);
+  const snapshot = await ops.open({ backend: 'codex', target: { kind: 'resume', sessionId: 'a' }, deferCatalog: true });
+  assert.equal(snapshot.events[0].type, 'session.ready');
+  assert.equal(snapshot.capabilities.permissions, true);
+  assert.equal(snapshot.capabilities.models.current, 'm1');
+  assert.equal(snapshot.capabilities.catalogPending, true);
+  assert.equal((await ops.attach({ key, feed: true, deferCatalog: true })).capabilities.catalogPending, true);
+  assert.deepEqual(calls, []);
+  const loading = ops.capabilities({ key });
+  await tick();
+  assert.deepEqual(calls, ['models', 'commands']);
+  gate.resolve();
+  const full = await loading;
+  assert.equal(full.models.options[0].id, 'm1');
+  assert.equal(full.commands[0].name, 'review');
+  assert.ok(!full.catalogPending);
+  assert.equal(fake.opened.length, 1);
 });

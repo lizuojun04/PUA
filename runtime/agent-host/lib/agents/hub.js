@@ -197,8 +197,8 @@ export class AgentHub {
 
   #live = new Map();
   #closedLogs = new Map();
-  #opening = Promise.resolve();
-  #starting = 0;
+  #operations = new Map();
+  #reservations = new Set();
   #closing = new Set();
   #uncleaned = new Set();
   #uncleanedUploads = new Set();
@@ -1130,7 +1130,7 @@ export class AgentHub {
     this.#maintenanceRevision++;
     this.#installing.set(backendId, job);
     this.#changed(backendId);
-    job.promise = this.#opening.then(async () => {
+    job.promise = this.#drainOperations(backendId).then(async () => {
       if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
       if (this.#liveCount(backendId) || this.#login.signingIn(backendId)) {
         throw new AgentError('agent-busy', 'Close active sessions and finish sign-in first');
@@ -1239,7 +1239,7 @@ export class AgentHub {
 
   async #maintain(backend, module, job) {
     const id = backend.id;
-    await this.#opening;
+    await this.#drainOperations(id);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     if (!job.recover) this.#resting(id);
     await this.#registry.resting(id);
@@ -1456,8 +1456,25 @@ export class AgentHub {
       this.#changed(backendId, true);
       return { deleted:!!row.deleted, title:row.title, archived:!!row.archived, pinned:!!row.pinned };
     };
-    const result = this.#opening.then(edit);
-    this.#opening = result.catch(() => {});
+    return this.#serialize(backendId, key, edit);
+  }
+
+  #drainOperations(backendId) {
+    return Promise.all([...this.#operations.values()]
+      .filter(job => !backendId || job.backendId === backendId).map(job => job.done));
+  }
+
+  // A mutation fences subsequent opens of this key. Different sessions can
+  // launch independently, but maintenance must still drain the whole backend.
+  #serialize(backendId, key, run, share = false) {
+    const prior = this.#operations.get(key);
+    if (share && prior?.share) return prior.result;
+    const result = (prior?.done ?? Promise.resolve()).then(run);
+    const finish = () => {
+      if (this.#operations.get(key) === job) this.#operations.delete(key);
+    };
+    const job = { backendId, share, result, done: result.then(finish, finish) };
+    this.#operations.set(key, job);
     return result;
   }
 
@@ -1600,14 +1617,17 @@ export class AgentHub {
     return decorate(rows);
   }
 
-  async start(options) {
-    this.#starting++;
-    const step = this.#opening.then(() => this.#start(options));
-    const finished = () => { this.#starting--; };
-    this.#opening = step.then(finished, finished);
-    return step;
+  start(options) {
+    const { backendId, target, mode, reload } = options;
+    const resume = target.kind === 'resume';
+    const key = resume ? backendId + '/' + target.sessionId : Symbol();
+    return this.#serialize(backendId, key, async () => {
+      try { return await this.#start(options, key); }
+      finally { this.#reservations.delete(key); }
+    }, resume && !mode && !reload);
   }
-  async #start({ backendId, target, mode, reload, opening }) {
+
+  async #start({ backendId, target, mode, reload, opening }, reservation) {
     this.#checkEnabled(backendId);
     if (this.#applyingNetwork) throw new AgentError('agent-busy', 'Applying Host network settings.');
     this.#available(backendId);
@@ -1643,12 +1663,13 @@ export class AgentHub {
         await Promise.all(this.#closing);
         continue;
       }
-      if (this.#live.size < this.#maxLive) break;
+      if (this.#live.size + this.#reservations.size < this.#maxLive) break;
       const victim = [...this.#live.values()].filter(live => this.#idle(live)).sort((a, b) => a.lastActive - b.lastActive)[0];
       if (!victim) throw new AgentError('too-many-sessions', `at most ${this.#maxLive} agent sessions can run on this host at once`);
       await this.close(victim.key);
     }
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
+    this.#reservations.add(reservation);
     let viaGateway = false;
     if (typeof this.#vendor?.fileChannelTokens === 'function') {
       viaGateway = await this.#channelOp(channels =>
@@ -1724,7 +1745,8 @@ export class AgentHub {
     for (const event of this.#withContext(live, history)) this.#log(live, this.#relay(live, event));
     this.#tellState(live, { instanceId: live.instanceId, activeTurn: live.activeTurn, cost: live.cost.snapshot() });
     live.feed.onLeft = () => { live.awaited = 0; live.lastActive = Date.now(); if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap(); };
-    if (opening && !this.#idleMs) this.#follow(live);
+    if (opening) this.#follow(live);
+    this.#reservations.delete(reservation);
     this.#live.set(key, live);
     this.#closedLogs.delete(key); this.#changed(live.backendId, true, false);
     this.#mcpKeys.set(key, mcpKey);
@@ -1785,24 +1807,24 @@ export class AgentHub {
       setTimeout(() => this.#reap(), FOLLOW_GRACE_MS + 1).unref?.();
   }
 
-  async #discover(live) {
+  async #discover(live, deferCatalog) {
     live.attaching++;
     try {
-      const caps = await this.capabilities(live.key);
+      const caps = await this.capabilities(live.key, deferCatalog);
       if (this.#live.get(live.key) !== live) throw new AgentError('not-live', 'this session is no longer running on the host');
       return caps;
     } finally { live.attaching--; }
   }
 
-  async view(key) {
-    const live = this.#require(key), capabilities = await this.#discover(live);
+  async view(key, deferCatalog) {
+    const live = this.#require(key), capabilities = await this.#discover(live, deferCatalog);
     this.#follow(live);
     return { key, feed: `${this.node.id}/s/${key}`, submissions: [...live.submissions.values()].map(entry => entry.receipt), ...this.#describe(live), capabilities };
   }
 
-  async prepareAttachment(key, snapshot = false) {
+  async prepareAttachment(key, snapshot = false, deferCatalog = false) {
     const live = this.#require(key);
-    const capabilities = await this.#discover(live);
+    const capabilities = await this.#discover(live, deferCatalog);
     return listener => {
       if (this.#live.get(key) !== live) throw new AgentError('not-live', 'this session is no longer running on the host');
       const attachment = this.attach(key, listener);
@@ -1811,9 +1833,14 @@ export class AgentHub {
     };
   }
 
-  async capabilities(key) {
+  async capabilities(key, deferCatalog = false) {
     const live = this.#require(key), { capabilities } = live.session;
     const policy = this.#registry.policy(live.backendId);
+    const pending = deferCatalog && ((!live.route && capabilities.models) || capabilities.commands);
+    const [modelOptions, commands] = pending ? [[], []] : await Promise.all([
+      live.route || !capabilities.models ? [] : capabilities.models.list().catch(() => []),
+      commandsOf(capabilities).catch(() => []),
+    ]);
     let modes = null;
     if (capabilities.modes !== undefined) {
       const options = [...capabilities.modes.list()];
@@ -1826,6 +1853,7 @@ export class AgentHub {
     }
     const delivery = this.#registry.delivery(live.backendId, capabilities);
     return {
+      ...(pending && { catalogPending: true }),
       ...Object.fromEntries(FLAGS.map(name => [name, capabilities[name] !== undefined])),
       ...Object.fromEntries(Object.entries(METHODS).map(([flag, [name, method]]) => [flag, typeof capabilities[name]?.[method] === 'function'])),
       queues: true,
@@ -1836,13 +1864,13 @@ export class AgentHub {
       images: imageLimits(capabilities.images?.limits),
       models: live.route ? { current: live.route.current, options: live.route.options } : capabilities.models === undefined ? null : {
         current: capabilities.models.current().model,
-        options: await capabilities.models.list().catch(() => []),
+        options: modelOptions,
       },
       modes,
       ...(live.syntheticBypass ? { syntheticBypass: true } : {}),
       effort: capabilities.effort === undefined ? null : { current: capabilities.effort.current() ?? null, levels: capabilities.effort.levels().map(levelOf) },
       ...this.#usage(live),
-      commands: await commandsOf(capabilities).catch(() => []),
+      commands,
       auth: capabilities.auth === undefined ? null : { login: typeof capabilities.auth.login === 'function' },
     };
   }
@@ -1863,7 +1891,7 @@ export class AgentHub {
   }
 
   get busy() {
-    return !!(this.#applyingNetwork || this.#starting || this.#installing.size || this.#closing.size ||
+    return !!(this.#applyingNetwork || this.#operations.size || this.#installing.size || this.#closing.size ||
       [...this.#live.values()].some(live => !sessionResting(live)));
   }
 
@@ -2448,7 +2476,7 @@ export class AgentHub {
     clearInterval(this.#usageTimer);
     this.hive?.dispose();
     this.#stopInstall.abort();
-    await Promise.all([this.#opening, this.#channelOps, this.#settings.pending, this.#cliPaths.pending, this.#launchArgs.pending, this.#sessionModes.pending, ...this.#detecting, ...this.#querying, ...[...this.#installing.values()].map(job => job.promise.catch(() => {})), this.#login.dispose(), ...[...this.#live.keys()].map(key => this.close(key))]);
+    await Promise.all([this.#drainOperations(), this.#channelOps, this.#settings.pending, this.#cliPaths.pending, this.#launchArgs.pending, this.#sessionModes.pending, ...this.#detecting, ...this.#querying, ...[...this.#installing.values()].map(job => job.promise.catch(() => {})), this.#login.dispose(), ...[...this.#live.keys()].map(key => this.close(key))]);
     await Promise.all(this.#closing);
     await this.#gateway?.close().catch(() => {});
 

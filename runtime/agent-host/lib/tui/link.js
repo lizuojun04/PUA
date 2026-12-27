@@ -58,6 +58,7 @@ export async function connect(alias = '', host = findHost(), changed) {
     requests.delete(frame.id);
     if (!frame.ok) return p.reject(Object.assign(Error(frame.error.message), { code: frame.error.code }));
     if (p.onFrame) {
+      p.key ??= frame.result.key;
       if (watch && watch.key !== p.key) void call({ op: 'detach', key: watch.key }).catch(() => {});
       watch?.resolve();
       watch = p;

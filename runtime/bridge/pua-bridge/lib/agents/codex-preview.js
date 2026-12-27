@@ -22,7 +22,7 @@ export const codexImage = (sessionId, imageId, home) => scanRollout(sessionId, {
 
 export async function codexPreview(sessionId, { limit, home, before }, loadCatalog) {
   const page = await scanRollout(sessionId, { limit, home, before });
-  if (page?.paginated) return page;
+  if (page && (page.paginated || limit != null || before != null)) return { ...page, paginated: true };
   const preview = await loadCatalog();
   if (!preview) return page && { ...page, paginated: true };
   if (!page) return preview;

@@ -216,6 +216,7 @@ test('disposing a shared Codex session detaches while the native CLI turn contin
     cwd, locale: () => 'en', debug() {},
     sharedCodex: async () => ({ hub, release: () => calls.push('release') }),
   }, { executable: { path: 'codex', version: '0.180.0' }, env: { HOME: cwd } });
+  assert.ok(!calls.includes('model/list'), 'native resume should not wait for optional model discovery');
   client.notification('turn/started', { threadId: 'thread', turn: { id: 'turn', status: 'inProgress', items: [] } });
   assert.equal(session.status, 'running');
   await session.dispose();

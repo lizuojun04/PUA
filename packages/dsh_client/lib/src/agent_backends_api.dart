@@ -688,14 +688,17 @@ class AgentAttachment {
     required this.capabilities,
     required this.events,
     this.submissions = const [],
+    this.catalogPending = false,
   });
 
   final List<JsonMap> submissions;
+  final bool catalogPending;
 
   factory AgentAttachment.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
     final caps = AgentSessionCapabilities.fromJson(map['capabilities']);
     return AgentAttachment(
+      catalogPending: asMap(map['capabilities'])?['catalogPending'] == true,
       submissions: asListOrEmpty(map['submissions']).map(asMapOrEmpty).toList(growable: false),
       session: AgentLiveSession.fromJson(map),
       capabilities: asBool(map['syntheticBypass']) == true && !caps.syntheticBypass
@@ -826,15 +829,28 @@ class AgentChannel {
         'mode': ?mode,
       });
 
-  Future<AgentAttachment> resume(String backend, String sessionId, {String? cwd, String lang = 'zh', String? mode}) =>
-      _attachment('open', {
-        'backend': backend,
-        'target': {'kind': 'resume', 'sessionId': sessionId, 'cwd': ?cwd},
-        'lang': lang,
-        'mode': ?mode,
-      });
+  Future<AgentAttachment> resume(
+    String backend,
+    String sessionId, {
+    String? cwd,
+    String lang = 'zh',
+    String? mode,
+    bool deferCatalog = false,
+  }) => _attachment('open', {
+    if (deferCatalog) 'deferCatalog': true,
+    'backend': backend,
+    'target': {'kind': 'resume', 'sessionId': sessionId, 'cwd': ?cwd},
+    'lang': lang,
+    'mode': ?mode,
+  });
 
-  Future<AgentSessionPreview?> preview(String backend, String sessionId, {String? cwd, int? limit}) async {
+  Future<AgentSessionPreview?> preview(
+    String backend,
+    String sessionId, {
+    String? cwd,
+    int? limit,
+    void Function(AgentSessionPreview)? onFirstPage,
+  }) async {
     final pages = <AgentSessionPreview>[];
     int? before;
     var count = 0;
@@ -849,7 +865,10 @@ class AgentChannel {
       if (result == null) return null;
       final page = AgentSessionPreview.fromJson(result);
       final next = asInt(asMapOrEmpty(result)['next']);
-      if (next == null && pages.isEmpty) return page;
+      if (pages.isEmpty) {
+        if (next == null) return page;
+        onFirstPage?.call(page);
+      }
       pages.add(page);
       count += page.events.length;
       if (limit != null && count >= limit) break;
@@ -862,7 +881,8 @@ class AgentChannel {
     );
   }
 
-  Future<AgentAttachment> attach(String key) => _attachment('attach', {'key': key});
+  Future<AgentAttachment> attach(String key, {bool deferCatalog = false}) =>
+      _attachment('attach', {'key': key, if (deferCatalog) 'deferCatalog': true});
 
   Future<void> detach(String key) async {
     _detachSeq[key] = (_detachSeq[key] ?? 0) + 1;
@@ -1475,11 +1495,7 @@ Object? _agentJson(String path, DshHttpResponse response) {
 const _keep = Object();
 
 class AgentBackendPathResult {
-  const AgentBackendPathResult({
-    required this.backend,
-    this.overridePath,
-    this.item,
-  });
+  const AgentBackendPathResult({required this.backend, this.overridePath, this.item});
 
   factory AgentBackendPathResult.fromJson(Object? json) {
     final map = asMapOrEmpty(json);

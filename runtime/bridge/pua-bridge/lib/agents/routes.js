@@ -103,11 +103,11 @@ export function serve(connection, hub, extra = {}) {
   let link;
   const push = message => { if (!closed) connection.send(JSON.stringify(message)); };
   const cancelled = () => new AgentError('attachment-cancelled', 'the attachment was cancelled or replaced');
-  const attach = async key => {
+  const attach = async (key, deferCatalog) => {
     const pending = {};
     attaching.set(key, pending);
     try {
-      const prepared = await hub.prepareAttachment(key);
+      const prepared = await hub.prepareAttachment(key, false, deferCatalog);
       if (closed || attaching.get(key) !== pending) throw cancelled();
       let held = [];
       let attachment;

@@ -397,7 +397,8 @@ export class App extends SessionContext {
     this.showRecent();
     this.header();
   }
-  header(edits) {
+  header(edits, rows) {
+    if (this.previewing) return;
     syncNotifications(this);
     const { ui, log, current, settings } = this;
     const nativeCommands = this.caps?.commands || [];
@@ -459,7 +460,7 @@ export class App extends SessionContext {
       this.windowTitle.set(settings.titles === false ? undefined : title);
     }
     const signature = JSON.stringify([head, native]);
-    if (signature === this.lastHeader) {
+    if (!rows && signature === this.lastHeader) {
       if (edits?.length) ui.send({ edits });
       return;
     }
@@ -477,7 +478,7 @@ export class App extends SessionContext {
       this.showRecent();
     }
     const own = Object.entries(commands);
-    ui.send({ head, edits, commands: [...own, ...native] });
+    ui.send({ head, edits, rows, commands: [...own, ...native] });
     if (pane) {
       const saved = { pid: process.pid, target: this.target };
       if (JSON.stringify(saved) !== this.savedPane) {
@@ -506,14 +507,13 @@ export class App extends SessionContext {
     }
     const backend = target.agent ? this.agentId(target.agent) : this.agent;
     const sessionId = target.session;
-    let key = target.key;
+    const { key } = target;
     const link = this.link;
-    if (!key && sessionId) {
-      const { live } = await link.call({ op: 'list', only: [] });
-      key = live.find((s) => s.backendId === backend && s.sessionId === sessionId)?.key;
-    }
     const defaults = backend === this.agent && !sessionId && !key ? this.defaults : {};
-    if (!key) {
+    let request;
+    if (key) {
+      request = { op: 'watch', key, deferCatalog: true };
+    } else {
       const cwd = target.cwd || (sessionId ? undefined : await pickWorkspace(this));
       if (defaults.channel !== undefined && defaults.channel !== (this.current?.activeChannel?.id ?? null)) {
         await this.ui.confirm(
@@ -522,25 +522,39 @@ export class App extends SessionContext {
         );
         await this.call('channel-use', { backend, channelId: defaults.channel });
       }
-      const opened = await this.call('open', {
-        feed: true,
-        backend,
+      request = {
+        op: 'open', backend, deferCatalog: !!sessionId,
         mode: defaults.mode,
         target: sessionId ? { kind: 'resume', sessionId, cwd } : { kind: 'create', cwd },
-      });
-      key = opened.key;
+      };
     }
-    const previous = this.generation;
-    const gen = ++this.generation;
+    // Keep receiving the old feed until the Host has committed the switch.
+    let gen;
     let ready, fail;
     const attached = new Promise((resolve, reject) => {
       ready = resolve;
       fail = reject;
     });
     let initial = true;
+    const agent = this.agents.find(b => b.id === backend);
+    if (!key && sessionId && agent?.features?.supportsPreviewBeforeWake) {
+      void link.call({ op: 'preview', backend, sessionId, cwd: target.cwd, limit: 40 }).then(page => {
+        if (!initial || link !== this.link || this.nextSession || !page?.events?.length) return;
+        const log = new Transcript();
+        log.apply(page);
+        if (!log.rows.length) return;
+        this.previewing = true;
+        const id = JSON.stringify([link.alias, backend + '/' + sessionId, backend]);
+        this.ui.send({ rows: log.rows, commands: [], head: {
+          id, host: this.host, session: true, agentId: backend, agent: agent.label, cwd: target.cwd,
+          title: this.recent.find(s => s.backendId === backend && s.sessionId === sessionId)?.title,
+          status: 'Resuming',
+        } });
+      }).catch(() => {});
+    }
     link
-      .call({ op: 'watch', key }, (frame) => {
-        if (gen !== this.generation) return;
+      .call(request, (frame) => {
+        if (!initial && gen !== this.generation) return;
         if (frame.op === 'closed') {
           if (initial) return fail(Error('Session ended before attach'));
           link.lastChats.delete(this.agent);
@@ -552,6 +566,8 @@ export class App extends SessionContext {
           return;
         }
         if (initial) {
+          gen = ++this.generation;
+          this.previewing = false;
           this.log = new Transcript();
           if (outbox) this.log.outbox = outbox;
           else this.since = undefined;
@@ -577,7 +593,6 @@ export class App extends SessionContext {
           (link.lastChats ??= new Map()).set(this.agent, this.target);
           this.caps = frame.capabilities;
           this.git = undefined;
-          this.ui.send({ rows: [] });
           this.showRecent();
         }
         const before = this.log.firstPrompt;
@@ -587,7 +602,8 @@ export class App extends SessionContext {
         }
         if (initial && this.caps?.effort) this.log.metrics.effort = this.caps.effort.current;
         if (!before && this.log.firstPrompt) this.showRecent();
-        this.header(edits);
+        if (initial) this.header(undefined, this.log.rows);
+        else this.header(edits);
         if (this.answering && !this.log.pending.has(this.answering)) this.ui.dismiss();
         if (!initial && this.log.pending.size && !this.working && !this.ui.active) this.offerAnswer();
         if (initial) {
@@ -612,8 +628,24 @@ export class App extends SessionContext {
     try {
       await attached;
     } catch (e) {
-      this.generation = previous;
+      initial = false;
+      if (this.previewing) {
+        this.previewing = false;
+        this.header(undefined, this.log.rows);
+      }
       throw e;
+    }
+    if (this.caps?.catalogPending) {
+      const pending = this.caps;
+      const commands = pending.commands;
+      void this.call('capabilities').then(caps => {
+        if (this.generation !== gen || this.caps !== pending) return;
+        if (commands !== pending.commands) caps.commands = pending.commands;
+        this.caps = caps;
+        this.header();
+      }).catch(error => {
+        if (this.generation === gen) this.ui.notice(error.message);
+      });
     }
     if (this.cwd) {
       if (link.preferences) void link.call({ op: 'preferences', changes: { folder: this.cwd, remember: true } })

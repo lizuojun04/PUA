@@ -24322,9 +24322,9 @@ function createCodexControls(deps) {
   };
   return {
     capabilities,
-    async initialize() {
+    async initialize(loadModels) {
       await Promise.all([
-        models().catch((error) => deps.debug(`codex: model catalog unavailable (${errorText2(error)})`)),
+        loadModels && models().catch((error) => deps.debug(`codex: model catalog unavailable (${errorText2(error)})`)),
         hub.call(CLIENT.collaborationModeList, {}).catch((error) => {
           if (rpcCode(error) === RPC_ERROR.methodNotFound || rpcCode(error) === RPC_ERROR.invalidParams) planSupported = false;
           else deps.debug(`codex: collaboration modes unavailable (${errorText2(error)})`);
@@ -24375,8 +24375,9 @@ function createCodexControls(deps) {
       }
       return false;
     },
-    serviceTiers() {
+    async serviceTiers() {
       if (!settingsSupported || deps.mappedModels().length) return [];
+      if (rows === void 0) await models().catch(error => deps.debug("codex: " + errorText2(error)));
       return arr3(currentRow()?.serviceTiers).flatMap(({ name, id, description }) => {
         if (!id || !/^[a-z0-9_-]+$/i.test(name ?? "")) return [];
         return [{
@@ -24550,16 +24551,19 @@ function createCodexCommands(deps) {
   const claim = (input) => {
     deps.emit([{ type: "pending.changed", items: [], claimed: [input.clientMessageId] }]);
   };
-  const list = async () => [
+  const list = async () => {
+    const [tiers, available] = await Promise.all([deps.serviceTiers(), loadSkills()]);
+    return [
     { name: "review", description: codexText("codex-command-review") },
     { name: "diff", description: codexText("codex-command-diff") },
     ...deps.planSupported() ? [{ name: "plan", description: codexText("codex-command-plan") }] : [],
     { name: "usage", description: codexText("codex-command-usage") },
-    ...deps.serviceTiers().map(({ name, description, active }) => ({
+    ...tiers.map(({ name, description, active }) => ({
       name, active, description: [active ? "On" : "Off", description].filter(Boolean).join(" · "), argumentHint: "[on|off]"
     })),
-    ...(await loadSkills()).map((skill) => ({ name: "$" + str3(skill.name), description: str3(skill.shortDescription) ?? str3(skill.description) }))
-  ];
+    ...available.map((skill) => ({ name: "$" + str3(skill.name), description: str3(skill.shortDescription) ?? str3(skill.description) }))
+    ];
+  };
   const changed = (refreshSkills = true) => {
     if (refreshSkills) skills = void 0;
     const current = ++revision;
@@ -24588,7 +24592,7 @@ function createCodexCommands(deps) {
       }
       const name = match[1].toLowerCase();
       const args = match[2] ?? "";
-      const tier = deps.serviceTiers().find(t => t.name === name);
+      const tier = (await deps.serviceTiers()).find(t => t.name === name);
       if (tier) {
         if (deps.busy()) return { accepted: false, reason: codexText("codex-command-idle"), dropped: true, command: true };
         const value = args.trim().toLowerCase();
@@ -26899,7 +26903,7 @@ ${plan}`);
     }
   };
   try {
-    await Promise.all([controls.initialize(), tasks.initialize(), goals.initialize()]);
+    await Promise.all([controls.initialize(deps.target.kind !== "resume"), tasks.initialize(), goals.initialize()]);
     if (prefs.plan !== void 0 && prefs.plan !== (settings.modeId === "plan") && controls.planSupported) await controls.capabilities.modes.set(prefs.plan ? "plan" : settings.permissionMode ?? DEFAULT_CODEX_MODE);
     return session;
   } catch (error) {
@@ -28916,18 +28920,7 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
     } else {
       const params = { sessionId: target.sessionId, cwd: target.cwd ?? host.cwd, mcpServers };
       const loaded = (state) => emit([...translator.replayEnd(), ...config.seed(state)]);
-      if (supportsAcpResume(init) && !(sharedAcp && init.agentCapabilities?.loadSession)) {
-        if (init.agentCapabilities?.loadSession === true) {
-          const replay = new AcpConnection(initialLaunch, { notification, request, stderr: (line) => stderr(agy ? agyAuthStderr(initialLaunch, line) : line), exit() {
-          } });
-          try {
-            await initialize(replay);
-            if (agy && savedMethod === "gemini-api-key") await withTimeout(replay.request("authenticate", { methodId: savedMethod }), SETUP_TIMEOUT_MS, "authenticate");
-            await withTimeout(replay.request("session/load", params, loaded), SETUP_TIMEOUT_MS, "session/load");
-          } finally {
-            await replay.close();
-          }
-        }
+      if (init.agentCapabilities?.loadSession !== true && supportsAcpResume(init)) {
         await withTimeout(connection.request("session/resume", params, (state) => emit(config.seed(state))), SETUP_TIMEOUT_MS, "session/resume");
       } else {
         if (init.agentCapabilities?.loadSession !== true) throw new Error(`${backendId} cannot resume a saved session`);

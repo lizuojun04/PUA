@@ -1,7 +1,16 @@
 import { withAgentActivity } from "./agent-activity.mjs";
 export function withLaunchOptions(bundle) {
   let source = Buffer.from(bundle).toString('utf8');
+  // ACP load replays history and leaves the session usable on this connection.
+  // Reserve resume for peers that cannot load history.
+  const replay = source.match(/if \(supportsAcpResume\(init\)\) \{\n +if \(init\.agentCapabilities\?\.loadSession === true\) \{[\s\S]*?await replay\.close\(\);\n +\}\n +\}/);
+  if (!replay) throw Error('Review ACP session restoration');
   for (const [from, to] of [
+    // Resume already returns the active model. Load the optional catalog via
+    // models.list, without holding up thread history or permission handling.
+    ['controls.initialize(), tasks.initialize()', 'controls.initialize(deps.target.kind !== "resume"), tasks.initialize()'],
+    ['async initialize() {\n      await Promise.all([\n        models().catch',
+      'async initialize(loadModels) {\n      await Promise.all([\n        loadModels && models().catch'],
     ['  const images = init.agentCapabilities?.promptCapabilities?.image === true;\n', ''],
     ['    ...images ? { images: { limits: IMAGE_LIMITS } } : {},', '    images: { limits: IMAGE_LIMITS },'],
     [`    if (images) {
@@ -25,8 +34,9 @@ export function withLaunchOptions(bundle) {
       deps.commandsChanged(false);
     }`],
     ['    get planSupported() {',
-      `    serviceTiers() {
+      `    async serviceTiers() {
       if (!settingsSupported || deps.mappedModels().length) return [];
+      if (rows === void 0) await models().catch(error => deps.debug("codex: " + errorText2(error)));
       return arr3(currentRow()?.serviceTiers).flatMap(({ name, id, description }) => {
         if (!id || !/^[a-z0-9_-]+$/i.test(name ?? "")) return [];
         return [{
@@ -50,7 +60,7 @@ export function withLaunchOptions(bundle) {
       '  const changed = (refreshSkills = true) => {\n    if (refreshSkills) skills = void 0;'],
     ['    { name: "usage", description: codexText("codex-command-usage") },',
       `    { name: "usage", description: codexText("codex-command-usage") },
-    ...deps.serviceTiers().map(({ name, description, active }) => ({
+    ...tiers.map(({ name, description, active }) => ({
       name, active, description: [active ? "On" : "Off", description].filter(Boolean).join(" · "), argumentHint: "[on|off]"
     })),`],
     [`  const reserved = /* @__PURE__ */ new Set([
@@ -62,7 +72,13 @@ export function withLaunchOptions(bundle) {
   ]);
 `, ''],
     ['reserved.has(key) || seen.has(key)', 'seen.has(key)'],
-    ['(await loadSkills()).map((skill) => ({ name: str3(skill.name)', '(await loadSkills()).map((skill) => ({ name: "$" + str3(skill.name)'],
+    ['  const list = async () => [\n    { name: "review",',
+      `  const list = async () => {
+    const [tiers, available] = await Promise.all([deps.serviceTiers(), loadSkills()]);
+    return [
+    { name: "review",`],
+    ['(await loadSkills()).map((skill) => ({ name: str3(skill.name)', 'available.map((skill) => ({ name: "$" + str3(skill.name)'],
+    ['  ];\n  const changed = (refreshSkills = true) => {', '    ];\n  };\n  const changed = (refreshSkills = true) => {'],
     ['      if (match === null) return void 0;\n      const name = match[1].toLowerCase();',
       String.raw`      if (match === null) {
         const keys = new Set(Array.from(input.text.matchAll(/(?:^|\s)\$([a-z0-9][a-z0-9_-]*)(?![a-z0-9_-])/giu), m => m[1].toLowerCase()));
@@ -86,7 +102,7 @@ export function withLaunchOptions(bundle) {
           return deps.submit(input, placement, wire);
         }`, '        default: return void 0;'],
     ['      switch (name) {\n        case "review": {',
-      `      const tier = deps.serviceTiers().find(t => t.name === name);
+      `      const tier = (await deps.serviceTiers()).find(t => t.name === name);
       if (tier) {
         if (deps.busy()) return { accepted: false, reason: codexText("codex-command-idle"), dropped: true, command: true };
         const value = args.trim().toLowerCase();
@@ -160,7 +176,7 @@ export function withLaunchOptions(bundle) {
       `const startConnection = (next) => {
     const connect = sharedAcp && next === initialLaunch ? sharedAcp : handlers => new AcpConnection(next, handlers);
     const agent = connect({`],
-    ['if (supportsAcpResume(init)) {', 'if (supportsAcpResume(init) && !(sharedAcp && init.agentCapabilities?.loadSession)) {'],
+    [replay[0], 'if (init.agentCapabilities?.loadSession !== true && supportsAcpResume(init)) {'],
     ...['command: resolved', 'command'].map(key => [
       'const launch = { ' + key + ', args: spec.args,',
       'const launch = { ' + key + ', args: [...spec.args, ...host.launchArgs ?? []],',

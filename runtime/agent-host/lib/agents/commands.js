@@ -79,8 +79,8 @@ function channelIdOf(message, optional = false) {
   return id;
 }
 
-export async function agentSnapshot(hub, key) {
-  const attach = await hub.prepareAttachment(key, true);
+export async function agentSnapshot(hub, key, deferCatalog) {
+  const attach = await hub.prepareAttachment(key, true, deferCatalog);
   const { detach, ...view } = attach(() => {});
   detach();
   return view;
@@ -88,7 +88,7 @@ export async function agentSnapshot(hub, key) {
 
 export function createAgentCommands(hub, {
   signal,
-  attach = key => agentSnapshot(hub, key),
+  attach = (key, defer) => agentSnapshot(hub, key, defer),
   push = () => {},
   catalog = async (backend, { cwd, locale }) => ({ sessions: await hub.sessions(backend, { cwd, locale }) }),
 } = {}) {
@@ -282,11 +282,13 @@ export function createAgentCommands(hub, {
       if (!backendId) throw bad('backend is required');
       const mode = str(message.mode, 128) || undefined;
       const key = await hub.start({ backendId, opening: true, target: targetOf(message.target), ...(mode ? { mode } : {}) });
-      return message.feed === true ? hub.view(key) : attach(key);
+      const defer = message.deferCatalog === true;
+      return message.feed === true ? hub.view(key, defer) : attach(key, defer);
     },
     async attach(message) {
       const key = str(message.key, 1024) ?? '';
-      return message.feed === true ? hub.view(key) : attach(key);
+      const defer = message.deferCatalog === true;
+      return message.feed === true ? hub.view(key, defer) : attach(key, defer);
     },
     async 'release-idle'(message) {
       const key = str(message.key, 1024), instanceId = str(message.instanceId, 128);

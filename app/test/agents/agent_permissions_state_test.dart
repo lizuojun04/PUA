@@ -165,6 +165,64 @@ void main() {
     expect(server.requests.where((r) => r['op'] == 'detach').single['key'], 'peer/pending');
   });
 
+  test('explicit wake joins in one open and a late catalog cannot replace the next chat', () async {
+    SharedPreferences.setMockInitialValues({});
+    final server = _FakeAgentServer();
+    final client = server.client();
+    addTearDown(client.close);
+    final catalog = Completer<void Function()>();
+    server.handlers['attach'] = (request, socket) => socket.push({
+      'id': request['id'],
+      'ok': false,
+      'error': {'code': 'not-live', 'message': 'session closed'},
+    });
+    server.handlers['preview'] = (request, socket) => socket.push({
+      'id': request['id'],
+      'ok': true,
+      'result': {
+        'events': [
+          {'type': 'user.message', 'id': 'u1', 'text': 'preview', 'source': 'user', 'blocks': []},
+        ],
+      },
+    });
+    server.handlers['open'] = (request, socket) {
+      final live = _attachment('peer', 'recent');
+      live['capabilities'] = {'catalogPending': true, 'permissions': true};
+      socket.push({'id': request['id'], 'ok': true, 'result': live});
+    };
+    server.handlers['capabilities'] = (request, socket) => catalog.complete(() {
+      socket.push({
+        'id': request['id'],
+        'ok': true,
+        'result': {
+          'models': {'current': 'other'},
+        },
+      });
+    });
+    final container = ProviderContainer(
+      overrides: [
+        activeHostProvider.overrideWith(() => _FixedHost(const HostRef.ssh('lab'))),
+        activeAgentBackendProvider.overrideWithValue('peer'),
+        agentFeaturesProvider('peer').overrideWithValue(const AgentFeatures({'supportsPreviewBeforeWake': true})),
+        chatConnectionProvider.overrideWithValue(HostConnection(client: client, isLocal: false, kind: HostKind.ssh)),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(agentChatProvider.notifier);
+    await controller.resume(const AgentSessionSummary(id: 'recent', cwd: '/work', title: 'Test'));
+    expect(container.read(agentChatProvider).asleep, isTrue);
+    server.requests.clear();
+    await controller.wake();
+    final finish = await catalog.future.timeout(const Duration(seconds: 3));
+    expect(server.requests.where((r) => r['op'] == 'attach'), isEmpty);
+    expect(server.requests.singleWhere((r) => r['op'] == 'open')['deferCatalog'], isTrue);
+    expect(container.read(agentChatProvider).capabilities.permissions, isTrue);
+    await controller.newChat();
+    finish();
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(agentChatProvider).model, isNull);
+  });
+
   test('sleeping Codex refreshes a stale cache without spawning a session', () async {
     const host = HostRef.ssh('pc-stale');
     final tempDir = await Directory.systemTemp.createTemp('agent_perm_test_');

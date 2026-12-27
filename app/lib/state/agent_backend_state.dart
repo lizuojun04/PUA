@@ -513,35 +513,58 @@ class AgentChatController extends Notifier<AgentChatView> {
 
   Future<AgentAttachment?> _attach(AgentChannel channel, AgentConversation saved) async {
     try {
-      return await channel.attach('$_backend/${saved.sessionId}');
+      return await channel.attach('$_backend/${saved.sessionId}', deferCatalog: true);
     } on DshRemoteException catch (error) {
       if (!_notLive(error)) rethrow;
       return null;
     }
   }
 
-  Future<AgentSessionPreview?> _preview(AgentChannel channel, AgentConversation saved) async {
+  Future<AgentSessionPreview?> _preview(AgentChannel channel, AgentConversation saved, int generation) async {
     try {
-      return await channel.preview(_backend, saved.sessionId, cwd: saved.cwd.isEmpty ? null : saved.cwd);
+      return await channel.preview(
+        _backend,
+        saved.sessionId,
+        cwd: saved.cwd.isEmpty ? null : saved.cwd,
+        onFirstPage: (page) {
+          if (!ref.mounted || !identical(channel, _channel) || generation != _generation) return;
+          if (!state.opening || state.session != null || _events.isNotEmpty || page.events.isEmpty) return;
+          _take(List.of(page.events));
+          state = _view(opening: true, waking: state.waking);
+        },
+      );
     } catch (_) {
       return null;
     }
   }
 
-  Future<AgentAttachment> _resume(AgentChannel channel, AgentConversation saved, {String? mode}) =>
-      channel.resume(_backend, saved.sessionId, cwd: saved.cwd.isEmpty ? null : saved.cwd, lang: _lang, mode: mode);
+  Future<AgentAttachment> _resume(AgentChannel channel, AgentConversation saved, {String? mode}) => channel.resume(
+    _backend,
+    saved.sessionId,
+    cwd: saved.cwd.isEmpty ? null : saved.cwd,
+    lang: _lang,
+    mode: mode,
+    deferCatalog: true,
+  );
 
   Future<bool> _open(AgentConversation saved, int generation, {required _Wake wake, bool quiet = false}) async {
     final channel = _channel;
     if (channel == null) return false;
     final filling = _fill(generation);
     try {
-      var attachment = await _attach(channel, saved);
+      // An explicit wake can join a running session in the same Host request.
+      // Passive restores must remain read-only when the session is asleep.
+      final explicit = wake == _Wake.always;
+      final canPreview = !explicit && _previewBeforeWake;
+      final early = canPreview && !(ref.read(hostProjectionProvider).value?.live.any((row) => row.key == _key) ?? false)
+          ? _preview(channel, saved, generation)
+          : null;
+      var attachment = explicit ? await _resume(channel, saved, mode: _pendingMode) : await _attach(channel, saved);
       if (attachment == null) {
         await filling;
         if (!ref.mounted || !identical(channel, _channel) || generation != _generation) return false;
-        if ((_previewBeforeWake && wake != _Wake.always) || (wake == _Wake.unlessKept && _events.isEmpty)) {
-          final recent = await _preview(channel, saved);
+        if (canPreview || (wake == _Wake.unlessKept && _events.isEmpty)) {
+          final recent = await (early ?? _preview(channel, saved, generation));
           if (!ref.mounted || !identical(channel, _channel) || generation != _generation) return false;
           if (recent != null && recent.events.isNotEmpty && !_sameLog(_events, recent.events)) {
             _take(recent.hasEarlier ? joinAgentHistory(_events, recent.events) : List.of(recent.events));
@@ -699,7 +722,25 @@ class AgentChatController extends Notifier<AgentChatView> {
     state = _view(session: session, saved: null, capabilities: attachment.capabilities, connected: true, error: error);
     unawaited(_remember(_conversationOf(session)));
     _save();
-    unawaited(ref.read(agentChatDefaultsProvider(_backend).notifier).learn(attachment.capabilities));
+    if (attachment.catalogPending) {
+      unawaited(_loadCatalog(session));
+    } else {
+      unawaited(ref.read(agentChatDefaultsProvider(_backend).notifier).learn(attachment.capabilities));
+    }
+  }
+
+  Future<void> _loadCatalog(AgentLiveSession session) async {
+    final channel = _channel!;
+    final commandsRevision = _commandsRevision;
+    try {
+      var caps = await channel.capabilities(session.key);
+      if (!ref.mounted || !identical(channel, _channel) || !identical(state.session, session)) return;
+      if (_commandsRevision != commandsRevision) caps = caps.copyWith(commands: state.capabilities.commands);
+      state = state.withCapabilities(caps);
+      unawaited(ref.read(agentChatDefaultsProvider(_backend).notifier).learn(caps));
+    } catch (error) {
+      if (ref.mounted && identical(state.session, session)) _toasts.add(_describe(error));
+    }
   }
 
   static bool _sameLog(List<AgentEvent> a, List<AgentEvent> b) {
@@ -740,7 +781,7 @@ class AgentChatController extends Notifier<AgentChatView> {
   Future<void> _session(AgentChannel channel, int generation) async {
     final saved = state.saved;
     if (saved == null) return _create(channel, generation);
-    final attachment = await _attach(channel, saved) ?? await _resume(channel, saved, mode: _pendingMode);
+    final attachment = await _resume(channel, saved, mode: _pendingMode);
     if (!ref.mounted || !identical(channel, _channel)) throw const _Superseded();
     if (generation != _generation) {
       _letGo(channel, attachment);

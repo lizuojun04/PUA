@@ -223,7 +223,9 @@ Linux 打包会把 `dsh-cli-account.diff` 和 `dsh-mcp-client.diff` 应用到独
 
 外部 agent 的 live 列表提供 `startedAt`、`lastActive`（毫秒时间戳）与 `clients`（观察者数）；`startedAt` 是本次 live 实例的创建时间。`close-all {backend?}` 关闭调用时匹配的所有 live，包括忙会话，等待这些实例的清理后返回 `{closed:n}`；单个 `close {key}` 保持原行为。完整语义见 [桥契约](design/bridge-contract.md#外部-agent-会话状态与批量关闭)，回归见 `runtime/tests/agent-host-session-controls.test.mjs`。
 
-AgentHub 的 `preview` 按通道容量分页，Dart 客户端把返回的 `next` 作为下一次的 `before`，按时间顺序合并。大体积 Codex 记录只读取已完成的可见消息，续聊按首条重叠提问衔接历史。
+AgentHub 按会话键串行处理打开和修改，同一会话同时恢复只启动一次。不同会话可并行，启动前预留运行名额，维护操作等待对应后端完成启动。ACP 适配器优先通过同一连接的 `session/load` 回放并继续会话，只有未声明加载能力的后端才走 `session/resume`。`open` 可直接附着已有进程，`open` 和 `attach` 请求 `deferCatalog` 时先返回当前模型、权限和会话状态。若响应带 `capabilities.catalogPending`，客户端通过 `capabilities` 异步补齐模型列表和原生命令，只应用于本次附着。
+
+AgentHub 的 `preview` 按通道容量分页。支持唤醒前预览的后端可并行读取历史，TUI 临时显示最近 40 条，收到正式快照时整体替换。Dart 客户端先显示最近一页，把返回的 `next` 作为下一次的 `before`，按时间顺序合并。大体积 Codex 记录只读取已完成的可见消息，续聊按首条重叠提问衔接历史。
 
 外部 Agent 的会话目录由 Host 和手机桥的 `lib/agents/session-catalogs.js` 按 Agent 与工作目录共享。TUI 和 Flutter 的 `packages/dsh_client/lib/src/agent_session_catalog.dart` 使用 WS `catalog-watch` 接收 `session-catalog`，Remote 客户端通过 `agentBackends/watch` 订阅同一目录。Host 在会话变化后刷新，查询失败时保留最近成功的列表并通知客户端，最后一个订阅释放后停止定时查询。单次读取和订阅的区别见[目录缓存契约](design/bridge-contract.md#外部-agent-会话目录缓存)。回归见 `runtime/tests/agent-host-catalog-cache.test.mjs` 和 `runtime/tests/pua-cli.test.mjs`。
 

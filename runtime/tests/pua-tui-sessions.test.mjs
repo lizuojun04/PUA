@@ -430,7 +430,7 @@ function switchingWindow() {
           assert.equal(m.target.kind, 'resume');
           const key = m.backend + '/' + m.target.sessionId;
           app.live.push({ key, backendId: m.backend, sessionId: m.target.sessionId });
-          return { key };
+          m = { op: 'watch', key };
         }
         assert.equal(m.op, 'watch');
         const session = app.live.find(s => s.key === m.key);

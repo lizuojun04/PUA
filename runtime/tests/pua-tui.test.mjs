@@ -1175,7 +1175,7 @@ test('F2 switches MCP pages without closing the overlay and goes back one level 
   );
 });
 
-test('resume marks the selected session before lookup and clears it after attach or failure', async () => {
+test('resume marks the selected session and opens a single subscription without a live lookup', async () => {
   for (const result of ['success', 'closed', 'failure']) {
     const frames = [];
     const app = new App((frame) => frames.push(frame));
@@ -1186,9 +1186,10 @@ test('resume marks the selected session before lookup and clears it after attach
     app.link = {
       alias: 'test',
       call: async (m, receive) => {
-        if (m.op === 'list') return lookup.promise;
-        if (m.op === 'open') return { key: 'codex/b' };
-        assert.equal(m.op, 'watch');
+        assert.equal(m.op, 'open');
+        assert.equal(m.target.sessionId, 'b');
+        assert.equal(m.deferCatalog, true);
+        await lookup.promise;
         watched.resolve(receive);
         return new Promise(() => {});
       },
@@ -1508,4 +1509,55 @@ test('sandbox previews read versioned chunks from the session workspace', async 
   changed = true;
   await load();
   assert.equal(frames.at(-1).markdownImage.base64, undefined);
+});
+
+test('a resume preview is provisional, including when the Host replies late or rejects the open', async () => {
+  for (const order of ['early', 'late', 'failed']) {
+    const frames = [], requests = [];
+    const app = new App(frame => frames.push(frame));
+    app.agents = [{ id: 'peer', label: 'Peer', features: { supportsPreviewBeforeWake: true } }];
+    app.agent = 'peer';
+    const preview = Promise.withResolvers(), watch = Promise.withResolvers(), catalog = Promise.withResolvers();
+    let receive;
+    app.link = {
+      alias: 'lab',
+      async call(request, onFrame) {
+        requests.push(request.op);
+        if (request.op === 'preview') return preview.promise;
+        if (request.op === 'capabilities') return catalog.promise;
+        if (request.op === 'catalog-watch') return;
+        assert.equal(request.op, 'open');
+        receive = onFrame;
+        return watch.promise;
+      },
+    };
+    const events = text => [{ type: 'user.message', id: 'u', text }];
+    app.log.apply({ events: events('original') });
+    const opening = app.open({ session: 'b', agent: 'peer' });
+    assert.deepEqual(requests, ['preview', 'open']);
+    const displayed = () => frames.findLast(f => f.rows)?.rows.map(row => row.text);
+    if (order !== 'late') {
+      preview.resolve({ events: events('preview') });
+      await delay(0);
+      assert.deepEqual(displayed(), ['preview']);
+      assert.equal(app.log.firstPrompt, 'original');
+    }
+    if (order === 'failed') {
+      watch.reject(Error('open failed'));
+      await assert.rejects(opening, /open failed/);
+      assert.deepEqual(displayed(), ['original']);
+      continue;
+    }
+    receive({ key: 'peer/b', backendId: 'peer', sessionId: 'b', events: events('live'),
+      capabilities: { catalogPending: true, commands: [] } });
+    await opening;
+    assert.ok(requests.includes('capabilities'));
+    preview.resolve({ events: events('late') });
+    receive({ events: [{ type: 'commands.changed', commands: [{ name: 'new' }] }] });
+    catalog.resolve({ commands: [{ name: 'old' }], models: { current: 'm' } });
+    await delay(0);
+    assert.deepEqual(displayed(), ['live']);
+    assert.equal(app.caps.models.current, 'm');
+    assert.equal(app.caps.commands[0].name, 'new');
+  }
 });
