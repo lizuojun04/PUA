@@ -39,6 +39,8 @@ const shortcuts = [
   ['', 'b / f', 'Previous / next page'],
   ['', 'u / d', 'Up / down half a page'],
   ['', '[ / ]', 'Previous / next user prompt'],
+  ['', '{ / }', 'Previous / next code block'],
+  ['', 'y', 'Copy selected code or the only visible block in this reply'],
   ['', 'Enter', 'Prompt actions and fork after the reply'],
   ['', 'Shift+C', 'Copy the prompt with images'],
   ['', 'i', 'View prompt images · c copies the current image'],

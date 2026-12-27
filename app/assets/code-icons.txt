@@ -1,0 +1,165 @@
+ FAF743 .env env
+ D70000 .gitlab-ci.yml .pre-commit-config.yaml .prettierrc.yaml .prettierrc.yml bitbucket-pipelines.yml cff compose.yaml compose.yml docker-compose.yaml docker-compose.yml eyaml grc ksy kyaml kyml mplstyle pnpm-lock.yaml pnpm-workspace.yaml taskfile.dist.yaml taskfile.dist.yml taskfile.yaml taskfile.yml yaml yml
+ 019833 .gvimrc .vimrc _gvimrc _vimrc vim
+ CBCB41 .pnpmfile.cjs .prettierrc.cjs .prettierrc.js .prettierrc.mjs cjs commitlint.config.js es eslint.config.cjs eslint.config.js eslint.config.mjs gruntfile.babel.js gruntfile.js gulpfile.babel.js gulpfile.js i18n.config.js javascript js jsm mjs next.config.cjs next.config.js nodejs nuxt.config.cjs nuxt.config.js nuxt.config.mjs playwright.config.cjs playwright.config.js playwright.config.mjs prettier.config.cjs prettier.config.js prettier.config.mjs spec.js stories.js stories.mjs svelte.config.js tailwind.config.js tailwind.config.mjs test.js vite.config.cjs vite.config.js vite.config.mjs vitest.config.cjs vitest.config.js vitest.config.mjs
+ F54D27 .prettierignore commit gitattributes gitcommit gitignore prettierignore
+ CBCB41 .prettierrc.json .prettierrc.json5 .settings.json bd bda cps cson geojson hujson ionic.config.json ipynb json json-patch json5 jsonc jsonl jsonp jupyterlab-settings mcmeta package-lock.json package.json slnf sublime-project sublime-settings sublime-workspace tsconfig.json vercel.json webmanifest wrangler.jsonc xci
+ 9C4221 .prettierrc.toml toml wrangler.toml
+ 519ABA 4th forth fs fsharp fsi fsscript fsx ft fth
+ 2E63FF a43 a90 h32 h80 h86 hex ihe ihex ihx int mcs
+ 599EFF ada adb ads gpr
+ CBCB41 afm ai eps epsf epsi pfa postscr ps
+ 519ABA al perl pl plx pm psgi t tads
+ 9F0500 am elf
+ 24A148 apl bqn
+ 6D8085 applescript scpt
+ 0091BD asm
+󰨖 FFB713 ass srt ssa
+ E23F67 astro
+󰗀 E37933 atom bxml cdxml csproj fsproj lxde-rc.xml mmi mpd pom.xml psc1 reanim rss slnx spfm tpm ui vbproj wpl wsdl xba xcu xlb xlc xlf xliff xmi xml xpfm xpr xul
+󰈙 89E051 authors.txt cmakelists.txt ext_typoscript_setup.txt plain plaintext robots.txt text txt
+ 3D6117 aux bbl bbx beamer brf cbx clo dtx eps_tex ind ins latex loe lof ltx nav nlo nls pdf_tex pgf plaintex pygstyle pygtex sty tex thm tikz vrb
+ A074C4 avif bmp gif jpeg jpg png webp
+ 4D5A5E awk csh cygport ebuild eclass envrc fish gawk install ksh la lai lo mdd sh
+ 89E051 bash console shell shell-session shellscript zsh zsh-theme zunit
+ C1F12E bat cmd dosbatch
+ 89E051 bazel build bxl bzl
+󱉟 CBCB41 bib
+ 519ABA bicep
+󰺾 5796E2 blp blueprint
+ 701516 brewfile builder config.ru gemspec rake rant rb rbi rbs rbw rjs ru ruby rxml
+ 4A687C build.gradle gradle groovy settings.gradle
+ F69A1B build.zig.zon zig zon
+ 599EFF c epro h mdh qc
+󰌛 596706 c# cake cs csharp csx
+ 519ABA c++ c++m cc ccm cp cpp cppm cxx cxxm hh hpp hxx inl ipp ixx moc mpp tcc tlh
+ 005CA5 cbl cob cobol cpy
+ 6D8086 cfg conf ctags dosini hgrc ini platformio.ini prusaslicer.ini prusaslicergcodeviewer.ini vbp weston.ini wrap
+󰓙 75B4FB checkhealth
+ 8DC149 clj cljc cljs cljx clojure edn
+ DCE3EB cmake
+ DDDDDD code_of_conduct.md license.md markdown md mdown mdwn mkd mkdn readme.md security.md
+ CBCB41 coffee
+ 519ABA commitlint.config.ts cts d.ts eslint.config.ts gruntfile.ts gulpfile.ts i18n.config.ts mts next.config.ts nuxt.config.ts playwright.config.cts playwright.config.mts playwright.config.ts prettier.config.ts prisma.config.mts prisma.config.ts spec.ts stories.ts tailwind.config.ts test.ts ts tscript typescript vite.config.cts vite.config.mts vite.config.ts vitest.config.cts vitest.config.mts vitest.config.ts
+ 5586A6 comp frag geom glsl rahit rcall rchit rgen rint rmiss tesc tese vert
+󰡨 458EE6 containerfile docker dockerfile
+ D0BF41 copying lesser license unlicense
+ E44D26 cpt dtml htm html pt shtml stm
+󱦘 512BD4 cshtml razor
+ 663399 css
+ 89E051 csv
+ A074C4 ctp index.theme php php0 php1 php2 php3 php4 php5 php6 php7 php8 php9 phpt phtml theme
+ 89E051 cu cuda cuh
+󰲹 ED95AE cue
+ B03931 d
+ 03589C dart drt
+ 563D7C desktop directory
+ 41535B diff patch rej
+󰈬 185ABD doc docx
+󱁉 30638E dot gv
+ FFAFAF drools
+ 0061FE dropbox
+ DAD8D8 dump mysql pkb pks postgresql sql sqlite sqlite3 tyb tyc zsql
+ 8A421E dune
+ FFF2F2 editorconfig
+ CBCB41 ejs
+ B88CD9 elixir ex exs heex xrl
+ 519ABA elm
+ FFA61A epp epuppet pp puppet
+ 701516 erb eruby rhtml
+ B83998 erl erlang hrl yaws
+󱈚 734F96 f f03 f08 f77 f90 f95 for fortran fpp ftn
+ FFF3D7 fennel fnl fnlm
+ F14C28 git
+ F54D27 gitconfig
+ FFB13B glb
+ FFAFF3 gleam
+ 6D8086 gnumakefile mak make makefile mk
+ 00ADD8 go golang
+ 6D8086 godot
+ E535AB gql graphql graphqls
+ FFFFFF gtkrc
+ EAEAE1 haml
+ A074C4 haskell hs hs-boot hsc hsig lhaskell lhs xmobarrc.hs xmonad.hs
+ EA8220 haxe hx
+󰍛 019833 hdl sv svh systemverilog vbe verilog vhd vhdl vho vst
+ 008EC7 http
+ FF0288 hurl
+ 00AAAE hyprlang
+ CBCB41 ico
+ E4B854 idlang pdb pro prolog
+ ECECEC import
+ FFBC03 ipy ptl py py3 pyi python python3 pyw
+󰛓 1E5CB3 itcl itk jacl tcl tk tm xdc
+ CC3E44 jav java jsh
+ 20C2E3 javascript.jsx javascriptreact jsx spec.jsx stories.jsx test.jsx
+ A270BA jl julia
+ 7F52FF kotlin kt ktm kts
+ 563D7C less
+ 95BF47 liquid
+ BBBBBB lock
+󰌱 DDDDDD log
+󰘧 E37933 lprolog sml
+ 51A0CF lua nse rockspec tlu
+ 00A2FF luau
+ B83998 material
+ 519ABA mdx
+ CC3E44 mill sbt sc scala
+󰌪 87C095 mint
+ E37933 ml mli mlip mll mlp mlt mly ocaml
+ FF4C1F mojo
+ 9772FB motoko
+󰘧 EEEEEE music satc scheme scm sld sprite ss stcd stcp stf stl strf stsg stwm stxt
+ E37933 mustache
+ F3D400 nim nimble nims
+ 7EBAE4 nix
+ E8274B node
+ 4878BE norg
+ 3AA675 nu
+󰆧 888888 obj
+󰟢 3882D2 odin
+ F9D72C openscad scad
+ 0075AA opus
+ 77AA99 org org_archive
+ ECECEC otf
+ 6D8086 pck
+ B30B00 pdf
+ 2596BE po pot
+󰨊 4273CA powershell ps1 psd1 psm1 pssc pwsh
+󰈧 CB4A32 ppt
+ 5A67D8 prisma
+ A074C4 procfile
+ 519ABA psb psd
+ FFE291 pyc pyd pyo
+ 40CD52 qbs qml
+ 90A850 query
+󰟔 2266BA r
+ CBCB41 rasi rasinc
+ DEA584 rlib
+ 519ABA rmd smd
+󰗆 358A5B rproj
+ DEA584 rs rust
+ F55385 sass scss
+ E34C26 slim
+ 519ABA sol solidity
+ 1354BF spec.tsx stories.tsx test.tsx tsx typescriptreact
+ FF3E00 stories.svelte svelte
+ 8DC149 stories.vue vue
+󰻫 839463 stp
+ E37933 sublime
+ 854CC7 suo
+󰜡 FFB13B svg
+ E37933 swift swiftinterface xcplayground
+ DBBD30 templ
+ 31B53E terminal
+ 5F43E9 tf
+ 14BA19 tmux
+ 8DC149 twig
+ 0DBCC0 typ typst
+ 7B3DB9 vala
+ 5C4CDB wasm
+ FD971F webm
+󰜫 519ABA webpack
+ 005A9C wgsl
+󰈛 207245 xls xlsx
+󰗀 33A9DC xsl xslt

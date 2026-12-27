@@ -87,6 +87,35 @@ const _streamingReply = '''
 void main() {
   setUpAll(loadTestFonts);
 
+  testWidgets('Nerd symbols in a Markdown table, inline code and shell headings', (tester) async {
+    usePhoneView(tester);
+    tester.view.physicalSize = const Size(780, 1152);
+    const sample = '''
+| 图标 | Nerd Font | 行内代码 |
+| --- | --- | --- |
+|  | cod-debug_start | `` |
+|  | cod-pulse | `` |
+| 󰐰 | md-pulse | `󰐰` |
+|  | oct-pulse | `` |
+|  | fae-pulse | `` |
+
+```bash
+echo hello
+```
+
+```zsh
+echo hello
+```
+''';
+    await tester.pumpWidget(testApp(Theme(data: buildDarkTheme(), child: _page(sample)), brightness: Brightness.dark));
+    await tester.pumpAndSettle();
+    expect(find.text(''), findsNWidgets(2));
+    for (final label in ['bash', 'zsh']) {
+      expect(tester.widget<Text>(find.text(label)).style?.color, const Color(0xff89e051));
+    }
+    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/markdown_nerd_symbols.png'));
+  });
+
   for (final brightness in Brightness.values) {
     final suffix = brightness == Brightness.dark ? 'dark' : 'light';
 

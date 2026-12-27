@@ -20,6 +20,20 @@ enum Entry {
     ToolGap(usize),
 }
 
+struct Block {
+    id: (usize, usize),
+    // A streamed row can be replaced between painting the screen and pressing y.
+    source: std::sync::Arc<str>,
+    start: usize,
+    end: usize,
+}
+
+impl Block {
+    fn contains(&self, top: usize) -> bool {
+        (self.start..self.end).contains(&top)
+    }
+}
+
 #[derive(Default)]
 pub struct Transcript {
     width: usize,
@@ -29,6 +43,8 @@ pub struct Transcript {
     working: bool,
     lines: Vec<Entry>,
     prompts: Vec<usize>,
+    blocks: Vec<Block>,
+    selected: Option<usize>,
     pub tmux: bool,
 }
 
@@ -37,6 +53,59 @@ impl Transcript {
         self.lines.clear();
         self.width = 0;
         self.prompts.clear();
+        self.blocks.clear();
+        self.clear_block();
+    }
+
+    pub fn has_blocks(&self) -> bool {
+        !self.blocks.is_empty()
+    }
+
+    pub fn clear_block(&mut self) {
+        self.selected = None;
+    }
+
+    pub fn step_block(&mut self, top: usize, next: bool) -> Option<usize> {
+        let index = match (self.selected, next) {
+            (Some(i), true) => i + 1,
+            (Some(i), false) => i.checked_sub(1)?,
+            (None, true) => self.blocks.partition_point(|b| b.end <= top),
+            (None, false) => self
+                .blocks
+                .partition_point(|b| b.start <= top)
+                .checked_sub(1)?,
+        };
+        let start = self.blocks.get(index)?.start;
+        self.selected = Some(index);
+        Some(start)
+    }
+
+    pub fn follow_scroll(&mut self, top: usize) {
+        self.selected = self.selected.filter(|&i| self.blocks[i].contains(top));
+    }
+
+    pub fn copy_target(&self, top: usize, page: usize) -> Result<&str, &'static str> {
+        if let Some(i) = self.selected
+            && self.blocks[i].contains(top)
+        {
+            return Ok(&self.blocks[i].source);
+        }
+        let end = self
+            .prompt(top, true)
+            .unwrap_or(self.lines.len())
+            .min(top + page);
+        let i = self.blocks.partition_point(|b| b.end <= top);
+        if self.blocks.get(i).is_none_or(|b| b.start >= end) {
+            return Err("No visible code block in this reply");
+        }
+        if self.blocks.get(i + 1).is_some_and(|b| b.start < end) {
+            return Err("Select a code block with { or }");
+        }
+        Ok(&self.blocks[i].source)
+    }
+
+    pub fn block_status(&self) -> Option<(usize, usize)> {
+        self.selected.map(|i| (i + 1, self.blocks.len()))
     }
 
     pub fn prompt(&self, top: usize, next: bool) -> Option<usize> {
@@ -103,6 +172,11 @@ impl Transcript {
             self.expanded = expanded;
             self.lines.clear();
             self.prompts.clear();
+            let focus = self.selected.take().map(|i| {
+                let b = &self.blocks[i];
+                (b.id, reading.unwrap_or(0).saturating_sub(b.start))
+            });
+            self.blocks.clear();
             let mut i = 0;
             while i < rows.len() {
                 if !expanded && rows[i].is_activity() {
@@ -169,6 +243,22 @@ impl Transcript {
                 if row.kind == "user" {
                     self.prompts.push(self.lines.len());
                 }
+                for (n, snippet) in row.snippets.iter().enumerate() {
+                    let start = self.lines.len() + snippet.lines.start;
+                    let end = self.lines.len() + snippet.lines.end;
+                    if let Some((id, offset)) = focus
+                        && id == (i, n)
+                    {
+                        self.selected = Some(self.blocks.len());
+                        *reading = Some((start + offset).min(end - 1));
+                    }
+                    self.blocks.push(Block {
+                        id: (i, n),
+                        source: snippet.source.clone(),
+                        start,
+                        end,
+                    });
+                }
                 self.lines.extend((0..height).map(|j| Entry::Text(i, j)));
                 i += 1;
             }
@@ -196,7 +286,24 @@ impl Transcript {
 
     pub fn line(&self, rows: &mut [Row], index: usize) -> Line<'static> {
         match self.lines[index] {
-            Entry::Text(i, j) => rows[i].transcript_line(self.width, self.expanded, j, &self.cwd),
+            Entry::Text(i, j) => {
+                let mut line = rows[i].transcript_line(self.width, self.expanded, j, &self.cwd);
+                if let Some(n) = self.selected
+                    && self.blocks[n].contains(index)
+                {
+                    let block = &self.blocks[n];
+                    if index == block.start || index + 1 == block.end {
+                        line.style.fg = Some(crate::palette::SKY);
+                    } else {
+                        for span in &mut line.spans {
+                            if span.style.fg == Some(crate::palette::OVERLAY1) {
+                                span.style.fg = Some(crate::palette::SKY);
+                            }
+                        }
+                    }
+                }
+                line
+            }
             Entry::Tools { first, count } => Row::tool_summary(&rows[first..first + count]),
             Entry::ToolGap(_) => Line::default(),
         }

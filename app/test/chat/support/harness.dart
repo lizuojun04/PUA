@@ -32,7 +32,7 @@ export '../../support/test_fonts.dart' show cjkFamily, loadTestFonts;
 
 ThemeData testTheme(Brightness brightness) {
   final base = brightness == Brightness.dark ? buildDarkTheme() : buildLightTheme();
-  return withTestFonts(base.copyWith(textTheme: base.textTheme.apply(fontFamilyFallback: const [cjkFamily])));
+  return withTestFonts(base.copyWith(textTheme: base.textTheme.apply(fontFamilyFallback: const [AppType.symbols, cjkFamily])));
 }
 
 void usePhoneView(WidgetTester tester) {

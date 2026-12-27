@@ -11,6 +11,7 @@ impl State {
             && k.kind != KeyEventKind::Release
             && k.code == F(1)
         {
+            self.transcript.clear_block();
             self.reading = !self.reading;
             self.notice.clear();
             self.panels.focus = None;
@@ -37,6 +38,7 @@ impl State {
             Event::Mouse(m) if m.kind == MouseEventKind::ScrollDown => 3,
             Event::Key(k) if k.kind != KeyEventKind::Release => match k.code {
                 Esc | Char('q') => {
+                    self.transcript.clear_block();
                     self.reading = false;
                     self.draft.scroll = None;
                     return true;
@@ -47,7 +49,36 @@ impl State {
                 }
                 Char('[' | ']') => {
                     if let Some(row) = self.transcript.prompt(top, k.code == Char(']')) {
+                        self.transcript.clear_block();
                         self.draft.scroll = Some(row);
+                    }
+                    return true;
+                }
+                Char('{' | '}') if !k.modifiers.intersects(M::CONTROL | M::ALT) => {
+                    let next = k.code == Char('}');
+                    let anchor = if !next && top == self.max_scroll {
+                        top + self.page.saturating_sub(1)
+                    } else {
+                        top
+                    };
+                    if let Some(start) = self.transcript.step_block(anchor, next) {
+                        self.draft.scroll = Some(start);
+                    } else {
+                        self.notice = if next {
+                            "No next code block"
+                        } else {
+                            "No previous code block"
+                        }
+                        .into();
+                    }
+                    return true;
+                }
+                Char('y') if k.modifiers.is_empty() => {
+                    match self.transcript.copy_target(top, self.page) {
+                        Ok(text) => self.out.push(json!({
+                            "action":"copyBlock", "draft":self.head["id"], "text":text
+                        })),
+                        Err(hint) => self.notice = hint.into(),
                     }
                     return true;
                 }
@@ -82,10 +113,11 @@ impl State {
                 Char('d') => (page / 2).max(1),
                 Up | Char('k') => -1,
                 Down | Char('j') => 1,
-                Char('b') => -page,
-                Char('f') => page,
+                PageUp | Char('b') => -page,
+                PageDown | Char('f') => page,
                 Home | Char('g') => isize::MIN,
                 End | Char('G') => {
+                    self.transcript.clear_block();
                     self.draft.scroll = Some(self.max_scroll);
                     return true;
                 }
@@ -93,10 +125,11 @@ impl State {
             },
             _ => return true,
         };
-        self.draft.scroll = Some(
-            top.saturating_add_signed(delta)
-                .min(top.max(self.max_scroll)),
-        );
+        let target = top
+            .saturating_add_signed(delta)
+            .min(top.max(self.max_scroll));
+        self.transcript.follow_scroll(target);
+        self.draft.scroll = Some(target);
         true
     }
 }

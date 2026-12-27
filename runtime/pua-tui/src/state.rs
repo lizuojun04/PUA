@@ -155,6 +155,7 @@ impl State {
             if !self.head.is_null() && h["id"] != self.head["id"] {
                 self.history.clear();
                 self.visual.reset();
+                self.transcript.clear_block();
                 self.reading = false;
                 self.skill_dismissed = false;
                 let id = string(&self.head["id"]);

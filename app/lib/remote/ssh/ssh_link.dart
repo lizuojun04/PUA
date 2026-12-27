@@ -42,6 +42,23 @@ HostLinkError hostKeyMismatchError(SshHostConfig config, PresentedHostKey key) =
   detail: appL10n.remoteHostKeyMismatchDetail(config.hostKeyFingerprint.toString(), key.fingerprint, key.shortType),
 );
 
+// A cold relay may install or start the remote Host. Only an existing
+// relay lets us read the endpoint at the same time as the tools handshake.
+Future<(bool, PuaEndpoint?)> openSshEndpoint(
+  bool relayReady,
+  Future<bool> Function() handshake,
+  Future<PuaEndpoint?> Function() endpoint,
+) async {
+  if (!relayReady) return (await handshake(), await endpoint());
+  late bool tools;
+  late PuaEndpoint? running;
+  await Future.wait<void>([
+    handshake().then((value) => tools = value),
+    endpoint().then((value) => running = value),
+  ], eagerError: true);
+  return (tools, running);
+}
+
 class SshHostLink implements HostLink {
   SshHostLink({
     required this._config,
@@ -229,8 +246,9 @@ class SshHostLink implements HostLink {
     at(HostLinkStep.startHost, detail: appL10n.puaStarting);
     try {
       final host = AgentHostLink(() async => transport);
-      final tools = transport is OpenSshTransport ? await transport.startRelay() : null;
-      final running = await host.runningPua();
+      final (tools, running) = transport is OpenSshTransport
+          ? await openSshEndpoint(transport.relayReady, transport.startRelay, host.runningPua)
+          : (null, await host.runningPua());
       _checkOpen();
       DshClient? client;
       if (running != null) {

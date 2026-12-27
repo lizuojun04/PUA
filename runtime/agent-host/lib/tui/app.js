@@ -795,8 +795,9 @@ export class App extends SessionContext {
     if (event.action === 'markdownImage') return markdownImage(this, event);
     if (event.action === 'historyImage') return historyImage(this, event);
     if (event.action === 'removeImages') return this.removeImages(event.draft, event.ids);
-    if (event.action === 'copyFormula') {
-      if (event.draft === this.id) this.ui.notice(await copyText(this.ui, event.text, 'LaTeX'));
+    if (event.action === 'copyFormula' || event.action === 'copyBlock') {
+      const label = event.action === 'copyBlock' ? 'code block' : 'LaTeX';
+      if (event.draft === this.id) this.ui.notice(await copyText(this.ui, event.text, label));
       return;
     }
     if (event.action === 'copy') {

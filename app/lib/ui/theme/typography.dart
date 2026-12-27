@@ -6,11 +6,14 @@ import 'package:flutter/material.dart';
 abstract final class AppType {
   static const String? sansFamily = null;
 
+  // CJK system fallbacks can map the same private-use points to unrelated glyphs.
+  static const symbols = 'NerdSymbols';
   static const monoFamily = 'JetBrainsMono';
 
   static const monoFeatures = [FontFeature.disable('calt'), FontFeature.disable('liga')];
 
   static const monoFallback = <String>[
+    symbols,
     'monospace',
     'Noto Sans Mono CJK SC',
     'Noto Sans CJK SC',
@@ -22,7 +25,7 @@ abstract final class AppType {
       null;
 
   static List<String>? desktopFallback(String operatingSystem, {Locale? locale}) => switch (operatingSystem) {
-    'linux' => const ['Noto Sans CJK SC', 'Noto Sans SC', 'WenQuanYi Micro Hei'],
+    'linux' => const [symbols, 'Noto Sans CJK SC', 'Noto Sans SC', 'WenQuanYi Micro Hei'],
     _ => null,
   };
 

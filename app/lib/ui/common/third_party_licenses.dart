@@ -8,6 +8,8 @@ void registerThirdPartyLicenses({String? os}) {
   LicenseRegistry.addLicense(() async* {
     final bundledNotices = await rootBundle.loadString('assets/licenses/webrtc-150.7871.04.md');
     yield LicenseEntryWithLineBreaks(<String>['WebRTC'], '$_webrtcBsd\n$bundledNotices');
+    yield LicenseEntryWithLineBreaks(['Nerd Fonts'], await rootBundle.loadString('assets/licenses/nerd-fonts-3.5.1.txt'));
+    yield LicenseEntryWithLineBreaks(['nvim-web-devicons'], await rootBundle.loadString('assets/licenses/nvim-web-devicons.txt'));
     final unicodeNotice = await rootBundle.loadString('assets/licenses/unicode-15.0.txt');
     yield LicenseEntryWithLineBreaks(<String>['Unicode Character Database (15.0.0)'], unicodeNotice);
     // give them; each package's own LICENSE file, verbatim.

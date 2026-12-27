@@ -107,9 +107,10 @@ const FRAME: Duration = Duration::from_millis(50);
 fn main() -> Result<()> {
     if env::args().nth(1).as_deref() == Some("--licenses") {
         print!(
-            "latex-rust\n{}\nSTIX Two Math\n{}",
+            "latex-rust\n{}\nSTIX Two Math\n{}\nnvim-web-devicons\n{}",
             include_str!("../licenses/latex-rust-MIT.txt"),
-            include_str!("../licenses/STIX-Two-Math.txt")
+            include_str!("../licenses/STIX-Two-Math.txt"),
+            include_str!("../../../app/assets/licenses/nvim-web-devicons.txt")
         );
         return Ok(());
     }

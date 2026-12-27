@@ -626,15 +626,21 @@ fn content_frames_use_muted_edges_and_hints_with_bright_titles() {
         let Some(x) = cells.iter().position(|c| c.symbol() == "╭") else {
             continue;
         };
-        let title = cells[x + 3..]
+        let code = cells[x + 3].symbol() == "";
+        let start = if code { 5 } else { 3 };
+        let title = cells[x + start..]
             .iter()
             .take_while(|c| c.symbol() != " ")
             .map(|c| c.symbol())
             .collect::<String>();
         let end = cells.iter().position(|c| c.symbol() == "╮").unwrap();
         for (i, cell) in cells[x..=end].iter().enumerate() {
-            let expected = if (3..3 + title.len()).contains(&i) {
-                palette::AQUA
+            let expected = if (3..start + title.len()).contains(&i) {
+                if code {
+                    Color::from_u32(0xffbc03)
+                } else {
+                    palette::AQUA
+                }
             } else {
                 palette::OVERLAY1
             };
@@ -753,4 +759,31 @@ fn table_pictures_stay_side_by_side_and_preview_in_source_order() {
             assert!(rows(&screen(&mut s, 80, 38)).contains(&format!("Image {n}/3")));
         }
     }
+}
+
+#[test]
+fn code_navigation_uses_final_positions_after_lists_and_diagrams_expand() {
+    let mut s = chat(
+        "1. nested\n   - item\n2. more\n\n![demo](shot.png)\n\n> ~~~rust\n> let x = 1;\n> ~~~\n\n~~~\ntext\n~~~",
+    );
+    s.rows[0].lines(86, false, "");
+    s.rows[0].diagrams[0].art = Some(Art::Image(
+        Texture::from_png(Mode::Kitty, String::new()),
+        650,
+        510,
+    ));
+    s.rows[0].invalidate_text();
+    screen(&mut s, 90, 30);
+    press(&mut s, F(1));
+    press(&mut s, Char('g'));
+    press(&mut s, Char('}'));
+    let frame = screen(&mut s, 90, 30);
+    assert!(rows(&frame).lines().nth(1).unwrap().contains("│ ╭─  rust"));
+    press(&mut s, Char('y'));
+    assert_eq!(s.out.pop().unwrap()["text"], "let x = 1;\n");
+    press(&mut s, Char('}'));
+    let frame = screen(&mut s, 72, 30);
+    assert!(rows(&frame).lines().nth(1).unwrap().contains("╭─ 󰈙 text"));
+    press(&mut s, Char('y'));
+    assert_eq!(s.out.pop().unwrap()["text"], "text\n");
 }

@@ -183,7 +183,7 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
   TextStyle applyFontRole(TextStyle base, String role) {
     if (role == 'system') return base;
     if (role == 'serif') {
-      return base.copyWith(fontFamily: 'serif', fontFamilyFallback: _serifFallback);
+      return base.copyWith(fontFamily: 'serif', fontFamilyFallback: const [AppType.symbols, ..._serifFallback]);
     }
     if (role == 'mono' || role == 'JetBrainsMono' || role == 'monospace') {
       return base.copyWith(
@@ -194,7 +194,7 @@ class DshThemeStyle extends ThemeExtension<DshThemeStyle> {
     }
     final customFamily = loadedFonts[role];
     if (customFamily != null) {
-      return base.copyWith(fontFamily: customFamily, fontFamilyFallback: const ['Noto Sans CJK SC', ..._serifFallback]);
+      return base.copyWith(fontFamily: customFamily, fontFamilyFallback: const [AppType.symbols, 'Noto Sans CJK SC', ..._serifFallback]);
     }
     return base;
   }

@@ -54,6 +54,8 @@ fn is_key_token(tok: &str, next: Option<&str>) -> bool {
             | "b/f"
             | "u/d"
             | "[/]"
+            | "{/}"
+            | "y"
             | "g/G"
             | "l"
             | "h"

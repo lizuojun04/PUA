@@ -126,7 +126,7 @@ export async function openSsh(alias, hive, notifications) {
     return pending;
   }
   return {
-    address: { controlPath },
+    get address() { return { controlPath, relayReady: !!pending }; },
     done,
     close,
     prepare,

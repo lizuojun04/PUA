@@ -17,6 +17,34 @@ Backoff quick({int? maxAttempts = 5}) =>
     Backoff(initial: const Duration(milliseconds: 10), max: const Duration(milliseconds: 40), maxAttempts: maxAttempts);
 
 void main() {
+  test('only a warm relay overlaps endpoint discovery with the owner handshake', () async {
+    for (final warm in [false, true]) {
+      final ready = Completer<bool>();
+      var probed = false;
+      final opening = openSshEndpoint(warm, () => ready.future, () async {
+        probed = true;
+        return null;
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(probed, warm);
+      ready.complete(true);
+      expect(await opening, (true, null));
+      expect(probed, isTrue);
+    }
+  });
+
+  test('a failed cold handshake skips the endpoint, a warm probe preserves typed errors', () async {
+    final failure = StateError('offline');
+    await expectLater(
+      openSshEndpoint(false, () async => throw failure, () => fail('cold endpoint read')),
+      throwsA(same(failure)),
+    );
+    await expectLater(
+      openSshEndpoint(true, () async => true, () async => throw failure),
+      throwsA(same(failure)),
+    );
+  });
+
   late FakeSshServer server;
   late FakeConnector connector;
   final links = <SshHostLink>[];

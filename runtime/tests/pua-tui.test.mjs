@@ -339,7 +339,7 @@ test('copy uses original Markdown and stays within the requested prompt', async 
   assert.equal(frames.length, 3);
 });
 
-test('copying a formula uses the local terminal clipboard only in the current session', async () => {
+test('copying a formula or code block uses the local terminal clipboard only in the current session', async () => {
   const frames = [];
   const app = new App(msg => frames.push(msg));
   app.link = { alias: 'lab' };
@@ -352,6 +352,11 @@ test('copying a formula uses the local terminal clipboard only in the current se
     assert.deepEqual(frames, []);
     await app.input({ action: 'copyFormula', draft: app.id, text });
     assert.deepEqual(frames, [{ terminalCopy: text }, { notice: 'Sent LaTeX to terminal clipboard' }]);
+    const code = 'if ready:\n\tprint("中文")  \n';
+    frames.length = 0;
+    await app.input({ action: 'copyBlock', draft: 'other', text: code });
+    await app.input({ action: 'copyBlock', draft: app.id, text: code });
+    assert.deepEqual(frames, [{ terminalCopy: code }, { notice: 'Sent code block to terminal clipboard' }]);
   } finally {
     if (SSH_TTY === undefined) delete process.env.SSH_TTY;
     else process.env.SSH_TTY = SSH_TTY;

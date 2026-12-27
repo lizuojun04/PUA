@@ -494,20 +494,37 @@ impl State {
             self.draw_diagrams(f, viewport, start);
             if self.reading {
                 self.draft.scroll = Some(start);
-                let progress = format!("{}/{}", (start + 1).min(len), len);
-                let keys = if self.visual.visible() {
+                let progress = match self.transcript.block_status() {
+                    Some((index, count)) => format!("Block {index}/{count}"),
+                    None => format!("{}/{}", (start + 1).min(len), len),
+                };
+                let keys = if !self.transcript.has_blocks() && self.visual.visible() {
                     [
                         "[/] prompt · Enter actions · c reply · C prompt · i images · m preview · b/f page · q back",
                         "[/] prompt · Enter actions · m preview · b/f page · q back",
                         "[/] · Enter · m preview · b/f · q back",
                         "m preview · q back",
                     ]
-                } else {
+                } else if !self.transcript.has_blocks() {
                     [
                         "[/] prompt · Enter actions · c reply · C prompt · i images · b/f page · q back",
                         "b/f page · [/] prompt · Enter actions · q back",
                         "[/] · Enter actions · b/f · q back",
                         "[/] · Enter · q back",
+                    ]
+                } else if self.visual.visible() {
+                    [
+                        "[/] prompt · Enter actions · c reply · C prompt · i images · {/} block · y copy · m preview · b/f page · q back",
+                        "[/] prompt · {/} block · y copy · Enter actions · m preview · b/f page · q back",
+                        "[/] · {/} block · y copy · m preview · b/f · q back",
+                        "{/} · y copy · m preview · q back",
+                    ]
+                } else {
+                    [
+                        "[/] prompt · Enter actions · c reply · C prompt · i images · {/} block · y copy · b/f page · q back",
+                        "b/f page · [/] prompt · {/} block · y copy · Enter actions · q back",
+                        "[/] · {/} block · y copy · b/f page · q back",
+                        "[/] · {/} block · y copy · q back",
                     ]
                 }
                 .into_iter()

@@ -9,6 +9,8 @@ mod markup;
 mod math;
 use crate::visual::{Kind, Layout as VisualLayout, placeholder};
 mod reference;
+mod snippets;
+pub(crate) use snippets::{Snippet, code_block};
 mod table;
 mod thinking;
 mod todo;
@@ -37,6 +39,8 @@ pub struct Row {
     pub detail_ref: Option<String>,
     #[serde(skip)]
     pub detail_requested: bool,
+    #[serde(skip)]
+    pub snippets: Vec<Snippet>,
     #[serde(skip)]
     pub diagrams: Vec<crate::visual::Diagram>,
     pub text: String,
@@ -206,13 +210,6 @@ fn code(src: &str, lang: &str) -> Lines {
         })
         .collect()
 }
-pub(crate) fn code_block(src: &str, lang: &str, width: usize) -> Lines {
-    let body = code(src, lang);
-    let label = if lang.is_empty() { "text" } else { lang };
-    let content = body.iter().map(Line::width).max().unwrap_or(0);
-    let natural = (content + 4).max(label.width() + 6);
-    content_frame(body, label, "", width.min(natural))
-}
 pub(crate) fn content_frame(body: Lines, label: &str, hint: &str, width: usize) -> Lines {
     framed_block(body, label, hint, width, palette::OVERLAY1, palette::AQUA)
 }
@@ -270,7 +267,7 @@ fn flush_pictures(out: &mut Lines, pictures: &mut Lines) {
     }
 }
 pub fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
-    markdown_body(s, width, cwd, None)
+    markdown_body(s, width, cwd, None, &mut vec![])
 }
 
 fn markdown_body(
@@ -278,6 +275,7 @@ fn markdown_body(
     width: usize,
     cwd: &str,
     diagrams: Option<&mut Vec<crate::visual::Diagram>>,
+    snippets: &mut Vec<Snippet>,
 ) -> Lines {
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
@@ -316,8 +314,13 @@ fn markdown_body(
             (event, false)
         });
     let mut layout = VisualLayout::new(diagrams);
-    let lines = blocks(&mut events, width, cwd, &mut layout);
-    layout.finish(lines, width)
+    snippets.clear();
+    let lines = blocks(&mut events, width, cwd, &mut layout, snippets);
+    let mut lines = layout.finish(lines, width);
+    if !snippets.is_empty() {
+        snippets::locate(&mut lines, snippets);
+    }
+    lines
 }
 
 fn blocks<'a>(
@@ -325,6 +328,7 @@ fn blocks<'a>(
     width: usize,
     cwd: &str,
     layout: &mut VisualLayout<'_>,
+    snippets: &mut Vec<Snippet>,
 ) -> Lines {
     let mut out = vec![];
     let mut line = Line::default();
@@ -338,6 +342,13 @@ fn blocks<'a>(
     let mut alignment = vec![];
     let mut pictures = vec![];
     while let Some((e, diagram)) = events.next() {
+        let e = match e {
+            Event::Text(t) if fence.is_none() && t.contains('\t') => {
+                Event::Text(t.replace('\t', "    ").into())
+            }
+            Event::Code(t) if t.contains('\t') => Event::Code(t.replace('\t', "    ").into()),
+            other => other,
+        };
         match e {
             Event::Start(Tag::TableHead | Tag::TableRow) => rows.push(vec![]),
             Event::Start(Tag::Table(a)) => {
@@ -463,7 +474,7 @@ fn blocks<'a>(
                     palette::TEAL
                 };
                 let inner = width.saturating_sub(2).max(1);
-                for mut row in blocks(events, inner, cwd, layout) {
+                for mut row in blocks(events, inner, cwd, layout, snippets) {
                     if width > 2 {
                         row.spans.insert(0, "│ ".fg(rail));
                     }
@@ -492,10 +503,9 @@ fn blocks<'a>(
                     };
                     vec![Line::from(layout.add(std::mem::take(&mut body), kind))]
                 } else {
-                    code_block(&body, &lang, width)
+                    snippets::frame(std::mem::take(&mut body), &lang, width, snippets)
                 };
                 push_block(&mut out, block);
-                body.clear();
             }
             Event::DisplayMath(t) if rows.is_empty() => {
                 lists.flush(&mut out, &mut line, width);
@@ -820,7 +830,15 @@ impl Row {
                 self.cache = Some((width, false, self.tool_tree(width)));
                 return &self.cache.as_ref().unwrap().2;
             }
-            let text = clean(&self.text);
+            let interactive = matches!(self.kind.as_str(), "assistant" | "command");
+            let text = if interactive {
+                self.text
+                    .chars()
+                    .filter(|c| matches!(c, '\t' | '\n') || !c.is_control())
+                    .collect()
+            } else {
+                clean(&self.text)
+            };
             let mut raw = match self.kind.as_str() {
                 "user" => {
                     let body = if self.image_marks.is_empty() {
@@ -833,9 +851,13 @@ impl Row {
                     content.extend(body);
                     framed_block(content, "User", "", width, USER_RULE, USER_RULE)
                 }
-                "assistant" | "command" => {
-                    markdown_body(&text, width, cwd, Some(&mut self.diagrams))
-                }
+                "assistant" | "command" => markdown_body(
+                    &text,
+                    width,
+                    cwd,
+                    Some(&mut self.diagrams),
+                    &mut self.snippets,
+                ),
                 "markdown" => markdown(&text, width, cwd),
                 "shortcuts" => {
                     let groups: Vec<Vec<Lines>> = self

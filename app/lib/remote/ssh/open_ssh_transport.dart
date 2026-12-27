@@ -29,6 +29,7 @@ class OpenSshTransport implements SshTransport, SshExecTransport {
   final HostLease _lease;
   final AgentHostPlace _place;
   AgentChannel? _monitor;
+  bool get relayReady => _lease.address['relayReady'] == true;
 
   // OpenSSH keepalive and the Host relay own liveness. A slow file tunnel
   // should not tear down a healthy chat or its session catalog.
@@ -69,14 +70,7 @@ class OpenSshTransport implements SshTransport, SshExecTransport {
   static Future<OpenSshTransport> connect(String alias, AgentHostPlace place) async {
     if (!validAlias.hasMatch(alias)) throw const FormatException('Invalid SSH alias');
     final lease = await HostLease.open(place, 'ssh', alias);
-    try {
-      final link = OpenSshTransport._(alias, lease, place);
-      await link.ping();
-      return link;
-    } catch (_) {
-      lease.close();
-      rethrow;
-    }
+    return OpenSshTransport._(alias, lease, place);
   }
 
   Future<Process> _open(List<String> args, [String? command]) {

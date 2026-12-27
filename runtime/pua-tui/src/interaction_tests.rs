@@ -2470,3 +2470,128 @@ fn folded_history_only_requests_visible_tool_details_once_per_expansion() {
         &json!({"action":"toolDetail","draft":"active","instance":"epoch","row":0})
     );
 }
+
+#[test]
+fn block_navigation_follows_prompts_and_copies_unwrapped_source() {
+    let mut s = home();
+    let source = "if ready:\n\tprint('中文 and a long string which wraps at narrow widths')  \n\n";
+    s.receive(json!({"head":{"session":true,"id":"blocks"},"commands":[],"rows":[
+        {"kind":"user","text":"one"},
+        {"kind":"assistant","text":format!("> hello\n\n```python linenums\n{source}```\n\n> ~~~bash\n> echo hi\n> ~~~")},
+        {"kind":"user","text":"two"},
+        {"kind":"assistant","text":"no fenced code, only `inline`"},
+        {"kind":"user","text":"three"},
+        {"kind":"assistant","text":"~~~zsh\nlast\n~~~"}
+    ]})).unwrap();
+    screen(&mut s, 108, 18);
+    press(&mut s, F(1));
+    press(&mut s, Char('{'));
+    let buf = screen(&mut s, 108, 18);
+    assert!(rows(&buf).contains("Block 3/3"));
+    assert_shortcut(&buf, "{/} block");
+    assert_shortcut(&buf, "y copy");
+    press(&mut s, Char('y'));
+    assert_eq!(s.out.pop().unwrap()["text"], "last\n");
+    press(&mut s, Char('['));
+    press(&mut s, Char('['));
+    press(&mut s, Char('y'));
+    assert!(
+        s.out.is_empty(),
+        "must not take the visible block from the next reply"
+    );
+    press(&mut s, Char('['));
+    screen(&mut s, 108, 28);
+    press(&mut s, Char('y'));
+    assert!(s.out.is_empty() && s.notice.contains("Select"));
+    press(&mut s, Char('}'));
+    let narrow = screen(&mut s, 34, 18);
+    assert!(rows(&narrow).contains("Block 1/3"));
+    assert_eq!(narrow[(2, 1)].fg, crate::palette::SKY);
+    assert_eq!(narrow[(5, 1)].fg, Color::from_u32(0xffbc03));
+    press(&mut s, Char('y'));
+    assert_eq!(
+        s.out.pop().unwrap(),
+        json!({"action":"copyBlock","draft":"blocks","text":source})
+    );
+    press(&mut s, Char('}'));
+    let buf = screen(&mut s, 88, 20);
+    assert!(rows(&buf).lines().nth(1).unwrap().contains(" bash"));
+    press(&mut s, Char('y'));
+    assert_eq!(s.out.pop().unwrap()["text"], "echo hi\n");
+    press(&mut s, Char('c'));
+    assert_eq!(s.out.pop().unwrap()["prompt"], 0);
+    press(&mut s, Char(']'));
+    press(&mut s, Char(']'));
+    press(&mut s, Char('y'));
+    assert_eq!(s.out.pop().unwrap()["text"], "last\n");
+    press(&mut s, Char('q'));
+    assert!(s.transcript.block_status().is_none());
+}
+
+#[test]
+fn scrolling_drops_offscreen_selection_but_keeps_the_current_tall_block() {
+    let mut s = home();
+    let first = "early\n".repeat(45);
+    s.receive(
+        json!({"head":{"session":true,"id":"scroll"},"commands":[],"rows":[
+            {"kind":"user","text":"earlier prompt"},
+            {"kind":"assistant","text":format!("~~~\n{first}~~~")},
+            {"kind":"user","text":"latest prompt"},
+            {"kind":"assistant","text":"~~~\nlatest\n~~~"}
+        ]}),
+    )
+    .unwrap();
+    screen(&mut s, 82, 16);
+    press(&mut s, F(1));
+    press(&mut s, Char('{'));
+    press(&mut s, PageUp);
+    screen(&mut s, 82, 16);
+    assert!(s.transcript.block_status().is_none());
+    press(&mut s, Char('y'));
+    assert_eq!(s.out.pop().unwrap()["text"], first);
+    press(&mut s, Char('}'));
+    press(&mut s, Char('f'));
+    press(&mut s, Char('d'));
+    assert_eq!(s.transcript.block_status(), Some((1, 2)));
+    press(&mut s, Char('y'));
+    assert_eq!(s.out.pop().unwrap()["text"], first);
+    press(&mut s, End);
+    assert!(s.transcript.block_status().is_none());
+    press(&mut s, Char('{'));
+    press(&mut s, Char('y'));
+    assert_eq!(s.out.pop().unwrap()["text"], "latest\n");
+    s.receive(json!({"head":{"session":true,"id":"another"},"commands":[],"rows":[]}))
+        .unwrap();
+    assert!(s.transcript.block_status().is_none());
+}
+
+#[test]
+fn block_copy_matches_the_painted_frame_during_streaming_and_reflow() {
+    let mut s = home();
+    s.receive(
+        json!({"head":{"session":true,"id":"stream"},"commands":[],"rows":[
+            {"kind":"user","text":"ask"},
+            {"kind":"assistant","text":"~~~bash\necho first"}
+        ]}),
+    )
+    .unwrap();
+    screen(&mut s, 95, 20);
+    press(&mut s, F(1));
+    press(&mut s, Char('}'));
+    let first = screen(&mut s, 95, 20);
+    assert!(rows(&first).contains(" bash"));
+    assert_eq!(first[(5, 1)].fg, Color::from_u32(0x89e051));
+    s.receive(json!({"edits":[[1,{"kind":"assistant","text":"~~~bash\necho second\n~~~"}]]}))
+        .unwrap();
+    press(&mut s, Char('y'));
+    assert_eq!(s.out.pop().unwrap()["text"], "echo first");
+    let second = screen(&mut s, 60, 20);
+    assert!(rows(&second).contains("echo second"));
+    press(&mut s, Char('y'));
+    assert_eq!(s.out.pop().unwrap()["text"], "echo second\n");
+    s.receive(json!({"edits":[[1,{"kind":"assistant","text":"no more code"}]]}))
+        .unwrap();
+    screen(&mut s, 60, 20);
+    press(&mut s, Char('y'));
+    assert!(s.transcript.block_status().is_none() && s.out.is_empty());
+}

@@ -142,7 +142,9 @@ ThemeData _build(
     canvasColor: scheme.surface,
     textTheme: textTheme,
     fontFamily: isDesktop ? AppType.desktopFamily(Platform.operatingSystem, locale: locale) : null,
-    fontFamilyFallback: isDesktop ? AppType.desktopFallback(Platform.operatingSystem, locale: locale) : null,
+    fontFamilyFallback: isDesktop
+        ? AppType.desktopFallback(Platform.operatingSystem, locale: locale)
+        : const [AppType.symbols],
     extensions: [colors, surfaces, themeStyle],
     pageTransitionsTheme: transitions,
     visualDensity: VisualDensity.standard,

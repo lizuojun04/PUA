@@ -74,6 +74,7 @@ import '../../common/smooth_size.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'code_grid.dart';
+import 'code_language.dart';
 import 'diff_view.dart' show DiffLineKind, parseUnifiedDiff;
 import 'markdown_blocks.dart' show MarkdownReplyScope;
 import 'mermaid_preview.dart';
@@ -647,20 +648,18 @@ class _CodeBlockState extends State<CodeBlock> {
                         const SizedBox(width: 6),
                       ],
                       Expanded(
-                        child: Text(
-                          _mermaid
-                              ? l10n.chatMermaidChart
-                              : label == null || label.isEmpty
-                              ? 'text'
-                              : label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: _mermaid
-                              ? theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant, fontSize: 12)
-                              : isDesktop
-                              ? theme.textTheme.labelMedium?.copyWith(color: colors.onSurfaceVariant)
-                              : AppType.monoLabel(color: colors.onSurfaceVariant),
-                        ),
+                        child: _mermaid
+                            ? Text(
+                                l10n.chatMermaidChart,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant, fontSize: 12),
+                              )
+                            : CodeLanguage(
+                                label == null || label.isEmpty ? 'text' : label,
+                                style: isDesktop ? theme.textTheme.labelMedium! : AppType.monoLabel(),
+                                background: headerFill,
+                              ),
                       ),
                       if (widget.replyActions && widget.onPreview != null)
                         _HeaderButton(icon: AppIcons.preview, label: l10n.chatPreview, onTap: widget.onPreview!),

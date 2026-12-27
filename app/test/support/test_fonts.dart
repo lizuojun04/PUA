@@ -30,6 +30,7 @@ Future<void> loadTestFonts() async {
 
   await face('$material/MaterialIcons-Regular.otf', const ['MaterialIcons']);
   await face('assets/fonts/DshIcons.ttf', const ['DshIcons']);
+  await face('assets/fonts/SymbolsNerdFontMono-Regular.ttf', const ['NerdSymbols']);
   for (final style in ['Regular', 'Medium', 'Bold', 'Italic']) {
     await face('assets/fonts/JetBrainsMono-$style.ttf', const ['JetBrainsMono']);
   }
