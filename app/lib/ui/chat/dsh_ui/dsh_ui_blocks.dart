@@ -472,7 +472,6 @@ class DshUiTableBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final (head, body) = textStyles(context);
     final last = node.columns.length - 1;
 
@@ -502,8 +501,8 @@ class DshUiTableBlock extends StatelessWidget {
             defaultVerticalAlignment: TableCellVerticalAlignment.top,
             children: [
               TableRow(
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: colors.outlineVariant, width: 0.5)),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: DshPalette.tableRule, width: 0.5)),
                 ),
                 children: [for (var c = 0; c <= last; c++) cell(c, node.columns[c].label, head, header: true)],
               ),

@@ -103,6 +103,7 @@ void main() {
           final grid = tester.renderObject<RenderTable>(find.byType(Table));
           final border = grid.border!;
           expect(border.horizontalInside.style, BorderStyle.solid);
+          expect(border.horizontalInside.color, const Color(0xFF47667B));
           expect(border.verticalInside, border.horizontalInside);
           expect(border.bottom, BorderSide.none);
           expect(border.top, BorderSide.none);

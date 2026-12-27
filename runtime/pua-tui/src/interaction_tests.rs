@@ -707,7 +707,10 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
             .fg
     };
     assert_eq!(fg("╭"), crate::palette::OVERLAY1);
-    assert_eq!(fg("┼"), crate::palette::AQUA);
+    let (x, y) = buf.pos_of(buf.content.iter().position(|c| c.symbol() == "┼").unwrap());
+    for point in [(x, y), (x - 1, y), (x, y - 1), (x, y + 1)] {
+        assert_eq!(buf[point].fg, Color::Rgb(0x47, 0x66, 0x7b));
+    }
     assert_eq!(fg("K"), crate::palette::TEXT);
     assert_eq!(fg("B"), crate::palette::TEXT);
     assert_eq!(fg("+"), crate::palette::GREEN);

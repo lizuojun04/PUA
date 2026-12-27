@@ -48,10 +48,9 @@ class _DshUiTableFullState extends State<DshUiTableFull> {
     final figures = AppType.tabular(body);
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
-    final colors = Theme.of(context).colorScheme;
     final surface = context.dshUiCardSurface;
     final tint = Color.alphaBlend(context.dshUiWell, surface);
-    final line = colors.outlineVariant;
+    const line = BorderSide(color: DshPalette.tableRule, width: 0.5);
     final columns = node.columns.length;
 
     bool end(int c) => node.columns[c].align == DshUiAlign.end;
@@ -128,7 +127,7 @@ class _DshUiTableFullState extends State<DshUiTableFull> {
           ),
         );
 
-        final headerRule = Border(bottom: BorderSide(color: line, width: 0.5));
+        const headerRule = Border(bottom: line);
         final table = RepaintBoundary(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -182,7 +181,7 @@ class _DshUiTableFullState extends State<DshUiTableFull> {
                       opacity: (_left / 12).clamp(0.0, 1.0),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          border: Border(left: BorderSide(color: line, width: 0.5)),
+                          border: const Border(left: line),
                           gradient: LinearGradient(
                             colors: [
                               NeutralTones.current(context).shadowInk.withValues(alpha: 0.06),

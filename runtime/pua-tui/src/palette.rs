@@ -15,6 +15,7 @@ pub const TEXT: Color = Color::from_u32(0xf5f9fc);
 pub const SUBTEXT1: Color = Color::from_u32(0xc4d6e2);
 pub const SUBTEXT0: Color = Color::from_u32(0x8ca6b8);
 pub const OVERLAY1: Color = Color::from_u32(0x60859c);
+pub const TABLE_RULE: Color = Color::from_u32(0x47667b);
 
 // Only active item title rows paint a subtle selection background; subtitles, frames and cards stay transparent.
 pub const SELECT_BG: Color = Color::from_u32(0x112533);

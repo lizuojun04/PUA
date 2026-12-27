@@ -225,7 +225,7 @@ class MarkdownBody extends StatefulWidget {
         ),
         hr: HrStyle(thickness: 0.5, color: colors.outlineVariant),
         table: TableStyle(
-          borderColor: colors.onSurface.withValues(alpha: theme.brightness == Brightness.dark ? 0.18 : 0.14),
+          borderColor: DshPalette.tableRule,
           borderWidth: 0.5,
           borderRadius: Radius.zero,
           headerBackground: tableFills.header,

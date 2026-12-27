@@ -8,6 +8,8 @@ import 'oklch.dart';
 import 'surfaces.dart';
 
 abstract final class DshPalette {
+  static const tableRule = Color(0xFF47667B);
+
   static const mistTop = Color(0xFFEBF1FE);
 
   static const mistBottom = Color(0xFFF6F7FC);

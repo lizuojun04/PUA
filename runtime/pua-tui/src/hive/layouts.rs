@@ -342,7 +342,7 @@ impl Board<'_> {
             let mut totals = Line::from(centered("Active", key_width).gray());
             for device in group {
                 rule.push_str(&format!("┼{}", "─".repeat(w - 1)));
-                header.push_span("│".dark_gray());
+                header.push_span("│".fg(palette::TABLE_RULE));
                 header.push_span(
                     centered(&heading(device), w - 1)
                         .fg(host_color(device))
@@ -353,7 +353,7 @@ impl Board<'_> {
                     .iter()
                     .filter(|a| status(a, self.spinner).1 != "Ready")
                     .count();
-                totals.push_span("│".dark_gray());
+                totals.push_span("│".fg(palette::TABLE_RULE));
                 let text = if all.is_empty() {
                     empty_label(device).to_owned()
                 } else {
@@ -362,11 +362,11 @@ impl Board<'_> {
                 totals.push_span(centered(&text, w - 1).gray());
             }
             lines.push(header);
-            lines.push(rule.clone().dark_gray().into());
+            lines.push(rule.clone().fg(palette::TABLE_RULE).into());
             for (key, label) in &labels {
                 let mut row = Line::from(centered(label, key_width).fg(palette::SUBTEXT1));
                 for d in group {
-                    row.push_span("│".dark_gray());
+                    row.push_span("│".fg(palette::TABLE_RULE));
                     if let Some(a) = agents(d).iter().find(|a| backend(a) == *key) {
                         let (icon, state, c) = status(a, self.spinner);
                         row.push_span(centered(&format!("{icon} {state}"), w - 1).fg(c));
@@ -376,7 +376,7 @@ impl Board<'_> {
                 }
                 lines.push(row);
             }
-            lines.push(rule.dark_gray().into());
+            lines.push(rule.fg(palette::TABLE_RULE).into());
             lines.push(totals);
         }
         lines

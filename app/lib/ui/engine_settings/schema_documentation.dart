@@ -208,7 +208,9 @@ class SchemaDocumentationSheet extends StatelessWidget {
         onLinkTap: (url, _) => unawaited(_open(context, url)),
         imageBuilder: (_, url, _, _) => Text(url),
         codeBuilder: (_, _, code, _) => Text(code, style: theme.textTheme.bodyMedium),
-        styleSheet: const GptMarkdownStyleSheet(table: TableStyle(overflow: TableOverflow.scroll)),
+        styleSheet: const GptMarkdownStyleSheet(
+          table: TableStyle(borderColor: DshPalette.tableRule, overflow: TableOverflow.scroll),
+        ),
       ),
     );
   }

@@ -30,7 +30,6 @@ const USER_RULE: Color = palette::SAPPHIRE;
 const HEADING: Color = palette::SAPPHIRE;
 const INLINE_CODE: Color = palette::AQUA;
 const LINK: Color = palette::SAPPHIRE;
-const TABLE_RULE: Color = palette::AQUA;
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub struct Row {

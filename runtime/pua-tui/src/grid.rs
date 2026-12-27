@@ -1,4 +1,4 @@
-use crate::{form::Field, rich};
+use crate::{form::Field, palette, rich};
 use ratatui::prelude::*;
 use unicode_width::UnicodeWidthStr;
 
@@ -18,7 +18,7 @@ pub fn table(items: &[&str], width: usize) -> rich::Lines {
         let mut line = Line::default();
         for (i, item) in row.iter().enumerate() {
             if i > 0 {
-                line.push_span(" │ ".dark_gray());
+                line.push_span(" │ ".fg(palette::TABLE_RULE));
             }
             line.push_span(item.to_string());
             if i + 1 < row.len() {

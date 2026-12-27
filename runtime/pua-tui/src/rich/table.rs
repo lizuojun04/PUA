@@ -1,4 +1,5 @@
-use super::{Lines, TABLE_RULE, VisualLayout, gap, placeholder, wrap};
+use super::{Lines, VisualLayout, gap, placeholder, wrap};
+use crate::palette::TABLE_RULE;
 use pulldown_cmark::Alignment;
 use ratatui::prelude::*;
 
