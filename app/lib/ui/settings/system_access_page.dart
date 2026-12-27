@@ -46,11 +46,7 @@ class _SystemAccessPageState extends ConsumerState<SystemAccessPage> {
     return AppPage.list(
       title: l10n.accessPageTitle,
       subtitle: Text(
-        os == 'ohos'
-            ? l10n.harmonyAccessSubtitle
-            : os == 'ios'
-            ? l10n.iosAccessSubtitle
-            : l10n.accessPageSubtitle,
+        l10n.accessPageSubtitle,
       ),
       children: [
         if (readings != null)

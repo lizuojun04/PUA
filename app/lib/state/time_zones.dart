@@ -158,9 +158,9 @@ Future<String> detectDeviceTimeZone() async {
   final env = Platform.environment['TZ']?.replaceFirst(RegExp(r'^:'), '');
   if (usable(env)) return env!;
   try {
-    if (Platform.isAndroid || Platform.isIOS || Platform.operatingSystem == 'ohos') {
+    if (Platform.isAndroid) {
       return await detectAndroidTimeZone();
-    } else if (Platform.isLinux || Platform.isMacOS) {
+    } else if (Platform.isLinux) {
       final file = File('/etc/timezone');
       if (file.existsSync()) {
         final name = file.readAsStringSync().trim();

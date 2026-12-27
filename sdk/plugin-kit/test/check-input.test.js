@@ -68,13 +68,7 @@ test('checker does not parse a symlink rejected by the bridge', async t => {
   const sibling = join(f.root, 'plugin-outside')
   mkdirSync(sibling)
   writeFileSync(join(sibling, 'view.json'), '{"type":"not-a-component"}')
-  try {
-    symlinkSync(join(sibling, 'view.json'), join(f.dir, 'link.json'))
-  } catch (error) {
-    if (process.platform !== 'win32' || error.code !== 'EPERM') throw error
-    t.skip('Windows did not permit creating the symlink (EPERM)')
-    return
-  }
+  symlinkSync(join(sibling, 'view.json'), join(f.dir, 'link.json'))
   f.write(pkg([{ id: 'outside', title: 'Outside', placement: ['features'], view: 'link.json' }]))
   const r = await checkPlugin(f.dir)
   assert.ok(r.manifest.issues.some(i => i.code === 'view-file'))

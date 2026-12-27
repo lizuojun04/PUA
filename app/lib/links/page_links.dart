@@ -13,10 +13,7 @@ const pageLinkHost = 'open';
 
 const catalogPageLinks = <String>{'schedules', 'cordis', 'agent-team', 'forum', 'community', 'ds-bot', 'workspaces'};
 
-Set<String> get pageLinkIds => {
-  ...SettingsIndex.linkIds,
-  ...catalogPageLinks,
-};
+Set<String> get pageLinkIds => {...SettingsIndex.linkIds, ...catalogPageLinks};
 
 String? pageLinkId(Uri uri) {
   if (uri.scheme.toLowerCase() != appLinkScheme || uri.host.toLowerCase() != pageLinkHost) return null;
@@ -42,18 +39,8 @@ Widget? pageForId(String id, String? sessionId) {
 typedef PageResolver = Widget? Function(String id, String? sessionId);
 
 final pageLinkResolverProvider = Provider<PageResolver>((ref) {
-  final os = ref.watch(operatingSystemProvider);
-  if (os == 'ohos') {
-    return (id, sessionId) {
-      final target = SettingsIndex.ohosLink(id);
-      return SettingsIndex.androidOnlyLink(target) ? null : pageForId(target, sessionId);
-    };
-  }
   final android = ref.watch(androidSystemFeaturesProvider);
-  return (id, sessionId) =>
-      SettingsIndex.ohosOnlyLink(id) || (!android && SettingsIndex.androidOnlyLink(id, ios: os == 'ios'))
-      ? null
-      : pageForId(id, sessionId);
+  return (id, sessionId) => !android && SettingsIndex.androidOnlyLink(id) ? null : pageForId(id, sessionId);
 });
 
 VoidCallback registerPageLinks(LinkRouter router, {String? Function()? session, PageResolver page = pageForId}) =>
@@ -64,7 +51,7 @@ VoidCallback registerPageLinks(LinkRouter router, {String? Function()? session, 
       final widget = page(id, session?.call());
       if (widget == null) {
         if (!SettingsIndex.androidOnlyLink(id)) return false;
-        router.toast(appL10n.harmonyPageUnavailable);
+        router.toast(appL10n.runtimePageUnavailable);
         return true;
       }
       unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => widget)));
@@ -78,7 +65,6 @@ bool openReplyPageLink(BuildContext context, String url) {
   }
   try {
     unawaited(ProviderScope.containerOf(context, listen: false).read(linkRouterProvider).open(uri));
-  } catch (_) {
-  }
+  } catch (_) {}
   return true;
 }

@@ -14,7 +14,6 @@ extension AccessFeatureText on AccessFeature {
     AccessFeature.background => AppIcons.keepAlive,
     AccessFeature.voice => AppIcons.voice,
     AccessFeature.alerts => AppIcons.notifications,
-    AccessFeature.systemActions => AppIcons.phoneControl,
   };
 
   String title(L10n l10n) => switch (this) {
@@ -24,7 +23,6 @@ extension AccessFeatureText on AccessFeature {
     AccessFeature.background => l10n.accessFeatureBackground,
     AccessFeature.voice => l10n.accessFeatureVoice,
     AccessFeature.alerts => l10n.accessFeatureAlerts,
-    AccessFeature.systemActions => l10n.systemActionsTitle,
   };
 
   String needs(L10n l10n) => switch (this) {
@@ -34,7 +32,6 @@ extension AccessFeatureText on AccessFeature {
     AccessFeature.background => l10n.accessFeatureBackgroundNeeds,
     AccessFeature.voice => l10n.accessFeatureVoiceNeeds,
     AccessFeature.alerts => l10n.accessFeatureAlertsNeeds,
-    AccessFeature.systemActions => l10n.catalogSystemActionsSummary,
   };
 }
 
@@ -71,7 +68,7 @@ extension AccessItemText on AccessItem {
   String why(L10n l10n, {required String os}) => switch (this) {
     AccessItem.mic => l10n.accessMicWhy,
     AccessItem.storage => l10n.accessStorageWhy,
-    AccessItem.notifications => androidSystemFeaturesOn(os) ? l10n.accessNotifyWhy : l10n.harmonyNotifyWhy,
+    AccessItem.notifications => androidSystemFeaturesOn(os) ? l10n.accessNotifyWhy : l10n.runtimeNotifyWhy,
     AccessItem.battery => l10n.accessBatteryWhy,
     AccessItem.vendorBackground => l10n.accessVendorBackgroundWhy,
     AccessItem.autostart => l10n.accessAutostartWhy,

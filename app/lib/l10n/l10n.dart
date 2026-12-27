@@ -1,11 +1,8 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
 
 import 'gen/app_localizations.dart';
 
 export 'gen/app_localizations.dart';
-
-bool get wordsForIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 abstract final class AppLocale {
   static const zhCN = Locale('zh', 'CN');

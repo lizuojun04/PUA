@@ -346,14 +346,13 @@ class _SystemImeDiagnosticsSectionState extends ConsumerState<SystemImeDiagnosti
     builder: (context, _) {
       final l10n = context.l10n;
       final evidence = _diagnostics.evidence;
-      final ohos = ref.watch(operatingSystemProvider) == 'ohos';
       final status = _diagnostics.collecting
           ? l10n.systemImeCollecting
           : switch (evidence?.code) {
               null => l10n.systemImeNotCollected,
               'ok' => l10n.systemImeRetained,
               'noEvents' => l10n.systemImeNoEvents,
-              'unavailable' => ohos ? l10n.systemImeOhosUnavailable : l10n.systemImeUnavailable,
+              'unavailable' => l10n.systemImeUnavailable,
               'unsupported' => l10n.systemImeUnsupported,
               'denied' => l10n.systemImeDenied,
               'cancelled' => l10n.systemImeCancelled,
@@ -363,12 +362,12 @@ class _SystemImeDiagnosticsSectionState extends ConsumerState<SystemImeDiagnosti
               _ => l10n.systemImeFailed,
             };
       return SettingsSection(
-        title: ohos ? l10n.systemImeOhosTitle : l10n.systemImeTitle,
+        title: l10n.systemImeTitle,
         children: [
           SettingsTile(
             icon: AppIcons.exportLog,
-            title: ohos ? l10n.systemImeOhosCollect : l10n.systemImeCollect,
-            subtitle: ohos ? l10n.systemImeOhosPrivacy : l10n.systemImePrivacy,
+            title: l10n.systemImeCollect,
+            subtitle: l10n.systemImePrivacy,
             onTap: _diagnostics.collecting
                 ? null
                 : () => _diagnostics.collect(isCurrent: () => mounted && (_route?.isCurrent ?? true)),
@@ -381,7 +380,7 @@ class _SystemImeDiagnosticsSectionState extends ConsumerState<SystemImeDiagnosti
               label: l10n.systemImeCapturedAt,
               value: DateTime.fromMillisecondsSinceEpoch(evidence.capturedAt).toString().split('.').first,
             ),
-          if (evidence?.code == 'unavailable' && !ohos)
+          if (evidence?.code == 'unavailable')
             SettingsTile(
               icon: AppIcons.permissions,
               title: l10n.systemImePermissions,
@@ -416,7 +415,6 @@ class RuntimeLaunchFacts extends StatelessWidget {
       'direct' => l10n.phoneLaunchDirect,
       'proot' => l10n.phoneLaunchCompatible,
       'tawcroot' => l10n.phoneLaunchTawcroot,
-      'ohos-embedded' => l10n.harmonyLaunchEmbedded,
       _ => mode,
     };
     return Column(
@@ -452,8 +450,6 @@ class RuntimeLaunchFacts extends StatelessWidget {
             label: l10n.phoneLaunchFailureReason,
             value: reason == 'startFailed'
                 ? l10n.phoneLaunchStartFailed
-                : reason == 'ohos_node_exited'
-                ? l10n.harmonyLaunchNodeExited
                 : reason.startsWith('exit:') && int.tryParse(reason.substring(5)) != null
                 ? l10n.phoneLaunchExited(reason.substring(5))
                 : reason,

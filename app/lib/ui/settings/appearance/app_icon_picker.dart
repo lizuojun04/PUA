@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../state/android_features.dart';
 import '../../../state/app_icon_state.dart';
 import '../../common/pressable.dart';
 import '../../shell/brand_glyph.g.dart';
@@ -67,12 +66,10 @@ class AppIconPicker extends ConsumerWidget {
   Future<void> _select(BuildContext context, WidgetRef ref, AppIcon icon) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final failed = ref.read(operatingSystemProvider) == 'ohos'
-        ? l10n.harmonyIconChangeFailed
-        : l10n.pluginsIconChangeFailed;
+    final failed = l10n.pluginsIconChangeFailed;
     final ok = await ref.read(appIconProvider.notifier).select(icon);
     if (ok) {
-      messenger?.showBriefNotice(wordsForIos ? l10n.iosIconChanged : l10n.pluginsIconChanged);
+      messenger?.showBriefNotice(l10n.pluginsIconChanged);
     } else {
       messenger
         ?..hideCurrentSnackBar()

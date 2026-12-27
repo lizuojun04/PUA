@@ -1,7 +1,6 @@
 library;
 
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'dart:ui' show Brightness;
 
 import 'package:dsh_client/dsh_client.dart';
@@ -37,9 +36,7 @@ class SystemAccountBrowser implements AccountBrowser {
 
   @override
   Future<bool> open(Uri url) async {
-    final modes = Platform.operatingSystem == 'ohos'
-        ? const [LaunchMode.externalApplication]
-        : const [LaunchMode.inAppBrowserView, LaunchMode.externalApplication];
+    final modes = const [LaunchMode.inAppBrowserView, LaunchMode.externalApplication];
     for (final mode in modes) {
       try {
         if (await launchUrl(url, mode: mode)) return true;

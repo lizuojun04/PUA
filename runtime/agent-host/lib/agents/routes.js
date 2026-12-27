@@ -31,20 +31,12 @@ export function createAgentRoutes({ send, getHub }) {
           catch { throw new AgentError('bad-request', 'only must be a JSON array of backend ids'); }
         }
         const mode = url.searchParams.get('mode') ?? undefined;
-        let wsl;
-        if (url.searchParams.has('wsl')) {
-          const raw = url.searchParams.get('wsl');
-          if (raw === '1' || raw === 'true') wsl = true;
-          else if (raw === '0' || raw === 'false') wsl = false;
-          else throw new AgentError('bad-request', 'wsl must be 0 or 1');
-        }
         const hub = getHub();
         const listOpts = {
           locale,
           refresh: url.searchParams.get('refresh') === '1',
           only,
           mode,
-          wsl,
         };
         const snapshot = typeof hub.listSnapshot === 'function'
           ? await hub.listSnapshot(listOpts)
@@ -54,7 +46,6 @@ export function createAgentRoutes({ send, getHub }) {
           backends: snapshot.backends,
           ...(hub.maintenanceRevision !== undefined && { maintenanceRevision: hub.maintenanceRevision }),
           live: hub.liveSessions(),
-          ...(snapshot.wsl ? { wsl: snapshot.wsl } : {}),
         });
       } else if (path === SESSIONS_PATH) {
         const backend = url.searchParams.get('backend') ?? '';

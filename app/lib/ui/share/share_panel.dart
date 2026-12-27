@@ -16,7 +16,6 @@ import '../../share_code/share_codec.dart' show maxConversationBodyBytes;
 import '../../share_hosted/hosted_client.dart' show HostedShareException;
 import '../../share_hosted/hosted_links_state.dart' show HostedStorageException;
 import '../../state/app_info.dart';
-import '../../state/android_features.dart';
 import '../../state/artifact_files.dart';
 import '../../state/artifacts.dart';
 import '../../state/chat_state.dart';
@@ -285,8 +284,6 @@ class SharePanelModel extends ChangeNotifier {
   List<ChatItem> get shareable => shareableItems(chat.items);
 
   bool get isEmpty => conversation != null && !loading && shareable.isEmpty;
-
-  bool get _harmony => _ref.read(operatingSystemProvider) == 'ohos';
 
   ConversationLinkMaker? get linkMaker => conversation == null ? null : _ref.read(conversationLinkMakerProvider);
 
@@ -591,12 +588,12 @@ class SharePanelModel extends ChangeNotifier {
       _shared();
       Feel.tap();
       _link = link;
-      if (_harmony) _error = link.locallySaved ? null : appL10n.remoteHostedCreatedUnsaved;
+      _error = link.locallySaved ? null : appL10n.remoteHostedCreatedUnsaved;
       _linkFor = key;
       _stopped = null;
       _stopTimer?.cancel();
     } catch (e) {
-      _error = _harmony && e is HostedStorageException
+      _error = e is HostedStorageException
           ? appL10n.remoteHostedLoadFailed
           : e is HostedShareException
           ? e.message
@@ -609,18 +606,14 @@ class SharePanelModel extends ChangeNotifier {
     final link = this.link;
     if (maker == null || link == null) return;
     final key = _linkFor!;
-    if (_harmony) {
-      try {
-        await maker.revoke(link);
-      } catch (_) {
-        _error = appL10n.remoteHostedStopFailed;
-        _notify();
-        return;
-      }
-      _error = null;
-    } else {
+    try {
       await maker.revoke(link);
+    } catch (_) {
+      _error = appL10n.remoteHostedStopFailed;
+      _notify();
+      return;
     }
+    _error = null;
     _link = null;
     _linkFor = null;
     _stopped = (link: link, key: key);
@@ -636,22 +629,17 @@ class SharePanelModel extends ChangeNotifier {
     final maker = linkMaker;
     final stopped = _stopped;
     if (maker == null || stopped == null) return;
-    if (_harmony) {
-      try {
-        await maker.restore(stopped.link);
-        _error = null;
-      } on ConversationLinkRestoreUnsaved {
-        _error = appL10n.remoteHostedUndoUnsaved;
-      } catch (_) {
-        _error = appL10n.remoteHostedUndoFailed;
-        _notify();
-        return;
-      }
-      _stopTimer?.cancel();
-    } else {
-      _stopTimer?.cancel();
+    try {
       await maker.restore(stopped.link);
+      _error = null;
+    } on ConversationLinkRestoreUnsaved {
+      _error = appL10n.remoteHostedUndoUnsaved;
+    } catch (_) {
+      _error = appL10n.remoteHostedUndoFailed;
+      _notify();
+      return;
     }
+    _stopTimer?.cancel();
     _stopped = null;
     _link = stopped.link;
     _linkFor = stopped.key;

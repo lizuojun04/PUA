@@ -12,7 +12,6 @@ import '../../runtime/runtime_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/android_features.dart';
 import '../../state/hosts_state.dart';
-import '../../state/ios_phone_link_state.dart';
 import '../../state/phone_overlay_prefs.dart';
 import '../../state/phone_skills_state.dart';
 import '../../state/phone_state.dart';
@@ -38,8 +37,6 @@ import 'a11y_restore_sheet.dart';
 import 'always_allow_page.dart';
 import 'app_rules_page.dart';
 import 'dnd_mode_page.dart';
-import 'ios_pet_pip_section.dart';
-import 'ios_phone_link_section.dart';
 import 'phone_disclosure_sheet.dart';
 import 'phone_operator_model_picker.dart';
 import 'phone_background_guide.dart';
@@ -114,7 +111,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
   }
 
   Future<void> _onResume() async {
-    unawaited(ref.read(phoneLinkProvider.notifier).refresh());
     ref.invalidate(phoneSystemIslandProvider);
     final read = ++_resumeRead;
     await _phone.refreshStatus();
@@ -322,7 +318,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(operatingSystemProvider) == 'ios') return _buildIOS();
     ref.watch(phoneSettingsObservingProvider);
     final l10n = context.l10n;
     final state = ref.watch(phoneProvider);
@@ -605,95 +600,6 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
             ],
           ),
           if (state.policies?.unlocks.isEmpty ?? true) PageFootnote(l10n.phoneSensitiveActionsNote),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildIOS() {
-    final l10n = context.l10n;
-    final state = ref.watch(phoneProvider);
-    final status = state.status;
-    final link = ref.watch(phoneLinkProvider).status;
-    final returnAfterDone = ref.watch(phoneReturnPrefProvider);
-    Future<void> setEnabled(bool value) async {
-      if (await ref.read(phoneChannelProvider).setEnabled(value)) {
-        await ref.read(phoneProvider.notifier).refreshStatus();
-      }
-    }
-
-    final linkSet = link != null && link.enabled && link.pairingPresent;
-    final taskRow = status.task.active
-        ? ListPageRow(
-            icon: AppIcons.phoneControl,
-            title: l10n.phoneControlWorking,
-            trailing: FixButton(label: l10n.commonStop, onPressed: () => unawaited(_stopTask(status.task.id))),
-          )
-        : null;
-    final returnRow = MergeSemantics(
-      child: ListPageRow(
-        icon: AppIcons.returnToApp,
-        spot: Spots.phoneReturn,
-        subtitle: l10n.phoneIosReturnHint,
-        subtitleMaxLines: 3,
-        onTap: () => unawaited(_setReturn(!returnAfterDone)),
-        trailing: Switch.adaptive(
-          value: returnAfterDone,
-          onChanged: feelToggle((value) => unawaited(_setReturn(value))),
-        ),
-      ),
-    );
-
-    return AppPage.list(
-      title: l10n.phoneControlTitle,
-      children: [
-        const PhoneLinkClipboardCard(),
-        OverviewCard(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          leading: const FeatureTile(FeatureKind.phone, size: OverviewCard.avatarSize),
-          title: Text(l10n.phoneControlTitle),
-          subtitle: Text(
-            !status.enabled
-                ? l10n.phoneControlNotEnabled
-                : linkSet || status.bridgeListening
-                ? l10n.phoneControlReady
-                : l10n.phoneIosNeedsSetup,
-          ),
-          trailing: Switch.adaptive(
-            value: status.enabled,
-            onChanged: feelToggle(state.loaded ? (value) => unawaited(setEnabled(value)) : null),
-          ),
-        ),
-        const SizedBox(height: 24),
-        if (link == null) ...[
-          ListPageCard(
-            title: l10n.phoneIosServiceTitle,
-            children: [
-              ListPageRow(
-                icon: AppIcons.phoneControl,
-                title: l10n.phoneIosServiceTitle,
-                subtitle: l10n.phoneIosServiceHint,
-                subtitleMaxLines: 4,
-              ),
-              returnRow,
-              ?taskRow,
-            ],
-          ),
-          PageFootnote(l10n.phoneIosSetupHint),
-        ] else ...[
-          if (taskRow != null) ...[
-            ListPageCard(children: [taskRow]),
-            const SizedBox(height: 24),
-          ],
-          const PhoneLinkSection(),
-          PageFootnote(l10n.iosPhoneLinkIntro),
-          const SizedBox(height: 24),
-          const IosPetPipSection(),
-          PageFootnote(l10n.iosPetPipHint),
-          const SizedBox(height: 24),
-          ListPageCard(children: [returnRow]),
-          const SizedBox(height: 24),
-          const PhoneLinkExtrasSection(),
         ],
       ],
     );

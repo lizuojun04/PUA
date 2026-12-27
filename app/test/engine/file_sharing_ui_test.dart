@@ -272,21 +272,6 @@ void main() {
     expect(fixture.runtime.wire['rootMaintenanceEnabled'], isTrue);
   });
 
-  testWidgets('FileSharingSettings stays hidden on HarmonyOS, iOS, or hosts without SAF capability', (tester) async {
-    await pumpWidget(tester, const FileSharingSettings(), os: 'ohos');
-    expect(find.byKey(_workspaceSwitch), findsNothing);
-
-    await pumpWidget(tester, const FileSharingSettings(), os: 'ios');
-    expect(find.byKey(_workspaceSwitch), findsNothing);
-
-    await pumpWidget(
-      tester,
-      const FileSharingSettings(),
-      runtime: _TestRuntime(safShareAvailable: false),
-    );
-    expect(find.byKey(_workspaceSwitch), findsNothing);
-  });
-
   testWidgets('FileSharingSettings stays visible before runtime upgrade when an older rootfs is installed', (
     tester,
   ) async {

@@ -61,7 +61,7 @@ export async function daemonRouteMatches(home, env) {
 
 export async function sharedCodex(settings, args, connect, official, debug) {
   const options = daemonOptions(args);
-  if (!options || settings.credentialMode !== 'codex' || process.platform === 'win32') return;
+  if (!options || settings.credentialMode !== 'codex') return;
   const { executable, cwd } = settings;
   if (basename(executable) !== 'codex' || settings.env.OPENAI_API_KEY || settings.env.CODEX_API_KEY ||
       !official({})) return;

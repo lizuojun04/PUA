@@ -11936,385 +11936,6 @@ class L10nEn extends L10n {
   String get fileSharingErrorFailed => 'Operation didn\'t finish. Check engine status and logs.';
 
   @override
-  String get harmonyUnknownResults =>
-      'Some tool calls were interrupted with unknown outcomes (they may have run). Review them before using tools again.';
-
-  @override
-  String get harmonyUnknownResultsReview => 'Review';
-
-  @override
-  String get harmonyUnknownResultsTitle => 'These tool calls have unknown results';
-
-  @override
-  String harmonyUnknownResultsBody(String tools) {
-    return '$tools\n\nThe app was interrupted while waiting, so these calls may have already run—check first (e.g., if files changed).\n\nContinuing won\'t rerun them or mark them as succeeded.';
-  }
-
-  @override
-  String get harmonyUnknownResultsContinue => 'Continue this conversation';
-
-  @override
-  String get harmonyUnknownResultsChanged => 'Something changed. Please look again.';
-
-  @override
-  String get harmonyUnknownResultsFailed => 'Couldn\'t confirm that. Try again.';
-
-  @override
-  String get harmonyCallsNotRecorded =>
-      'Local engine can\'t track tool state, so tool calls are paused. Restart the engine and try again.';
-
-  @override
-  String get harmonyAccessSubtitle => 'What each feature needs from HarmonyOS';
-
-  @override
-  String get harmonyNotifyWhy => 'While the app is running, tells you when a reply ends or needs you';
-
-  @override
-  String get harmonyKwSystemAccess => 'permissions,grant,microphone,notification permission,reply alerts,voice input';
-
-  @override
-  String get harmonyBackgroundSubtitle => 'On-device chats pause soon after the app leaves the screen';
-
-  @override
-  String get harmonyBackgroundAway => 'When the app leaves the screen';
-
-  @override
-  String get harmonyBackgroundLocal =>
-      'Active chats pause shortly after leaving the screen (timing is up to the system) and try to resume when you return';
-
-  @override
-  String get harmonyBackgroundRemoteTitle => 'Connected remote host';
-
-  @override
-  String get harmonyBackgroundRemote => 'Replies there keep running';
-
-  @override
-  String get harmonyBackgroundLong => 'Long tasks';
-
-  @override
-  String get harmonyBackgroundStay => 'Keep the app on screen';
-
-  @override
-  String get harmonyBackgroundUseRemote => 'Or run them on a connected remote host';
-
-  @override
-  String get harmonyEngineBackgroundHint => 'The on-device engine pauses soon after the app leaves the screen';
-
-  @override
-  String get harmonyKwBackground => 'background activity,keep alive,suspended,paused,killed';
-
-  @override
-  String get harmonyPausedInBackground => 'May have paused in the background';
-
-  @override
-  String get harmonyAlertsRequirement =>
-      'Alerts only fire while the app is running; HarmonyOS quickly suspends it off-screen, pausing alerts';
-
-  @override
-  String get harmonyLiveUnavailable => 'This version has no progress notification';
-
-  @override
-  String get harmonySchedulesLocal =>
-      'On-device schedules only fire while the app is running—they won\'t trigger while suspended';
-
-  @override
-  String get harmonyPageUnavailable => 'This page isn\'t available in this version';
-
-  @override
-  String get harmonyNotificationSettingsFailed =>
-      'Couldn’t open system settings. Turn on notifications in Settings → Notifications & status bar → PUA.';
-
-  @override
-  String get harmonySearchUnavailable => 'This isn\'t available in this version';
-
-  @override
-  String get harmonyCredentialsSection => 'Keys';
-
-  @override
-  String get harmonyCredentialsUnreadable => 'Saved keys can’t be read';
-
-  @override
-  String get harmonyCredentialsUnreadableHint =>
-      'Saved keys can’t be read. Clear them in Settings → Privacy and sharing, then try again.';
-
-  @override
-  String get harmonyCredentialsClear => 'Clear saved keys';
-
-  @override
-  String get harmonyCredentialsClearBody =>
-      'Retrying won\'t fix this—you\'ll need to clear and start fresh.\n\nRemoves saved API keys, DSH Remote and forum sign-ins, and SSH passwords/keys (you\'ll need to re-enter them). Existing shared links stay up, but this phone can\'t delete them anymore. Chats and hosts stay. Can\'t be undone.';
-
-  @override
-  String get harmonyCredentialsClearAction => 'Clear keys';
-
-  @override
-  String get harmonyCredentialsCleared => 'Cleared. Enter them or sign in again.';
-
-  @override
-  String get harmonyCredentialsClearFailed => 'Couldn’t clear. Try again.';
-
-  @override
-  String get harmonyIconChangeFailed =>
-      'Couldn’t change it. The launcher icon can’t change under a custom theme or in an app twin.';
-
-  @override
-  String get harmonyEngineUnclean => 'Didn\'t exit cleanly';
-
-  @override
-  String get harmonyFailureUnclean => 'The engine didn\'t exit cleanly';
-
-  @override
-  String get harmonyFailureUncleanHint =>
-      'Cause unknown—the system may have closed the app, you may have swiped it away, or the engine crashed.';
-
-  @override
-  String get harmonyFailureHeld =>
-      'Failed several times in a row, so auto-start is paused. Try starting manually or use another mode.';
-
-  @override
-  String get harmonyResetKept =>
-      'Hosts, app settings, and saved keys stay safe. The app will reopen and finish the reset on startup.';
-
-  @override
-  String get harmonyResetReopening => 'Reset saved. The app is reopening';
-
-  @override
-  String get harmonyResetCommittedTitle => 'The app still needs to reopen';
-
-  @override
-  String get harmonyResetCommittedBody =>
-      'Reset is queued and will finish on next launch. Reopen now, or close and open it yourself.';
-
-  @override
-  String get harmonyResetUnknownTitle => 'Not sure the reset was saved';
-
-  @override
-  String get harmonyResetUnknownBody =>
-      'Reopen the app: if queued, the reset will finish; otherwise your chats and files are untouched.';
-
-  @override
-  String get harmonyResetNotCommittedTitle => 'Nothing was reset';
-
-  @override
-  String get harmonyResetNotCommittedBody =>
-      'Your chats and files are still there. The engine has stopped and comes back when the app reopens.';
-
-  @override
-  String get harmonyResetInstalling => 'The runtime is installing. Try again once it\'s done';
-
-  @override
-  String get harmonyResetOlderPendingTitle => 'A reset is already waiting';
-
-  @override
-  String get harmonyResetOlderPendingBody => 'Reopen the app to finish it. These choices weren\'t applied.';
-
-  @override
-  String get harmonyReopenApp => 'Reopen';
-
-  @override
-  String get harmonyResetPendingTitle => 'The reset isn\'t finished';
-
-  @override
-  String get harmonyResetPendingBody => 'Reopen the app to go on. The local engine won\'t start until then.';
-
-  @override
-  String get harmonyResetFinishing => 'Finishing the reset';
-
-  @override
-  String get harmonyResetDone => 'The runtime has been reset';
-
-  @override
-  String get harmonyResetMaybeDone => 'App reopened. If your chats are still here, the reset didn\'t apply—try again.';
-
-  @override
-  String get harmonyUninstallHint => 'Deletes the unpacked runtime and local data';
-
-  @override
-  String get harmonyUninstallBody =>
-      'Also deletes local chats, workspaces, plugins, settings, UI config, and skills, then reopens the app.\n\nThe bundled runtime stays inside the app package until you uninstall the app.';
-
-  @override
-  String get harmonyKwEngineUninstall => 'uninstall,remove runtime,clear local data';
-
-  @override
-  String get harmonyUpdateNoticeTitle => 'See the release page for how to get it';
-
-  @override
-  String get harmonyUpdateNoticeText =>
-      'HarmonyOS can\'t update inside the app, and the release page may not have a HarmonyOS package yet.';
-
-  @override
-  String get harmonyUpdateNoticeNoPage => 'This version has no download page yet. Check again later.';
-
-  @override
-  String get harmonyLiveTitle => 'Progress notification';
-
-  @override
-  String get harmonyLiveSwitch => 'Show a progress notification';
-
-  @override
-  String get harmonyLiveSubtitle => 'Keeps one status notification while a conversation runs';
-
-  @override
-  String get harmonyLiveFooter => 'This is a plain notification. It stops updating once the system suspends the app.';
-
-  @override
-  String get harmonyLockScreenPrivacy =>
-      'Lock screen content visibility is controlled by the system—check its lock screen notification settings';
-
-  @override
-  String get harmonyLiveBlockedTitle => 'The system isn\'t allowing progress notifications';
-
-  @override
-  String get harmonyLiveBlockedText => 'Turn on notifications for PUA in system settings';
-
-  @override
-  String get harmonyAlertsOffTitle => 'Alert notifications are off';
-
-  @override
-  String get harmonyAlertsOffText => 'You won\'t be alerted when a reply finishes or needs your approval';
-
-  @override
-  String get harmonyEnableBanner => 'Banners are off by default. To see them, turn on banner notifications';
-
-  @override
-  String get harmonyKwNotifyLive => 'progress notification,notification progress,status bar progress';
-
-  @override
-  String get harmonyTerminalNoPty => 'This engine has no interactive terminal. Connect to an SSH host for one';
-
-  @override
-  String get harmonyTerminalSupportedHosts => 'Available on SSH hosts';
-
-  @override
-  String get harmonyPluginRemoveRefused => 'This engine can\'t remove plugins';
-
-  @override
-  String get harmonyPluginRefusedHint =>
-      'You can turn bundled plugins on or off, or connect a computer to manage plugins';
-
-  @override
-  String get harmonyVoiceLocalLine => 'On-device HarmonyOS has no voice model';
-
-  @override
-  String get harmonyPasswordStorageHelp => 'Saved only on this phone, encrypted by the system keystore';
-
-  @override
-  String get harmonyKeyStorageHelp =>
-      'Saved only on this phone, encrypted by the system keystore. Supports Ed25519, RSA and ECDSA.';
-
-  @override
-  String get harmonyUsageNotSent => 'Usage statistics aren\'t sent on HarmonyOS for now';
-
-  @override
-  String get harmonyVoiceSystemHint => 'Uses the system\'s speech recognition';
-
-  @override
-  String get harmonyVoiceSystemHintChinese => 'Uses the system\'s speech recognition, Chinese only';
-
-  @override
-  String get harmonyVoiceAutoHint =>
-      'Uses DeepSeek when you\'re signed in or have an API key, otherwise the system\'s speech recognition';
-
-  @override
-  String get harmonyVoiceSystemUnavailable => 'The system\'s speech recognition isn\'t available';
-
-  @override
-  String get harmonyNetworkRelayOnly => 'This version goes through the relay, end-to-end encrypted the whole way.';
-
-  @override
-  String get harmonyNetworkFallbackRelayOnly => 'This version only uses the relay';
-
-  @override
-  String get harmonySetupStay => 'Stay on this page while it installs';
-
-  @override
-  String get harmonyLaunchEmbedded => 'Inside the app';
-
-  @override
-  String get harmonyLaunchNodeExited => 'The engine exited';
-
-  @override
-  String get harmonyKwAccent => 'color,colour,accent,palette';
-
-  @override
-  String get harmonyKwPets => 'pet,pets,whale';
-
-  @override
-  String get harmonyKwVoice => 'speech recognition,dictation,microphone,mic,voice';
-
-  @override
-  String get harmonyBackgroundSubtitleLong =>
-      'A running conversation tries to keep going after the app leaves the screen';
-
-  @override
-  String get harmonyBackgroundLocalLong =>
-      'Can request a background task so chats keep running (shown in the notification bar).\n\nIf denied or reclaimed by the system, the chat pauses and tries to resume when you return';
-
-  @override
-  String get harmonyEngineBackgroundHintLong => 'A running conversation tries to keep going after you leave the screen';
-
-  @override
-  String get harmonyAlertsRequirementLong =>
-      'Alerts work while a chat runs in the background, and stop once the system suspends the app';
-
-  @override
-  String get harmonySaveToFile => 'Save to file';
-
-  @override
-  String get harmonySaveChooseLocation => 'Choose where to save';
-
-  @override
-  String get harmonySaving => 'Saving…';
-
-  @override
-  String get harmonySaved => 'Saved';
-
-  @override
-  String get harmonyCommandExportDescription => 'Export this chat’s full history as a ZIP to share or save to a file';
-
-  @override
-  String get harmonySafeEnterTitle => 'Start in Safe mode?';
-
-  @override
-  String get harmonySafeEnterBody =>
-      'Starts with bundled defaults and skips your installed plugins. Your chats and original settings remain untouched.';
-
-  @override
-  String get harmonySafeReopenNote => 'Replies in progress stop, and the app reopens.';
-
-  @override
-  String get harmonyRestoredReopening => 'Restored the last good configuration. The app is reopening';
-
-  @override
-  String harmonySafeRepairPrompt(String what) {
-    return 'My DSH has a problem in normal mode ($what). It\'s in Safe mode now, on the default configuration that comes with the app, and my own configuration is untouched. Find the cause, and tell me what you\'d change before changing it.';
-  }
-
-  @override
-  String get harmonyRemindersTitle => 'Alarms and timers';
-
-  @override
-  String get harmonyRemindersCanHint =>
-      'Handled by the system without waking the engine. If the system declines it, the AI will let you know';
-
-  @override
-  String get harmonyRemindersNoBuild => 'This version doesn\'t have system reminders';
-
-  @override
-  String get harmonyRemindersNoDevice => 'This device doesn\'t have system reminders';
-
-  @override
-  String get harmonyReminderSet => 'Reminder set';
-
-  @override
-  String get harmonyReminderRefused =>
-      'System declined the reminder—nothing set (may be at its limit or unavailable here).';
-
-  @override
-  String get harmonyPluginVoiceUnavailable => 'This device can\'t listen for you';
-
-  @override
   String get hiveTitle => 'Hive';
 
   @override
@@ -13069,419 +12690,6 @@ class L10nEn extends L10n {
   String chatNumberRange(String min, String max) {
     return 'Enter a number from $min to $max';
   }
-
-  @override
-  String get iosSaveToFiles => 'Save to Files';
-
-  @override
-  String get iosFilesFolderHint => 'PUA folder in the Files app';
-
-  @override
-  String get iosSavingToFiles => 'Saving to Files…';
-
-  @override
-  String get iosCommandExportDescription => 'Export this chat’s full history as a ZIP to share or save to Files';
-
-  @override
-  String get iosEnableBanners => 'Turn on Banners in Settings if they don’t appear';
-
-  @override
-  String get iosNotificationSettingsFailed =>
-      'Couldn’t open system settings. Turn on notifications in Settings → PUA → Notifications.';
-
-  @override
-  String get iosRemoteAlertsRequirement =>
-      'Remote host alerts need the app open — iOS suspends remote connections shortly after leaving; local tasks keep running with background protection';
-
-  @override
-  String get iosVoiceSystemHint => 'Use the system’s speech recognition';
-
-  @override
-  String get iosVoiceAllowSystem => 'Allow speech recognition in Settings';
-
-  @override
-  String get iosPluginsPermissionLocalThirdParty =>
-      'Runs with DSH\'s permissions: can read/write files, run commands, and read API keys outside the sandbox.\n\nThird-party; not reviewed by DSH.';
-
-  @override
-  String get iosPluginsPermissionLocalTrusted =>
-      'Runs with DSH\'s permissions: can read/write files, run commands, and read API keys outside the sandbox.\n\nOnly install plugins you trust.';
-
-  @override
-  String get iosIconChanged => 'Icon changed';
-
-  @override
-  String get iosPhotosDenied => 'Couldn’t save. Photos access is off.';
-
-  @override
-  String get iosRelocationOriginUnavailable =>
-      'Found older chats, but their original location is missing. Your data is safe, though they can\'t resume yet.';
-
-  @override
-  String get iosRelocationSessionIsolated =>
-      'Some chats couldn\'t migrate and were set aside with their files and error info. Export them in Diagnostics to report.';
-
-  @override
-  String get iosAccessSubtitle => 'What each feature needs from iOS';
-
-  @override
-  String get iosLinuxTitle => 'Linux environment';
-
-  @override
-  String get iosLinuxIntro =>
-      'After install and a local engine restart, regular commands run in Linux (add Python etc. with apk).\n\nSystem changes still need approval; app access stays limited to workspaces and temp files.';
-
-  @override
-  String get iosLinuxInstall => 'Install the Linux environment';
-
-  @override
-  String get iosLinuxDownloadSize => 'About 4 MB';
-
-  @override
-  String get iosLinuxDownloading => 'Downloading';
-
-  @override
-  String get iosLinuxVerifying => 'Checking';
-
-  @override
-  String get iosLinuxExtracting => 'Unpacking';
-
-  @override
-  String get iosLinuxFinishing => 'Finishing';
-
-  @override
-  String get iosLinuxSystem => 'System';
-
-  @override
-  String get iosLinuxStorage => 'Storage used';
-
-  @override
-  String get iosLinuxUninstall => 'Uninstall the Linux environment';
-
-  @override
-  String get iosLinuxUninstallBody =>
-      'Deletes the Linux environment and everything installed in it. Workspace files stay safe.';
-
-  @override
-  String get iosLinuxUninstallConfirm => 'Uninstall';
-
-  @override
-  String get iosLinuxUninstalling => 'Uninstalling…';
-
-  @override
-  String get iosLinuxRestartEngine => 'Installed. Restart the engine on this phone for commands to use it.';
-
-  @override
-  String get iosLinuxErrorNetwork => 'The download didn\'t work. Check the connection and try again.';
-
-  @override
-  String get iosLinuxErrorDamaged => 'The download was incomplete and has been discarded. Try again.';
-
-  @override
-  String get iosLinuxErrorNoSpace => 'There isn\'t enough storage on this phone.';
-
-  @override
-  String get iosLinuxErrorInUse => 'The Linux environment is in use. Reopen the app to uninstall it.';
-
-  @override
-  String get iosLinuxErrorOther => 'That didn\'t finish. Try again.';
-
-  @override
-  String get iosLinuxState => 'Status';
-
-  @override
-  String get iosLinuxStatePaused => 'Paused';
-
-  @override
-  String get iosLinuxSuspendedBody =>
-      'A Linux command was still running when the app last closed and may have caused a crash.\n\nLinux is paused to prevent repeat crashes (everything else works normally). Re-enable anytime.';
-
-  @override
-  String get iosLinuxResume => 'Turn Linux back on';
-
-  @override
-  String get iosLinuxResumed => 'Turned back on. Restart the local engine for commands to use it.';
-
-  @override
-  String get iosLinuxErrorBusy => 'Linux is still in use. Try again once the command stops, or reopen the app.';
-
-  @override
-  String get iosPhoneLinkTitle => 'On-device connection';
-
-  @override
-  String get iosPhoneLinkIntro =>
-      'Reads the screen, taps, and types via this iPhone\'s developer services—no computer needed. Turn on Developer Mode and connect LocalDevVPN first.\n\nApprove each task once for up to 30 minutes; pause anytime.';
-
-  @override
-  String get iosPhoneLinkUnavailable => 'Needs iOS 17 or later.';
-
-  @override
-  String get iosPhoneLinkStepPairing => 'Import a pairing record';
-
-  @override
-  String get iosPhoneLinkPairingHint => 'A remote pairing file (.plist) made on a Mac or Windows computer';
-
-  @override
-  String get iosPhoneLinkPairingDevice => 'Kept on this phone';
-
-  @override
-  String get iosPhoneLinkPairingSession => 'This time only, cleared when the app quits';
-
-  @override
-  String get iosPhoneLinkPairingLocked => 'The saved record can be read once the phone is unlocked';
-
-  @override
-  String get iosPhoneLinkPairingUnreadable => 'The saved record can\'t be read. Import it again.';
-
-  @override
-  String get iosPhoneLinkImport => 'Import';
-
-  @override
-  String get iosPhoneLinkReplace => 'Replace';
-
-  @override
-  String get iosPhoneLinkLegacy => 'A pairing file from an earlier version was found';
-
-  @override
-  String get iosPhoneLinkLegacyHint =>
-      'Moving it saves it the way you choose, then deletes the old file. It isn\'t used until then.';
-
-  @override
-  String get iosPhoneLinkMigrate => 'Move';
-
-  @override
-  String get iosPhoneLinkStepEnable => 'Turn on the developer connection';
-
-  @override
-  String get iosPhoneLinkEnableHint => 'Off by default. Turning it off stops any phone task at once.';
-
-  @override
-  String get iosPhoneLinkStepCheck => 'Check the connection';
-
-  @override
-  String get iosPhoneLinkCheckHint => 'Confirms the VPN, pairing and developer services all work';
-
-  @override
-  String get iosPhoneLinkCheck => 'Check';
-
-  @override
-  String get iosPhoneLinkChecked => 'The connection works';
-
-  @override
-  String get iosPhoneLinkReadOnly =>
-      'Connected for screen reading and opening apps; tapping, scrolling and typing need XCTest enhancement';
-
-  @override
-  String get iosPhoneLinkErrorServices =>
-      'Developer services don\'t support this CoreDevice connection (redownloading may not help if mounted).\n\nUse XCTest enhancement or take over manually.';
-
-  @override
-  String get iosPhoneLinkDdi => 'Developer disk image';
-
-  @override
-  String get iosPhoneLinkDdiHint =>
-      'Needed for some features (~17 MB). Downloaded from the third-party DeveloperDiskImage mirror (not Apple), verified by fixed hash, then personalized for this iPhone by Apple.';
-
-  @override
-  String get iosPhoneLinkDdiPrepare => 'Prepare';
-
-  @override
-  String get iosPhoneLinkDdiMount => 'Mount';
-
-  @override
-  String get iosPhoneLinkDdiMounted => 'Mounted';
-
-  @override
-  String get iosPhoneLinkDdiMountedHint => 'Developer disk image is mounted on this iPhone.';
-
-  @override
-  String get iosPhoneLinkDdiCachedHint =>
-      'Image cached on this phone. Connect LocalDevVPN and tap Mount to personalize and mount.';
-
-  @override
-  String get iosPhoneLinkDdiDownloadOnly => 'Download image cache first';
-
-  @override
-  String get iosPhoneLinkDdiDownloadOnlyHint =>
-      'Doesn\'t need LocalDevVPN. Download while GitHub is reachable, then switch to LocalDevVPN to mount.';
-
-  @override
-  String get iosPhoneLinkDdiDownload => 'Download';
-
-  @override
-  String get iosPhoneLinkWorking => 'Working…';
-
-  @override
-  String iosPhoneLinkDownloading(String done, String total) {
-    return 'Downloading $done of $total';
-  }
-
-  @override
-  String get iosPhoneLinkClear => 'Clear the pairing record';
-
-  @override
-  String get iosPhoneLinkClearHint =>
-      'Also turns the developer connection off. Copies on your computer or in Files are yours to delete.';
-
-  @override
-  String get iosPhoneLinkClearConfirm => 'Clear the pairing record?';
-
-  @override
-  String get iosPhoneLinkEnhanceTitle => 'Optional';
-
-  @override
-  String get iosPhoneLinkXctest => 'XCTest enhancement';
-
-  @override
-  String get iosPhoneLinkXctestHint =>
-      'Needs PhoneRunner installed and signed separately to read UI elements; uses on-device connection when off.\n\nSome apps may require re-login or refuse.';
-
-  @override
-  String get iosPhoneLinkClipboardTitle => 'Restore your clipboard';
-
-  @override
-  String get iosPhoneLinkClipboardHint =>
-      'Typing temporarily used the clipboard. Confirm the other app finished or cancelled pasting before restoring.';
-
-  @override
-  String get iosPhoneLinkClipboardRestore => 'Restore';
-
-  @override
-  String get iosPhoneLinkClipboardOverwrite => 'Restore anyway, replacing what is there now';
-
-  @override
-  String get iosPhoneLinkClipboardDiscard => 'Discard the saved clipboard';
-
-  @override
-  String get iosPhoneLinkErrorBusy =>
-      'Another setup step is still running. Return to “On-device connection”, tap Cancel, confirm LocalDevVPN is connected, and check again.';
-
-  @override
-  String get iosPhoneLinkErrorForeground => 'Do this with the app open and the phone unlocked.';
-
-  @override
-  String get iosPhoneLinkErrorPairingInvalid => 'This file isn\'t a usable remote pairing record.';
-
-  @override
-  String get iosPhoneLinkErrorStorage => 'Save failed: “Kept on this phone” requires a device passcode.';
-
-  @override
-  String get iosPhoneLinkErrorPairingRequired => 'Import a pairing record first.';
-
-  @override
-  String get iosPhoneLinkErrorTunnel =>
-      'Can\'t reach on-device services. Confirm LocalDevVPN is connected and Developer Mode is on, then check again.';
-
-  @override
-  String get iosSpeechCallEndNoRecognizer =>
-      'No speech recognizer available: sign in to DeepSeek, add an API key, or set up another cloud recognizer.\n\nLocal voice model downloads aren\'t available on iOS yet.';
-
-  @override
-  String get iosSpeechCallEndNoRecognizerSignedIn =>
-      'This connection can\'t use your signed-in account for call audio (e.g., via DSH Remote).\n\nAdd a DeepSeek API key or another cloud recognizer (local voice models aren\'t available on iOS yet).';
-
-  @override
-  String get iosPhoneLinkErrorPairingRejected =>
-      'The phone didn\'t accept this pairing record. Make a new one and import it.';
-
-  @override
-  String get iosPhoneLinkErrorDdiNeeded => 'The developer disk image needs preparing first.';
-
-  @override
-  String get iosPhoneLinkErrorDdiDownload => 'The download didn\'t work. Check the network and try again.';
-
-  @override
-  String get iosPhoneLinkErrorDdiIntegrity => 'The downloaded image failed its check and was thrown away.';
-
-  @override
-  String get iosPhoneLinkErrorDdiUnsupported => 'There\'s no image for this phone\'s model or iOS version.';
-
-  @override
-  String get iosPhoneLinkErrorDdiMount => 'Mounting didn\'t work. An image already in use isn\'t replaced.';
-
-  @override
-  String get iosPhoneLinkErrorClipboardChanged => 'Something else was copied since, so it wasn\'t restored.';
-
-  @override
-  String get iosPhoneLinkFaulted => 'The last connection didn\'t confirm it closed';
-
-  @override
-  String get iosPhoneLinkFaultedHint =>
-      'New connections are paused so two sessions never control the phone at once.\n\nThis clears once the previous session closes; if it stays stuck, force-quit and reopen the app.';
-
-  @override
-  String iosPhoneLinkErrorOther(String code) {
-    return 'Didn\'t finish ($code).';
-  }
-
-  @override
-  String get iosPetPipTitle => 'Pet picture-in-picture';
-
-  @override
-  String get iosPetPipHint =>
-      'Optional pet window to help keep the app alive in the background. Phone control uses system continued tasks and doesn\'t require PiP or a pet.';
-
-  @override
-  String get iosPetPipRequired => 'Optional, off by default';
-
-  @override
-  String get iosPetPipReady => 'Ready; it appears when a phone task starts';
-
-  @override
-  String get iosPetPipKeepingAlive => 'Keeping the app running in the background';
-
-  @override
-  String get iosPetPipAlways => 'Keep it after tasks end';
-
-  @override
-  String get iosPetPipStart => 'Start picture-in-picture';
-
-  @override
-  String get iosPetPipStartHint => 'If picture-in-picture didn\'t appear on its own, open it here';
-
-  @override
-  String get iosPetPipPaused => 'The phone task was paused from picture-in-picture';
-
-  @override
-  String get iosPetPipReview => 'Resume or stop';
-
-  @override
-  String get iosPetPipResume => 'Resume';
-
-  @override
-  String get iosPetPipChoosePet => 'Choose';
-
-  @override
-  String get iosPetPipErrorNoPet => 'Choose a pet first';
-
-  @override
-  String get iosPetPipErrorUnsupported => 'This phone doesn\'t support picture-in-picture';
-
-  @override
-  String get iosPetPipErrorLocked => 'Picture-in-picture stopped when the phone locked';
-
-  @override
-  String get iosPetPipErrorAudio => 'Picture-in-picture stopped while recording, a call or other audio took over';
-
-  @override
-  String get iosPetPipErrorPack => 'This pet\'s artwork has a problem. Try another one.';
-
-  @override
-  String get iosPetPipErrorStart => 'Picture-in-picture couldn\'t open';
-
-  @override
-  String get iosPetPipErrorClosed => 'Picture-in-picture was closed';
-
-  @override
-  String iosPetPipErrorOther(String code) {
-    return 'Picture-in-picture stopped ($code)';
-  }
-
-  @override
-  String get iosPetPipChoosePetHint => 'Pick one in pet settings';
-
-  @override
-  String get iosPetPipReopen => 'Get picture-in-picture ready again';
 
   @override
   String get launchScreenTitle => 'Launch screen';
@@ -23043,6 +22251,65 @@ class L10nEn extends L10n {
       'How do I connect my own computer or server, and how is that different from this phone?';
 
   @override
+  String get runtimeNotifyWhy => 'While the app is running, tells you when a reply ends or needs you';
+
+  @override
+  String get runtimePausedInBackground => 'May have paused in the background';
+
+  @override
+  String get runtimeSchedulesLocal =>
+      'On-device schedules only fire while the app is running—they won\'t trigger while suspended';
+
+  @override
+  String get runtimePageUnavailable => 'This page isn\'t available in this version';
+
+  @override
+  String get runtimeSearchUnavailable => 'This isn\'t available in this version';
+
+  @override
+  String get runtimeEngineUnclean => 'Didn\'t exit cleanly';
+
+  @override
+  String get runtimeFailureUnclean => 'The engine didn\'t exit cleanly';
+
+  @override
+  String get runtimeFailureUncleanHint =>
+      'Cause unknown—the system may have closed the app, you may have swiped it away, or the engine crashed.';
+
+  @override
+  String get runtimeFailureHeld =>
+      'Failed several times in a row, so auto-start is paused. Try starting manually or use another mode.';
+
+  @override
+  String get runtimeUpdateNoticeTitle => 'See the release page for how to get it';
+
+  @override
+  String get runtimeUpdateNoticeText => 'Visit the release page for installation instructions.';
+
+  @override
+  String get runtimeUpdateNoticeNoPage => 'This version has no download page yet. Check again later.';
+
+  @override
+  String get runtimeTerminalNoPty => 'This engine has no interactive terminal. Connect to an SSH host for one';
+
+  @override
+  String get runtimePluginRemoveRefused => 'This engine can\'t remove plugins';
+
+  @override
+  String get runtimePluginRefusedHint =>
+      'You can turn bundled plugins on or off, or connect a computer to manage plugins';
+
+  @override
+  String get runtimeSaved => 'Saved';
+
+  @override
+  String get runtimeReminderSet => 'Reminder set';
+
+  @override
+  String get runtimeReminderRefused =>
+      'System declined the reminder—nothing set (may be at its limit or unavailable here).';
+
+  @override
   String get phoneRuntimeUpgradeBase =>
       'Update paused: the new engine may not match your Linux environment. Everything you installed is intact.\n\nMake a full backup and contact the maintainer to migrate—don’t reset or uninstall the app.';
 
@@ -26708,120 +25975,6 @@ class L10nEn extends L10n {
   String get statePasteFailed => 'Couldn’t read clipboard. Retry or type it in.';
 
   @override
-  String get systemActionsTitle => 'System actions';
-
-  @override
-  String get systemActionsSubtitle => 'Let the AI open apps and system pages for you. Turn it off anytime';
-
-  @override
-  String get systemActionsReady => 'On';
-
-  @override
-  String get systemActionsWaitingEngine => 'On, waiting for the local engine';
-
-  @override
-  String get systemActionsOffScreen => 'On, works once you\'re back in PUA';
-
-  @override
-  String get systemActionsConnecting => 'Connecting';
-
-  @override
-  String get systemActionsUnavailable => 'On, can\'t connect right now, retrying';
-
-  @override
-  String get systemActionsUnsupported => 'Not available in this version';
-
-  @override
-  String get systemActionsToggleFailed => 'Couldn\'t save. Try again';
-
-  @override
-  String get systemActionsRemoteTitle => 'You\'re connected to a remote host';
-
-  @override
-  String get systemActionsRemoteHint => 'System actions only work in the local engine\'s chats';
-
-  @override
-  String get systemActionsOnScreenTitle => 'Only works with PUA on screen';
-
-  @override
-  String get systemActionsOnScreenBody =>
-      'The system blocks background apps from running these. After opening another app, the AI pauses until you return to PUA.';
-
-  @override
-  String get systemActionsCanTitle => 'What it can do';
-
-  @override
-  String get systemActionsCanOpen => 'Open an app or link';
-
-  @override
-  String get systemActionsCanOpenHint => 'Apps by package name, not by display name';
-
-  @override
-  String get systemActionsCanPages => 'Calendar, dialer, share, navigation';
-
-  @override
-  String get systemActionsCanPagesHint => 'Opens the system page; the last step is yours';
-
-  @override
-  String get systemActionsCanSettings => 'Some system settings pages';
-
-  @override
-  String get systemActionsCanSettingsHint => 'Mobile network, display, sound, NFC and this app\'s notifications';
-
-  @override
-  String get systemActionsCanNotify => 'Send a notification';
-
-  @override
-  String get systemActionsCanNotifyHint => 'Sending it doesn\'t mean you\'ve seen it';
-
-  @override
-  String get systemActionsCanClipboard => 'Write the clipboard';
-
-  @override
-  String get systemActionsCanClipboardHint => 'Write only, never read';
-
-  @override
-  String get systemActionsCanHandoff => 'Hand back to you';
-
-  @override
-  String get systemActionsCanHandoffHint => 'You handle sign-in or codes, then tap “Continue”';
-
-  @override
-  String get systemActionsCannotTitle => 'What it can\'t do';
-
-  @override
-  String get systemActionsCannotScreen => 'See the screen or tap inside other apps';
-
-  @override
-  String get systemActionsCannotScreenHint => 'The system doesn\'t allow it';
-
-  @override
-  String get systemActionsCannotOther => 'Read the clipboard, find apps by name, SMS';
-
-  @override
-  String get systemActionsCannotOtherHint => 'No reliable system API; the AI will report it as unsupported';
-
-  @override
-  String get systemActionsConfirmTitle => 'Confirmation';
-
-  @override
-  String get systemActionsConfirmValue => 'Follows permissions';
-
-  @override
-  String get systemActionsConfirmHint =>
-      'Follows chat permissions: asks each time by default, skipped under Full access';
-
-  @override
-  String get systemActionsPermissionNote =>
-      'System actions use these permissions too: skipped under Full access, otherwise asks each time.';
-
-  @override
-  String get systemActionsLogHint => 'Records what ran and how it ended, not the content';
-
-  @override
-  String get systemActionsLogEmptyHint => 'System actions the AI uses are listed here';
-
-  @override
   String get systemActionsOpenedUi => 'Page opened';
 
   @override
@@ -26832,56 +25985,6 @@ class L10nEn extends L10n {
 
   @override
   String get systemActionsNotRun => 'Didn\'t run';
-
-  @override
-  String get systemActionsDisclosureTitle => 'Before turning on system actions';
-
-  @override
-  String get systemActionsDisclosureIntro =>
-      'Once on, the AI can open apps and system pages from chat. Here’s what to know:';
-
-  @override
-  String get systemActionsDisclosureWhatTitle => 'What it does';
-
-  @override
-  String get systemActionsDisclosureWhatBody =>
-      'Opens apps, links, and calendar, dialer, share, or navigation pages; sends notifications, writes the clipboard, and hands steps back to you.\n\nIf system reminders are enabled in this version, it can also set alarms and timers.';
-
-  @override
-  String get systemActionsDisclosureWhenTitle => 'When';
-
-  @override
-  String get systemActionsDisclosureWhenBody =>
-      'Only when needed in chat while PUA is on screen. Asks each time by default, except in Full access chats.';
-
-  @override
-  String get systemActionsDisclosureWhoTitle => 'Who gets what';
-
-  @override
-  String get systemActionsDisclosureWhoBody => 'Action outcomes return to the chat and go to your selected model.';
-
-  @override
-  String get systemActionsDisclosureNeverTitle => 'What it never does';
-
-  @override
-  String get systemActionsDisclosureNeverBody =>
-      'Never reads your screen or clipboard, or taps other apps. You always confirm the final step for calls, shares, and calendar events.';
-
-  @override
-  String get systemActionsDisclosureStopTitle => 'How to stop';
-
-  @override
-  String get systemActionsDisclosureStopBody => 'Turn it off here anytime, or tap “Stop” on any hand-back prompt.';
-
-  @override
-  String get systemActionsHandoffTitle => 'Your turn';
-
-  @override
-  String get systemActionsHandoffNote =>
-      'Return to PUA and tap “Continue” when done. This only confirms you’re ready—the AI can’t see what happened in other apps.';
-
-  @override
-  String get systemActionsHandoffFailed => 'That didn’t go through. Tap again if the prompt is still visible.';
 
   @override
   String get systemActionsResultOpened => 'Page opened; couldn’t verify whether the action was completed there.';
@@ -26905,14 +26008,13 @@ class L10nEn extends L10n {
       'The system call may have run with an unknown result. It won’t auto-retry—please check the actual state.';
 
   @override
-  String get systemActionsResultUnsupported => 'HarmonyOS doesn\'t support this action. Nothing ran.';
+  String get systemActionsResultUnsupported => 'This device does not support the action. Nothing ran.';
 
   @override
   String get systemActionsResultOffScreen => 'PUA wasn\'t on screen. Nothing ran.';
 
   @override
-  String get systemActionsResultUnavailable =>
-      'System actions are off or unreachable, so nothing ran. Check Settings → System actions.';
+  String get systemActionsResultUnavailable => 'System actions are unavailable. Nothing ran.';
 
   @override
   String get systemActionsResultStopped => 'Stopped.';
@@ -26922,16 +26024,6 @@ class L10nEn extends L10n {
 
   @override
   String get systemActionsResultNotRun => 'Nothing ran.';
-
-  @override
-  String get catalogSystemActions => 'System actions';
-
-  @override
-  String get catalogSystemActionsSummary => 'Open apps and system pages';
-
-  @override
-  String get searchKwSystemActions =>
-      'phone control,control phone,open app,open link,calendar,dialer,share,navigation,notification,clipboard,hand back,alarm,timer';
 
   @override
   String get updateCheck => 'Check for updates';

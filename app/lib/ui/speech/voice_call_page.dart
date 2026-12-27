@@ -12,7 +12,6 @@ import '../../companion/companion_voice_source.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../performance/performance_state.dart';
-import '../../state/android_features.dart' show operatingSystemProvider;
 import '../../speech/call/chat_call.dart';
 import '../../speech/call/thinking_cue.dart';
 import '../../speech/call/voice_call.dart';
@@ -381,11 +380,7 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
           CallEnd.permission => l10n.speechCallEndPermission,
           CallEnd.microphone => l10n.speechCallEndMicrophone,
           CallEnd.noRecognizer =>
-            wordsForIos
-                ? (ref.read(accountProvider).signedIn
-                      ? l10n.iosSpeechCallEndNoRecognizerSignedIn
-                      : l10n.iosSpeechCallEndNoRecognizer)
-                : (ref.read(accountProvider).signedIn
+            (ref.read(accountProvider).signedIn
                       ? l10n.speechCallEndNoRecognizerSignedIn
                       : l10n.speechCallEndNoRecognizer),
           CallEnd.background => l10n.speechCallEndBackground,
@@ -498,7 +493,7 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
     final settings = ref.watch(callSettingsProvider);
     final performance = ref.watch(performanceDefaultsProvider);
     final blur = performance.blur;
-    final keyBlur = blur && !performance.lightweight && ref.watch(operatingSystemProvider) != 'ohos';
+    final keyBlur = blur && !performance.lightweight;
     final ended = _call.phase == CallPhase.ended;
     if (settings.image != _imageChecked) {
       _imageChecked = settings.image;

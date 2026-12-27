@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
-import '../../state/android_features.dart' show operatingSystemProvider;
 import '../../state/engine_control.dart';
 import '../../state/safe_mode_state.dart';
 import '../common/app_dialog.dart';
@@ -21,32 +20,9 @@ DateTime Function() safeModeClock = DateTime.now;
 abstract final class SafeModeActions {
   static ProviderContainer _container(BuildContext context) => ProviderScope.containerOf(context, listen: false);
 
-  static bool _harmony(ProviderContainer container) => container.read(operatingSystemProvider) == 'ohos';
-
-  static String? _reopenNote(ProviderContainer container) =>
-      _harmony(container) && container.read(localRuntimeProvider).status.launchSpawned
-      ? appL10n.harmonySafeReopenNote
-      : null;
-
   static Future<void> enter(BuildContext context) async {
     final container = _container(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
-    if (_harmony(container)) {
-      final l10n = context.l10n;
-      final note = _reopenNote(container);
-      final ok = await showAppDialog<bool>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-          title: Text(l10n.harmonySafeEnterTitle),
-          content: Text([l10n.harmonySafeEnterBody, ?note].join('\n\n')),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
-            FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.phoneFailureEnterSafe)),
-          ],
-        ),
-      );
-      if (ok != true || !context.mounted) return;
-    }
     List<SafeHazard> hazards;
     try {
       hazards = await container.read(runtimeBridgeProvider).safePreflight();
@@ -108,7 +84,6 @@ abstract final class SafeModeActions {
       lkg = const LastKnownGood.none();
     }
     if (!context.mounted) return;
-    final note = _reopenNote(container);
     if (!lkg.useful) {
       messenger?.showSnackBar(
         SnackBar(content: Text(lkg.available ? l10n.phoneSafeNoRestoreNeeded : l10n.phoneSafeNoRestoreRecord)),
@@ -119,7 +94,7 @@ abstract final class SafeModeActions {
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(l10n.phoneSafeRestoreTitle),
-        content: SingleChildScrollView(child: Text([describeRestore(lkg), ?note].join('\n\n'))),
+        content: SingleChildScrollView(child: Text(describeRestore(lkg))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
           FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.phoneSafeRestoreStart)),
@@ -131,7 +106,7 @@ abstract final class SafeModeActions {
       await EngineControl.restoreLastKnownGood(container);
       if (messenger != null && messenger.mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text(note == null ? l10n.phoneSafeRestoredStarting : l10n.harmonyRestoredReopening)),
+          SnackBar(content: Text(l10n.phoneSafeRestoredStarting)),
         );
       }
     } catch (error) {
@@ -175,12 +150,11 @@ abstract final class SafeModeActions {
       messenger?.showSnackBar(SnackBar(content: Text(l10n.phoneSafeDisableThirdPartyNone)));
       return;
     }
-    final note = _reopenNote(container);
     final ok = await showAppDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(l10n.phoneSafeDisableThirdPartyTitle),
-        content: SingleChildScrollView(child: Text([describeDisableThirdParty(plugins), ?note].join('\n\n'))),
+        content: SingleChildScrollView(child: Text(describeDisableThirdParty(plugins))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
           FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.phoneSafeDisableThirdPartyStart)),
@@ -195,7 +169,7 @@ abstract final class SafeModeActions {
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              note == null ? l10n.phoneSafeDisableThirdPartyStarting : l10n.phoneSafeDisableThirdPartyReopening,
+              l10n.phoneSafeDisableThirdPartyStarting,
             ),
           ),
         );
@@ -217,12 +191,11 @@ abstract final class SafeModeActions {
   static Future<void> leave(BuildContext context) async {
     final l10n = context.l10n;
     final container = _container(context);
-    final note = _reopenNote(container);
     final ok = await showAppDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(l10n.phoneSafeLeaveTitle),
-        content: Text([l10n.phoneSafeLeaveBody, ?note].join('\n\n')),
+        content: Text(l10n.phoneSafeLeaveBody),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
           FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.phoneSafeLeave)),
@@ -248,7 +221,6 @@ abstract final class SafeModeActions {
 
   static Future<void> startNormal(BuildContext context) {
     final container = _container(context);
-    if (_harmony(container)) return leave(context);
     return EngineControl.restart(container, mode: EngineMode.normal);
   }
 
@@ -287,7 +259,7 @@ abstract final class SafeModeActions {
   static void requestRepair(BuildContext context, {bool popToRoot = true}) {
     final container = _container(context);
     final status = container.read(localRuntimeProvider).status;
-    container.read(repairDraftProvider.notifier).request(repairPrompt(status, harmony: _harmony(container)));
+    container.read(repairDraftProvider.notifier).request(repairPrompt(status));
     if (popToRoot) Navigator.of(context).popUntil((route) => route.isFirst);
   }
 

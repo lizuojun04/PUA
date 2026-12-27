@@ -16,7 +16,6 @@ import 'engine_control.dart';
 import 'notify_state.dart';
 import 'phone_state.dart';
 import 'settings_state.dart';
-import 'system_actions_state.dart';
 import 'voice_model_state.dart' show VoiceModelController, voiceModelDefaultBytes;
 import 'voice_state.dart';
 
@@ -24,10 +23,9 @@ final voiceModelApproxMb = (voiceModelDefaultBytes / 1000000).round();
 
 const onboardingWantsVoiceKey = VoiceModelController.onboardingKey;
 
-enum AccessFeature { files, pet, phone, background, voice, alerts, systemActions }
+enum AccessFeature { files, pet, phone, background, voice, alerts }
 
 List<AccessFeature> accessFeaturesFor(String os) => switch (os) {
-  'ohos' => const [AccessFeature.alerts, AccessFeature.systemActions, AccessFeature.voice],
   _ when androidSystemFeaturesOn(os) => const [
     AccessFeature.files,
     AccessFeature.pet,
@@ -98,7 +96,6 @@ List<AccessItem> accessItemsFor(AccessFeature feature, String? vendor) {
     ],
     AccessFeature.voice => [AccessItem.mic],
     AccessFeature.alerts => [AccessItem.notifications],
-    AccessFeature.systemActions => <AccessItem>[],
   };
   return [
     for (final item in AccessItem.values)
@@ -187,7 +184,6 @@ int? restrictedStep({
   RestrictedSettingsState.clear => wasRestricted ? 3 : null,
   null => !mayNeed || !tried ? null : (appInfoVisited ? 3 : 2),
 };
-
 
 abstract class AccessDriver {
   Future<AccessReadings> read();
@@ -357,7 +353,6 @@ class AccessVisitedController extends Notifier<Set<AccessItem>> {
   }
 }
 
-
 class AccessSetup {
   const AccessSetup({this.loaded = false, this.features, this.skipped = const {}});
 
@@ -434,8 +429,7 @@ class AccessSetupController extends Notifier<AccessSetup> {
     if (phoneMode != null && features.contains(AccessFeature.phone)) {
       try {
         await ref.read(phoneProvider.notifier).chooseConfirmMode(phoneMode);
-      } catch (_) {
-      }
+      } catch (_) {}
     }
   }
 
@@ -480,9 +474,6 @@ class AccessSetupController extends Notifier<AccessSetup> {
     }
     if (features.contains(AccessFeature.phone)) {
       await attempt(ref.read(phoneProvider.notifier).applyPendingConfirmMode);
-    }
-    if (features.contains(AccessFeature.systemActions)) {
-      await attempt(() => ref.read(systemActionsProvider.notifier).setEnabled(true));
     }
     final phase = ref.read(localRuntimeProvider).status.phase;
     if (restart && !restarting && (phase == RuntimePhase.running || phase == RuntimePhase.starting)) {

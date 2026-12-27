@@ -133,7 +133,7 @@ class SyncHarness {
         'value': {'records': <Object?>[], 'hasMore': false},
       };
       host.onOpen = (socket, id, endpoint, payload) {
-        if (endpoint == 'job/list') return;
+        if (endpoint == 'job/list' || endpoint == agentBackendsWatchEndpoint) return;
         if (endpoint == 'session/control') {
           socket.item(id, {'type': 'baseline', 'value': {'projections': <String, Object?>{}}});
           return;

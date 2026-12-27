@@ -52,18 +52,16 @@ class _Links implements ConversationLinkMaker {
   Duration get undoWindow => const Duration(seconds: 4);
 }
 
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 30; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(const Duration(milliseconds: 16));
-    if (i > 4 && find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
-  }
-  await tester.pumpAndSettle();
-}
-
 Future<void> _key(WidgetTester tester, String key) async {
   await tester.tap(find.byKey(ValueKey(key)));
-  await _settle(tester);
+  await settleShare(tester);
+}
+
+Future<void> _sendFile(WidgetTester tester, _Out out) async {
+  final before = out.shared.length;
+  await tester.tap(find.byKey(const ValueKey('share-file-send')));
+  await settleShare(tester, ready: () => out.shared.length > before);
+  expect(out.shared, hasLength(before + 1));
 }
 
 Future<void> _back(WidgetTester tester) async {
@@ -80,7 +78,7 @@ Future<void> _everyWayOut(WidgetTester tester, _Out out) async {
   await _back(tester);
   await _key(tester, 'share-to-file');
   expect(find.byType(ShareFilePage), findsOneWidget);
-  await _key(tester, 'share-file-send');
+  await _sendFile(tester, out);
   expect(out.shared, isNotEmpty);
   await _back(tester);
   await _key(tester, 'share-to-text');
@@ -150,14 +148,14 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('reply-share')).last);
-    await _settle(tester);
+    await settleShare(tester);
     expect(find.byType(SharePanel), findsOneWidget);
     final card = tester.widget<ShareCard>(find.byType(ShareCard)).content;
     expect(card.title, '修复登录重复提交');
     expect((card.blocks.first as ShareQuestion).text, startsWith('登录按钮连点会重复提交'));
 
     await _key(tester, 'share-to-file');
-    await _key(tester, 'share-file-send');
+    await _sendFile(tester, out);
     final file = decodeConversationFile(out.shared.single.$1.readAsStringSync());
     expect(file.share.title, '修复登录重复提交');
     expect(file.share.entries.whereType<UserEntry>().single.text, startsWith('登录按钮连点会重复提交'));

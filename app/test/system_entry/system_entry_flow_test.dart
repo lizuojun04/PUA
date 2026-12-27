@@ -186,7 +186,7 @@ void main() {
     await _unmount(tester);
   });
 
-  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+  for (final platform in [TargetPlatform.android]) {
     for (final mode in ['created-paused', 'existing-paused', 'created-resumed']) {
       testWidgets('voice initial state $platform $mode', (tester) async {
         debugDefaultTargetPlatformOverride = platform;
@@ -229,7 +229,7 @@ void main() {
                   : [AppLifecycleState.resumed]) {
             tester.binding.handleAppLifecycleStateChanged(phase);
           }
-          if (mode == 'existing-paused' || (platform == TargetPlatform.iOS && mode == 'created-paused')) {
+          if (mode == 'existing-paused') {
             expect(observed, isEmpty);
           } else {
             expect(observed, containsAllInOrder(['permission', 'recognizer']));
@@ -240,30 +240,6 @@ void main() {
       });
     }
   }
-
-  testWidgets('iOS voice resumes during the launch wait', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    try {
-      natives(tester);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      for (final phase in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
-        tester.binding.handleAppLifecycleStateChanged(phase);
-      }
-      await _pump(tester, ChatHarness(session: 's1', states: {'s1': const ChatState(loading: false)}));
-      await _entries.push({'kind': 'voice'});
-      await tester.pump(const Duration(seconds: 1));
-      expect(_voice.calls, isEmpty);
-      for (final phase in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
-        tester.binding.handleAppLifecycleStateChanged(phase);
-      }
-      await pumpFrames(tester, 6);
-      final observed = List<String>.of(_voice.calls);
-      await _unmount(tester);
-      expect(observed, containsAllInOrder(['permission', 'recognizer']));
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
 
   testWidgets('a share opens 新对话 with its text and files in the composer, not sent', (tester) async {
     natives(tester);
@@ -332,70 +308,6 @@ void main() {
     await openDirtyPage(tester, find.byType(WebEntryHost));
     return container;
   }
-
-  group('on HarmonyOS, behind an unanswered 放弃修改: its inbox holds the batch', () {
-    testWidgets('a share stays in the cache until the person leaves the page', (tester) async {
-      natives(tester);
-      final file = cached('a.pdf', utf8.encode('%PDF-1.7'));
-      await _pump(tester, ChatHarness(), os: 'ohos');
-      await openDirtyPage(tester, find.byType(ChatScreen));
-
-      await _shares.push(sharing(file));
-      await untilAsked(tester);
-      expect(file.existsSync(), isTrue);
-
-      await tester.tap(dialogButton<FilledButton>());
-      await _settle(tester, () => _tray(tester).isNotEmpty);
-      expect(_tray(tester), ['a.pdf']);
-      expect(file.existsSync(), isFalse);
-      await _unmount(tester);
-    });
-
-    testWidgets('a share still lands for later when the person keeps editing', (tester) async {
-      natives(tester);
-      final file = cached('a.pdf', utf8.encode('%PDF-1.7'));
-      await _pump(tester, ChatHarness(), os: 'ohos');
-      await openDirtyPage(tester, find.byType(ChatScreen));
-
-      await _shares.push(sharing(file));
-      await untilAsked(tester);
-      expect(file.existsSync(), isTrue);
-
-      await tester.tap(dialogButton<TextButton>());
-      await _settle(tester, () => !file.existsSync());
-      expect(find.byType(DiscardGuard), findsOneWidget);
-      final tray = tester.widget<ComposerTray>(find.byType(ComposerTray, skipOffstage: false));
-      expect([for (final a in tray.items) a.name], ['a.pdf']);
-      await _unmount(tester);
-    });
-
-    testWidgets('the web home reads a share once the person leaves the page', (tester) async {
-      final file = cached('a.pdf', utf8.encode('%PDF-1.7'));
-      final container = await pumpWeb(tester, os: 'ohos');
-      await _shares.push(sharing(file));
-      await untilAsked(tester);
-      expect(file.existsSync(), isTrue);
-
-      await tester.tap(dialogButton<FilledButton>());
-      await _settle(tester, () => container.read(webOpenProvider) != null);
-      expect([for (final a in container.read(webOpenProvider)!.compose!.attachments) a.name], ['a.pdf']);
-      expect(file.existsSync(), isFalse);
-      await _unmount(tester);
-    });
-
-    testWidgets('the web home drops a share unread when the person keeps editing', (tester) async {
-      final file = cached('a.pdf', utf8.encode('%PDF-1.7'));
-      final container = await pumpWeb(tester, os: 'ohos');
-      await _shares.push(sharing(file));
-      await untilAsked(tester);
-      expect(file.existsSync(), isTrue);
-
-      await tester.tap(dialogButton<TextButton>());
-      await _settle(tester, () => !file.existsSync());
-      expect(container.read(webOpenProvider), isNull);
-      await _unmount(tester);
-    });
-  });
 
   group('on Android, behind an unanswered 放弃修改: its native cache can drop what waits', () {
     testWidgets('a share is read before the question, and lands when the person leaves', (tester) async {
@@ -552,10 +464,10 @@ void main() {
     Future<Map<String, Object?>> afterAnswer(
       WidgetTester tester, {
       required bool discard,
-      String os = 'ios',
+      String os = 'android',
       bool voice = true,
     }) async {
-      debugDefaultTargetPlatformOverride = os == 'ios' ? TargetPlatform.iOS : TargetPlatform.android;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       natives(tester);
@@ -583,33 +495,6 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
       return observed;
     }
-
-    testWidgets('iOS keeps editing without starting hidden dictation', (tester) async {
-      expect(await afterAnswer(tester, discard: false), {
-        'calls': <String>[],
-        'voiceActive': false,
-        'editing': true,
-        'text': '',
-      });
-    });
-
-    testWidgets('iOS discard opens the chat and starts dictation', (tester) async {
-      expect(await afterAnswer(tester, discard: true), {
-        'calls': ['permission', 'recognizer'],
-        'voiceActive': true,
-        'editing': false,
-        'text': '',
-      });
-    });
-
-    testWidgets('iOS text still fills the draft behind a kept page', (tester) async {
-      expect(await afterAnswer(tester, discard: false, voice: false), {
-        'calls': <String>[],
-        'voiceActive': false,
-        'editing': true,
-        'text': '留到返回聊天时',
-      });
-    });
 
     testWidgets('Android shortcut retains its existing behavior', (tester) async {
       expect(await afterAnswer(tester, discard: false, os: 'android'), {

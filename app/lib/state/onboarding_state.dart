@@ -50,6 +50,8 @@ enum SetupStep {
 }
 
 class OnboardingPrefsController extends Notifier<OnboardingPrefs> {
+  bool get mounted => ref.mounted;
+
   static const _welcomeKey = 'onboarding_welcome_seen';
   static const _officialChannelsKey = 'onboarding_official_channels_seen';
   static const _skippedKey = 'onboarding_key_skipped';

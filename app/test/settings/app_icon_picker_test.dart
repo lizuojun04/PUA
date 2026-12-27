@@ -111,18 +111,6 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('on HarmonyOS a refusal says why trying again won\'t help', (tester) async {
-      final handle = tester.ensureSemantics();
-      final launcher = _FakeLauncher()..fail = true;
-      await _pump(tester, launcher, os: 'ohos');
-      await tester.tap(find.text('墨'));
-      await tester.pumpAndSettle();
-      expect(_chosen(tester), AppIcon.mist);
-      expect(find.text('没能更换。使用自定义主题或应用分身时不能换桌面图标'), findsOneWidget);
-      expect(find.text('没能更换，稍后再试'), findsNothing);
-      handle.dispose();
-    });
-
     testWidgets('the current icon does nothing', (tester) async {
       final launcher = _FakeLauncher();
       await _pump(tester, launcher);

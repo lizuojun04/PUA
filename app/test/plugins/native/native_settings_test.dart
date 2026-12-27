@@ -85,38 +85,6 @@ void main() {
       expect(platform.asked, 0);
     });
 
-    testWidgets('HarmonyOS, a device that can listen: the same switch, and it answers', (tester) async {
-      await pumpSection(
-        tester,
-        FakeBridge(contributions([voice])),
-        'pua-example-quick',
-        overrides: [
-          operatingSystemProvider.overrideWithValue('ohos'),
-          nativeMediaPlatformProvider.overrideWithValue(_Features(const {'audio', 'voice'})),
-        ],
-      );
-      expect(find.text('这台设备不能听你开口'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('native-switch-voice')));
-      await pumpFrames(tester);
-      expect(tile(tester).value, isTrue);
-    });
-
-    testWidgets('HarmonyOS, a device that can\'t: it says so, and no dead switch', (tester) async {
-      await pumpSection(
-        tester,
-        FakeBridge(contributions([voice])),
-        'pua-example-quick',
-        overrides: [
-          operatingSystemProvider.overrideWithValue('ohos'),
-          nativeMediaPlatformProvider.overrideWithValue(_Features(const {'audio'})),
-        ],
-      );
-      expect(find.text('这台设备不能听你开口'), findsOneWidget);
-      expect(tile(tester).onChanged, isNull);
-      await tester.tap(find.byKey(const ValueKey('native-switch-voice')));
-      await pumpFrames(tester);
-      expect(tile(tester).value, isFalse);
-    });
   });
 
   testWidgets('a switch per declared place, then the status line', (tester) async {

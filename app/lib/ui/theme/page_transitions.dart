@@ -7,7 +7,6 @@ import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'motion.dart';
 import 'palette.dart';
 import 'shapes.dart';
-import 'sheet_recede.dart';
 import 'surfaces.dart';
 
 class AppPageTransitionsBuilder extends PageTransitionsBuilder {
@@ -39,15 +38,13 @@ class AppPageTransitionsBuilder extends PageTransitionsBuilder {
     final origin = CardOrigin._claim(route);
     return _BackGesture(
       route: route,
-      child: SheetRecedePage(
-        child: _Recede(
-          animation: secondaryAnimation,
-          linear: linear,
-          route: route,
-          child: origin == null
-              ? _PushIn(animation: animation, linear: linear, child: child)
-              : _CardMorph(animation: animation, linear: linear, origin: origin, child: child),
-        ),
+      child: _Recede(
+        animation: secondaryAnimation,
+        linear: linear,
+        route: route,
+        child: origin == null
+            ? _PushIn(animation: animation, linear: linear, child: child)
+            : _CardMorph(animation: animation, linear: linear, origin: origin, child: child),
       ),
     );
   }

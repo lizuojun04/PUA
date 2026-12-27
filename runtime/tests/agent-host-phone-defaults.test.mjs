@@ -8,7 +8,7 @@ import { AgentHub } from '../agent-host/lib/agents/hub.js';
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 function fixture(t, { marker, slow = 'acp:probe' } = {}) {
-  const markers = ['DSH_GO_RUNTIME_ROOT', 'DSH_GO_OHOS_NATIVE_LIBRARY_DIR'];
+  const markers = ['DSH_GO_RUNTIME_ROOT'];
   const saved = Object.fromEntries(markers.map(name => [name, process.env[name]]));
   for (const name of markers) {
     if (name === marker) process.env[name] = '/host/phone';
@@ -41,8 +41,8 @@ function fixture(t, { marker, slow = 'acp:probe' } = {}) {
   return { started: started.promise, detection, listed, result: () => result };
 }
 
-test('both phone launch markers let ACP discovery finish after twenty seconds', async t => {
-  for (const marker of ['DSH_GO_RUNTIME_ROOT', 'DSH_GO_OHOS_NATIVE_LIBRARY_DIR']) {
+test('the Android launch marker lets ACP discovery finish after twenty seconds', async t => {
+  for (const marker of ['DSH_GO_RUNTIME_ROOT']) {
     await t.test(marker, async t => {
       const probe = fixture(t, { marker });
       await probe.started;

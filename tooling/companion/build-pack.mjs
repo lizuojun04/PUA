@@ -26,7 +26,7 @@ try {
   cpSync(join(framework, 'Shaders', 'WebGL'), join(runtime, 'shaders'), { recursive: true });
   cpSync(join(framework, 'LICENSE.md'), join(runtime, 'LICENSE-framework.md'));
   execFileSync(
-    process.platform === 'win32' ? 'npx.cmd' : 'npx',
+    'npx',
     [
       '--yes',
       'esbuild@0.28.2',
@@ -39,8 +39,8 @@ try {
       '--legal-comments=inline',
       `--alias:@framework=${join(framework, 'src')}`,
       `--outfile=${join(runtime, 'cubism-framework.js')}`,
-    ].map((arg) => process.platform === 'win32' ? `"${arg}"` : arg),
-    { stdio: 'inherit', shell: process.platform === 'win32' },
+    ],
+    { stdio: 'inherit' },
   );
 
   const character = join(work, 'character');

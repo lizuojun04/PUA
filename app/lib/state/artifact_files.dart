@@ -197,8 +197,7 @@ class ArtifactFiles {
           bytes.add(chunk);
         }
 
-        final sessionCopy = conn.isLocal && _operatingSystem == 'ohos' && artifact.path.startsWith('/workspaces/');
-        if (conn.isLocal && !sessionCopy) {
+        if (conn.isLocal) {
           final host = await channel.resolveGuest(artifact.path);
           if (host == null) throw const ArtifactError('missing');
           final file = File(host);
@@ -234,8 +233,7 @@ class ArtifactFiles {
   }) async {
     final conn = connection;
     if (conn == null) throw const ArtifactError('offline');
-    final sessionCopy = conn.isLocal && _operatingSystem == 'ohos' && artifact.path.startsWith('/workspaces/');
-    if (agent == null && conn.isLocal && !sessionCopy) {
+    if (agent == null && conn.isLocal) {
       if (asked) {
         final stat = prefetchedStat ?? await conn.client.statFile(sessionId, artifact.path);
         if (stat.bytes != null && stat.bytes! > maxBytes) throw const ArtifactError('workspace-file/too-large');
@@ -306,7 +304,6 @@ class ArtifactFiles {
                 : (received, total) => onProgress(total == null || total == 0 ? null : received / total),
           );
         }
-        if (sessionCopy) await sink.flush();
       } finally {
         await sink.close();
       }
@@ -327,18 +324,7 @@ class ArtifactFiles {
     void Function(double?)? onProgress,
   }) async {
     final source = await materialize(sessionId, artifact, onProgress: onProgress);
-    if (_operatingSystem != 'ohos' || !artifact.snapshotImage || artifact.kind != ArtifactKind.image) {
-      return action(source);
-    }
-    final root = await _cacheRoot();
-    await root.create(recursive: true);
-    final directory = await root.createTemp('image-snapshot-export-');
-    try {
-      final file = await source.copy('${directory.path}/${_safeName(artifact.name)}');
-      return await action(file);
-    } finally {
-      await directory.delete(recursive: true);
-    }
+    return action(source);
   }
 
   Future<void> open(String sessionId, Artifact artifact, {bool chooser = false, void Function(double?)? onProgress}) =>

@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { accessSync, closeSync, constants, existsSync, openSync, readSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path';
+import { accessSync, constants, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { bundledClaude } from './claude-sdk.js';
@@ -13,7 +13,6 @@ const DEVICE_URL = 'https://auth.openai.com/codex/device';
 const LOGIN_TIMEOUT_MS = 15 * 60_000;
 const MAX_OUTPUT = 64 * 1024;
 const STOP_GRACE_MS = 1000;
-const GROUPED = process.platform !== 'win32';
 const CODEX = { backend: 'codex', method: 'device-code', command: 'codex login --device-auth', login: true };
 const CLAUDE = { backend: 'claude', method: 'paste-code', command: 'claude auth login', login: true };
 const AGY = { backend: 'acp:agy', method: 'paste-code', command: 'agy acp --login', login: true };
@@ -33,8 +32,7 @@ function stopOnAbort(child, signal, timeoutMs) {
   const terminate = name => {
     if (!child.pid) return;
     try {
-      if (GROUPED) process.kill(-child.pid, name);
-      else child.kill(name);
+      process.kill(-child.pid, name);
     } catch (error) { if (error.code !== 'ESRCH') child.emit('error', error); }
   };
   const groupAlive = () => {
@@ -58,7 +56,7 @@ function stopOnAbort(child, signal, timeoutMs) {
     closed = true;
     clearTimeout(timeout);
     signal.removeEventListener('abort', stop);
-    if (killTimer && GROUPED && child.pid && groupAlive()) { killTimer.ref?.(); return; }
+    if (killTimer && child.pid && groupAlive()) { killTimer.ref?.(); return; }
     clearTimeout(killTimer);
     finish();
   });
@@ -67,56 +65,10 @@ function stopOnAbort(child, signal, timeoutMs) {
   return { stop, done, get stopped() { return stopped; } };
 }
 
-const SHIM_SCRIPT_RE = /\.(?:[cm]?js|tsx?|jsx)$/i;
-const SHIM_RUNTIME_EXES = new Set(['node', 'node.exe', 'bun', 'bun.exe']);
-
-function unwrapWindowsShim(file, shimEntry) {
-  const dir = dirname(file);
-  if (shimEntry) {
-    const direct = join(dir, ...shimEntry);
-    if (existsSync(direct)) return [process.execPath, direct];
-  }
-  let text = '';
-  let fd;
-  try {
-    fd = openSync(file, 'r');
-    const buf = Buffer.allocUnsafe(64 * 1024);
-    const bytes = readSync(fd, buf, 0, buf.length, 0);
-    text = buf.toString('utf8', 0, bytes);
-  } catch {
-    return undefined;
-  } finally {
-    if (fd !== undefined) { try { closeSync(fd); } catch {  } }
-  }
-  const dirWithSep = dir + sep;
-  const expanded = text
-    .replace(/%~dp0%?/gi, () => dirWithSep)
-    .replace(/%dp0%/gi, () => dirWithSep)
-    .replace(/\$PSScriptRoot/gi, () => dir)
-    .replace(/\$\{?basedir\}?/g, () => dir);
-  const tokenRe = /"[^"\r\n]*?\.[\w]+(?![\w.])"|'[^'\r\n]*?\.[\w]+(?![\w.])'|[^\s"']*?\.[\w]+(?![\w.])/gi;
-  for (const match of expanded.match(tokenRe) ?? []) {
-    const cand = match.replace(/^["']|["']$/g, '').trim();
-    if (!isAbsolute(cand) || !SHIM_SCRIPT_RE.test(cand) || !existsSync(cand)) continue;
-    return [process.execPath, normalize(cand)];
-  }
-  const exeRe = /"[^"\r\n]*?\.exe"|'[^'\r\n]*?\.exe'|[^\s"']*?\.exe/gi;
-  for (const match of expanded.match(exeRe) ?? []) {
-    const cand = match.replace(/^["']|["']$/g, '').trim();
-    const base = cand.split(/[\\/]/).at(-1)?.toLowerCase() ?? '';
-    if (!isAbsolute(cand) || SHIM_RUNTIME_EXES.has(base) || !existsSync(cand)) continue;
-    return [normalize(cand)];
-  }
-  return undefined;
-}
-
-function launchableFromFile(file, shimEntry) {
+function launchableFromFile(file) {
   try {
     if (!statSync(file).isFile()) return undefined;
-    accessSync(file, process.platform === 'win32' ? constants.F_OK : constants.X_OK);
-    if (process.platform === 'win32' && /\.(?:cmd|bat|ps1)$/i.test(file)) {
-      return unwrapWindowsShim(file, shimEntry);
-    }
+    accessSync(file, constants.X_OK);
     const target = realpathSync(file);
     return /\.[cm]?js$/i.test(target) ? [process.execPath, target] : [file];
   } catch {
@@ -124,16 +76,10 @@ function launchableFromFile(file, shimEntry) {
   }
 }
 
-function hostCommand(name, label, shimEntry, { overridePath, env, locateExecutable } = {}) {
-  const isWin = process.platform === 'win32';
+function hostCommand(name, label, { overridePath, env, locateExecutable } = {}) {
   if (overridePath) {
-    const candidates = isWin && !/\.(?:exe|cmd|bat|ps1|[cm]?js)$/i.test(overridePath)
-      ? [overridePath, `${overridePath}.exe`, `${overridePath}.cmd`, `${overridePath}.bat`]
-      : [overridePath];
-    for (const file of candidates) {
-      const resolved = launchableFromFile(file, shimEntry);
-      if (resolved) return resolved;
-    }
+    const resolved = launchableFromFile(overridePath);
+    if (resolved) return resolved;
     throw new AgentError('not-installed', `configured ${label} executable was not found: ${overridePath}`);
   }
   const effectiveEnv = env ?? process.env;
@@ -143,43 +89,35 @@ function hostCommand(name, label, shimEntry, { overridePath, env, locateExecutab
       const found = locateExecutable(name, { env: effectiveEnv });
       for (const candidate of [found?.shimTarget, found?.executablePath]) {
         if (!candidate) continue;
-        const resolved = launchableFromFile(candidate, shimEntry);
+        const resolved = launchableFromFile(candidate);
         if (resolved) return resolved;
       }
     } catch {  }
   }
-  const names = isWin ? [`${name}.exe`, `${name}.cmd`, `${name}.bat`] : [name];
   for (const directory of splitPathEnv(rawPath)) {
-    if (isWin && /(?:^|[\\/])microsoft[\\/]windowsapps(?:[\\/]|$)/i.test(directory)) continue;
-    for (const file of names.map(each => join(directory, each))) {
-      const resolved = launchableFromFile(file, shimEntry);
-      if (resolved) return resolved;
-    }
+    const resolved = launchableFromFile(join(directory, name));
+    if (resolved) return resolved;
   }
   throw new AgentError('not-installed', `install ${label} on this host before signing in`);
 }
 
 function commandOf(backend, bundledClaude, options = {}) {
-  if (backend === 'codex') return hostCommand('codex', 'Codex', ['node_modules', '@openai', 'codex', 'bin', 'codex.js'], options);
-  if (backend === 'acp:agy') return hostCommand('agy', 'agy', undefined, options);
+  if (backend === 'codex') return hostCommand('codex', 'Codex', options);
+  if (backend === 'acp:agy') return hostCommand('agy', 'agy', options);
   if (backend === 'acp:pi') {
-    const piShim = ['node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'bundle', 'cli.js'];
     if (options.overridePath) {
       const base = basename(options.overridePath).toLowerCase();
-      if (/^pi-acp(?:\.(?:exe|cmd|bat|ps1|[cm]?js))?$/.test(base)) {
+      if (/^pi-acp(?:\.(?:[cm]?js))?$/.test(base)) {
         const dir = dirname(options.overridePath);
-        const siblingNames = process.platform === 'win32' ? ['pi.exe', 'pi.cmd', 'pi.bat'] : ['pi'];
-        for (const name of siblingNames) {
-          const resolved = launchableFromFile(join(dir, name), piShim);
-          if (resolved) return resolved;
-        }
-        return hostCommand('pi', 'pi', piShim, { ...options, overridePath: undefined });
+        const resolved = launchableFromFile(join(dir, 'pi'));
+        if (resolved) return resolved;
+        return hostCommand('pi', 'pi', { ...options, overridePath: undefined });
       }
     }
-    return hostCommand('pi', 'pi', piShim, options);
+    return hostCommand('pi', 'pi', options);
   }
   try {
-    return hostCommand('claude', 'Claude Code', ['node_modules', '@anthropic-ai', 'claude-code', 'cli.js'], options);
+    return hostCommand('claude', 'Claude Code', options);
   } catch (error) {
     if (options.overridePath) throw error;
     const file = bundledClaude?.();
@@ -200,7 +138,7 @@ async function checkStatus(backend, [file, ...args], signal, job, env) {
   const argv = backend === 'codex' ? ['login', 'status'] : backend === 'claude' ? ['auth', 'status'] : ['login', '--status'];
   const spawnEnv = injectNodeDir(effectiveEnv);
   return new Promise(resolve => {
-    const child = spawn(file, [...args, ...argv], { detached: GROUPED, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: spawnEnv });
+    const child = spawn(file, [...args, ...argv], { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: spawnEnv });
     const stopping = stopOnAbort(child, signal, 10_000);
     if (job) { job.child = child; job.stop = stopping.stop; }
     let stdout = '', stderr = '', failed = false;
@@ -443,7 +381,7 @@ export class AgentLogin {
   }
 
   #logout(job, [file, ...args]) {
-    const child = spawn(file, [...args, 'logout'], { detached: GROUPED, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: injectNodeDir(job.env ?? process.env) });
+    const child = spawn(file, [...args, 'logout'], { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: injectNodeDir(job.env ?? process.env) });
     job.child = child;
     const stopping = stopOnAbort(child, this.#stop.signal, 10_000);
     job.stop = stopping.stop;
@@ -463,7 +401,7 @@ export class AgentLogin {
 
   #start(job, [file, ...args]) {
     const flow = FLOWS[job.backend];
-    const child = spawn(file, [...args, ...flow.args], { detached: GROUPED, stdio: [flow.stdin, 'pipe', 'pipe'], windowsHide: true, env: injectNodeDir(job.env ?? process.env) });
+    const child = spawn(file, [...args, ...flow.args], { detached: true, stdio: [flow.stdin, 'pipe', 'pipe'], env: injectNodeDir(job.env ?? process.env) });
     job.child = child;
     const stopping = stopOnAbort(child, this.#stop.signal, LOGIN_TIMEOUT_MS);
     job.stop = stopping.stop;
@@ -597,7 +535,7 @@ export class AgentLogin {
     const job = { id: randomUUID(), backend: 'acp:pi', provider, state: 'waiting', secrets: [] };
     this.#jobs.set('acp:pi', job);
     const child = spawn(process.execPath, [PI_HELPER, entry, 'login', provider, type],
-      { detached: GROUPED, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+      { detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
     job.child = child;
     const stopping = stopOnAbort(child, this.#stop.signal, LOGIN_TIMEOUT_MS);
     job.stop = stopping.stop;
@@ -640,7 +578,7 @@ export class AgentLogin {
   #piRun(entry, args) {
     const run = new Promise(resolve => {
       const child = spawn(process.execPath, [PI_HELPER, entry, ...args],
-        { detached: GROUPED, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+        { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
       const stopping = stopOnAbort(child, this.#stop.signal, PI_LIST_TIMEOUT_MS);
       let last = {};
       readLines(child.stdout, line => { last = line; });

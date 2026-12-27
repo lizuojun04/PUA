@@ -1,8 +1,7 @@
 import 'dart:async';
-import 'dart:io' show File, Platform, exit;
+import 'dart:io' show Platform, exit;
 
 import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,11 +27,9 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
 
   static const minimumSize = Size(880, 600);
   static const _defaultSize = Size(1180, 760);
-  static const _trayIcon = 'desktop/app_icon.ico';
   static const _closeToTrayKey = 'desktop.close_to_tray';
   static const _boundsKey = 'desktop.window_bounds';
   static const _maximizedKey = 'desktop.window_maximized';
-  static const _windowsChannel = MethodChannel('dsh/windows');
 
   final isMaximized = ValueNotifier(false);
 
@@ -47,8 +44,6 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
   final _pairRequests = StreamController<void>.broadcast();
   bool _pairPending = false;
   bool _trayReady = false;
-  bool _nativeWindowsTray = false;
-  Locale? _trayLocale;
   bool _quitting = false;
   Timer? _saveBounds;
   SharedPreferences? _prefs;
@@ -61,9 +56,6 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
 
   @visibleForTesting
   Duration debugQuitGrace = const Duration(milliseconds: 250);
-
-  @visibleForTesting
-  bool? debugUseNativeWindowsTray;
 
   Stream<void> get onPairRequested => _pairRequests.stream;
 
@@ -175,47 +167,11 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
     return visible ? rect : null;
   }
 
-  bool get _useNativeWindowsTray => debugUseNativeWindowsTray ?? Platform.isWindows;
-
-  static List<Map<String, Object?>> _nativeMenuItems(L10n l10n) => [
-    {'key': 'open', 'label': l10n.desktopWindowTrayOpen},
-    {'key': 'pair', 'label': l10n.desktopWindowTrayPair},
-    {'separator': true},
-    {'key': 'quit', 'label': l10n.desktopWindowTrayQuit},
-  ];
-
-  static String _windowsTrayIconPath() {
-    final exeDir = File(Platform.resolvedExecutable).parent.path;
-    return '$exeDir\\data\\flutter_assets\\desktop\\app_icon.ico';
-  }
-
   Future<void> _initTray() async {
-    if (_useNativeWindowsTray) {
-      try {
-        _windowsChannel.setMethodCallHandler(_onWindowsCall);
-        final ok = await _windowsChannel.invokeMethod<bool>('trayInit', {
-          'iconPath': _windowsTrayIconPath(),
-          'toolTip': appL10n.desktopWindowTrayTip,
-          'items': _nativeMenuItems(appL10n),
-        });
-        if (ok == true) {
-          _nativeWindowsTray = true;
-          _trayReady = true;
-          return;
-        }
-        _windowsChannel.setMethodCallHandler(null);
-      } on Object catch (e, s) {
-        debugPrint('Tray unavailable: $e\n$s');
-      }
-      return;
-    }
-
     try {
-      await trayManager.setIcon(Platform.isLinux ? 'desktop/app_icon.png' : _trayIcon);
-      if (!Platform.isLinux) await trayManager.setToolTip(appL10n.desktopWindowTrayTip);
+      await trayManager.setIcon('desktop/app_icon.png');
       await _setTrayMenu(appL10n);
       trayManager.addListener(this);
-      _nativeWindowsTray = false;
       _trayReady = true;
     } on Object catch (e, s) {
       debugPrint('Tray unavailable: $e\n$s');
@@ -223,17 +179,11 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
   }
 
   Future<void> _destroyTray() async {
-    if (!_trayReady && !_nativeWindowsTray) return;
+    if (!_trayReady) return;
     _trayReady = false;
     try {
-      if (_nativeWindowsTray) {
-        _nativeWindowsTray = false;
-        _windowsChannel.setMethodCallHandler(null);
-        await _windowsChannel.invokeMethod<void>('trayDestroy');
-      } else {
         trayManager.removeListener(this);
         await trayManager.destroy();
-      }
     } on Object catch (_) {}
   }
 
@@ -249,37 +199,15 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
   );
 
   Future<void> refreshTrayMenu({Locale? locale}) async {
-    _trayLocale = locale;
     if (!_trayReady) return;
     final l10n = locale == null ? appL10n : AppLocale.lookup(locale);
     try {
-      if (_nativeWindowsTray) {
-        await _windowsChannel.invokeMethod<void>('trayUpdate', {
-          'toolTip': l10n.desktopWindowTrayTip,
-          'items': _nativeMenuItems(l10n),
-        });
-      } else {
-        if (!Platform.isLinux) await trayManager.setToolTip(l10n.desktopWindowTrayTip);
         await _setTrayMenu(l10n);
-      }
     } on Object catch (_) {}
-  }
-
-  Future<Object?> _onWindowsCall(MethodCall call) async {
-    if (call.method == 'onTrayAction' && call.arguments is String) {
-      _handleTrayAction(call.arguments as String);
-    }
-    return null;
   }
 
   void _handleTrayAction(String key) {
     switch (key) {
-      case 'restored':
-        _nativeWindowsTray = true;
-        _trayReady = true;
-        unawaited(refreshTrayMenu(locale: _trayLocale));
-      case 'unavailable':
-        _trayReady = false;
       case 'open':
         unawaited(bringForward());
       case 'pair':
@@ -301,15 +229,11 @@ class DesktopWindow with WindowListener, TrayListener implements WindowControls 
     _prefs = null;
     _pairPending = false;
     _trayReady = false;
-    _nativeWindowsTray = false;
-    _trayLocale = null;
     _quitting = false;
     closeToTray.value = true;
     isMaximized.value = false;
-    debugUseNativeWindowsTray = null;
     debugExit = exit;
     debugQuitGrace = const Duration(milliseconds: 250);
-    _windowsChannel.setMethodCallHandler(null);
   }
 
   Future<void> _saveNow() async {

@@ -1,0 +1,21 @@
+{
+  "@@locale": "en",
+  "runtimeNotifyWhy": "While the app is running, tells you when a reply ends or needs you",
+  "runtimePausedInBackground": "May have paused in the background",
+  "runtimeSchedulesLocal": "On-device schedules only fire while the app is running—they won't trigger while suspended",
+  "runtimePageUnavailable": "This page isn't available in this version",
+  "runtimeSearchUnavailable": "This isn't available in this version",
+  "runtimeEngineUnclean": "Didn't exit cleanly",
+  "runtimeFailureUnclean": "The engine didn't exit cleanly",
+  "runtimeFailureUncleanHint": "Cause unknown—the system may have closed the app, you may have swiped it away, or the engine crashed.",
+  "runtimeFailureHeld": "Failed several times in a row, so auto-start is paused. Try starting manually or use another mode.",
+  "runtimeUpdateNoticeTitle": "See the release page for how to get it",
+  "runtimeUpdateNoticeText": "Visit the release page for installation instructions.",
+  "runtimeUpdateNoticeNoPage": "This version has no download page yet. Check again later.",
+  "runtimeTerminalNoPty": "This engine has no interactive terminal. Connect to an SSH host for one",
+  "runtimePluginRemoveRefused": "This engine can't remove plugins",
+  "runtimePluginRefusedHint": "You can turn bundled plugins on or off, or connect a computer to manage plugins",
+  "runtimeSaved": "Saved",
+  "runtimeReminderSet": "Reminder set",
+  "runtimeReminderRefused": "System declined the reminder—nothing set (may be at its limit or unavailable here)."
+}

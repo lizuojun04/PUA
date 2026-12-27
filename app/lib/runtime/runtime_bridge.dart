@@ -178,7 +178,6 @@ class RuntimeStatus {
     this.launchSpawned = false,
     this.launchFailureReason,
     this.tidyingFiles = false,
-    this.resetPending = false,
     this.backgroundTask,
     this.longTaskEligible = false,
     this.continuedRun = false,
@@ -246,7 +245,6 @@ class RuntimeStatus {
 
   final bool tidyingFiles;
 
-  final bool resetPending;
 
   final bool continuedRun;
 
@@ -326,7 +324,6 @@ class RuntimeStatus {
     launchSpawned: map['launchSpawned'] == true,
     launchFailureReason: map['launchFailureReason'] as String?,
     tidyingFiles: map['tidyingFiles'] == true,
-    resetPending: map['resetPending'] == true,
     continuedRun: map['continuedRun'] == true,
     safShareAvailable: map['safShareAvailable'] == true,
     workspaceShareEnabled: map['workspaceShareEnabled'] == true,
@@ -603,7 +600,6 @@ class RuntimeBridge {
     ];
   }
 
-  Future<String?> reminderAccess() => _methods.invokeMethod<String>('reminderAccess');
 
   Future<List<SafeHazard>> safePreflight() async {
     final list = await _methods.invokeListMethod<Object?>('safePreflight') ?? const [];
@@ -741,16 +737,12 @@ class RuntimeBridge {
 
   Future<void> stop() => _methods.invokeMethod<void>('stop');
 
-  Future<void> reopenApp() => _methods.invokeMethod<void>('reopenApp');
 
   Future<void> setTurnRunning(bool running) => _methods.invokeMethod<void>('turnRunning', {'running': running});
 
   Future<void> setLocalWorkRunning(bool running) => _methods.invokeMethod<void>('localWorkRunning', {'running': running});
 
   Future<void> reset({ResetKeep keep = const ResetKeep()}) => _methods.invokeMethod<void>('reset', {'keep': keep.wire});
-
-  Future<void> resetAndReinstall({ResetKeep keep = const ResetKeep()}) =>
-      _methods.invokeMethod<void>('reset', {'keep': keep.wire, 'reinstall': true});
 
   Future<List<String>> logs({int lines = 500}) async =>
       (await _methods.invokeListMethod<String>('getLogs', {'lines': lines})) ?? const [];

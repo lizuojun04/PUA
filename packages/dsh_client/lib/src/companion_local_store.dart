@@ -307,7 +307,7 @@ class CompanionLocalStore {
       if (value is! _Json || !_validDocument(value)) throw _corrupt;
       return value;
     } on FileSystemException catch (error) {
-      if (error.osError?.errorCode == 2 || (Platform.isWindows && error.osError?.errorCode == 3)) {
+      if (error.osError?.errorCode == 2) {
         return null;
       }
       throw _ioError;

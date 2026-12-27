@@ -14,7 +14,6 @@ import '../../l10n/l10n.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/agent_channel_switch.dart';
 import '../../state/agent_settings_state.dart';
-import '../../state/android_features.dart';
 
 import '../../state/model_channels_state.dart';
 import '../common/app_dialog.dart';
@@ -419,7 +418,7 @@ class _AgentSignInPageState extends ConsumerState<AgentSignInPage> {
       unawaited(launchUrl(Uri.parse(_job!.url!), mode: LaunchMode.externalApplication).catchError((_) => false));
 
   Future<void> _pasteOnReturn() async {
-    if (!_pasting || _submitting || ref.read(operatingSystemProvider) == 'ohos') return;
+    if (!_pasting || _submitting) return;
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
     final plain = text.isNotEmpty && !text.contains(RegExp(r'\s'));
     final callback = text.contains('antigravity.google/oauth-callback') && text.length < 4096;

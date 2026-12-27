@@ -7,6 +7,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import 'linux_process.dart';
 import '../remote/ssh/agent_host_package.dart';
 import '../state/agent_host_state.dart' show agentHostPackageProvider;
 import '../state/app_info.dart';
@@ -14,7 +15,6 @@ import '../state/connection_state.dart' show daemonComputersProvider, thisHostPl
 import '../state/hosts_state.dart' show HostRef, defaultHostProvider;
 import 'ssh_directory.dart';
 import 'this_computer.dart';
-import 'windows_firewall.dart';
 
 enum LocalHostFailure { noNode, oldNode, failed }
 
@@ -45,11 +45,8 @@ class LocalHostPlace {
 
   static LocalHostPlace ofThisComputer() {
     final env = Platform.environment;
-    final home = Directory((Platform.isLinux ? null : env['USERPROFILE']) ?? env['HOME'] ?? '.');
-    if (Platform.isLinux) return LocalHostPlace(home: home, bundledNode: env['PUA_NODE_BIN']);
-    final exe = File(Platform.resolvedExecutable).parent.path;
-    final node = File('$exe/data/node/${Platform.isWindows ? 'node.exe' : 'node'}');
-    return LocalHostPlace(home: home, bundledNode: node.existsSync() ? node.path : null);
+    final home = Directory(env['HOME'] ?? '.');
+    return LocalHostPlace(home: home, bundledNode: env['PUA_NODE_BIN']);
   }
 }
 
@@ -173,11 +170,11 @@ class LocalHost {
   }
 
   Future<String> _node(String node, List<String> args, Duration timeout) async {
-    final result = await Process.run(
+    final result = await LinuxProcess.run(
       node,
       args,
       workingDirectory: place.root.path,
-      environment: {...place.environment, 'HOME': place.home.path, 'USERPROFILE': place.home.path},
+      environment: {...place.environment, 'HOME': place.home.path},
       stdoutEncoding: utf8,
       stderrEncoding: utf8,
     ).timeout(timeout);
@@ -193,7 +190,7 @@ class LocalHost {
     String? old;
     for (final candidate in candidates) {
       try {
-        final result = await Process.run(candidate, [
+        final result = await LinuxProcess.run(candidate, [
           '-p',
           'JSON.stringify([process.versions.node, process.execPath])',
         ], stdoutEncoding: utf8);
@@ -364,21 +361,6 @@ class LocalComputerController extends ThisComputerController {
   @override
   Future<void> remove(String deviceId) => _do('remove', id: deviceId);
 
-  @override
-  Future<WindowsFirewallResult> allowFirewall() async {
-    final program = ref.read(localHostProvider).program;
-    if (program == null) return const WindowsFirewallResult.unavailable();
-    final result = await ref.read(windowsFirewallProvider).allowHost(program: program);
-    if (result.isAllowed && ref.mounted && _connection != null) {
-      await _do('firewall');
-    }
-    return result;
-  }
-
-  @override
-  Future<void> refreshFirewall() async {
-    if (_connection != null) await _do('firewall');
-  }
 }
 
 final localComputerProvider = NotifierProvider<LocalComputerController, ThisComputer>(LocalComputerController.new);

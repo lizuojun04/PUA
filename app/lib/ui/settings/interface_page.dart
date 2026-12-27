@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../desktop/platform.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../state/android_features.dart';
 import '../../state/engine_settings_state.dart';
 import '../../state/quick_panel_state.dart';
 import '../../state/settings_state.dart';
@@ -44,9 +43,7 @@ class InterfacePage extends ConsumerWidget {
     final tableTint = ref.watch(tableTintProvider);
     final engine = ref.watch(engineSettingsProvider).value;
     final quickPanel = ref.watch(quickPanelProvider);
-    final os = ref.watch(operatingSystemProvider);
     final desktop = isDesktop;
-    final sounds = os != 'ohos';
     return AppPage.list(
       title: l10n.hubSettingsInterface,
       children: [
@@ -141,27 +138,23 @@ class InterfacePage extends ConsumerWidget {
                   ),
                 ),
               ],
-              if (sounds) ...[
-                SettingsSwitchTile(
-                  spot: Spots.feelSounds,
-                  subtitle: desktop
-                      ? l10n.desktopFeelSoundsHint
-                      : os == 'ios'
-                      ? l10n.feelSoundsHintIos
-                      : l10n.feelSoundsHint,
-                  value: feel.sounds,
-                  onChanged: (v) {
-                    unawaited(Feel.set(feel.copyWith(sounds: v)));
-                    if (v) Feel.cue(Cue.on);
-                  },
-                ),
-                SettingsSwitchTile(
-                  spot: Spots.feelLaunchSound,
-                  subtitle: l10n.feelLaunchSoundHint,
-                  value: feel.sounds && feel.launchSound,
-                  onChanged: feel.sounds ? (v) => unawaited(Feel.set(feel.copyWith(launchSound: v))) : null,
-                ),
-              ],
+              SettingsSwitchTile(
+                spot: Spots.feelSounds,
+                subtitle: desktop
+                    ? l10n.desktopFeelSoundsHint
+                    : l10n.feelSoundsHint,
+                value: feel.sounds,
+                onChanged: (v) {
+                  unawaited(Feel.set(feel.copyWith(sounds: v)));
+                  if (v) Feel.cue(Cue.on);
+                },
+              ),
+              SettingsSwitchTile(
+                spot: Spots.feelLaunchSound,
+                subtitle: l10n.feelLaunchSoundHint,
+                value: feel.sounds && feel.launchSound,
+                onChanged: feel.sounds ? (v) => unawaited(Feel.set(feel.copyWith(launchSound: v))) : null,
+              ),
             ],
           ),
         ),

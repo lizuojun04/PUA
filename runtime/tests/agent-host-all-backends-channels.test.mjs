@@ -138,8 +138,7 @@ function fixture(t, { realAcp = false, gatewayOpts } = {}) {
   writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@earendil-works/pi-coding-agent', type: 'module', main: './dist/index.js' }));
   writeFileSync(join(pkg, 'dist', 'bundle', 'cli.js'), '', { mode: 0o755 });
   writeFileSync(join(pkg, 'dist', 'index.js'), FAKE_PI_SDK);
-  if (process.platform === 'win32') writeFileSync(join(bin, 'pi.cmd'), '@exit /b 95\r\n');
-  else symlinkSync(join(pkg, 'dist', 'bundle', 'cli.js'), join(bin, 'pi'));
+  symlinkSync(join(pkg, 'dist', 'bundle', 'cli.js'), join(bin, 'pi'));
 
   const envNames = ['PATH', 'HOME', 'USERPROFILE', 'DSH_HOME', 'CODEX_HOME', 'PI_CODING_AGENT_DIR', 'XDG_DATA_HOME',
     'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_USE_VERTEXAI',
@@ -264,7 +263,6 @@ test('oauth-detect probes local OAuth independently and is never masked by activ
   assert.equal(detectOAuth('acp:opencode', { home: f.home, env: process.env }).status, 'missing');
   assert.equal(detectOAuth('acp:agy', { home: f.home, env: process.env }).status, 'unknown');
   assert.equal(detectOAuth('acp:agy', { home: f.home, env: process.env, cachedStatus: 'ok' }).status, 'ok');
-  assert.equal(detectOAuth('claude', { home: f.home, env: process.env, platform: 'darwin' }).status, 'unknown');
   assert.equal(detectOAuth('claude', { home: f.home, env: process.env, platform: 'linux' }).status, 'missing');
 
   mkdirSync(join(f.home, '.claude'), { recursive: true });

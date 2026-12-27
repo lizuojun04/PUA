@@ -70,7 +70,7 @@ export function launchOptions(backend, raw) {
         options: {
           ...input.options,
           spawnClaudeCodeProcess: ({ command, args, cwd, env, signal }) =>
-            spawn(command, [...args, ...launchArgs], { cwd, env, signal, stdio: 'pipe', windowsHide: true }),
+            spawn(command, [...args, ...launchArgs], { cwd, env, signal, stdio: 'pipe' }),
         },
       }),
     }),

@@ -94,7 +94,7 @@ class EngineArtifacts(unittest.TestCase):
             output = Path(temporary)
             names = generator.generate(source, output)
             pins = json.loads((output / 'pins.json').read_text(encoding='utf-8'))
-            self.assertEqual(pins['targetSets'], {'android': names, 'ohos': names})
+            self.assertEqual(pins['targetSets'], {'android': names})
             visited = set()
             for name in names:
                 by_version = pins['patches'][name]

@@ -19,13 +19,13 @@ class AndroidRecipe(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.runtime = Path(self.temporary.name)
-        for directory in ("lib", "patches/companion", "patches/ohos", "bridge", "boot", "direct", "session-deletion"):
+        for directory in ("lib", "patches/companion", "bridge", "boot", "direct", "session-deletion"):
             (self.runtime / directory).mkdir(parents=True, exist_ok=True)
         for name in ("lib/rtbuild.py", "lib/android_recipe.py"):
             shutil.copyfile(RUNTIME / name, self.runtime / name)
         (self.runtime / "build-runtime.sh").write_text("build input\n")
         (self.runtime / "session-deletion/core.mjs").write_text("export const version = 1;\n")
-        self.names = ["common.diff", "companion/extension.diff", "ohos/platform.diff"]
+        self.names = ["common.diff", "companion/extension.diff"]
         for name in self.names:
             (self.runtime / "patches" / name).write_text("# " + name + "\n")
         (self.runtime / "patches/series").write_text("\n".join(self.names) + "\n")
@@ -39,12 +39,9 @@ class AndroidRecipe(unittest.TestCase):
     def inputs(self):
         return recipe.recipe_inputs(self.runtime, VERSION)
 
-    def test_platform_only_changes_and_stale_metadata_do_not_rebuild_android(self):
+    def test_stale_metadata_do_not_rebuild_android(self):
         original = self.inputs()
-        (self.runtime / "patches/ohos/platform.diff").write_text("# different platform implementation\n")
-        self.pins["patches"]["ohos/platform.diff"][VERSION]["file"]["after"] = "c"
         self.pins["patches"]["common.diff"]["0.2.2-rc.1"] = {"old": "unrelated"}
-        self.pins["targetSets"] = {"android": ["ohos/platform.diff"], "ohos": []}
         self.save()
         self.assertEqual(self.inputs(), original)
         (self.runtime / "locks").mkdir()

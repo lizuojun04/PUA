@@ -10,7 +10,6 @@ import '../../../plugins/native/native_model.dart';
 import '../../../plugins/native/native_state.dart';
 import '../../../runtime/runtime_state.dart';
 import '../../../state/agent_settings_state.dart';
-import '../../../state/android_features.dart';
 import '../../../state/chat_state.dart';
 import '../../../state/connection_state.dart';
 import '../../../state/features_state.dart';
@@ -18,7 +17,6 @@ import '../../../state/hosts_state.dart';
 import '../../../state/phone_state.dart';
 import '../../../state/session_modes.dart';
 import '../../../state/settings_state.dart';
-import '../../../state/system_actions_state.dart';
 import '../../common/app_sheet.dart';
 import '../../common/list_page_row.dart';
 import '../../common/risk_notice.dart';
@@ -27,7 +25,6 @@ import '../../common/sheet_title_bar.dart';
 import '../../features/feature_format.dart';
 import '../../features/permission_page.dart' show confirmPermission, writePermissionDefault;
 import '../../phone/phone_control_screen.dart' show PhoneConfirmModeText;
-import '../../phone/system_actions_page.dart';
 import '../../session/conversation_overview.dart' show PanelContextRow;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
@@ -168,12 +165,6 @@ class _PlusRoot extends ConsumerWidget {
           _ThisChatCard(sessionId: sessionId, contextUse: contextUse, permission: permission),
         ],
         if (phoneOn) ...[const SizedBox(height: 24), const _PhoneCard()],
-        if (dsh &&
-            ref.watch(operatingSystemProvider) == 'ohos' &&
-            ref.watch(systemActionsProvider.select((s) => s.enabled))) ...[
-          const SizedBox(height: 24),
-          const _SystemActionsCard(),
-        ],
         const SizedBox(height: 20),
       ],
     );
@@ -366,29 +357,6 @@ class _PhoneCard extends ConsumerWidget {
           title: l10n.phoneConfirmTitle,
           value: mode?.label,
           onTap: mode == null ? null : () => SheetNavigator.of(context).push((_) => const _ConfirmModePage()),
-        ),
-      ],
-    );
-  }
-}
-
-class _SystemActionsCard extends StatelessWidget {
-  const _SystemActionsCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return ListPageCard(
-      title: l10n.systemActionsTitle,
-      margin: const EdgeInsets.symmetric(horizontal: PlusPanelMetrics.side),
-      children: [
-        ListPageRow(
-          title: l10n.systemActionsConfirmTitle,
-          value: l10n.systemActionsConfirmValue,
-          onTap: () => Navigator.of(
-            context,
-            rootNavigator: true,
-          ).push(MaterialPageRoute<void>(builder: (_) => const SystemActionsPage())),
         ),
       ],
     );

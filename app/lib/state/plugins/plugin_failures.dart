@@ -69,7 +69,7 @@ String _requirementText(List<PluginIncompatibility> incompatible) {
 }
 
 PluginFailure _installRefusedFailure() =>
-    PluginFailure(PluginFailureKind.unsupported, appL10n.marketInstallRefused, appL10n.harmonyPluginRefusedHint);
+    PluginFailure(PluginFailureKind.unsupported, appL10n.marketInstallRefused, appL10n.runtimePluginRefusedHint);
 
 PluginFailure describeOperationFailure(
   PluginOperationResult result, {
@@ -80,7 +80,6 @@ PluginFailure describeOperationFailure(
   final run = result.packageResult;
   final detail = [?result.error?.diagnostic, if (run != null && run.output.trim().isNotEmpty) run.output].join('\n\n');
   final d = detail.isEmpty ? null : detail;
-  if (d != null && d.contains('OHOS_PLUGIN_INSTALL_UNAVAILABLE')) return _installRefusedFailure();
   if (result.application == PluginApplication.cancelled) {
     return PluginFailure(
       PluginFailureKind.cancelled,

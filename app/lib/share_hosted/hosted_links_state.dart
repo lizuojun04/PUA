@@ -5,8 +5,6 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../secrets/secure_storage.dart';
-import '../state/android_features.dart';
 import 'hosted_client.dart';
 import 'hosted_link.dart';
 
@@ -20,7 +18,7 @@ class SecureHostedLinkStore implements HostedLinkStore {
 
   static const storageKey = 'hosted_links';
   final FlutterSecureStorage? _injected;
-  AppSecureStorage get _storage => AppSecureStorage(_injected);
+  FlutterSecureStorage get _storage => _injected ?? const FlutterSecureStorage();
 
   @override
   Future<List<HostedLink>> load() async {
@@ -91,11 +89,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
   final _revisions = <String, int>{};
   Future<void> _tail = Future.value();
   late Future<void> _ready;
-  late bool _harmony;
-  bool _canSave = false;
-  final _plainPersisted = <String>{};
-
-  bool get isHarmonyOS => _harmony;
 
   Future<T> _local<T>(Future<T> Function() action) {
     final next = _tail.then((_) => action());
@@ -105,30 +98,23 @@ class HostedLinksController extends Notifier<HostedLinksState> {
 
   @override
   HostedLinksState build() {
-    _harmony = ref.watch(operatingSystemProvider) == 'ohos';
-    _canSave = false;
-    _plainPersisted.clear();
     ref.onDispose(() {
       for (final t in _timers.values) {
         t.cancel();
       }
       _timers.clear();
     });
-    _ready = _harmony
-        ? _local(() async {
-            await _load();
-          })
-        : _loadPlain();
+    _ready = _load();
     return const HostedLinksState();
   }
 
   Future<void> get ready => _ready;
-  bool isPersisted(String id) => _harmony ? !_unsaved.contains(id) : _plainPersisted.contains(id);
+  bool isPersisted(String id) => !_unsaved.contains(id);
 
   void _put(List<HostedLink> links, {HostedStorageError? error, HostedDeleteFailure? failure}) {
     state = HostedLinksState(
       links: links,
-      loaded: state.loaded,
+      loaded: true,
       storageError: error,
       failure: failure ?? state.failure,
     );
@@ -141,40 +127,41 @@ class HostedLinksController extends Notifier<HostedLinksState> {
       if (!ref.mounted) return false;
       final cutoff = ref.read(hostedLinksClockProvider)().subtract(keepExpired);
       final links = [
+        for (final l in state.links)
+          if (_unsaved.contains(l.id)) l,
         for (final l in saved)
-          if (l.expiresAt == null || l.expiresAt!.isAfter(cutoff)) l,
+          if (!_unsaved.contains(l.id) && (l.expiresAt == null || l.expiresAt!.isAfter(cutoff))) l,
       ];
       state = HostedLinksState(links: links, loaded: true);
-      if (links.length != saved.length) await _save(links);
+      if (_unsaved.isNotEmpty || links.length != saved.length) await _save(links);
       for (final l in links) {
         if (l.deleting) unawaited(_commit(l.id));
       }
       return true;
     } catch (_) {
-      if (ref.mounted) state = const HostedLinksState(storageError: HostedStorageError.read);
+      if (ref.mounted) _put(state.links, error: HostedStorageError.read);
       return false;
     }
   }
 
   Future<bool> ensureLoaded() async {
     await _ready;
-    if (!_harmony) return ref.mounted;
     if (!ref.mounted) return false;
-    if (state.loaded) return true;
-    return _local(() async => ref.mounted && (state.loaded || await _load()));
+    if (state.storageError != HostedStorageError.read) return true;
+    return _local(() async => ref.mounted && (state.storageError != HostedStorageError.read || await _load()));
   }
 
   Future<bool> retry() async {
     await _ready;
-    if (!_harmony) return false;
     return _local(() async {
       if (!ref.mounted) return false;
-      return state.loaded ? _save(state.links) : _load();
+      return state.storageError == HostedStorageError.read ? _load() : _save(state.links);
     });
   }
 
   Future<bool> _save(List<HostedLink> links) async {
-    if (!ref.mounted) return false;
+    // The in-memory list may be incomplete until the vault can be read.
+    if (!ref.mounted || state.storageError == HostedStorageError.read) return false;
     try {
       await ref.read(hostedLinkStoreProvider).save(links);
       if (!ref.mounted) return false;
@@ -195,24 +182,13 @@ class HostedLinksController extends Notifier<HostedLinksState> {
   }
 
   Future<HostedLink> publish(Uint8List file, {required String title, HostedTtl ttl = HostedTtl.fallback}) async {
-    if (_harmony && !await ensureLoaded()) throw const HostedStorageException();
     final link = await ref.read(hostedShareClientProvider).upload(file, ttl, title: title);
     await add(link);
     return link;
   }
 
   Future<bool> add(HostedLink link) async {
-    if (!_harmony) {
-      await _ready;
-      if (!ref.mounted) return false;
-      _put([
-        link,
-        for (final l in state.links)
-          if (l.id != link.id) l,
-      ]);
-      return _savePlain();
-    }
-    if (!await ensureLoaded()) return false;
+    await _ready;
     return _local(() async {
       if (!ref.mounted) return false;
       _revisions.update(link.id, (v) => v + 1, ifAbsent: () => 1);
@@ -227,19 +203,7 @@ class HostedLinksController extends Notifier<HostedLinksState> {
   }
 
   Future<bool> remove(String id) async {
-    if (!_harmony) {
-      await _ready;
-      if (!ref.mounted || _find(id) == null) return false;
-      _markPlain(id, true);
-      final saved = await _savePlain();
-      _timers.remove(id)?.cancel();
-      _timers[id] = Timer(undoWindow, () {
-        _timers.remove(id);
-        unawaited(_commit(id));
-      });
-      return saved;
-    }
-    if (!await ensureLoaded()) return false;
+    await _ready;
     return _local(() async {
       if (!ref.mounted || _find(id) == null || _deleting.contains(id)) return false;
       final marked = [for (final l in state.links) l.id == id ? l.copyWith(deleting: true) : l];
@@ -256,15 +220,9 @@ class HostedLinksController extends Notifier<HostedLinksState> {
   }
 
   Future<HostedUndoResult> undo(String id) async {
-    if (!_harmony) {
-      _timers.remove(id)?.cancel();
-      if (!ref.mounted || _find(id)?.deleting != true) return HostedUndoResult.unavailable;
-      _markPlain(id, false);
-      return await _savePlain() ? HostedUndoResult.restored : HostedUndoResult.sessionOnly;
-    }
     _timers.remove(id)?.cancel();
     _cancelled.add(id);
-    if (!await ensureLoaded()) return HostedUndoResult.unavailable;
+    await _ready;
     return _local(() async {
       if (!ref.mounted || _find(id) == null || _deleting.contains(id)) return HostedUndoResult.unavailable;
       _put([for (final l in state.links) l.id == id ? l.copyWith(deleting: false) : l], error: state.storageError);
@@ -273,7 +231,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
   }
 
   Future<void> _commit(String id) async {
-    if (!_harmony) return _commitPlain(id);
     final pending = await _local(() async {
       if (!ref.mounted || _cancelled.contains(id) || _deleting.contains(id)) return null;
       final link = _find(id);
@@ -308,64 +265,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
     });
   }
 
-  Future<void> _loadPlain() async {
-    final List<HostedLink> saved;
-    try {
-      saved = await ref.read(hostedLinkStoreProvider).load();
-    } catch (_) {
-      if (ref.mounted) state = state.copyWith(loaded: true);
-      return;
-    }
-    if (!ref.mounted) return;
-    _canSave = true;
-    _plainPersisted.addAll(saved.map((link) => link.id));
-    final cutoff = ref.read(hostedLinksClockProvider)().subtract(keepExpired);
-    final links = [
-      for (final l in saved)
-        if (l.expiresAt == null || l.expiresAt!.isAfter(cutoff)) l,
-    ];
-    state = state.copyWith(links: links, loaded: true);
-    if (links.length != saved.length) await _savePlain();
-    for (final l in links) {
-      if (l.deleting) unawaited(_commit(l.id));
-    }
-  }
-
-  Future<bool> _savePlain() async {
-    if (!ref.mounted || !_canSave) return false;
-    final links = state.links;
-    try {
-      await ref.read(hostedLinkStoreProvider).save(links);
-      _plainPersisted
-        ..clear()
-        ..addAll(links.map((link) => link.id));
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  void _markPlain(String id, bool deleting) =>
-      _put([for (final l in state.links) l.id == id ? l.copyWith(deleting: deleting) : l]);
-
-  Future<void> _commitPlain(String id) async {
-    final link = _find(id);
-    if (link == null || !link.deleting) return;
-    try {
-      await ref.read(hostedShareClientProvider).delete(link);
-      if (!ref.mounted) return;
-      _put([
-        for (final l in state.links)
-          if (l.id != id) l,
-      ]);
-    } catch (e) {
-      if (!ref.mounted) return;
-      _markPlain(id, false);
-      final error = e is HostedShareException ? e : const HostedShareException(HostedShareError.network);
-      state = state.copyWith(failure: HostedDeleteFailure(link.copyWith(deleting: false), error));
-    }
-    await _savePlain();
-  }
 }
 
 final hostedLinksProvider = NotifierProvider<HostedLinksController, HostedLinksState>(HostedLinksController.new);

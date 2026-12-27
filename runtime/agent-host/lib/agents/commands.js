@@ -189,7 +189,6 @@ export function createAgentCommands(hub, {
         refresh: message.refresh === true,
         only: message.only,
         mode: message.mode,
-        wsl: message.wsl,
       };
       const snapshot = typeof hub.listSnapshot === 'function'
         ? await hub.listSnapshot(listOpts)
@@ -198,7 +197,6 @@ export function createAgentCommands(hub, {
         backends: snapshot.backends,
         ...(hub.maintenanceRevision !== undefined && { maintenanceRevision: hub.maintenanceRevision }),
         live: hub.liveSessions(),
-        ...(snapshot.wsl ? { wsl: snapshot.wsl } : {}),
       };
     },
     'backend-launch-args'(message) {
@@ -215,11 +213,10 @@ export function createAgentCommands(hub, {
       return hub.setBackendPath(backend, message.path ?? null, { locale: message.lang });
     },
     settings(message) {
-      const { idleMinutes, maxLive, scanWsl } = message;
+      const { idleMinutes, maxLive } = message;
       if (idleMinutes !== undefined && ![0, 5, 10, 30, 60].includes(idleMinutes)) throw bad('idleMinutes must be 0, 5, 10, 30 or 60');
       if (maxLive !== undefined && (!Number.isSafeInteger(maxLive) || maxLive < 1)) throw bad('maxLive must be a positive integer');
-      if (scanWsl !== undefined && typeof scanWsl !== 'boolean') throw bad('scanWsl must be a boolean');
-      return hub.settings({ idleMinutes, maxLive, scanWsl });
+      return hub.settings({ idleMinutes, maxLive });
     },
     async sessions(message) {
       return catalog(str(message.backend, 128) ?? '', { cwd: str(message.cwd), locale: message.lang, cached: message.cached === true });

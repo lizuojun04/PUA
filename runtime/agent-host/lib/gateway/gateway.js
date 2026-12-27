@@ -1,5 +1,4 @@
 import { StringDecoder } from 'node:string_decoder';
-import { firewallState } from './firewall.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
 import dgram from 'node:dgram';
@@ -136,18 +135,14 @@ export class Gateway extends EventEmitter {
   #server;
   #udp;
   #dials = new Map();
-  #firewall = null;
-  #firewallEpoch = 0;
-  #checkFirewall;
   #watching = new Map();
   #closed = false;
   #changed = false;
 
-  constructor({ dataRoot, version, token, target, node, dsh, name, listen = {}, firewall = firewallState, pingMs, backoff = {}, handshakeMs = 10_000, maxPending = 16, pairingMs = PAIRING_MS, renewMs = 60_000, discovery = {}, logger }) {
+  constructor({ dataRoot, version, token, target, node, dsh, name, listen = {}, pingMs, backoff = {}, handshakeMs = 10_000, maxPending = 16, pairingMs = PAIRING_MS, renewMs = 60_000, discovery = {}, logger }) {
     super();
     Object.assign(this, { version, token, target, node, dsh, pingMs, handshakeMs, maxPending, pairingMs, renewMs, logger });
     this.discovery = { port: DISCOVERY_PORT, targets: undefined, ...discovery };
-    this.#checkFirewall = firewall;
     this.listenOptions = { host: '0.0.0.0', port: 0, discoveryPort: DISCOVERY_PORT, ...listen };
     this.backoff = { min: 1000, max: 60_000, ...backoff };
     this.#dir = join(dataRoot, 'gateway');
@@ -197,7 +192,7 @@ export class Gateway extends EventEmitter {
     const addresses = this.addresses(), pairing = this.#pairing;
     const online = id => this.#connections.has(id);
     return {
-      v: 1, id: this.id, name: this.name, listening: this.#server?.listening ?? false, port: this.#server?.address()?.port ?? null, addresses, firewall: this.#firewall,
+      v: 1, id: this.id, name: this.name, listening: this.#server?.listening ?? false, port: this.#server?.address()?.port ?? null, addresses,
       pairing: pairing?.link && pairing.expires > Date.now() ? { link: `${pairing.link}&a=${addresses.join(',')}`, expires: pairing.expires } : null,
       devices: [...this.#devices.values()].map(({ id, name, platform, kind, lastSeen, dial }) => ({
         id, name, platform, kind, ...(dial ? { dial: true } : {}), online: online(id), path: online(id) ? 'lan' : null, lastSeen: online(id) ? Date.now() : lastSeen ?? null,
@@ -224,7 +219,6 @@ export class Gateway extends EventEmitter {
       if (bound !== this.#identity.port) { this.#identity.port = bound; this.#saveIdentity(); }
       this.#discover(bound);
       this.#changedSoon();
-      this.#lookAtFirewall(server);
     });
     bind(this.#identity.port || port);
   }
@@ -234,32 +228,7 @@ export class Gateway extends EventEmitter {
     return host === '127.0.0.1' || host === '::1' || host === 'localhost';
   }
 
-  #lookAtFirewall(server) {
-    if (this.#isLoopback()) return;
-    const epoch = ++this.#firewallEpoch;
-    void Promise.resolve(this.#checkFirewall()).catch(() => null).then(state => {
-      if (this.#closed || this.#firewallEpoch !== epoch || this.#server !== server || state === this.#firewall) return;
-      this.#firewall = state;
-      this.#changedSoon();
-    });
-  }
-
-  async refreshFirewall() {
-    if (this.#closed || this.#isLoopback()) return this.state();
-    const epoch = ++this.#firewallEpoch;
-    const server = this.#server;
-    const next = await Promise.resolve(this.#checkFirewall()).catch(() => null);
-    if (this.#closed || this.#firewallEpoch !== epoch || this.#server !== server) return this.state();
-    if (next !== this.#firewall) {
-      this.#firewall = next;
-      this.#changedSoon();
-    }
-    return this.state();
-  }
-
   #unlisten() {
-    this.#firewallEpoch++;
-    this.#firewall = null;
     this.#server.close();
     this.#server = undefined;
     for (const socket of this.#pending) socket.destroy();
@@ -560,17 +529,15 @@ export class Gateway extends EventEmitter {
       if (action === 'join') return send(res, 200, await this.join(link));
       if (action === 'rename') return send(res, 200, this.rename(name));
       if (action === 'remove') return send(res, 200, this.remove(id));
-      if (action === 'firewall') return send(res, 200, await this.refreshFirewall());
     } catch (failure) {
       if (failure instanceof GatewayError) return error(res, failure.code === 'not-found' ? 404 : failure.code === 'bad-request' || failure.code === 'bad-link' ? 400 : 502, failure.code, failure.message);
       throw failure;
     }
-    return error(res, 400, 'bad-request', 'action must be pair, cancel, join, rename, remove or firewall');
+    return error(res, 400, 'bad-request', 'action must be pair, cancel, join, rename or remove');
   }
 
   close() {
     this.#closed = true;
-    this.#firewallEpoch++;
     clearTimeout(this.#pairTimer);
     for (const { timer } of this.#dials.values()) clearTimeout(timer);
     for (const { wire } of this.#connections.values()) wire.close('closing');

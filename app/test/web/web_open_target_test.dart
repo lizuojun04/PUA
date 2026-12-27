@@ -24,15 +24,14 @@ PluginBundle _bundle(String name, Map<String, String> title, List<String> rows) 
 });
 
 void main() {
-  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+  for (final platform in [TargetPlatform.android]) {
     test('new conversation binding option $platform', () {
       debugDefaultTargetPlatformOverride = platform;
       try {
         const target = DshWebTarget(newSession: true);
         final script = target.openScript;
         final wire = jsonDecode(script.substring(script.indexOf('({') + 1, script.length - 2)) as Map;
-        expect(wire.containsKey('confirmNewSession'), platform == TargetPlatform.iOS);
-        if (platform == TargetPlatform.iOS) expect(wire['confirmNewSession'], isTrue);
+        expect(wire.containsKey('confirmNewSession'), isFalse);
         expect(target.toJson(), {'newSession': true});
         expect(const DshWebTarget(settings: DshWebSettings.general).openScript, isNot(contains('confirmNewSession')));
       } finally {

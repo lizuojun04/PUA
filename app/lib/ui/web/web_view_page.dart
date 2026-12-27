@@ -776,16 +776,6 @@ class _WebViewPageState extends State<WebViewPage> {
     _hiddenAt = null;
     if (after == null || hidden == null || _gone || DateTime.now().difference(hidden) <= after) return;
     final controller = _controller;
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && widget.dshWeb) {
-      try {
-        final count = await controller
-            .runJavaScriptReturningResult(
-              "typeof window.__dshAppPendingAttachmentCount === 'function' ? window.__dshAppPendingAttachmentCount() : null",
-            )
-            .timeout(const Duration(seconds: 1));
-        if (count is num && count.isFinite && count > 0 && count == count.truncateToDouble()) return;
-      } on Object catch (_) {}
-    }
     if (!mounted || _gone || _hiddenAt != null || !identical(controller, _controller)) return;
     await controller.reload();
   }
@@ -1172,9 +1162,6 @@ class DshWebLink {
   _WebViewPageState? _page;
   bool _retired = false;
   Completer<WebComposeResult>? _composing;
-  final _correlateComposeReplies = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-  final _composeReplies = <String, Completer<WebComposeResult>>{};
-  int _composeNumber = 0;
 
   final _queued = <String>[];
 
@@ -1185,7 +1172,7 @@ class DshWebLink {
     _queued.clear();
     _page?._pendingScripts.clear();
     _page = null;
-    for (final reply in [?_composing, ..._composeReplies.values]) {
+    if (_composing case final reply?) {
       if (!reply.isCompleted) reply.complete(const WebComposeResult());
     }
   }
@@ -1223,48 +1210,20 @@ class DshWebLink {
   }) async {
     if (_retired) return const WebComposeResult();
     final done = Completer<WebComposeResult>();
-    final requestId = _correlateComposeReplies ? '${++_composeNumber}' : null;
-    if (requestId == null) {
-      _composing = done;
-    } else {
-      _composeReplies[requestId] = done;
-    }
+    _composing = done;
     final draft = {
-      'requestId': ?requestId,
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) 'composerAttachmentCount': true,
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) 'requireOpenedTarget': true,
       'text': text,
       'files': [
         for (final f in files) {'name': f.name, 'type': ?f.type, 'data': f.base64},
       ],
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) 'guardTextFallback': true,
     };
     final script = 'window.__dshAppCompose && window.__dshAppCompose(${jsonEncode(draft)});';
-    try {
-      await _send(script);
-      return await done.future.timeout(timeout, onTimeout: () => const WebComposeResult());
-    } finally {
-      if (requestId != null) {
-        _composeReplies.remove(requestId);
-        _queued.remove(script);
-        _page?._pendingScripts.remove(script);
-      }
-    }
+    await _send(script);
+    return await done.future.timeout(timeout, onTimeout: () => const WebComposeResult());
   }
 
   void _composed(String message) {
-    Completer<WebComposeResult>? done;
-    if (_correlateComposeReplies) {
-      try {
-        final reply = jsonDecode(message);
-        if (reply is! Map || reply['requestId'] is! String) return;
-        done = _composeReplies.remove(reply['requestId']);
-      } on FormatException {
-        return;
-      }
-    } else {
-      done = _composing;
-    }
+    final done = _composing;
     if (done == null || done.isCompleted) return;
     done.complete(WebComposeResult.parse(message));
   }

@@ -7,12 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
-import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
-import tempfile
 import xml.etree.ElementTree as ET
 
 
@@ -364,128 +361,6 @@ def unique_test_counts(rows):
     return dict(Counter(tests.values()))
 
 
-def windows_command(command, environment, comspec=None):
-    """Assemble one launch; CRT quoting is only for a direct executable."""
-    child = environment.copy()
-    if Path(command[0]).suffix.lower() in ('.bat', '.cmd'):
-        if not comspec:
-            raise OSError('COMSPEC is missing or cannot be resolved')
-        if any(char in value for value in [comspec, *command] for char in ('"', '\r', '\n', '\0')):
-            raise ValueError('bat/cmd arguments containing a double quote, CR, LF or NUL are not representable')
-        child['DSH_REPLAY_EXE'] = command[0]
-        variables = ['DSH_REPLAY_EXE']
-        for index, value in enumerate(command[1:]):
-            variable = f'DSH_REPLAY_ARG_{index}'
-            child[variable] = value
-            variables.append(variable)
-        prefix = f'"{comspec}" /d /v:off /s /c "'
-        raw = prefix + ' '.join(f'"%{variable}%"' for variable in variables) + '"'
-        expanded = prefix + ' '.join(f'"{value}"' for value in command) + '"'
-        units = [len(value.encode('utf-16-le')) // 2 + 1 for value in (raw, expanded)]
-        return {'args': raw, 'options': {'executable': comspec, 'shell': False, 'env': child},
-                'units': units, 'limit': 8191}
-    units = len(subprocess.list2cmdline(command).encode('utf-16-le')) // 2 + 1
-    return {'args': command, 'options': {'shell': False, 'env': child}, 'units': [units], 'limit': 32767}
-
-
-def windows_batches(key, suite, cases, folder, executable, environment, comspec=None):
-    groups = {}
-    seen = set(suite['guards'])
-    for case in cases:
-        for check in case['checks']:
-            if check['suite'] == key and check['name'] not in seen:
-                seen.add(check['name'])
-                groups.setdefault(check.get('file'), []).append(check['name'])
-    batches = []
-
-    def assemble(names):
-        identifier = len(batches) + 1
-        report = folder / f'{identifier}.jsonl'
-        selected = sorted(set(suite['guards']).union(names))
-        command = [executable, *suite['command'][1:], '--name',
-                   '^(?:' + '|'.join(re.escape(name) for name in selected) + ')$',
-                   '--file-reporter', f'json:{report}']
-        launch = windows_command(command, environment, comspec)
-        return {'id': identifier, 'names': list(names), 'report': report, **launch}
-
-    for group in groups.values() if groups else [[]]:
-        whole = assemble(group)
-        if max(whole['units']) <= whole['limit']:
-            batches.append(whole)
-            continue
-        pending = []
-        for name in group:
-            candidate = assemble([*pending, name])
-            if max(candidate['units']) > candidate['limit']:
-                if pending:
-                    batches.append(assemble(pending))
-                pending = [name]
-                candidate = assemble(pending)
-                if max(candidate['units']) > candidate['limit']:
-                    raise ValueError(f'one full name plus guards/paths exceeds the Windows command limit: '
-                                     f'{candidate["units"]} UTF-16 units, limit {candidate["limit"]}')
-            else:
-                pending.append(name)
-        if pending:
-            batches.append(assemble(pending))
-        elif not group:
-            raise ValueError(f'guards/paths exceed the Windows command limit: '
-                             f'{whole["units"]} UTF-16 units, limit {whole["limit"]}')
-    return batches
-
-
-def run_windows_suite(root, key, suite, cases, output, log):
-    environment = os.environ.copy()
-    executable = shutil.which(suite['command'][0])
-    if executable is None:
-        raise OSError(f'command not found on PATH/PATHEXT: {suite["command"][0]}')
-    executable = os.path.abspath(executable)
-    comspec = None
-    if Path(executable).suffix.lower() in ('.bat', '.cmd'):
-        requested = environment.get('COMSPEC')
-        comspec = shutil.which(requested) if requested else None
-        if comspec is None:
-            raise OSError('COMSPEC is missing or cannot be resolved')
-        comspec = os.path.abspath(comspec)
-    folder = Path(tempfile.mkdtemp(prefix=f'{key}-replay-'))
-    try:
-        batches = windows_batches(key, suite, cases, folder, executable, environment, comspec)
-        codes = []
-        with (output / f'{key}.jsonl').open('w', encoding='utf-8', newline='\n') as canonical:
-            def emit(event):
-                canonical.write(json.dumps(event, ensure_ascii=False) + '\n')
-                canonical.flush()
-
-            emit({'type': 'replayBatchPlan', 'version': 1, 'suite': key, 'guards': suite['guards'],
-                  'batches': [{'id': batch['id'], 'names': batch['names']} for batch in batches]})
-            log.write(f'Windows executable: {executable}; COMSPEC: {comspec}\n')
-            for batch in batches:
-                log.write(f'--- batch {batch["id"]}: {len(batch["names"])} ordinary names; '
-                          f'command UTF-16 units {batch["units"]}/{batch["limit"]} ---\n')
-                log.flush()
-                try:
-                    code = subprocess.run(batch['args'], cwd=root / suite['cwd'], stdout=log,
-                                          stderr=subprocess.STDOUT, check=False, **batch['options']).returncode
-                except (OSError, ValueError) as error:
-                    code = None
-                    log.write(f'NOT_RUN: {error}\n')
-                codes.append(code)
-                try:
-                    raw = batch['report'].read_bytes()
-                except OSError as error:
-                    raw = None
-                    log.write(f'NOT_RUN: batch reporter unavailable: {error}\n')
-                emit({'type': 'replayBatchResult', 'id': batch['id'], 'exit_code': code,
-                      'report_base64': base64.b64encode(raw).decode('ascii') if raw is not None else None})
-            emit({'type': 'replayBatchesDone'})
-        return batch_exit(codes)
-    finally:
-        try:
-            shutil.rmtree(folder)
-        except OSError as error:
-            log.write(f'Could not clean up {folder}: {error}\n')
-
-
 def run_suite(root, key, suite, cases, output):
     (output / f'{key}.jsonl').unlink(missing_ok=True)
     names = set(suite['guards'])
@@ -497,12 +372,6 @@ def run_suite(root, key, suite, cases, output):
         if any(not (package / name).is_file() for name in ('package_config.json', 'package_graph.json')):
             log.write('NOT_RUN: resolve dependencies explicitly before offline replay; implicit pub is disabled here\n')
             return None
-        if os.name == 'nt' and key in ('sdk', 'app'):
-            try:
-                return run_windows_suite(root, key, suite, cases, output, log)
-            except (OSError, ValueError) as error:
-                log.write(f'NOT_RUN: {error}\n')
-                return None
         try:
             return subprocess.run(command, cwd=root / suite['cwd'], stdout=log,
                                   stderr=subprocess.STDOUT, check=False).returncode
@@ -533,7 +402,7 @@ def run_suites(root, data, output, engine_report=None):
                 except OSError as error:
                     exits[key] = None
                     log.write(f'NOT_RUN: {error}\n')
-    workers = 1 if os.name == 'nt' else max(1, len(others))
+    workers = max(1, len(others))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         launched = {key: pool.submit(run_suite, root, key, suite, data['cases'], output)
                     for key, suite in others.items()}
@@ -549,8 +418,8 @@ def main():
                         default=Path(__file__).with_name('memory-model-fixtures.json'),
                         help='versioned catalog of compiled synthetic fixture sources; verify before launch')
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--reports', type=Path, help='collect existing sdk.jsonl/app.jsonl/engine.xml; do not run tests')
-    parser.add_argument('--engine-report', type=Path, help='use the actual runtime CI engine XML; run SDK/App here')
+    parser.add_argument('--reports', type=Path, help='collect existing sdk.jsonl/engine.xml; do not run tests')
+    parser.add_argument('--engine-report', type=Path, help='use the actual runtime CI engine XML; run SDK here')
     args = parser.parse_args()
     output = args.output.resolve()
     in_place_collection = args.reports is not None and args.reports.resolve() == output
@@ -575,7 +444,7 @@ def main():
         for name in ('summary.json', 'results.jsonl', 'run-inputs.json'):
             (output / name).unlink(missing_ok=True)
         if not args.reports:
-            for name in ('sdk.jsonl', 'app.jsonl', 'engine.xml'):
+            for name in ('sdk.jsonl', 'engine.xml'):
                 target = output / name
                 if not args.engine_report or target != args.engine_report.resolve():
                     target.unlink(missing_ok=True)

@@ -42,7 +42,7 @@ void main() {
       expect(host().safeMode, isFalse);
     });
 
-    for (final (os, refused) in [('ohos', true), ('android', false)]) {
+    for (final (os, refused) in [('android', false)]) {
       test('on $os an engine that refuses makes it $refused', () async {
         final container = ProviderContainer(
           overrides: [
@@ -59,24 +59,6 @@ void main() {
         sub.close();
       });
     }
-  });
-
-  test('a refusal that still gets through reads as words, not its diagnostic', () {
-    final result = PluginOperationResult.fromJson(
-      installResult(
-        application: 'failed',
-        error: {
-          'code': 'operation-error',
-          'message': 'failed',
-          'diagnostic': '[OHOS_PLUGIN_INSTALL_UNAVAILABLE] 鸿蒙本机不支持安装、更新或卸载插件包',
-        },
-      ),
-    );
-    final failure = describeOperationFailure(result, isLocal: true);
-    expect(failure.title, _zh.marketInstallRefused);
-    expect(failure.message, _zh.harmonyPluginRefusedHint);
-    expect(failure.detail, isNull);
-    expect(failure.retryable, isFalse);
   });
 
   List<Override> overrides(PluginHost pluginHost) => [
@@ -142,7 +124,7 @@ void main() {
         ),
         host(),
       );
-      final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, _zh.harmonyPluginRemoveRefused));
+      final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, _zh.runtimePluginRemoveRefused));
       expect(button.onPressed, isNull);
       expect(find.text(_zh.hubPluginRemoveCommand), findsNothing);
       expect(find.text(_zh.hubPluginUninstall), findsNothing);
@@ -157,7 +139,7 @@ void main() {
         host(refused: false),
       );
       expect(find.text(_zh.hubPluginUninstall), findsOneWidget);
-      expect(find.text(_zh.harmonyPluginRemoveRefused), findsNothing);
+      expect(find.text(_zh.runtimePluginRemoveRefused), findsNothing);
     });
 
     testWidgets('a relay host still shows its command', (tester) async {

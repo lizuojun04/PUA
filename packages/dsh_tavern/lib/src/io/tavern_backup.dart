@@ -581,7 +581,7 @@ Future<void> _recover(Directory root) async {
       await FileSystemEntity.identical(file.path, file.path);
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
-      if (code != 2 && !(Platform.isWindows && code == 3)) {
+      if (code != 2) {
         rethrow;
       }
       if (await _type(file.path) != FileSystemEntityType.notFound) {
@@ -741,16 +741,14 @@ Future<List<_PersonaAvatar>> _capturePersonaAvatars(
   if (value is! Map<String, Object?> || value['version'] != 1 || value['personas'] is! List<Object?>) {
     return const [];
   }
-  final capturedPaths = {for (final file in files) _pathKey(file.path): file.path};
+  final capturedPaths = {for (final file in files) file.path: file.path};
   final result = <_PersonaAvatar>[];
   for (final item in value['personas']! as List<Object?>) {
     if (item is! Map<String, Object?> || item['id'] is! String || item['avatarPath'] is! String) {
       continue;
     }
     final path = item['avatarPath']! as String;
-    final absolute = Platform.isWindows
-        ? RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path) || path.startsWith(r'\\')
-        : path.startsWith('/');
+    final absolute = path.startsWith('/');
     if (!absolute) {
       continue;
     }
@@ -765,7 +763,7 @@ Future<List<_PersonaAvatar>> _capturePersonaAvatars(
       }
       final rootParts = source.uri.pathSegments.where((part) => part.isNotEmpty).length;
       final relative = resolved.uri.pathSegments.skip(rootParts).join('/');
-      final captured = capturedPaths[_pathKey(relative)];
+      final captured = capturedPaths[relative];
       if (captured != null) {
         result.add(_PersonaAvatar(item['id']! as String, path, captured));
       }
@@ -843,33 +841,23 @@ void _checkRelativePath(String path) {
       parts.any((part) => part.isEmpty || part == '.' || part == '..')) {
     throw FormatException('Unsafe backup path: $path');
   }
-  if (Platform.isWindows &&
-      parts.any(
-        (part) =>
-            part.endsWith('.') ||
-            part.endsWith(' ') ||
-            RegExp(r'[<>"|?*\x00-\x1f]').hasMatch(part) ||
-            RegExp(r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)', caseSensitive: false).hasMatch(part),
-      )) {
-    throw FormatException('This backup path cannot be represented on Windows: $path');
-  }
 }
 
 void _checkPathSet(Iterable<String> files, List<String> directories) {
   final all = <String, bool>{};
   for (final path in directories) {
     _checkRelativePath(path);
-    if (all.containsKey(_pathKey(path))) {
+    if (all.containsKey(path)) {
       throw FormatException('Duplicate backup path: $path');
     }
-    all[_pathKey(path)] = false;
+    all[path] = false;
   }
   for (final path in files) {
     _checkRelativePath(path);
-    if (all.containsKey(_pathKey(path))) {
+    if (all.containsKey(path)) {
       throw FormatException('Conflicting backup path: $path');
     }
-    all[_pathKey(path)] = true;
+    all[path] = true;
   }
   for (final path in all.keys) {
     final parts = path.split('/');
@@ -881,8 +869,7 @@ void _checkPathSet(Iterable<String> files, List<String> directories) {
   }
 }
 
-String _pathKey(String path) => Platform.isWindows || Platform.isMacOS ? path.toLowerCase() : path;
-String _rootKey(Directory directory) => _pathKey(directory.absolute.uri.toString());
+String _rootKey(Directory directory) => directory.absolute.uri.toString();
 String _rootId(Directory root) => sha256.convert(utf8.encode(_rootKey(root))).toString().substring(0, 16);
 String _workPrefix(Directory root) => '.dshgo-restore-${_rootId(root)}-';
 File _journalFile(Directory root) => File('${root.parent.path}/.dshgo-restore-${_rootId(root)}.json');
@@ -896,7 +883,7 @@ void _requireNamedDirectory(Directory directory) {
 String _name(FileSystemEntity entity) => entity.uri.pathSegments.where((part) => part.isNotEmpty).last;
 
 String _backupFileName(String path) {
-  final name = path.split(Platform.isWindows ? RegExp(r'[/\\]') : RegExp('/')).last;
+  final name = path.split('/').last;
   if (path.isEmpty || name.isEmpty || name == '.' || name == '..') {
     throw ArgumentError.value(path, 'destination', 'The backup destination must end in a file name.');
   }
@@ -904,7 +891,7 @@ String _backupFileName(String path) {
 }
 
 bool _within(FileSystemEntity file, Directory root) {
-  final path = _pathKey(file.absolute.uri.normalizePath().toString());
+  final path = file.absolute.uri.normalizePath().toString();
   final parent = _rootKey(root);
   return path == parent || path.startsWith(parent);
 }
@@ -922,10 +909,7 @@ Future<Directory> _resolveDirectory(Directory directory, Set<String> resolvingLi
   }
 
   var path = absolute.path;
-  while (path.length > 1 && (path.endsWith('/') || (Platform.isWindows && path.endsWith(r'\')))) {
-    if (Platform.isWindows && path[path.length - 2] == ':') {
-      break;
-    }
+  while (path.length > 1 && path.endsWith('/')) {
     path = path.substring(0, path.length - 1);
   }
   final current = Directory(path);
@@ -933,7 +917,7 @@ Future<Directory> _resolveDirectory(Directory directory, Set<String> resolvingLi
   if (parent.path == path) {
     throw FileSystemException('No existing ancestor for the Tavern path.', absolute.path);
   }
-  final name = path.split(Platform.isWindows ? RegExp(r'[/\\]') : RegExp('/')).last;
+  final name = path.split('/').last;
   final resolvedParent = await _resolveDirectory(parent, resolvingLinks);
   if (name == '.') {
     return resolvedParent;

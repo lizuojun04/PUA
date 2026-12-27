@@ -15,7 +15,7 @@ export class SessionSettings {
 
   get pending() { return this.#pending; }
 
-  update({ idleMinutes, maxLive, scanWsl } = {}) {
+  update({ idleMinutes, maxLive } = {}) {
     const result = this.#pending.then(async () => {
       if (this.#value === undefined) {
         try { this.#value = JSON.parse(await readFile(this.#file, 'utf8')); }
@@ -25,10 +25,9 @@ export class SessionSettings {
         }
       }
       const next = { ...this.#value };
-      if (idleMinutes === undefined && maxLive === undefined && scanWsl === undefined) return next;
+      if (idleMinutes === undefined && maxLive === undefined) return next;
       if (idleMinutes !== undefined) next.idleMinutes = idleMinutes;
       if (maxLive !== undefined) next.maxLive = maxLive;
-      if (scanWsl !== undefined) next.scanWsl = scanWsl;
       await mkdir(dirname(this.#file), { recursive: true });
       const temporary = `${this.#file}.${randomUUID()}.tmp`;
       try {

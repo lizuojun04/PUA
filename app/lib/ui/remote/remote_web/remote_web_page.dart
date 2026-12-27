@@ -147,7 +147,7 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
     RemoteDshWebGrant? grant;
     try {
       final os = ref.read(operatingSystemProvider);
-      if (os != 'android' && os != 'ios') {
+      if (os != 'android') {
         _end('WEB_PLATFORM_UNAVAILABLE');
         return;
       }

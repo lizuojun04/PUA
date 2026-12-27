@@ -14,8 +14,6 @@ import '../remote/relay/relay_backend.dart';
 import '../remote/ssh/ssh_link.dart';
 import '../remote/ssh/ssh_transport.dart';
 import '../runtime/runtime_bridge.dart';
-import '../runtime/container_paths.dart';
-import 'workspaces_state.dart';
 import '../runtime/runtime_state.dart';
 import '../usage/usage_stats.dart';
 import 'computers_state.dart';
@@ -86,15 +84,6 @@ class LocalConnectionController extends AsyncNotifier<HostConnection?> {
     );
     final (baseUrl, token) = endpoint;
     if (baseUrl == null || token == null) return null;
-
-    if (ContainerPaths.enabled) {
-      final paths = await ContainerPaths.refresh();
-      if (!r.mounted) return null;
-      if (r.read(activeHostProvider).isLocal) {
-        await r.read(workspacePrefsProvider.notifier).relocate(paths);
-      }
-      if (!r.mounted) return null;
-    }
 
     final service = r.watch(mobileRuntimeProvider);
     final dsh = service == null ? (baseUrl: baseUrl, token: token) : await r.watch(localDshProvider.future);

@@ -62,7 +62,7 @@ flowchart TD
 - **迁入已有配置**。对于应用能识别的 CLI 配置，可以先查看「发现的 MCP」，再确认迁入。应用会备份原文件并移除迁入的条目，避免重复加载。
 - **共享工作区**。MCP 授权只约束经应用转发的调用。各 Agent 可访问同一工作区及有权限读取的 CLI 文件，方便迁移会话。文件系统没有按 Agent 隔离，请只安装可信的引擎和工具，并在设置中输入密钥。
 
-更多实现细节见[架构与源码索引](docs/architecture.md)。[iOS](app/ios/README.md) 和[原生鸿蒙](app/ohos/README.md) 使用各自的运行时，以上架构描述的是 Android APK 的常规启动路径。
+以上是 Android APK 的常规启动路径。Linux 桌面与终端的入口见[架构与源码索引](docs/architecture.md)。
 
 ## Linux 桌面版
 

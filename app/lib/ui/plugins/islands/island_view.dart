@@ -20,7 +20,7 @@ import 'island_messages.dart';
 import 'island_skeleton.dart';
 import 'island_theme.dart';
 
-double get _hiddenOpacity => defaultTargetPlatform == TargetPlatform.iOS ? 0.01 : 0;
+double get _hiddenOpacity => 0;
 
 abstract final class IslandProbeMetrics {
   static const width = 360.0;

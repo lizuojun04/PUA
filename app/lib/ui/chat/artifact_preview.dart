@@ -15,7 +15,6 @@ import 'preview/desktop_document.dart';
 import 'open_chat_link.dart';
 import '../../media/gallery.dart' show imageProviderBytes, mediaChannelProvider;
 import '../../media/video.dart';
-import '../../state/android_features.dart';
 import '../../state/artifact_files.dart';
 import '../../state/artifacts.dart';
 import '../../state/image_snapshots.dart';
@@ -109,8 +108,8 @@ PreviewMode previewModeOf(String path, {bool officeToPdf = false}) {
     ArtifactKind.image => ext == 'svg' ? PreviewMode.svg : PreviewMode.image,
     ArtifactKind.pdf => PreviewMode.pdf,
     ArtifactKind.markdown => PreviewMode.markdown,
-    ArtifactKind.video => _playsMedia ? PreviewMode.video : PreviewMode.unsupported,
-    ArtifactKind.audio => _playsMedia && ext != 'mid' && ext != 'midi' ? PreviewMode.audio : PreviewMode.unsupported,
+    ArtifactKind.video => PreviewMode.video,
+    ArtifactKind.audio => ext != 'mid' && ext != 'midi' ? PreviewMode.audio : PreviewMode.unsupported,
     ArtifactKind.text || ArtifactKind.web || ArtifactKind.other => PreviewMode.text,
     _ => PreviewMode.unsupported,
   };
@@ -181,7 +180,7 @@ Future<void> runArtifactAction(
         final where = await files.saveToDownloads(sessionId, target);
         messenger?.showBriefNotice(
           savedInChosenPlace(where)
-              ? l10n.harmonySaved
+              ? l10n.runtimeSaved
               : l10n.viewArtifactSaved(where.replaceFirst(RegExp(r'^Download/'), l10n.viewDownloadFolder)),
         );
       case ArtifactAction.preview || ArtifactAction.copyPath:
@@ -614,7 +613,7 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
           glyph: FileGlyph(name: _artifact.name, size: 56),
           title: _artifact.name,
           message: _artifact.typeLabel,
-          actionLabel: ArtifactAction.save.labelOn(harmony: ref.watch(operatingSystemProvider) == 'ohos'),
+          actionLabel: ArtifactAction.save.label,
           onAction: _busy ? null : () => _act(ArtifactAction.save),
         ),
         _ => PreviewNotice(

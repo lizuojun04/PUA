@@ -541,7 +541,6 @@ class PhoneEvalTest(unittest.TestCase):
                 ev.import_runtime(path, export, start["run_id"], self.cases)
             self.assertEqual(path.read_bytes(), before)
 
-    @unittest.skipIf(sys.platform == "win32", "requires POSIX file-size limits")
     def test_import_file_size_failure_preserves_log_and_allows_full_retry(self):
         with tempfile.TemporaryDirectory() as directory:
             path, export = Path(directory) / "runs.jsonl", Path(directory) / "runtime.json"

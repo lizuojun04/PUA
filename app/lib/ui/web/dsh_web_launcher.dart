@@ -50,7 +50,7 @@ final dshWebAccessProvider = Provider.autoDispose<DshWebAccess>((ref) {
       return NoDshWeb(appL10n.webConnectHostFirst(ref.watch(hostNameProvider(host)) ?? appL10n.commonRemoteHost));
     case HostKind.relay:
       final os = ref.watch(operatingSystemProvider);
-      if (os != 'android' && os != 'ios') return NoDshWeb(appL10n.webRelayUnavailable);
+      if (os != 'android') return NoDshWeb(appL10n.webRelayUnavailable);
       ref.watch(remoteWebSessionProvider);
       ref.watch(hostLinkStatusProvider(host));
       final connection = ref.watch(readListLiveConnectionProvider);

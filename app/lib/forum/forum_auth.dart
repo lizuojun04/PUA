@@ -5,9 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../remote/secret_store.dart' show SecretStore;
-import '../secrets/secure_storage.dart';
 import '../state/account_state.dart' show accountBrowserProvider;
-import '../state/android_features.dart';
 import '../l10n/l10n.dart';
 import 'discourse_client.dart';
 import 'forum_config.dart';
@@ -16,9 +14,9 @@ import 'forum_models.dart';
 import 'forum_state.dart';
 
 class SecureForumStore implements SecretStore {
-  SecureForumStore([FlutterSecureStorage? storage]) : _storage = AppSecureStorage(storage);
+  SecureForumStore([FlutterSecureStorage? storage]) : _storage = storage ?? const FlutterSecureStorage();
 
-  final AppSecureStorage _storage;
+  final FlutterSecureStorage _storage;
 
   static String _k(String key) => 'forum.$key';
 
@@ -88,7 +86,6 @@ class ForumAuthController extends Notifier<ForumAuthState> {
   @override
   ForumAuthState build() {
     _base = ref.watch(forumBaseUrlProvider);
-    if (ref.read(operatingSystemProvider) == 'ohos') _keys = null;
     unawaited(_restore(_base));
     return const ForumAuthState();
   }
@@ -167,7 +164,7 @@ class ForumAuthController extends Notifier<ForumAuthState> {
       if (ref.mounted) {
         state = state.copyWith(
           phase: ForumAuthPhase.signedOut,
-          error: credentialsUnreadable(e) ? appL10n.harmonyCredentialsUnreadableHint : appL10n.stateSignInStartFailed,
+          error: appL10n.stateSignInStartFailed,
         );
       }
     }
@@ -206,9 +203,7 @@ class ForumAuthController extends Notifier<ForumAuthState> {
       if (ref.mounted) {
         state = state.copyWith(
           phase: ForumAuthPhase.signedOut,
-          error: credentialsUnreadable(e)
-              ? appL10n.harmonyCredentialsUnreadableHint
-              : appL10n.stateSignInIncompleteRetry,
+          error: appL10n.stateSignInIncompleteRetry,
         );
       }
       return false;

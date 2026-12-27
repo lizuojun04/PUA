@@ -43,7 +43,6 @@ LINK_FLAGS = [
     "-static", "-nostdlib", "-nostartfiles", "-Wl,--build-id=none",
     "-Wl,-z,noexecstack", "-Wl,-z,relro", "-Wl,-z,max-page-size=16384",
 ]
-HOSTS = {"linux": "linux-x86_64", "darwin": "darwin-x86_64", "win32": "windows-x86_64"}
 
 
 def sha256(path):
@@ -108,8 +107,8 @@ def apply_source_patches(runtime, extracted, patches):
 
 
 def toolchain(ndk, source):
-    host = HOSTS.get(sys.platform)
-    if host is None or platform.machine().lower() not in ("x86_64", "amd64", "arm64"):
+    host = 'linux-x86_64'
+    if sys.platform != 'linux' or platform.machine().lower() not in ('x86_64', 'amd64'):
         raise ValueError(f"unsupported build host {sys.platform}/{platform.machine()}")
     ndk = Path(ndk).resolve()
     properties = {}
@@ -120,8 +119,7 @@ def toolchain(ndk, source):
     if properties.get("Pkg.Revision") != source["ndkVersion"]:
         raise ValueError("needs NDK " + source["ndkVersion"])
     binary = ndk / "toolchains/llvm/prebuilt" / host / "bin"
-    suffix = ".exe" if sys.platform == "win32" else ""
-    tools = {name: binary / (name + suffix) for name in ("clang", "llvm-strip")}
+    tools = {name: binary / name for name in ("clang", "llvm-strip")}
     for path in tools.values():
         if not path.is_file():
             raise ValueError("missing NDK tool: " + str(path))

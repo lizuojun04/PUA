@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -287,9 +286,7 @@ class _GlyphPainter extends CustomPainter {
   bool shouldRepaint(_GlyphPainter old) => old.glyph != glyph || old.color != color;
 }
 
-bool get desktopUsesMeta => defaultTargetPlatform == TargetPlatform.macOS;
-
-String commandKeys(String key) => desktopUsesMeta ? '⌘$key' : 'Ctrl $key';
+String commandKeys(String key) => 'Ctrl $key';
 
 SingleActivator commandKey(LogicalKeyboardKey key) =>
-    SingleActivator(key, control: !desktopUsesMeta, meta: desktopUsesMeta);
+    SingleActivator(key, control: true);

@@ -12,7 +12,6 @@ import { setImmediate as tick, setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createDsh } from '../agent-host/lib/dsh.js';
-import { FIREWALL_QUERY_SCRIPT, parseFirewallState } from '../agent-host/lib/gateway/firewall.js';
 import { dialGateway, Gateway, parseLink } from '../agent-host/lib/gateway/gateway.js';
 import { generateKey } from '../agent-host/lib/gateway/noise.js';
 import { DATA, WINDOW, Wire } from '../agent-host/lib/gateway/wire.js';
@@ -476,23 +475,4 @@ test('gateway: rediscovery recovers after listener bind failure and live pairing
   assert.equal(after.expires, before.expires);
   t.mock.method(Date, 'now', () => after.expires);
   assert.equal(gateway.state().pairing, null);
-});
-
-if (windows) test('firewall: only a missing application filter counts as missing, not permission or rule query errors', async () => {
-  async function query(filter, rule = '') {
-    const script = `function Get-NetFirewallApplicationFilter { ${filter} }
-      function Get-NetFirewallRule { ${rule} }
-      ${FIREWALL_QUERY_SCRIPT}`;
-    try {
-      const { stdout } = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
-        { env: { ...process.env, DSH_GO_PROGRAM: 'C:\\fixture.exe' }, windowsHide: true });
-      return parseFirewallState(stdout);
-    } catch (failure) {
-      assert.equal(failure.code, 1);
-      return parseFirewallState('', failure);
-    }
-  }
-  assert.equal(await query("Write-Error -ErrorId CmdletizationQuery_NotFound_AppPath -Category ObjectNotFound 'absent'"), 'missing');
-  assert.equal(await query("Write-Error -Category PermissionDenied 'denied'"), null);
-  assert.equal(await query("'filter'", "Write-Error 'service unavailable'"), null);
 });

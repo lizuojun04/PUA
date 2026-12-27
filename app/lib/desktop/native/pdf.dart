@@ -2,12 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../linux_process.dart';
 Future<Object?> desktopPdf(String method, Map args) async {
   if (method == 'pdfClose') return null;
   final path = args['path'] as String;
   try {
     if (method == 'pdfInfo') {
-      final result = await Process.run('pdfinfo', ['-f', '1', '-l', '2147483647', path], environment: {'LC_ALL': 'C'});
+      final result = await LinuxProcess.run('pdfinfo', ['-f', '1', '-l', '2147483647', path], environment: {'LC_ALL': 'C'});
       if (result.exitCode != 0) throw PlatformException(code: 'pdf-invalid');
       final sizes = RegExp(r'^Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts.*\nPage\s+\d+ rot:\s+(\d+)', multiLine: true);
       final pages = <Map<String, int>>[];
@@ -22,7 +23,7 @@ Future<Object?> desktopPdf(String method, Map args) async {
       return pages;
     }
     final page = (args['page'] as int) + 1;
-    final result = await Process.run('pdftocairo', [
+    final result = await LinuxProcess.run('pdftocairo', [
       '-f',
       '$page',
       '-singlefile',

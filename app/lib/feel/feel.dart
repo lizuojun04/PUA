@@ -372,7 +372,7 @@ abstract final class Feel {
     }
   }
 
-  static bool _timedBeats = Platform.operatingSystem == 'ohos';
+  static bool _timedBeats = false;
 
   static final _beatsToCome = <Haptic, List<Timer>>{};
 
@@ -575,7 +575,7 @@ abstract final class Feel {
     _lifecycle?.dispose();
     _lifecycle = null;
     _prefsLoaded = null;
-    _timedBeats = Platform.operatingSystem == 'ohos';
+    _timedBeats = false;
     _cancelTimedBeats();
   }
 }

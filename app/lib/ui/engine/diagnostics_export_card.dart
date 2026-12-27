@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../diagnostics/diagnostics_export.dart';
-import '../../state/android_features.dart';
 import '../../state/artifacts.dart' show saveWindowDismissed;
 import '../common/app_sheet.dart';
 import '../common/list_page_row.dart';
@@ -15,16 +14,11 @@ import '../common/brief_notice.dart';
 
 enum _Action { share, save }
 
-String diagnosticsStepText(DiagnosticsStep step, {required bool harmony}) => switch (step) {
+String diagnosticsStepText(DiagnosticsStep step) => switch (step) {
   DiagnosticsStep.collecting => appL10n.phoneDiagnosticsCollecting,
   DiagnosticsStep.packing => appL10n.phoneDiagnosticsPacking,
   DiagnosticsStep.sharing => appL10n.phoneDiagnosticsSharing,
-  DiagnosticsStep.saving =>
-    harmony
-        ? appL10n.harmonySaving
-        : wordsForIos
-        ? appL10n.iosSavingToFiles
-        : appL10n.phoneDiagnosticsSaving,
+  DiagnosticsStep.saving => appL10n.phoneDiagnosticsSaving,
 };
 
 class DiagnosticsExportCard extends ConsumerStatefulWidget {
@@ -107,10 +101,9 @@ class _DiagnosticsExportCardState extends ConsumerState<DiagnosticsExportCard> {
         )
       : null;
 
-  bool get _harmony => ref.watch(operatingSystemProvider) == 'ohos';
 
   String _subtitle(_Action action, String idle) =>
-      _busy == action && _step != null ? diagnosticsStepText(_step!, harmony: _harmony) : idle;
+      _busy == action && _step != null ? diagnosticsStepText(_step!) : idle;
 
   @override
   Widget build(BuildContext context) {
@@ -130,18 +123,10 @@ class _DiagnosticsExportCardState extends ConsumerState<DiagnosticsExportCard> {
         ),
         ListPageRow(
           icon: AppIcons.download,
-          title: _harmony
-              ? l10n.harmonySaveToFile
-              : wordsForIos
-              ? l10n.iosSaveToFiles
-              : l10n.phoneDiagnosticsSave,
+          title: l10n.phoneDiagnosticsSave,
           subtitle: _subtitle(
             _Action.save,
-            _harmony
-                ? l10n.harmonySaveChooseLocation
-                : wordsForIos
-                ? l10n.iosFilesFolderHint
-                : l10n.phoneDiagnosticsSaveHint,
+            l10n.phoneDiagnosticsSaveHint,
           ),
           trailing: _ring(_Action.save),
           chevron: _busy != _Action.save,

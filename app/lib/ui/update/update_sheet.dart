@@ -403,8 +403,8 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
         icon: AppIcons.info,
         background: colors.infoContainer,
         foreground: colors.onInfoContainer,
-        title: l10n.harmonyUpdateNoticeTitle,
-        text: update.noticePage == null ? l10n.harmonyUpdateNoticeNoPage : l10n.harmonyUpdateNoticeText,
+        title: l10n.runtimeUpdateNoticeTitle,
+        text: update.noticePage == null ? l10n.runtimeUpdateNoticeNoPage : l10n.runtimeUpdateNoticeText,
       );
     }
     if (_selfUpdateStatus(context, update) case final status?) return status;

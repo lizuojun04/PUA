@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 const MINUTE = 60_000;
 const settle = () => new Promise(resolve => setImmediate(resolve));
-const markers = ['DSH_GO_RUNTIME_ROOT', 'DSH_GO_OHOS_NATIVE_LIBRARY_DIR', 'IS_SANDBOX'];
+const markers = ['DSH_GO_RUNTIME_ROOT', 'IS_SANDBOX'];
 const open = hub => hub.start({ backendId: 'codex', target: { kind: 'create', cwd: '/settings-fixture' } });
 
 function fixture(t, Hub, commandOf, { phone = false, status = 'running', capabilities = {} } = {}) {

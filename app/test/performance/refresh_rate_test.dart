@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:dsh_app/performance/performance_state.dart';
 import 'package:dsh_app/performance/refresh_rate.dart';
@@ -19,12 +18,10 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     RefreshRateService.instance.resetForTest();
-    RefreshRateService.operatingSystem = Platform.operatingSystem;
   });
 
   tearDown(() {
     RefreshRateService.instance.resetForTest();
-    RefreshRateService.operatingSystem = Platform.operatingSystem;
   });
 
   Future<void> waitLoaded(ProviderContainer container) async {
@@ -97,21 +94,10 @@ void main() {
     return at;
   }
 
-  Future<Duration> play(WidgetTester tester, int count, Duration gap, {Duration from = Duration.zero}) async {
-    var at = from;
-    for (var i = 0; i < count; i++) {
-      await tester.pump(gap);
-      at += gap;
-      RefreshRateService.instance.frameForTest(at);
-    }
-    return at;
-  }
-
   const cadence = Duration(milliseconds: 8);
   const blink = Duration(milliseconds: 500);
 
   group('on Android', () {
-    setUp(() => RefreshRateService.operatingSystem = 'android');
 
     const petIdle = Duration(milliseconds: 50);
 
@@ -282,130 +268,6 @@ void main() {
     });
   });
 
-  group('on HarmonyOS', () {
-    setUp(() => RefreshRateService.operatingSystem = 'ohos');
-
-    testWidgets('the mode reaches the platform: it is a real choice here', (tester) async {
-      final calls = record();
-      final service = RefreshRateService.instance;
-      service.start();
-      await service.setMode(RefreshRateMode.max);
-      await service.setMode(RefreshRateMode.system);
-      await tester.pump();
-      expect(calls, ['setRefreshRateMode auto', 'setRefreshRateMode max', 'setRefreshRateMode system']);
-    });
-
-    testWidgets('a blinking cursor never starts it', (tester) async {
-      final calls = record();
-      RefreshRateService.instance.start();
-      var at = Duration.zero;
-      for (var i = 0; i < 20; i++) {
-        at = frames(1, blink, from: at);
-        await tester.pump(blink);
-      }
-      expect(calls, ['setRefreshRateMode auto']);
-    });
-
-    testWidgets('a keystroke\'s couple of frames never start it', (tester) async {
-      final calls = record();
-      RefreshRateService.instance.start();
-      var at = Duration.zero;
-      for (var i = 0; i < 20; i++) {
-        at = frames(1, const Duration(milliseconds: 200), from: at);
-        at = frames(RefreshRateService.motionFrames - 1, cadence, from: at);
-      }
-      await tester.pump();
-      expect(calls, ['setRefreshRateMode auto']);
-    });
-
-    testWidgets('frames at animation cadence start it within a few frames', (tester) async {
-      final calls = record();
-      RefreshRateService.instance.start();
-      var at = frames(1, blink);
-      at = frames(RefreshRateService.motionFrames - 1, cadence, from: at);
-      await tester.pump();
-      expect(calls, ['setRefreshRateMode auto']);
-      frames(1, cadence, from: at);
-      await tester.pump();
-      expect(calls, ['setRefreshRateMode auto', 'setFrameActive true']);
-      await tester.pump(RefreshRateService.idleAfter);
-    });
-
-    testWidgets('a 30 Hz panel still counts as motion', (tester) async {
-      final calls = record();
-      RefreshRateService.instance.start();
-      frames(RefreshRateService.motionFrames + 1, const Duration(milliseconds: 34), from: blink);
-      await tester.pump();
-      expect(calls.last, 'setFrameActive true');
-      await tester.pump(RefreshRateService.idleAfter);
-    });
-
-    testWidgets('it ends after the motion even with a cursor still blinking', (tester) async {
-      final calls = record();
-      RefreshRateService.instance.start();
-      var at = await play(tester, 10, cadence, from: blink);
-      await tester.pump(blink);
-      at = frames(1, blink, from: at);
-      await tester.pump(const Duration(milliseconds: 199));
-      expect(calls, ['setRefreshRateMode auto', 'setFrameActive true']);
-      await tester.pump(const Duration(milliseconds: 1));
-      expect(calls, ['setRefreshRateMode auto', 'setFrameActive true', 'setFrameActive false']);
-      frames(1, blink, from: at);
-      await tester.pump(RefreshRateService.idleAfter);
-      expect(calls.length, 3);
-    });
-
-    testWidgets('one slow frame in a long motion doesn\'t release it', (tester) async {
-      final calls = record();
-      RefreshRateService.instance.start();
-      var at = await play(tester, 10, cadence, from: blink);
-      at = await play(tester, 1, const Duration(milliseconds: 80), from: at);
-      await play(tester, 10, cadence, from: at);
-      await tester.pump();
-      expect(calls, ['setRefreshRateMode auto', 'setFrameActive true']);
-      await tester.pump(RefreshRateService.idleAfter);
-    });
-
-    testWidgets('motion renews about once a second, so the native side can stop without it', (tester) async {
-      final calls = record();
-      RefreshRateService.instance.start();
-      final at = await play(tester, RefreshRateService.motionFrames, cadence, from: blink);
-      await play(tester, 2500 ~/ cadence.inMilliseconds, cadence, from: at);
-      await tester.pump();
-      expect(calls, ['setRefreshRateMode auto', 'setFrameActive true', 'setFrameActive true', 'setFrameActive true']);
-      await tester.pump(RefreshRateService.idleAfter);
-      expect(calls.last, 'setFrameActive false');
-    });
-
-    testWidgets('frames do nothing outside auto', (tester) async {
-      final calls = record();
-      final service = RefreshRateService.instance;
-      service.start();
-      await service.setMode(RefreshRateMode.max);
-      frames(10, cadence, from: blink);
-      await tester.pump();
-      expect(calls, ['setRefreshRateMode auto', 'setRefreshRateMode max']);
-    });
-
-    testWidgets('leaving max for auto starts inactive, as the native side does', (tester) async {
-      final calls = record();
-      final service = RefreshRateService.instance;
-      service.start();
-      frames(10, cadence, from: blink);
-      await service.setMode(RefreshRateMode.max);
-      await service.setMode(RefreshRateMode.auto);
-      await tester.pump();
-      expect(calls, [
-        'setRefreshRateMode auto',
-        'setFrameActive true',
-        'setRefreshRateMode max',
-        'setRefreshRateMode auto',
-      ]);
-      await tester.pump(RefreshRateService.idleAfter);
-      expect(calls.length, 4);
-    });
-  });
-
   group('frame cache', () {
     (ProviderContainer, List<bool>) app(String os) {
       final sent = <bool>[];
@@ -418,38 +280,6 @@ void main() {
       addTearDown(container.dispose);
       return (container, sent);
     }
-
-    test('on HarmonyOS it defaults on and says nothing at startup', () async {
-      final (container, sent) = app('ohos');
-      await waitLoaded(container);
-      expect(container.read(performancePrefsProvider).frameCache, isTrue);
-      expect(sent, isEmpty);
-    });
-
-    test('on HarmonyOS a stored off applies at startup', () async {
-      SharedPreferences.setMockInitialValues({'performance.frame_cache': false});
-      final (container, sent) = app('ohos');
-      await waitLoaded(container);
-      expect(container.read(performancePrefsProvider).frameCache, isFalse);
-      expect(sent, [false]);
-    });
-
-    test('on HarmonyOS a change is stored and applied', () async {
-      final (container, sent) = app('ohos');
-      await waitLoaded(container);
-      final notifier = container.read(performancePrefsProvider.notifier);
-      await notifier.setFrameCache(false);
-      await notifier.setFrameCache(true);
-      expect(sent, [false, true]);
-      expect((await SharedPreferences.getInstance()).getBool('performance.frame_cache'), isTrue);
-    });
-
-    test('on HarmonyOS diagnostics say which way it was', () async {
-      final holder = Provider<Map<String, Object?>>(performanceDiagnostics);
-      final (container, _) = app('ohos');
-      await waitLoaded(container);
-      expect((container.read(holder)['preferences'] as Map)['frameCache'], isTrue);
-    });
 
     test('on Android nothing reaches the channel and diagnostics keep their shape', () async {
       SharedPreferences.setMockInitialValues({'performance.frame_cache': false});

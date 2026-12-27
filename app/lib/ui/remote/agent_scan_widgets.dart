@@ -89,124 +89,6 @@ class AgentRescanAction extends ConsumerWidget {
   }
 }
 
-class AgentWslTag extends StatelessWidget {
-  const AgentWslTag(this.matches, {super.key});
-
-  final List<AgentWslMatch> matches;
-
-  @override
-  Widget build(BuildContext context) {
-    if (matches.isEmpty) return const SizedBox.shrink();
-    final primary = matches.first.distro;
-    final extra = matches.length > 1 ? ' +${matches.length - 1}' : '';
-    final label = 'WSL · $primary$extra';
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: scheme.onSurface.withValues(alpha: dark ? 0.10 : 0.06),
-        shape: RoundedSuperellipseBorder(
-          borderRadius: AppShape.radiusXs,
-          side: BorderSide(color: scheme.onSurface.withValues(alpha: dark ? 0.16 : 0.12), width: 0.5),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 160),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textScaler: TextScaler.noScaling,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w500,
-              height: 1.2,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class AgentWslCard extends ConsumerStatefulWidget {
-  const AgentWslCard({super.key, required this.wsl});
-
-  final AgentWslSnapshot wsl;
-
-  @override
-  ConsumerState<AgentWslCard> createState() => _AgentWslCardState();
-}
-
-class _AgentWslCardState extends ConsumerState<AgentWslCard> {
-  bool _toggling = false;
-
-  Future<void> _toggle(bool enabled) async {
-    if (_toggling) return;
-    setState(() => _toggling = true);
-    Feel.tick();
-    final failure = await ref.read(agentBackendsScanProvider.notifier).setScanWsl(enabled);
-    if (!mounted) return;
-    setState(() => _toggling = false);
-    if (failure != null && failure.isNotEmpty) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(context.l10n.agentWslToggleFailed(failure))),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = DshColors.of(context);
-    final wsl = widget.wsl;
-    if (!wsl.available) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 24),
-      child: ListPageCard(
-        key: const ValueKey('agents-wsl-card'),
-        title: l10n.agentWslTitle,
-        children: [
-          ListPageRow(
-            key: const ValueKey('agents-wsl-toggle'),
-            icon: AppIcons.terminal,
-            title: l10n.agentWslScanToggle,
-            subtitle: l10n.agentWslNoAutoWake,
-            subtitleMaxLines: 2,
-            trailing: Switch(value: wsl.enabled, onChanged: _toggling ? null : _toggle),
-            onTap: _toggling ? null : () => unawaited(_toggle(!wsl.enabled)),
-          ),
-          if (wsl.enabled && wsl.distros.isEmpty)
-            ListPageRow(
-              icon: AppIcons.info,
-              iconColor: colors.textTertiary,
-              title: l10n.agentWslNoDistros,
-            ),
-          if (wsl.enabled)
-            for (final distro in wsl.distros)
-              ListPageRow(
-                icon: AppIcons.terminal,
-                title: distro.name,
-                meta: distro.isRunning ? l10n.agentWslRunning : l10n.agentWslAsleep,
-                metaColor: distro.isRunning ? colors.success : colors.textTertiary,
-                subtitle: distro.clis.isEmpty
-                    ? l10n.agentWslNoClis
-                    : [
-                        for (final cli in distro.clis)
-                          [cli.command, ?cli.version].join(' '),
-                      ].join(' · '),
-                subtitleMaxLines: 2,
-              ),
-        ],
-      ),
-    );
-  }
-}
-
 class AgentCliDetailsSection extends ConsumerWidget {
   const AgentCliDetailsSection({super.key, required this.backend, required this.allowOverride});
 
@@ -225,7 +107,7 @@ class AgentCliDetailsSection extends ConsumerWidget {
     final colors = DshColors.of(context);
     final path = backend.executablePath;
     final source = agentSourceLabel(l10n, backend.source);
-    final hasAny = path != null || backend.hasWslMatches || allowOverride;
+    final hasAny = path != null || allowOverride;
     if (!hasAny) return const SizedBox.shrink();
 
     return Column(
@@ -248,18 +130,6 @@ class AgentCliDetailsSection extends ConsumerWidget {
                   chevron: false,
                   onTap: () => _copyPath(context, path),
                 ),
-              ),
-            if (backend.hasWslMatches)
-              ListPageRow(
-                key: const ValueKey('agent-wsl-matches-row'),
-                icon: AppIcons.terminal,
-                title: l10n.agentWslFoundIn,
-                subtitle: [
-                  for (final m in backend.wslMatches)
-                    [m.distro, ?m.version, truncateCliPath(m.executablePath, maxChars: 36)].join(' · '),
-                ].join('\n'),
-                subtitleMaxLines: 3,
-                meta: backend.wslMatches.every((m) => m.isAsleep) ? l10n.agentWslAsleep : null,
               ),
             if (allowOverride)
               ListPageRow(
@@ -326,10 +196,9 @@ class _CustomCliPathSheetState extends ConsumerState<_CustomCliPathSheet> {
     });
     final trimmed = path?.trim();
     final clear = trimmed == null || trimmed.isEmpty;
-    final failure = await ref.read(agentBackendsScanProvider.notifier).setBackendPath(
-      widget.backend.id,
-      clear ? null : trimmed,
-    );
+    final failure = await ref
+        .read(agentBackendsScanProvider.notifier)
+        .setBackendPath(widget.backend.id, clear ? null : trimmed);
     if (!mounted) return;
     if (failure != null) {
       setState(() {

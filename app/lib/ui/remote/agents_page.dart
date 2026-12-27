@@ -176,20 +176,11 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           isDesktop
           ? _DesktopAgentPillButton(key: key, label: label, primary: primary, onPressed: onPressed)
           : FormSmallButton(key: key, label: label, onPressed: onPressed);
-      Widget inUseBadge() => isDesktop ? _DesktopInUseBadge(l10n.agentsInUse) : BotTag(l10n.agentsInUse);
-      Widget? badge;
-      final isCurrent = choice == id;
-      if (isCurrent && backend.hasWslMatches) {
-        badge = Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [inUseBadge(), AgentWslTag(backend.wslMatches)],
-        );
-      } else if (isCurrent) {
-        badge = inUseBadge();
-      } else if (backend.hasWslMatches) {
-        badge = AgentWslTag(backend.wslMatches);
-      }
+      final badge = choice != id
+          ? null
+          : isDesktop
+          ? _DesktopInUseBadge(l10n.agentsInUse)
+          : BotTag(l10n.agentsInUse);
 
       final available = release != null && release.available && release.canUpdate;
       final showUpdatePill =
@@ -313,7 +304,6 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
             ),
           ],
         ),
-        if (snapshot.value?.wsl case final wsl? when wsl.available) AgentWslCard(wsl: wsl),
         FeatureNote(l10n.agentsNote),
         const AgentHostLimitsCard(),
       ],

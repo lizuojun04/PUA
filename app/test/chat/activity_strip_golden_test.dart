@@ -287,10 +287,10 @@ void main() {
 
     testWidgets('tip slot stays one 36dp line', (tester) async {
       final a = act(ActivityKind.thinking, '思考中', ago: const Duration(seconds: 5));
-      await pumpSheet(tester, [ActivityStrip(activity: a, speedLevel: 2, operatingSystem: 'ohos')]);
-      final expected = activityFlavor(a, now, operatingSystem: 'ohos')!;
+      await pumpSheet(tester, [ActivityStrip(activity: a, speedLevel: 2, operatingSystem: 'android')]);
+      final expected = activityFlavor(a, now, operatingSystem: 'android')!;
       expect(expected.source, FlavorSource.tip);
-      expect(tipPhrasesFor('ohos'), contains(expected.text));
+      expect(tipPhrasesFor('android'), contains(expected.text));
       expect(find.text(expected.text), findsOneWidget);
       expect(tester.getSize(find.byType(ActivityStrip)).height, 36);
     });
@@ -313,12 +313,12 @@ void main() {
           overrides: [
             ...harness.overrides,
             runPulseProvider('s1').overrideWithValue(pulse),
-            operatingSystemProvider.overrideWithValue('ios'),
+            operatingSystemProvider.overrideWithValue('linux'),
           ],
         ),
       );
       await pumpFrames(tester, 3);
-      expect(tester.widget<ActivityStrip>(find.byType(ActivityStrip)).operatingSystem, 'ios');
+      expect(tester.widget<ActivityStrip>(find.byType(ActivityStrip)).operatingSystem, 'linux');
     });
   });
 

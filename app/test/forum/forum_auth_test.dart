@@ -179,7 +179,7 @@ void main() {
       expect(d.read(forumAuthProvider).error, '登录已失效，请重新登录');
     });
 
-    for (final (os, made) in [('android', 1), ('ohos', 2)]) {
+    for (final (os, made) in [('android', 1)]) {
       test('on $os a rebuild ${made == 1 ? 'keeps the pair it holds' : 'reads the pair again'}', () async {
         var pairs = 0;
         final c = ProviderContainer(

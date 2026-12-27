@@ -1,8 +1,7 @@
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { accessSync, constants, existsSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { promisify } from 'node:util';
 import { dedupePathEntries, injectNodeDir, pathKeyOf, splitPathEnv } from './cli-env.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 
@@ -21,64 +20,30 @@ export function managerCommand(name, { env = process.env } = {}) {
   const rawPath = env[pathKeyOf(env)] ?? '';
   const pathDirs = splitPathEnv(rawPath);
   const home = homedir();
-  const fallbackDirs = rawPath === '' ? [] : (process.platform === 'win32'
-    ? [
-      env.APPDATA && join(env.APPDATA, 'npm'),
-      env.PNPM_HOME,
-      env.LOCALAPPDATA && join(env.LOCALAPPDATA, 'pnpm'),
-      env.VOLTA_HOME && join(env.VOLTA_HOME, 'bin'),
-      join(home, '.volta', 'bin'),
-      'C:\\Program Files\\nodejs',
-    ]
-    : [
-      join(home, '.local', 'share', 'pnpm'),
-      join(home, 'Library', 'pnpm'),
-      join(home, '.volta', 'bin'),
-      '/opt/homebrew/bin',
-      '/usr/local/bin',
-    ]).filter(Boolean);
+  const fallbackDirs = rawPath === '' ? [] : [
+    join(home, '.local', 'share', 'pnpm'),
+    join(home, '.volta', 'bin'),
+    '/usr/local/bin',
+  ];
   for (const directory of dedupePathEntries([...pathDirs, ...fallbackDirs])) {
-    for (const suffix of process.platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : ['']) {
-      const file = join(directory, `${name}${suffix}`);
-      try {
-        if (!statSync(file).isFile()) continue;
-        accessSync(file, process.platform === 'win32' ? constants.F_OK : constants.X_OK);
-        const target = realpathSync(file);
-        if (/\.[cm]?js$/.test(target)) return { name, file: process.execPath, args: [target] };
-        if (suffix === '.cmd' || suffix === '.bat') {
-          const cli = entryAt(directory) ?? (name === 'pnpm' && join(directory, 'node_modules', 'corepack', 'dist', 'pnpm.js'));
-          if (cli && existsSync(cli)) return { name, file: process.execPath, args: [cli] };
-          continue;
-        }
-        return { name, file, args: [] };
-      } catch {  }
+    const file = join(directory, name);
+    try {
+      if (!statSync(file).isFile()) continue;
+      accessSync(file, constants.X_OK);
+      const target = realpathSync(file);
+      if (/\.[cm]?js$/.test(target)) return { name, file: process.execPath, args: [target] };
+      return { name, file, args: [] };
+    } catch {
+      continue;
     }
   }
   return undefined;
 }
 
-const run = promisify(execFile);
-
-async function stopWindowsManager(child, keep) {
-  if (child.pid && child.exitCode === null && child.signalCode === null) {
-    try {
-      await run(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'), ['/PID', String(child.pid), '/T', '/F'],
-        { windowsHide: true, timeout: 5000 });
-    } catch (error) {
-      if (child.exitCode === null && child.signalCode === null) {
-        keep(error.message);
-        child.kill('SIGKILL');
-      }
-    }
-  }
-  child.stdout.destroy();
-  child.stderr.destroy();
-}
-
 export function runManager(manager, args, { cwd, signal, onLine, env = process.env } = {}) {
   return new Promise(resolve => {
     const tail = [];
-    let stdout = '', failureCode, lifecycle = false, child, killTimer, stopping, closed;
+    let stdout = '', failureCode, lifecycle = false, child, killTimer, closed;
     const keep = raw => {
       const line = cleanAgentDiagnostic(raw);
       if (!line.trim()) return;
@@ -93,9 +58,8 @@ export function runManager(manager, args, { cwd, signal, onLine, env = process.e
       onLine?.(line);
     };
     if (signal?.aborted) { resolve({ code: null, tail }); return; }
-    const grouped = process.platform !== 'win32';
     try {
-      child = spawn(manager.file, [...manager.args, ...args], { cwd, env: injectNodeDir(env), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: grouped });
+      child = spawn(manager.file, [...manager.args, ...args], { cwd, env: injectNodeDir(env), stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     } catch (error) {
       keep(error.message);
       resolve({ code: null, tail });
@@ -111,7 +75,6 @@ export function runManager(manager, args, { cwd, signal, onLine, env = process.e
       try { process.kill(-child.pid, 0); return true; } catch (error) { return error.code !== 'ESRCH'; }
     };
     const abort = () => {
-      if (!grouped) { stopping = stopWindowsManager(child, keep); return; }
       terminate('SIGTERM');
       killTimer = setTimeout(() => {
         killTimer = undefined;
@@ -135,9 +98,8 @@ export function runManager(manager, args, { cwd, signal, onLine, env = process.e
       stream.on('end', () => { if (pending) flush(); });
     }
     child.on('error', error => keep(error.message));
-    child.on('close', async code => {
+    child.on('close', code => {
       signal?.removeEventListener('abort', abort);
-      if (stopping) await stopping;
       closed = { code, tail, failureCode, lifecycle, stdout };
       if (killTimer && child.pid && groupAlive()) { killTimer.ref?.(); return; }
       clearTimeout(killTimer);

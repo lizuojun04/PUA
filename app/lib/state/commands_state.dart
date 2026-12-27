@@ -4,7 +4,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
-import 'android_features.dart';
 import 'connection_state.dart';
 import 'features_state.dart';
 import 'hosts_state.dart';
@@ -42,7 +41,7 @@ class SlashCommand {
   bool get takesInput => hint != null;
 }
 
-List<SlashCommand> appSlashCommands({bool harmony = false}) => [
+List<SlashCommand> appSlashCommands() => [
   SlashCommand(
     name: 'new',
     label: appL10n.commonNewChat,
@@ -58,11 +57,7 @@ List<SlashCommand> appSlashCommands({bool harmony = false}) => [
   SlashCommand(
     name: 'export',
     label: appL10n.stateCommandExportLabel,
-    description: harmony
-        ? appL10n.harmonyCommandExportDescription
-        : wordsForIos
-        ? appL10n.iosCommandExportDescription
-        : appL10n.stateCommandExportDescription,
+    description: appL10n.stateCommandExportDescription,
     kind: SlashCommandKind.app,
   ),
   SlashCommand(
@@ -157,9 +152,8 @@ List<SlashCommand> parseCommandList(Object? value) {
 List<SlashCommand> mergeSlashCommands(
   List<SlashCommand> host, {
   List<SlashCommand> skills = const [],
-  bool harmony = false,
 }) {
-  final app = appSlashCommands(harmony: harmony);
+  final app = appSlashCommands();
   final appNames = {for (final c in app) c.name};
   final hostNames = {for (final c in host) c.name};
   final all = [
@@ -277,6 +271,5 @@ final slashCommandsProvider = Provider.autoDispose.family<List<SlashCommand>, St
   return mergeSlashCommands(
     host,
     skills: ref.watch(skillCommandsProvider(sessionId)),
-    harmony: ref.watch(operatingSystemProvider) == 'ohos',
   );
 });

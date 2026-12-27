@@ -4,21 +4,25 @@ set -eu
 root=$(dirname "$(readlink -f "$0")")
 base=${XDG_DATA_HOME:-"$HOME/.local/share"}/pua
 node="$base/@NODE@"
+sdk="$node/tools-@SDK@"
 if [ ! -x "$node/bin/node" ]; then
     mkdir -p "$base"
     tmp=$(mktemp -d "$base/.install-XXXXXX")
     trap 'rm -rf "$tmp"' EXIT
-    tar -xJf "$root/usr/data/node.tar.xz" -C "$tmp" --strip-components=1
+    mkdir "$tmp/${sdk##*/}"
+    tar -xJf "$root/usr/data/tools.tar.xz" -C "$tmp/${sdk##*/}" &
+    tools_pid=$!
+    tar -xJf "$root/usr/data/node.tar.xz" -C "$tmp" --strip-components=1 || { wait "$tools_pid"; exit 1; }
+    wait "$tools_pid"
     mv -Tn "$tmp" "$node"
     test -x "$node/bin/node"
     rm -rf "$tmp"
     trap - EXIT
 fi
-sdk="$node/tools-@SDK@"
 if [ ! -f "$sdk/package.json" ]; then
     tmp=$(mktemp -d "$node/.tools-XXXXXX")
     trap 'rm -rf "$tmp"' EXIT
-    tar -xzf "$root/usr/data/tools.tar.gz" -C "$tmp"
+    tar -xJf "$root/usr/data/tools.tar.xz" -C "$tmp"
     mv -Tn "$tmp" "$sdk"
     rm -rf "$tmp"
     trap - EXIT

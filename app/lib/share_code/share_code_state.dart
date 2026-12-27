@@ -4,11 +4,9 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
-import '../state/android_features.dart';
 import '../state/connection_state.dart';
 import '../state/market_stats.dart';
 import '../state/plugins_state.dart';
-import '../state/runtime_capabilities_state.dart';
 import '../state/workshop_catalog_state.dart';
 import '../state/workshop_dependencies.dart';
 import '../state/workshop_installed_state.dart';
@@ -46,12 +44,10 @@ final importTargetsProvider = Provider.autoDispose<List<ImportTarget>>((ref) {
   final local = ref.watch(localConnectionProvider).value;
   final active = ref.watch(activeConnectionProvider).value;
   final safeMode = ref.watch(localSafeModeProvider);
-  final ohos = ref.watch(operatingSystemProvider) == 'ohos';
-  final refused = ohos && ref.watch(marketInstallRefusedProvider);
   return [
-    if (active != null && !active.isLocal) ImportTarget(active, isActive: true, installRefused: refused),
+    if (active != null && !active.isLocal) ImportTarget(active, isActive: true),
     if (local != null)
-      ImportTarget(local, isActive: active?.isLocal ?? false, safeMode: safeMode, installRefused: ohos),
+      ImportTarget(local, isActive: active?.isLocal ?? false, safeMode: safeMode),
   ];
 });
 

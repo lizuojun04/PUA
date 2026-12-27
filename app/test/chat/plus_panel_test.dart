@@ -1,16 +1,13 @@
 import 'package:dsh_app/l10n/l10n.dart';
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/features_state.dart';
 import 'package:dsh_app/state/risk_notice_store.dart';
 import 'package:dsh_app/state/session_modes.dart';
-import 'package:dsh_app/state/system_actions_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/widgets/attachments.dart';
 import 'package:dsh_app/ui/chat/widgets/permission_pill.dart';
 import 'package:dsh_app/ui/chat/widgets/plus_panel.dart';
 import 'package:dsh_app/ui/common/list_page_row.dart';
-import 'package:dsh_app/ui/phone/system_actions_page.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -18,16 +15,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../phone/support.dart';
 import 'support/harness.dart';
-
-final _zh = lookupL10n(AppLocale.zhCN);
-
-class _Actions extends SystemActionsController {
-  _Actions(this.enabled);
-  final bool enabled;
-
-  @override
-  SystemActionsState build() => SystemActionsState(loaded: true, enabled: enabled);
-}
 
 class _NoRiskStore implements RiskNoticeStore {
   @override
@@ -230,32 +217,6 @@ void main() {
     });
   });
 
-  group('系统操作', () {
-    List<Override> on(String os, {required bool enabled}) => [
-      operatingSystemProvider.overrideWithValue(os),
-      systemActionsProvider.overrideWith(() => _Actions(enabled)),
-    ];
-
-    testWidgets('on HarmonyOS while it is on: follows the permissions, and the row opens its page', (tester) async {
-      await _openPanel(tester, more: on('ohos', enabled: true));
-      expect(find.text(_zh.systemActionsTitle), findsOneWidget);
-      expect(find.text(_zh.systemActionsConfirmValue), findsOneWidget);
-      await tester.tap(find.text(_zh.systemActionsConfirmTitle));
-      await pumpFrames(tester);
-      expect(find.byType(SystemActionsPage), findsOneWidget);
-    });
-
-    testWidgets('hidden while it is off', (tester) async {
-      await _openPanel(tester, more: on('ohos', enabled: false));
-      expect(find.text(_zh.systemActionsTitle), findsNothing);
-    });
-
-    testWidgets('never on Android', (tester) async {
-      await _openPanel(tester, more: on('android', enabled: true));
-      expect(find.text(_zh.systemActionsTitle), findsNothing);
-    });
-  });
-
   group('手机操控', () {
     testWidgets('hidden while phone control is off', (tester) async {
       FakePhoneNative(status: phoneStatus(enabled: false)).install();
@@ -316,7 +277,11 @@ void main() {
 
     testWidgets('自动允许中 wins while this client allows everything', (tester) async {
       usePhoneView(tester);
-      final harness = ChatHarness(newChatCatalogs: true, session: 's1', states: {'s1': const ChatState(loading: false, autoApprove: true)});
+      final harness = ChatHarness(
+        newChatCatalogs: true,
+        session: 's1',
+        states: {'s1': const ChatState(loading: false, autoApprove: true)},
+      );
       await tester.pumpWidget(
         testApp(
           const ChatScreen(),

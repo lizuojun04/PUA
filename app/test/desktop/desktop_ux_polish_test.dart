@@ -85,35 +85,6 @@ class _FakeWindowControls implements WindowControls {
   void close() => closes++;
 }
 
-class _ScriptedFirewallComputer extends FakeComputer {
-  _ScriptedFirewallComputer(super.initial, {required this.onAllow});
-
-  final Future<WindowsFirewallResult> Function() onAllow;
-
-  @override
-  Future<WindowsFirewallResult> allowFirewall() async {
-    calls.add('allowFirewall');
-    final result = await onAllow();
-    if (result.isAllowed) {
-      final g = state.gateway!;
-      state = ThisComputer(
-        phase: ThisComputerPhase.ready,
-        gateway: GatewayState(
-          id: g.id,
-          name: g.name,
-          listening: g.listening,
-          port: g.port,
-          addresses: g.addresses,
-          firewall: 'allowed',
-          pairing: g.pairing,
-          devices: g.devices,
-        ),
-      );
-    }
-    return result;
-  }
-}
-
 class _ControlledPairComputer extends FakeComputer {
   _ControlledPairComputer(super.initial, {required this.onPair});
 
@@ -427,7 +398,6 @@ void main() {
         zh: lookupL10n(AppLocale.zhCN),
         en: lookupL10n(AppLocale.en),
         androidFeatures: false,
-        ios: false,
         desktop: true,
       );
       for (final query in ['手机操控', '后台运行', '灵动岛', '系统权限', '触觉反馈', '语音输入', '悬浮窗']) {
@@ -762,80 +732,11 @@ void main() {
     });
   });
 
-  group('DevicesPage firewall wiring, inline rename & PairCard polish', () {
+  group('DevicesPage inline rename & PairCard polish', () {
     Widget devicesHarness(FakeComputer fake) => ProviderScope(
       overrides: desktopOverrides(fake: fake),
       child: testApp(const DevicesPage()),
     );
-
-    testWidgets('firewall notice is hidden when allowed or null', (tester) async {
-      useDesktop(tester, const Size(1180, 760));
-      for (final state in [null, 'allowed']) {
-        final fake = FakeComputer(
-          ThisComputer(
-            phase: ThisComputerPhase.ready,
-            gateway: sampleGateway(pairing: samplePairing(), firewall: state),
-          ),
-        );
-        await tester.pumpWidget(devicesHarness(fake));
-        await _settle(tester, 10);
-        expect(find.byKey(const ValueKey('devices-firewall-notice')), findsNothing, reason: 'firewall=$state');
-      }
-    });
-
-    testWidgets('firewall missing shows notice, elevates on click, and disappears when allowed', (tester) async {
-      useDesktop(tester, const Size(1180, 760));
-      final gate = Completer<WindowsFirewallResult>();
-      final fake = _ScriptedFirewallComputer(
-        ThisComputer(
-          phase: ThisComputerPhase.ready,
-          gateway: sampleGateway(pairing: samplePairing(), firewall: 'missing'),
-        ),
-        onAllow: () => gate.future,
-      );
-
-      await tester.pumpWidget(devicesHarness(fake));
-      await _settle(tester, 10);
-      expect(find.byKey(const ValueKey('devices-firewall-notice')), findsOneWidget);
-      expect(find.text('允许局域网访问'), findsOneWidget);
-      expect(find.text('允许通过防火墙'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('devices-firewall-allow')));
-      await tester.pump();
-      expect(fake.calls, ['allowFirewall']);
-      expect(find.text('等待确认…'), findsOneWidget);
-
-      gate.complete(const WindowsFirewallResult.allowed());
-      await _settle(tester);
-      expect(find.byKey(const ValueKey('devices-firewall-notice')).hitTestable(), findsNothing);
-    });
-
-    testWidgets('firewall blocked shows calm inline feedback on cancelled and failed outcomes', (tester) async {
-      useDesktop(tester, const Size(1180, 760));
-      var nextResult = const WindowsFirewallResult.cancelled();
-      final fake = _ScriptedFirewallComputer(
-        ThisComputer(
-          phase: ThisComputerPhase.ready,
-          gateway: sampleGateway(pairing: samplePairing(), firewall: 'blocked'),
-        ),
-        onAllow: () async => nextResult,
-      );
-
-      await tester.pumpWidget(devicesHarness(fake));
-      await _settle(tester, 10);
-      expect(find.text('Windows 防火墙正在阻止连接'), findsOneWidget);
-      expect(find.text('修复防火墙规则'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('devices-firewall-allow')));
-      await _settle(tester, 10);
-      expect(find.byKey(const ValueKey('devices-firewall-feedback')), findsOneWidget);
-      expect(find.textContaining('已取消确认'), findsOneWidget);
-
-      nextResult = const WindowsFirewallResult(outcome: WindowsFirewallOutcome.failed, code: 'elevation_failed');
-      await tester.tap(find.byKey(const ValueKey('devices-firewall-allow')));
-      await _settle(tester, 10);
-      expect(find.textContaining('没能添加防火墙规则'), findsOneWidget);
-    });
 
     testWidgets('inline computer rename handles Enter to save and Esc (with IME guard) to cancel', (tester) async {
       useDesktop(tester, const Size(1180, 760));

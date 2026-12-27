@@ -14,7 +14,6 @@ import '../phone/phone_approval.dart';
 import '../companion/companion_state.dart';
 import '../pets/pet_signals.dart' show petHearAlert, petOnScreenProvider;
 import 'app_info.dart';
-import 'android_features.dart';
 import 'bots_state.dart';
 import 'chat_state.dart';
 import 'connection_state.dart';
@@ -261,14 +260,12 @@ class _PhoneAlertPrompt {
 class ChatAlertsController extends Notifier<ChatAlert?> {
   static const _maxBannerQueue = 3;
   static const _inactiveBufferTtl = Duration(seconds: 3);
-  static const _iosPromptPrefKey = 'ios_notify_first_turn_prompted';
 
   final Map<HostRef, (HostConnection, HostAlertTracker)> _trackers = {};
   final List<ChatAlert> _bannerQueue = [];
   final List<({ChatAlert alert, DateTime at})> _inactiveTerminal = [];
   Object _lifetime = Object();
   _PhoneAlertPrompt? _phonePrompt;
-  bool _iosPromptChecked = false;
 
   bool _built = false;
   StreamSubscription<NotifyAction>? _actions;
@@ -365,7 +362,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
   }
 
   Future<NotifyActionResult> respondAction(NotifyAction action) async {
-    if (ref.read(operatingSystemProvider) == 'ohos') return _respondOhosAction(action);
     final attached = _trackers[action.host];
     if (attached == null || !attached.$2.source.connected) return NotifyActionResult.failed;
     final request = attached.$2.approvalFor(action.eventId);
@@ -373,45 +369,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
     try {
       await attached.$1.client.respondApproval(request, action.decision);
       return NotifyActionResult.handled;
-    } catch (_) {
-      return NotifyActionResult.failed;
-    }
-  }
-
-  Future<NotifyActionResult> _respondOhosAction(NotifyAction action) async {
-    final attached = _trackers[action.host];
-    if (attached == null || !attached.$2.source.connected) return NotifyActionResult.failed;
-    final sessionId = action.sessionId;
-    final token = action.requestToken;
-    if (sessionId == null ||
-        token == null ||
-        action.actionId == null ||
-        action.group != notifyGroup(action.host, sessionId) ||
-        action.key != action.eventId) {
-      return NotifyActionResult.gone;
-    }
-    final scope = ref;
-    final lifetime = _lifetime;
-    final generation = attached.$1.client.mux.generation;
-    bool current() =>
-        scope.mounted &&
-        identical(_lifetime, lifetime) &&
-        identical(_trackers[action.host]?.$1.client, attached.$1.client) &&
-        identical(_trackers[action.host]?.$2, attached.$2) &&
-        attached.$2.petRequestMatches(action.eventId, sessionId, token);
-    if (!current()) return NotifyActionResult.gone;
-    if (generation == null) return NotifyActionResult.failed;
-    final request = attached.$2.approvalFor(action.eventId);
-    if (request == null) return NotifyActionResult.gone;
-    try {
-      final sent = await answerPhoneApproval(
-        client: attached.$1.client,
-        generation: generation,
-        request: request,
-        decision: action.decision,
-        current: current,
-      );
-      return sent ? NotifyActionResult.handled : NotifyActionResult.gone;
     } catch (_) {
       return NotifyActionResult.failed;
     }
@@ -531,9 +488,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       onRequestEpochChanged: (host) {
         if (attached()) _cancelPhonePrompt(host: host);
       },
-      onRunningEdge: (_) {
-        if (attached()) _maybePromptIosNotificationPermission();
-      },
       skipApproval: (sessionId) =>
           attached() && scope.exists(chatProvider(sessionId)) && scope.read(chatProvider(sessionId)).autoApprove,
       announceDelay: timing.announce,
@@ -544,21 +498,7 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
   }
 
   void _onReannounce(ChatAlert alert) {
-    if (ref.read(operatingSystemProvider) != 'ohos') {
-      _offerPhonePrompt(alert);
-      return;
-    }
-    if (_offerPhonePrompt(alert) || ref.read(dsBotSessionFilterProvider)(alert.host, alert.sessionId)) return;
-    if (deliveryFor(
-          alert,
-          prefs: ref.read(notifyPrefsProvider),
-          foreground: ref.read(appForegroundProvider),
-          viewed: ref.read(viewedChatProvider),
-          petOnScreen: ref.read(petOnScreenProvider),
-        ) ==
-        AlertDelivery.system) {
-      unawaited(_channel.show(postFor(alert, reAlert: false)));
-    }
+    _offerPhonePrompt(alert);
   }
 
   void markPromptActivity(HostRef host, String sessionId) {
@@ -585,24 +525,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
         fullText: fullText,
       ),
     );
-  }
-
-  void _maybePromptIosNotificationPermission() {
-    if (_iosPromptChecked || ref.read(operatingSystemProvider) != 'ios' || !ref.read(notifyPrefsProvider).enabled) {
-      return;
-    }
-    _iosPromptChecked = true;
-    unawaited(() async {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        if (prefs.getBool(_iosPromptPrefKey) == true) return;
-        final system = await _channel.status();
-        if (!ref.mounted || !system.native || system.enabled) return;
-        await prefs.setBool(_iosPromptPrefKey, true);
-        await _channel.requestPermission();
-        if (ref.mounted) ref.invalidate(notifySystemStatusProvider);
-      } catch (_) {}
-    }());
   }
 
   void _onAlert(ChatAlert alert, {bool ownerWaited = false}) {

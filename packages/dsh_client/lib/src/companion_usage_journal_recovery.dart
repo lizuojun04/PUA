@@ -61,8 +61,7 @@ const _noCheckpointOnClose = 1006;
 }
 
 int? _journalHandleCount(String path) {
-  final unixProc = Platform.isLinux || Platform.isAndroid || Platform.operatingSystem == 'ohos';
-  final handles = Directory(unixProc ? '/proc/self/fd' : '/dev/fd');
+  final handles = Directory('/proc/self/fd');
   try {
     final target = File(path).resolveSymbolicLinksSync();
     var matches = 0;
@@ -73,7 +72,7 @@ int? _journalHandleCount(String path) {
       try {
         final name = handle is Link ? handle.targetSync() : handle.path;
         final bool sameFile;
-        if (unixProc && handle is Link && name.endsWith(' (deleted)')) {
+        if (handle is Link && name.endsWith(' (deleted)')) {
           ownId ??= _openJournalIdentity('/proc/self', entries, target);
           sameFile = ownId != null && _journalDescriptorIdentity('/proc/self', handle) == ownId;
         } else {

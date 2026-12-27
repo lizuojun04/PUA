@@ -264,7 +264,6 @@ final _searchIndexProvider = Provider.autoDispose.family<SettingsSearchIndex, _I
     zh: lookupL10n(AppLocale.zhCN),
     en: lookupL10n(AppLocale.en),
     androidFeatures: key.androidFeatures,
-    ios: !key.desktop && ref.watch(operatingSystemProvider) == 'ios',
     desktop: key.desktop,
   ),
 );
@@ -304,7 +303,7 @@ class _SpotResult extends ConsumerWidget {
         unavailableReason(ref, spot.condition, l10n) ??
         (spot.isEntry ? null : unavailableReason(ref, SettingsIndex.page(spot.page).condition, l10n));
     return ListPageRow(
-      title: spot.titleOn(harmony: ref.watch(operatingSystemProvider) == 'ohos')(l10n),
+      title: spot.title(l10n),
       titleNote: hit.synonym,
       subtitle: reason ?? SettingsIndex.path(spot, l10n).join(' › '),
       onTap: () => onOpen(spot, available: reason == null),
@@ -325,7 +324,7 @@ class _NoResults extends ConsumerWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        FeatureMessage(icon: AppIcons.noResults, title: notHere ? l10n.harmonySearchUnavailable : l10n.searchNoResults),
+        FeatureMessage(icon: AppIcons.noResults, title: notHere ? l10n.runtimeSearchUnavailable : l10n.searchNoResults),
         if (ref.watch(askAiAvailableProvider))
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),

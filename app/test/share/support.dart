@@ -103,7 +103,6 @@ void softShadowTest(String name, Future<void> Function(WidgetTester tester) body
   }, skip: skip);
 }
 
-
 const shareCardKey = ValueKey('card');
 
 Future<void> pumpShareCard(
@@ -174,7 +173,6 @@ Override attachmentsFrom(List<Uint8List> bytes) => sessionImageProvider.override
   return bytes[int.parse(id.substring(1))];
 });
 
-
 Future<Uint8List> samplePhoto(int width, int height, {int seed = 0}) async {
   const palettes = [
     (Color(0xFF9CC3F5), Color(0xFFF6D6B8), Color(0xFF5E8C6A), Color(0xFF3F6B55), Color(0xFFFFF1C9)),
@@ -213,7 +211,6 @@ Future<Uint8List> samplePhoto(int width, int height, {int seed = 0}) async {
 }
 
 String dataImage(Uint8List bytes) => '![](data:image/png;base64,${base64Encode(bytes)})';
-
 
 final _t0 = DateTime(2026, 10, 24, 15, 30);
 
@@ -262,3 +259,16 @@ ChatState shareChatState() {
 }
 
 AssistantChatItem firstReply(ChatState state) => state.items.whereType<AssistantChatItem>().first;
+
+// File and PNG export run on the real clock. pumpAndSettle alone can starve the isolate.
+Future<void> settleShare(WidgetTester tester, {bool Function()? ready}) async {
+  for (var i = 0; i < 250; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump(const Duration(milliseconds: 16));
+    if (ready?.call() ?? (i > 4 && find.byType(CircularProgressIndicator).evaluate().isEmpty)) {
+      await tester.pumpAndSettle();
+      return;
+    }
+  }
+  fail('Share operation did not finish');
+}

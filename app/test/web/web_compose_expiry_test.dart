@@ -14,12 +14,11 @@ import 'support/fake_webview.dart';
 
 Future<void> checkExpiry(
   WidgetTester tester, {
-  required bool ios,
   required bool attached,
   bool concurrent = false,
 }) async {
   SharedPreferences.setMockInitialValues({});
-  debugDefaultTargetPlatformOverride = ios ? TargetPlatform.iOS : TargetPlatform.android;
+  debugDefaultTargetPlatformOverride = TargetPlatform.android;
   try {
     final platform = FakeWebViewPlatform();
     WebViewPlatform.instance = platform;
@@ -60,7 +59,7 @@ Future<void> checkExpiry(
       );
       expect((await live).text, true);
     } else {
-      expect(emitted, ios ? isEmpty : hasLength(1), reason: 'only iOS expires its unsent compose');
+      expect(emitted, hasLength(1));
     }
     expect(platform.controller.scripts.where((s) => s.startsWith('window.__dshAppOpen &&')), hasLength(1));
   } finally {
@@ -73,15 +72,13 @@ Future<void> checkExpiry(
 void main() {
   for (final attached in [false, true]) {
     final ready = attached ? 'loading page finishes' : 'page attaches';
-    for (final ios in [true, false]) {
+    for (final ios in [false]) {
       testWidgets('${ios ? 'iOS drops expired compose' : 'Android preserves queued compose'} when $ready', (
         tester,
       ) async {
-        await checkExpiry(tester, ios: ios, attached: attached);
+        await checkExpiry(tester, attached: attached);
       });
     }
-    testWidgets('iOS expiring one compose preserves the other when $ready', (tester) async {
-      await checkExpiry(tester, ios: true, attached: attached, concurrent: true);
-    });
+
   }
 }

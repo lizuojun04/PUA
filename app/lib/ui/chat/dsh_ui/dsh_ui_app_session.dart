@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -40,7 +39,7 @@ abstract final class DshAppTiming {
   static const lookSettle = Duration(milliseconds: 160);
 }
 
-double get dshAppHiddenOpacity => defaultTargetPlatform == TargetPlatform.iOS ? 0.01 : 0;
+double get dshAppHiddenOpacity => 0;
 
 bool get dshAppWebViewSupported => debugDshAppWebView ?? WebViewPlatform.instance != null;
 

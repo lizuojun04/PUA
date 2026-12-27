@@ -317,7 +317,7 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
         } on PathNotFoundException {
           continue;
         } on FileSystemException catch (error) {
-          final linkLoop = Platform.isWindows ? 1921 : (Platform.isMacOS || Platform.isIOS ? 62 : 40);
+          const linkLoop = 40;
           if (type == FileSystemEntityType.link && error.osError?.errorCode == linkLoop) continue;
           _hostUsageAwaitingImport = true;
           return (changed: changed, ready: false);
@@ -482,7 +482,7 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
         }
       } on SqliteException catch (error) {
         if (error.resultCode != SqlError.SQLITE_CORRUPT && error.resultCode != SqlError.SQLITE_NOTADB) return _isolationError(error);
-        if (!locked && !Platform.isWindows) {
+        if (!locked) {
           probe?.close();
           final claim = _claimDamagedJournal(path);
           probe = claim.probe;
@@ -511,7 +511,7 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
       if (Platform.isLinux && _linuxPeerHoldsJournal(path)) {
         return _JournalIsolation.retryAfterRelease;
       }
-      final moved = _moveUnreadableUsageJournal(path, code, primaryFirst: Platform.isWindows && !locked, releaseProbe: () {
+      final moved = _moveUnreadableUsageJournal(path, code, releaseProbe: () {
         probe?.close();
         probe = null;
       });
@@ -523,12 +523,12 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
     }
   }
 
-  static bool _moveUnreadableUsageJournal(String path, int code, {bool primaryFirst = false, void Function()? releaseProbe}) {
+  static bool _moveUnreadableUsageJournal(String path, int code, {void Function()? releaseProbe}) {
     final aside = '$path.unreadable-${uuidV4()}';
     log('Isolating unreadable usage journal (SQLite $code)', name: 'companion.usage');
     final moved = <String>[];
     try {
-      final members = primaryFirst ? ['', '-journal', '-wal', '-shm'] : ['-journal', '-wal', '-shm', ''];
+      const members = ['-journal', '-wal', '-shm', ''];
       for (final suffix in members) {
         final member = File('$path$suffix');
         if (suffix.isNotEmpty && !member.existsSync()) continue;
@@ -547,10 +547,10 @@ extension CompanionHostUsageJournal on CompanionMemoryStore {
         }
       }
       final errno = error.osError?.errorCode;
-      final sharingViolation = errno == 32 || (Platform.isWindows && (errno == 5 || errno == 33));
+      final sharingViolation = errno == 32;
       if (restored && sharingViolation && releaseProbe != null) {
         releaseProbe();
-        return _moveUnreadableUsageJournal(path, code, primaryFirst: primaryFirst);
+        return _moveUnreadableUsageJournal(path, code);
       }
       log('Could not move unreadable usage journal (SQLite $code)', name: 'companion.usage');
       return false;

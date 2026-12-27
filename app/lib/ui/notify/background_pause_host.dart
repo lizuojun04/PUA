@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../runtime/background_pause.dart';
-import '../../runtime/continued_run.dart';
 import '../theme/app_icons.dart';
 import 'background_net_host.dart';
 
@@ -49,7 +48,6 @@ class _BackgroundPauseHostState extends ConsumerState<BackgroundPauseHost> {
   @override
   Widget build(BuildContext context) {
     ref.watch(backgroundPauseProvider.select((_) => null));
-    ref.watch(continuedRunProvider);
     return const SizedBox.shrink();
   }
 }
@@ -69,7 +67,7 @@ class BackgroundPauseLayer extends ConsumerWidget {
             ? BackgroundLinePill(
                 key: const ValueKey('background-pause'),
                 icon: AppIcons.paused,
-                text: context.l10n.harmonyPausedInBackground,
+                text: context.l10n.runtimePausedInBackground,
                 onDismiss: ref.read(backgroundPauseProvider.notifier).dismiss,
               )
             : null,

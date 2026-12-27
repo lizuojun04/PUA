@@ -88,7 +88,7 @@ String diagnosticsErrorText(Object error) => switch (error) {
 };
 
 String diagnosticsSavedText(String where) => savedInChosenPlace(where)
-    ? appL10n.harmonySaved
+    ? appL10n.runtimeSaved
     : appL10n.stateDiagnosticsSaved(where.replaceFirst(RegExp(r'^Download/'), appL10n.stateDownloadsPrefix));
 
 final diagnosticsExporterProvider = Provider<DiagnosticsExporter>(

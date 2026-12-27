@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -24,18 +24,11 @@ function splitPath(value) {
 }
 
 function dedupePath(entries) {
-  const win = process.platform === 'win32';
   const seen = new Set();
   const kept = [];
   for (const entry of entries) {
     if (!entry) continue;
-    let key = win ? entry.replace(/\//g, '\\') : entry;
-    if (win) {
-      if (!/^[a-zA-Z]:\\$/.test(key)) key = key.replace(/\\+$/, '');
-      key = key.toLowerCase();
-    } else if (key.length > 1) {
-      key = key.replace(/\/+$/, '');
-    }
+    const key = entry.length > 1 ? entry.replace(/\/+$/, '') : entry;
     if (seen.has(key)) continue;
     seen.add(key);
     kept.push(entry);
@@ -43,67 +36,10 @@ function dedupePath(entries) {
   return kept;
 }
 
-function pathKeyOf(env) {
-  return (process.platform === 'win32' ? Object.keys(env).find(k => k.toUpperCase() === 'PATH') : undefined) ?? 'PATH';
-}
-
 function withNodeDir(env) {
-  const key = pathKeyOf(env);
+  const key = 'PATH';
   const merged = dedupePath([join(dirname(home), 'bin'), dirname(process.execPath), join(homedir(), '.local/bin'), ...splitPath(env[key])]);
   return { ...env, [key]: merged.join(delimiter) };
-}
-
-function expandWinVars(text, lookup, maxDepth = 32) {
-  const walk = (value, depth, stack) => {
-    if (depth >= maxDepth || !value.includes('%')) return value;
-    return value.replace(/%([^%\r\n]+)%/g, (match, name) => {
-      const upper = name.toUpperCase();
-      if (stack.has(upper)) return match;
-      const resolved = lookup(upper);
-      if (resolved === undefined) return match;
-      const next = new Set(stack);
-      next.add(upper);
-      return walk(String(resolved), depth + 1, next);
-    });
-  };
-  return walk(String(text ?? ''), 0, new Set());
-}
-
-function parseRegValues(stdout) {
-  const map = {};
-  for (const line of String(stdout ?? '').split(/\r?\n/)) {
-    const match = /^\s{4}(.+?)\s{4}(REG_[A-Z0-9_]+)\s{4}(.*)$/.exec(line);
-    if (!match) continue;
-    const name = match[1].trim();
-    if (name && name !== '(Default)') map[name.toUpperCase()] = match[3];
-  }
-  return map;
-}
-
-function queryReg(key) {
-  const sysRoot = process.env.SystemRoot || process.env.SYSTEMROOT || 'C:\\Windows';
-  const reg = join(sysRoot, 'System32', 'reg.exe');
-  return new Promise(resolve => {
-    try {
-      execFile(existsSync(reg) ? reg : 'reg.exe', ['query', key], { timeout: 3000, killSignal: 'SIGKILL', windowsHide: true }, (_err, stdout) => {
-        resolve(parseRegValues(stdout));
-      });
-    } catch { resolve({}); }
-  });
-}
-
-async function windowsEnvironment() {
-  const [userReg, sysReg] = await Promise.all([
-    queryReg('HKCU\\Environment'),
-    queryReg('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'),
-  ]);
-  const procUpper = new Map(Object.entries(process.env).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k.toUpperCase(), v]));
-  const lookup = upper => procUpper.get(upper) ?? userReg[upper] ?? sysReg[upper];
-  const userPath = expandWinVars(userReg.PATH ?? '', lookup);
-  const sysPath = expandWinVars(sysReg.PATH ?? '', lookup);
-  const key = pathKeyOf(process.env);
-  const merged = dedupePath([...splitPath(process.env[key]), ...splitPath(userPath), ...splitPath(sysPath), dirname(process.execPath)]);
-  return { [key]: merged.join(delimiter) };
 }
 
 function probeShell(shell, args, mark) {
@@ -145,9 +81,8 @@ async function shellEnvironment() {
   const noProbe = Object.entries(process.env)
     .find(([k]) => k.toUpperCase() === 'PUA_NO_HOST_ENV_PROBE')?.[1]?.trim().toLowerCase();
   if (noProbe === '1' || noProbe === 'true') return {};
-  if (process.platform === 'win32') return windowsEnvironment();
   const raw = (process.env.SHELL ?? '').trim();
-  const shell = raw && ALLOWED_SHELLS.has(basename(raw).toLowerCase()) ? raw : (process.platform === 'darwin' ? '/bin/zsh' : '/bin/sh');
+  const shell = raw && ALLOWED_SHELLS.has(basename(raw).toLowerCase()) ? raw : '/bin/sh';
   const shellName = basename(shell).toLowerCase();
   const mark = `__dsh_go_env_${randomBytes(6).toString('hex')}__`;
   const quoted = `'${process.execPath.replace(/'/g, "'\\''")}'`;
@@ -172,9 +107,9 @@ for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
 function run(version, env) {
   return new Promise(resolve => {
     const log = openSync(join(home, 'last-run.log'), 'w', 0o600);
-    const childEnv = withNodeDir({ ...process.env, ...env, PUA_HOST_SUPERVISED: '1' });
+    const childEnv = withNodeDir({ ...process.env, ...env, PUA_HOST_SUPERVISED: '1', PUA_BUILD: version.hash, PUA_HOST_BUILD: version.hostBuild });
     child = spawn(process.execPath, [join(home, 'versions', version.hash, 'bin', 'pua.js'), 'serve', ...process.argv.slice(2)], {
-      env: childEnv, cwd: homedir(), windowsHide: true, stdio: ['ignore', 'ignore', log],
+      env: childEnv, cwd: homedir(), stdio: ['ignore', 'ignore', log],
     });
     closeSync(log);
     child.once('error', () => resolve(1));

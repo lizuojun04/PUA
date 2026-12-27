@@ -12,7 +12,7 @@ export async function updateStandalone({ file, spec, env }, signal, onProgress) 
   const original = await realpath(current);
   const layout = async dir => JSON.parse(await readFile(join(dir, 'codex-package.json'), 'utf8'));
   const { target, variant } = await layout(current);
-  if (variant !== 'codex' || !/^(x86_64|aarch64)-(unknown-linux-(musl|gnu)|apple-darwin)$/.test(target) ||
+  if (variant !== 'codex' || !/^(x86_64|aarch64)-unknown-linux-(musl|gnu)$/.test(target) ||
       !(await lstat(current)).isSymbolicLink() || await realpath(file) !== await realpath(join(current, 'bin/codex')))
     throw Error('Use the original installer for this Codex layout.');
   const name = 'codex-package-' + target + '.tar.gz';

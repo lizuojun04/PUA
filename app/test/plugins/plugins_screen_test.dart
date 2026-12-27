@@ -49,8 +49,6 @@ void main() {
       ('android', HostKind.local, false, true),
       ('android', HostKind.local, true, false),
       ('android', HostKind.ssh, false, false),
-      ('ohos', HostKind.local, false, false),
-      ('ios', HostKind.local, false, false),
     ]) {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(
@@ -307,10 +305,7 @@ void main() {
   });
 
   group('插件市场', () {
-    Future<void> openCommunity(
-      WidgetTester tester, {
-      HostConnection? host,
-    }) async {
+    Future<void> openCommunity(WidgetTester tester, {HostConnection? host}) async {
       await pumpScreen(tester, tab: PluginsTab.market, host: host);
       await tester.tap(find.text('社区目录'));
       await tester.pumpAndSettle();

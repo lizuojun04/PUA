@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 const NAME = 'pua';
 
 const run = (file, args, input) => new Promise((resolve, reject) => {
-  const child = execFile(file, args, { timeout: 15_000, windowsHide: true }, (failure, stdout, stderr) => {
+  const child = execFile(file, args, { timeout: 15_000 }, (failure, stdout, stderr) => {
     if (failure) reject(Object.assign(new Error(stderr.trim() || failure.message), { code: failure.code }));
     else resolve(stdout);
   });
@@ -19,7 +19,6 @@ async function put(file, text) {
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, text, { mode: 0o600 });
 }
-const xml = text => text.replace(/[&<>]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char]);
 const unitArg = text => `"${text.replace(/["\\]/g, '\\$&').replaceAll('%', '%%').replaceAll('$', '$$$$')}"`;
 const cronArg = text => `'${text.replaceAll("'", "'\\''").replaceAll('%', '\\%')}'`;
 
@@ -69,41 +68,7 @@ const cron = node => {
   };
 };
 
-const launchd = node => {
-  const file = join(homedir(), 'Library', 'LaunchAgents', `io.github.ccch1mneyyy.${NAME}.plist`);
-  const text = script => `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>io.github.ccch1mneyyy.${NAME}</string>
-  <key>ProgramArguments</key><array><string>${xml(node)}</string><string>${xml(script)}</string></array>
-  <key>RunAtLoad</key><true/>
-</dict></plist>
-`;
-  return {
-    on: () => readFile(file).then(() => true, () => false),
-    current: script => has(file, text(script)),
-    enable: script => put(file, text(script)),
-    disable: () => rm(file, { force: true }),
-  };
-};
-
-const registry = node => {
-  const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
-  const command = script => `conhost.exe --headless "${node}" "${script}"`;
-  return {
-    on: () => works('reg', ['query', key, '/v', NAME]),
-    async current(script) {
-      const result = await run('reg', ['query', key, '/v', NAME]).catch(() => '');
-      return /\bREG_SZ\s+(.+)/.exec(result)?.[1].trim() === command(script);
-    },
-    enable: script => run('reg', ['add', key, '/v', NAME, '/t', 'REG_SZ', '/f', '/d', command(script)]),
-    disable: () => run('reg', ['delete', key, '/v', NAME, '/f']),
-  };
-};
-
 async function mechanism(node) {
-  if (process.platform === 'win32') return registry(node);
-  if (process.platform === 'darwin') return launchd(node);
   if (await works('systemctl', ['--user', 'show-environment'])) return systemd(node);
   if (await run('crontab', ['-l']).then(() => true, failure => failure.code === 1)) return cron(node);
 }

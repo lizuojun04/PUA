@@ -286,12 +286,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    testWidgets('on HarmonyOS names no Android', (tester) async {
-      await form(tester, 'ohos');
-      expect(find.text(zh.harmonyPasswordStorageHelp), findsOneWidget);
-      expect(find.textContaining('Android'), findsNothing);
-    });
-
     testWidgets('on Android as ever', (tester) async {
       await form(tester, 'android');
       expect(find.text(zh.remotePasswordStorageHelp), findsOneWidget);

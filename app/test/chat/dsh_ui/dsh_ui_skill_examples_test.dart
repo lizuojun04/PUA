@@ -7,8 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _skillDir = 'assets/skills/pua-visual';
 const _kotlin = 'android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/GuestSetup.kt';
-const _swift = 'ios/Runner/EngineChannel.swift';
-const _arkts = 'ohos/entry/src/main/ets/runtime/RuntimeController.ets';
 
 final _card = RegExp(r'^```dsh-ui\r?\n([\s\S]*?)\r?\n```\s*$', multiLine: true);
 
@@ -45,29 +43,6 @@ List<String> _kotlinSection(String name) {
     for (final line in source.substring(start, end).split('\n'))
       if (margin.firstMatch(line) case final m?) m.group(1)!,
   ]);
-}
-
-List<String> _swiftSection() {
-  final lines = File(_swift).readAsStringSync().split('\n');
-  final open = lines.indexWhere((l) => l.trim() == 'if visualReplies {') + 1;
-  expect(lines[open].trim(), 'text += """');
-  final close = lines.indexWhere((l) => l.trim() == '"""', open + 1);
-  final indent = lines[close].indexOf('"""');
-  return _trimBlank([
-    for (final line in lines.sublist(open + 1, close)) line.length <= indent ? line.trim() : line.substring(indent),
-  ]);
-}
-
-List<String> _arktsSection() {
-  final source = File(_arkts).readAsStringSync();
-  final start = source.indexOf('if (visual) text += ');
-  final end = source.indexOf(';\n', start);
-  final literal = RegExp(r"'((?:[^'\\]|\\.)*)'");
-  final text = [
-    for (final m in literal.allMatches(source.substring(start, end)))
-      m.group(1)!.replaceAllMapped(RegExp(r'\\(.)'), (e) => e.group(1) == 'n' ? '\n' : e.group(1)!),
-  ].join();
-  return _trimBlank(text.split('\n'));
 }
 
 List<String> _trimBlank(List<String> lines) {
@@ -132,11 +107,9 @@ void main() {
   });
 
   group('the always-on section', () {
-    test('is the same on Android, iOS and HarmonyOS', () {
+    test('introduces the Android visual response format', () {
       final kotlin = _kotlinSection('DSH_UI_SECTION');
       expect(kotlin.first, '## 可视化回复（dsh-ui）');
-      expect(_swiftSection(), kotlin);
-      expect(_arktsSection(), kotlin);
     });
 
     test('stays short, sends the model to the skill and its example parses', () {

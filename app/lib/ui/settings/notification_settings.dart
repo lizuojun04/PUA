@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../runtime/runtime_state.dart';
-import '../../state/android_features.dart';
 import '../../state/hosts_state.dart';
 import '../../state/live_activity_state.dart';
 import '../../state/notify_state.dart';
@@ -86,17 +84,11 @@ class NotificationSettingsPage extends ConsumerStatefulWidget {
 
 class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsPage>
     with _RefreshOnResume<NotificationSettingsPage> {
-  bool get _ohos => ref.read(operatingSystemProvider) == 'ohos';
-  bool get _ios => wordsForIos || ref.read(operatingSystemProvider) == 'ios';
 
   void _settingsFailed() => ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(
-        _ios
-            ? appL10n.iosNotificationSettingsFailed
-            : _ohos
-            ? appL10n.harmonyNotificationSettingsFailed
-            : appL10n.pluginsNotificationSettingsFailed,
+        appL10n.pluginsNotificationSettingsFailed,
       ),
     ),
   );
@@ -104,34 +96,19 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
   Future<void> _openSystem({String? channel}) async {
     final opened = await ref.read(notifyChannelProvider).openSettings(channel: channel);
     if (!mounted) return;
-    _readAgainOnHarmony();
     if (!opened) _settingsFailed();
   }
 
   Future<void> _enableNotifications() async {
-    if (_ios) {
-      final granted = await ref.read(notifyChannelProvider).requestPermission();
-      if (!mounted) return;
-      ref.invalidate(notifySystemStatusProvider);
-      if (granted) return;
-    }
     await _openSystem();
   }
 
   Future<void> _toggleEnabled(bool value, NotifySystemStatus system) async {
     await ref.read(notifyPrefsProvider.notifier).setEnabled(value);
-    if (value && _ios && !system.enabled) {
-      await ref.read(notifyChannelProvider).requestPermission();
-      if (mounted) ref.invalidate(notifySystemStatusProvider);
-    }
   }
 
   Future<void> _sendTestNotification() async {
     final channel = ref.read(notifyChannelProvider);
-    if (_ios && !(await channel.status()).enabled) {
-      await channel.requestPermission();
-      if (mounted) ref.invalidate(notifySystemStatusProvider);
-    }
     if (!mounted) return;
     final sent = await channel.tryShow(
       NotifyPost(
@@ -155,12 +132,6 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
     );
   }
 
-  void _readAgainOnHarmony() {
-    if (!_ohos) return;
-    ref.invalidate(notifySystemStatusProvider);
-    ref.invalidate(liveSystemStatusProvider);
-  }
-
   Widget? _systemNote(NotifySystemStatus system) {
     if (system.allOpen) return null;
     final String title;
@@ -171,9 +142,6 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
       title = appL10n.pluginsSystemNotificationsOff;
       text = appL10n.pluginsBackgroundNoAlerts;
       onOpen = () => unawaited(_enableNotifications());
-    } else if (_ohos) {
-      title = appL10n.harmonyAlertsOffTitle;
-      text = appL10n.harmonyAlertsOffText;
     } else if (!system.attention) {
       title = appL10n.pluginsApprovalNotificationsOff;
       text = appL10n.pluginsBackgroundNoApprovalAlerts;
@@ -211,15 +179,7 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
     final String title;
     final String text;
     final VoidCallback onOpen;
-    if (_ohos) {
-      title = appL10n.harmonyLiveBlockedTitle;
-      text = appL10n.harmonyLiveBlockedText;
-      onOpen = () => unawaited(_openLive());
-    } else if (_ios) {
-      title = appL10n.liveBlockedTitle;
-      text = appL10n.liveIosBlockedText;
-      onOpen = () => unawaited(_openLive());
-    } else if (live.channelBlocked) {
+    if (live.channelBlocked) {
       title = appL10n.liveChannelBlockedTitle;
       text = appL10n.liveChannelBlockedText;
       onOpen = () => unawaited(_openLive());
@@ -258,8 +218,8 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
     );
   }
 
-  String? _liveDiagnostic(L10n l10n, LiveSystemStatus? live, bool ohos) {
-    if (ohos || live == null || !live.native || live.readFailed) return null;
+  String? _liveDiagnostic(L10n l10n, LiveSystemStatus? live) {
+    if (live == null || !live.native || live.readFailed) return null;
     final hasDetails =
         live.backend != 'none' || live.supported || live.channelBlocked || live.focusNeedsEnable || live.sdk != null;
     if (!hasDetails) return null;
@@ -267,7 +227,6 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
       'android16+xiaomi_focus' => l10n.liveDiagBackendBoth,
       'android16' => l10n.liveDiagBackendAndroid16,
       'xiaomi_focus' => l10n.liveDiagBackendFocus,
-      'activitykit' => l10n.liveDiagBackendIos,
       _ => live.focusNeedsEnable
           ? l10n.liveDiagBackendFocus
           : live.canPromote
@@ -289,7 +248,6 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
   Future<void> _openLive() async {
     final opened = await ref.read(notifyChannelProvider).openLiveSettings();
     if (!mounted) return;
-    _readAgainOnHarmony();
     if (!opened) _settingsFailed();
   }
 
@@ -300,21 +258,15 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
     final notifier = ref.read(notifyPrefsProvider.notifier);
     final system = ref.watch(notifySystemStatusProvider).value ?? const NotifySystemStatus();
     final live = ref.watch(liveSystemStatusProvider).value;
-    final ohos = ref.watch(operatingSystemProvider) == 'ohos';
-    final ios = wordsForIos || ref.watch(operatingSystemProvider) == 'ios';
-    final liveSupported = ohos
-        ? (live == null || live.readFailed || live.ordinaryFallback)
-        : (live == null || live.supported || live.focusNeedsEnable);
+    final liveSupported = (live == null || live.supported || live.focusNeedsEnable);
     final on = prefs.enabled;
     final note = on ? _systemNote(system) : null;
     final liveBlocked =
         on &&
         prefs.live &&
         live != null &&
-        (ohos
-            ? live.ordinaryFallback && !live.ordinaryAllowed
-            : liveSupported && (!live.allowed || live.channelBlocked || live.focusNeedsEnable));
-    final liveDiag = _liveDiagnostic(l10n, live, ohos);
+        (liveSupported && (!live.allowed || live.channelBlocked || live.focusNeedsEnable));
+    final liveDiag = _liveDiagnostic(l10n, live);
 
     return AppPage.list(
       title: l10n.pluginsNotifications,
@@ -334,13 +286,7 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
         SettingsSection(
           title: l10n.pluginsAlerts,
           footer: Text(
-            ohos
-                ? (ref.watch(localRuntimeProvider.select((s) => s.status.longTaskEligible))
-                      ? l10n.harmonyAlertsRequirementLong
-                      : l10n.harmonyAlertsRequirement)
-                : ios
-                ? l10n.iosRemoteAlertsRequirement
-                : l10n.pluginsRemoteAlertsRequirement,
+            l10n.pluginsRemoteAlertsRequirement,
           ),
           children: [
             SettingsSwitchTile(
@@ -371,19 +317,15 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
         ),
         if (liveBlocked) _liveNote(live),
         SettingsSection(
-          title: ohos ? l10n.harmonyLiveTitle : l10n.liveSettingsTitle,
+          title: l10n.liveSettingsTitle,
           footer: liveDiag == null
               ? Text(
-                  ohos
-                      ? l10n.harmonyLiveFooter
-                      : ios
-                      ? l10n.liveIosFooter
-                      : l10n.liveSettingsFooter,
+                  l10n.liveSettingsFooter,
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(ios ? l10n.liveIosFooter : l10n.liveSettingsFooter),
+                    Text(l10n.liveSettingsFooter),
                     const SizedBox(height: 4),
                     Text(liveDiag),
                   ],
@@ -391,12 +333,8 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
           children: [
             SettingsSwitchTile(
               spot: Spots.notifyLive,
-              title: ohos ? l10n.harmonyLiveSwitch : null,
-              subtitle: ohos
-                  ? (liveSupported ? l10n.harmonyLiveSubtitle : l10n.harmonyLiveUnavailable)
-                  : ios
-                  ? (liveSupported ? l10n.liveIosSubtitle : l10n.liveIosUnsupported)
-                  : liveSupported
+              title: null,
+              subtitle: liveSupported
                   ? l10n.liveSettingsSubtitle
                   : l10n.liveUnsupported,
               value: prefs.live && liveSupported,
@@ -406,15 +344,11 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
         ),
         SettingsSection(
           title: l10n.pluginsSystemSettings,
-          footer: Text(ohos ? l10n.harmonyLockScreenPrivacy : l10n.pluginsLockScreenPrivacy),
+          footer: Text(l10n.pluginsLockScreenPrivacy),
           children: [
             SettingsTile(
               spot: Spots.notifySystem,
-              subtitle: ohos
-                  ? l10n.harmonyEnableBanner
-                  : ios
-                  ? l10n.iosEnableBanners
-                  : l10n.pluginsEnableFloatingNotifications,
+              subtitle: l10n.pluginsEnableFloatingNotifications,
               onTap: () => unawaited(_openSystem()),
             ),
             ListPageRow(

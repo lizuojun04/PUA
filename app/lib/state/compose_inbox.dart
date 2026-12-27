@@ -46,49 +46,39 @@ class ComposeRequest {
     int heldBytes = 0,
     int maxBytes = maxMessageBytes,
   }) async {
-    try {
-      final load = read ?? (path) => File(path).readAsBytes();
-      final attachments = <DraftAttachment>[];
-      final problems = [for (final s in share.skipped) skippedText(s)];
-      var used = heldBytes;
-      for (final file in share.files) {
-        final length = read == null ? _fileLength(file.path) : null;
-        if (length != null && used + length > maxBytes) {
-          problems.add(appL10n.stateAttachmentTotalLimit);
-          if (read == null && share.consumption == null) _discard(file.path);
-          continue;
-        }
-        final Uint8List bytes;
-        try {
-          bytes = await load(file.path);
-        } catch (_) {
-          problems.add(appL10n.stateShareReadFailed(file.name));
-          continue;
-        } finally {
-          if (read == null && share.consumption == null) _discard(file.path);
-        }
-        final attachment = DraftAttachment.sniff(file.name, bytes);
-        final problem = attachmentProblem(attachment) ?? attachmentBudgetProblem(used, attachment, limit: maxBytes);
-        if (problem != null) {
-          problems.add(problem);
-        } else {
-          attachments.add(attachment);
-          used += attachment.size;
-        }
+    final load = read ?? (path) => File(path).readAsBytes();
+    final attachments = <DraftAttachment>[];
+    final problems = [for (final s in share.skipped) skippedText(s)];
+    var used = heldBytes;
+    for (final file in share.files) {
+      final length = read == null ? _fileLength(file.path) : null;
+      if (length != null && used + length > maxBytes) {
+        problems.add(appL10n.stateAttachmentTotalLimit);
+        if (read == null) _discard(file.path);
+        continue;
       }
-      return ComposeRequest(text: share.composedText, attachments: attachments, problems: problems);
-    } finally {
-      final consumption = share.consumption;
-      if (consumption != null) unawaited(consumption.finish());
+      final Uint8List bytes;
+      try {
+        bytes = await load(file.path);
+      } catch (_) {
+        problems.add(appL10n.stateShareReadFailed(file.name));
+        continue;
+      } finally {
+        if (read == null) _discard(file.path);
+      }
+      final attachment = DraftAttachment.sniff(file.name, bytes);
+      final problem = attachmentProblem(attachment) ?? attachmentBudgetProblem(used, attachment, limit: maxBytes);
+      if (problem != null) {
+        problems.add(problem);
+      } else {
+        attachments.add(attachment);
+        used += attachment.size;
+      }
     }
+    return ComposeRequest(text: share.composedText, attachments: attachments, problems: problems);
   }
 
   static void discardShare(IncomingShare share) {
-    final consumption = share.consumption;
-    if (consumption != null) {
-      unawaited(consumption.finish());
-      return;
-    }
     for (final file in share.files) {
       _discard(file.path);
     }

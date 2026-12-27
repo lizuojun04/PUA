@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../desktop/platform.dart';
 import '../performance/performance_state.dart';
-import '../secrets/secure_storage.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'provider_keys.dart';
 import 'read_list_epoch.dart';
 
@@ -144,7 +144,7 @@ class SettingsController extends Notifier<AppSettings> {
   static const _foldTurnsKey = 'fold_completed_turns';
   static const _visualRepliesKey = 'visual_replies';
   static const _hiveAcrossKey = 'hive_across';
-  static const _secure = AppSecureStorage();
+  static const _secure = FlutterSecureStorage();
   late Future<void> _loaded;
 
   @override

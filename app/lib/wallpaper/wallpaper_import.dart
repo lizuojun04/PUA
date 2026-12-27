@@ -29,7 +29,7 @@ class WallpaperImport {
          action: 'wallpaper',
        );
 
-  static bool get videosHere => Platform.operatingSystem != 'ohos';
+  static const videosHere = true;
 
   final Future<Directory> Function() directory;
   final LaunchImport _launch;

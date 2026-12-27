@@ -1,19 +1,13 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// a copy, so the one-line source headers are not enough. Copyright holders and licences match
 void registerThirdPartyLicenses({String? os}) {
-  final harmony = (os ?? Platform.operatingSystem) == 'ohos';
   LicenseRegistry.addLicense(
-    () => Stream<LicenseEntry>.fromIterable([..._copiedCode, ...harmony ? _inTheHap : _inTheApk, ..._iconsAndData]),
+    () => Stream<LicenseEntry>.fromIterable([..._copiedCode, ..._inTheApk, ..._iconsAndData]),
   );
   LicenseRegistry.addLicense(() async* {
-    if (!harmony) {
-      final bundledNotices = await rootBundle.loadString('assets/licenses/webrtc-150.7871.04.md');
-      yield LicenseEntryWithLineBreaks(<String>['WebRTC'], '$_webrtcBsd\n$bundledNotices');
-    }
+    final bundledNotices = await rootBundle.loadString('assets/licenses/webrtc-150.7871.04.md');
+    yield LicenseEntryWithLineBreaks(<String>['WebRTC'], '$_webrtcBsd\n$bundledNotices');
     final unicodeNotice = await rootBundle.loadString('assets/licenses/unicode-15.0.txt');
     yield LicenseEntryWithLineBreaks(<String>['Unicode Character Database (15.0.0)'], unicodeNotice);
     // give them; each package's own LICENSE file, verbatim.
@@ -29,11 +23,9 @@ void registerThirdPartyLicenses({String? os}) {
     yield LicenseEntryWithLineBreaks(<String>[
       'YAML (eemeli/yaml)',
     ], await rootBundle.loadString('assets/licenses/yaml-2.9.1-LICENSE.txt'));
-    if (!harmony) {
-      yield LicenseEntryWithLineBreaks(<String>[
+    yield LicenseEntryWithLineBreaks(<String>[
         'Streaming Zipformer zh-en (sherpa-onnx)',
       ], await rootBundle.loadString('assets/licenses/streaming-asr-model-APACHE-2.0.txt'));
-    }
   });
 }
 
@@ -67,11 +59,6 @@ const _inTheApk = <LicenseEntry>[
 ];
 
 /// packages, whose own licence texts go with the runtime in the package.
-const _inTheHap = <LicenseEntry>[
-  LicenseEntryWithLineBreaks(<String>['Node.js'], _nodeMit),
-  LicenseEntryWithLineBreaks(<String>['HarmonyOS runtime packages'], _harmonyRuntimeNotice),
-];
-
 const _iconsAndData = <LicenseEntry>[
   LicenseEntryWithLineBreaks(<String>['Phosphor Icons'], _phosphorMit),
   LicenseEntryWithLineBreaks(<String>['Material Icons'], _materialIconsNotice + _apache2),
@@ -79,14 +66,6 @@ const _iconsAndData = <LicenseEntry>[
   LicenseEntryWithLineBreaks(<String>['Lobe Icons'], _lobeIconsMit),
 ];
 
-const _harmonyRuntimeNotice = '''
-just-bash 3.6.0, isomorphic-git 1.44.9, re2js 1.3.3 and the packages they depend on (91 in all)
-run the on-device engine's shell, search and Git on HarmonyOS. Each one keeps its own licence:
-the texts are in the runtime this app unpacks, under runtime/ohos/licenses/texts, and listed in
-runtime/ohos/licenses/README.md in the source.
-''';
-
-/// The MIT terms; each MIT entry puts its own copyright line above them.
 const _mitTerms = '''
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -106,16 +85,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ''';
-const _nodeMit =
-    '''
-Node.js 24.22.3 (Android) / 24.22.1 (iOS, HarmonyOS)
-Copyright Node.js contributors. All rights reserved.
-
-$_mitTerms
-Node.js bundles third-party components under their own licences, listed in the LICENSE file
-of its source release.
-''';
-
 const _pipilotMit = '''
 MIT License
 

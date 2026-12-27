@@ -7,7 +7,6 @@ import '../../../l10n/l10n.dart';
 import '../../../plugins/native/native_capabilities.dart';
 import '../../../plugins/native/native_model.dart';
 import '../../../plugins/native/native_state.dart';
-import '../../../state/android_features.dart';
 import '../../../state/hosts_state.dart';
 import '../../common/empty_view.dart';
 import '../../common/list_page_row.dart';
@@ -121,18 +120,14 @@ class NativePluginSection extends ConsumerWidget {
             Builder(
               builder: (context) {
                 final on = ref.watch(nativeVoiceConsentProvider)[NativeVoiceConsents.keyOf(host, package)] == true;
-                final cannot =
-                    ref.watch(operatingSystemProvider) == 'ohos' &&
-                    !(ref.watch(nativePlatformFeaturesProvider).value?.contains('voice') ?? true);
                 void set(bool value) => ref.read(nativeVoiceConsentProvider.notifier).set(host, package, value);
                 return MergeSemantics(
                   child: ListPageRow(
                     key: const ValueKey('native-switch-voice'),
                     icon: AppIcons.voice,
                     title: l10n.plugslotsVoiceSwitch,
-                    subtitle: cannot ? l10n.harmonyPluginVoiceUnavailable : null,
-                    onTap: cannot ? null : () => set(!on),
-                    trailing: Switch.adaptive(value: on && !cannot, onChanged: feelToggle(cannot ? null : set)),
+                    onTap: () => set(!on),
+                    trailing: Switch.adaptive(value: on, onChanged: feelToggle(set)),
                   ),
                 );
               },

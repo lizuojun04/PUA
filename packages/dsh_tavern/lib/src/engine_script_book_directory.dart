@@ -186,7 +186,7 @@ extension _ScriptBookDirectory on _ScriptCoordinator {
       }
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
-      if (code != 2 && (!Platform.isWindows || code != 3)) {
+      if (code != 2) {
         rethrow;
       }
     }

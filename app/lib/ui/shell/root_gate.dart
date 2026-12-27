@@ -5,9 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../l10n/l10n.dart';
 import '../../launch/launch_state.dart';
-import '../../launch/startup_trace.dart';
 import '../../runtime/local_footprint.dart';
 import '../../desktop/platform.dart';
 import '../../desktop/desktop_layout_state.dart';
@@ -22,7 +20,6 @@ import '../../state/android_features.dart';
 import '../../state/engine_control.dart';
 import '../../state/hosts_state.dart';
 import '../../state/notify_state.dart';
-import '../../state/ohos_linux_state.dart';
 import '../../state/onboarding_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/ui_mode_state.dart';
@@ -333,7 +330,6 @@ class _RootGateState extends ConsumerState<RootGate> {
     ref.listen(localRuntimeProvider.select((s) => s.status.phase), (_, next) {
       if (next == RuntimePhase.running) {
         _publishDiagnostics();
-        if (ref.read(operatingSystemProvider) == 'ohos') unawaited(ref.read(ohosLinuxProvider.notifier).restore());
       } else {
         _publishedDiagnostics = false;
       }
@@ -362,9 +358,6 @@ class _RootGateState extends ConsumerState<RootGate> {
               : null);
     final waitingUiMode = pendingStep == null && !uiModeLoaded;
     if (!loaded || waitingUiMode) {
-      StartupTrace.mark(
-        'waiting: settings $settingsLoaded, engine $runtimeLoaded, setup $prefsLoaded, uiMode $uiModeLoaded',
-      );
       child = const _Splash();
     } else {
       if (!_decided) {
@@ -409,10 +402,7 @@ class _RootGateState extends ConsumerState<RootGate> {
     if (child is! _Splash && !_launchReady) {
       _launchReady = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        StartupTrace.mark('first page');
-        final launch = LaunchController.active.value;
-        if (launch == null) return StartupTrace.finished();
-        launch.ready();
+        LaunchController.active.value?.ready();
       });
     }
     if (isDesktop) return child is _Splash ? const DesktopStartup() : child;
@@ -433,22 +423,6 @@ class _Splash extends StatefulWidget {
 
   @override
   State<_Splash> createState() => _SplashState();
-}
-
-class _ResetFinishing extends ConsumerWidget {
-  const _ResetFinishing();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(operatingSystemProvider) != 'ohos' ||
-        ref.watch(localRuntimeProvider.select((s) => s.progress)) == null) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Text(context.l10n.harmonyResetFinishing, style: Theme.of(context).textTheme.bodySmall),
-    );
-  }
 }
 
 class _SplashState extends State<_Splash> {
@@ -478,10 +452,7 @@ class _SplashState extends State<_Splash> {
           child: AnimatedOpacity(
             opacity: _visible ? 1 : 0,
             duration: AppMotion.of(context, AppMotion.slow),
-            child: const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [BrandMark(size: 64, tile: true), _ResetFinishing()],
-            ),
+            child: const BrandMark(size: 64, tile: true),
           ),
         ),
       ),

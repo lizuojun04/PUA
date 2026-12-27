@@ -111,7 +111,6 @@ for (const [variant, Hub, makeCommands, runCmd] of [
   test(`${variant}: phone marker injects IS_SANDBOX=1 even when parent process UID is non-zero`, async t => {
     const saved = {
       DSH_GO_RUNTIME_ROOT: process.env.DSH_GO_RUNTIME_ROOT,
-      DSH_GO_OHOS_NATIVE_LIBRARY_DIR: process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR,
       IS_SANDBOX: process.env.IS_SANDBOX,
     };
     const origGetuid = process.getuid;
@@ -126,7 +125,6 @@ for (const [variant, Hub, makeCommands, runCmd] of [
     });
 
     delete process.env.DSH_GO_RUNTIME_ROOT;
-    delete process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR;
     delete process.env.IS_SANDBOX;
     Object.defineProperty(process, 'getuid', { value: () => 10234, configurable: true, writable: true });
     const desktopHub = new Hub({ dataRoot: root });

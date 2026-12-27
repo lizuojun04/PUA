@@ -23,7 +23,7 @@ final petOverlayBridgeProvider = Provider<void>((ref) {
   ref.watch(petOverlayActionBridgeProvider);
   ref.watch(liveActivityBridgeProvider);
   final os = ref.read(operatingSystemProvider);
-  if (os == 'ios' || os == 'android') {
+  if (os == 'android') {
     ref.read(notifyChannelProvider).onLiveStop((host, session) async {
       final fallback = ref.read(petStateProvider).target;
       final resolvedHost = host ?? fallback?.host.encode();

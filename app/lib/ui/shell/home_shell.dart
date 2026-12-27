@@ -27,7 +27,6 @@ import '../chat/agent_chat_screen.dart';
 import '../remote/agents_page.dart';
 import '../chat/composer_toast.dart' show composerToastGap;
 import '../engine/engine_screen.dart';
-import '../engine/reset_outcome.dart';
 import '../features/all_features_page.dart';
 import '../forum/forum_link_host.dart';
 import '../notify/background_net_host.dart';
@@ -37,7 +36,6 @@ import '../notify/voice_model_host.dart';
 import '../plugins/plugins_screen.dart';
 import '../pets/pet_settings_page.dart';
 import '../phone/phone_stop_watcher.dart';
-import '../phone/system_actions_host.dart';
 import '../remote/host_switcher.dart' show showHostSheet;
 import '../remote/remote_screen.dart';
 import '../safe_mode/safe_mode_notice_listener.dart';
@@ -264,7 +262,6 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
       const BackgroundNetHost()
     else ...[
       const BackgroundPauseHost(),
-      if (ref.watch(operatingSystemProvider) == 'ohos') ...[const SystemActionsHost(), const ResetReceiptHost()],
     ],
     const UpdateLaunchCheck(),
     const VoiceModelHost(),

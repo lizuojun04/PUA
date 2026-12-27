@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kLongPressTimeout, kPrimaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -125,7 +124,6 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
     }
     if (changedAttachment || !_canType) {
       _pasteRequest = null;
-      cancelPaste();
     }
     if (!_canType || oldWidget.tab.id != widget.tab.id) _composing.value = null;
     if (oldWidget.tab.id != widget.tab.id) {
@@ -181,12 +179,9 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     final hardware = HardwareKeyboard.instance;
-    final apple = defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
-    final clipboardModifier = apple
-        ? hardware.isMetaPressed && !hardware.isControlPressed
-        : hardware.isControlPressed && !hardware.isMetaPressed;
+    final clipboardModifier = hardware.isControlPressed && !hardware.isMetaPressed;
     if (clipboardModifier && !hardware.isAltPressed) {
-      final copy = event.logicalKey == LogicalKeyboardKey.keyC && (apple || hardware.isShiftPressed);
+      final copy = event.logicalKey == LogicalKeyboardKey.keyC && hardware.isShiftPressed;
       final paste = event.logicalKey == LogicalKeyboardKey.keyV;
       if (copy || paste) {
         if (paste && _imeComposing) return KeyEventResult.skipRemainingHandlers;
@@ -298,7 +293,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
       final text = await readClipboard();
       if (!mounted || _pasteRequest != request || _imeComposing || !_ownsInput(terminal)) return;
       if (text == null || text.isEmpty) {
-        if (ref.read(operatingSystemProvider) != 'ohos') showBriefNotice(context, appL10n.statePasteEmpty);
+        showBriefNotice(context, appL10n.statePasteEmpty);
         return;
       }
       _selection.clearSelection();

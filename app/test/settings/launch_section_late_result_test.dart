@@ -4,13 +4,10 @@ import 'dart:io';
 
 import 'package:dsh_app/launch/custom_launch.dart';
 import 'package:dsh_app/launch/launch_import.dart';
-import 'package:dsh_app/runtime/container_paths.dart';
 import 'package:dsh_app/state/app_icon_state.dart';
 import 'package:dsh_app/state/launch_screen_state.dart';
 import 'package:dsh_app/ui/settings/appearance/launch_screen_section.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -130,17 +127,6 @@ void main() {
     });
 
     test('a previous clip preference write cannot leave the saved picture pointing at the removed clip', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      const channel = MethodChannel('dsh/runtime');
-      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(channel, (call) async => {'supportRoot': directory.path});
-      ContainerPaths.resetForTest();
-      addTearDown(() {
-        ContainerPaths.resetForTest();
-        messenger.setMockMethodCallHandler(channel, null);
-        debugDefaultTargetPlatformOverride = null;
-      });
-
       final old = media('prior.mp4', clip: true);
       final chosen = media('new.png');
       await CustomLaunch.save(old);

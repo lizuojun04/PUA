@@ -207,7 +207,7 @@ def package_artifacts(prefix, build):
     if not patches:
         raise ValueError('source patch produced no provider discovery changes')
     names = sorted(patches)
-    pins['targetSets'] = {target: names for target in ['android', 'ohos']}
+    pins['targetSets'] = {'android': names}
     return patches, pins
 
 

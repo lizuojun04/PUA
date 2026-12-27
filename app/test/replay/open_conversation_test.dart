@@ -26,9 +26,11 @@ Future<void> _openFile(WidgetTester tester, String text) async {
     ),
   );
   await tester.tap(find.text('open'));
-  for (var i = 0; i < 10; i++) {
+  // The file read and isolate run on the real clock. Only advance fake time after they finish.
+  for (var i = 0; i < 250; i++) {
+    if (find.byType(ReplayPage).evaluate().isNotEmpty || find.byType(SnackBar).evaluate().isNotEmpty) break;
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 16));
   }
   await tester.pump(const Duration(seconds: 1));
 }

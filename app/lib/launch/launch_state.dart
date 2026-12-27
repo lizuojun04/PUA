@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 
 import 'custom_launch.dart';
 import 'launch_media.dart';
-import 'startup_trace.dart';
 
 class LaunchSnapshot {
   const LaunchSnapshot({
@@ -365,7 +364,6 @@ class LaunchController extends ChangeNotifier {
     if (native) {
       channel.stopListening();
       unawaited(channel.done());
-      if (_ready) StartupTrace.finished();
     }
     if (identical(active.value, this)) active.value = null;
     notifyListeners();

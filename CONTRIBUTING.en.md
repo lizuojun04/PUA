@@ -29,7 +29,6 @@ Follow [README.md](README.md) to prepare the toolchain and runtime. Ordinary app
 - Flutter/Dart: use the repository's Flutter version and the app's Dart SDK requirement.
 - Android: use JDK 17 and match the runtime ABI to the APK flavor.
 - Plugin SDK: use Node.js 22.19 or later. The SDK is used from `sdk/plugin-kit/` and is not published to npm.
-- HarmonyOS: the public OpenHarmony SDK (API 26) and JDK 17 compile the ArkTS on Linux; Actions builds the Dart code on macOS. See [app/ohos/README.md](app/ohos/README.md).
 
 The bundled runtime uses DSH `0.3.0-rc.2`, with Node.js `24.22.3` on Android. Runtime builds and CI select the lock from `DSH_VERSION` in `runtime/build-runtime.sh`; `runtime/locks/dsh-0.2.1-rc.4/` and `runtime/locks/dsh-0.2.2-rc.1/` remain as baselines for compatibility tests against older hosts.
 
@@ -83,7 +82,7 @@ python3 app/tool/l10n_merge.py
 python3 app/tool/l10n_merge.py --check
 ```
 
-**User guide:** edit `docs/guide/` (the HarmonyOS guide is `docs/guide/harmony/`; when a feature differs there, edit both), then synchronize the app's bundled guide skill:
+**User guide:** edit `docs/guide/`, then synchronize the bundled guide skill:
 
 ```bash
 python3 app/tool/guide_sync.py
@@ -101,13 +100,6 @@ node sdk/plugin-kit/scripts/sync-skill.mjs --check
 
 ```bash
 python3 tooling/check_docs_hygiene.py
-```
-
-**HarmonyOS:** after changing `app/ohos/`, run the strict ArkTS compile; after changing `runtime/ohos/`, an engine patch or a HarmonyOS channel, run the full gate (inputs and results are described in [GATES.zh.md](tooling/ohos/GATES.zh.md)). HarmonyOS changes must not change Android's behavior or runtime bytes.
-
-```bash
-JAVA_HOME=/path/to/jdk tooling/ohos/check-arkts.sh --sdk /path/to/ohos-sdk/linux --hms-stubs
-bash tooling/ohos/run-gates.sh --config ../gate-inputs.json --out ../gate-run-001
 ```
 
 For APK validation, use the build entry point in the README. For changes to Android processes, PRoot, direct startup, phone control or update installation, record the ABI, Android version, startup mode and device used. Desktop test results do not establish device behavior.

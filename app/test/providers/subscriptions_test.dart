@@ -280,16 +280,9 @@ void main() {
       expect(bridge.calls.where((call) => call.startsWith('begin:')), isEmpty);
     });
 
-    for (final (os, local, advertised) in [
-      ('ohos', true, true),
-      ('ios', true, true),
-      ('android', false, true),
-      ('android', true, false),
-    ]) {
+    for (final (os, local, advertised) in [('android', false, true), ('android', true, false)]) {
       testWidgets('$os, local=$local, advertised=$advertised does not show OpenAI', (tester) async {
-        final bridge = FakeSubscriptionBackend(
-          statuses: [..._signedInChatGpt, if (advertised) _signedOutOfficial],
-        );
+        final bridge = FakeSubscriptionBackend(statuses: [..._signedInChatGpt, if (advertised) _signedOutOfficial]);
         final client = DshClient.withCarrier(FakeSettingsHost());
         addTearDown(client.close);
         final host = local ? HostRef.local : const HostRef.ssh('mock-host');
@@ -299,9 +292,7 @@ void main() {
             if (override.origin != activeConnectionProvider) override,
           activeHostProvider.overrideWith(() => FixedActiveHost(host)),
           activeConnectionProvider.overrideWithValue(
-            AsyncData(
-              HostConnection(client: client, isLocal: local, kind: host.kind, hostId: local ? null : host.id),
-            ),
+            AsyncData(HostConnection(client: client, isLocal: local, kind: host.kind, hostId: local ? null : host.id)),
           ),
           operatingSystemProvider.overrideWithValue(os),
           modelCatalogProvider.overrideWith((ref) async => _officialCatalog),
@@ -513,40 +504,6 @@ void main() {
         expect(paste.flutterReads, 1);
         expect(paste.reads, isEmpty);
         expect(bridge.calls.where((call) => call.startsWith('answer')), isEmpty);
-      });
-
-      testWidgets('HarmonyOS: the system paste button, trimmed, only filled in', (tester) async {
-        final paste = FakePaste(tester, reply: FakePaste.text('  abc#xyz '), flutterText: 'wrong');
-        final bridge = FakeSubscriptionBackend(steps: prompt);
-        await _openSheet(tester, bridge, os: 'ohos');
-        await tester.tap(find.byTooltip('粘贴'));
-        await settle(tester);
-        expect(field(tester), 'abc#xyz');
-        expect(paste.flutterReads, 0);
-        expect(bridge.calls.where((call) => call.startsWith('answer')), isEmpty);
-      });
-
-      testWidgets('HarmonyOS: a failure shows on the field the sheet covers no notice of, until it changes', (
-        tester,
-      ) async {
-        FakePaste(tester, reply: {'status': 'busy'});
-        await _openSheet(tester, FakeSubscriptionBackend(steps: prompt), os: 'ohos');
-        await tester.tap(find.byTooltip('粘贴'));
-        await settle(tester);
-        const text = '粘贴弹窗还没关好，请先完成或取消再试';
-        expect(find.text(text), findsOneWidget);
-        await tester.enterText(find.byType(TextField), 'a');
-        await settle(tester);
-        expect(find.text(text), findsNothing);
-      });
-
-      testWidgets('HarmonyOS: backed out of, nothing is said', (tester) async {
-        FakePaste(tester, reply: {'status': 'cancelled'});
-        await _openSheet(tester, FakeSubscriptionBackend(steps: prompt), os: 'ohos');
-        await tester.tap(find.byTooltip('粘贴'));
-        await settle(tester);
-        expect(field(tester), isEmpty);
-        expect(tester.widget<TextField>(find.byType(TextField)).decoration!.errorText, isNull);
       });
     });
 

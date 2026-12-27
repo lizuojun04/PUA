@@ -93,7 +93,7 @@ final class AuthoringAuthority {
     if (path.isEmpty) return false;
     final actual = File(path).resolveSymbolicLinksSync();
     final expected = File('${candidate.path}/tavern.sqlite3').resolveSymbolicLinksSync();
-    return Platform.isWindows ? actual.toLowerCase() == expected.toLowerCase() : actual == expected;
+    return actual == expected;
   }
 
   AuthoringWriteRequest newRequest(String resourceId, Map<String, Object?> parameters) => AuthoringWriteRequest(
@@ -487,7 +487,7 @@ final class AuthoringAuthority {
       file.openSync(mode: FileMode.read).closeSync();
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
-      if (code != 2 && (!Platform.isWindows || code != 3)) rethrow;
+      if (code != 2) rethrow;
       return const AuthoringRootState(hasPending: false, protectedArtifacts: <String>{});
     }
     final database = sqlite3.open(file.path, mode: OpenMode.readOnly);

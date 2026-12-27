@@ -194,7 +194,7 @@ class _UsageUpgradeNoticeState extends ConsumerState<UsageUpgradeNotice> {
   @override
   void initState() {
     super.initState();
-    if (!UsageBuild.active || ref.read(operatingSystemProvider) == 'ohos') return;
+    if (!UsageBuild.active) return;
     ref.listenManual(usageStatsProvider, (_, s) => _schedule(s), fireImmediately: true);
     if (isDesktop) {
       ref.listenManual(desktopFirstRunDoneProvider, (_, done) {

@@ -65,16 +65,15 @@ class _PetOverlaySettingsSectionState extends ConsumerState<PetOverlaySettingsSe
             onChanged: (v) => unawaited(overlay.setAlwaysShow(v)),
           ),
         ),
-        if (!s.ios)
-          ExpandReveal(
-            open: on,
-            child: SettingsSwitchTile(
-              spot: Spots.petOverlayFade,
-              subtitle: l10n.botsPetFadeIdleHint,
-              value: ref.watch(petPrefsProvider.select((p) => p.fade)),
-              onChanged: (v) => unawaited(ref.read(petPrefsProvider.notifier).setFade(v)),
-            ),
+        ExpandReveal(
+          open: on,
+          child: SettingsSwitchTile(
+            spot: Spots.petOverlayFade,
+            subtitle: l10n.botsPetFadeIdleHint,
+            value: ref.watch(petPrefsProvider.select((p) => p.fade)),
+            onChanged: (v) => unawaited(ref.read(petPrefsProvider.notifier).setFade(v)),
           ),
+        ),
         if (restricted)
           SettingsTile(
             title: l10n.botsPetSwitchDisabled,

@@ -116,7 +116,7 @@ const sampleRelayHosts = [
     id: 'mac',
     name: '家里的 Mac',
     online: true,
-    platform: 'darwin',
+    platform: 'macOS',
     harnessVersion: '0.2.1-rc.2',
     fingerprint: '3F2A 9C41 07BE',
   ),

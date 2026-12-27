@@ -1,4 +1,3 @@
-import '../runtime/container_paths.dart';
 
 import 'host_projection.dart';
 
@@ -259,7 +258,7 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
     ref.listen(hostPreferencesProvider, (_, prefs) {
       if (prefs != null && state.loaded) state = _project(state, prefs);
     });
-    _loading = _load(key, ref.read(activeHostProvider).isLocal);
+    _loading = _load(key);
     return const WorkspacePrefs();
   }
 
@@ -277,52 +276,16 @@ class WorkspacePrefsController extends Notifier<WorkspacePrefs> {
     return state.selected;
   }
 
-  Future<void> _load(String key, bool local) async {
+  Future<void> _load(String key) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(key);
-      var restored = raw == null ? const WorkspacePrefs(loaded: true) : WorkspacePrefs.fromJson(jsonDecode(raw));
-      if (local && ContainerPaths.enabled) {
-        final paths = await ContainerPaths.load();
-        restored = _relocated(restored, paths);
-      }
+      final restored = raw == null ? const WorkspacePrefs(loaded: true) : WorkspacePrefs.fromJson(jsonDecode(raw));
       if (!ref.mounted || _key != key || state.loaded) return;
       state = _project(restored, ref.read(hostPreferencesProvider));
-      if (local && ContainerPaths.enabled && raw != null) {
-        final migrated = jsonEncode(restored.toJson());
-        if (migrated != raw) await prefs.setString(key, migrated);
-      }
     } catch (_) {
       if (ref.mounted && _key == key && !state.loaded) state = const WorkspacePrefs(loaded: true);
     }
-  }
-
-  static WorkspacePrefs _relocated(WorkspacePrefs restored, ContainerPaths paths) {
-    final groups = {
-      for (final entry in restored.groups.entries)
-        if (paths.workspaceId(entry.key) == entry.key) entry.key: entry.value,
-    };
-    for (final entry in restored.groups.entries) {
-      groups.putIfAbsent(paths.workspaceId(entry.key), () => entry.value);
-    }
-    return restored.copyWith(
-      selected: () => restored.selected == null ? null : paths.workspaceId(restored.selected!),
-      pinned: {for (final id in restored.pinned) paths.workspaceId(id)}.toList(),
-      groups: groups,
-      recent: [for (final path in restored.recent) paths.guestPath(path)],
-    );
-  }
-
-  Future<void> relocate(ContainerPaths paths) async {
-    final key = _key;
-    await _loading;
-    if (!ref.mounted || _key != key || !ref.read(activeHostProvider).isLocal) return;
-    final next = _relocated(state, paths);
-    state = next;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(key, jsonEncode(next.toJson()));
-    } catch (_) {}
   }
 
   Future<void> _save(WorkspacePrefs next) async {

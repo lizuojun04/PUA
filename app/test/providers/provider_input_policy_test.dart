@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../clipboard/fake_paste.dart';
 import '../shell/golden_harness.dart' show goldenApp, loadGoldenFonts;
 import 'support.dart';
 
@@ -152,32 +151,6 @@ void main() {
     expect(reads, greaterThan(0));
     expect(backend.callNames.where((name) => name != 'read'), isEmpty);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('HarmonyOS: the system paste button fills the key, normalized, marked edited', (tester) async {
-    final paste = FakePaste(tester, reply: FakePaste.text('  sk-g53-pasted\n'), flutterText: 'wrong');
-    final backend = sampleBackend(isLocal: false);
-    await _open(tester, backend, edit: true, os: 'ohos');
-    await tester.tap(find.text('粘贴'));
-    await settle(tester);
-    expect(paste.reads, hasLength(1));
-    expect(paste.flutterReads, 0);
-    expect(tester.widget<TextField>(_field('API Key')).controller!.text, 'sk-g53-pasted');
-    await tester.tap(find.text('保存'));
-    await settle(tester);
-    expect(backend.stored[gateway.apiKeyEnv], 'sk-g53-pasted');
-  });
-
-  testWidgets('HarmonyOS: backed out of leaves the key alone, and saving stores nothing new', (tester) async {
-    FakePaste(tester, reply: {'status': 'cancelled'});
-    final backend = sampleBackend(isLocal: false);
-    await _open(tester, backend, edit: true, os: 'ohos');
-    final before = tester.widget<TextField>(_field('API Key')).controller!.text;
-    await tester.tap(find.text('粘贴'));
-    await settle(tester);
-    expect(tester.widget<TextField>(_field('API Key')).controller!.text, before);
-    expect(find.byType(SnackBar), findsNothing);
-    expect(backend.callNames.where((name) => name == 'storeKey'), isEmpty);
   });
 
   testWidgets('explicit key paste keeps password policy and saves the key separately from the URL', (tester) async {

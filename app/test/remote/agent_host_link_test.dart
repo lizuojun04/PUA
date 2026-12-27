@@ -3,11 +3,9 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dsh_app/remote/ssh/agent_host_link.dart';
 import 'package:dsh_app/remote/ssh/agent_host_package.dart';
-import 'package:dsh_app/remote/ssh/windows_shell.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -97,30 +95,5 @@ void main() {
       );
       expect((await link.find()).installed, isNull);
     });
-
-    test('no Node on the computer', () async {
-      final without = AgentHostLink(() async => LocalComputer(home, path: Platform.isWindows ? r'D:\Tools\Git\usr\bin' : '/nowhere'));
-      await expectLater(
-        without.install(package),
-        throwsA(isA<AgentHostException>().having((e) => e.kind, 'kind', AgentHostFailure.noNode)),
-      );
-      expect(Directory('${home.path}/.pua').existsSync(), isFalse);
-      await without.close();
-    }, skip: Platform.isWindows ? null : 'Node may be in /usr/bin, which is looked at by name');
   }, skip: skip);
-
-  test('a file reaches a Windows computer whole', () async {
-    final home = Directory.systemTemp.createTempSync('receive ');
-    final bytes = Uint8List.fromList([for (var i = 0; i < 300000; i++) (i * 7 + i ~/ 256) & 0xff]);
-    final process = await Process.start('cmd', [
-      '/c',
-      ...windowsReceiveCommand('.pua', 'incoming-1.tgz').split(' '),
-    ], environment: {'USERPROFILE': home.path});
-    process.stdin.add(windowsReceiveInput(bytes));
-    await process.stdin.close();
-    final error = await process.stderr.transform(utf8.decoder).join();
-    expect(await process.exitCode, 0, reason: error);
-    expect(File('${home.path}/.pua/incoming-1.tgz').readAsBytesSync(), bytes);
-    home.deleteSync(recursive: true);
-  }, skip: Platform.isWindows ? null : 'PowerShell');
 }

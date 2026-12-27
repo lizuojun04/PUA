@@ -8,7 +8,6 @@ import '../../l10n/l10n.dart';
 import '../../links/app_links.dart';
 import '../../links/launcher_entries.dart';
 import '../../links/share_intake.dart';
-import '../../state/android_features.dart';
 import '../../state/attachments.dart';
 import '../../state/compose_inbox.dart';
 import '../../state/draft_store.dart';
@@ -67,20 +66,12 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
       ref.read(appLinksProvider).add(link.appLink);
       return;
     }
-    final os = ref.read(operatingSystemProvider);
-    if (os != 'ohos' && os != 'ios') {
-      final request = await ComposeRequest.fromShare(share, heldBytes: _heldDraftBytes);
-      if (mounted) await _compose(request);
-      return;
-    }
-    await _showChat();
-    if (!mounted) return ComposeRequest.discardShare(share);
     final request = await ComposeRequest.fromShare(share, heldBytes: _heldDraftBytes);
-    if (mounted) ref.read(composeInboxProvider.notifier).push(request);
+    if (mounted) await _compose(request);
   }
 
   int get _heldDraftBytes {
-    final key = ref.read(operatingSystemProvider) == 'ios' ? 'new' : ref.read(currentSessionProvider) ?? 'new';
+    final key = ref.read(currentSessionProvider) ?? 'new';
     final draft = ref.read(draftStoreProvider).drafts[key];
     return totalAttachmentBytes(draft?.attachments ?? const []);
   }
@@ -112,7 +103,7 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
           heldBytes: totalAttachmentBytes(draft?.attachments ?? const []),
         );
         await _untilResumed();
-        if (mounted) await _compose(request);
+      if (mounted) await _compose(request);
       case OpenChatEntry(:final host, :final sessionId, :final draftId):
         if (!await _showChat(current: current) || !current()) return;
         if (host.kind == HostKind.ssh) {
@@ -168,9 +159,8 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
   }
 
   Future<void> _compose(ComposeRequest request) async {
-    final revealed = await _showChat();
+    await _showChat();
     if (!mounted) return;
-    if (!revealed && request.voice && ref.read(operatingSystemProvider) == 'ios') return;
     ref.read(composeInboxProvider.notifier).push(request);
   }
 

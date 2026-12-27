@@ -90,7 +90,7 @@ def find_aapt2() -> str | None:
             ))
     for sdk in filter(None, sdks):
         tools = sorted(
-            pathlib.Path(sdk).glob("build-tools/*/aapt2" + (".exe" if sys.platform == "win32" else "")),
+            pathlib.Path(sdk).glob("build-tools/*/aapt2"),
             key=lambda p: tuple(int(n) for n in re.findall(r"\d+", p.parent.name)),
         )
         if tools:

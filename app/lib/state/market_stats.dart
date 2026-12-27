@@ -12,7 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../remote/secret_store.dart';
-import '../secrets/secure_storage.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../usage/usage_stats.dart';
 
 
@@ -59,7 +59,7 @@ List<String> sanitizeMarketReactions(Iterable<String> tags) {
 
 class _MarketSecretStore implements SecretStore {
   const _MarketSecretStore();
-  static const _storage = AppSecureStorage();
+  static const _storage = FlutterSecureStorage();
 
   @override
   Future<String?> read(String key) => _storage.read(key: key);

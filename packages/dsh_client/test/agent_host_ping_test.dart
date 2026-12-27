@@ -61,13 +61,12 @@ void main() {
   test('GatewayState, GatewayDevice, and GatewayPairing implement value equality', () {
     final t1 = DateTime.utc(2026, 12, 16, 12, 0);
     final t2 = DateTime.utc(2026, 12, 16, 12, 5);
-    GatewayState make({String name = 'Desk', String? firewall = 'allowed', bool online = true}) => GatewayState(
+    GatewayState make({String name = 'Desk', bool online = true}) => GatewayState(
       id: 'k1',
       name: name,
       listening: true,
       port: 47120,
       addresses: const ['192.168.1.8:47120'],
-      firewall: firewall,
       pairing: GatewayPairing(link: 'pua://pair?v=1', expires: t2),
       devices: [
         GatewayDevice(
@@ -86,7 +85,6 @@ void main() {
     expect(a, equals(b));
     expect(a.hashCode, equals(b.hashCode));
     expect(a, isNot(equals(make(name: 'Other'))));
-    expect(a, isNot(equals(make(firewall: 'missing'))));
     expect(a, isNot(equals(make(online: false))));
   });
 }

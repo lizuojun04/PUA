@@ -138,7 +138,7 @@ class _SchedulesPageState extends ConsumerState<SchedulesPage> {
         if (!ref.watch(androidSystemFeaturesProvider) && ref.watch(activeHostProvider).isLocal)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-            child: Text(l10n.harmonySchedulesLocal, style: Theme.of(context).textTheme.bodySmall),
+            child: Text(l10n.runtimeSchedulesLocal, style: Theme.of(context).textTheme.bodySmall),
           ),
         if (list != null && list.isNotEmpty) ...[
           Padding(

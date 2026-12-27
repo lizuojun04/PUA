@@ -15,8 +15,6 @@ import '../update/release.dart';
 import '../update/update_config.dart';
 import '../update/update_http.dart';
 import '../update/version.dart';
-import '../usage/usage_net.dart' show UsageDeviceChannel;
-import 'android_features.dart' show operatingSystemProvider;
 import 'app_info.dart';
 import 'artifacts.dart';
 
@@ -285,7 +283,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
 
   String _userAgent = updaterUserAgent(version: AppInfo.version.split('+').first);
 
-  bool get _noticeOnly => ref.read(operatingSystemProvider) == 'ohos';
 
   UpdateInstaller get _installer => ref.read(updateInstallerProvider);
   PrivilegedInstaller get _privileged => ref.read(privilegedInstallerProvider);
@@ -296,13 +293,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   AppUpdateState build() {
     ref.onDispose(() => _cancel?.cancel());
     _loading = _load();
-    if (_noticeOnly) {
-      return AppUpdateState(
-        current: AppVersion.tryParse(AppInfo.version) ?? const AppVersion(0, 0, 0),
-        installable: false,
-        noticeOnly: true,
-      );
-    }
     return AppUpdateState(current: AppVersion.tryParse(AppInfo.version) ?? const AppVersion(0, 0, 0));
   }
 
@@ -313,10 +303,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     try {
       prefs = await SharedPreferences.getInstance();
     } catch (_) {
-      return;
-    }
-    if (_noticeOnly) {
-      await _loadNotice(prefs);
       return;
     }
     InstalledApp? app;
@@ -363,14 +349,13 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   }
 
   void selectInstallRoute(UpdateInstallRoute route) {
-    if (_noticeOnly) return;
     if (state.busy || state.loadingInstallStatus) return;
     state = state.copyWith(installRoute: route, privilegedErrorCode: () => null);
     if (route != UpdateInstallRoute.system) unawaited(refreshInstallStatus());
   }
 
   Future<void> refreshInstallStatus() async {
-    if (_noticeOnly || state.loadingInstallStatus) return;
+    if (state.loadingInstallStatus) return;
     state = state.copyWith(loadingInstallStatus: true);
     try {
       final status = await _privileged.status();
@@ -383,7 +368,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   }
 
   Future<void> requestUpdateShizukuPermission() async {
-    if (_noticeOnly) return;
     if (state.busy || state.loadingInstallStatus) return;
     state = state.copyWith(loadingInstallStatus: true, privilegedErrorCode: () => null);
     var granted = false;
@@ -471,41 +455,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     );
   }
 
-  Future<void> _loadNotice(SharedPreferences prefs) async {
-    var current = state.current;
-    try {
-      final device = await const UsageDeviceChannel().read();
-      final version = AppVersion.tryParse(device.app);
-      if (version != null) {
-        current = device.build > 0
-            ? version.withBuild(device.build)
-            : version.name == current.name ? current : version;
-      }
-    } catch (_) {
-    }
-    if (!ref.mounted) return;
-    _prefs = prefs;
-    ReleaseInfo? cached;
-    try {
-      final raw = prefs.getString(_latestKey);
-      if (raw != null) cached = parseUpdateManifest(jsonDecode(raw));
-    } catch (_) {}
-    final latest = cached != null && cached.version.isNewerThan(current) ? cached : null;
-    if (latest == null) unawaited(prefs.remove(_latestKey));
-    final checked = prefs.getInt(_checkedKey);
-    state = state.copyWith(
-      loaded: true,
-      installable: false,
-      noticeOnly: true,
-      current: current,
-      autoCheck: prefs.getBool(_autoKey) ?? true,
-      skippedVersion: () => prefs.getString(_skippedKey),
-      lastCheckedAt: checked == null ? null : DateTime.fromMillisecondsSinceEpoch(checked),
-      latest: () => latest,
-      check: latest != null ? UpdateCheckPhase.available : UpdateCheckPhase.idle,
-    );
-  }
-
   Future<void> _cleanDownloads() async {
     try {
       final dir = await ref.read(updateDirectoryProvider)();
@@ -514,7 +463,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   }
 
   Future<void> _hashIfPatched() async {
-    if (_noticeOnly) return;
     if (state.latest?.patches[state.flavor]?.isNotEmpty ?? false) await _installedSha256();
   }
 
@@ -677,7 +625,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
 
 
   Future<void> startDownload() async {
-    if (_noticeOnly) return;
     await ready;
     final release = state.latest;
     final asset = state.asset;
@@ -822,7 +769,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   void cancelDownload() => _cancel?.cancel();
 
   Future<void> retry({int? port}) async {
-    if (_noticeOnly) return;
     if (state.busy) return;
     final apk = _apk;
     if (apk != null && await apk.file.exists()) {
@@ -834,7 +780,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
 
 
   Future<bool> installWithSystem() async {
-    if (_noticeOnly) return false;
     final apk = _apk;
     final run = _run;
     if (!ref.mounted || apk == null || state.busy || !apk.isFor(state) || !await apk.file.exists()) return false;
@@ -843,7 +788,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   }
 
   Future<String?> exportApk() async {
-    if (_noticeOnly) return null;
     final apk = _apk;
     if (!ref.mounted || apk == null || state.busy || !apk.isFile(state)) return null;
     final files = ref.read(filesChannelProvider);
@@ -860,7 +804,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   }
 
   Future<void> install({UpdateInstallRoute route = UpdateInstallRoute.system, int? port}) async {
-    if (_noticeOnly) return;
     final apk = _apk;
     if (!ref.mounted || apk == null || state.busy) return;
     if (!apk.isFile(state)) {
@@ -1008,7 +951,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   }
 
   Future<void> requestInstallPermission() async {
-    if (_noticeOnly) return;
     var opened = false;
     try {
       opened = await _installer.openInstallPermission();
@@ -1017,7 +959,6 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   }
 
   Future<void> onAppResumed({Duration confirmGrace = const Duration(seconds: 3)}) async {
-    if (_noticeOnly) return;
     await ready;
     if (!ref.mounted) return;
     if (state.selfUpdate.unresolved || state.installRoute != UpdateInstallRoute.system) {

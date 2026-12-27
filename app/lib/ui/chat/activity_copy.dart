@@ -215,18 +215,6 @@ List<String> get androidTipPhrases => [
   appL10n.activityTipAndroidPhoneControl,
 ];
 
-List<String> get iosTipPhrases => [
-  appL10n.activityTipIosLiveActivity,
-  appL10n.activityTipIosPetPip,
-  appL10n.activityTipIosLinux,
-  appL10n.activityTipIosPhoneControl,
-];
-
-List<String> get ohosTipPhrases => [
-  appL10n.activityTipOhosSystemActions,
-  appL10n.activityTipOhosLinux,
-];
-
 List<String> get desktopTipPhrases => [
   appL10n.activityTipTapTrace,
   appL10n.desktopActivityTipSpeed,
@@ -252,8 +240,6 @@ List<String> tipPhrasesFor(String? operatingSystem, {bool desktop = false}) {
   if (desktop) return desktopTipPhrases;
   return switch (operatingSystem) {
     'android' => [...universalTipPhrases, ...androidTipPhrases],
-    'ios' => [...universalTipPhrases, ...iosTipPhrases],
-    'ohos' => [...universalTipPhrases, ...ohosTipPhrases],
     _ => universalTipPhrases,
   };
 }

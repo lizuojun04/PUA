@@ -18,7 +18,7 @@ import 'message_menu.dart';
 typedef ImageBytes = Future<Uint8List> Function();
 
 String gallerySaveErrorText(String code) => switch (code) {
-  'permission' => wordsForIos ? appL10n.iosPhotosDenied : appL10n.chatImageStorageDenied,
+  'permission' => appL10n.chatImageStorageDenied,
   'unsupported' => appL10n.chatImageCannotSave,
   'download' => appL10n.chatImageDownloadFailed,
   _ => appL10n.chatImageSaveFailed,

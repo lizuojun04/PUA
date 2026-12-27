@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/l10n.dart';
 import '../runtime/runtime_bridge.dart';
 import '../runtime/runtime_state.dart';
-import '../state/android_features.dart';
 import '../state/app_info.dart';
 import '../state/connection_state.dart';
 import '../state/hosts_state.dart';
@@ -436,7 +435,6 @@ Future<void> sendDiagnosticAnalysis(
 final automaticDiagnosticsProvider = Provider<AutomaticDiagnostics>((ref) {
   const key = 'automatic_diagnostics_checkpoint';
   final coordinator = AutomaticDiagnostics(
-    guardStaleCancellation: ref.watch(operatingSystemProvider) == 'ohos',
     collect: () async {
       final status = ref.read(localRuntimeProvider).status;
       final settings = ref.read(settingsProvider);

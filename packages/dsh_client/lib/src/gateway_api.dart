@@ -61,7 +61,6 @@ class GatewayState {
     this.listening = false,
     this.port,
     this.addresses = const [],
-    this.firewall,
     this.pairing,
     this.devices = const [],
   });
@@ -72,7 +71,6 @@ class GatewayState {
   final int? port;
   final List<String> addresses;
 
-  final String? firewall;
   final GatewayPairing? pairing;
   final List<GatewayDevice> devices;
 
@@ -84,7 +82,6 @@ class GatewayState {
       listening == other.listening &&
       port == other.port &&
       _listEquals(addresses, other.addresses) &&
-      firewall == other.firewall &&
       pairing == other.pairing &&
       _listEquals(devices, other.devices);
 
@@ -95,7 +92,6 @@ class GatewayState {
     listening,
     port,
     Object.hashAll(addresses),
-    firewall,
     pairing,
     Object.hashAll(devices),
   );
@@ -118,7 +114,6 @@ class GatewayState {
       listening: json['listening'] == true,
       port: json['port'] is int ? json['port'] as int : null,
       addresses: [for (final each in asListOrEmpty(json['addresses'])) ?asString(each)],
-      firewall: asString(json['firewall']),
       pairing: switch ((asString(pairing['link']), time(pairing['expires']))) {
         (final link?, final expires?) => GatewayPairing(link: link, expires: expires),
         _ => null,

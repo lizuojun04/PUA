@@ -447,12 +447,6 @@ class _PromptBodyState extends State<_PromptBody> with FieldPaste<_PromptBody> {
   }
 
   @override
-  void didUpdateWidget(_PromptBody oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.helper != widget.helper || oldWidget.hint != widget.hint) cancelPaste();
-  }
-
-  @override
   void dispose() {
     widget.controller.removeListener(_changed);
     super.dispose();

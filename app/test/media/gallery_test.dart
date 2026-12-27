@@ -186,7 +186,7 @@ void main() {
         return saved;
       }
 
-      for (final (os, place) in [('android', 'Pictures/PUA/a.png'), ('ohos', 'file://media/Photo/1/a.png')]) {
+      for (final (os, place) in [('android', 'Pictures/PUA/a.png')]) {
         testWidgets('$os: saved says so, whatever the place looks like', (tester) async {
           _mockMedia((_) async => place);
           expect(await save(tester, os), isTrue);
@@ -203,11 +203,6 @@ void main() {
         });
       }
 
-      testWidgets('ohos: backing out of the album window reads as nothing, neither failed nor saved', (tester) async {
-        _mockMedia((_) async => throw PlatformException(code: 'cancelled', message: '保存图片已取消。'));
-        expect(await save(tester, 'ohos'), isFalse);
-        expect(find.byType(SnackBar), findsNothing);
-      });
     });
 
     test('UTF-16 cap does not send a replacement character through the media channel', () async {

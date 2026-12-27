@@ -24,7 +24,6 @@ export async function copyReply({ log, ui }, prompt) {
 export async function copyText(ui, text, label) {
   const env = process.env;
   if (!env.SSH_CONNECTION && !env.SSH_TTY && !env.SSH_CLIENT) {
-    if (process.platform === 'darwin' && await write(text, 'pbcopy')) return 'Copied ' + label;
     if (env.WAYLAND_DISPLAY && await write(text, 'wl-copy', '--type', 'text/plain;charset=utf-8'))
       return 'Copied ' + label;
     if (env.DISPLAY && await write(text, 'xclip', '-selection', 'clipboard', '-in'))

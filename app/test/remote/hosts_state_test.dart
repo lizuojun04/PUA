@@ -500,7 +500,7 @@ void main() {
   });
 
   test('RelayHost subtitle', () {
-    expect(sampleRelayHosts.first.subtitle, 'macOS · Harness 0.2.1-rc.2');
+    expect(const RelayHost(id: 'server', name: 'server', online: true, platform: 'linux', harnessVersion: '0.2.1-rc.2').subtitle, 'Linux · Harness 0.2.1-rc.2');
     expect(const RelayHost(id: 'x', name: 'x', online: false).subtitle, '离线');
   });
 

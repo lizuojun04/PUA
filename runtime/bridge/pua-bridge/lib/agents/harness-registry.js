@@ -78,7 +78,7 @@ export async function bundledHarnesses() {
 }
 
 export const vendorReady = module => Boolean(module?.acquireCodexHub);
-export const phoneRuntime = () => Boolean(process.env.DSH_GO_RUNTIME_ROOT?.trim() || process.env.DSH_GO_OHOS_NATIVE_LIBRARY_DIR?.trim());
+export const phoneRuntime = () => Boolean(process.env.DSH_GO_RUNTIME_ROOT?.trim());
 
 export class HarnessRegistry {
   backends = new Map();

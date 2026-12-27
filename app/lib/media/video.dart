@@ -5,15 +5,11 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/android_features.dart';
 import '../state/artifact_files.dart';
 import '../state/artifacts.dart';
 
 class MediaVideoChannel {
-  const MediaVideoChannel([this.channel = const MethodChannel('dsh/media_video')]) : _refreshMaterializedPoster = false;
-  const MediaVideoChannel.ohos([this.channel = const MethodChannel('dsh/media_video')])
-    : _refreshMaterializedPoster = true;
-  final bool _refreshMaterializedPoster;
+  const MediaVideoChannel([this.channel = const MethodChannel('dsh/media_video')]);
   final MethodChannel channel;
 
   static Future<void> _posterTail = Future<void>.value();
@@ -116,7 +112,7 @@ class MediaVideoState {
 }
 
 final mediaVideoChannelProvider = Provider<MediaVideoChannel>(
-  (ref) => ref.watch(operatingSystemProvider) == 'ohos' ? const MediaVideoChannel.ohos() : const MediaVideoChannel(),
+  (ref) => const MediaVideoChannel(),
 );
 
 final _posters = Expando<Map<(String, String), Future<ImageProvider?>>>();
@@ -143,9 +139,7 @@ Future<ImageProvider?> cacheMediaVideoThumbnail(
 }) {
   final cache = _posters[files] ??= {};
   final key = (sessionId, item.path);
-  if (!video._refreshMaterializedPoster || materialized == null) {
-    if (cache[key] case final existing?) return existing;
-  }
+  if (cache[key] case final existing?) return existing;
   if (materialized == null && !files.isLocal) return Future.value(null);
   if (cache.length >= 24 && !cache.containsKey(key)) cache.remove(cache.keys.first);
   final future = () async {

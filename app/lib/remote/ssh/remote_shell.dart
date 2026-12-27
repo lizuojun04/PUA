@@ -20,10 +20,6 @@ abstract interface class RemoteBootstrapShell implements RemoteShell {
   Future<RemoteExecResult> runBootstrap(String script, {required Duration timeout});
 }
 
-abstract interface class RemotePlatformShell implements RemoteShell {
-  bool get windowsHost;
-}
-
 String redactRemoteTokens(String text) => text
     .replaceAll(RegExp(r'"token"\s*:\s*"[^"\r\n]*'), '"token":"•••')
     .replaceAll(RegExp(r'token=[^\s&#]+', caseSensitive: false), 'token=•••');

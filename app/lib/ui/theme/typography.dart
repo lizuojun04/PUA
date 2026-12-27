@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 abstract final class AppType {
@@ -20,11 +19,9 @@ abstract final class AppType {
   ];
 
   static String? desktopFamily(String operatingSystem, {Locale? locale}) =>
-      operatingSystem == 'windows' ? 'Noto Sans SC' : null;
+      null;
 
   static List<String>? desktopFallback(String operatingSystem, {Locale? locale}) => switch (operatingSystem) {
-    'windows' => const ['Microsoft YaHei UI', 'Segoe UI', 'Segoe UI Emoji'],
-    'macos' => const ['PingFang SC'],
     'linux' => const ['Noto Sans CJK SC', 'Noto Sans SC', 'WenQuanYi Micro Hei'],
     _ => null,
   };
@@ -54,28 +51,7 @@ abstract final class AppType {
   }
 
   static TextTheme tracked(TextTheme t) {
-    if (defaultTargetPlatform != TargetPlatform.iOS) return t;
-    const none = TextStyle(letterSpacing: 0);
-    const tight = TextStyle(letterSpacing: -0.2);
-    return t.merge(
-      const TextTheme(
-        displayLarge: tight,
-        displayMedium: tight,
-        displaySmall: tight,
-        headlineLarge: tight,
-        headlineMedium: tight,
-        headlineSmall: tight,
-        titleLarge: tight,
-        titleMedium: none,
-        titleSmall: none,
-        bodyLarge: none,
-        bodyMedium: none,
-        bodySmall: none,
-        labelLarge: none,
-        labelMedium: none,
-        labelSmall: none,
-      ),
-    );
+    return t;
   }
 
   static TextStyle mono({double size = 13, FontWeight? weight, Color? color, double height = 1.55}) {

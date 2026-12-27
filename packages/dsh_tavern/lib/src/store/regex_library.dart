@@ -29,7 +29,7 @@ final class RegexLibrary {
       text = await file.readAsString();
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
-      if (code != 2 && (!Platform.isWindows || code != 3)) {
+      if (code != 2) {
         rethrow;
       }
       if (await FileSystemEntity.type(file.path) != FileSystemEntityType.notFound) {
@@ -114,7 +114,7 @@ final class RegexLibrary {
       return await readAuthoringText(_file);
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
-      if (code != 2 && (!Platform.isWindows || code != 3)) {
+      if (code != 2) {
         rethrow;
       }
       if (await FileSystemEntity.type(_file.path) != FileSystemEntityType.notFound) {

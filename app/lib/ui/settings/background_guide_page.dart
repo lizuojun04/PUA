@@ -10,7 +10,6 @@ import '../../runtime/background_protection.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/android_features.dart';
 import '../../state/app_info.dart';
-import '../../state/notify_state.dart';
 import '../common/brief_notice.dart';
 import '../shell/page_frame.dart';
 import '../theme/theme.dart';
@@ -23,7 +22,7 @@ class BackgroundGuidePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
-      ref.watch(androidSystemFeaturesProvider) ? const _KeepRunningGuide() : const _SuspendedPage();
+      const _KeepRunningGuide();
 }
 
 class _KeepRunningGuide extends ConsumerStatefulWidget {
@@ -278,165 +277,6 @@ abstract class _ProtectionPageState<T extends ConsumerStatefulWidget> extends Co
         onChanged: _updating ? null : (value) => unawaited(_setProtection(locationEnabled: value)),
       ),
     ];
-  }
-}
-
-class _SuspendedPage extends ConsumerStatefulWidget {
-  const _SuspendedPage();
-
-  @override
-  ConsumerState<_SuspendedPage> createState() => _SuspendedPageState();
-}
-
-class _SuspendedPageState extends _ProtectionPageState<_SuspendedPage> {
-  late final AppLifecycleListener _lifecycle;
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycle = AppLifecycleListener(
-      onResume: () {
-        ref.invalidate(notifySystemStatusProvider);
-        ref.invalidate(backgroundProtectionProvider);
-      },
-    );
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
-
-  Future<void> _openNotifications() async {
-    final opened = await ref.read(notifyChannelProvider).openSettings();
-    if (!mounted) return;
-    ref.invalidate(notifySystemStatusProvider);
-    if (!opened) showBriefNotice(context, context.l10n.accessOpenFailed);
-  }
-
-  String _protectionStatus(BackgroundProtection protection, {required bool ios}) {
-    final l10n = context.l10n;
-    if (protection.cleanupPending) return l10n.backgroundProtectionCleanup;
-    if (!ios) {
-      if (const {
-        'permission_required',
-        'eligibility_required',
-        'mode_unsupported',
-        'unsupported',
-      }.contains(protection.permissionStatus)) {
-        return l10n.backgroundProtectionTaskUnavailable;
-      }
-      if (protection.hasError || protection.permissionStatus == 'unknown') {
-        return l10n.backgroundProtectionUnavailable;
-      }
-      if (protection.taskActive) return l10n.backgroundProtectionTaskActive;
-      return protection.taskEnabled ? l10n.backgroundProtectionReady : l10n.backgroundProtectionOff;
-    }
-    final String? issue;
-    if (protection.locationEnabled && protection.locationAuthorization == 'restricted') {
-      issue = l10n.backgroundProtectionLocationRestricted;
-    } else if (protection.locationEnabled && protection.error == 'ios_background_location_services_disabled') {
-      issue = l10n.backgroundProtectionLocationServicesOff;
-    } else if (protection.locationEnabled && protection.locationAuthorization != 'authorizedAlways') {
-      issue = l10n.backgroundProtectionNeedsAlways;
-    } else if (protection.hasError) {
-      issue = l10n.backgroundProtectionUnavailable;
-    } else {
-      issue = null;
-    }
-    return _audioAndLocationStatus(protection, issue);
-  }
-
-  Widget _protectionPage(BackgroundProtection protection, {required bool readFailed, required bool ios}) {
-    final l10n = context.l10n;
-    final settingsNeeded =
-        ios &&
-        protection.locationEnabled &&
-        protection.locationAuthorization != 'restricted' &&
-        (protection.locationAuthorization != 'authorizedAlways' ||
-            protection.error == 'ios_background_location_services_disabled');
-    return AppPage.list(
-      title: l10n.pluginsBackgroundTitle,
-      subtitle: Text(l10n.backgroundProtectionDescription),
-      children: [
-        SettingsSection(
-          children: [
-            if (ios)
-              ..._audioAndLocationSwitches(protection)
-            else
-              SettingsSwitchTile(
-                key: const ValueKey('background-protection-task'),
-                title: l10n.backgroundProtectionTask,
-                subtitle: l10n.backgroundProtectionTaskHint,
-                value: protection.taskEnabled,
-                onChanged: _updating ? null : (value) => unawaited(_setProtection(taskEnabled: value)),
-              ),
-            SettingsTile(
-              key: const ValueKey('background-protection-status'),
-              title: l10n.backgroundProtectionStatus,
-              subtitle: readFailed ? l10n.backgroundProtectionUnavailable : _protectionStatus(protection, ios: ios),
-              onTap: settingsNeeded && !_updating ? () => unawaited(_openProtectionSettings()) : null,
-            ),
-          ],
-        ),
-        if (!ios) const _RemoteBackgroundSection(),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final protection = ref.watch(backgroundProtectionProvider);
-    final actual = protection.value;
-    final os = ref.watch(operatingSystemProvider);
-    if (actual != null && actual.supported && (os == 'ios' || os == 'ohos')) {
-      return _protectionPage(actual, readFailed: protection.hasError, ios: os == 'ios');
-    }
-    final system = ref.watch(notifySystemStatusProvider).value;
-    final notifications = system == null || !system.native ? null : system.allOpen;
-    final longTask = ref.watch(localRuntimeProvider.select((s) => s.status.longTaskEligible));
-    return AppPage.list(
-      title: l10n.pluginsBackgroundTitle,
-      subtitle: Text(longTask ? l10n.harmonyBackgroundSubtitleLong : l10n.harmonyBackgroundSubtitle),
-      children: [
-        SettingsSection(
-          title: l10n.harmonyBackgroundAway,
-          children: [
-            SettingsTile(
-              title: l10n.phoneEngineLocal,
-              subtitle: longTask ? l10n.harmonyBackgroundLocalLong : l10n.harmonyBackgroundLocal,
-            ),
-            SettingsTile(title: l10n.harmonyBackgroundRemoteTitle, subtitle: l10n.harmonyBackgroundRemote),
-          ],
-        ),
-        if (os == 'ohos') const _RemoteBackgroundSection(),
-        SettingsSection(
-          title: l10n.harmonyBackgroundLong,
-          children: [
-            SettingsTile(title: l10n.harmonyBackgroundStay),
-            SettingsTile(title: l10n.harmonyBackgroundUseRemote),
-          ],
-        ),
-        SettingsSection(
-          footer: Text(l10n.harmonyNotifyWhy),
-          children: [
-            SettingsTile(
-              key: const ValueKey('background-notifications'),
-              title: l10n.pluginsNotifications,
-              value: notifications == null
-                  ? null
-                  : Text(
-                      notifications ? l10n.accessStateOn : l10n.accessStateOff,
-                      style: notifications ? null : TextStyle(color: DshColors.of(context).warning),
-                    ),
-              onTap: () => unawaited(_openNotifications()),
-            ),
-          ],
-        ),
-      ],
-    );
   }
 }
 

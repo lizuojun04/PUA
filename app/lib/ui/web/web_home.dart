@@ -12,7 +12,6 @@ import '../../links/launcher_entries.dart';
 import '../../links/share_intake.dart';
 import '../../pets/overlay_channel.dart' show petOverlayChannelProvider;
 import '../../pets/pet_overlay_bridge.dart';
-import '../../state/android_features.dart';
 import '../../state/compose_inbox.dart';
 import '../../state/hosts_state.dart';
 import '../../state/sessions_state.dart';
@@ -291,16 +290,8 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
       ref.read(appLinksProvider).add(link.appLink);
       return;
     }
-    if (ref.read(operatingSystemProvider) != 'ohos') {
-      final request = await ComposeRequest.fromShare(share, maxBytes: maxWebComposeBytes);
-      if (mounted) await _compose(request);
-      return;
-    }
-    if (!mounted || !await DiscardGuard.confirmLeave(context) || !mounted) {
-      return ComposeRequest.discardShare(share);
-    }
     final request = await ComposeRequest.fromShare(share, maxBytes: maxWebComposeBytes);
-    if (mounted) _open(request);
+    if (mounted) await _compose(request);
   }
 
   Future<void> _onEntry(LauncherEntry entry) async {
@@ -311,13 +302,8 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
       if (ref.read(companionSessionFilterProvider)(entry.host, entry.sessionId)) return;
     }
     switch (entry) {
-      case NewChatEntry(:final text):
-        if (mounted) {
-          final request = ref.read(operatingSystemProvider) == 'ios' && text.isNotEmpty
-              ? ComposeRequest(text: text)
-              : null;
-          await _compose(request);
-        }
+      case NewChatEntry():
+        if (mounted) await _compose(null);
       case ScreenshotEntry(:final path):
         await _onShare(
           IncomingShare(

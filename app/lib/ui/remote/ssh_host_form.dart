@@ -17,7 +17,6 @@ import '../../state/hosts_state.dart';
 import '../common/field_paste.dart';
 import '../providers/provider_widgets.dart' show FormFieldBlock, FormFieldGroup;
 import '../common/app_dialog.dart';
-import '../settings/credential_recovery_dialog.dart';
 import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
@@ -299,7 +298,6 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     } catch (e) {
       if (mounted) {
         setState(() => _formError = context.l10n.commonSaveFailed);
-        await offerCredentialRecovery(context, ref, e);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -498,10 +496,6 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                   ? Text(l10n.puaAliasHelp)
                   : Text(switch ((_auth == SshAuthMethod.password, ref.watch(operatingSystemProvider))) {
                       (_, 'linux') when isDesktop => l10n.puaDesktopSecretHelp,
-                      (true, 'ohos') => l10n.harmonyPasswordStorageHelp,
-                      (false, 'ohos') => l10n.harmonyKeyStorageHelp,
-                      (true, 'ios') => l10n.remotePasswordStorageHelpIos,
-                      (false, 'ios') => l10n.remoteKeyStorageHelpIos,
                       (true, _) => l10n.remotePasswordStorageHelp,
                       (false, _) => l10n.remoteKeyStorageHelp,
                     }),

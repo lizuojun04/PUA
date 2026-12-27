@@ -111,10 +111,7 @@ class ProcessLaunchGuardTest {
         updateJavaOwner,
     )
     private val localHelper = "app/lib/remote/ssh/remote_shell.dart"
-    private val allowedDesktopDart = setOf(
-        "app/lib/desktop/local_computer.dart",
-        "app/lib/desktop/native/files_channel.dart",
-    )
+    private val desktopLauncher = "app/lib/desktop/linux_process.dart"
 
     private fun nativeCalls(source: String, language: String): List<Token> {
         val t = Code(source, language).read()
@@ -262,14 +259,17 @@ class ProcessLaunchGuardTest {
         val directories = listOf(File(root, "app/lib")) + File(root, "packages").listFiles().orEmpty()
             .filter { it.isDirectory }.map { File(it, "lib") }.filter { it.isDirectory }
         assertTrue(File(root, localHelper).isFile)
-        for (allowed in allowedDesktopDart) {
-            assertTrue("The reviewed desktop launcher must be present: $allowed", File(root, allowed).isFile)
+        val launcher = File(root, desktopLauncher).readText()
+        assertTrue(launcher.contains("if (!Platform.isLinux) throw UnsupportedError("))
+        assertEquals(2, dartProblems(launcher, desktopLauncher).size)
+        for (method in listOf("run", "start")) {
+            assertTrue(launcher.contains("_linuxOnly(Process.$method)"))
         }
         val sourceFiles = directories.flatMap(::files).filter { it.extension == "dart" }
         assertTrue("Production Dart sources must be present", sourceFiles.isNotEmpty())
         val violations = sourceFiles.flatMap { file ->
             val path = file.relativeTo(root).invariantSeparatorsPath
-            if (path in allowedDesktopDart) return@flatMap emptyList<String>()
+            if (path == desktopLauncher) return@flatMap emptyList<String>()
             val source = file.readText()
             dartProblems(source, path).map { location(path, source, it) }
         }

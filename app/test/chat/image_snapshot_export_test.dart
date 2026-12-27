@@ -32,10 +32,10 @@ void main() {
     await native?.call(action, path);
   }
 
-  ArtifactFiles files({String os = 'ohos'}) => ArtifactFiles(
+  ArtifactFiles files() => ArtifactFiles(
     connection: HostConnection(client: client, hostId: 'local', isLocal: true),
     channel: const FilesChannel(_channel),
-    operatingSystem: os,
+    operatingSystem: 'android',
     cacheRoot: () async => cache,
     snapshots: snapshots,
     share: (params) async {
@@ -86,19 +86,12 @@ void main() {
     await root.delete(recursive: true);
   });
 
-  test('Harmony open save and share get named cache copies of the old durable snapshot', () async {
+  test('Android open, save and share read the same durable snapshot after workspace changes', () async {
     final artifacts = files();
     final old = _image(1);
     final durable = await artifacts.materialize(_session, old);
     expect(durable.path, startsWith('${support.path}/image-snapshots/'));
     await overwrite('current image');
-    final nativeCopies = <File>[];
-    native = (method, path) async {
-      expect(path, startsWith('${cache.path}/image-snapshot-export-'));
-      expect(path, isNot(startsWith('${support.path}/')));
-      expect(File(path).uri.pathSegments.last, 'chart.png');
-      nativeCopies.add(await File(path).copy('${root.path}/native-${nativeCopies.length}.png'));
-    };
 
     await artifacts.open(_session, old, chooser: true);
     expect(await artifacts.saveToDownloads(_session, old), 'file://downloads/chart.png');
@@ -109,10 +102,7 @@ void main() {
       expect(call.name, 'chart.png');
       expect(call.mime, 'image/png');
       expect(call.bytes, utf8.encode('old image'));
-      expect(await File(call.path).exists(), isFalse);
-    }
-    for (final file in nativeCopies) {
-      expect(await file.readAsString(), 'old image', reason: 'external readers keep the native copy, not the bridge');
+      expect(call.path, durable.path);
     }
     expect(await exports(), isEmpty);
     expect(await durable.readAsString(), 'old image');
@@ -126,7 +116,7 @@ void main() {
       if (calls.length == 1) {
         expect(await File(path).exists(), isTrue);
         expect(await File(path).parent.exists(), isTrue);
-        expect(await exports(), hasLength(1));
+        expect(await exports(), isEmpty);
         entered.complete();
         await release.future;
       }
@@ -144,34 +134,34 @@ void main() {
       final next = calls.last.path;
       expect(next, isNot(first));
       expect(calls.last.bytes, utf8.encode('new image'));
-      expect(await File(next).exists(), isFalse);
+      expect(await File(next).exists(), isTrue);
       expect(await File(first).readAsString(), 'old image');
-      expect(await exports(), hasLength(1));
+      expect(await exports(), isEmpty);
     } finally {
       release.complete();
       await pending;
     }
-    expect(await File(first).exists(), isFalse);
+    expect(await File(first).exists(), isTrue);
     await files().share(_session, _image(1));
     expect(calls.last.bytes, utf8.encode('old image'));
     expect(await exports(), isEmpty);
   });
 
-  test('repeated operations do not accumulate exports and preserve a safe image filename', () async {
+  test('repeated operations do not accumulate exports and preserve the original image name', () async {
     final image = _image(1, path: '/workspace/chart:old.png');
     for (var i = 0; i < 12; i++) {
       await files().open(_session, image);
-      expect(File(calls.last.path).uri.pathSegments.last, 'chart_old.png');
+      expect(calls.last.name, 'chart:old.png');
       expect(calls.last.bytes, utf8.encode('old image'));
       expect(await exports(), isEmpty);
     }
   });
 
   for (final action in ['open', 'saveToDownloads', 'share']) {
-    test('failed $action removes its bridge directory and leaves history retryable', () async {
+    test('failed $action creates no extra copy and leaves history retryable', () async {
       native = (method, path) async {
         expect(await File(path).exists(), isTrue);
-        expect(await exports(), hasLength(1));
+        expect(await exports(), isEmpty);
         throw PlatformException(code: 'failed');
       };
       Future<void> invoke() async {
@@ -209,20 +199,7 @@ void main() {
     expect(await exports(), isEmpty);
   });
 
-  test('Android snapshot actions still use the durable file directly', () async {
-    final artifacts = files(os: 'android');
-    await artifacts.open(_session, _image(1));
-    await artifacts.saveToDownloads(_session, _image(1));
-    await artifacts.share(_session, _image(1));
-    expect(calls, hasLength(3));
-    for (final call in calls) {
-      expect(call.path, startsWith('${support.path}/image-snapshots/'));
-      expect(await File(call.path).readAsString(), 'old image');
-    }
-    expect(await exports(), isEmpty);
-  });
-
-  test('Harmony live preview and non-image actions do not enter snapshot exports', () async {
+  test('Android live preview and non-image actions do not enter snapshot exports', () async {
     await files().open(_session, _image(1, snapshot: false));
     final document = Artifact(
       path: '/workspace/report.pdf',

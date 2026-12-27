@@ -117,7 +117,6 @@ List<SearchHit> searchSettings(
   required L10n zh,
   required L10n en,
   bool androidFeatures = true,
-  bool ios = false,
   bool desktop = false,
 }) {
   if (normalizeQuery(query).isEmpty) return const [];
@@ -128,7 +127,6 @@ List<SearchHit> searchSettings(
     zh: zh,
     en: en,
     androidFeatures: androidFeatures,
-    ios: ios,
     desktop: desktop,
   ).search(query);
 }
@@ -141,8 +139,6 @@ const _desktopHiddenPages = <SettingsPageId>{
   SettingsPageId.phoneDnd,
   SettingsPageId.phoneSkills,
   SettingsPageId.phoneUnlocks,
-  SettingsPageId.systemActions,
-  SettingsPageId.linuxEnvironment,
   SettingsPageId.notifications,
   SettingsPageId.voice,
   SettingsPageId.voiceReading,
@@ -173,10 +169,8 @@ class SettingsSearchIndex {
     required L10n zh,
     required L10n en,
     bool androidFeatures = true,
-    bool ios = false,
     bool desktop = false,
   }) {
-    final harmony = !desktop && !androidFeatures && !ios;
     final catalogs = <L10n>[
       if (active != null && active.localeName != zh.localeName && active.localeName != en.localeName) active,
       zh,
@@ -184,15 +178,13 @@ class SettingsSearchIndex {
     ];
     for (final spot in spots) {
       if (desktop && _hiddenOnDesktop(spot)) continue;
-      if (!desktop && !androidFeatures && SettingsIndex.androidOnly(spot) && !(ios && spot.iosToo)) continue;
-      if ((desktop || androidFeatures || ios) && spot.ohosOnly) continue;
-      if (ios && spot.iosLacks) continue;
+      if (!desktop && !androidFeatures && SettingsIndex.androidOnly(spot)) continue;
       _spots.add((
         spot: spot,
         langs: [
           for (final l in catalogs)
-            _Words(spot.titleOn(harmony: harmony)(l), [
-              ..._split((harmony ? spot.ohosKeywords ?? spot.keywords : spot.keywords)?.call(l)),
+            _Words(spot.title(l), [
+              ..._split(spot.keywords?.call(l)),
               ?spot.altTitle?.call(l),
             ], SettingsIndex.path(spot, l).join(' ')),
         ],

@@ -10,7 +10,6 @@ import 'agent_host_package.dart';
 import 'local_forward.dart';
 import 'remote_shell.dart';
 import 'ssh_transport.dart';
-import 'windows_shell.dart';
 
 class PuaEndpoint extends AgentHostPlace {
   PuaEndpoint(AgentHostPlace host, this.home) : super(port: host.port, token: host.token);
@@ -80,16 +79,16 @@ if [ -e "$H/host/state.json" ]; then printf 'DSHAPP state %s\n' "$(cat "$H/host/
     if (!info.containsKey('private') && info['machine'] == 'Linux-x86_64' && Platform.isLinux) {
       final data = File(Platform.resolvedExecutable).parent.uri.resolve('data/');
       final node = File.fromUri(data.resolve('node.tar.xz'));
-      final tools = File.fromUri(data.resolve('tools.tar.gz'));
+      final tools = File.fromUri(data.resolve('tools.tar.xz'));
       if (await node.exists() && await tools.exists()) {
         final tag = 'incoming-${Random.secure().nextInt(1 << 32).toRadixString(16)}';
-        await _upload('$tag.xz', await node.readAsBytes());
-        await _upload('$tag.tgz', await tools.readAsBytes());
+        await _upload('$tag.xz', node.openRead());
+        await _upload('$tag-tools.xz', tools.openRead());
         await _run('''
 cd "\$H" || fail
-trap 'rm -rf "$tag" "$tag.xz" "$tag.tgz"' EXIT
+trap 'rm -rf "$tag" "$tag.xz" "$tag-tools.xz"' EXIT
 OUT=\$( (mkdir -p "$tag/pua-tools" && tar -xJf "$tag.xz" --strip-components=1 -C "$tag" &&
- tar -xzf "$tag.tgz" -C "$tag/pua-tools" && "$tag/bin/node" --version && mv -T "$tag" runtime) 2>&1) || fail
+ tar -xJf "$tag-tools.xz" -C "$tag/pua-tools" && "$tag/bin/node" --version && mv -T "$tag" runtime) 2>&1) || fail
 ''', const Duration(minutes: 2));
       }
     }
@@ -125,7 +124,7 @@ printf 'DSHAPP host %s\\n' "\$(printf '%s\\n' "\$OUT" | tail -n 1)"
   Future<void> install(AgentHostPackage package) async {
     await _run(_findNode, const Duration(seconds: 20));
     final name = 'incoming-${Random.secure().nextInt(1 << 32).toRadixString(16)}';
-    await _upload('$name.tgz', package.archive());
+    await _upload('$name.tgz', Stream.value(package.archive()));
     await _run('''
 $_findNode
 OUT=\$(mkdir -p "\$H/$name" && cd "\$H" && tar -xzf "$name.tgz" -C "$name" 2>&1 &&
@@ -216,20 +215,19 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/pua.js" uninstall 2>&1)
       if (RegExp(r'^DSHAPP (\w+) ?(.*)$').firstMatch(line) case final match?) match[1]!: match[2]!.trimRight(),
   };
 
-  Future<void> _upload(String name, Uint8List bytes) async {
+  Future<void> _upload(String name, Stream<List<int>> source) async {
     final transport = await _transport();
     if (transport is! SshExecTransport) throw const AgentHostException(AgentHostFailure.failed);
-    final windows = transport is RemotePlatformShell && (transport as RemotePlatformShell).windowsHost;
     final channel = await (transport as SshExecTransport).execute(
-      windows
-          ? windowsReceiveCommand('.pua', name)
-          : loginShell('umask 077; mkdir -p "\$HOME/.pua" && cat > "\$HOME/.pua/$name"', login: false),
+      loginShell('umask 077; mkdir -p "\$HOME/.pua" && cat > "\$HOME/.pua/$name"', login: false),
     );
     final drained = Future.wait([channel.stdout.drain<void>(), channel.stderr.drain<void>()]);
     try {
-      final data = windows ? windowsReceiveInput(bytes) : bytes;
-      for (var i = 0; i < data.length; i += 32 << 10) {
-        await channel.write(Uint8List.sublistView(data, i, min(i + (32 << 10), data.length)));
+      await for (final chunk in source) {
+        final data = chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
+        for (var i = 0; i < data.length; i += 32 << 10) {
+          await channel.write(Uint8List.sublistView(data, i, min(i + (32 << 10), data.length)));
+        }
       }
       await channel.endStdin();
       await Future.wait([channel.done, drained]).timeout(const Duration(minutes: 2));
@@ -242,7 +240,6 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/pua.js" uninstall 2>&1)
   static const _prelude = r'''
 umask 077
 H="$HOME/.pua"
-if [ -n "$USERPROFILE" ] && command -v cygpath >/dev/null 2>&1; then H="$(cygpath -m "$USERPROFILE")/.pua"; fi
 fail() { printf '%s\n' "$OUT" | sed 's/^/DSHAPP log /'; printf 'DSHAPP failed\n'; exit 1; }
 printf 'DSHAPP ready\n'
 ''';

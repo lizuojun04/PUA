@@ -20,7 +20,6 @@ void main() {
     VoiceMode mode = VoiceMode.auto,
     bool modelReady = false,
     String? requiredProviderId,
-    bool harmony = false,
   }) {
     final voice = VoiceInputController(
       input: input,
@@ -28,7 +27,6 @@ void main() {
       client: () => client,
       mode: () async => mode,
       modelReady: () => modelReady,
-      harmony: () => harmony,
       requiredProviderId: requiredProviderId,
       observeLifecycle: false,
     );
@@ -40,14 +38,9 @@ void main() {
     const none = VoiceCapabilities(recognizer: false, recorder: true);
     final zh = lookupL10n(AppLocale.zhCN);
 
-    Future<String?> said(WidgetTester tester, VoiceMode mode, {required bool harmony}) async {
+    Future<String?> said(WidgetTester tester, VoiceMode mode) async {
       final client = DshClient.withCarrier(FakeRpcCarrier({'speech/catalog': (_) => throw StateError('no catalog')}));
-      final voice = controller(
-        FakeVoiceBridge(caps: none),
-        client,
-        mode: mode,
-        harmony: harmony,
-      );
+      final voice = controller(FakeVoiceBridge(caps: none), client, mode: mode);
       String? message;
       voice.onMessage = (m) => message = m.text;
       await voice.start();
@@ -55,15 +48,9 @@ void main() {
       return message;
     }
 
-    for (final mode in [VoiceMode.system, VoiceMode.auto]) {
-      testWidgets('on HarmonyOS, $mode: it says so, with nothing to choose or download', (tester) async {
-        expect(await said(tester, mode, harmony: true), zh.harmonyVoiceSystemUnavailable);
-      });
-    }
-
     testWidgets('on Android: choose a service, or download the model', (tester) async {
-      expect(await said(tester, VoiceMode.system, harmony: false), zh.voiceChooseSystem);
-      expect(await said(tester, VoiceMode.auto, harmony: false), zh.voiceConfigureEither);
+      expect(await said(tester, VoiceMode.system), zh.voiceChooseSystem);
+      expect(await said(tester, VoiceMode.auto), zh.voiceConfigureEither);
     });
   });
 

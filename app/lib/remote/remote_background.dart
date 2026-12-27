@@ -24,7 +24,7 @@ class RemoteBackgroundPreferences extends AsyncNotifier<RemoteBackgroundOptions>
   static const _locationKey = 'remote_background_location';
 
   RemoteBackgroundOptions _read(SharedPreferences prefs) => (
-    audio: prefs.getBool(_audioKey) ?? ref.read(operatingSystemProvider) == 'ohos',
+    audio: prefs.getBool(_audioKey) ?? false,
     location: prefs.getBool(_locationKey) ?? false,
   );
 
@@ -59,7 +59,7 @@ final _remoteHostLinkProvider = Provider.autoDispose<HostLink?>((ref) {
 
 final remoteBackgroundProvider = Provider.autoDispose<void>((ref) {
   final os = ref.watch(operatingSystemProvider);
-  if (os != 'android' && os != 'ohos') return;
+  if (os != 'android') return;
 
   Future<void> report(String method, bool enabled) async {
     try {

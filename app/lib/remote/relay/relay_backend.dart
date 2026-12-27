@@ -66,9 +66,7 @@ class RelayHost {
   }
 
   static String platformLabel(String raw) => switch (raw.toLowerCase()) {
-    'darwin' || 'macos' || 'mac' => 'macOS',
     'linux' => 'Linux',
-    'win32' || 'windows' => 'Windows',
     _ => raw,
   };
 }

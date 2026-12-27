@@ -38,7 +38,6 @@ UNTRACKED_OR_RULE_PATHS = frozenset({
     "app/build",
     "app/android/build",
     "app/android/key.properties",
-    "app/ios/Engine",
     "docs/_wip",
     "runtime/out",
     "site/build",
@@ -47,7 +46,6 @@ UNTRACKED_OR_RULE_PATHS = frozenset({
 UNTRACKED_PREFIXES = (
     "app/build/",
     "app/android/build/",
-    "app/ios/Engine/",
     "docs/_wip/",
     "runtime/out/",
     "site/build/",
@@ -58,8 +56,6 @@ CORE_ENTRY_FILES = (
     "CONTRIBUTING.md",
     "CONTRIBUTING.en.md",
     "docs/architecture.md",
-    "app/ios/README.md",
-    "app/ohos/README.md",
 )
 
 ALLOWED_MAINTENANCE_FILES = frozenset({
@@ -69,10 +65,6 @@ ALLOWED_MAINTENANCE_FILES = frozenset({
 })
 
 HASH_LOCKED_DOCS = frozenset({
-    "docs/design/harmonyos/speech-pcm.md",
-    "runtime/ohos/linux/native/README.md",
-    "tooling/ohos/embedding-fixes/LICENSE.flutter_har_zip.md",
-    "tooling/ohos/research/tinyemu-sleep-micros/README.zh.md",
 })
 
 FORBIDDEN_PRIVATE_PHRASES = (
@@ -119,7 +111,6 @@ SKIP_REL_PREFIXES = (
     "app/assets/skills/pua-guide/",
     "app/android/app/src/test/resources/",
     "runtime/bridge/pua-bridge/lib/vendor/",
-    "runtime/tests/ohos/image-ndk-sdk26/",
 )
 
 SLASH_COMMENT_EXTS = frozenset({
@@ -573,7 +564,7 @@ def check_anti_rot_dirs(repo_root: Path) -> list[Violation]:
 
 
 def check_design_registry(repo_root: Path) -> list[Violation]:
-    """Rule 4: Require docs/design/*.md and docs/design/harmonyos/*.md registration."""
+    """Rule 4: Require docs/design/*.md registration."""
     violations: list[Violation] = []
 
     design_dir = repo_root / "docs" / "design"
@@ -590,22 +581,6 @@ def check_design_registry(repo_root: Path) -> list[Violation]:
                 violations.append(Violation(
                     _to_posix(p, repo_root), 0, "design-registry",
                     "unregistered design doc; index it in docs/architecture.md or delete if ephemeral",
-                ))
-
-    ohos_dir = design_dir / "harmonyos"
-    ohos_readme = ohos_dir / "README.md"
-    if ohos_dir.is_dir():
-        ohos_text = _read_text(ohos_readme) if ohos_readme.is_file() else ""
-        for p in sorted(ohos_dir.glob("*.md")):
-            if p.name == "README.md":
-                continue
-            pat = re.compile(
-                r"(?<![A-Za-z0-9_.-])" + re.escape(p.name) + r"(?![A-Za-z0-9_.-])"
-            )
-            if not pat.search(ohos_text):
-                violations.append(Violation(
-                    _to_posix(p, repo_root), 0, "design-registry",
-                    "unregistered HarmonyOS design doc; index it in docs/design/harmonyos/README.md",
                 ))
 
     return violations

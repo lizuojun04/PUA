@@ -273,14 +273,14 @@ void main() {
   group('DevicesPage cohesive frosted glass cards & hover feedback', () {
     for (final size in [const Size(1180, 760), const Size(880, 600)]) {
       testWidgets(
-        'unifies firewall banner, pair pane and device list onto GlassTier.card with zero overflow at ${size.width.toInt()}x${size.height.toInt()}',
+        'unifies pair pane and device list onto GlassTier.card with zero overflow at ${size.width.toInt()}x${size.height.toInt()}',
         (tester) async {
           useDesktop(tester, size);
           mockClipboard(tester);
           final fake = FakeComputer(
             ThisComputer(
               phase: ThisComputerPhase.ready,
-              gateway: sampleGateway(pairing: samplePairing(), firewall: 'missing'),
+              gateway: sampleGateway(pairing: samplePairing()),
             ),
           );
           await tester.pumpWidget(
@@ -292,7 +292,7 @@ void main() {
           await _settle(tester);
           expect(tester.takeException(), isNull);
 
-          for (final key in ['devices-firewall-notice', 'devices-pair-pane', 'devices-list-card']) {
+          for (final key in ['devices-pair-pane', 'devices-list-card']) {
             final surface = tester.widget<GlassSurface>(find.byKey(ValueKey(key)));
             expect(surface.tier, GlassTier.card, reason: key);
             expect(surface.borderRadius, AppShape.radiusXl, reason: key);

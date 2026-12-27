@@ -1,4 +1,3 @@
-import 'dart:async';
 
 // ignore_for_file: depend_on_referenced_packages
 import 'package:dsh_app/state/android_features.dart';
@@ -30,11 +29,11 @@ Future<void> cycle(WidgetTester tester) async {
 }
 
 void main() {
-  for (final os in ['ios', 'android', 'ohos']) {
+  for (final os in ['android']) {
     for (final entry in ['home', 'launcher']) {
       testWidgets('$os $entry SSH background reload policy', (tester) async {
         SharedPreferences.setMockInitialValues({});
-        debugDefaultTargetPlatformOverride = os == 'ios' ? TargetPlatform.iOS : TargetPlatform.android;
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
         try {
           final platform = FakeWebViewPlatform();
           WebViewPlatform.instance = platform;
@@ -95,11 +94,11 @@ void main() {
           await tester.pump();
           isolated.controller.results = (_) => 2;
           await cycle(tester);
-          expect(isolated.controller.reloads, os == 'ios' ? 0 : 1);
+          expect(isolated.controller.reloads, 1);
           tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
           tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
           await tester.pump();
-          expect(isolated.controller.reloads, os == 'ios' ? 0 : 1);
+          expect(isolated.controller.reloads, 1);
           await tester.pumpWidget(const SizedBox());
           await tester.pump(const Duration(milliseconds: 500));
         } finally {
@@ -110,59 +109,11 @@ void main() {
       });
     }
   }
-  for (final answer in <Object>[0, -1, 1.5, '2', false, double.nan, double.infinity]) {
-    testWidgets('iOS reloads for non-positive or non-count answer $answer', (tester) async {
-      final platform = await mountProbe(tester);
-      platform.controller.results = (_) => answer;
-      await cycle(tester);
-      expect(platform.controller.reloads, 1);
-      await unmountProbe(tester);
-    });
-  }
-  testWidgets('iOS missing bridge or WebView error keeps reload', (tester) async {
-    final platform = await mountProbe(tester);
-    platform.controller.results = (_) => throw PlatformException(code: 'script-unavailable');
-    await cycle(tester);
-    expect(platform.controller.reloads, 1);
-    await unmountProbe(tester);
-  });
-  testWidgets('iOS unanswered count times out and late positive does not undo reload', (tester) async {
-    final platform = await mountProbe(tester);
-    final reply = Completer<Object>();
-    platform.controller.results = (_) => reply.future;
-    await cycle(tester);
-    expect(platform.controller.reloads, 0);
-    await tester.pump(const Duration(seconds: 1));
-    expect(platform.controller.reloads, 1);
-    reply.complete(1);
-    await tester.pump();
-    expect(platform.controller.reloads, 1);
-    await unmountProbe(tester);
-  });
-  for (final leave in ['hide', 'dispose']) {
-    testWidgets('iOS does not reload after $leave while attachment count is pending', (tester) async {
-      final platform = await mountProbe(tester);
-      final reply = Completer<Object>();
-      platform.controller.results = (_) => reply.future;
-      await cycle(tester);
-      if (leave == 'hide') {
-        for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
-          tester.binding.handleAppLifecycleStateChanged(state);
-        }
-      } else {
-        await tester.pumpWidget(const SizedBox());
-      }
-      reply.complete(0);
-      await tester.pump();
-      expect(platform.controller.reloads, 0);
-      await unmountProbe(tester);
-    });
-  }
 }
 
 Future<FakeWebViewPlatform> mountProbe(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues({});
-  debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+  debugDefaultTargetPlatformOverride = TargetPlatform.android;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   final platform = FakeWebViewPlatform();

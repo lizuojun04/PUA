@@ -16,7 +16,7 @@ class PersonaStore {
       text = await file.readAsString();
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
-      if (code != 2 && (!Platform.isWindows || code != 3)) rethrow;
+      if (code != 2) rethrow;
       if (await FileSystemEntity.type(file.path) != FileSystemEntityType.notFound) rethrow;
     }
     final document = text == null

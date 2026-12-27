@@ -182,7 +182,7 @@ extension _ScriptRawResources on _ScriptCoordinator {
       bytes = await file.readAsBytes();
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
-      if (code != 2 && (!Platform.isWindows || code != 3)) rethrow;
+      if (code != 2) rethrow;
       _resourceVersion('standalone:$id', null, present: false);
       _observeStandaloneDirectory(id, null, null);
       return null;

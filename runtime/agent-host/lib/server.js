@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import manifest from '../package.json' with { type: 'json' };
 import { mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createDiagnosticLog } from './diagnostic-log.js';
@@ -24,7 +24,7 @@ import { hosts } from './service/hosts.js';
 import { multiplex } from './service/multiplex.js';
 import { ownerActions, runtimeError } from './service/owner-actions.js';
 
-export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+export const VERSION = manifest.version;
 const GATEWAY_PATH = '/pua/v1/gateway';
 const DSH_PATH = '/pua/v1/dsh';
 const COOKIE = 'pua-auth';

@@ -206,11 +206,6 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
       _put(job.copyWith(phase: PluginInstallPhase.cancelled, failure: describeCancelled));
       return;
     }
-    if (job.phase == PluginInstallPhase.removing && host.isLocal && ref.read(operatingSystemProvider) == 'ohos') {
-      _cancelledRemovals.add(job.requestId);
-      _put(job.copyWith(phase: PluginInstallPhase.cancelling));
-      return;
-    }
     _put(job.copyWith(phase: PluginInstallPhase.cancelling));
     try {
       final status = await host.client.cancelInstall(job.requestId);
@@ -392,7 +387,7 @@ class PluginInstallsController extends Notifier<Map<String, PluginInstallJob>> {
           client,
           requestId,
           name,
-          requireResult: job.request.localArchive || (host.isLocal && ref.read(operatingSystemProvider) == 'ohos'),
+          requireResult: job.request.localArchive,
         );
       }
       if (result.succeeded) {

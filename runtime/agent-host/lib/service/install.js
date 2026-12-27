@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { chmod, cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { watch } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { callHost, claimInstall, findHost } from '../instance.js';
+import { callHost, claimInstall, DEFAULT_DATA_ROOT, findHost } from '../instance.js';
 import { readAutostart, refreshAutostart, setAutostart } from './autostart.js';
 
 const PACKAGE = fileURLToPath(new URL('../../', import.meta.url));
@@ -61,6 +62,8 @@ function absent(failure) {
 }
 
 export async function install({ id, dataRoot }) {
+  // Verify the server module graph before publishing a new version.
+  await import('../server.js');
   await mkdir(versions, { recursive: true, mode: 0o700 });
   const release = await claimInstall(join(PROGRAM_ROOT, 'install.lock'));
   try { return await publish(id, dataRoot); }
@@ -82,14 +85,12 @@ async function publish(id, dataRoot) {
   const previous = state?.current.hash === hash ? state.previous : state?.current;
   const runner = await readFile(new URL('./run.mjs', import.meta.url), 'utf8');
   if (await readFile(RUNNER, 'utf8').catch(absent) !== runner) await replace(RUNNER, runner);
-  await replace(stateFile, JSON.stringify({ current: { id, hash }, ...(previous ? { previous } : {}) }));
-  if (process.platform !== 'win32') {
-    const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
-    await mkdir(dirname(launcher), { recursive: true, mode: 0o700 });
-    const loader = "const h=process.argv[1],v=require(h+'/state.json').current.hash;process.argv[1]=h+'/versions/'+v+'/bin/pua.js';import(require('node:url').pathToFileURL(process.argv[1]))";
-    await replace(launcher, `#!/bin/sh\nexec ${quote(process.execPath)} -e ${quote(loader)} -- ${quote(PROGRAM_ROOT)} "$@"\n`);
-    await chmod(launcher, 0o700);
-  }
+  await replace(stateFile, JSON.stringify({ current: { id, hash, hostBuild }, ...(previous ? { previous } : {}) }));
+  const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
+  await mkdir(dirname(launcher), { recursive: true, mode: 0o700 });
+  const loader = "const h=process.argv[1],v=require(h+'/state.json').current.hash;process.argv[1]=h+'/versions/'+v+'/bin/pua.js';import(require('node:url').pathToFileURL(process.argv[1]))";
+  await replace(launcher, `#!/bin/sh\nexec ${quote(process.execPath)} -e ${quote(loader)} -- ${quote(PROGRAM_ROOT)} "$@"\n`);
+  await chmod(launcher, 0o700);
   await refreshAutostart(RUNNER).catch(() => {});
   const running = await findHost(dataRoot);
   if (running?.build && running.hostBuild !== hostBuild) await ask(running, 'restart-idle');
@@ -104,21 +105,37 @@ async function publish(id, dataRoot) {
   return { id, hash };
 }
 
-export async function start(dataRoot, args = []) {
+export async function start(dataRoot = DEFAULT_DATA_ROOT, args = []) {
   let running = await findHost(dataRoot);
   if (running) return running;
   await refreshAutostart(RUNNER).catch(() => {});
-  const child = spawn(process.execPath, [RUNNER, ...args], { detached: true, stdio: 'ignore', windowsHide: true, cwd: homedir() });
+  const child = spawn(process.execPath, [RUNNER, ...args], { detached: true, stdio: 'ignore', cwd: homedir() });
   let ended;
   child.once('error', failure => { ended = failure.message; });
   child.once('exit', () => { ended ??= 'it ended at once'; });
   child.unref();
-  for (const until = Date.now() + 45_000; !(running = await findHost(dataRoot)); await delay(100)) {
-    if (!ended && Date.now() < until) continue;
-    const log = (await readFile(join(PROGRAM_ROOT, 'last-run.log'), 'utf8').catch(() => '')).trim().split('\n').slice(-5).join('\n');
-    throw new Error(`the agent host did not start: ${log || ended || 'no answer'}`);
-  }
-  return running;
+  // The daemon publishes host.json atomically once it starts listening.
+  // Keep polling as a fallback on filesystems without watch support.
+  await mkdir(dataRoot, { recursive: true });
+  let watcher, wake;
+  try {
+    try {
+      watcher = watch(dataRoot, (_, name) => { if (name === 'host.json') wake?.(); });
+      watcher.on('error', () => watcher.close());
+    } catch { /* Poll below. */ }
+    const until = Date.now() + 45_000;
+    while (!(running = await findHost(dataRoot))) {
+      if (ended || Date.now() >= until) {
+        const log = (await readFile(join(PROGRAM_ROOT, 'last-run.log'), 'utf8').catch(() => '')).trim().split('\n').slice(-5).join('\n');
+        throw new Error(`the agent host did not start: ${log || ended || 'no answer'}`);
+      }
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, 100);
+        wake = () => { clearTimeout(timer); resolve(); };
+      });
+    }
+    return running;
+  } finally { watcher?.close(); }
 }
 
 export async function stop(dataRoot) {
@@ -140,6 +157,6 @@ export async function stop(dataRoot) {
 export async function uninstall(dataRoot) {
   await stop(dataRoot);
   if ((await readAutostart()).on) await setAutostart(false, RUNNER);
-  if (process.platform !== 'win32') await rm(launcher, { force: true });
+  await rm(launcher, { force: true });
   await rm(PROGRAM_ROOT, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }

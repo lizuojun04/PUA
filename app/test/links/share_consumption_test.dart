@@ -39,7 +39,7 @@ class _Input {
   List<MethodCall> get acks => calls.where((c) => c.method == 'consumed').toList();
 }
 
-Future<_Input> _input({bool ohos = true}) async {
+Future<_Input> _input() async {
   final serial = ++_serial;
   final channel = MethodChannel('test/share-consumption-$serial');
   final directory = await Directory.systemTemp.createTemp('share-consumption-');
@@ -55,7 +55,7 @@ Future<_Input> _input({bool ohos = true}) async {
   });
   input = _Input(
     channel,
-    ShareIntake(channel: channel, ohos: ohos),
+    ShareIntake(channel: channel),
     directory,
     '11111111-2222-4333-8444-${serial.toString().padLeft(12, '0')}',
     calls,
@@ -74,165 +74,15 @@ Future<void> _tick() => Future<void>.delayed(Duration.zero);
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('OH files stay owned until the whole actual read completes; ACK is one ID only', () async {
+  test('Android deletes the staged share after the read', () async {
     final input = await _input();
-    final a = await _file(input, 'a.pdf'), b = await _file(input, 'b.pdf');
-    final share = await input.receive([a, b]);
-    final entered = Completer<void>(), resume = Completer<void>();
-    final reading = ComposeRequest.fromShare(
-      share,
-      read: (path) async {
-        if (path == b.path) {
-          entered.complete();
-          await resume.future;
-        }
-        return File(path).readAsBytes();
-      },
-    );
-    try {
-      await entered.future;
-      expect(input.acks, isEmpty);
-      expect(a.existsSync() && b.existsSync(), isTrue);
-    } finally {
-      resume.complete();
-    }
-    final request = await reading;
-    await share.consumption!.finish();
-    expect(request.attachments.map((a) => a.name), ['a.pdf', 'b.pdf']);
-    expect(input.acks, hasLength(1));
-    expect(input.acks.single.arguments, {'shareId': input.id});
-    expect(a.existsSync() && b.existsSync(), isTrue, reason: 'only the native owner may delete these copies');
-  });
-
-  test('Android and old OH input retain original deletion without consumed calls', () async {
-    for (final ohos in [false, true]) {
-      final input = await _input(ohos: ohos);
-      final file = await _file(input, 'old.pdf');
-      final share = await input.receive([file], withId: !ohos);
-      expect(share.consumption, isNull);
-      expect(input.calls.where((c) => c.method == 'ready').single.arguments, isNull);
-      final result = await ComposeRequest.fromShare(share);
-      expect(result.attachments, hasLength(1));
-      expect(file.existsSync(), isFalse);
-      expect(input.acks, isEmpty);
-    }
-  });
-
-  test('OH read failure and budget refusal end consumption without direct file deletion', () async {
-    for (final budget in [0, 1000]) {
-      final input = await _input();
-      final file = await _file(input, 'denied.pdf');
-      final share = await input.receive([file]);
-      if (budget != 0) await file.delete();
-      final result = await ComposeRequest.fromShare(share, maxBytes: budget);
-      await share.consumption!.finish();
-      expect(result.attachments, isEmpty);
-      expect(result.problems, hasLength(1));
-      expect(input.acks, hasLength(1));
-      if (budget == 0) expect(file.existsSync(), isTrue);
-    }
-  });
-
-  test('discard is synchronous, idempotent and sends no paths to native', () async {
-    final input = await _input();
-    final file = await _file(input, 'discard.pdf');
+    final file = await _file(input, 'old.pdf');
     final share = await input.receive([file]);
-    ComposeRequest.discardShare(share);
-    ComposeRequest.discardShare(share);
-    await share.consumption!.finish();
-    expect(input.acks, hasLength(1));
-    expect(input.acks.single.arguments, {'shareId': input.id});
-    expect(file.existsSync(), isTrue);
-  });
-
-  test('failed ACK never retries, replays bytes, or falls back to direct deletion', () async {
-    for (final throws in [false, true]) {
-      final input = await _input();
-      input.ackResult = false;
-      input.throwAck = throws;
-      final file = await _file(input, 'failed-ack.pdf');
-      final share = await input.receive([file]);
-      final request = await ComposeRequest.fromShare(share);
-      await share.consumption!.finish();
-      await share.consumption!.finish();
-      expect(request.attachments, hasLength(1));
-      expect(input.acks, hasLength(1));
-      expect(file.existsSync(), isTrue);
-    }
-  });
-
-  test('file route captures its owner before awaiting the reader, even during router disposal', () async {
-    final input = await _input();
-    final file = await _file(input, 'import.dshgo');
-    final share = await input.receive([file]);
-    final links = StreamController<Uri>();
-    final router = LinkRouter(links.stream);
-    final entered = Completer<void>(), resume = Completer<void>();
-    router.registerFileHandler('dshgo', (_) async {
-      entered.complete();
-      await resume.future;
-      await file.readAsString();
-      return true;
-    });
-    final opening = router.open(file.uri);
-    await entered.future;
-    router.dispose();
+    expect(input.calls.where((c) => c.method == 'ready').single.arguments, isNull);
+    final result = await ComposeRequest.fromShare(share);
+    expect(result.attachments, hasLength(1));
+    expect(file.existsSync(), isFalse);
     expect(input.acks, isEmpty);
-    resume.complete();
-    expect(await opening, isTrue);
-    await _tick();
-    expect(input.acks, hasLength(1));
-    expect(file.existsSync(), isTrue);
-    await links.close();
-    expect(share.consumption, isNotNull);
-  });
-
-  test('unhandled file and disposed pending/held file queues complete only owned paths', () async {
-    for (final kind in ['unhandled', 'pending', 'held']) {
-      final input = await _input();
-      final file = await _file(input, 'queued.dshgo');
-      await input.receive([file]);
-      if (kind == 'held') {
-        final links = AppLinks(channel: MethodChannel('test/held-${input.id}'));
-        links.add(file.uri);
-        expect(input.acks, isEmpty);
-        links.dispose();
-      } else {
-        final links = StreamController<Uri>(sync: true);
-        final router = LinkRouter(links.stream);
-        if (kind == 'unhandled') {
-          expect(await router.open(file.uri), isFalse);
-        } else {
-          links.add(file.uri);
-          expect(input.acks, isEmpty, reason: 'no UI/handler yet is still waiting, not consumed');
-        }
-        router.dispose();
-        await links.close();
-      }
-      await _tick();
-      expect(input.acks, hasLength(1));
-      expect(file.existsSync(), isTrue);
-    }
-  });
-
-  test('a rejected or throwing owned file handler still completes its read attempt', () async {
-    for (final throws in [false, true]) {
-      final input = await _input();
-      final file = await _file(input, 'bad.dshgo');
-      await input.receive([file]);
-      final links = StreamController<Uri>();
-      final router = LinkRouter(links.stream);
-      router.registerFileHandler('dshgo', (_) async {
-        if (throws) throw const FormatException('invalid share');
-        return false;
-      });
-      expect(await router.open(file.uri), isFalse);
-      await _tick();
-      expect(input.acks, hasLength(1));
-      expect(file.existsSync(), isTrue);
-      router.dispose();
-      await links.close();
-    }
   });
 
   test('ordinary user file routing and fromFile never delete or create an ACK', () async {

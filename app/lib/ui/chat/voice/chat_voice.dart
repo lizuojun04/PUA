@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../speech/voice_cloud.dart';
 import '../../../state/account_state.dart';
-import '../../../state/android_features.dart';
 import '../../../state/connection_state.dart';
 import '../../../state/hosts_state.dart' show HostKind, activeHostProvider;
 import '../../../state/streaming_asr_state.dart';
@@ -24,11 +23,7 @@ VoiceInputController chatVoiceInput(WidgetRef ref, TextEditingController input, 
     input: input,
     bridge: ref.read(voiceBridgeProvider),
     allowRemote: ref.read(voiceSettingsProvider.notifier).allowsRemote,
-    mode: () async {
-      final mode = await ref.read(voiceSettingsProvider.notifier).ready();
-      return mounted() && ref.read(harmonyLocalVoiceProvider) ? voiceModeOnHarmonyLocal(mode) : mode;
-    },
-    harmony: () => ref.read(operatingSystemProvider) == 'ohos',
+    mode: () => ref.read(voiceSettingsProvider.notifier).ready(),
     cloud: (mode) => ref.read(voiceCloudProvider)(mode),
     cloudLikely: () => ref.read(voiceCloudLikelyProvider)(),
     signedIn: () => ref.read(accountProvider).signedIn,

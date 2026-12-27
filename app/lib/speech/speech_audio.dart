@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/android_features.dart';
 
 sealed class SpeechAudioEvent {
   const SpeechAudioEvent();
@@ -69,7 +68,6 @@ enum CallStart { ok, permission, microphone, unavailable }
 
 class SpeechAudio {
   SpeechAudio([MethodChannel? channel]) : this._(channel, false);
-  SpeechAudio.ohos([MethodChannel? channel]) : this._(channel, true);
 
   SpeechAudio._(MethodChannel? channel, this.requiresSpeakerAck)
     : _channel = channel ?? const MethodChannel('dsh/speech') {
@@ -200,7 +198,7 @@ class SpeechAudio {
 }
 
 final speechAudioProvider = Provider<SpeechAudio>((ref) {
-  final audio = ref.watch(operatingSystemProvider) == 'ohos' ? SpeechAudio.ohos() : SpeechAudio();
+  final audio = SpeechAudio();
   ref.onDispose(audio.dispose);
   return audio;
 });

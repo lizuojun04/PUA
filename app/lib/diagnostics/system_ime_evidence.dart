@@ -23,10 +23,10 @@ class SystemImeEvidence {
 
   factory SystemImeEvidence.failure(String code, DateTime at, {String source = 'privilegedIme'}) =>
       SystemImeEvidence._(codes.contains(code) && code != 'ok' && code != 'noEvents' ? code : 'failed',
-          at.millisecondsSinceEpoch, const [], source: source == 'ohosWindowGeometry' ? source : 'privilegedIme');
+          at.millisecondsSinceEpoch, const [], source: 'privilegedIme');
 
   factory SystemImeEvidence.fromNative(Object? raw, {required DateTime now}) {
-    final source = raw is Map && raw['source'] == 'ohosWindowGeometry' ? 'ohosWindowGeometry' : 'privilegedIme';
+    const source = 'privilegedIme';
     SystemImeEvidence invalid() => SystemImeEvidence.failure('failed', now, source: source);
     if (raw is! Map) return invalid();
     final code = raw['code'];
@@ -55,13 +55,6 @@ class SystemImeEvidence {
           event is! String || reason is! String || origin is! String) {
         return invalid();
       }
-      if (source == 'ohosWindowGeometry') {
-        if (origin != 'ohosWindow' || reason != 'unknown' || fromUser != null) return invalid();
-        final geometry = _keyboardGeometry(event, row['geometry']);
-        if (geometry == null) return invalid();
-        events.add(SystemImeEvent._(timestamp, event, null, reason, origin, geometry: geometry));
-        continue;
-      }
       final request = event == 'requestShow' || event == 'requestHide';
       final valid = switch (origin) {
         'imeTracker' => request && reasons.contains(reason),
@@ -88,14 +81,13 @@ class SystemImeEvidence {
 }
 
 class SystemImeEvent {
-  const SystemImeEvent._(this.timestamp, this.event, this.fromUser, this.reason, this.origin, {this.geometry});
+  const SystemImeEvent._(this.timestamp, this.event, this.fromUser, this.reason, this.origin);
 
   final int timestamp;
   final String event;
   final bool? fromUser;
   final String reason;
   final String origin;
-  final Map<String, Object?>? geometry;
 
   Map<String, Object?> toJson() => {
     'timestamp': timestamp,
@@ -103,52 +95,5 @@ class SystemImeEvent {
     'fromUser': fromUser,
     'reason': reason,
     'origin': origin,
-    if (geometry != null) 'geometry': geometry,
   };
-}
-
-Map<String, Object?>? _keyboardGeometry(String event, Object? raw) {
-  if (raw is! Map) return null;
-  final out = <String, Object?>{};
-  bool finite(Object? value) => value is num && value.isFinite;
-  bool rectangle(String key) {
-    final values = raw[key];
-    if (values is! List || values.length != 4 || !values.every(finite) ||
-        (values[2] as num) < 0 || (values[3] as num) < 0) {
-      return false;
-    }
-    out[key] = List<num>.unmodifiable(values.cast<num>());
-    return true;
-  }
-  switch (event) {
-    case 'willShow' || 'willHide' || 'didShow' || 'didHide':
-      if (!rectangle('begin') || !rectangle('end')) return null;
-      if (raw.containsKey('animated')) {
-        if (raw['animated'] is! bool) return null;
-        out['animated'] = raw['animated'];
-      }
-      if (raw.containsKey('curve')) {
-        if (!finite(raw['curve'])) return null;
-        out['curve'] = raw['curve'];
-      }
-      if (raw.containsKey('durationMs')) {
-        final duration = raw['durationMs'];
-        if (!finite(duration) || (duration as num) < 0 || duration > 3000) return null;
-        out['durationMs'] = duration;
-      }
-      if (raw.containsKey('curveParams')) {
-        final values = raw['curveParams'];
-        if (values is! List || values.length > 4 || !values.every(finite)) return null;
-        out['curveParams'] = List<num>.unmodifiable(values.cast<num>());
-      }
-    case 'height':
-      final height = raw['height'];
-      if (!finite(height) || (height as num) < 0) return null;
-      out['height'] = height;
-    case 'avoidArea':
-      if (!['left', 'top', 'right', 'bottom'].every(rectangle)) return null;
-    default:
-      return null;
-  }
-  return Map.unmodifiable(out);
 }

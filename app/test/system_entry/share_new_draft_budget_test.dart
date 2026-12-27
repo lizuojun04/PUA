@@ -116,11 +116,11 @@ Future<void> _unmount(WidgetTester tester) async {
 }
 
 void main() {
-  for (final platform in ['ios', 'android', 'ohos']) {
+  for (final platform in ['android']) {
     for (final fullTarget in [false, true]) {
       testWidgets('$platform share budget follows target contract; fullTarget=$fullTarget', (tester) async {
         SharedPreferences.setMockInitialValues({});
-        debugDefaultTargetPlatformOverride = platform == 'ios' ? TargetPlatform.iOS : TargetPlatform.android;
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
         final dir = Directory.systemTemp.createTempSync('ios-share-budget');
         try {
           _shares = _Native(tester, 'dsh/share', 'share');
@@ -156,8 +156,6 @@ void main() {
             _tray(tester),
             fullTarget
                 ? ['first.bin', 'second.bin']
-                : platform == 'ios'
-                ? ['small.pdf']
                 : isEmpty,
           );
           expect(container.read(draftStoreProvider).drafts[fullTarget ? 'new' : 's1']!.attachments.length, 2);

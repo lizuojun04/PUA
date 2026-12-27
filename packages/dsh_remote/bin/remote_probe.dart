@@ -19,7 +19,7 @@ class _FileSecretStore implements SecretStore {
   Future<void> _flush() async {
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(jsonEncode(_values));
-    if (!Platform.isWindows) await Process.run('chmod', ['600', tmp.path]);
+    await Process.run('chmod', ['600', tmp.path]);
     await tmp.rename(file.path);
   }
 

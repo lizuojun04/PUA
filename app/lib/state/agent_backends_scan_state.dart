@@ -12,7 +12,6 @@ import '../l10n/l10n.dart';
 
 import 'agent_backend_state.dart';
 import 'agent_known_state.dart';
-import 'agent_live_state.dart';
 import 'connection_state.dart';
 import 'host_projection.dart';
 import 'hosts_state.dart';
@@ -203,29 +202,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     }
   }
 
-  Future<String?> setScanWsl(bool enabled) async {
-    final connection = _connection;
-    if (connection == null || !connection.client.canReachAgentBackends) return '';
-    try {
-      await connection.client.setAgentHostScanWsl(enabled);
-      if (!ref.mounted) return null;
-      final current = state.snapshot;
-      if (current?.wsl case final wsl?) {
-        final nextWsl = AgentWslSnapshot(
-          available: wsl.available,
-          enabled: enabled,
-          distros: enabled ? wsl.distros : const [],
-        );
-        state = state.copyWith(snapshot: current!.copyWith(wsl: nextWsl));
-      }
-      ref.invalidate(agentHostSettingsProvider);
-      unawaited(rescan(force: true));
-      return null;
-    } on DshException catch (error) {
-      return error.message;
-    }
-  }
-
   Future<void> _runScan({required bool force, required bool allowSwr}) {
     final run = _executeScan(force: force, allowSwr: allowSwr);
     _activeRun = run;
@@ -260,8 +236,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
         for (final backend in phase1.backends)
           if (backend.isChecking || (backend.isNeedsComponent && (backend.version == null || force))) backend.id,
       ];
-      final shouldProbeWsl = phase1.wsl?.available == true && phase1.wsl?.enabled == true;
-      final hasPhase2 = toProbe.isNotEmpty || shouldProbeWsl;
+      final hasPhase2 = toProbe.isNotEmpty;
 
       final now = ref.read(agentScanClockProvider)();
       state = state.copyWith(
@@ -289,10 +264,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       }
 
       final workerCount = math.min(_maxProbeConcurrency, toProbe.length);
-      await Future.wait([
-        for (var i = 0; i < workerCount; i++) worker(),
-        if (shouldProbeWsl) _probeWsl(connection, force: force, generation: gen),
-      ]);
+      await Future.wait([for (var i = 0; i < workerCount; i++) worker()]);
 
       if (!ref.mounted || gen != _generation) return;
       final completedAt = ref.read(agentScanClockProvider)();
@@ -367,20 +339,12 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     required int generation,
   }) async {
     try {
-      final response = await connection.client.agentBackends(lang: _scanLang, refresh: force, only: [id], wsl: false);
+      final response = await connection.client.agentBackends(lang: _scanLang, refresh: force, only: [id]);
       if (!ref.mounted || generation != _generation) return;
       final current = state.snapshot;
       if (current == null) return;
-      final rawItem = response.backends.where((b) => b.id == id).firstOrNull;
-      final item = rawItem == null
-          ? null
-          : (rawItem.wslMatches.isEmpty && current.wsl?.enabled == true
-                ? _withWslMatches(rawItem, _matchesForBackend(current.wsl, rawItem.id))
-                : rawItem);
+      final item = response.backends.where((b) => b.id == id).firstOrNull;
       var updated = item != null ? _replaceBackend(current, item) : _markProbeFailed(current, id, null);
-      if (response.wsl case final wsl?) {
-        updated = _applyWslSnapshot(updated, wsl);
-      }
       if (response.live.isNotEmpty) {
         updated = updated.copyWith(live: response.live);
       }
@@ -397,101 +361,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       state = state.copyWith(snapshot: updated, probingIds: nextProbing, fromCache: false);
     }
   }
-
-  Future<void> _probeWsl(HostConnection connection, {required bool force, required int generation}) async {
-    try {
-      final response = await connection.client.agentBackends(
-        lang: _scanLang,
-        refresh: force,
-        only: const [],
-        wsl: true,
-      );
-      if (!ref.mounted || generation != _generation) return;
-      final current = state.snapshot;
-      if (current == null || response.wsl == null) return;
-      var updated = _applyWslSnapshot(current, response.wsl!);
-      if (response.live.isNotEmpty) {
-        updated = updated.copyWith(live: response.live);
-      }
-      state = state.copyWith(snapshot: updated, fromCache: false);
-      ref.read(knownAgentsProvider.notifier).keep(updated.backends);
-    } catch (_) {}
-  }
-
-  static List<AgentWslMatch> _matchesForBackend(AgentWslSnapshot? wsl, String backendId) {
-    if (wsl == null || !wsl.enabled) return const [];
-    final matches = <AgentWslMatch>[];
-    for (final distro in wsl.distros) {
-      for (final cli in distro.clis) {
-        if (cli.backendId != backendId) continue;
-        matches.add(
-          AgentWslMatch(
-            distro: distro.name,
-            executablePath: cli.executablePath,
-            version: cli.version,
-            source: cli.source,
-            state: distro.state,
-          ),
-        );
-      }
-    }
-    return matches;
-  }
-
-  static AgentBackendsSnapshot _applyWslSnapshot(AgentBackendsSnapshot snapshot, AgentWslSnapshot wsl) {
-    final byBackend = <String, List<AgentWslMatch>>{};
-    if (wsl.enabled) {
-      for (final distro in wsl.distros) {
-        for (final cli in distro.clis) {
-          if (cli.backendId.isEmpty) continue;
-          byBackend
-              .putIfAbsent(cli.backendId, () => [])
-              .add(
-                AgentWslMatch(
-                  distro: distro.name,
-                  executablePath: cli.executablePath,
-                  version: cli.version,
-                  source: cli.source,
-                  state: distro.state,
-                ),
-              );
-        }
-      }
-    }
-    return snapshot.copyWith(
-      wsl: wsl,
-      backends: [for (final backend in snapshot.backends) _withWslMatches(backend, byBackend[backend.id] ?? const [])],
-    );
-  }
-
-  static AgentBackendInfo _withWslMatches(AgentBackendInfo backend, List<AgentWslMatch> matches) => AgentBackendInfo(
-    features: backend.features,
-    id: backend.id,
-    label: backend.label,
-    settingsPage: backend.settingsPage,
-    acp: backend.acp,
-    installed: backend.installed,
-    auth: backend.auth,
-    version: backend.version,
-    hint: backend.hint,
-    stale: backend.stale,
-    loginInSession: backend.loginInSession,
-    installVersion: backend.installVersion,
-    uninstallTarget: backend.uninstallTarget,
-    externalEnabled: backend.externalEnabled,
-    resumable: backend.resumable,
-    apiKey: backend.apiKey,
-    activeChannel: backend.activeChannel,
-    oauth: backend.oauth,
-    status: backend.status,
-    executablePath: backend.executablePath,
-    source: backend.source,
-    offPath: backend.offPath,
-    diagnostic: backend.diagnostic,
-    overridePath: backend.overridePath,
-    cliFound: backend.cliFound,
-    wslMatches: matches,
-  );
 
   void _rememberSnapshot(AgentBackendsSnapshot snapshot, {required bool persist}) {
     if (!ref.mounted) return;
@@ -554,7 +423,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       diagnostic: (detail != null && detail.isNotEmpty) ? detail : existing.diagnostic,
       overridePath: existing.overridePath,
       cliFound: existing.cliFound,
-      wslMatches: existing.wslMatches,
     );
     return _replaceBackend(snapshot, broken);
   }
@@ -593,7 +461,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
               diagnostic: b.diagnostic,
               overridePath: b.overridePath,
               cliFound: b.cliFound,
-              wslMatches: b.wslMatches,
             ),
       ],
     );

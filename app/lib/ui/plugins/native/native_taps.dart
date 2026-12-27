@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../clipboard/paste_reader.dart';
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../chat/open_chat_link.dart';
@@ -264,21 +263,12 @@ Future<bool> runNativeTap(
   }
   String? clipboard;
   if (wants.contains('clipboard')) {
-    if (ref.read(operatingSystemProvider) == 'ohos') {
-      final result = await ref.read(pasteReaderProvider).begin().finish();
-      if (!context.mounted || !guard.current) return false;
-      if (pasteFailureText(result) case final message?) _toast(context, message);
-      if (result.status != PasteStatus.text && result.status != PasteStatus.empty) return false;
-      clipboard = result.text;
-      tappedAt = clock();
-    } else {
-      try {
+    try {
         clipboard = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
       } catch (_) {
         clipboard = null;
       }
       if (!context.mounted || !guard.current) return false;
-    }
   }
 
   work.start(control, NativeWork(owner: owner));
@@ -745,13 +735,11 @@ Future<void> openNativePage(
   String? sessionId,
   VoidCallback? onReveal,
 }) async {
-  final os = ref.read(operatingSystemProvider);
-  final page = os == 'ohos' ? SettingsIndex.ohosLink(id) : id;
-  if (!ref.read(androidSystemFeaturesProvider) && SettingsIndex.androidOnlyLink(page, ios: os == 'ios')) {
-    _toast(context, context.l10n.harmonyPageUnavailable);
+  final page = id;
+  if (!ref.read(androidSystemFeaturesProvider) && SettingsIndex.androidOnlyLink(page)) {
+    _toast(context, context.l10n.runtimePageUnavailable);
     return;
   }
-  if (os != 'ohos' && SettingsIndex.ohosOnlyLink(page)) return;
   final navigator = Navigator.of(context);
   switch (page) {
     case 'new-chat':

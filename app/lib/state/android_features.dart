@@ -10,6 +10,6 @@ final androidSystemFeaturesProvider = Provider<bool>(
 
 final webRtcAvailableProvider = Provider<bool>((ref) => webRtcOn(ref.watch(operatingSystemProvider)));
 
-bool androidSystemFeaturesOn(String os) => os != 'ohos' && os != 'ios';
+bool androidSystemFeaturesOn(String os) => os == 'android' || os == 'linux';
 
-bool webRtcOn(String os) => os != 'ohos';
+bool webRtcOn(String os) => os == 'android' || os == 'linux';

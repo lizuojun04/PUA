@@ -36,6 +36,16 @@ Future<void> mount(WidgetTester tester, SyncHarness h) =>
     tester.pumpWidget(UncontrolledProviderScope(container: h.container, child: testApp(const ChatScreen())));
 
 final _overrides = Expando<List<Override>>();
+final _prompt = Expando<ReplyHold>();
+
+Future<void> waitForPrompt(WidgetTester tester, SyncHarness h) async {
+  // The server records a write before the client has drained its HTTP response.
+  // Jumping the fake clock at that point can expire the still-active socket.
+  final reply = _prompt[h]!;
+  await settleIo(tester, () => reply.received!.isCompleted);
+  reply.finish();
+  await tester.pump();
+}
 
 class _SequenceSessions extends FakeSessions {
   final _ids = ['S', 'T'];
@@ -61,13 +71,15 @@ Future<SyncHarness> beginFirstSend(WidgetTester tester, {FakeSessions? sessions,
         override,
     if (sessions != null) sessionsProvider.overrideWith(() => sessions),
   ];
+  final prompt = ReplyHold()..arm('session/prompt');
   late SyncHarness h;
   await tester.runAsync(
     () => HttpOverrides.runWithHttpOverrides(() async {
-      h = await SyncHarness.start(initialSnapshot: false, overrides: overrides);
+      h = await SyncHarness.start(initialSnapshot: false, overrides: overrides, hold: prompt);
     }, RealSyncHttp()),
   );
   _overrides[h] = overrides;
+  _prompt[h] = prompt;
   await mount(tester, h);
   await pumpFrames(tester);
   if (withImage) {
@@ -152,7 +164,7 @@ void main() {
       expect(composer.busy, isFalse, reason: 'T is usable immediately, before advancing the old wait');
       await pumpFrames(tester);
       await tester.tap(find.byIcon(AppIcons.send), warnIfMissed: false);
-      await settleIo(tester, () => writes(h).isNotEmpty);
+      await waitForPrompt(tester, h);
       expect(writes(h), ['session/prompt']);
       expect((h.boundary.single['request'] as Map)['sessionId'], 'T');
       syncTrace('r2/session-switch-while-waiting', {
@@ -194,7 +206,7 @@ void main() {
       expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'revised first draft');
       expect(tester.widget<Composer>(find.byType(Composer)).busy, isFalse);
       await tester.tap(find.byIcon(AppIcons.send));
-      await settleIo(tester, () => writes(h).isNotEmpty);
+      await waitForPrompt(tester, h);
       expect(writes(h), ['session/prompt']);
       syncTrace('r2/edited-draft-control', h.boundary);
       expect(tester.takeException(), isNull);
@@ -289,7 +301,7 @@ void main() {
             'header': {...(syncSnapshot(1)['header']! as Map<String, Object?>), 'id': 'T'},
           });
         });
-        await settleIo(tester, () => writes(h).isNotEmpty);
+        await waitForPrompt(tester, h);
         expect(writes(h), ['session/prompt']);
         final request = h.boundary.single['request'] as Map;
         expect(request['sessionId'], 'T');
@@ -317,7 +329,7 @@ void main() {
       expect(writes(h), isEmpty);
       expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'retained first draft');
       await tester.tap(find.byIcon(AppIcons.send));
-      await settleIo(tester, () => writes(h).isNotEmpty);
+      await waitForPrompt(tester, h);
       expect(writes(h), ['session/prompt']);
       expect(tester.takeException(), isNull);
     } finally {
@@ -387,7 +399,7 @@ void main() {
       expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'retained first draft');
       expect(tester.widget<Composer>(find.byType(Composer)).busy, isFalse);
       await tester.tap(find.byIcon(AppIcons.send));
-      await settleIo(tester, () => writes(h).isNotEmpty);
+      await waitForPrompt(tester, h);
       expect(writes(h), ['session/prompt']);
       expect(tester.takeException(), isNull);
     } finally {

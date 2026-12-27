@@ -271,31 +271,6 @@ void main() {
     expect(link.status.isConnected, isTrue);
   });
 
-  group('without a direct path to try (HarmonyOS)', () {
-    final zh = lookupL10n(AppLocale.zhCN);
-    _InspectableLink relayOnly() => _InspectableLink(
-      const HostLinkStatus(
-        HostLinkPhase.connected,
-        path: RelayPath.relay,
-        network: RemoteNetworkStatus(path: RelayPath.relay, fallbackReason: 'webrtcUnavailable'),
-      ),
-    );
-
-    testWidgets('on HarmonyOS: the relay is simply how this version connects', (tester) async {
-      await pump(tester, relayOnly(), os: 'ohos');
-      expect(find.textContaining(zh.harmonyNetworkRelayOnly), findsOneWidget);
-      expect(find.text(zh.harmonyNetworkFallbackRelayOnly), findsOneWidget);
-      expect(find.textContaining('LAN → P2P'), findsNothing);
-      expect(find.text(zh.remoteNetworkFallbackWebrtcUnavailable), findsNothing);
-    });
-
-    testWidgets('on Android: the order it tries, and the device at fault', (tester) async {
-      await pump(tester, relayOnly(), os: 'android');
-      expect(find.textContaining(zh.remoteNetworkAutomatic), findsOneWidget);
-      expect(find.text(zh.remoteNetworkFallbackWebrtcUnavailable), findsOneWidget);
-    });
-  });
-
   testWidgets('fallback codes are explained in the current language', (tester) async {
     final link = _InspectableLink(
       const HostLinkStatus(

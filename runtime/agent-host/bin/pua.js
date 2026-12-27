@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-import { client } from '../lib/cli.js';
+import manifest from '../package.json' with { type: 'json' };
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { cleanAgentDiagnostic } from '../lib/agents/diagnostics.js';
 import { findHost } from '../lib/instance.js';
-import { startAgentHost, VERSION } from '../lib/server.js';
+const VERSION = manifest.version;
 import { setAutostart } from '../lib/service/autostart.js';
-import { packageBuilds, install, readInstalled, RUNNER, start, stop, uninstall } from '../lib/service/install.js';
+import { install, readInstalled, RUNNER, start, stop, uninstall } from '../lib/service/install.js';
 
 const USAGE = `usage: pua <command> [--data <dir>]
   start              run in the background, unless it already is [--host 127.0.0.1] [--port 0]
@@ -21,11 +21,15 @@ const log = message => console.error(cleanAgentDiagnostic(String(message)));
 
 const commands = {
   async serve({ host, port, dataRoot }) {
+    const { startAgentHost } = await import('../lib/server.js');
     const supervised = process.env.PUA_HOST_SUPERVISED === '1';
+    const { PUA_BUILD: build, PUA_HOST_BUILD: hostBuild } = process.env;
     delete process.env.PUA_HOST_SUPERVISED;
+    delete process.env.PUA_BUILD;
+    delete process.env.PUA_HOST_BUILD;
     const service = await startAgentHost({
       host, port, dataRoot, logger: { debug: log, warn: log },
-      ...supervised ? { ...await packageBuilds(), onRestart: () => process.exit(RESTART) } : {},
+      ...supervised ? { build, hostBuild, onRestart: () => process.exit(RESTART) } : {},
     });
     const end = () => { service.close().catch(failure => { log(failure.message); process.exitCode = 1; }); };
     process.on('SIGTERM', end);
@@ -67,6 +71,7 @@ const commands = {
 try {
   if (process.argv[2] === 'server') process.argv.splice(2,1);
   if (!Object.hasOwn(commands, process.argv[2]) && process.argv[2] !== '--version') {
+    const { client } = await import('../lib/cli.js');
     await client(process.argv.slice(2), VERSION);
   } else {
   const { values, positionals: [command, ...rest] } = parseArgs({

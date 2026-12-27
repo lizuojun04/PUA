@@ -155,19 +155,4 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('on HarmonyOS it is this app\'s keyboard geometry, and unavailable sends nowhere', (tester) async {
-    final channel = _Channel();
-    final diagnostics = SystemImeDiagnostics(channel);
-    addTearDown(diagnostics.dispose);
-    await _pump(tester, diagnostics, os: 'ohos');
-    expect(find.text(appL10n.systemImeOhosTitle), findsOneWidget);
-    expect(find.text(appL10n.systemImeTitle), findsNothing);
-    expect(find.text(appL10n.systemImeOhosPrivacy), findsOneWidget);
-    await tester.tap(find.text(appL10n.systemImeOhosCollect));
-    channel.requests.single.complete(systemImeEvidence(code: 'unavailable', count: 0));
-    await tester.pump();
-    expect(find.text(appL10n.systemImeOhosUnavailable), findsOneWidget);
-    expect(find.text(appL10n.systemImePermissions), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
 }

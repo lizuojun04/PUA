@@ -28,7 +28,6 @@ import 'state/tile_style_state.dart';
 import 'state/visit_days_state.dart' show visitDaysProvider;
 import 'ui/chat/dsh_ui/dsh_ui_model.dart' show DshUiAppAccent;
 import 'ui/chat/run_info.dart' show runActivityProvider;
-import 'ui/common/keyboard_motion.dart';
 import 'ui/common/side_insets.dart';
 import 'ui/fx/bot_avatar/bot_avatar.dart' show BotAvatar;
 import 'ui/launch/launch_overlay.dart';
@@ -194,7 +193,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
     if (Platform.isAndroid) {
       ref.watch(phoneOperatorBridgeProvider);
     }
-    if (Platform.isAndroid || Platform.operatingSystem == 'ohos') {
+    if (Platform.isAndroid) {
       ref.listen(execHostBridgeStatusProvider, (_, _) {});
     }
     if (widget.home == null) {
@@ -273,9 +272,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
               fit: StackFit.expand,
               children: [
                 LaunchUnder(
-                  child: Platform.operatingSystem == 'ohos'
-                      ? EasedKeyboardInset(child: MirroredSideInsets(child: child!))
-                      : MirroredSideInsets(child: child!),
+                  child: MirroredSideInsets(child: child!),
                 ),
                 const LaunchLayer(),
               ],

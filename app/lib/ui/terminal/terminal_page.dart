@@ -6,8 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../state/android_features.dart';
-import '../../state/runtime_capabilities_state.dart';
 import '../../state/terminal_state.dart';
 import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
@@ -199,8 +197,7 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
     final selected = state.selected;
     final padding = MediaQuery.paddingOf(context);
     final cwd = selected?.info?.cwd ?? state.environment?.cwd ?? '';
-    final ohos = ref.watch(operatingSystemProvider) == 'ohos';
-    final capabilities = ohos ? ref.watch(runtimeCapabilitiesProvider) : null;
+    final capabilities = null;
     final noPty = capabilities?.value?.shell.pty == RuntimeSupport.unsupported;
 
     final Widget body;
@@ -214,8 +211,8 @@ class _TerminalPageState extends ConsumerState<TerminalPage> {
           art: FeatureTile(FeatureKind.terminal, size: FeatureTile.empty),
           title: l10n.botsTerminalUnsupported,
           message: noPty
-              ? l10n.harmonyTerminalNoPty
-              : (ohos ? l10n.harmonyTerminalSupportedHosts : l10n.botsTerminalSupportedHosts),
+              ? l10n.runtimeTerminalNoPty
+              : (l10n.botsTerminalSupportedHosts),
         ),
       );
     } else if (capabilities?.isLoading ?? false) {

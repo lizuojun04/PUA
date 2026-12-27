@@ -78,20 +78,6 @@ void main() {
     expect(runtime.starts, isEmpty);
   });
 
-  group('a run that didn\'t end cleanly and can\'t say why (HarmonyOS)', () {
-    final unclean = RuntimeFailure(kind: FailureKind.killed, at: DateTime(2026), causeUnknown: true);
-
-    testWidgets('the system reclaiming the app isn\'t held against the next start', (tester) async {
-      final runtime = await pump(tester, phase: RuntimePhase.error, strikes: 1, autoSafe: false, failure: unclean);
-      expect(runtime.starts, ['start']);
-    });
-
-    testWidgets('two in a row wait for the person', (tester) async {
-      final runtime = await pump(tester, phase: RuntimePhase.error, strikes: 2, autoSafe: false, failure: unclean);
-      expect(runtime.starts, isEmpty);
-    });
-  });
-
   testWidgets('a killed run with a known cause still waits (Android)', (tester) async {
     final runtime = await pump(
       tester,

@@ -245,7 +245,7 @@ extension _SlashWorldInfoOperations on _ScriptCoordinator {
       }
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
-      if (code != 2 && (!Platform.isWindows || code != 3)) rethrow;
+      if (code != 2) rethrow;
       if (result.isNotEmpty) rethrow;
     }
     return result;

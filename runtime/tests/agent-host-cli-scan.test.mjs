@@ -7,12 +7,9 @@ import { test } from 'node:test';
 import {
   CliEnvironmentManager,
   dedupePathEntries,
-  expandWindowsEnvVars,
   injectNodeDir,
   normalizeEnv,
-  parseRegQueryValues,
   readPosixLoginShellEnv,
-  readWindowsRegistryEnvironment,
   resolveCliEnvironment,
   splitPathEnv,
 } from '../agent-host/lib/agents/cli-env.js';
@@ -51,109 +48,29 @@ function fakeChildProcess({ stdout = '', exitCode = 0, delayMs = 0, error } = {}
 }
 
 
-test('splitPathEnv strips matching quotes and drops empty entries on Windows and POSIX', () => {
-  assert.deepEqual(
-    splitPathEnv('"C:\\Program Files\\nodejs"; ;\'C:\\Tools\\My Bin\';C:\\Windows\\System32;', 'win32'),
-    ['C:\\Program Files\\nodejs', 'C:\\Tools\\My Bin', 'C:\\Windows\\System32'],
-  );
+test('splitPathEnv strips matching quotes and drops empty entries on Linux', () => {
   assert.deepEqual(
     splitPathEnv('"/opt/my bin"::/usr/local/bin:\'/home/user/a b\'', 'linux'),
     ['/opt/my bin', '/usr/local/bin', '/home/user/a b'],
   );
 });
 
-test('dedupePathEntries normalizes slashes and casing on Windows while preserving drive root', () => {
+test('dedupePathEntries normalizes trailing slashes while preserving root', () => {
   assert.deepEqual(
-    dedupePathEntries(['C:\\Tools\\Bin\\', 'c:/tools/bin', 'C:\\', 'c:\\', '"C:\\Tools\\Bin"'], 'win32'),
-    ['C:\\Tools\\Bin\\', 'C:\\'],
-  );
-  assert.deepEqual(
-    dedupePathEntries(['/usr/local/bin/', '/usr/local/bin', '/', '/opt/bin'], 'darwin'),
+    dedupePathEntries(['/usr/local/bin/', '/usr/local/bin', '/', '/opt/bin'], 'linux'),
     ['/usr/local/bin/', '/', '/opt/bin'],
   );
 });
 
-test('normalizeEnv reconciles Path/PATH case-insensitively on Windows and supports unsetting', () => {
-  const merged = normalizeEnv({ Path: 'C:\\Old', KEEP: '1', DROP: 'x' }, { PATH: 'C:\\New', DROP: undefined }, 'win32');
-  assert.equal(merged.PATH, 'C:\\New');
-  assert.equal(Object.hasOwn(merged, 'Path'), false);
+test('normalizeEnv replaces PATH and supports unsetting', () => {
+  const merged = normalizeEnv({ PATH: '/old', KEEP: '1', DROP: 'x' }, { PATH: '/new', DROP: undefined });
+  assert.equal(merged.PATH, '/new');
   assert.equal(merged.KEEP, '1');
   assert.equal(Object.hasOwn(merged, 'DROP'), false);
 });
 
 test('injectNodeDir appends bundled node directory without duplicating existing entry', () => {
-  const winAdded = injectNodeDir({ Path: 'C:\\Windows\\System32' }, 'C:\\App\\data\\node\\node.exe', 'win32');
-  assert.equal(winAdded.Path, 'C:\\Windows\\System32;C:\\App\\data\\node');
-  const winDedup = injectNodeDir({ Path: 'c:\\app\\data\\node\\;C:\\Windows' }, 'C:\\App\\data\\node\\node.exe', 'win32');
-  assert.equal(winDedup.Path, 'c:\\app\\data\\node\\;C:\\Windows');
-});
-
-test('expandWindowsEnvVars expands nested variables, stops cycles, and caps recursion at 32', () => {
-  const vars = {
-    A: '%B%\\leaf',
-    B: '%C%\\mid',
-    C: 'C:\\Root',
-    LOOP1: '%LOOP2%',
-    LOOP2: '%LOOP1%',
-    SELF: '%SELF%\\x',
-  };
-  for (let i = 0; i < 40; i += 1) vars[`D${i}`] = `%D${i + 1}%`;
-  vars.D40 = 'END';
-  const lookup = key => vars[key];
-
-  assert.equal(expandWindowsEnvVars('%A%', lookup), 'C:\\Root\\mid\\leaf');
-  assert.equal(expandWindowsEnvVars('%LOOP1%', lookup), '%LOOP1%');
-  assert.equal(expandWindowsEnvVars('%SELF%', lookup), '%SELF%\\x');
-  assert.equal(expandWindowsEnvVars('%UNKNOWN%\\bin', lookup), '%UNKNOWN%\\bin');
-  assert.equal(expandWindowsEnvVars('%D0%', lookup, 32), '%D32%');
-});
-
-test('readWindowsRegistryEnvironment merges HKCU + HKLM PATH with priority expansion and fnm default', async () => {
-  const userOut = [
-    '',
-    'HKEY_CURRENT_USER\\Environment',
-    '    Path    REG_EXPAND_SZ    %USERPROFILE%\\AppData\\Roaming\\npm;"%CUSTOM_TOOLS%\\bin"',
-    '    CUSTOM_TOOLS    REG_EXPAND_SZ    %USERPROFILE%\\DevTools',
-    '    PNPM_HOME    REG_SZ    C:\\Users\\demo\\AppData\\Local\\pnpm',
-    '    FNM_DIR    REG_SZ    C:\\Users\\demo\\fnm-root',
-  ].join('\r\n');
-  const systemOut = [
-    '',
-    'HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment',
-    '    Path    REG_EXPAND_SZ    %SystemRoot%\\System32;C:\\Program Files\\nodejs',
-    '    CUSTOM_TOOLS    REG_SZ    C:\\SystemFallback',
-  ].join('\r\n');
-
-  assert.equal(parseRegQueryValues(userOut).PATH.type, 'REG_EXPAND_SZ');
-
-  const reg = await readWindowsRegistryEnvironment({
-    baseEnv: { USERPROFILE: 'C:\\Users\\demo', SystemRoot: 'C:\\Windows' },
-    home: 'C:\\Users\\demo',
-    runReg: async args => (args[1].startsWith('HKCU') ? userOut : systemOut),
-    existsSync: p => p === 'C:\\Users\\demo\\fnm-root\\aliases\\default\\installation',
-  });
-
-  assert.deepEqual(reg.userEntries, ['C:\\Users\\demo\\AppData\\Roaming\\npm', 'C:\\Users\\demo\\DevTools\\bin']);
-  assert.deepEqual(reg.systemEntries, ['C:\\Windows\\System32', 'C:\\Program Files\\nodejs']);
-  assert.deepEqual(reg.fnmDirs, ['C:\\Users\\demo\\fnm-root\\aliases\\default\\installation']);
-  assert.equal(reg.extraVars.PNPM_HOME, 'C:\\Users\\demo\\AppData\\Local\\pnpm');
-
-  const resolved = await resolveCliEnvironment({
-    platform: 'win32',
-    baseEnv: { Path: 'C:\\ProcOnly', USERPROFILE: 'C:\\Users\\demo', SystemRoot: 'C:\\Windows' },
-    home: 'C:\\Users\\demo',
-    execPath: 'C:\\App\\data\\node\\node.exe',
-    runReg: async args => (args[1].startsWith('HKCU') ? userOut : systemOut),
-    existsSync: p => p === 'C:\\Users\\demo\\fnm-root\\aliases\\default\\installation',
-  });
-
-  const entries = splitPathEnv(resolved.env.Path, 'win32');
-  assert.equal(entries[0], 'C:\\ProcOnly');
-  assert.ok(entries.includes('C:\\Users\\demo\\AppData\\Roaming\\npm'));
-  assert.ok(entries.includes('C:\\Users\\demo\\DevTools\\bin'));
-  assert.ok(entries.includes('C:\\Users\\demo\\fnm-root\\aliases\\default\\installation'));
-  assert.ok(entries.includes('C:\\Program Files\\nodejs'));
-  assert.equal(entries.at(-1), 'C:\\App\\data\\node');
+  assert.equal(injectNodeDir({ PATH: '/usr/bin:/app/bin' }, '/app/bin/node').PATH, '/usr/bin:/app/bin');
 });
 
 test('real login shell returns proxy settings without embedding the probe delimiter', { skip: process.platform === 'win32' }, async t => {
@@ -174,7 +91,7 @@ test('readPosixLoginShellEnv whitelists shell, falls back from -ilc to -lc, and 
     baseEnv: { SHELL: '/bin/zsh', PATH: '/usr/bin' },
     home: '/Users/tester',
     execPath: '/app/node/bin/node',
-    platform: 'darwin',
+    platform: 'linux',
     spawnImpl: (shell, args, opts) => {
       calls.push({ shell, args: args.slice(0, -1), detached: opts.detached, probeFlag: opts.env.PUA_SHELL_PROBE });
       const mark = opts.env.PUA_ENV_MARK;
@@ -209,58 +126,26 @@ test('readPosixLoginShellEnv whitelists shell, falls back from -ilc to -lc, and 
   assert.equal(badShellCalls[0], '/bin/sh');
 });
 
-test('CliEnvironmentManager caches within TTL and forces re-read on refresh=true', async () => {
-  let regCalls = 0;
+test('CliEnvironmentManager caches login shell probes and refreshes on demand', async () => {
+  let calls = 0;
   const manager = new CliEnvironmentManager({
-    platform: 'win32',
-    home: 'C:\\Users\\demo',
-    execPath: 'C:\\App\\node.exe',
-    ttlMs: 15_000,
-    runReg: async args => {
-      if (args[1].startsWith('HKCU')) {
-        regCalls += 1;
-        return `\r\nHKEY_CURRENT_USER\\Environment\r\n    Path    REG_SZ    C:\\Rev${regCalls}\r\n`;
-      }
-      return '';
+    spawnImpl: (_, args, opts) => {
+      calls++;
+      const mark = opts.env.PUA_ENV_MARK;
+      return fakeChildProcess({stdout: mark + '{"PATH":"/bin"}' + mark, exitCode: 0});
     },
-    existsSync: () => false,
   });
-
-  const first = await manager.resolve({ baseEnv: { PATH: 'C:\\Base' } });
-  const second = await manager.resolve({ baseEnv: { PATH: 'C:\\Base' } });
-  assert.equal(regCalls, 1);
-  assert.ok(first.env.PATH.includes('C:\\Rev1'));
-  assert.equal(second.env.PATH, first.env.PATH);
-
-  const refreshed = await manager.resolve({ baseEnv: { PATH: 'C:\\Base' }, refresh: true });
-  assert.equal(regCalls, 2);
-  assert.ok(refreshed.env.PATH.includes('C:\\Rev2'));
+  await manager.resolve({baseEnv:{PATH:'/bin'}});
+  await manager.resolve({baseEnv:{PATH:'/bin'}});
+  assert.equal(calls, 1);
+  await manager.resolve({baseEnv:{PATH:'/bin'}, refresh:true});
+  assert.equal(calls, 2);
 });
 
-test('PUA_NO_HOST_ENV_PROBE skips Windows registry and POSIX shell probes while keeping bundled Node', async () => {
-  let regCalls = 0;
-  let spawnCalls = 0;
-  const win = await resolveCliEnvironment({
-    platform: 'win32',
-    baseEnv: { PATH: 'C:\\Isolated', PUA_NO_HOST_ENV_PROBE: '1' },
-    home: 'C:\\Users\\iso',
-    execPath: 'C:\\App\\node\\node.exe',
-    runReg: async () => { regCalls += 1; return ''; },
-  });
-  assert.equal(regCalls, 0);
-  assert.deepEqual(splitPathEnv(win.env.PATH, 'win32'), ['C:\\Isolated', 'C:\\App\\node']);
-
-  const mac = await resolveCliEnvironment({
-    platform: 'darwin',
-    baseEnv: { PATH: '/isolated/bin', PUA_NO_HOST_ENV_PROBE: 'true' },
-    home: '/Users/iso',
-    execPath: '/app/node/bin/node',
-    spawnImpl: () => { spawnCalls += 1; return fakeChildProcess(); },
-  });
-  assert.equal(spawnCalls, 0);
-  assert.deepEqual(splitPathEnv(mac.env.PATH, 'darwin'), ['/isolated/bin', '/app/node/bin']);
+test('PUA_NO_HOST_ENV_PROBE skips shell probes while keeping bundled Node', async () => {
+  const result = await resolveCliEnvironment({baseEnv: {PUA_NO_HOST_ENV_PROBE:'1',PATH:'/bin'},execPath:'/app/bin/node'});
+  assert.equal(result.env.PATH, '/bin:/app/bin');
 });
-
 
 test('normalizeOverridePath validates input and CliPaths persists atomically', async t => {
   assert.equal(normalizeOverridePath(null), null);
@@ -292,7 +177,6 @@ function makeHubFixture(t, Hub, commandsFactory, routesFactory, {
   readPackageVersion,
   invalidateScanCache,
   cliEnv,
-  wslScanner,
 } = {}) {
   const root = makeTempDir(t, 'hub-scan-');
   const detectCalls = [];
@@ -340,18 +224,14 @@ function makeHubFixture(t, Hub, commandsFactory, routesFactory, {
   };
 
   const stubCliEnv = cliEnv ?? new CliEnvironmentManager({
-    platform: 'win32',
     home: root,
     execPath: process.execPath,
-    runReg: async () => '',
-    existsSync: () => false,
   });
 
   const hub = new Hub({
     dataRoot: root,
     load: async () => module,
     cliEnv: stubCliEnv,
-    ...(wslScanner ? { wslScanner } : {}),
   });
   t.after(() => hub.dispose());
 
@@ -385,7 +265,7 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     });
     const path = join(f.root, 'gemini');
     writeFileSync(path, 'fixture');
-    const read = async only => (await f.commands.list({ only, wsl: false })).backends.find(b => b.id === 'acp:gemini');
+    const read = async only => (await f.commands.list({ only })).backends.find(b => b.id === 'acp:gemini');
     assert.equal((await read(['acp:gemini'])).installed, true);
     assert.equal((await read([])).installed, true);
     installed = false;
@@ -405,7 +285,7 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
       readPackageVersion: path => (path.includes('codex') ? '0.177.4' : undefined),
     });
 
-    const url = new URL('http://fixture/pua/v1/agent-backends?mode=fast&wsl=0');
+    const url = new URL('http://fixture/pua/v1/agent-backends?mode=fast');
     await f.route.handle({ method: 'GET' }, {}, url.pathname, url);
     assert.equal(f.getReply().status, 200);
     assert.equal(f.detectCalls.length, 0, 'fast mode must not spawn backend.detect()');
@@ -426,18 +306,15 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(byId['acp:gemini'].status, 'not-installed');
     assert.equal(byId['acp:gemini'].cliFound, false);
 
-    const full = await f.commands.list({ wsl: false });
+    const full = await f.commands.list({});
     assert.equal(f.detectCalls.length, 3);
     assert.equal(full.backends.find(b => b.id === 'codex').status, 'ready');
 
-    const warmFast = await f.commands.list({ mode: 'fast', wsl: false });
+    const warmFast = await f.commands.list({ mode: 'fast' });
     assert.equal(f.detectCalls.length, 3);
     assert.equal(warmFast.backends.find(b => b.id === 'codex').status, 'ready');
 
     await f.route.handle({ method: 'GET' }, {}, '/pua/v1/agent-backends', new URL('http://fixture/pua/v1/agent-backends?mode=bogus'));
-    assert.equal(f.getReply().status, 400);
-    assert.equal(f.getReply().body.error.code, 'bad-request');
-    await f.route.handle({ method: 'GET' }, {}, '/pua/v1/agent-backends', new URL('http://fixture/pua/v1/agent-backends?wsl=maybe'));
     assert.equal(f.getReply().status, 400);
     assert.equal(f.getReply().body.error.code, 'bad-request');
   });
@@ -451,7 +328,7 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
       },
     });
 
-    const { backends } = await f.commands.list({ only: ['codex'], wsl: false });
+    const { backends } = await f.commands.list({ only: ['codex'] });
     const codex = backends.find(b => b.id === 'codex');
     assert.equal(codex.installed, false);
     assert.equal(codex.status, 'broken');
@@ -553,18 +430,6 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(f.specs.get('acp:gemini').command, 'gemini');
   });
 
-  test(`${name}: settings persists scanWsl and validates boolean type`, async t => {
-    const f = makeHubFixture(t, Hub, commandsFactory, routesFactory);
-    const initial = await f.commands.settings({});
-    assert.equal(Object.hasOwn(initial, 'scanWsl'), false, 'default response preserves backward compatibility');
-    const updated = await f.commands.settings({ scanWsl: false });
-    assert.equal(updated.scanWsl, false);
-    assert.throws(() => f.commands.settings({ scanWsl: 'yes' }), { code: 'bad-request' });
-
-    const hub2 = new Hub({ dataRoot: f.root, load: async () => { throw new Error('must not load'); } });
-    t.after(() => hub2.dispose());
-    assert.equal((await hub2.settings()).scanWsl, false);
-  });
 }
 
 
@@ -596,7 +461,6 @@ test('agent-host and bridge lib/agents modules remain in sync', () => {
     'cli-env.js',
     'cli-paths.js',
     'launch-args.js',
-    'wsl-scan.js',
     'hub.js',
     'fork.js',
     'codex-preview.js',
@@ -691,14 +555,14 @@ test('real vendored agent-backends.mjs exports discovery API and drives mode=fas
   t.after(() => hub.dispose());
   const commands = hostCommands(hub);
 
-  const fast = await commands.list({ mode: 'fast', only: ['codex'], wsl: false });
+  const fast = await commands.list({ mode: 'fast', only: ['codex'] });
   const fastCodex = fast.backends.find(b => b.id === 'codex');
   assert.equal(fastCodex.status, 'checking');
   assert.equal(fastCodex.cliFound, true);
   assert.equal(fastCodex.executablePath, codexLauncher);
   assert.equal(fastCodex.version, '0.199.1');
 
-  const full = await commands.list({ only: ['codex'], wsl: false });
+  const full = await commands.list({ only: ['codex'] });
   const fullCodex = full.backends.find(b => b.id === 'codex');
   assert.equal(fullCodex.installed, true);
   assert.equal(fullCodex.status, 'ready');

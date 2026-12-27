@@ -221,8 +221,6 @@ void main() {
   });
 
   group('save', () {
-    const picked = 'file://docs/storage/Users/currentUser/Download/report.pdf';
-    final cancelled = PlatformException(code: 'cancelled', message: '保存已取消。');
     const inDownloads = Artifact(path: '/sdcard/Download/x.pdf', origin: ArtifactOrigin.linked, turn: 1);
     const video = MediaItem(path: '/root/workspace/clip.mp4', mime: 'video/mp4');
 
@@ -264,59 +262,6 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('HarmonyOS: the menu asks where, then saving, then 已保存, never the URI', (tester) async {
-      usePhoneView(tester);
-      final gate = Completer<void>();
-      _Android()
-        ..savedAt = picked
-        ..saveGate = gate.future
-        ..install(tester);
-      await tester.pumpWidget(_card([_pdf], os: 'ohos'));
-      await tester.pumpAndSettle();
-      await openMenu(tester);
-      expect(find.text('选择保存位置'), findsOneWidget);
-      expect(find.text('存到「下载」'), findsNothing);
-      expect(find.text('下载/PUA 文件夹'), findsNothing);
-      await tester.tap(find.text('保存到文件'));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('正在保存…'), findsOneWidget);
-      expect(find.text('正在存到「下载」…'), findsNothing);
-      gate.complete();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('已保存'), findsOneWidget);
-      expect(find.textContaining('file://'), findsNothing);
-      expect(find.textContaining('已存到'), findsNothing);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('HarmonyOS: backing out of the window reads as neither saved nor failed', (tester) async {
-      usePhoneView(tester);
-      _Android()
-        ..saveError = cancelled
-        ..install(tester);
-      await tester.pumpWidget(_card([_pdf], os: 'ohos'));
-      await tester.pumpAndSettle();
-      await _menuAction(tester, '保存到文件');
-      expect(find.text('2026 Q3 销售汇总'), findsOneWidget);
-      expect(find.text('已保存'), findsNothing);
-      expect(find.text('没能完成，再试一次'), findsNothing);
-      expect(find.text('保存已取消。'), findsNothing);
-    });
-
-    testWidgets('HarmonyOS: a save that really failed still says so', (tester) async {
-      usePhoneView(tester);
-      _Android()
-        ..saveError = PlatformException(code: 'failed')
-        ..install(tester);
-      await tester.pumpWidget(_card([_pdf], os: 'ohos'));
-      await tester.pumpAndSettle();
-      await _menuAction(tester, '保存到文件');
-      expect(find.text('没能完成，再试一次'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-    });
-
     testWidgets('Android: a file already in 下载 says so and has nothing to save', (tester) async {
       usePhoneView(tester);
       _Android().install(tester);
@@ -325,16 +270,6 @@ void main() {
       await openMenu(tester);
       expect(find.text('已在手机的「下载」里'), findsOneWidget);
       expect(find.text('存到「下载」'), findsNothing);
-    });
-
-    testWidgets('HarmonyOS: no /sdcard, so a path that reads like it can still be saved', (tester) async {
-      usePhoneView(tester);
-      _Android().install(tester);
-      await tester.pumpWidget(_card([inDownloads], os: 'ohos'));
-      await tester.pumpAndSettle();
-      await openMenu(tester);
-      expect(find.text('已在手机的「下载」里'), findsNothing);
-      expect(find.text('保存到文件'), findsOneWidget);
     });
 
     Widget actions(void Function(BuildContext, WidgetRef) tap, {String? os}) => testApp(
@@ -363,27 +298,6 @@ void main() {
       expect(find.text('已存到 下载/PUA/report.pdf'), findsOneWidget);
     });
 
-    testWidgets('file actions: HarmonyOS says 已保存, and nothing when backed out of', (tester) async {
-      usePhoneView(tester);
-      final android = _Android()
-        ..savedAt = picked
-        ..install(tester);
-      await tester.pumpWidget(fileAction(os: 'ohos'));
-      await tester.tap(find.text('go'));
-      await tester.pumpAndSettle();
-      expect(find.text('已保存'), findsOneWidget);
-      expect(find.textContaining('file://'), findsNothing);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-      expect(find.text('已保存'), findsNothing);
-
-      android.saveError = cancelled;
-      await tester.tap(find.text('go'));
-      await tester.pumpAndSettle();
-      expect(find.byType(SnackBar), findsNothing);
-      expect(find.text('已保存'), findsNothing);
-    });
-
     Widget batch({String? os}) =>
         actions((context, ref) => saveMediaItems(context, ref, 's1', const [video, video]), os: os);
 
@@ -406,39 +320,6 @@ void main() {
       expect(find.text('已保存 2 个文件到相册'), findsOneWidget);
     });
 
-    testWidgets(
-      'a batch of videos: HarmonyOS saves them to the album too; backing out stops asking, without a failure',
-      (tester) async {
-        usePhoneView(tester);
-        final android = _Android()..install(tester);
-        final gallery = <MethodCall>[];
-        var backOut = false;
-        const media = MethodChannel('dsh/media');
-        final messenger = tester.binding.defaultBinaryMessenger;
-        messenger.setMockMethodCallHandler(media, (call) async {
-          gallery.add(call);
-          if (backOut) throw PlatformException(code: 'cancelled');
-          return 'file://media/Photo/1/VID_1/movie.mp4';
-        });
-        addTearDown(() => messenger.setMockMethodCallHandler(media, null));
-        await tester.pumpWidget(batch(os: 'ohos'));
-        await tester.tap(find.text('go'));
-        await tester.pumpAndSettle();
-        expect(gallery.map((c) => c.method), ['saveVideoFile', 'saveVideoFile']);
-        expect(android.calls.where((c) => c.method == 'saveToDownloads'), isEmpty);
-        expect(find.text('已保存 2 个文件到相册'), findsOneWidget);
-        await tester.pump(const Duration(seconds: 5));
-        await tester.pumpAndSettle();
-
-        gallery.clear();
-        backOut = true;
-        await tester.tap(find.text('go'));
-        await tester.pumpAndSettle();
-        expect(gallery, hasLength(1));
-        expect(find.byType(SnackBar), findsNothing);
-        expect(find.textContaining('已保存'), findsNothing);
-      },
-    );
   });
 
   testWidgets('tapping a file Android must open opens it; failures stay on the row', (tester) async {

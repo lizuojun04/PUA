@@ -294,7 +294,7 @@ void main() {
       await tester.pumpWidget(app(true));
       await tester.pumpAndSettle();
       final finder = find.byType(BackgroundLinePill);
-      expect(find.text(zh.harmonyPausedInBackground), findsOneWidget);
+      expect(find.text(zh.runtimePausedInBackground), findsOneWidget);
       final pill = tester.getRect(finder);
       expect(pill.top, moreOrLessEquals(ChatHeader.heightOf(tester.element(finder)), epsilon: 0.01));
       expect(pill.center.dx, moreOrLessEquals(390 / 2, epsilon: 0.01));
@@ -328,7 +328,7 @@ void main() {
 
     for (final locale in [AppLocale.zhCN, AppLocale.en]) {
       testWidgets('one whole line in ${locale.languageCode} on a narrow phone', (tester) async {
-        final text = lookupL10n(locale).harmonyPausedInBackground;
+        final text = lookupL10n(locale).runtimePausedInBackground;
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(360, 700);
         addTearDown(tester.view.reset);

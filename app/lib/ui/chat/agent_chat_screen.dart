@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' show min;
 
 import 'package:dsh_client/dsh_client.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,7 +61,6 @@ import 'agent_chat_list.dart';
 import 'trajectory_sheet.dart';
 import 'chat_chrome.dart';
 import 'chat_header.dart';
-import 'chat_list.dart' show StatusBarTop;
 import 'composer.dart';
 import 'dock/dock_stack.dart' show dockFoldedProvider;
 import 'reply_feel.dart';
@@ -102,7 +100,7 @@ class AgentChatScreen extends ConsumerStatefulWidget {
 typedef _SendIntent = ({String key, String text, List<DraftAttachment> drafts});
 
 class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsBindingObserver {
-  final _toTop = defaultTargetPlatform == TargetPlatform.iOS ? StatusBarTop() : null;
+  final _toTop = null;
   final _input = TextEditingController();
   final _focus = FocusNode();
   StreamSubscription<String>? _toasts;

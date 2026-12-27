@@ -125,7 +125,7 @@ export function createBudgetLedger(trustedDirectory, { clock = Date.now, checkpo
   async function guardDirectory() {
     const info = await lstat(trustedDirectory, { bigint: true });
     if (!info.isDirectory() || info.isSymbolicLink() || await realpath(trustedDirectory) !== trustedDirectory
-      || (process.platform !== 'win32' && (info.mode & 0o077n) !== 0n)) fail('unsafe_directory');
+      || ((info.mode & 0o077n) !== 0n)) fail('unsafe_directory');
     if (directoryIdentity && (info.ino !== directoryIdentity.ino || info.dev !== directoryIdentity.dev)) {
       fail('directory_changed');
     }
@@ -145,7 +145,7 @@ export function createBudgetLedger(trustedDirectory, { clock = Date.now, checkpo
       handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
       const info = await handle.stat();
       if (!info.isFile() || info.size > MAX_BYTES
-        || (process.platform !== 'win32' && (info.mode & 0o077) !== 0)) fail('corrupt');
+        || ((info.mode & 0o077) !== 0)) fail('corrupt');
       return JSON.parse(await handle.readFile('utf8'));
     } catch (error) {
       if (absent && error?.code === 'ENOENT') return undefined;

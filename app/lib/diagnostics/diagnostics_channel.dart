@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/android_features.dart';
 import 'system_ime_evidence.dart';
 
 Map<String, Object?> voiceDiagnosticsFacts(Object? raw) {
@@ -181,7 +180,6 @@ class NativeDiagnostics {
 
 class DiagnosticsChannel {
   const DiagnosticsChannel([this.channel = const MethodChannel('dsh/diagnostics')]) : _imeSource = 'privilegedIme';
-  const DiagnosticsChannel.ohos([this.channel = const MethodChannel('dsh/diagnostics')]) : _imeSource = 'ohosWindowGeometry';
 
   final MethodChannel channel;
   final String _imeSource;
@@ -240,4 +238,4 @@ class DiagnosticsChannel {
 }
 
 final diagnosticsChannelProvider = Provider<DiagnosticsChannel>((ref) =>
-    ref.watch(operatingSystemProvider) == 'ohos' ? const DiagnosticsChannel.ohos() : const DiagnosticsChannel());
+    const DiagnosticsChannel());

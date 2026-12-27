@@ -6,8 +6,6 @@ const _pageAssetBytes = 128 * 1024 * 1024;
 
 const _audioBytes = 256 * 1024 * 1024;
 
-bool get _playsMedia => defaultTargetPlatform != TargetPlatform.iOS;
-
 
 enum _Backdrop { light, dark, checker }
 

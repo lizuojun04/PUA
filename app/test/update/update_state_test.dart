@@ -151,26 +151,6 @@ void main() {
       expect(http.urls, [_manifest, _api, m1]);
     });
 
-    test('a build without the APK installer (HarmonyOS) never checks or offers', () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      final c = ProviderContainer(
-        overrides: [
-          updateHttpProvider.overrideWithValue(http),
-          updateInstallerProvider.overrideWithValue(const ChannelUpdateInstaller()),
-          updateSourcesProvider.overrideWithValue(_sources),
-          updateClockProvider.overrideWithValue(() => now),
-          updateDirectoryProvider.overrideWithValue(() async => dir),
-        ],
-      );
-      addTearDown(c.dispose);
-      final controller = await ready(c);
-      expect(c.read(appUpdateProvider).loaded, isTrue);
-      expect(c.read(appUpdateProvider).installable, isFalse);
-      expect(await controller.autoCheckIfDue(), isFalse);
-      expect(await controller.check(), UpdateCheckPhase.idle);
-      expect(http.requests, isEmpty);
-    });
-
     test('switched off: no automatic check', () async {
       final c = container();
       final controller = await ready(c);

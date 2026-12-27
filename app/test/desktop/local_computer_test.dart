@@ -8,7 +8,6 @@ import 'dart:typed_data';
 
 import 'package:dsh_app/desktop/local_computer.dart';
 import 'package:dsh_app/desktop/this_computer.dart';
-import 'package:dsh_app/desktop/windows_firewall.dart';
 import 'package:dsh_app/remote/ssh/agent_host_package.dart';
 import 'package:dsh_app/state/agent_host_state.dart';
 import 'package:dsh_app/state/connection_state.dart' show thisHostPlaceProvider;
@@ -38,18 +37,6 @@ class _RestartingHost extends LocalHost {
     2 => failed.future,
     _ => resumed.future,
   };
-}
-
-class _CapturingFirewall extends WindowsFirewallChannel {
-  const _CapturingFirewall(this.elevated);
-
-  final List<String?> elevated;
-
-  @override
-  Future<WindowsFirewallResult> allowHost({String? program}) async {
-    elevated.add(program);
-    return const WindowsFirewallResult.allowed();
-  }
 }
 
 void main() {
@@ -131,109 +118,6 @@ void main() {
     host.resumed.complete(host.up);
     expect(await Future.wait([first, second]).timeout(const Duration(seconds: 2)), [host.up, host.up]);
     await _until(() => container.read(localComputerProvider).phase == ThisComputerPhase.ready);
-    expect((await controller.allowFirewall()).outcome, WindowsFirewallOutcome.unavailable);
-  });
-
-  test('allowFirewall uses program from host.json for an already-running host and falls back to bundledNode', () async {
-    final sseClients = <HttpResponse>[];
-    final firewallRefreshes = <String>[];
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() async {
-      for (final res in sseClients) {
-        await res.close();
-      }
-      await server.close(force: true);
-      if (home.existsSync()) home.deleteSync(recursive: true);
-    });
-    server.listen((request) async {
-      if (request.uri.path == '/pua/v1/agent-host') {
-        request.response
-          ..statusCode = 200
-          ..headers.contentType = ContentType.json
-          ..write(jsonEncode({'v': 1, 'version': '2.1.0', 'build': 'h1'}));
-        await request.response.close();
-        return;
-      }
-      if (request.uri.path == '/pua/v1/gateway' && request.method == 'GET') {
-        request.response
-          ..bufferOutput = false
-          ..headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8')
-          ..write('data: ${jsonEncode({'id': 'a', 'name': 'desk', 'firewall': 'missing'})}\n\n');
-        await request.response.flush();
-        sseClients.add(request.response);
-        return;
-      }
-      if (request.uri.path == '/pua/v1/gateway' && request.method == 'POST') {
-        final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map<String, Object?>;
-        firewallRefreshes.add(body['action'] as String);
-        request.response
-          ..headers.contentType = ContentType.json
-          ..write(jsonEncode({'id': 'a', 'name': 'desk', 'firewall': 'allowed'}));
-        await request.response.close();
-        return;
-      }
-      request.response.statusCode = 404;
-      await request.response.close();
-    });
-
-    const reportedNode = r'C:\Program Files\nodejs\node.exe';
-    const bundledNode = r'C:\Program Files\PUA\data\node\node.exe';
-
-    Future<({WindowsFirewallResult result, List<String?> elevated})> runCase({
-      required String? bundled,
-      required Map<String, Object?> hostJson,
-    }) async {
-      final caseHome = Directory('${home.path}/case-${DateTime.now().microsecondsSinceEpoch}')..createSync();
-      final place = LocalHostPlace(home: caseHome, bundledNode: bundled);
-      Directory('${place.root.path}/host').createSync(recursive: true);
-      File('${place.root.path}/host/state.json').writeAsStringSync(
-        jsonEncode({
-          'current': {'id': '2.1.0+1', 'hash': 'h1'},
-        }),
-      );
-      place.data.createSync(recursive: true);
-      File('${place.data.path}/host.json').writeAsStringSync(jsonEncode(hostJson));
-      final host = LocalHost(
-        place: place,
-        packageId: '2.1.0+1',
-        loadPackage: () => throw StateError('unused'),
-      );
-      final elevated = <String?>[];
-      final container = ProviderContainer(
-        overrides: [
-          localHostPlaceProvider.overrideWithValue(place),
-          localHostProvider.overrideWithValue(host),
-          windowsFirewallProvider.overrideWithValue(_CapturingFirewall(elevated)),
-        ],
-      );
-      addTearDown(container.dispose);
-      final controller = container.read(localComputerProvider.notifier);
-      await _until(() => container.read(localComputerProvider).phase == ThisComputerPhase.ready);
-      final result = await controller.allowFirewall();
-      return (result: result, elevated: elevated);
-    }
-
-    final withProgram = await runCase(
-      bundled: bundledNode,
-      hostJson: {'url': 'http://127.0.0.1:${server.port}', 'token': 'tok-1', 'program': reportedNode},
-    );
-    expect(withProgram.result.isAllowed, isTrue);
-    expect(withProgram.elevated, [reportedNode]);
-
-    final withBundledFallback = await runCase(
-      bundled: bundledNode,
-      hostJson: {'url': 'http://127.0.0.1:${server.port}', 'token': 'tok-2'},
-    );
-    expect(withBundledFallback.result.isAllowed, isTrue);
-    expect(withBundledFallback.elevated, [bundledNode]);
-
-    final withoutEither = await runCase(
-      bundled: null,
-      hostJson: {'url': 'http://127.0.0.1:${server.port}', 'token': 'tok-3'},
-    );
-    expect(withoutEither.result.outcome, WindowsFirewallOutcome.unavailable);
-    expect(withoutEither.elevated, isEmpty);
-    expect(firewallRefreshes, ['firewall', 'firewall']);
   });
 
   for (final missing in ['versions/old/bin/pua.js', 'run.mjs']) {
@@ -331,7 +215,6 @@ void main() {
     final pairing = container.read(localComputerProvider).gateway!.pairing!;
     expect(pairing.link, startsWith('pua://pair?'));
     expect(container.read(localComputerProvider).gateway!.listening, isTrue);
-    expect(container.read(localComputerProvider).gateway!.firewall, isNull, reason: 'on the loopback it is not asked');
     await controller.rename('Desk');
     expect(container.read(localComputerProvider).gateway!.name, 'Desk');
     await controller.cancelPairing();

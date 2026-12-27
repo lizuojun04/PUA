@@ -10,7 +10,6 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../speech/deepseek_speech.dart';
-import '../speech/speech_audio.dart';
 import '../speech/speech_out.dart';
 import 'companion_voice_source.dart';
 
@@ -69,7 +68,7 @@ class CompanionVoice {
     }
   }
 
-  Future<bool> speak(String id, String text, {bool flush = false, bool ohosCall = false}) async {
+  Future<bool> speak(String id, String text, {bool flush = false}) async {
     try {
       return await _channel.invokeMethod<bool>('speak', {
             'id': id,
@@ -77,7 +76,6 @@ class CompanionVoice {
             'flush': flush,
             'pitch': pitch,
             'rate': rate,
-            if (Platform.operatingSystem == 'ohos' && ohosCall) 'call': true,
           }) ??
           false;
     } on Object {
@@ -152,9 +150,6 @@ class CompanionSpeaker {
     this._client,
     this._folder, [
     this._deepseek,
-    this._ohosCall,
-    this._ohosOutput,
-    this._ohos = false,
   ]) {
     _native = _voice.events.listen(_heard);
   }
@@ -164,9 +159,6 @@ class CompanionSpeaker {
   final Future<Directory> Function() _folder;
 
   final DeepSeekSpeechResolver? _deepseek;
-  final bool Function()? _ohosCall;
-  final Object? Function()? _ohosOutput;
-  final bool _ohos;
   late final StreamSubscription<CompanionVoiceEvent> _native;
   final _events = StreamController<CompanionVoiceEvent>.broadcast();
 
@@ -215,13 +207,11 @@ class CompanionSpeaker {
     if (flush) stop();
     if (_settings.source == CompanionVoiceSource.system) {
       final generation = _generation;
-      final ohosCall = _ohosCall?.call() ?? false;
-      final ohosOutput = _ohosOutput?.call();
       _phoneLines = _phoneLines.then((_) async {
         if (generation != _generation) return;
         if (!_phoneReady) await warmPhone();
-        if (generation != _generation || (_ohosOutput != null && !identical(ohosOutput, _ohosOutput()))) return;
-        final accepted = await _voice.speak(id, text, flush: flush, ohosCall: ohosCall);
+        if (generation != _generation) return;
+        final accepted = await _voice.speak(id, text, flush: flush);
         if (!accepted && generation == _generation && !_events.isClosed) {
           _events.add(CompanionVoiceEvent(CompanionVoiceEventType.error, id));
         }
@@ -264,7 +254,6 @@ class CompanionSpeaker {
       return accepted ? null : 'no-phone-voice';
     }
     if (!next.configured) return 'not-set-up';
-    if (_ohos) return lastError = 'unsupported voice format';
     try {
       final audio = await _download(next, text);
       if (generation != _generation) return 'cancelled';
@@ -282,10 +271,6 @@ class CompanionSpeaker {
   }
 
   Future<CompanionVoiceAudio?> _fetch(CompanionVoiceSettings settings, String text) async {
-    if (_ohos) {
-      lastError = 'unsupported voice format';
-      return null;
-    }
     final generation = _generation;
     try {
       final audio = await _download(settings, text);
@@ -489,23 +474,6 @@ class CompanionSpeaker {
 }
 
 final speechSpeakerProvider = Provider<CompanionSpeaker>((ref) {
-  if (Platform.operatingSystem == 'ohos') {
-    late final OhosSpeechSpeaker speaker;
-    speaker = OhosSpeechSpeaker(
-      ref.watch(deepSeekSpeechProvider),
-      ref.watch(speechAudioProvider),
-      CompanionSpeaker(
-        ref.watch(companionVoiceProvider),
-        ref.watch(companionVoiceClientProvider),
-        ref.watch(companionVoiceFolderProvider),
-        null,
-        () => speaker.systemCall,
-        () => speaker.systemOutput,
-      ),
-    );
-    ref.onDispose(speaker.dispose);
-    return speaker;
-  }
   final speaker = CompanionSpeaker(
     ref.watch(companionVoiceProvider),
     ref.watch(companionVoiceClientProvider),

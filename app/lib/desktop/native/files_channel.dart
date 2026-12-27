@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:path_provider/path_provider.dart';
 
+import '../linux_process.dart';
 import '../channels.dart';
 import 'pdf.dart';
 
@@ -53,18 +54,12 @@ Future<Object?> handleFilesChannel(String method, Object? arguments) async {
       return desktopPdf(method, args);
     case 'open':
       final path = args['path'] as String;
-      if (Platform.isLinux) {
-        try {
-          final target = await linuxOpenTarget(File(path));
-          final result = await Process.run('xdg-open', [target]);
-          if (result.exitCode != 0) throw PlatformException(code: 'open_failed', message: result.stderr as String);
-        } on IOException catch (error) {
-          throw PlatformException(code: 'open_failed', message: error.toString());
-        }
-      } else if (_runnable.contains(_extension(path))) {
-        await Process.run('explorer.exe', ['/select,$path']);
-      } else {
-        await Process.run('explorer.exe', [path]);
+      try {
+        final target = await linuxOpenTarget(File(path));
+        final result = await LinuxProcess.run('xdg-open', [target]);
+        if (result.exitCode != 0) throw PlatformException(code: 'open_failed', message: result.stderr as String);
+      } on IOException catch (error) {
+        throw PlatformException(code: 'open_failed', message: error.toString());
       }
       return null;
     case 'saveToDownloads':

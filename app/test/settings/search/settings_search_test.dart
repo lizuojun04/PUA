@@ -83,22 +83,6 @@ void main() {
       expect(index.search('First').single.synonym, 'First');
     });
 
-    test('iOS search keeps the available PiP setting and filters unsupported renderer controls', () {
-      List<String?> ids(String query) => [
-        for (final hit in searchSettings(
-          query,
-          spots: SettingsIndex.spots,
-          features: const [],
-          zh: _zh,
-          en: _en,
-          androidFeatures: false,
-          ios: true,
-        ))
-          hit.spot?.id,
-      ];
-      expect(ids('桌面宠物'), contains(Spots.petOutsideApp.id));
-    });
-
     test('Android system commands find the phone page, not the engine shell', () {
       final androidShell = SettingsIndex.entry(SettingsPageId.phoneAndroidShell);
       for (final query in ['Android Shell', '系统命令', 'system-command']) {
@@ -292,52 +276,16 @@ void main() {
       expect(find.textContaining('问 AI'), findsNothing);
     });
 
-    testWidgets('on HarmonyOS: the launcher icon, launch screen and picture shortcut are all there', (tester) async {
-      await _pumpSearch(tester, overrides: [..._overrides(), operatingSystemProvider.overrideWithValue('ohos')]);
-      for (final q in [_zh.pluginsAppIcon, _zh.launchScreenTitle, _zh.iconShortcutRow]) {
-        await _type(tester, q);
-        expect(find.text(q), findsWidgets, reason: q);
-        expect(find.text(_zh.harmonySearchUnavailable), findsNothing, reason: q);
-      }
-    });
-
-    testWidgets('on HarmonyOS: what only Android has says so, a typo stays a typo', (tester) async {
-      await _pumpSearch(tester, overrides: [..._overrides(), operatingSystemProvider.overrideWithValue('ohos')]);
-      for (final q in ['悬浮窗', '无障碍', '电池优化']) {
-        await _type(tester, q);
-        expect(find.text(_zh.harmonySearchUnavailable), findsOneWidget, reason: q);
-        expect(find.text('没有找到相关设置'), findsNothing, reason: q);
-      }
-      for (final q in ['手机操控', 'phone control']) {
-        await _type(tester, q);
-        expect(find.text(_zh.harmonySearchUnavailable), findsNothing, reason: q);
-        expect(find.textContaining(_zh.systemActionsTitle, findRichText: true), findsWidgets, reason: q);
-      }
-      await _type(tester, '怎么把对话导出成 PDF');
-      expect(find.text('没有找到相关设置'), findsOneWidget);
-      expect(find.text(_zh.harmonySearchUnavailable), findsNothing);
-      await _type(tester, '后台运行');
-      expect(find.text('没有找到相关设置'), findsNothing);
-      expect(find.text(_zh.harmonySearchUnavailable), findsNothing);
-    });
-
-    testWidgets('on HarmonyOS: the progress notification is listed by its own name', (tester) async {
-      await _pumpSearch(tester, overrides: [..._overrides(), operatingSystemProvider.overrideWithValue('ohos')]);
-      await _type(tester, '进度通知');
-      expect(find.text(_zh.harmonyLiveSwitch), findsOneWidget);
-      expect(find.text(_zh.liveSettingsSwitch), findsNothing);
-    });
-
     testWidgets('on Android: those words find their pages, and it never says so', (tester) async {
       await _pumpSearch(tester, overrides: [..._overrides(), operatingSystemProvider.overrideWithValue('android')]);
       for (final q in ['悬浮窗', '手机操控', '无障碍', 'phone control', '电池优化']) {
         await _type(tester, q);
         expect(find.text('没有找到相关设置'), findsNothing, reason: q);
-        expect(find.text(_zh.harmonySearchUnavailable), findsNothing, reason: q);
+        expect(find.text(_zh.runtimeSearchUnavailable), findsNothing, reason: q);
       }
       await _type(tester, '怎么把对话导出成 PDF');
       expect(find.text('没有找到相关设置'), findsOneWidget);
-      expect(find.text(_zh.harmonySearchUnavailable), findsNothing);
+      expect(find.text(_zh.runtimeSearchUnavailable), findsNothing);
     });
   });
 

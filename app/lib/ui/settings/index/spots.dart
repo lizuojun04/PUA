@@ -58,8 +58,6 @@ enum SettingsPageId {
   phoneDnd,
   phoneSkills,
   phoneUnlocks,
-  systemActions,
-  linuxEnvironment,
   webSearch,
   media,
   plugins,
@@ -103,14 +101,11 @@ class SettingsPageMeta {
     this.parent = SettingsPageId.hub,
     this.group,
     this.keywords,
-    this.ohosKeywords,
     this.freq = Freq.low,
     this.links = const [],
     this.condition,
     this.row = true,
     this.androidOnly = false,
-    this.ohosOnly = false,
-    this.iosToo = false,
   });
 
   final SettingsPageId id;
@@ -122,7 +117,6 @@ class SettingsPageMeta {
 
   final Label? keywords;
 
-  final Label? ohosKeywords;
   final Freq freq;
 
   final List<String> links;
@@ -132,8 +126,6 @@ class SettingsPageMeta {
 
   final bool androidOnly;
 
-  final bool ohosOnly;
-  final bool iosToo;
 
   late final SettingSpot entry = SettingSpot(
     'page:${id.name}',
@@ -141,13 +133,10 @@ class SettingsPageMeta {
     title: title,
     group: group,
     keywords: keywords,
-    ohosKeywords: ohosKeywords,
     freq: freq,
     opens: id,
     condition: condition,
     androidOnly: androidOnly,
-    ohosOnly: ohosOnly,
-    iosToo: iosToo,
   );
 }
 
@@ -158,18 +147,13 @@ class SettingSpot {
     required this.title,
     this.group,
     this.keywords,
-    this.ohosKeywords,
     this.freq = Freq.low,
     this.link,
     this.condition,
     this.opens,
     this.field,
     this.altTitle,
-    this.ohosTitle,
     this.androidOnly = false,
-    this.ohosOnly = false,
-    this.iosToo = false,
-    this.iosLacks = false,
   });
 
   final String id;
@@ -181,7 +165,6 @@ class SettingSpot {
 
   final Label? keywords;
 
-  final Label? ohosKeywords;
   final Freq freq;
 
   final String? link;
@@ -193,17 +176,12 @@ class SettingSpot {
 
   final Label? altTitle;
 
-  final Label? ohosTitle;
 
-  Label titleOn({required bool harmony}) => harmony ? ohosTitle ?? title : title;
 
   final bool androidOnly;
 
-  final bool ohosOnly;
 
-  final bool iosToo;
 
-  final bool iosLacks;
 
   bool get isEntry => opens != null;
 }
@@ -240,20 +218,10 @@ abstract final class SettingsIndex {
 
   static bool androidOnly(SettingSpot spot) => spot.androidOnly || chain(spot.page).any((p) => page(p).androidOnly);
 
-  static bool androidOnlyLink(String id, {bool ios = false}) {
+  static bool androidOnlyLink(String id) {
     final spot = pageForLink(id)?.entry ?? spotForLink(id);
-    return spot != null && (androidOnly(spot) && !(ios && spot.iosToo) || ios && spot.iosLacks);
+    return spot != null && androidOnly(spot);
   }
-
-  static bool ohosOnlyLink(String id) => pageForLink(id)?.ohosOnly ?? false;
-
-  static String ohosLink(String id) => _ohosLinks[id] ?? id;
-
-  static const _ohosLinks = {
-    'phone': 'system-actions',
-    'phone-unlocks': 'system-actions',
-    'phone-confirm': 'permission',
-  };
 
   static List<SettingsPageId> chain(SettingsPageId id) {
     final out = <SettingsPageId>[];
@@ -348,25 +316,6 @@ final _pages = <SettingsPageMeta>[
     freq: Freq.medium,
     links: const ['phone'],
     androidOnly: true,
-    iosToo: true,
-  ),
-  SettingsPageMeta(
-    SettingsPageId.systemActions,
-    title: (l) => l.systemActionsTitle,
-    group: _abilities,
-    keywords: (l) => l.searchKwSystemActions,
-    freq: Freq.medium,
-    links: const ['system-actions'],
-    ohosOnly: true,
-  ),
-  SettingsPageMeta(
-    SettingsPageId.linuxEnvironment,
-    title: (l) => l.linuxTitle,
-    group: _abilities,
-    keywords: (l) => l.searchKwLinux,
-    freq: Freq.low,
-    links: const ['linux'],
-    ohosOnly: true,
   ),
   SettingsPageMeta(
     SettingsPageId.phoneAppRules,
@@ -444,7 +393,6 @@ final _pages = <SettingsPageMeta>[
     title: (l) => l.botsPets,
     group: _look,
     keywords: (l) => l.searchKwPets,
-    ohosKeywords: (l) => l.harmonyKwPets,
     freq: Freq.medium,
     links: const ['pets'],
     condition: SpotCondition.petsShown,
@@ -469,7 +417,6 @@ final _pages = <SettingsPageMeta>[
     title: (l) => l.voiceSettingsTitle,
     group: _general,
     keywords: (l) => l.searchKwVoice,
-    ohosKeywords: (l) => l.harmonyKwVoice,
     links: const ['voice'],
   ),
   SettingsPageMeta(
@@ -491,7 +438,6 @@ final _pages = <SettingsPageMeta>[
     title: (l) => l.phoneEngineKeepAlive,
     group: _general,
     keywords: (l) => l.searchKwBackground,
-    ohosKeywords: (l) => l.harmonyKwBackground,
     freq: Freq.medium,
     links: const ['background'],
   ),
@@ -500,7 +446,6 @@ final _pages = <SettingsPageMeta>[
     title: (l) => l.accessPageTitle,
     group: _general,
     keywords: (l) => l.searchKwSystemAccess,
-    ohosKeywords: (l) => l.harmonyKwSystemAccess,
     freq: Freq.medium,
     links: const ['system-permissions'],
   ),
@@ -752,7 +697,6 @@ abstract final class Spots {
     title: (l) => l.phoneReturnAfterDone,
     keywords: (l) => l.searchKwPhoneReturn,
     condition: SpotCondition.phoneControlOn,
-    iosToo: true,
   );
   static final phoneBackgroundGuide = SettingSpot(
     'phone-background-guide',
@@ -791,7 +735,6 @@ abstract final class Spots {
     page: SettingsPageId.appearance,
     title: (l) => l.pluginsColors,
     keywords: (l) => l.searchKwAccent,
-    ohosKeywords: (l) => l.harmonyKwAccent,
   );
   static final tileStyle = SettingSpot(
     'tile-style',
@@ -810,7 +753,6 @@ abstract final class Spots {
     page: SettingsPageId.appearance,
     title: (l) => l.iconShortcutRow,
     keywords: (l) => l.searchKwIconShortcut,
-    iosLacks: true,
   );
   static final launchScreen = SettingSpot(
     'launch-screen',
@@ -843,7 +785,6 @@ abstract final class Spots {
     title: (l) => l.botsPetOutsideApp,
     keywords: (l) => l.searchKwPetOutside,
     androidOnly: true,
-    iosToo: true,
   );
   static final petDisplayWhen = SettingSpot(
     'pet-display-when',
@@ -851,7 +792,6 @@ abstract final class Spots {
     title: (l) => l.botsPetDisplayWhen,
     keywords: (l) => l.searchKwPetDisplayWhen,
     androidOnly: true,
-    iosToo: true,
   );
   static final petOverlayFade = SettingSpot(
     'pet-overlay-fade',
@@ -917,7 +857,6 @@ abstract final class Spots {
     title: (l) => l.feelSounds,
     keywords: (l) => l.searchKwFeelSounds,
     androidOnly: true,
-    iosToo: true,
   );
   static final feelLaunchSound = SettingSpot(
     'feel-launch-sound',
@@ -925,7 +864,6 @@ abstract final class Spots {
     title: (l) => l.feelLaunchSound,
     keywords: (l) => l.searchKwFeelLaunchSound,
     androidOnly: true,
-    iosToo: true,
   );
   static final quickPanel = SettingSpot(
     'quick-panel',
@@ -988,7 +926,6 @@ abstract final class Spots {
     page: SettingsPageId.performance,
     title: (l) => l.performanceRefresh,
     keywords: (l) => l.searchKwRefreshRate,
-    iosLacks: true,
   );
   static final blur = SettingSpot(
     'blur',
@@ -1072,9 +1009,7 @@ abstract final class Spots {
     'notify-live',
     page: SettingsPageId.notifications,
     title: (l) => l.liveSettingsSwitch,
-    ohosTitle: (l) => l.harmonyLiveSwitch,
     keywords: (l) => l.searchKwNotifyLive,
-    ohosKeywords: (l) => l.harmonyKwNotifyLive,
   );
   static final notifySystem = SettingSpot(
     'notify-system',
@@ -1124,7 +1059,6 @@ abstract final class Spots {
     title: (l) => l.phoneSafeStartSettings,
     altTitle: (l) => l.phoneSafeLeave,
     keywords: (l) => l.searchKwSafeMode,
-    iosLacks: true,
   );
   static final workspaceRecovery = SettingSpot(
     'workspace-recovery',
@@ -1165,7 +1099,6 @@ abstract final class Spots {
     page: SettingsPageId.engine,
     title: (l) => l.localEnvUninstall,
     keywords: (l) => l.searchKwEngineUninstall,
-    ohosKeywords: (l) => l.harmonyKwEngineUninstall,
   );
 
   static final pairComputer = SettingSpot(

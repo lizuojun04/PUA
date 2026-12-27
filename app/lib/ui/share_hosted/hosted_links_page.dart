@@ -53,7 +53,7 @@ class _HostedLinksPageState extends ConsumerState<HostedLinksPage> {
     Future.microtask(() {
       if (mounted) {
         final links = ref.read(hostedLinksProvider.notifier);
-        if (links.isHarmonyOS) unawaited(links.ensureLoaded());
+        unawaited(links.ensureLoaded());
       }
     });
   }
@@ -97,7 +97,7 @@ class _HostedLinksPageState extends ConsumerState<HostedLinksPage> {
     final links = ref.read(hostedLinksProvider.notifier);
     final removed = await links.remove(link.id);
     if (!context.mounted) return;
-    if (links.isHarmonyOS && !removed) {
+    if (!removed) {
       _toast(context, context.l10n.remoteHostedDeleteSaveFailed);
       return;
     }
@@ -110,7 +110,6 @@ class _HostedLinksPageState extends ConsumerState<HostedLinksPage> {
         onPressed: () async {
           final result = await links.undo(link.id);
           if (!context.mounted) return;
-          if (!links.isHarmonyOS) return;
           if (result == HostedUndoResult.sessionOnly) _toast(context, context.l10n.remoteHostedUndoUnsaved);
           if (result == HostedUndoResult.unavailable) _toast(context, context.l10n.remoteHostedUndoFailed);
         },
@@ -135,7 +134,7 @@ class _HostedLinksPageState extends ConsumerState<HostedLinksPage> {
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
             child: Column(
               children: [
-                Text(state.loaded ? l10n.remoteHostedSaveFailed : l10n.remoteHostedLoadFailed),
+                Text(state.storageError == HostedStorageError.save ? l10n.remoteHostedSaveFailed : l10n.remoteHostedLoadFailed),
                 TextButton(
                   onPressed: () => unawaited(ref.read(hostedLinksProvider.notifier).retry()),
                   child: Text(l10n.commonRetry),

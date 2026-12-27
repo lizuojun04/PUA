@@ -25,26 +25,12 @@ console.log('0.9.9');
 void _installFakeDsh(Directory folder, {String script = _fake}) {
   folder.createSync(recursive: true);
   File('${folder.path}/fake-dsh.js').writeAsStringSync(script);
-  if (Platform.isWindows) {
-    File('${folder.path}/dsh.cmd').writeAsStringSync('@node "%~dp0\\fake-dsh.js" %*\r\n');
-  } else {
-    final file = File('${folder.path}/dsh')
-      ..writeAsStringSync('#!/bin/sh\nexec node "${folder.path}/fake-dsh.js" "\$@"\n');
-    Process.runSync('chmod', ['+x', file.path]);
-  }
+  final file = File('${folder.path}/dsh')
+    ..writeAsStringSync('#!/bin/sh\nexec node "${folder.path}/fake-dsh.js" "\$@"\n');
+  Process.runSync('chmod', ['+x', file.path]);
 }
 
 void main() {
-  test('the firewall of this computer can be read without asking for anything', () async {
-    final result = await Process.run('node', [
-      '--input-type=module',
-      '-e',
-      "import { firewallState } from './../runtime/agent-host/lib/gateway/firewall.js'; console.log(String(await firewallState()))",
-    ]);
-    expect(result.exitCode, 0, reason: '${result.stderr}');
-    expect('${result.stdout}'.trim(), Platform.isWindows ? anyOf('allowed', 'blocked', 'missing', 'null') : 'null');
-  }, skip: missingForRealHost());
-
   final skip = missingForRealHost();
   late Directory home;
   setUp(() => home = Directory.systemTemp.createTempSync('local dsh '));

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 CikeSeven
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
 
 class OverscrollForwarder extends StatelessWidget {
@@ -26,13 +25,7 @@ class OverscrollForwarder extends StatelessWidget {
         }
         return true;
       },
-      child: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
-          ? ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context)
-                  .copyWith(physics: const ClampingScrollPhysics(parent: RangeMaintainingScrollPhysics())),
-              child: child,
-            )
-          : child,
+      child: child,
     );
   }
 }

@@ -353,10 +353,10 @@ void main() {
   });
 
   group('compose reply ownership', () {
-    Future<List<Object?>> runPair(WidgetTester tester, {bool ios = true, bool lateFirst = false}) async {
-      debugDefaultTargetPlatformOverride = ios ? TargetPlatform.iOS : TargetPlatform.android;
+    Future<List<Object?>> runPair(WidgetTester tester, {bool lateFirst = false}) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
       try {
-        await _pumpHome(tester, _windows.first, operatingSystem: ios ? 'ios' : 'android');
+        await _pumpHome(tester, _windows.first, operatingSystem: 'android');
         for (final text in ['first ordinary draft', 'second ordinary draft']) {
           await _shares.push({'text': text, 'files': <Object>[], 'skipped': <Object>[]});
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -397,20 +397,12 @@ void main() {
       }
     }
 
-    testWidgets('iOS two ordinary successful pastes do not falsely time out', (tester) async {
-      expect(await runPair(tester), isEmpty);
-    });
-
-    testWidgets('iOS late reply cannot acknowledge the next unanswered paste', (tester) async {
-      expect(await runPair(tester, lateFirst: true), ['first ordinary draft', 'second ordinary draft']);
-    });
-
     testWidgets('Android keeps its existing uncorrelated reply contract', (tester) async {
-      expect(await runPair(tester, ios: false), ['first ordinary draft']);
+      expect(await runPair(tester), ['first ordinary draft']);
     });
   });
 
-  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+  for (final platform in [TargetPlatform.android]) {
     testWidgets('composer attachment receipt option $platform', (tester) async {
       debugDefaultTargetPlatformOverride = platform;
       try {
@@ -421,15 +413,12 @@ void main() {
         final script = _composeCalls().single;
         final draft = jsonDecode(script.substring(script.indexOf('({') + 1, script.lastIndexOf(');'))) as Map;
         expect(draft['text'], 'ordinary receipt control');
-        expect(draft.containsKey('composerAttachmentCount'), platform == TargetPlatform.iOS);
-        if (platform == TargetPlatform.iOS) expect(draft['composerAttachmentCount'], isTrue);
-        expect(draft.containsKey('requireOpenedTarget'), platform == TargetPlatform.iOS);
-        if (platform == TargetPlatform.iOS) expect(draft['requireOpenedTarget'], isTrue);
+        expect(draft.containsKey('composerAttachmentCount'), isFalse);
+        expect(draft.containsKey('requireOpenedTarget'), isFalse);
         _page.post('DshAppCompose', jsonEncode({'text': true, 'files': 0, 'requestId': ?draft['requestId']}));
         await pumpFrames(tester, 2);
         expect(find.byType(SnackBar), findsNothing);
-        expect(draft.containsKey('guardTextFallback'), platform == TargetPlatform.iOS);
-        if (platform == TargetPlatform.iOS) expect(draft['guardTextFallback'], isTrue);
+        expect(draft.containsKey('guardTextFallback'), isFalse);
       } finally {
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(milliseconds: 500));

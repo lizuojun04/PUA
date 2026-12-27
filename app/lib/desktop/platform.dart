@@ -7,4 +7,4 @@ bool? debugDesktop;
 
 const desktopTitleBar = 40.0;
 
-bool get isDesktop => debugDesktop ?? (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
+bool get isDesktop => debugDesktop ?? Platform.isLinux;

@@ -11379,359 +11379,6 @@ class L10nZh extends L10n {
   String get fileSharingErrorFailed => '操作未完成，请查看引擎状态和日志。';
 
   @override
-  String get harmonyUnknownResults => '有工具调用中断、结果未知（可能已执行）。先处理它们，才能继续在此对话调用工具。';
-
-  @override
-  String get harmonyUnknownResultsReview => '处理';
-
-  @override
-  String get harmonyUnknownResultsTitle => '这些工具调用的结果未知';
-
-  @override
-  String harmonyUnknownResultsBody(String tools) {
-    return '$tools\n\n等待结果时应用中断，上述操作可能已执行，建议先核实（例如文件是否已改）。\n\n选择继续不会重跑这些调用，也不会将它们记为成功。';
-  }
-
-  @override
-  String get harmonyUnknownResultsContinue => '继续这个对话';
-
-  @override
-  String get harmonyUnknownResultsChanged => '情况变了，请再看一遍。';
-
-  @override
-  String get harmonyUnknownResultsFailed => '没有确认成功，请再试一次。';
-
-  @override
-  String get harmonyCallsNotRecorded => '本机引擎无法记录工具状态，工具调用已暂停，请重启引擎后重试。';
-
-  @override
-  String get harmonyAccessSubtitle => '各项功能用到的系统权限';
-
-  @override
-  String get harmonyNotifyWhy => '应用在运行时，回复跑完、需要确认会提醒你';
-
-  @override
-  String get harmonyKwSystemAccess => '权限一览,授权,麦克风,通知权限,回复提醒,语音输入,补开权限';
-
-  @override
-  String get harmonyBackgroundSubtitle => '应用离开屏幕后，本机的对话很快会暂停';
-
-  @override
-  String get harmonyBackgroundAway => '离开屏幕后';
-
-  @override
-  String get harmonyBackgroundLocal => '进行中的对话短暂运行后会随应用暂停（时长由系统决定），切回 App 后会尽量续跑';
-
-  @override
-  String get harmonyBackgroundRemoteTitle => '已连接的远程主机';
-
-  @override
-  String get harmonyBackgroundRemote => '上面的回复继续跑，不受影响';
-
-  @override
-  String get harmonyBackgroundLong => '长任务';
-
-  @override
-  String get harmonyBackgroundStay => '把应用留在屏幕上';
-
-  @override
-  String get harmonyBackgroundUseRemote => '或者放到已连接的远程主机上跑';
-
-  @override
-  String get harmonyEngineBackgroundHint => '离开屏幕后本机引擎很快会暂停';
-
-  @override
-  String get harmonyKwBackground => '后台,保活,挂起,暂停,被杀,杀后台';
-
-  @override
-  String get harmonyPausedInBackground => '对话在后台可能暂停过';
-
-  @override
-  String get harmonyAlertsRequirement => '仅在应用运行时能发出提醒；切到后台很快会被系统挂起，期间无法提醒';
-
-  @override
-  String get harmonyLiveUnavailable => '这个版本没有进度通知';
-
-  @override
-  String get harmonySchedulesLocal => '本机定时任务仅在应用运行时触发；应用挂起期间到点不会执行';
-
-  @override
-  String get harmonyPageUnavailable => '这个版本没有这个页面';
-
-  @override
-  String get harmonyNotificationSettingsFailed => '没能打开系统设置。到「设置 → 通知和状态栏 → PUA」里开启';
-
-  @override
-  String get harmonySearchUnavailable => '这个版本没有这项功能';
-
-  @override
-  String get harmonyCredentialsSection => '密钥';
-
-  @override
-  String get harmonyCredentialsUnreadable => '已保存的密钥无法读取';
-
-  @override
-  String get harmonyCredentialsUnreadableHint => '已保存的密钥无法读取。到「设置 → 隐私与分享」清除后再试';
-
-  @override
-  String get harmonyCredentialsClear => '清除已保存的密钥';
-
-  @override
-  String get harmonyCredentialsClearBody =>
-      '重试无法恢复，必须清除重来。\n\n将删除本机保存的 API Key、DSH Remote 登录、SSH 密码/私钥和论坛登录（需重填重登）；已发分享链接仍在，但本机无法再删除。对话与主机列表保留。此操作不可撤销。';
-
-  @override
-  String get harmonyCredentialsClearAction => '清除密钥';
-
-  @override
-  String get harmonyCredentialsCleared => '已清除，请重新填写或登录';
-
-  @override
-  String get harmonyCredentialsClearFailed => '没能清除，再试一次';
-
-  @override
-  String get harmonyIconChangeFailed => '没能更换。使用自定义主题或应用分身时不能换桌面图标';
-
-  @override
-  String get harmonyEngineUnclean => '没有正常退出';
-
-  @override
-  String get harmonyFailureUnclean => '引擎没有正常退出';
-
-  @override
-  String get harmonyFailureUncleanHint => '可能是被系统回收、手动关闭，或引擎异常，具体原因不明。';
-
-  @override
-  String get harmonyFailureHeld => '已连续异常多次，引擎暂停自动启动。可手动重试，或换方式启动。';
-
-  @override
-  String get harmonyResetKept => '主机列表、App 设置和已保存密钥不受影响。确认后会重启 App 并在启动时完成重置。';
-
-  @override
-  String get harmonyResetReopening => '重置已记下，App 正在重新打开';
-
-  @override
-  String get harmonyResetCommittedTitle => '还差重新打开 App';
-
-  @override
-  String get harmonyResetCommittedBody => '重置已登记，将在下次打开 App 时完成。可立即重开，或稍后手动重开。';
-
-  @override
-  String get harmonyResetUnknownTitle => '不确定重置有没有记下';
-
-  @override
-  String get harmonyResetUnknownBody => '请重开 App：已记下会自动重置，未记下则对话和文件都在。';
-
-  @override
-  String get harmonyResetNotCommittedTitle => '没有重置';
-
-  @override
-  String get harmonyResetNotCommittedBody => '对话和文件都还在。引擎已经停了，重新打开 App 后恢复。';
-
-  @override
-  String get harmonyResetInstalling => '正在安装运行环境，装完再试';
-
-  @override
-  String get harmonyResetOlderPendingTitle => '已经有一次重置在等';
-
-  @override
-  String get harmonyResetOlderPendingBody => '重新打开 App 完成它。这次的选择没有生效。';
-
-  @override
-  String get harmonyReopenApp => '重新打开';
-
-  @override
-  String get harmonyResetPendingTitle => '重置还没完成';
-
-  @override
-  String get harmonyResetPendingBody => '重新打开 App 继续。在这之前本机引擎不会启动。';
-
-  @override
-  String get harmonyResetFinishing => '正在完成重置';
-
-  @override
-  String get harmonyResetDone => '运行环境已重置';
-
-  @override
-  String get harmonyResetMaybeDone => 'App 已重开。若旧对话仍在，说明重置未生效，可再试一次。';
-
-  @override
-  String get harmonyUninstallHint => '删除已解压的运行环境和本机数据';
-
-  @override
-  String get harmonyUninstallBody => '将一并删除本机对话、工作区、插件、设置、界面配置与技能，随后重开 App。\n\n安装包自带的运行环境仍会保留，需卸载 App 才能释放。';
-
-  @override
-  String get harmonyKwEngineUninstall => '卸载,删除运行环境,清理本机数据';
-
-  @override
-  String get harmonyUpdateNoticeTitle => '到发布页看获取方式';
-
-  @override
-  String get harmonyUpdateNoticeText => '鸿蒙版不能在应用内更新。发布页可能还没有鸿蒙安装包。';
-
-  @override
-  String get harmonyUpdateNoticeNoPage => '这个版本没有给出下载页，过些时候再看看。';
-
-  @override
-  String get harmonyLiveTitle => '进度通知';
-
-  @override
-  String get harmonyLiveSwitch => '显示进度通知';
-
-  @override
-  String get harmonyLiveSubtitle => '对话进行中，在通知栏显示一条状态';
-
-  @override
-  String get harmonyLiveFooter => '这是普通通知，应用被系统挂起后不再更新。';
-
-  @override
-  String get harmonyLockScreenPrivacy => '锁屏显示内容由系统控制，见「设置 › 通知和状态栏 › 锁屏通知」';
-
-  @override
-  String get harmonyLiveBlockedTitle => '系统没有允许进度通知';
-
-  @override
-  String get harmonyLiveBlockedText => '在系统设置里为 PUA 打开通知';
-
-  @override
-  String get harmonyAlertsOffTitle => '提醒通知已关闭';
-
-  @override
-  String get harmonyAlertsOffText => '回复跑完和等你确认都不会提醒';
-
-  @override
-  String get harmonyEnableBanner => '横幅默认关闭，要弹出来请开启「横幅通知」';
-
-  @override
-  String get harmonyKwNotifyLive => '进度通知,通知栏进度,状态栏进度';
-
-  @override
-  String get harmonyTerminalNoPty => '这个引擎没有交互终端，可连 SSH 主机';
-
-  @override
-  String get harmonyTerminalSupportedHosts => '在 SSH 主机上可用';
-
-  @override
-  String get harmonyPluginRemoveRefused => '这个引擎不能卸载插件';
-
-  @override
-  String get harmonyPluginRefusedHint => '可以开关随包插件，或连接电脑管理插件';
-
-  @override
-  String get harmonyVoiceLocalLine => '鸿蒙本机没有语音模型';
-
-  @override
-  String get harmonyPasswordStorageHelp => '只保存在这台手机上，由系统密钥库加密';
-
-  @override
-  String get harmonyKeyStorageHelp => '只保存在这台手机上，由系统密钥库加密。支持 Ed25519、RSA、ECDSA';
-
-  @override
-  String get harmonyUsageNotSent => '鸿蒙版暂不发送使用统计';
-
-  @override
-  String get harmonyVoiceSystemHint => '使用系统的语音识别';
-
-  @override
-  String get harmonyVoiceSystemHintChinese => '使用系统的语音识别，只认中文';
-
-  @override
-  String get harmonyVoiceAutoHint => '有 DeepSeek 账号或 API Key 时用 DeepSeek，否则用系统识别';
-
-  @override
-  String get harmonyVoiceSystemUnavailable => '系统语音识别不可用';
-
-  @override
-  String get harmonyNetworkRelayOnly => '当前版本走 Relay 中继，全程端到端加密。';
-
-  @override
-  String get harmonyNetworkFallbackRelayOnly => '当前版本只走 Relay 中继';
-
-  @override
-  String get harmonySetupStay => '安装时请留在这个页面';
-
-  @override
-  String get harmonyLaunchEmbedded => '应用内启动';
-
-  @override
-  String get harmonyLaunchNodeExited => '引擎已退出';
-
-  @override
-  String get harmonyKwAccent => '颜色,主题色,强调色';
-
-  @override
-  String get harmonyKwPets => '宠物,小鲸,桌宠,鲸鱼';
-
-  @override
-  String get harmonyKwVoice => '语音识别,麦克风,听写,说话,语音';
-
-  @override
-  String get harmonyBackgroundSubtitleLong => '应用离开屏幕后，正在跑的对话会尽量继续';
-
-  @override
-  String get harmonyBackgroundLocalLong => '支持申请系统长时任务，让对话在后台继续跑（通知栏会有提示）。\n\n若被系统拒绝或收回，对话会暂停，切回 App 后尽量续跑';
-
-  @override
-  String get harmonyEngineBackgroundHintLong => '离开屏幕后，正在跑的对话会尽量继续';
-
-  @override
-  String get harmonyAlertsRequirementLong => '对话在后台继续跑时可正常提醒；一旦应用被系统挂起，期间将不再提醒';
-
-  @override
-  String get harmonySaveToFile => '保存到文件';
-
-  @override
-  String get harmonySaveChooseLocation => '选择保存位置';
-
-  @override
-  String get harmonySaving => '正在保存…';
-
-  @override
-  String get harmonySaved => '已保存';
-
-  @override
-  String get harmonyCommandExportDescription => '把这个对话的完整记录打包成 ZIP，分享或保存到文件';
-
-  @override
-  String get harmonySafeEnterTitle => '以安全模式启动？';
-
-  @override
-  String get harmonySafeEnterBody => '以随包默认配置启动，暂不加载自装插件；对话和原配置均不受影响。';
-
-  @override
-  String get harmonySafeReopenNote => '进行中的回复会中断，App 会重新打开。';
-
-  @override
-  String get harmonyRestoredReopening => '已恢复上次正常的配置，App 正在重新打开';
-
-  @override
-  String harmonySafeRepairPrompt(String what) {
-    return '我的 DSH 正常模式出了问题（$what）。现在是安全模式，用的是随包的默认配置，我原来的配置没有动。请帮我找原因，动手改之前先告诉我要改什么。';
-  }
-
-  @override
-  String get harmonyRemindersTitle => '闹钟和计时器';
-
-  @override
-  String get harmonyRemindersCanHint => '到点由系统直接提醒，不会唤醒引擎；若被系统拒绝，AI 会告知你';
-
-  @override
-  String get harmonyRemindersNoBuild => '这个版本没有开通系统提醒';
-
-  @override
-  String get harmonyRemindersNoDevice => '这台设备没有系统提醒';
-
-  @override
-  String get harmonyReminderSet => '已设提醒';
-
-  @override
-  String get harmonyReminderRefused => '系统未接受提醒，未设置（可能达上限或本版未开通）。';
-
-  @override
-  String get harmonyPluginVoiceUnavailable => '这台设备不能听你开口';
-
-  @override
   String get hiveTitle => '蜂巢';
 
   @override
@@ -12441,396 +12088,6 @@ class L10nZh extends L10n {
   String chatNumberRange(String min, String max) {
     return '填 $min 到 $max 之间的数';
   }
-
-  @override
-  String get iosSaveToFiles => '存到「文件」';
-
-  @override
-  String get iosFilesFolderHint => '文件 App 的 PUA 文件夹';
-
-  @override
-  String get iosSavingToFiles => '正在存到「文件」…';
-
-  @override
-  String get iosCommandExportDescription => '把这个对话的完整记录打包成 ZIP，分享或存到「文件」';
-
-  @override
-  String get iosEnableBanners => '横幅不弹时，到系统设置打开「横幅」';
-
-  @override
-  String get iosNotificationSettingsFailed => '没能打开系统设置。到「设置 → PUA → 通知」里开启';
-
-  @override
-  String get iosRemoteAlertsRequirement => '远程主机提醒需保持 App 在前台，切到后台片刻后会被系统挂起；本机任务可借助后台保活继续运行';
-
-  @override
-  String get iosVoiceSystemHint => '使用系统的语音识别';
-
-  @override
-  String get iosVoiceAllowSystem => '请在系统设置里允许语音识别';
-
-  @override
-  String get iosPluginsPermissionLocalThirdParty => '插件与 DSH 同权：可读写文件、执行命令、读 API Key，不受工作区沙箱限制。\n\n第三方提供，未经 DSH 官方审核。';
-
-  @override
-  String get iosPluginsPermissionLocalTrusted => '插件与 DSH 同权：可读写文件、执行命令、读 API Key，不受工作区沙箱限制。\n\n请只装你信任的插件。';
-
-  @override
-  String get iosIconChanged => '桌面图标已更换';
-
-  @override
-  String get iosPhotosDenied => '没有相册权限，未能保存';
-
-  @override
-  String get iosRelocationOriginUnavailable => '检测到旧对话，但原路径已找不到。数据完好，这些对话暂无法继续。';
-
-  @override
-  String get iosRelocationSessionIsolated => '部分对话迁移失败，已单独保留原文件与日志，可在「诊断」中导出反馈。';
-
-  @override
-  String get iosAccessSubtitle => '各项功能用到的系统权限';
-
-  @override
-  String get iosLinuxTitle => 'Linux 环境';
-
-  @override
-  String get iosLinuxIntro => '装好并重启本机引擎后，普通命令会在 Linux 中运行，Python 等可用 apk 另装。\n\n改系统仍需单次审批，App 只开放工作区和临时目录。';
-
-  @override
-  String get iosLinuxInstall => '安装 Linux 环境';
-
-  @override
-  String get iosLinuxDownloadSize => '约 4 MB';
-
-  @override
-  String get iosLinuxDownloading => '正在下载';
-
-  @override
-  String get iosLinuxVerifying => '正在校验';
-
-  @override
-  String get iosLinuxExtracting => '正在解压';
-
-  @override
-  String get iosLinuxFinishing => '即将完成';
-
-  @override
-  String get iosLinuxSystem => '系统';
-
-  @override
-  String get iosLinuxStorage => '占用空间';
-
-  @override
-  String get iosLinuxUninstall => '卸载 Linux 环境';
-
-  @override
-  String get iosLinuxUninstallBody => '将删除 Linux 环境及其中已装软件，工作区文件不受影响。';
-
-  @override
-  String get iosLinuxUninstallConfirm => '卸载';
-
-  @override
-  String get iosLinuxUninstalling => '正在卸载…';
-
-  @override
-  String get iosLinuxRestartEngine => '已装好。重启本机引擎后，命令才会用上它。';
-
-  @override
-  String get iosLinuxErrorNetwork => '下载没成功。检查网络后再试一次。';
-
-  @override
-  String get iosLinuxErrorDamaged => '下载的文件不完整，已经丢掉了，再试一次。';
-
-  @override
-  String get iosLinuxErrorNoSpace => '手机存储空间不够了。';
-
-  @override
-  String get iosLinuxErrorInUse => 'Linux 环境正在使用，重新打开 App 后才能卸载。';
-
-  @override
-  String get iosLinuxErrorOther => '没有完成，再试一次。';
-
-  @override
-  String get iosLinuxState => '状态';
-
-  @override
-  String get iosLinuxStatePaused => '已暂停';
-
-  @override
-  String get iosLinuxSuspendedBody => '上次退出时 Linux 有命令未结束，可能导致了闪退。\n\n为防再次闪退，已先暂停 Linux（不影响其他功能），需要时可重新启用。';
-
-  @override
-  String get iosLinuxResume => '重新启用 Linux 环境';
-
-  @override
-  String get iosLinuxResumed => '已重新启用。重启本机引擎后，命令才会用上它。';
-
-  @override
-  String get iosLinuxErrorBusy => 'Linux 环境还在使用。等命令停下再试，不行就重新打开 App。';
-
-  @override
-  String get iosPhoneLinkTitle => '本机连接';
-
-  @override
-  String get iosPhoneLinkIntro =>
-      '通过本机开发者服务读屏、点按与输入，无需一直连电脑。请先开启开发者模式，并接通 LocalDevVPN。\n\n每个任务首次授权一次，单次最长 30 分钟，可随时暂停。';
-
-  @override
-  String get iosPhoneLinkUnavailable => '需要 iOS 17 或更高版本。';
-
-  @override
-  String get iosPhoneLinkStepPairing => '导入配对凭据';
-
-  @override
-  String get iosPhoneLinkPairingHint => '用 Mac 或 Windows 电脑生成的远程配对文件（.plist）';
-
-  @override
-  String get iosPhoneLinkPairingDevice => '已记住在这台手机上';
-
-  @override
-  String get iosPhoneLinkPairingSession => '只用这一次，退出 App 后清除';
-
-  @override
-  String get iosPhoneLinkPairingLocked => '手机解锁后才能读取保存的凭据';
-
-  @override
-  String get iosPhoneLinkPairingUnreadable => '保存的凭据读不出来，重新导入一次';
-
-  @override
-  String get iosPhoneLinkImport => '导入';
-
-  @override
-  String get iosPhoneLinkReplace => '更换';
-
-  @override
-  String get iosPhoneLinkLegacy => '发现旧版本留下的配对文件';
-
-  @override
-  String get iosPhoneLinkLegacyHint => '迁移时按你选的方式保存，然后删掉旧文件。迁移前不会用它。';
-
-  @override
-  String get iosPhoneLinkMigrate => '迁移';
-
-  @override
-  String get iosPhoneLinkStepEnable => '打开开发者连接';
-
-  @override
-  String get iosPhoneLinkEnableHint => '默认关闭。关掉会立刻停下正在进行的手机任务。';
-
-  @override
-  String get iosPhoneLinkStepCheck => '检查连接';
-
-  @override
-  String get iosPhoneLinkCheckHint => '确认 VPN、配对和开发者服务都通';
-
-  @override
-  String get iosPhoneLinkCheck => '检查';
-
-  @override
-  String get iosPhoneLinkChecked => '连接正常';
-
-  @override
-  String get iosPhoneLinkReadOnly => '连接正常，可读屏和打开应用；点按、滚动和输入需使用 XCTest 增强';
-
-  @override
-  String get iosPhoneLinkErrorServices => '当前开发者服务不支持此 CoreDevice 连接（已有镜像时重下未必有效）。\n\n请改用 XCTest 增强或手动操作。';
-
-  @override
-  String get iosPhoneLinkDdi => '开发者镜像';
-
-  @override
-  String get iosPhoneLinkDdiHint =>
-      '部分功能需要，约 17 MB。下载自第三方 DeveloperDiskImage 镜像仓库（非 Apple 官网），经固定哈希校验后再由 Apple 为本机个性化。';
-
-  @override
-  String get iosPhoneLinkDdiPrepare => '准备';
-
-  @override
-  String get iosPhoneLinkDdiMount => '挂载';
-
-  @override
-  String get iosPhoneLinkDdiMounted => '已挂载';
-
-  @override
-  String get iosPhoneLinkDdiMountedHint => '已检测到本机开发者镜像，无需重复下载。';
-
-  @override
-  String get iosPhoneLinkDdiCachedHint => '镜像已缓存在本机。接通 LocalDevVPN 后点「挂载」，由 Apple 个性化并挂载。';
-
-  @override
-  String get iosPhoneLinkDdiDownloadOnly => '先下载镜像缓存';
-
-  @override
-  String get iosPhoneLinkDdiDownloadOnlyHint => '无需 LocalDevVPN；可先在能访问 GitHub 的网络下下载，再切回 LocalDevVPN 挂载';
-
-  @override
-  String get iosPhoneLinkDdiDownload => '下载';
-
-  @override
-  String get iosPhoneLinkWorking => '正在处理…';
-
-  @override
-  String iosPhoneLinkDownloading(String done, String total) {
-    return '正在下载 $done / $total';
-  }
-
-  @override
-  String get iosPhoneLinkClear => '清除配对凭据';
-
-  @override
-  String get iosPhoneLinkClearHint => '同时关掉开发者连接。电脑和「文件」里的原文件需要你自己删。';
-
-  @override
-  String get iosPhoneLinkClearConfirm => '清除配对凭据？';
-
-  @override
-  String get iosPhoneLinkEnhanceTitle => '可选增强';
-
-  @override
-  String get iosPhoneLinkXctest => 'XCTest 增强';
-
-  @override
-  String get iosPhoneLinkXctestHint => '需另装并签名 PhoneRunner 以读取界面元素，关闭时用本机连接。\n\n部分 App 可能要求重登或拒用。';
-
-  @override
-  String get iosPhoneLinkClipboardTitle => '回到 App 恢复原剪贴板';
-
-  @override
-  String get iosPhoneLinkClipboardHint => '输入时临时借用了剪贴板，请确认目标 App 已粘贴完毕或取消后再恢复。';
-
-  @override
-  String get iosPhoneLinkClipboardRestore => '恢复';
-
-  @override
-  String get iosPhoneLinkClipboardOverwrite => '仍要恢复，覆盖现在的剪贴板';
-
-  @override
-  String get iosPhoneLinkClipboardDiscard => '丢弃保存的旧剪贴板';
-
-  @override
-  String get iosPhoneLinkErrorBusy => '另一项连接准备仍在进行。请回「本机连接」点取消，确认 LocalDevVPN 接通后再检查。';
-
-  @override
-  String get iosPhoneLinkErrorForeground => '要在 App 打开、手机解锁时操作。';
-
-  @override
-  String get iosPhoneLinkErrorPairingInvalid => '这个文件不是可用的远程配对凭据。';
-
-  @override
-  String get iosPhoneLinkErrorStorage => '保存失败：「记住在这台手机上」需设手机锁屏密码。';
-
-  @override
-  String get iosPhoneLinkErrorPairingRequired => '先导入配对凭据。';
-
-  @override
-  String get iosPhoneLinkErrorTunnel => '连不上本机服务。请确认 LocalDevVPN 已接通且开发者模式已开启，再重新检查。';
-
-  @override
-  String get iosSpeechCallEndNoRecognizer => '尚无可用的语音识别方式：请登录 DeepSeek 账号、填 API Key 或配置其他云端识别。\n\niOS 暂不支持下载本地语音模型。';
-
-  @override
-  String get iosSpeechCallEndNoRecognizerSignedIn =>
-      '当前连接无法用已登录账号识别录音（如经 DSH Remote 中继）。\n\n请填 DeepSeek API Key 或配置其他云端识别（iOS 暂不支持本地语音模型）。';
-
-  @override
-  String get iosPhoneLinkErrorPairingRejected => '手机不认这份配对凭据。重新生成一份再导入。';
-
-  @override
-  String get iosPhoneLinkErrorDdiNeeded => '需要先准备开发者镜像。';
-
-  @override
-  String get iosPhoneLinkErrorDdiDownload => '镜像下载没成功。检查网络后再试。';
-
-  @override
-  String get iosPhoneLinkErrorDdiIntegrity => '下载的镜像没通过校验，已经丢掉了。';
-
-  @override
-  String get iosPhoneLinkErrorDdiUnsupported => '没有适合这台手机型号或系统版本的镜像。';
-
-  @override
-  String get iosPhoneLinkErrorDdiMount => '挂载没成功。已经在用的其他镜像不会被替换。';
-
-  @override
-  String get iosPhoneLinkErrorClipboardChanged => '之后又复制过别的内容，所以没有恢复。';
-
-  @override
-  String get iosPhoneLinkFaulted => '上一次连接没能确认已经关掉';
-
-  @override
-  String get iosPhoneLinkFaultedHint => '为避免两条连接同时控机，已暂停新连接。\n\n若旧连接稍后确认关闭会自动恢复；若一直未恢复，请从后台划掉 App 并重新打开。';
-
-  @override
-  String iosPhoneLinkErrorOther(String code) {
-    return '没有完成（$code）。';
-  }
-
-  @override
-  String get iosPetPipTitle => '宠物画中画';
-
-  @override
-  String get iosPetPipHint => '可选的宠物小窗，可辅助后台保活。手机操控走系统持续任务，无需提前开画中画或选宠物。';
-
-  @override
-  String get iosPetPipRequired => '可选，默认关闭';
-
-  @override
-  String get iosPetPipReady => '已就绪，手机任务开始时出现';
-
-  @override
-  String get iosPetPipKeepingAlive => '正在让 App 在后台继续运行';
-
-  @override
-  String get iosPetPipAlways => '任务结束后也留着';
-
-  @override
-  String get iosPetPipStart => '开始画中画';
-
-  @override
-  String get iosPetPipStartHint => '画中画没有自己出现时，点这里打开';
-
-  @override
-  String get iosPetPipPaused => '手机任务在画中画里暂停了';
-
-  @override
-  String get iosPetPipReview => '继续或停止';
-
-  @override
-  String get iosPetPipResume => '恢复';
-
-  @override
-  String get iosPetPipChoosePet => '选宠物';
-
-  @override
-  String get iosPetPipErrorNoPet => '先选一只宠物';
-
-  @override
-  String get iosPetPipErrorUnsupported => '这台手机不支持画中画';
-
-  @override
-  String get iosPetPipErrorLocked => '锁屏时画中画停了';
-
-  @override
-  String get iosPetPipErrorAudio => '录音、通话或别的声音占用时，画中画停了';
-
-  @override
-  String get iosPetPipErrorPack => '这只宠物的素材有问题，换一只试试';
-
-  @override
-  String get iosPetPipErrorStart => '画中画没能打开';
-
-  @override
-  String get iosPetPipErrorClosed => '画中画被关掉了';
-
-  @override
-  String iosPetPipErrorOther(String code) {
-    return '画中画停了（$code）';
-  }
-
-  @override
-  String get iosPetPipChoosePetHint => '在宠物设置里选一只';
-
-  @override
-  String get iosPetPipReopen => '重新准备画中画';
 
   @override
   String get launchScreenTitle => '启动画面';
@@ -21947,6 +21204,60 @@ class L10nZh extends L10n {
   String get askAiQuestionRemote => '怎么连接自己的电脑或服务器？和用本机有什么不同？';
 
   @override
+  String get runtimeNotifyWhy => '应用在运行时，回复跑完、需要确认会提醒你';
+
+  @override
+  String get runtimePausedInBackground => '对话在后台可能暂停过';
+
+  @override
+  String get runtimeSchedulesLocal => '本机定时任务仅在应用运行时触发；应用挂起期间到点不会执行';
+
+  @override
+  String get runtimePageUnavailable => '这个版本没有这个页面';
+
+  @override
+  String get runtimeSearchUnavailable => '这个版本没有这项功能';
+
+  @override
+  String get runtimeEngineUnclean => '没有正常退出';
+
+  @override
+  String get runtimeFailureUnclean => '引擎没有正常退出';
+
+  @override
+  String get runtimeFailureUncleanHint => '可能是被系统回收、手动关闭，或引擎异常，具体原因不明。';
+
+  @override
+  String get runtimeFailureHeld => '已连续异常多次，引擎暂停自动启动。可手动重试，或换方式启动。';
+
+  @override
+  String get runtimeUpdateNoticeTitle => '到发布页看获取方式';
+
+  @override
+  String get runtimeUpdateNoticeText => '请在发布页查看安装说明。';
+
+  @override
+  String get runtimeUpdateNoticeNoPage => '这个版本没有给出下载页，过些时候再看看。';
+
+  @override
+  String get runtimeTerminalNoPty => '这个引擎没有交互终端，可连 SSH 主机';
+
+  @override
+  String get runtimePluginRemoveRefused => '这个引擎不能卸载插件';
+
+  @override
+  String get runtimePluginRefusedHint => '可以开关随包插件，或连接电脑管理插件';
+
+  @override
+  String get runtimeSaved => '已保存';
+
+  @override
+  String get runtimeReminderSet => '已设提醒';
+
+  @override
+  String get runtimeReminderRefused => '系统未接受提醒，未设置（可能达上限或本版未开通）。';
+
+  @override
   String get phoneRuntimeUpgradeBase => '新引擎和现有 Linux 环境可能不兼容，更新已暂停，原有环境和工具都完好。\n\n请先完整备份再联系维护者迁移，千万别直接重置或卸载 App。';
 
   @override
@@ -25378,117 +24689,6 @@ class L10nZh extends L10n {
   String get statePasteFailed => '读不到剪贴板，请重试或手动输入';
 
   @override
-  String get systemActionsTitle => '系统操作';
-
-  @override
-  String get systemActionsSubtitle => '让 AI 帮你打开应用和系统页面，随时可以关';
-
-  @override
-  String get systemActionsReady => '已开启';
-
-  @override
-  String get systemActionsWaitingEngine => '已开启，等本机引擎启动';
-
-  @override
-  String get systemActionsOffScreen => '已开启，回到 PUA 才能用';
-
-  @override
-  String get systemActionsConnecting => '正在连接';
-
-  @override
-  String get systemActionsUnavailable => '已开启，暂时连不上，正在重试';
-
-  @override
-  String get systemActionsUnsupported => '这个版本用不了';
-
-  @override
-  String get systemActionsToggleFailed => '没能保存，再试一次';
-
-  @override
-  String get systemActionsRemoteTitle => '当前连的是远程主机';
-
-  @override
-  String get systemActionsRemoteHint => '系统操作只在本机引擎的对话里有效';
-
-  @override
-  String get systemActionsOnScreenTitle => '只在 PUA 在屏幕上时有效';
-
-  @override
-  String get systemActionsOnScreenBody => '系统限制后台执行这些操作。AI 打开别的应用后，需等你切回 PUA 才能继续。';
-
-  @override
-  String get systemActionsCanTitle => '能做的';
-
-  @override
-  String get systemActionsCanOpen => '打开应用或链接';
-
-  @override
-  String get systemActionsCanOpenHint => '应用要写包名，不能按名字找';
-
-  @override
-  String get systemActionsCanPages => '日历、拨号、分享、导航';
-
-  @override
-  String get systemActionsCanPagesHint => '打开系统界面，最后一步由你确认';
-
-  @override
-  String get systemActionsCanSettings => '部分系统设置页';
-
-  @override
-  String get systemActionsCanSettingsHint => '移动网络、显示、声音、NFC 和本应用的通知';
-
-  @override
-  String get systemActionsCanNotify => '发通知';
-
-  @override
-  String get systemActionsCanNotifyHint => '发出去不代表你已经看到';
-
-  @override
-  String get systemActionsCanClipboard => '写剪贴板';
-
-  @override
-  String get systemActionsCanClipboardHint => '只写不读';
-
-  @override
-  String get systemActionsCanHandoff => '交还给你';
-
-  @override
-  String get systemActionsCanHandoffHint => '登录、验证码由你处理，做完点「继续」';
-
-  @override
-  String get systemActionsCannotTitle => '做不到的';
-
-  @override
-  String get systemActionsCannotScreen => '看屏幕、点按其他应用';
-
-  @override
-  String get systemActionsCannotScreenHint => '系统不允许';
-
-  @override
-  String get systemActionsCannotOther => '读剪贴板、按名字找应用、短信';
-
-  @override
-  String get systemActionsCannotOtherHint => '无可靠系统接口，AI 会直接提示不支持';
-
-  @override
-  String get systemActionsConfirmTitle => '确认方式';
-
-  @override
-  String get systemActionsConfirmValue => '跟随权限';
-
-  @override
-  String get systemActionsConfirmHint => '跟随对话权限：默认每次询问，「完全权限」下不问';
-
-  @override
-  String get systemActionsPermissionNote => '系统操作共用此处权限：「完全权限」时不询问，其余情况每次先问你。';
-
-  @override
-  String get systemActionsLogHint => '只记做了什么和结果，不记内容';
-
-  @override
-  String get systemActionsLogEmptyHint => 'AI 用过的系统操作都会记在这里';
-
-  @override
   String get systemActionsOpenedUi => '已打开界面';
 
   @override
@@ -25499,51 +24699,6 @@ class L10nZh extends L10n {
 
   @override
   String get systemActionsNotRun => '没有执行';
-
-  @override
-  String get systemActionsDisclosureTitle => '开启系统操作前';
-
-  @override
-  String get systemActionsDisclosureIntro => '开启后，AI 可在对话里替你打开应用和系统页面，先了解这几点：';
-
-  @override
-  String get systemActionsDisclosureWhatTitle => '能做什么';
-
-  @override
-  String get systemActionsDisclosureWhatBody => '打开应用/链接及日历、拨号、分享、导航页，发通知、写剪贴板，或把步骤交还给你。\n\n若当前版本支持系统提醒，还可设闹钟和计时器。';
-
-  @override
-  String get systemActionsDisclosureWhenTitle => '什么时候做';
-
-  @override
-  String get systemActionsDisclosureWhenBody => '仅在对话需要且 PUA 位于前台时执行。默认每次询问，「完全权限」对话除外。';
-
-  @override
-  String get systemActionsDisclosureWhoTitle => '发给谁';
-
-  @override
-  String get systemActionsDisclosureWhoBody => '执行结果会回到对话，并发送给当前所选模型。';
-
-  @override
-  String get systemActionsDisclosureNeverTitle => '不会做什么';
-
-  @override
-  String get systemActionsDisclosureNeverBody => '不看屏幕、不点按其他应用、不读剪贴板；拨号、分享、建日程的最后一步由你确认。';
-
-  @override
-  String get systemActionsDisclosureStopTitle => '怎么停';
-
-  @override
-  String get systemActionsDisclosureStopBody => '随时可在此关闭；交还提示里也可点「停止」。';
-
-  @override
-  String get systemActionsHandoffTitle => '轮到你来操作';
-
-  @override
-  String get systemActionsHandoffNote => '处理完切回 PUA 点「继续」。「继续」仅代表你已确认，AI 看不到其他应用里的操作。';
-
-  @override
-  String get systemActionsHandoffFailed => '操作未生效，如果提示还在请再点一次';
 
   @override
   String get systemActionsResultOpened => '已打开界面，但无法确认后续是否办完。';
@@ -25564,13 +24719,13 @@ class L10nZh extends L10n {
   String get systemActionsResultUnknownDetail => '调用可能已发出但结果未知。不会自动重试，请自行确认实际状态。';
 
   @override
-  String get systemActionsResultUnsupported => '鸿蒙版不支持这个动作，没有执行。';
+  String get systemActionsResultUnsupported => '设备不支持这个动作，没有执行。';
 
   @override
   String get systemActionsResultOffScreen => 'PUA 不在屏幕上，没有执行。';
 
   @override
-  String get systemActionsResultUnavailable => '系统操作未开或暂连不上，未执行。请到「设置 → 系统操作」查看。';
+  String get systemActionsResultUnavailable => '系统操作暂不可用，未执行。';
 
   @override
   String get systemActionsResultStopped => '已停止。';
@@ -25580,15 +24735,6 @@ class L10nZh extends L10n {
 
   @override
   String get systemActionsResultNotRun => '没有执行。';
-
-  @override
-  String get catalogSystemActions => '系统操作';
-
-  @override
-  String get catalogSystemActionsSummary => '打开应用和系统页面';
-
-  @override
-  String get searchKwSystemActions => '手机操控,操作手机,代操作,打开应用,打开链接,日历,拨号,分享,导航,发通知,写剪贴板,交还,闹钟,计时器';
 
   @override
   String get updateCheck => '检查更新';

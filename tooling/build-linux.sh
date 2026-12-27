@@ -74,7 +74,7 @@ cargo build --release --locked --manifest-path "$tui/Cargo.toml" --target "$targ
 mkdir "$temp/tools-release"
 tar xzf "$cache/tools-$sdkId.tar.gz" -C "$temp/tools-release"
 install -m 755 "$tui/target/$target/release/pua-tui" "$temp/tools-release/"
-tar czf "$dir/usr/data/tools.tar.gz" -C "$temp/tools-release" .
+tar -cf - -C "$temp/tools-release" . | xz -T1 -7 > "$dir/usr/data/tools.tar.xz"
 sdkId=$(printf %s "$sdkId$(sha256sum < "$temp/tools-release/pua-tui")" | sha256sum | cut -c1-16)
 cp LICENSE "$dir/licenses/PUA"
 tar -xJOf "$archive" "$node/LICENSE" > "$dir/licenses/Node"
@@ -116,7 +116,7 @@ if ldd "$dir/usr/pua" | grep 'not found'; then
 fi
 
 tar -C "$temp" -cf - PUA | gzip -6 > "$temp/$name.tar.gz"
-mksquashfs "$dir" "$temp/rootfs" -quiet -no-progress -root-owned -noappend -comp zstd -b 1M
+mksquashfs "$dir" "$temp/rootfs" -quiet -no-progress -root-owned -noappend -comp zstd -Xcompression-level 19 -b 1M
 cat "$runtime" "$temp/rootfs" > "$temp/$name.AppImage"
 chmod +x "$temp/$name.AppImage"
 mv "$temp/$name."{tar.gz,AppImage} "$out/"
@@ -125,7 +125,7 @@ mv "$temp/$name."{tar.gz,AppImage} "$out/"
 cli=pua-cli-$version-linux-x86_64
 mkdir "$temp/pua-cli"
 cp -r runtime/agent-host/{bin,lib,package.json,LICENSE,README.md} "$temp/pua-cli/"
-cp "$dir/usr/data/"{node.tar.xz,tools.tar.gz} "$temp/pua-cli/"
+cp "$dir/usr/data/"{node.tar.xz,tools.tar.xz} "$temp/pua-cli/"
 install -m 755 tooling/desktop/linux/install-cli.sh "$temp/pua-cli/install.sh"
 echo "$version+$build" > "$temp/pua-cli/version"
 tar -C "$temp" -czf "$temp/$cli.tar.gz" pua-cli

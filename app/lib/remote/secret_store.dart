@@ -1,6 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../secrets/secure_storage.dart';
 
 abstract class SecretStore {
   Future<String?> read(String key);
@@ -9,9 +8,9 @@ abstract class SecretStore {
 }
 
 class SecureSecretStore implements SecretStore {
-  SecureSecretStore([FlutterSecureStorage? storage]) : _storage = AppSecureStorage(storage);
+  SecureSecretStore([FlutterSecureStorage? storage]) : _storage = storage ?? const FlutterSecureStorage();
 
-  final AppSecureStorage _storage;
+  final FlutterSecureStorage _storage;
 
   static String _k(String key) => 'remote.$key';
 

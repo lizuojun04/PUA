@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:dsh_client/dsh_client.dart' show AgentHostPlace;
 
+import '../../desktop/linux_process.dart';
 import '../host_lease.dart';
 import 'open_ssh_config.dart';
 import 'remote_shell.dart';
@@ -49,7 +50,7 @@ class OpenSshTransport implements SshTransport, SshExecTransport {
 
   Future<Process> _open(List<String> args, [String? command]) {
     if (_closed) throw const SshExecClosed();
-    return Process.start('ssh', [
+    return LinuxProcess.start('ssh', [
       ..._options,
       '-S',
       _lease.address['controlPath'] as String,

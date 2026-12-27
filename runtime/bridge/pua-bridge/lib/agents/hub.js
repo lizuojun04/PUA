@@ -16,7 +16,6 @@ import { CliEnvironmentManager, fallbackLocateExecutable, normalizeEnv, pathKeyO
 import { launchOptions, normalizeArgs } from './launch-args.js';
 import { SandboxLinks } from './sandbox-links.js';
 import { CliPaths } from './cli-paths.js';
-import { WslScanner, indexWslMatches } from './wsl-scan.js';
 import { uninstallPlan } from './agent-uninstall.js';
 import { installationOf, installAgent } from './agent-install.js';
 import { CustomAcpAgents, customAgentRow } from './custom-acp.js';
@@ -135,17 +134,14 @@ function commandExistsOnPath(command, env = process.env) {
   if (isAbsolute(command) || command.includes('/') || command.includes('\\')) {
     candidates.push(command);
   } else {
-    const names = process.platform === 'win32'
-      ? (/\.(?:exe|cmd|bat|ps1)$/i.test(command) ? [command] : [`${command}.exe`, `${command}.cmd`, `${command}.bat`, `${command}.ps1`, command])
-      : [command];
     for (const dir of splitPathEnv(env[pathKeyOf(env)] ?? '')) {
-      for (const name of names) candidates.push(join(dir, name));
+      candidates.push(join(dir, command));
     }
   }
   for (const file of candidates) {
     try {
       if (!statSync(file).isFile()) continue;
-      accessSync(file, process.platform === 'win32' ? constants.F_OK : constants.X_OK);
+      accessSync(file, constants.X_OK);
       return true;
     } catch {  }
   }
@@ -166,13 +162,11 @@ export class AgentHub {
   #custom;
   #settings;
   #settingsSynced = false;
-  #scanWsl = true;
   #cliPaths;
   #launchArgs;
   #cliEnv;
   #network;
   #applyingNetwork = false;
-  #wslScanner;
   #sessionModes;
   #detected = new Map();
   #detecting = new Set();
@@ -272,7 +266,7 @@ export class AgentHub {
     });
   }
 
-  constructor({ dataRoot, logger, appVersion, maxLive, idleMs, installTimeoutMs, load, gatewayFactory, mcpServers, mcpAccess, adapters = [], onExtensionChange, peers, cliEnv, wslScanner } = {}) {
+  constructor({ dataRoot, logger, appVersion, maxLive, idleMs, installTimeoutMs, load, gatewayFactory, mcpServers, mcpAccess, adapters = [], onExtensionChange, peers, cliEnv } = {}) {
     this.#phone = phoneRuntime();
     if (this.#phone) process.env.IS_SANDBOX ??= '1';
     this.#dataRoot = dataRoot;
@@ -287,7 +281,6 @@ export class AgentHub {
     this.#cliPaths = new CliPaths(dataRoot);
     this.#launchArgs = new CliPaths(dataRoot, 'launch-args.json', normalizeArgs);
     this.#cliEnv = cliEnv ?? new CliEnvironmentManager();
-    this.#wslScanner = wslScanner ?? new WslScanner({ dataRoot });
     this.#logger = logger;
     this.#appVersion = appVersion;
     this.#installTimeoutMs = installTimeoutMs;
@@ -581,20 +574,16 @@ export class AgentHub {
       const saved = await this.#settings.update();
       this.#idleMs = saved.idleMinutes * 60_000;
       this.#maxLive = saved.maxLive;
-      this.#scanWsl = saved.scanWsl ?? true;
     } catch {  }
     this.#settingsSynced = true;
   }
 
-  async listSnapshot({ locale, refresh = false, cwd = process.cwd(), only, mode, wsl } = {}) {
+  async listSnapshot({ locale, refresh = false, cwd = process.cwd(), only, mode } = {}) {
     if (only !== undefined && (!Array.isArray(only) || only.some(id => typeof id !== 'string' || !id || id.length > 128))) {
       throw new AgentError('bad-request', 'only must be an array of backend ids');
     }
     if (mode !== undefined && mode !== 'fast' && mode !== 'full') {
       throw new AgentError('bad-request', 'mode must be fast or full');
-    }
-    if (wsl !== undefined && typeof wsl !== 'boolean') {
-      throw new AgentError('bad-request', 'wsl must be a boolean');
     }
     const { module, backends } = await this.#backends();
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
@@ -604,7 +593,6 @@ export class AgentHub {
 
     const fast = mode === 'fast';
     const probesAny = only === undefined || only.length > 0;
-    const includeWsl = wsl === false ? false : wsl === true ? true : probesAny;
 
     let envSnapshot;
     if (probesAny) {
@@ -624,14 +612,6 @@ export class AgentHub {
       if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     }
 
-    const shouldRefreshWsl = refresh && (only === undefined || wsl === true) && !fast;
-    const wslPromise = includeWsl
-      ? this.#wslScanner.scan({ enabled: this.#scanWsl, refresh: shouldRefreshWsl, fast }).catch(() => ({
-        available: false,
-        enabled: this.#scanWsl,
-        distros: [],
-      }))
-      : Promise.resolve(undefined);
 
     const rowsPromise = Promise.all([...backends.values()].map(async backend => {
       const features = describeHarness(this.#registry.policy(backend.id), {
@@ -696,23 +676,16 @@ export class AgentHub {
       };
     }));
 
-    const [rows, wslSnapshot] = await Promise.all([rowsPromise, wslPromise]);
+    const rows = await rowsPromise;
     for (const row of rows) {
       if (versionTarget(row, module, this.#dataRoot, this.#cliEnv.cachedEnv())) row.versioned = true;
     }
-    const wslIndex = wslSnapshot ? indexWslMatches(wslSnapshot) : undefined;
-    const enriched = wslIndex
-      ? rows.map(row => {
-        const matches = wslIndex.get(row.id);
-        return matches?.length ? { ...row, wslMatches: matches } : row;
-      })
-      : rows;
     if (only?.length !== 0 && !fast) this.hive?.look();
-    return { backends: enriched, ...(wslSnapshot ? { wsl: wslSnapshot } : {}) };
+    return { backends: rows };
   }
 
   async list(options = {}) {
-    const { backends } = await this.listSnapshot({ wsl: false, ...options });
+    const { backends } = await this.listSnapshot(options);
     return backends;
   }
 
@@ -741,7 +714,7 @@ export class AgentHub {
     this.#invalidateCatalog(backendId);
     this.#vendor?.invalidateScanCache?.();
     this.#cliEnv.invalidate();
-    const { backends: rows } = await this.listSnapshot({ locale, cwd, refresh: true, only: [backendId], wsl: false });
+    const { backends: rows } = await this.listSnapshot({ locale, cwd, refresh: true, only: [backendId] });
     this.#changed(backendId, true);
     return { backend: backendId, overridePath, item: rows.find(row => row.id === backendId) ?? null };
   }
@@ -1910,13 +1883,10 @@ export class AgentHub {
   }
 
   async settings(update) {
-    const prevScanWsl = this.#scanWsl;
     const settings = await this.#settings.update(update);
     this.#idleMs = settings.idleMinutes * 60_000;
     this.#maxLive = settings.maxLive;
-    this.#scanWsl = settings.scanWsl ?? true;
     this.#settingsSynced = true;
-    if (this.#scanWsl !== prevScanWsl) this.#wslScanner.invalidate();
     if (update?.idleMinutes !== undefined || update?.maxLive !== undefined) this.#reap();
     if (update && Object.values(update).some(v => v !== undefined)) this.#changed();
     return { ...settings, phone: this.#phone };

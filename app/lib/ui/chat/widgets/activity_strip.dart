@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -332,7 +331,6 @@ class _Line extends StatelessWidget {
   final String? stats;
   final String? operatingSystem;
 
-  static Widget _fade(Widget child, Animation<double> animation) => FadeTransition(opacity: animation, child: child);
 
   @override
   Widget build(BuildContext context) {
@@ -383,9 +381,6 @@ class _Line extends StatelessWidget {
       duration: AppMotion.of(context, isDesktop ? AppMotion.standard : AppMotion.quick),
       switchInCurve: isDesktop ? const Interval(0.45, 1.0, curve: AppMotion.enter) : Curves.linear,
       switchOutCurve: isDesktop ? const Interval(0.62, 1.0, curve: Curves.easeOut) : Curves.linear,
-      transitionBuilder: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
-          ? _fade
-          : AnimatedSwitcher.defaultTransitionBuilder,
       layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
       child: Row(
         key: ValueKey('${a.title}\u0000$second'),

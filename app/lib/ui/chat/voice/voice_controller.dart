@@ -68,7 +68,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
     Object? Function()? inputOwner,
     Future<VoiceMode> Function()? mode,
     bool Function()? modelReady,
-    bool Function()? harmony,
     this._cloud,
     this._cloudLikely,
     this._signedIn,
@@ -79,13 +78,9 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
   }) : _mode = mode ?? _automatic,
        _inputOwner = inputOwner ?? client,
        _modelReady = modelReady ?? _noModel,
-       _harmony = harmony ?? _noModel,
        _observing = observeLifecycle {
     if (_observing) {
       final binding = WidgetsBinding.instance;
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-        _foreground = binding.lifecycleState == AppLifecycleState.resumed;
-      }
       binding.addObserver(this);
     }
     unawaited(refresh());
@@ -94,7 +89,7 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
   String get _noRecognizer {
     if (_runClient?.isRemote ?? false) return appL10n.voiceRemoteNotReady;
     if (_runMode == VoiceMode.engine) return appL10n.voiceConfigureEngine;
-    return _harmony() ? appL10n.harmonyVoiceSystemUnavailable : appL10n.voiceConfigureEither;
+    return appL10n.voiceConfigureEither;
   }
 
   static Future<VoiceMode> _automatic() async => VoiceMode.auto;
@@ -112,8 +107,6 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
   final Future<VoiceMode> Function() _mode;
 
   final bool Function() _modelReady;
-
-  final bool Function() _harmony;
 
   final VoiceCloudResolver? _cloud;
 
@@ -229,8 +222,7 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
         );
       }
       if (catalog?.selected?.usable ?? false) target = _VoiceTarget(c, generation, catalog!);
-    } catch (_) {
-    }
+    } catch (_) {}
     if (_disposed || !identical(client(), c) || !identical(c.mux.generation, generation)) return null;
     if (probe == _catalogProbe) _catalog = target;
     return target;
@@ -341,16 +333,7 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
         _runMode == VoiceMode.system || (_runMode == VoiceMode.auto && _caps.recognizer && !_caps.systemUnreliable);
     if (system && !_caps.recognizer) {
       _finish();
-      _say(
-        VoiceMessage(
-          _harmony()
-              ? appL10n.harmonyVoiceSystemUnavailable
-              : wordsForIos
-              ? appL10n.iosVoiceAllowSystem
-              : appL10n.voiceChooseSystem,
-          change: true,
-        ),
-      );
+      _say(VoiceMessage(appL10n.voiceChooseSystem, change: true));
       return;
     }
     _captureDraft();
@@ -476,8 +459,7 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
       if (_disposed || onMessage == null) return;
       _say(VoiceMessage(appL10n.speechCloudNotice, change: true));
       await prefs.setBool(cloudNoticeKey, true);
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   Future<void> _transcribeCloud(int operation) async {
@@ -662,10 +644,7 @@ class VoiceInputController extends ChangeNotifier with WidgetsBindingObserver {
     if (!active) return Future<void>.value();
     if (_phase == VoicePhase.listening) Feel.moment(Haptic.micOff, Cue.micOff);
     _restoreDraft();
-    final done = Future<void>.sync(bridge.cancel)
-        .catchError((Object _) {
-        })
-        .whenComplete(() => _cancelling = null);
+    final done = Future<void>.sync(bridge.cancel).catchError((Object _) {}).whenComplete(() => _cancelling = null);
     _cancelling = done;
     _finish();
     return done;

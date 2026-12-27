@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../secrets/secure_storage.dart';
 import 'provider_backend.dart';
 
 abstract class ProviderKeyVault {
@@ -18,7 +17,7 @@ class SecureProviderKeyVault implements ProviderKeyVault {
   const SecureProviderKeyVault([this._injected]);
 
   final FlutterSecureStorage? _injected;
-  AppSecureStorage get _storage => AppSecureStorage(_injected);
+  FlutterSecureStorage get _storage => _injected ?? const FlutterSecureStorage();
 
   bool get sharesAppSecureStorage => _injected == null;
 

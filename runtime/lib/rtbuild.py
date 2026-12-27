@@ -380,16 +380,16 @@ def patch_names(patches):
 
 
 def select_dsh_patches(pins, directory, target):
-    """Directories select the target; series orders common, companion, then platform patches."""
+    """Apply the Android series in order, with companion patches last."""
     order = patch_names(directory)
-    phases = {"": 0, "companion": 1, "ohos": 2}
+    phases = {"": 0, "companion": 1}
     directories = [posixpath.dirname(name) for name in order]
     if any(parent not in phases for parent in directories):
-        sys.exit("patches must be at top level, companion/, or ohos/")
+        sys.exit("patches must be at top level or companion/")
     ranks = [phases[parent] for parent in directories]
     if ranks != sorted(ranks):
-        sys.exit("series must order top level, companion/, then ohos/")
-    names = [name for name, parent in zip(order, directories) if target == "ohos" or parent != "ohos"]
+        sys.exit("series must order top level then companion/")
+    names = order
     return names, sorted(order)
 
 
@@ -453,20 +453,6 @@ def cmd_patch_dsh(args):
             if actual not in states:
                 sys.exit("target %s: %s sha256 %s differs from the vetted DSH %s patch chain" %
                          (args.target, rel, actual, args.dsh_version))
-    excluded_original = {}
-    selected_paths = {rel for diff in parsed.values() for rel, _ in diff}
-    excluded_names, _ = select_dsh_patches(pins, args.patches, "ohos" if args.target == "android" else "android")
-    for name in excluded_names:
-        if name in names:
-            continue
-        for rel, pin in pins["patches"].get(name, {}).get(args.dsh_version, {}).items():
-            if rel not in selected_paths:
-                excluded_original.setdefault(rel, pin["before"])
-    for rel, expected in excluded_original.items():
-        actual = hashlib.sha256(open(os.path.join(args.prefix, rel), "rb").read()).hexdigest()
-        if actual != expected:
-            sys.exit("target %s excludes changes to %s, but its sha256 %s is not the vetted original %s; use a fresh prefix" %
-                     (args.target, rel, actual, expected))
     applied = []
     for name in names:
         diff = parsed[name]
@@ -510,8 +496,7 @@ def cmd_patch_dsh(args):
         applied.append(name)
     if args.record:
         pins["schema"] = 2
-        pins["targetSets"] = {target: select_dsh_patches(pins, args.patches, target)[0]
-                              for target in ("android", "ohos")}
+        pins["targetSets"] = {"android": names}
         with open(pins_path + ".tmp", "w") as f:
             json.dump(pins, f, indent=2, sort_keys=True)
             f.write("\n")
@@ -1870,7 +1855,7 @@ def main():
     p = sub.add_parser("patch-dsh")
     p.add_argument("--prefix", required=True, help="npm --prefix tree holding node_modules/@deepseek-ai/...")
     p.add_argument("--dsh-version", required=True)
-    p.add_argument("--target", choices=["android", "ohos"], required=True,
+    p.add_argument("--target", choices=["android"], required=True,
                    help="required target patch set; no default (also required with --record)")
     p.add_argument("--patches", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "patches"))
     p.add_argument("--record", action="store_true", help="write the observed hashes as this version's pins")

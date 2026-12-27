@@ -27,19 +27,17 @@ class _UsageStatsSectionState extends ConsumerState<UsageStatsSection> {
     final l10n = context.l10n;
     final enabled = ref.watch(usageStatsProvider.select((s) => s.enabled));
     final os = ref.watch(operatingSystemProvider);
-    final ohos = os == 'ohos';
     return SettingsSection(
       title: l10n.usageStatsSection,
       footer: Text(switch (os) {
-        'ohos' => l10n.harmonyUsageNotSent,
         'android' => l10n.usageStatsAndroidFooter,
         _ => l10n.usageStatsFooter,
       }),
       children: [
         SettingsSwitchTile(
           spot: Spots.usageStats,
-          value: enabled && !ohos,
-          onChanged: ohos ? null : (on) => unawaited(ref.read(usageStatsProvider.notifier).setEnabled(on)),
+          value: enabled,
+          onChanged: (on) => unawaited(ref.read(usageStatsProvider.notifier).setEnabled(on)),
         ),
       ],
     );

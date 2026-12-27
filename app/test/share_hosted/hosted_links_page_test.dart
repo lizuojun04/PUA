@@ -1,5 +1,4 @@
 import 'package:dsh_app/share_hosted/hosted_client.dart';
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/share_hosted/hosted_crypto.dart';
 import 'package:dsh_app/share_hosted/hosted_link.dart';
 import 'package:dsh_app/share_hosted/hosted_links_state.dart';
@@ -82,7 +81,6 @@ void main() {
         testApp(
           english ? inEnglish(const HostedLinksPage()) : const HostedLinksPage(),
           overrides: [
-            operatingSystemProvider.overrideWithValue('ohos'),
             hostedLinkStoreProvider.overrideWithValue(SecureHostedLinkStore(storage)),
             hostedLinksClockProvider.overrideWithValue(() => _now),
           ],
@@ -109,7 +107,6 @@ void main() {
     final storage = FaultStorage([_links.first])..readError = PlatformException(code: 'locked');
     final container = ProviderContainer(
       overrides: [
-        operatingSystemProvider.overrideWithValue('ohos'),
         hostedLinkStoreProvider.overrideWithValue(SecureHostedLinkStore(storage)),
         hostedLinksClockProvider.overrideWithValue(() => _now),
       ],
@@ -148,7 +145,6 @@ void main() {
       testApp(
         const HostedLinksPage(),
         overrides: [
-          operatingSystemProvider.overrideWithValue('ohos'),
           hostedLinkStoreProvider.overrideWithValue(SecureHostedLinkStore(storage)),
           hostedLinksClockProvider.overrideWithValue(() => _now),
           hostedShareClientProvider.overrideWithValue(

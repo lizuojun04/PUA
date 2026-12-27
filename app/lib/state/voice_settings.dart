@@ -2,17 +2,9 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'android_features.dart';
 import 'connection_state.dart';
-import 'hosts_state.dart';
 
 enum VoiceMode { auto, deepseek, system, engine, cloud }
-
-VoiceMode voiceModeOnHarmonyLocal(VoiceMode mode) => mode == VoiceMode.engine ? VoiceMode.auto : mode;
-
-final harmonyLocalVoiceProvider = Provider<bool>(
-  (ref) => ref.watch(operatingSystemProvider) == 'ohos' && ref.watch(activeHostProvider).isLocal,
-);
 
 class VoiceSettingsController extends Notifier<VoiceMode> {
   static const preferenceKey = 'voice_recognition_mode';

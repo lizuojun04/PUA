@@ -11,7 +11,6 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../l10n/l10n.dart';
 import '../../remote/relay/relay_backend.dart';
 import '../../state/account_state.dart';
-import '../../state/android_features.dart' show operatingSystemProvider;
 import '../../state/computers_state.dart' show PairedComputer;
 import '../../state/hosts_state.dart';
 import '../../state/remote_pairing_state.dart';
@@ -24,9 +23,6 @@ import 'host_key_dialog.dart' show activateHost;
 typedef PairingScannerBuilder = Widget Function(BuildContext context, ValueChanged<String> onCode);
 
 final pairingScannerProvider = Provider<PairingScannerBuilder>((ref) {
-  if (ref.watch(operatingSystemProvider) == 'ohos') {
-    return (context, onCode) => _SystemScanner(onCode: onCode);
-  }
   return (context, onCode) => _CameraScanner(onCode: onCode);
 });
 

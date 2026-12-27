@@ -6,12 +6,9 @@ import 'dart:typed_data';
 import 'package:dsh_app/remote/ssh/remote_shell.dart';
 import 'package:dsh_app/remote/ssh/ssh_transport.dart';
 
-final _shell = Platform.isWindows
-    ? ['D:/Tools/Git/bin/bash.exe', 'C:/Program Files/Git/bin/bash.exe'].where((p) => File(p).existsSync()).firstOrNull
-    : '/bin/sh';
+const _shell = '/bin/sh';
 
 String? missingForAgentHost() {
-  if (_shell == null) return 'no shell here';
   try {
     final version = '${Process.runSync('node', ['-p', 'process.versions.node']).stdout}'.trim();
     return (int.tryParse(version.split('.').first) ?? 0) >= 22 ? null : 'Node $version here';
@@ -29,7 +26,7 @@ class LocalComputer implements SshTransport, SshExecTransport {
   int scripts = 0;
 
   Future<void> discard() async {
-    if (home.existsSync() && !Platform.isWindows) {
+    if (home.existsSync()) {
       for (final dir in home.listSync(followLinks: false).whereType<Directory>()) {
         if (!dir.path.startsWith('${home.path}/tmux-')) continue;
         final socket = '${dir.path}/default';
@@ -51,7 +48,6 @@ class LocalComputer implements SshTransport, SshExecTransport {
   Map<String, String> get _environment => {
     'HOME': home.path.replaceAll(r'\', '/'),
     'TMUX_TMPDIR': home.path,
-    if (Platform.isWindows) 'USERPROFILE': home.path,
     'SHELL': '/bin/sh',
     'DSH_HOME': '${home.path}/no-dsh',
     'PATH': ?path,
@@ -61,7 +57,7 @@ class LocalComputer implements SshTransport, SshExecTransport {
   Future<RemoteExecResult> run(String script, {Duration timeout = const Duration(seconds: 30)}) async {
     scripts++;
     final result = await Process.run(
-      _shell!,
+      _shell,
       ['-c', script],
       environment: _environment,
       stdoutEncoding: utf8,
@@ -72,7 +68,7 @@ class LocalComputer implements SshTransport, SshExecTransport {
 
   @override
   Future<SshExecChannel> execute(String command, {Duration timeout = const Duration(seconds: 30)}) async =>
-      _Exec(await Process.start(_shell!, ['-c', command], environment: _environment));
+      _Exec(await Process.start(_shell, ['-c', command], environment: _environment));
 
   @override
   Future<TunnelChannel> openTunnel(String host, int port) async {

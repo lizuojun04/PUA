@@ -182,7 +182,6 @@ void main() {
         if (only == null) {
           expect(args['mode'], 'fast');
           return const RpcOk({
-            'wsl': {'available': false, 'enabled': true, 'distros': <Object?>[]},
             'backends': [
               {
                 'id': 'claude',
@@ -306,85 +305,12 @@ void main() {
       expect(carrier.calls.last.$2['refresh'], isTrue);
     });
 
-    test(
-      'probes needs-component without version in Phase 2 and refreshes WSL + rebuilds wslMatches for all rows',
-      () async {
-        final claudeProbeGate = Completer<RpcResult>();
-        final carrier = _FakeScanCarrier((endpoint, request) async {
-          final only = request['only'] as List<Object?>?;
-          if (only == null) {
-            return const RpcOk({
-              'backends': [
-                {
-                  'id': 'claude',
-                  'label': 'Claude Code',
-                  'kind': 'native',
-                  'installed': false,
-                  'status': 'needs-component',
-                  'cliFound': true,
-                  'install': {'version': '0.2.72'},
-                  'executablePath': r'C:\npm\claude.cmd',
-                  'source': 'npm',
-                },
-                {'id': 'codex', 'label': 'Codex', 'kind': 'native', 'installed': false, 'status': 'not-installed'},
-              ],
-              'live': <Object?>[],
-              'wsl': {'available': true, 'enabled': true, 'distros': <Object?>[]},
-            });
-          }
-          if (only.isEmpty && request['wsl'] == true) {
-            return const RpcOk({
-              'backends': <Object?>[],
-              'live': <Object?>[],
-              'wsl': {
-                'available': true,
-                'enabled': true,
-                'distros': [
-                  {
-                    'name': 'Ubuntu-24.04',
-                    'state': 'running',
-                    'clis': [
-                      {
-                        'backendId': 'claude',
-                        'command': 'claude',
-                        'executablePath': '/usr/local/bin/claude',
-                        'version': '2.1.30',
-                        'source': 'path',
-                      },
-                      {
-                        'backendId': 'codex',
-                        'command': 'codex',
-                        'executablePath': '/usr/local/bin/codex',
-                        'version': '0.177.4',
-                        'source': 'npm',
-                      },
-                    ],
-                  },
-                ],
-              },
-            });
-          }
-          if (only.length == 1 && only.single == 'claude') {
-            expect(request['wsl'], isFalse);
-            return claudeProbeGate.future;
-          }
-          return const RpcOk({'backends': <Object?>[], 'live': <Object?>[]});
-        });
-
-        final container = ProviderContainer(overrides: _baseOverrides(carrier));
-        addTearDown(container.dispose);
-        final sub = container.listen(agentBackendsProvider, (_, _) {});
-        addTearDown(sub.close);
-
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-
-        final mid = container.read(agentBackendsProvider).value!;
-        expect(mid.backends.firstWhere((b) => b.id == 'codex').wslMatches.single.distro, 'Ubuntu-24.04');
-        expect(mid.backends.firstWhere((b) => b.id == 'claude').wslMatches.single.distro, 'Ubuntu-24.04');
-        expect(carrier.calls.any((c) => (c.$2['only'] as List?)?.isEmpty == true && c.$2['wsl'] == true), isTrue);
-
-        claudeProbeGate.complete(
-          const RpcOk({
+    test('probes needs-component without version in the second phase', () async {
+      final claudeProbeGate = Completer<RpcResult>();
+      final carrier = _FakeScanCarrier((endpoint, request) async {
+        final only = request['only'] as List<Object?>?;
+        if (only == null) {
+          return const RpcOk({
             'backends': [
               {
                 'id': 'claude',
@@ -393,63 +319,17 @@ void main() {
                 'installed': false,
                 'status': 'needs-component',
                 'cliFound': true,
-                'version': '2.1.34',
-                'hint': 'Install runtime SDK',
                 'install': {'version': '0.2.72'},
                 'executablePath': r'C:\npm\claude.cmd',
                 'source': 'npm',
               },
+              {'id': 'codex', 'label': 'Codex', 'kind': 'native', 'installed': false, 'status': 'not-installed'},
             ],
             'live': <Object?>[],
-          }),
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-
-        final done = container.read(agentBackendsProvider).value!;
-        final claude = done.backends.firstWhere((b) => b.id == 'claude');
-        expect(claude.version, '2.1.34');
-        expect(claude.hint, 'Install runtime SDK');
-        expect(claude.wslMatches.single.distro, 'Ubuntu-24.04');
-        expect(done.backends.firstWhere((b) => b.id == 'codex').wslMatches.single.distro, 'Ubuntu-24.04');
-        expect(container.read(agentBackendsScanProvider).isRescanning, isFalse);
-      },
-    );
-
-    test('runs Phase 2 WSL refresh even when no native CLI needs probing and on manual rescan', () async {
-      final carrier = _FakeScanCarrier((endpoint, request) async {
-        final only = request['only'] as List<Object?>?;
-        if (only == null) {
-          return const RpcOk({
-            'backends': [
-              {'id': 'claude', 'label': 'Claude Code', 'kind': 'native', 'installed': false, 'status': 'not-installed'},
-            ],
-            'live': <Object?>[],
-            'wsl': {'available': true, 'enabled': true, 'distros': <Object?>[]},
           });
         }
-        if (only.isEmpty && request['wsl'] == true) {
-          return const RpcOk({
-            'backends': <Object?>[],
-            'live': <Object?>[],
-            'wsl': {
-              'available': true,
-              'enabled': true,
-              'distros': [
-                {
-                  'name': 'Ubuntu',
-                  'state': 'running',
-                  'clis': [
-                    {
-                      'backendId': 'claude',
-                      'command': 'claude',
-                      'executablePath': '/usr/bin/claude',
-                      'version': '2.1.34',
-                    },
-                  ],
-                },
-              ],
-            },
-          });
+        if (only.length == 1 && only.single == 'claude') {
+          return claudeProbeGate.future;
         }
         return const RpcOk({'backends': <Object?>[], 'live': <Object?>[]});
       });
@@ -460,29 +340,41 @@ void main() {
       addTearDown(sub.close);
 
       await Future<void>.delayed(const Duration(milliseconds: 30));
-      expect(container.read(agentBackendsProvider).value!.backends.single.wslMatches.single.distro, 'Ubuntu');
 
-      await container.read(agentBackendsScanProvider.notifier).rescan();
-      expect(
-        carrier.calls.any(
-          (c) => (c.$2['only'] as List?)?.isEmpty == true && c.$2['wsl'] == true && c.$2['refresh'] == true,
-        ),
-        isTrue,
+      claudeProbeGate.complete(
+        const RpcOk({
+          'backends': [
+            {
+              'id': 'claude',
+              'label': 'Claude Code',
+              'kind': 'native',
+              'installed': false,
+              'status': 'needs-component',
+              'cliFound': true,
+              'version': '2.1.34',
+              'hint': 'Install runtime SDK',
+              'install': {'version': '0.2.72'},
+              'executablePath': r'C:\npm\claude.cmd',
+              'source': 'npm',
+            },
+          ],
+          'live': <Object?>[],
+        }),
       );
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      final done = container.read(agentBackendsProvider).value!;
+      final claude = done.backends.firstWhere((b) => b.id == 'claude');
+      expect(claude.version, '2.1.34');
+      expect(claude.hint, 'Install runtime SDK');
+      expect(container.read(agentBackendsScanProvider).isRescanning, isFalse);
     });
   });
 
   group('Desktop Scan UI', () {
-    testWidgets('AgentsPage shows Claude needs-component, broken diagnostic, path/Off-PATH, WSL card & rescan', (
-      tester,
-    ) async {
+    testWidgets('AgentsPage shows Claude needs-component, broken diagnostic, path/Off-PATH & rescan', (tester) async {
       useDesktop(tester, const Size(1180, 820));
-      var scanWsl = true;
       final carrier = _FakeScanCarrier((endpoint, args) async {
-        if (args['op'] == 'settings') {
-          scanWsl = args['scanWsl'] as bool? ?? scanWsl;
-          return RpcOk({'idleMinutes': 30, 'maxLive': 4, 'scanWsl': scanWsl});
-        }
         return RpcOk({
           'backends': [
             {
@@ -497,15 +389,6 @@ void main() {
               'executablePath': r'C:\Users\demo\AppData\Roaming\npm\claude.cmd',
               'source': 'npm',
               'offPath': true,
-              'wslMatches': [
-                {
-                  'distro': 'Ubuntu-24.04',
-                  'executablePath': '/usr/local/bin/claude',
-                  'version': '2.1.30',
-                  'source': 'path',
-                  'state': 'running',
-                },
-              ],
             },
             {
               'id': 'codex',
@@ -519,38 +402,6 @@ void main() {
             },
           ],
           'live': <Object?>[],
-          'wsl': {
-            'available': true,
-            'enabled': scanWsl,
-            'distros': scanWsl
-                ? [
-                    {
-                      'name': 'Ubuntu-24.04',
-                      'state': 'running',
-                      'clis': [
-                        {
-                          'backendId': 'claude',
-                          'command': 'claude',
-                          'executablePath': '/usr/local/bin/claude',
-                          'version': '2.1.30',
-                        },
-                      ],
-                    },
-                    {
-                      'name': 'Debian',
-                      'state': 'asleep',
-                      'clis': [
-                        {
-                          'backendId': 'codex',
-                          'command': 'codex',
-                          'executablePath': '/usr/bin/codex',
-                          'version': '0.177.4',
-                        },
-                      ],
-                    },
-                  ]
-                : <Object?>[],
-          },
         });
       });
 
@@ -561,25 +412,11 @@ void main() {
       expect(find.textContaining('已找到 CLI · 需装组件'), findsOneWidget);
       expect(find.textContaining('npm'), findsWidgets);
       expect(find.textContaining('不在 PATH 中'), findsOneWidget);
-      expect(find.text('WSL · Ubuntu-24.04'), findsOneWidget);
       expect(find.text('安装'), findsOneWidget);
       expect(find.text('未安装'), findsNothing);
 
       expect(find.textContaining('检测异常'), findsOneWidget);
       expect(find.textContaining('spawn EACCES'), findsOneWidget);
-
-      final wslCard = find.byKey(const ValueKey('agents-wsl-card'));
-      await tester.scrollUntilVisible(wslCard, 200);
-      expect(find.text('WSL 环境'), findsOneWidget);
-      expect(find.textContaining('不会自动唤醒'), findsOneWidget);
-      expect(find.text('Ubuntu-24.04'), findsOneWidget);
-      expect(find.text('运行中'), findsOneWidget);
-      expect(find.text('Debian'), findsOneWidget);
-      expect(find.text('休眠中 · 快照'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('agents-wsl-toggle')));
-      await tester.pumpAndSettle();
-      expect(carrier.calls.any((c) => c.$2['op'] == 'settings' && c.$2['scanWsl'] == false), isTrue);
 
       final beforeRescan = carrier.calls.length;
       await tester.tap(find.byKey(const ValueKey('agents-rescan')));
@@ -768,13 +605,6 @@ void main() {
               'install': {'version': '0.177.4'},
               'executablePath': r'C:\tools\codex.exe',
               'diagnostic': 'Codex 0.10.0 is too old',
-              'wslMatches': [
-                {
-                  'distro': 'Ubuntu-Very-Long-Custom-Enterprise-Distribution-Name-24.04',
-                  'executablePath': '/usr/bin/codex',
-                  'state': 'running',
-                },
-              ],
             },
           ],
           'live': <Object?>[],

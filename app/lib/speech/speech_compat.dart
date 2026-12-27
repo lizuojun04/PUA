@@ -2,19 +2,8 @@ import 'package:flutter/services.dart';
 import '../companion/companion_voice_source.dart';
 import '../diagnostics/diagnostics_channel.dart';
 
-class OhosSpeechVoiceSettings extends CompanionVoiceSettings {
-  const OhosSpeechVoiceSettings({this.voice = 'stella'});
-  final String voice;
-  @override
-  String get deepseekVoice => voice;
-}
-
 extension SpeechVoiceCompatibility on CompanionVoiceSettings {
-  bool get usesDeepSeekSpeech => this is OhosSpeechVoiceSettings || source.name == 'deepseek';
-  String get deepseekVoice {
-    final settings = this;
-    return settings is OhosSpeechVoiceSettings ? settings.voice : 'stella';
-  }
+  bool get usesDeepSeekSpeech => source == CompanionVoiceSource.deepseek;
 }
 
 extension SpeechDiagnosticsCompatibility on DiagnosticsChannel {

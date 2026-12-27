@@ -58,11 +58,8 @@ Future<UiSkillBundle> loadUiSkillBundle([UiAssetReader? read, String name = uiSk
   final assetDir = 'assets/skills/$name/';
   final manifest = jsonDecode(await reader('${assetDir}manifest.json'));
   final files = (manifest as Map)['files'] as Map;
-  final harmony = os == 'ohos' ? manifest['harmony'] as Map? : null;
   final assets = {
     for (final MapEntry(key: asset, value: target) in files.entries) '$target': '$asset',
-    if (harmony != null)
-      for (final MapEntry(key: asset, value: target) in harmony.entries) '$target': '$asset',
   };
   final loaded = await Future.wait([
     for (final MapEntry(key: target, value: asset) in assets.entries)

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
@@ -88,7 +87,7 @@ class NotifyPost {
 
   final bool? reAlert;
 
-  Map<String, Object?> toMap({bool ohos = false}) => {
+  Map<String, Object?> toMap() => {
     'group': group,
     'key': key,
     'attention': attention,
@@ -101,7 +100,6 @@ class NotifyPost {
     'eventId': ?eventId,
     if (canApprove) 'canApprove': true,
     'fullText': ?fullText,
-    if (ohos && requestToken != null) 'requestToken': requestToken,
     'reAlert': ?reAlert,
   };
 }
@@ -446,13 +444,11 @@ class NotifyChannel {
     } on MissingPluginException {
       return const NotifySystemStatus.unavailable();
     } on PlatformException {
-      return Platform.operatingSystem == 'ohos' || Platform.isIOS
-          ? const NotifySystemStatus.unavailable()
-          : const NotifySystemStatus();
+      return const NotifySystemStatus();
     }
   }
 
-  Future<void> show(NotifyPost post) => _call('show', post.toMap(ohos: Platform.operatingSystem == 'ohos'));
+  Future<void> show(NotifyPost post) => _call('show', post.toMap());
 
   Future<bool> tryShow(NotifyPost post, {bool Function()? stillCurrent}) async {
     try {
@@ -464,7 +460,7 @@ class NotifyChannel {
           : (post.kind == 'failed' ? system.failed : system.done);
       if (!system.native || !system.enabled || !channelOpen) return false;
       await _methods
-          .invokeMethod<void>('show', post.toMap(ohos: Platform.operatingSystem == 'ohos'))
+          .invokeMethod<void>('show', post.toMap())
           .timeout(const Duration(seconds: 3));
       return true;
     } on MissingPluginException {

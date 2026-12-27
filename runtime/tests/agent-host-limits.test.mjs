@@ -8,7 +8,7 @@ import { AgentHub } from '../agent-host/lib/agents/hub.js';
 const MINUTE = 60_000;
 const create = { backendId: 'codex', target: { kind: 'create', cwd: '/isolated' } };
 
-const MARKERS = ['DSH_GO_RUNTIME_ROOT', 'DSH_GO_OHOS_NATIVE_LIBRARY_DIR'];
+const MARKERS = ['DSH_GO_RUNTIME_ROOT'];
 
 function fixture(t, { phone = false, status = 'idle', options = {} } = {}) {
   const saved = MARKERS.map(name => process.env[name]);

@@ -1,6 +1,5 @@
 """Reporter semantics only; these do not execute the Dart product."""
 import importlib.util
-import io
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -60,19 +59,6 @@ class ReporterTests(unittest.TestCase):
         report = self.report(started + [invalid, failure, {'type': 'done', 'success': False}])
         self.assertIs(report.success, False)
         self.assertEqual(report.check('observed')[0], 'FAIL')
-
-    def test_cleanup_error_preserves_the_child_exit(self):
-        suite = {'command': ['dart', 'test'], 'cwd': '.', 'guards': ['guard']}
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            log = io.StringIO()
-            with patch.object(replay.shutil, 'which', return_value='/tools/dart'), \
-                    patch.object(replay.subprocess, 'run', return_value=subprocess.CompletedProcess([], 17)), \
-                    patch.object(replay.shutil, 'rmtree', side_effect=PermissionError('locked by scanner')), \
-                    patch.object(replay.tempfile, 'mkdtemp', return_value=str(root)):
-                self.assertEqual(replay.run_windows_suite(root, 'sdk', suite, [], root, log), 17)
-            self.assertIn('locked by scanner', log.getvalue())
-            self.assertEqual(json.loads((root / 'sdk.jsonl').read_text().splitlines()[1])['exit_code'], 17)
 
     def test_late_error_overrides_completed_success(self):
         report = self.report([start(1, 'product'), end(1),
@@ -192,122 +178,6 @@ class ReporterTests(unittest.TestCase):
             self.assertFalse(old.exists())
             self.assertEqual(replay.Report(old).check('product')[0], 'NOT_RUN')
 
-        executable = r'C:\Tools (50%)\中文!\flutter.bat'
-        comspec = r'C:\Windows (system)\cmd.exe'
-        expression = r'^(?:中文|%literal%|a (b)|!|😀|\^\$)$'
-        environment = {'COMSPEC': 'actual-cmd', 'PATH': 'actual-path', 'PATHEXT': '.EXE;.BAT;.CMD'}
-        launch = replay.windows_command([executable, expression], environment, comspec)
-        raw = f'"{comspec}" /d /v:off /s /c ""%DSH_REPLAY_EXE%" "%DSH_REPLAY_ARG_0%""'
-        expanded = f'"{comspec}" /d /v:off /s /c ""{executable}" "{expression}""'
-        self.assertEqual(launch['args'], raw)
-        self.assertEqual(launch['units'], [len(value.encode('utf-16-le')) // 2 + 1 for value in (raw, expanded)])
-        self.assertEqual(launch['limit'], 8191)
-        self.assertEqual(launch['options'], {'executable': comspec, 'shell': False,
-            'env': {**environment, 'DSH_REPLAY_EXE': executable, 'DSH_REPLAY_ARG_0': expression}})
-        self.assertNotIn('DSH_REPLAY_EXE', environment)
-        for unsupported in ('"', '\r', '\n', '\0'):
-            with self.assertRaisesRegex(ValueError, 'not representable'):
-                replay.windows_command([executable, 'name' + unsupported], environment, comspec)
-        direct = [r'C:\Tools (x)\dart.exe', 'a "b" 😀']
-        exe_launch = replay.windows_command(direct, environment)
-        self.assertEqual(exe_launch['args'], direct)
-        self.assertEqual(exe_launch['limit'], 32767)
-        self.assertEqual(exe_launch['units'], [len(subprocess.list2cmdline(direct).encode('utf-16-le')) // 2 + 1])
-
-        with tempfile.TemporaryDirectory(prefix='回放 (space) %literal% ! ') as folder:
-            root = Path(folder)
-            manifest = json.loads(path.with_name('memory-replay-cases.json').read_text(encoding='utf-8'))
-            resolved_comspec = str(root / 'Windows (system)' / 'cmd.exe')
-            resolved = {'dart': str(root / '工具 (50%) 中文!' / 'dart.bat'),
-                        'flutter': str(root / '工具 (50%) 中文!' / 'flutter.cmd'), 'actual-cmd': resolved_comspec}
-            for key in ('sdk', 'app'):
-                suite = manifest['suites'][key]
-                ordinary = {check['name'] for case in manifest['cases'] for check in case['checks']
-                            if check['suite'] == key}.difference(suite['guards'])
-                expected = ordinary.union(suite['guards'])
-                raw_children = []
-
-                def child(command, **kwargs):
-                    self.assertIsInstance(command, str)
-                    self.assertEqual(kwargs['executable'], resolved_comspec)
-                    self.assertIs(kwargs['shell'], False)
-                    self.assertEqual(kwargs['cwd'], root / suite['cwd'])
-                    variables = replay.re.findall(r'"%(DSH_REPLAY_(?:EXE|ARG_\d+))%"', command)
-                    actual = [kwargs['env'][variable] for variable in variables]
-                    self.assertEqual(actual[:len(suite['command'])], [resolved[suite['command'][0]], *suite['command'][1:]])
-                    expanded = f'"{resolved_comspec}" /d /v:off /s /c "' + ' '.join(f'"{value}"' for value in actual) + '"'
-                    self.assertTrue(all(len(value.encode('utf-16-le')) // 2 + 1 <= 8191 for value in (command, expanded)))
-                    self.assertTrue(actual[-1].startswith('json:'))
-                    pattern = actual[actual.index('--name') + 1]
-                    selected = sorted(name for name in expected if replay.re.fullmatch(pattern, name))
-                    self.assertTrue(set(suite['guards']).issubset(selected))
-                    self.assertTrue(all(replay.re.fullmatch(pattern, name + ' extra') is None for name in selected))
-                    events = []
-                    for identifier, name in enumerate(selected, 1):
-                        events += [start(identifier, name), end(identifier)]
-                    events.append({'type': 'done', 'success': True})
-                    raw_child = ''.join(json.dumps(event, ensure_ascii=False) + '\n' for event in events).encode('utf-8')
-                    Path(actual[-1][5:]).write_bytes(raw_child)
-                    raw_children.append(raw_child)
-                    return subprocess.CompletedProcess(command, 0)
-
-                with patch.dict(replay.os.environ, environment), patch.object(replay.shutil, 'which', side_effect=resolved.get) as which, \
-                        patch.object(replay.subprocess, 'run', side_effect=child) as run, \
-                        (root / f'{key}.log').open('w', encoding='utf-8') as log:
-                    code = replay.run_windows_suite(root, key, suite, manifest['cases'], root, log)
-                    self.assertEqual(code, 0)
-                    self.assertEqual([call.args[0] for call in which.call_args_list], [suite['command'][0], 'actual-cmd'])
-                    self.assertGreater(run.call_count, 1)
-                canonical = (root / f'{key}.jsonl').read_bytes()
-                events = [json.loads(line) for line in canonical.splitlines()]
-                planned = [name for batch in events[0]['batches'] for name in batch['names']]
-                self.assertEqual(set(planned), ordinary)
-                self.assertEqual(len(planned), len(ordinary))
-                first_files = {}
-                for case in manifest['cases']:
-                    for check in case['checks']:
-                        if check['suite'] == key:
-                            first_files.setdefault(check['name'], check.get('file'))
-                self.assertTrue(all(len({first_files[name] for name in batch['names']}) <= 1
-                                    for batch in events[0]['batches']))
-                self.assertEqual(events[0]['guards'], suite['guards'])
-                self.assertEqual([replay.base64.b64decode(event['report_base64']) for event in events[1:-1]], raw_children)
-                self.assertEqual(events[-1], {'type': 'replayBatchesDone'})
-                parsed = replay.dart_report(root / f'{key}.jsonl', canonical, key, manifest, code)
-                self.assertIs(parsed.success, True)
-                self.assertTrue(all(parsed.check(name)[0] == 'PASS' for name in expected))
-                self.assertEqual(replay.report_hashes({key: canonical})[f'{key}.jsonl'], sha256(canonical).hexdigest())
-
-            suite = {'cwd': '.', 'command': ['dart', 'test'], 'guards': ['offline guard']}
-            long_names = ['甲' + '字' * 5000, '乙' + '字' * 5000]
-            cases = [{'checks': [{'suite': 'sdk', 'name': name, 'file': 'same.dart'} for name in long_names]}]
-            batches = replay.windows_batches('sdk', suite, cases, root, executable, environment, comspec)
-            self.assertEqual([batch['names'] for batch in batches], [[name] for name in long_names])
-            self.assertTrue(all(max(batch['units']) <= batch['limit'] for batch in batches))
-            self.assertEqual(len(replay.windows_batches('sdk', suite, cases, root, direct[0], environment)), 1)
-            with self.assertRaisesRegex(ValueError, 'one full name'):
-                replay.windows_batches('sdk', suite, [{'checks': [{'suite': 'sdk', 'name': 'x' * 9000}]}],
-                                       root, executable, environment, comspec)
-            guard_only = replay.windows_batches('sdk', suite, [], root, executable, environment, comspec)
-            self.assertEqual([batch['names'] for batch in guard_only], [[]])
-            with patch.dict(replay.os.environ, environment), patch.object(replay.shutil, 'which', return_value=None), \
-                    (root / 'missing.log').open('w', encoding='utf-8') as log:
-                with self.assertRaisesRegex(OSError, 'PATH/PATHEXT'):
-                    replay.run_windows_suite(root, 'sdk', suite, [], root, log)
-            with patch.dict(replay.os.environ, {'COMSPEC': ''}), patch.object(replay.shutil, 'which', return_value=executable), \
-                    (root / 'missing-comspec.log').open('w', encoding='utf-8') as log:
-                with self.assertRaisesRegex(OSError, 'COMSPEC'):
-                    replay.run_windows_suite(root, 'sdk', suite, [], root, log)
-            with patch.dict(replay.os.environ, environment), patch.object(replay.shutil, 'which', side_effect=resolved.get), \
-                    patch.object(replay.subprocess, 'run', side_effect=OSError('launch unavailable')) as run, \
-                    (root / 'failed.log').open('w', encoding='utf-8') as log:
-                self.assertIsNone(replay.run_windows_suite(root, 'sdk', suite, [], root, log))
-                self.assertEqual(run.call_count, 1)
-            unavailable = replay.dart_report(root / 'sdk.jsonl', (root / 'sdk.jsonl').read_bytes(),
-                                            'sdk', {'suites': {'sdk': suite}, 'cases': []}, None)
-            self.assertIsNone(unavailable.success)
-            self.assertEqual(unavailable.check('offline guard')[0], 'NOT_RUN')
-
     def test_node_skips_are_not_engine_passes_even_when_node_exits_zero(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'engine.xml'
@@ -345,7 +215,7 @@ class ReporterTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 replay.read_fixtures(catalog, root, [source.name])
 
-    def test_room_replay_catalog_includes_its_shared_host_fixture_bytes(self):
+    def test_replay_catalog_includes_shared_sdk_fixture_bytes(self):
         root = path.resolve().parents[2]
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder) / 'catalog.json'
@@ -353,8 +223,8 @@ class ReporterTests(unittest.TestCase):
                             '--output', str(output)], check=True, capture_output=True)
             rows = json.loads(output.read_text(encoding='utf-8'))['sources']
         hashes = {row['path']: row['sha256'] for row in rows}
-        for peer in ['app/test/support/companion_notes_peer.dart',
-                     'app/test/support/companion_session_peer.dart']:
+        for peer in ['packages/dsh_client/test/support/fake_dsh.dart',
+                     'packages/dsh_client/test/support/old_memory_schema.dart']:
             with self.subTest(peer=peer):
                 self.assertEqual(hashes.get(peer), sha256((root / peer).read_bytes()).hexdigest())
 

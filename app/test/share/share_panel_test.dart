@@ -38,7 +38,6 @@ import '../replay/support/conversation_fixture.dart';
 import '../support/english_preview.dart';
 import 'support.dart';
 
-
 class _Exporter extends ShareExporter {
   _Exporter(Directory dir)
     : super(files: const FilesChannel(), cacheRoot: () async => dir, clock: () => DateTime(2026, 10, 24, 15, 30, 12));
@@ -241,20 +240,11 @@ Future<_Panel> _open(
   return panel;
 }
 
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 40; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump(const Duration(milliseconds: 16));
-    if (i > 4 && find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
-  }
-  await tester.pumpAndSettle();
-}
-
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.tap(finder);
-  await _settle(tester);
+  await settleShare(tester);
 }
 
 Future<void> _key(WidgetTester tester, String key) => _tap(tester, find.byKey(ValueKey(key)));
@@ -346,7 +336,6 @@ void main() {
     await _key(tester, 'share-to-file');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/share_file_light.png'));
   });
-
 
   testWidgets('the scope drives the preview; 选中消息 picks, 调整 changes the picks', (tester) async {
     await _open(tester);
@@ -472,7 +461,6 @@ void main() {
     expect(panel.out.texts.last, startsWith('登录测试挂在重复提交上。看图：〔截图〕'));
   });
 
-
   testWidgets('链接: 30 天 by default, the reply uploaded, copy / QR / share, stop and undo', (tester) async {
     String? clipboard;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -530,7 +518,7 @@ void main() {
   });
 
   testWidgets('failed revoke remains an active link and reports an error without an unhandled future', (tester) async {
-    final panel = await _open(tester, state: _fixture(), reply: 'a6', operatingSystem: 'ohos');
+    final panel = await _open(tester, state: _fixture(), reply: 'a6', operatingSystem: 'android');
     await _key(tester, 'share-to-link');
     await _key(tester, 'share-link-make');
     final model = tester.widget<SharePanelScope>(find.byType(SharePanelScope)).notifier!;
@@ -543,7 +531,7 @@ void main() {
   });
 
   testWidgets('failed restore keeps the stopped state and its expiry timer', (tester) async {
-    final panel = await _open(tester, state: _fixture(), reply: 'a6', operatingSystem: 'ohos');
+    final panel = await _open(tester, state: _fixture(), reply: 'a6', operatingSystem: 'android');
     await _key(tester, 'share-to-link');
     await _key(tester, 'share-link-make');
     final model = tester.widget<SharePanelScope>(find.byType(SharePanelScope)).notifier!;
@@ -558,7 +546,7 @@ void main() {
   });
 
   testWidgets('an uploaded unsaved link stays copyable and explains the save failure', (tester) async {
-    final panel = await _open(tester, state: _fixture(), reply: 'a6', operatingSystem: 'ohos');
+    final panel = await _open(tester, state: _fixture(), reply: 'a6', operatingSystem: 'android');
     panel.links.unsaved = true;
     await _key(tester, 'share-to-link');
     await _key(tester, 'share-link-make');
@@ -566,7 +554,7 @@ void main() {
     expect(find.textContaining('链接已生成可用'), findsOneWidget);
   });
   testWidgets('session-only undo restores the link and displays restart warning', (tester) async {
-    final panel = await _open(tester, state: _fixture(), reply: 'a6', operatingSystem: 'ohos');
+    final panel = await _open(tester, state: _fixture(), reply: 'a6', operatingSystem: 'android');
     await _key(tester, 'share-to-link');
     await _key(tester, 'share-link-make');
     final model = tester.widget<SharePanelScope>(find.byType(SharePanelScope)).notifier!;
@@ -697,7 +685,6 @@ void main() {
       expect(find.byKey(ValueKey(key)), findsOneWidget);
     }
   });
-
 
   testWidgets('文件: backing out of the save window reads as neither saved nor failed', (tester) async {
     final panel = await _open(tester, state: _fixture(), reply: 'a6', scope: ShareScope.whole);
@@ -840,7 +827,7 @@ void main() {
     await _key(tester, 'share-to-file');
     expect(_status(tester), '超过 4 MB，请缩小范围');
     await tester.tap(find.byKey(const ValueKey('share-file-send')));
-    await _settle(tester);
+    await settleShare(tester);
     expect(panel.out.shared, isEmpty);
     await _tap(tester, find.text('Markdown'));
     expect(find.byKey(const ValueKey('share-status')), findsNothing);
@@ -848,7 +835,7 @@ void main() {
     await _key(tester, 'share-to-link');
     expect(_status(tester), '超过 4 MB，请缩小范围');
     await tester.tap(find.byKey(const ValueKey('share-link-make')));
-    await _settle(tester);
+    await settleShare(tester);
     expect(panel.links.uploads, isEmpty);
   });
 
@@ -934,7 +921,7 @@ void main() {
         }
       } finally {
         gate.complete();
-        await _settle(tester);
+        await settleShare(tester);
       }
       expect(_card(tester).template, ShareTemplate.dark);
       expect(_card(tester).showQuestion, isFalse);
@@ -950,7 +937,7 @@ void main() {
     await _key(tester, 'share-to-image');
     final cardHeight = tester.getSize(find.byType(ShareCard)).height;
     await tester.tap(find.byKey(const ValueKey('share-send')));
-    await _settle(tester);
+    await settleShare(tester, ready: () => panel.exporter.shared.isNotEmpty);
     final file = File(panel.exporter.shared.single.files!.single.path);
     expect(file.path, endsWith('pua-20261024-153012.png'));
     final bytes = (await tester.runAsync(file.readAsBytes))!;
@@ -962,7 +949,7 @@ void main() {
     expect(image.height, closeTo(cardHeight * 3, 3));
 
     await tester.tap(find.byKey(const ValueKey('share-save')));
-    await _settle(tester);
+    await settleShare(tester, ready: () => panel.exporter.saved.isNotEmpty);
     expect(panel.exporter.saved, hasLength(1));
     expect(panel.exporter.shareCacheWrites, 1, reason: 'only the share sheet uses the share cache');
     expect(find.text('已保存'), findsOneWidget);
@@ -976,17 +963,16 @@ void main() {
     await _key(tester, 'share-to-image');
     panel.exporter.saveError = PlatformException(code: 'cancelled');
     await tester.tap(find.byKey(const ValueKey('share-save')));
-    await _settle(tester);
+    await settleShare(tester);
     expect(find.text('已保存'), findsNothing);
     expect(find.text('没能保存，请重试'), findsNothing);
     expect(find.text('保存图片'), findsOneWidget);
 
     panel.exporter.saveError = PlatformException(code: 'failed');
     await tester.tap(find.byKey(const ValueKey('share-save')));
-    await _settle(tester);
+    await settleShare(tester);
     expect(find.text('没能保存，请重试'), findsOneWidget);
   });
-
 
   for (final (scale, size) in [(1.3, const Size(390, 844)), (2.0, const Size(320, 640)), (1.3, const Size(320, 640))]) {
     testWidgets('$scale× text at ${size.width.round()} wide: every page fits, no label cut', (tester) async {
@@ -1024,7 +1010,6 @@ void main() {
       }
     });
   }
-
 
   testWidgets('the destinations: equal cells, 52 keys, mirrored edges, labels under their keys', (tester) async {
     await _open(tester);

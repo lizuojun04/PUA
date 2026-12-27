@@ -158,7 +158,7 @@ export class App extends SessionContext {
     return this.call('path', { cwd });
   }
   external(path) {
-    return exec(process.platform === 'darwin' ? 'open' : 'xdg-open', [path]);
+    return exec('xdg-open', [path]);
   }
   async image(path) {
     const bytes = Buffer.from(await this.call('read', { path, image: true }), 'base64');
@@ -342,7 +342,7 @@ export class App extends SessionContext {
   async snapshot(link) {
     const result = await link.call({ op: 'list', only: [] });
     const only = result.backends.filter((b) => b.unknown).map((b) => b.id);
-    return only.length ? link.call({ op: 'list', only, wsl: false }) : result;
+    return only.length ? link.call({ op: 'list', only }) : result;
   }
   async reconnect() {
     const old = this.link, generation = this.generation;

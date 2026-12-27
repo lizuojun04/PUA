@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -68,17 +67,13 @@ abstract class IslandPlatform {
 }
 
 class MethodChannelIslandPlatform extends IslandPlatform {
-  MethodChannelIslandPlatform([MethodChannel? channel, String? operatingSystem])
-    : _channel = channel ?? const MethodChannel('dsh/islands'),
-      _ohos = (operatingSystem ?? (kIsWeb ? 'web' : Platform.operatingSystem)) == 'ohos';
+  MethodChannelIslandPlatform([MethodChannel? channel])
+    : _channel = channel ?? const MethodChannel('dsh/islands');
 
   final MethodChannel _channel;
 
-  final bool _ohos;
-
   bool get _hasPlatformSide =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS || _ohos);
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   final _events = StreamController<IslandPlatformEvent>.broadcast();
   bool _listening = false;

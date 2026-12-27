@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../desktop/linux_process.dart';
 import '../../l10n/l10n.dart';
 import '../../state/sessions_state.dart';
 import '../../state/terminal_state.dart';
@@ -94,7 +95,7 @@ Future<bool> launchLinuxTerminal(String? cwd, {List<String>? programs, String? a
       ];
   for (final terminal in terminals.toSet()) {
     try {
-      final process = await Process.start(
+      final process = await LinuxProcess.start(
         terminal,
         alias == null
             ? const []

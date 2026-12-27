@@ -23,7 +23,6 @@ export function createSessionDeletion(ctx, { readBody, send }) {
       || typeof lifecycle?.dshGoValidateForDeletion !== "function" || typeof lifecycle?.dshGoDisposeForDeletion !== "function"
       || cache?.dshGoDeletionVersion !== 1 || query?.dshGoDeletionVersion !== 1
       || schedule?.dshGoDeletionVersion !== 1 || workspace?.dshGoDeletionVersion !== 1) return;
-    if (process.platform === "win32") return;
     try { if (!await schedule.dshGoCanDelete()) return; } catch { return; }
     return { persistence, lifecycle, cache, query, schedule, workspace };
   };

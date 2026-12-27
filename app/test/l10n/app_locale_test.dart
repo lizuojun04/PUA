@@ -81,7 +81,7 @@ void main() {
     expect(AppLocale.glyphLocaleFor(AppLocale.zhCN), isNull);
     expect(AppLocale.glyphLocaleFor(AppLocale.en), AppLocale.zhCN);
 
-    expect(AppType.desktopFamily('windows', locale: AppLocale.zhCN), 'Noto Sans SC');
+    expect(AppType.desktopFamily('linux', locale: AppLocale.zhCN), isNull);
   });
 
   test('workshopTitleOf prefers exact locale, then English for non-zh locales', () {

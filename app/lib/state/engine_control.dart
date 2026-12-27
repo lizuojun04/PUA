@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../runtime/runtime_bridge.dart';
 import '../runtime/runtime_state.dart';
-import 'android_features.dart' show operatingSystemProvider;
 
 abstract final class EngineControl {
   static Future<bool> restart(ProviderContainer container, {EngineMode? mode}) => _restart(container, mode: mode);
@@ -99,7 +98,7 @@ abstract final class EngineControl {
         status.phase == RuntimePhase.starting ||
         status.phase == RuntimePhase.stopping;
     final safeRunning =
-        status.inSafeMode && status.phase == RuntimePhase.running && container.read(operatingSystemProvider) != 'ohos';
+        status.inSafeMode && status.phase == RuntimePhase.running;
     if (busy && !safeRunning && !await _stopAndWait(container)) {
       throw PlatformException(code: 'runtime_not_stopped');
     }
@@ -117,7 +116,7 @@ abstract final class EngineControl {
         status.phase == RuntimePhase.starting ||
         status.phase == RuntimePhase.stopping;
     final safeRunning =
-        status.inSafeMode && status.phase == RuntimePhase.running && container.read(operatingSystemProvider) != 'ohos';
+        status.inSafeMode && status.phase == RuntimePhase.running;
     if (busy && !safeRunning && !await _stopAndWait(container)) {
       throw PlatformException(code: 'runtime_not_stopped');
     }

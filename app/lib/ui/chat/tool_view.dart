@@ -495,7 +495,7 @@ extension PhoneResultText on DshPhoneResult {
   String get word => switch (status) {
     DshPhoneStatus.succeeded when evidence == DshPhoneEvidence.openedUi => appL10n.systemActionsOpenedUi,
     DshPhoneStatus.succeeded when evidence == DshPhoneEvidence.userConfirmed => appL10n.phoneDecisionContinued,
-    DshPhoneStatus.succeeded when effect == DshPhoneEffect.reminderScheduled => appL10n.harmonyReminderSet,
+    DshPhoneStatus.succeeded when effect == DshPhoneEffect.reminderScheduled => appL10n.runtimeReminderSet,
     DshPhoneStatus.succeeded => appL10n.phoneDecisionDone,
     DshPhoneStatus.unknown => appL10n.systemActionsResultUnknown,
     DshPhoneStatus.cancelled => appL10n.commonStopped,
@@ -519,7 +519,7 @@ extension PhoneResultText on DshPhoneResult {
       'unsupported' => appL10n.systemActionsResultUnsupported,
       'not_foreground' => appL10n.systemActionsResultOffScreen,
       'native_unavailable' || 'owner_retired' || 'closed' => appL10n.systemActionsResultUnavailable,
-      'reminder_refused' when !AppLocale.isChinese => appL10n.harmonyReminderRefused,
+      'reminder_refused' when !AppLocale.isChinese => appL10n.runtimeReminderRefused,
       _ => !AppLocale.isChinese ? appL10n.systemActionsResultNotRun : message,
     },
   };

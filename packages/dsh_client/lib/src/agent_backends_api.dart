@@ -19,7 +19,6 @@ part 'agent_backends_channels_api.dart';
 part 'agent_backends_feeds.dart';
 part 'agent_backends_remote.dart';
 part 'agent_session_catalog.dart';
-part 'agent_backends_wsl.dart';
 part 'agent_host_ops.dart';
 part 'hive_watch.dart';
 
@@ -78,7 +77,6 @@ class AgentBackendInfo {
     this.diagnostic,
     this.overridePath,
     bool? cliFound,
-    this.wslMatches = const [],
   }) : _cliFound = cliFound;
 
   factory AgentBackendInfo.fromJson(Object? json) {
@@ -113,10 +111,6 @@ class AgentBackendInfo {
       diagnostic: _nonEmptyString(map['diagnostic']),
       overridePath: _nonEmptyString(map['overridePath']),
       cliFound: asBool(map['cliFound']),
-      wslMatches: [
-        for (final row in asListOrEmpty(map['wslMatches']))
-          if (_nonEmptyString(asMap(row)?['distro']) != null) AgentWslMatch.fromJson(row),
-      ],
     );
   }
 
@@ -165,8 +159,6 @@ class AgentBackendInfo {
 
   final bool? _cliFound;
 
-  final List<AgentWslMatch> wslMatches;
-
   bool get cliFound =>
       _cliFound ??
       (installed ||
@@ -187,7 +179,6 @@ class AgentBackendInfo {
   bool get isBroken => effectiveStatus == 'broken';
   bool get isChecking => effectiveStatus == 'checking';
   bool get isNotInstalled => effectiveStatus == 'not-installed';
-  bool get hasWslMatches => wslMatches.isNotEmpty;
 
   bool get signInMissing => auth == 'missing' && apiKey == null && activeChannel == null;
 
@@ -225,7 +216,6 @@ class AgentBackendInfo {
     'diagnostic': ?diagnostic,
     'overridePath': ?overridePath,
     if (_cliFound != null) 'cliFound': _cliFound,
-    if (wslMatches.isNotEmpty) 'wslMatches': [for (final match in wslMatches) match.toJson()],
   };
 }
 
@@ -315,14 +305,13 @@ class AgentLiveSession {
 }
 
 class AgentBackendsSnapshot {
-  const AgentBackendsSnapshot({required this.backends, required this.live, this.wsl, this.maintenanceRevision});
+  const AgentBackendsSnapshot({required this.backends, required this.live, this.maintenanceRevision});
 
   factory AgentBackendsSnapshot.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
     return AgentBackendsSnapshot(
       backends: asListOrEmpty(map['backends']).map(AgentBackendInfo.fromJson).toList(growable: false),
       live: asListOrEmpty(map['live']).map(AgentLiveSession.fromJson).toList(growable: false),
-      wsl: AgentWslSnapshot.fromJson(map['wsl']),
       maintenanceRevision: asInt(map['maintenanceRevision']),
     );
   }
@@ -331,28 +320,21 @@ class AgentBackendsSnapshot {
   final List<AgentLiveSession> live;
   final int? maintenanceRevision;
 
-  final AgentWslSnapshot? wsl;
-
-  AgentBackendsSnapshot copyWith({
-    List<AgentBackendInfo>? backends,
-    List<AgentLiveSession>? live,
-    Object? wsl = _keep,
-  }) => AgentBackendsSnapshot(
-    backends: backends ?? this.backends,
-    live: live ?? this.live,
-    maintenanceRevision: maintenanceRevision,
-    wsl: identical(wsl, _keep) ? this.wsl : wsl as AgentWslSnapshot?,
-  );
+  AgentBackendsSnapshot copyWith({List<AgentBackendInfo>? backends, List<AgentLiveSession>? live}) =>
+      AgentBackendsSnapshot(
+        backends: backends ?? this.backends,
+        live: live ?? this.live,
+        maintenanceRevision: maintenanceRevision,
+      );
 
   Map<String, Object?> toSummaryJson() => {
     'backends': [for (final backend in backends) backend.toSummaryJson()],
     'live': const <Object?>[],
-    if (wsl != null) 'wsl': wsl!.toJson(),
   };
 }
 
 class AgentHostSettings {
-  const AgentHostSettings({required this.idleMinutes, required this.maxLive, this.phone = false, this.scanWsl});
+  const AgentHostSettings({required this.idleMinutes, required this.maxLive, this.phone = false});
 
   factory AgentHostSettings.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
@@ -360,7 +342,6 @@ class AgentHostSettings {
       idleMinutes: asInt(map['idleMinutes']) ?? 10,
       maxLive: asInt(map['maxLive']) ?? 2,
       phone: asBool(map['phone']) ?? false,
-      scanWsl: asBool(map['scanWsl']),
     );
   }
 
@@ -370,8 +351,6 @@ class AgentHostSettings {
   final int maxLive;
 
   final bool phone;
-
-  final bool? scanWsl;
 }
 
 class AgentSessionSummary {
@@ -830,14 +809,12 @@ class AgentChannel {
     bool refresh = false,
     List<String>? only,
     String? mode,
-    bool? wsl,
   }) async => AgentBackendsSnapshot.fromJson(
     await request('list', {
       'lang': lang,
       'refresh': refresh,
       'only': ?only,
       if (mode != null && mode.isNotEmpty) 'mode': mode,
-      'wsl': ?wsl,
     }),
   );
 
@@ -941,12 +918,8 @@ class AgentChannel {
   Future<int> closeAll({String? backend}) async =>
       asInt(asMapOrEmpty(await request('close-all', {'backend': ?backend}))['closed']) ?? 0;
 
-  Future<AgentHostSettings> settings({int? idleMinutes, int? maxLive, bool? scanWsl}) async =>
-      AgentHostSettings.fromJson(
-        await request('settings', {'idleMinutes': ?idleMinutes, 'maxLive': ?maxLive, 'scanWsl': ?scanWsl}),
-      );
-
-  Future<AgentHostSettings> setAgentHostScanWsl(bool enabled) => settings(scanWsl: enabled);
+  Future<AgentHostSettings> settings({int? idleMinutes, int? maxLive}) async =>
+      AgentHostSettings.fromJson(await request('settings', {'idleMinutes': ?idleMinutes, 'maxLive': ?maxLive}));
 
   Future<AgentBackendPathResult> setAgentBackendPath(String backendId, String? path) async =>
       AgentBackendPathResult.fromJson(
@@ -1381,7 +1354,6 @@ extension AgentBackendsApi on DshClient {
     bool refresh = false,
     List<String>? only,
     String? mode,
-    bool? wsl,
   }) async {
     if (carrier is! DshHttpCarrier) {
       return AgentBackendsSnapshot.fromJson(
@@ -1391,7 +1363,6 @@ extension AgentBackendsApi on DshClient {
           'refresh': refresh,
           'only': ?only,
           if (mode != null && mode.isNotEmpty) 'mode': mode,
-          'wsl': ?wsl,
         }, const Duration(seconds: 45)),
       );
     }
@@ -1402,7 +1373,6 @@ extension AgentBackendsApi on DshClient {
         if (refresh) 'refresh': '1',
         if (only != null) 'only': jsonEncode(only),
         if (mode != null && mode.isNotEmpty) 'mode': mode,
-        if (wsl != null) 'wsl': wsl ? '1' : '0',
       },
       timeout: const Duration(seconds: 45),
     );
@@ -1432,20 +1402,6 @@ extension AgentBackendsApi on DshClient {
     final channel = openAgentChannel();
     try {
       return await channel.setAgentBackendPath(backendId, path);
-    } finally {
-      unawaited(channel.dispose());
-    }
-  }
-
-  Future<AgentHostSettings> setAgentHostScanWsl(bool enabled) async {
-    if (carrier is! DshHttpCarrier) {
-      return AgentHostSettings.fromJson(
-        await _agentRemoteCall(this, {'op': 'settings', 'scanWsl': enabled}, const Duration(seconds: 30)),
-      );
-    }
-    final channel = openAgentChannel();
-    try {
-      return await channel.setAgentHostScanWsl(enabled);
     } finally {
       unawaited(channel.dispose());
     }
@@ -1517,3 +1473,26 @@ Object? _agentJson(String path, DshHttpResponse response) {
 }
 
 const _keep = Object();
+
+class AgentBackendPathResult {
+  const AgentBackendPathResult({
+    required this.backend,
+    this.overridePath,
+    this.item,
+  });
+
+  factory AgentBackendPathResult.fromJson(Object? json) {
+    final map = asMapOrEmpty(json);
+    final rawItem = asMap(map['item']);
+    return AgentBackendPathResult(
+      backend: asString(map['backend']) ?? '',
+      overridePath: _nonEmptyString(map['overridePath']),
+      item: rawItem != null && _nonEmptyString(rawItem['id']) != null ? AgentBackendInfo.fromJson(rawItem) : null,
+    );
+  }
+
+  final String backend;
+  final String? overridePath;
+
+  final AgentBackendInfo? item;
+}

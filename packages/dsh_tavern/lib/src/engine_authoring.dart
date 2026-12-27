@@ -115,7 +115,7 @@ extension _AuthoringOperations on TavernEngine {
             text = await readAuthoringText(file);
           } on PathNotFoundException catch (error) {
             final code = error.osError?.errorCode;
-            if (code != 2 && (!Platform.isWindows || code != 3)) rethrow;
+            if (code != 2) rethrow;
             _authoringAuthority.observe(target.physicalResourceId, const AuthoringResourceSnapshot(present: false));
             _authoringSourceMissing(target);
           }

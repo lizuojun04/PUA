@@ -29,12 +29,12 @@ final agentHostSettingsProvider = FutureProvider.autoDispose<AgentHostSettings?>
   }
 });
 
-Future<String?> setAgentHostSettings(WidgetRef ref, {int? idleMinutes, int? maxLive, bool? scanWsl}) async {
+Future<String?> setAgentHostSettings(WidgetRef ref, {int? idleMinutes, int? maxLive}) async {
   final connection = ref.read(chatConnectionProvider);
   if (connection == null) return '';
   final channel = connection.client.openAgentChannel();
   try {
-    await channel.settings(idleMinutes: idleMinutes, maxLive: maxLive, scanWsl: scanWsl);
+    await channel.settings(idleMinutes: idleMinutes, maxLive: maxLive);
     ref.invalidate(agentHostSettingsProvider);
     return null;
   } on DshException catch (error) {

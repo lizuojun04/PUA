@@ -6,7 +6,6 @@ import importlib.util
 import json
 from pathlib import Path
 import struct
-import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -89,12 +88,11 @@ class TawcrootBuildTests(unittest.TestCase):
         self.source["archiveSha256"] = hashlib.sha256(self.archive.read_bytes()).hexdigest()
         (self.runtime / "tawcroot/source.json").write_text(json.dumps(self.source))
         self.ndk = self.root / "ndk"
-        host = BUILD.HOSTS[sys.platform]
+        host = "linux-x86_64"
         self.bin = self.ndk / "toolchains/llvm/prebuilt" / host / "bin"
         self.bin.mkdir(parents=True)
-        suffix = ".exe" if sys.platform == "win32" else ""
         for name in ("clang", "llvm-strip"):
-            (self.bin / (name + suffix)).write_text("")
+            (self.bin / name).write_text("")
         (self.ndk / "source.properties").write_text("Pkg.Revision = 28.2.13676358\n")
 
     def fake_tools(self, elf=synthetic_elf):

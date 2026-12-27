@@ -24,7 +24,7 @@ export function claudeSdkInstalledVersion(dataRoot) {
 export function bundledClaude(dataRoot) {
   const scope = join(claudeSdkDir(dataRoot), 'node_modules', '@anthropic-ai');
   return ['', '-musl']
-    .map(libc => join(scope, `claude-agent-sdk-${process.platform}-${process.arch}${libc}`, process.platform === 'win32' ? 'claude.exe' : 'claude'))
+    .map(libc => join(scope, `claude-agent-sdk-${process.platform}-${process.arch}${libc}`, 'claude'))
     .find(existsSync);
 }
 

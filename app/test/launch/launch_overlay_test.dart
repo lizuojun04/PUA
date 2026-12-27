@@ -99,44 +99,6 @@ void main() {
       await _finish(tester, c);
     });
 
-    testWidgets('HarmonyOS: the still picture holds until the app is ready, then the motion plays', (tester) async {
-      final c = await start(tester, sdk: 26, systemSplash: false, motionAfterReady: true, coldEngine: true);
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(c.phase, LaunchPhase.cover);
-      expect(rectOf(tester, _icon), _systemRect);
-      c.ready();
-      await tester.pump();
-      expect(c.phase, LaunchPhase.playing);
-      await tester.pump(const Duration(milliseconds: 640));
-      expect(whaleMs(tester), closeTo(640, 1));
-      c.engineReady();
-      await tester.pump();
-      expect(c.phase, LaunchPhase.playing);
-      expect(channel.marks, contains('engine'));
-      await _finish(tester, c);
-    });
-
-    testWidgets('HarmonyOS: an app not ready in 1.2 s gets the motion anyway', (tester) async {
-      final c = await start(tester, sdk: 26, systemSplash: false, motionAfterReady: true);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 1100));
-      expect(c.phase, LaunchPhase.cover);
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(c.phase, LaunchPhase.playing);
-      await _finish(tester, c);
-    });
-
-    testWidgets('built anew after the motion started (HarmonyOS): it still plays', (tester) async {
-      final c = await start(tester, sdk: 26, systemSplash: false);
-      await tester.pump();
-      expect(c.phase, LaunchPhase.playing);
-      await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: launchApp(c)));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 640));
-      expect(whaleMs(tester), closeTo(640, 1));
-      await _finish(tester, c);
-    });
-
     testWidgets('dark: the night page colour and the dark whale', (tester) async {
       final c = await start(tester, dark: true, sdk: 30, systemSplash: false);
       await tester.pump();

@@ -281,7 +281,7 @@ def generate(source, output):
             for side, text in [('before', before), ('after', after)]
         }
     names = sorted(patches)
-    pins['targetSets'] = {target: names for target in ['android', 'ohos']}
+    pins['targetSets'] = {'android': names}
     output.mkdir(parents=True, exist_ok=True)
     for name in names:
         (output / name).write_text(patches[name], encoding='utf-8')

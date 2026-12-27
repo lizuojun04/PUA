@@ -10,9 +10,9 @@ import { CHANNEL_EFFORT_LEVELS } from './channels.js';
 
 const standard = ['default', 'bypassPermissions'];
 const pool = {
-  launch: ({ id, shared, root, routed }) => process.platform === 'win32' ? {} : {
+  launch: ({ id, shared, root, routed }) => ({
     sharedAcp: (launch, Connection) => routed() ? undefined : shared.prepare(id, launch, Connection, root),
-  },
+  }),
 };
 
 const adapters = {

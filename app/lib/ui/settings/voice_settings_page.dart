@@ -8,11 +8,9 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../speech/speech_audio.dart';
 import '../../speech/speech_settings.dart';
-import '../../state/android_features.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/streaming_asr_model_state.dart';
-import '../../state/streaming_asr_state.dart' show SystemAsrReadiness, ohosStreamingAsrReadyProvider;
 import '../../state/voice_model_state.dart';
 import '../../state/voice_settings.dart';
 import '../../state/voice_state.dart';
@@ -96,7 +94,7 @@ class VoiceSettingsTile extends ConsumerWidget {
     icon: AppIcons.voice,
     tint: tint,
     spot: SettingsIndex.entry(SettingsPageId.voice),
-    value: Text(voiceModeLabel(context.l10n, wordsForIos ? VoiceMode.system : ref.watch(voiceSettingsProvider))),
+    value: Text(voiceModeLabel(context.l10n, ref.watch(voiceSettingsProvider))),
     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const VoiceSettingsPage())),
   );
 }
@@ -122,8 +120,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final harmonyLocal = ref.watch(harmonyLocalVoiceProvider);
-    final remote = !wordsForIos && ref.watch(activeHostProvider).kind == HostKind.relay;
+    final remote = ref.watch(activeHostProvider).kind == HostKind.relay;
     final host = remote ? ref.watch(activeConnectionProvider).asData?.value : null;
     final stored = ref.watch(voiceSettingsProvider);
     final settings = ref.read(voiceSettingsProvider.notifier);
@@ -131,12 +128,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
     final ready = catalog?.selected?.usable == true;
     final selected = remote && stored == VoiceMode.engine && (host == null || !settings.allowsRemote(host.client))
         ? null
-        : harmonyLocal
-        ? voiceModeOnHarmonyLocal(stored)
         : stored;
-    final ohos = ref.watch(operatingSystemProvider) == 'ohos';
-    final languages = ohos ? ref.watch(voiceCapabilitiesProvider).value?.languages : null;
-    final chineseOnly = languages != null && languages.isNotEmpty && languages.every((l) => l.startsWith('zh'));
     final call = ref.watch(callSettingsProvider);
     final calls = ref.read(callSettingsProvider.notifier);
     return AppPage.list(
@@ -160,13 +152,8 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
         ),
         SettingsSection(
           title: l10n.voiceModeSection,
-          footer: harmonyLocal ? Text(l10n.harmonyVoiceLocalLine, key: const ValueKey('voice-local-line')) : null,
           children: [
-            if (wordsForIos)
-              SettingsTile(title: voiceModeLabel(l10n, VoiceMode.system), subtitle: l10n.iosVoiceSystemHint),
-            if (!wordsForIos)
-              for (final mode in VoiceMode.values)
-                if (!harmonyLocal || mode != VoiceMode.engine)
+            for (final mode in VoiceMode.values)
                   Semantics(
                     checked: selected == mode,
                     inMutuallyExclusiveGroup: true,
@@ -174,14 +161,9 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
                       key: ValueKey('voice-mode-${mode.name}'),
                       title: voiceModeLabel(l10n, mode),
                       subtitle: switch (mode) {
-                        VoiceMode.auto => harmonyLocal ? l10n.harmonyVoiceAutoHint : l10n.voiceModeAutoHint,
+                        VoiceMode.auto => l10n.voiceModeAutoHint,
                         VoiceMode.deepseek => l10n.voiceModeDeepseekHint,
-                        VoiceMode.system =>
-                          !ohos
-                              ? l10n.voiceModeSystemHint
-                              : chineseOnly
-                              ? l10n.harmonyVoiceSystemHintChinese
-                              : l10n.harmonyVoiceSystemHint,
+                        VoiceMode.system => l10n.voiceModeSystemHint,
                         VoiceMode.engine => remote ? l10n.voiceRemoteHint : l10n.voiceModeEngineHint,
                         VoiceMode.cloud => l10n.voiceModeCloudHint,
                       },
@@ -196,20 +178,18 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
                   ),
           ],
         ),
-        if (!wordsForIos && selected == VoiceMode.cloud) const _CloudAsrForm(),
+        if (selected == VoiceMode.cloud) const _CloudAsrForm(),
         if (remote)
           RemoteSpeechSettings(key: ObjectKey(host?.client), host: host)
-        else if (!harmonyLocal && !wordsForIos)
-          SettingsSection(
+        else SettingsSection(
             title: l10n.voiceModelSection,
             footer: Text(l10n.voiceModelFooter),
             children: const [VoiceModelCard()],
           ),
-        if (!wordsForIos)
-          SettingsSection(
+        SettingsSection(
             title: l10n.speechLiveSection,
-            footer: Text(ohos ? l10n.speechLiveSystemFooter : l10n.speechLiveFooter),
-            children: [ohos ? const SystemAsrCard() : const StreamingAsrModelCard()],
+            footer: Text(l10n.speechLiveFooter),
+            children: [const StreamingAsrModelCard()],
           ),
         SettingsSection(
           title: l10n.speechCallSection,
@@ -552,71 +532,6 @@ class VoiceModelCard extends ConsumerWidget {
       final text = controller.downloadStopping ? l10n.voiceModelDeleteStopping : l10n.voiceModelDeleteFailed;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
     }
-  }
-}
-
-class SystemAsrCard extends ConsumerWidget {
-  const SystemAsrCard({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = DshColors.of(context);
-    final probe = ref.watch(ohosStreamingAsrReadyProvider);
-    final (status, statusColor, note) = switch (probe) {
-      AsyncData(value: SystemAsrReadiness.ready) => (
-        l10n.voiceModelReady,
-        colors.success,
-        l10n.speechLiveSystemReadyNote,
-      ),
-      AsyncData(value: SystemAsrReadiness.busy) => (
-        l10n.speechLiveSystemBusy,
-        theme.colorScheme.onSurfaceVariant,
-        l10n.speechLiveSystemBusyNote,
-      ),
-      AsyncError(:final error) => (l10n.voiceModelFailed, colors.danger, l10n.speechLiveSystemFailedNote('$error')),
-      _ => ('', colors.textTertiary, null),
-    };
-    final retry = probe is AsyncError || probe.value == SystemAsrReadiness.busy;
-    return Padding(
-      key: const ValueKey('live-system-card'),
-      padding: VoiceModelCard.padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(child: Text(l10n.speechLiveSystemName, style: settingsTitleStyle(context))),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(
-                  status,
-                  textAlign: TextAlign.end,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: statusColor),
-                ),
-              ),
-            ],
-          ),
-          if (note != null) ...[
-            const SizedBox(height: 6),
-            Text(note, style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary)),
-          ],
-          if (retry) ...[
-            const SizedBox(height: 14),
-            OutlinedButton(
-              key: const ValueKey('live-system-retry'),
-              onPressed: () => ref.invalidate(ohosStreamingAsrReadyProvider),
-              child: Text(l10n.commonRetry),
-            ),
-          ],
-        ],
-      ),
-    );
   }
 }
 

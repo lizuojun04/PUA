@@ -30,9 +30,7 @@ import '../web/local_web_screen.dart';
 import 'engine_status.dart';
 import 'engine_capabilities.dart';
 import 'file_sharing_settings.dart';
-import 'linux_section.dart';
 import 'local_uninstall.dart';
-import 'reset_outcome.dart';
 import 'root_maintenance_banner.dart';
 import 'log_view.dart';
 import 'workspace_recovery_settings.dart';
@@ -131,17 +129,9 @@ class EngineScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                 child: EngineActions(phase: status.phase),
               ),
-            if (ref.watch(operatingSystemProvider) == 'ohos' && !missing)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                child: Text(l10n.engineStartReopensApp, style: Theme.of(context).textTheme.bodySmall),
-              ),
             const EngineFailureCard(padding: EdgeInsets.fromLTRB(16, 0, 16, 16)),
-            for (final issue in state.relocation)
-              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), child: _RelocationNote(issue.text)),
             const SafeModeCard(padding: EdgeInsets.fromLTRB(16, 0, 16, 16)),
             const RootMaintenanceBanner(padding: EdgeInsets.fromLTRB(16, 0, 16, 16)),
-            if (status.resetPending) ...[const ResetPendingNote(), const SizedBox(height: 10)],
             SettingsSection(
               title: l10n.hubEngineStartup,
               children: [
@@ -151,7 +141,7 @@ class EngineScreen extends ConsumerWidget {
                   onChanged: (v) => unawaited(ref.read(settingsProvider.notifier).setAutoStartLocal(v)),
                 ),
                 if (guest) const SafeModeAutoSwitch(icon: null),
-                if (guest || ref.watch(operatingSystemProvider) == 'ohos')
+                if (guest)
                   const SafeModeSettingsTiles(showAutoSwitch: false, icon: false),
                 if (!missing)
                   ...switch (ref.watch(thirdPartyPluginsProvider).value) {
@@ -184,11 +174,7 @@ class EngineScreen extends ConsumerWidget {
               children: [
                 SettingsTile(
                   spot: SettingsIndex.entry(SettingsPageId.background),
-                  subtitle: guest
-                      ? l10n.phoneEngineKeepAliveHint
-                      : status.longTaskEligible
-                      ? l10n.harmonyEngineBackgroundHintLong
-                      : l10n.harmonyEngineBackgroundHint,
+                  subtitle: l10n.phoneEngineKeepAliveHint,
                   onTap: () => _push(context, const BackgroundGuidePage()),
                 ),
                 SettingsTile(
@@ -198,7 +184,6 @@ class EngineScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            if (Theme.of(context).platform == TargetPlatform.iOS) const LinuxSection(),
             SettingsSection(
               title: l10n.phoneEngineRuntime,
               children: [
@@ -261,11 +246,7 @@ class EngineActions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final container = ProviderScope.containerOf(context, listen: false);
-    final iosNeedsInstall =
-        phase == RuntimePhase.error &&
-        ref.watch(operatingSystemProvider) == 'ios' &&
-        ref.watch(localRuntimeProvider.select((s) => s.status.installedVersion)) == null;
-    if (phase == RuntimePhase.notInstalled || iosNeedsInstall) {
+    if (phase == RuntimePhase.notInstalled) {
       final available = ref.watch(localRuntimeProvider.select((s) => s.available));
       return _Capsule(
         icon: available ? AppIcons.download : AppIcons.computer,
@@ -392,14 +373,12 @@ class _ResetRow extends ConsumerWidget {
 
   Future<void> _reset(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
-    final harmony = ref.read(operatingSystemProvider) == 'ohos';
     final keep = await showAppDialog<ResetKeep>(
       context: context,
-      builder: (_) => _ResetDialog(harmony: harmony),
+      builder: (_) => const _ResetDialog(),
     );
     if (keep == null || !context.mounted) return;
     Feel.thud();
-    if (harmony) return resetOnHarmony(context, ref, keep);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
@@ -436,9 +415,8 @@ String resetDeletes(ResetKeep keep) {
 }
 
 class _ResetDialog extends StatefulWidget {
-  const _ResetDialog({required this.harmony});
+  const _ResetDialog();
 
-  final bool harmony;
 
   @override
   State<_ResetDialog> createState() => _ResetDialogState();
@@ -465,7 +443,6 @@ class _ResetDialogState extends State<_ResetDialog> {
           }),
           const SizedBox(height: 8),
           Text(l10n.phoneResetAlsoDeletes),
-          if (widget.harmony) ...[const SizedBox(height: 8), Text(l10n.harmonyResetKept)],
           const SizedBox(height: 12),
           _KeepOption(
             label: l10n.phoneEngineKeepUiSkills,
@@ -538,34 +515,6 @@ class _KeepOption extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _RelocationNote extends StatelessWidget {
-  const _RelocationNote(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = DshColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: ShapeDecoration(color: colors.warningContainer, shape: AppShape.card),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(AppIcons.warning, size: 20, color: colors.warning),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onWarningContainer, height: 1.6),
-            ),
-          ),
-        ],
       ),
     );
   }

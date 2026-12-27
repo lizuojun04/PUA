@@ -65,7 +65,7 @@ class PatchDsh(unittest.TestCase):
             f.write(DIFF)
         self.write_series(["guard.diff"])
         self.write_pins({"schema": 2, "patches": {},
-                         "targetSets": {"android": ["guard.diff"], "ohos": ["guard.diff"]}})
+                         "targetSets": {"android": ["guard.diff"]}})
 
     def write_pins(self, pins):
         with open(os.path.join(self.patches, "pins.json"), "w") as out:
@@ -163,7 +163,7 @@ class PatchDsh(unittest.TestCase):
                 Path(self.patches, "guard.diff").write_bytes(text.encode())
                 Path(self.target).write_bytes(before.encode())
                 self.write_pins({"schema": 2, "patches": {},
-                                 "targetSets": {"android": ["guard.diff"], "ohos": ["guard.diff"]}})
+                                 "targetSets": {"android": ["guard.diff"]}})
                 recorded = self.run_cli("--target", "android", "--dsh-version", "1.0.0", "--record")
                 self.assertEqual(recorded.returncode, 0, recorded.stdout)
                 self.assertEqual(Path(self.target).read_bytes(), after.encode())
@@ -265,7 +265,7 @@ class PatchDsh(unittest.TestCase):
             out.write(second_diff)
         self.write_series(["guard.diff", "zz-later.diff"])
         pins = {"schema": 2, "targetSets": {
-            "android": ["guard.diff", "zz-later.diff"], "ohos": ["guard.diff", "zz-later.diff"]}, "patches": {
+            "android": ["guard.diff", "zz-later.diff"]}, "patches": {
             "guard.diff": {"1.0.0": {REL: {"before": sha(ORIGINAL), "after": sha(first)}}},
             "zz-later.diff": {"1.0.0": {REL: {"before": "0" * 64 if broken else sha(first), "after": sha(final)}}},
         }}
@@ -289,7 +289,7 @@ class PatchDsh(unittest.TestCase):
         self.assertIn("broken patch hash chain", result.stdout)
         self.assertEqual(read(self.target), ORIGINAL)
 
-    def test_three_stage_chain_resumes_after_interrupted_third_replace(self):
+    def test_two_stage_chain_resumes_after_interrupted_third_replace(self):
         _, second = self.chain_fixture()
         final = second.replace("later reviewed patch\n", "final reviewed patch\n", 1)
         name = "zzz-final.diff"
@@ -338,7 +338,7 @@ class PatchDsh(unittest.TestCase):
         pins_path = os.path.join(self.patches, "pins.json")
         pins = load(pins_path)
         pins["patches"]["aa-later.diff"] = pins["patches"].pop("zz-later.diff")
-        pins["targetSets"] = {target: ["guard.diff", "aa-later.diff"] for target in ("android", "ohos")}
+        pins["targetSets"] = {target: ["guard.diff", "aa-later.diff"] for target in ("android",)}
         with open(pins_path, "w") as f:
             json.dump(pins, f)
         self.write_series(["# Explicit order", "guard.diff", "", "aa-later.diff"])
@@ -388,7 +388,7 @@ class PatchDsh(unittest.TestCase):
                 self.assertFalse(os.path.exists(os.path.join(self.patches, "pins.json")))
 
     def test_nested_package_patches_record_and_apply_in_series_order(self):
-        _, android, rel, ohos = self.target_fixture()
+        _, android = self.chain_fixture()
         renamed = {"zz-later.diff": "companion/web.diff"}
         for old, new in renamed.items():
             target = Path(self.patches, new)
@@ -401,13 +401,13 @@ class PatchDsh(unittest.TestCase):
             for target, names in pins["targetSets"].items()
         }
         self.write_pins(pins)
-        order = ["guard.diff", "companion/web.diff", "ohos/web.diff"]
+        order = ["guard.diff", "companion/web.diff"]
         self.write_series(order)
         report = os.path.join(self.tmp.name, "target.json")
-        recorded = self.run_cli("--target", "ohos", "--dsh-version", "1.0.0", "--record",
+        recorded = self.run_cli("--target", "android", "--dsh-version", "1.0.0", "--record",
                                 "--target-report", report)
         self.assertEqual(recorded.returncode, 0, recorded.stdout)
-        self.assertEqual(read(self.target), ohos)
+        self.assertEqual(read(self.target), android)
         self.assertEqual(load(report)["selected"], order)
         self.assertEqual(set(load(os.path.join(self.patches, "pins.json"))["patches"]), set(order))
 
@@ -418,10 +418,7 @@ class PatchDsh(unittest.TestCase):
         self.assertEqual(read(self.target), android)
         self.assertEqual(load(report)["selected"], order[:2])
         self.assertEqual(load(report)["excluded"], order[2:])
-        platform = self.run_cli("--target", "ohos", "--dsh-version", "1.0.0")
-        self.assertEqual(platform.returncode, 0, platform.stdout)
-        self.assertEqual(read(os.path.join(self.prefix, rel)), ohos)
-        again = self.run_cli("--target", "ohos", "--dsh-version", "1.0.0")
+        again = self.run_cli("--target", "android", "--dsh-version", "1.0.0")
         self.assertEqual(again.returncode, 0, again.stdout)
         self.assertIn("already patched", again.stdout)
 
@@ -517,15 +514,11 @@ class PatchDsh(unittest.TestCase):
             for version, by_file in pins["patches"][name].items():
                 self.assertEqual(sorted(by_file), sorted(rel for rel, _ in files), (name, version))
 
-    def test_shipped_android_chain_is_the_ohos_prefix(self):
+    def test_shipped_android_chain_matches_pins(self):
         shipped = os.path.join(HERE, "..", "patches")
         pins = load(os.path.join(shipped, "pins.json"))
         android, _ = rtbuild.select_dsh_patches(pins, shipped, "android")
-        ohos, everything = rtbuild.select_dsh_patches(pins, shipped, "ohos")
-        self.assertEqual(ohos[:len(android)], android)
-        self.assertEqual(sorted(ohos), everything)
         self.assertEqual(pins["targetSets"]["android"], android)
-        self.assertEqual(pins["targetSets"]["ohos"], ohos)
 
     @unittest.skipUnless(os.environ.get("DSH_FILE_OPERATIONS_ORIGINAL_DIR"),
                          "set DSH_FILE_OPERATIONS_ORIGINAL_DIR to the unpatched npm file-operations lib directory")
@@ -551,7 +544,7 @@ class PatchDsh(unittest.TestCase):
             out.write(read(os.path.join(shipped, name)))
         self.write_series([name])
         with open(os.path.join(self.patches, "pins.json"), "w") as out:
-            json.dump({"schema": 2, "targetSets": {"android": [name], "ohos": [name]},
+            json.dump({"schema": 2, "targetSets": {"android": [name], "android": [name]},
                        "patches": {name: pins["patches"][name]}}, out)
 
         result = self.run_cli("--target", "android", "--dsh-version", "0.3.0-rc.2")
@@ -568,29 +561,6 @@ class PatchDsh(unittest.TestCase):
         with open(target, "rb") as source:
             self.assertEqual(source.read(), original + b"// upstream drift\n")
 
-    def target_fixture(self, same_file=True):
-        first, second = self.chain_fixture()
-        name = "ohos/web.diff"
-        Path(self.patches, "ohos").mkdir(exist_ok=True)
-        rel = REL if same_file else "node_modules/@x/other/lib/index.js"
-        before = second if same_file else "feature off\n"
-        after = before + "feature on\n"
-        import difflib
-        with open(os.path.join(self.patches, name), "w") as out:
-            out.write("".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True),
-                                                  fromfile="a/" + rel, tofile="b/" + rel)))
-        if not same_file:
-            path = os.path.join(self.prefix, rel)
-            os.makedirs(os.path.dirname(path))
-            with open(path, "w") as out:
-                out.write(before)
-        pins = load(os.path.join(self.patches, "pins.json"))
-        pins["targetSets"]["ohos"].append(name)
-        pins["patches"][name] = {"1.0.0": {rel: {"before": sha(before), "after": sha(after)}}}
-        self.write_pins(pins)
-        self.add_series(name)
-        return first, second, rel, after
-
     def fixture_state(self):
         """Capture payload, pins, reports, and any accidental temporary-file writes."""
         state = {}
@@ -606,7 +576,7 @@ class PatchDsh(unittest.TestCase):
         return state
 
     def test_missing_target_rejects_pinned_apply_before_any_write(self):
-        self.target_fixture()
+        self.chain_fixture()
         out = os.path.join(self.tmp.name, "applied.json")
         report = os.path.join(self.tmp.name, "target.json")
         for path in (out, report):
@@ -630,7 +600,7 @@ class PatchDsh(unittest.TestCase):
         self.assertEqual(after, before)
 
     def test_invalid_or_valueless_target_rejects_before_any_write(self):
-        self.target_fixture()
+        self.chain_fixture()
         before = self.fixture_state()
         for flags in (["--target", "linux"], ["--target"]):
             with self.subTest(flags=flags):
@@ -640,7 +610,7 @@ class PatchDsh(unittest.TestCase):
                 self.assertEqual(self.fixture_state(), before)
 
     def test_explicit_android_uses_only_declared_common_set(self):
-        _, android, rel, ohos = self.target_fixture()
+        _, android = self.chain_fixture()
         report = os.path.join(self.tmp.name, "target.json")
         result = self.run_cli("--target", "android", "--dsh-version", "1.0.0", "--target-report", report)
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -648,39 +618,19 @@ class PatchDsh(unittest.TestCase):
         value = load(report)
         self.assertEqual({key: value[key] for key in ['schema', 'target', 'dshVersion', 'selected', 'excluded']},
                          {"schema": 1, "target": "android", "dshVersion": "1.0.0",
-                          "selected": ["guard.diff", "zz-later.diff"], "excluded": ["ohos/web.diff"]})
+                          "selected": ["guard.diff", "zz-later.diff"], "excluded": []})
         self.assertRegex(value['inputSha256'], r'^[0-9a-f]{64}$')
-        result = self.run_cli("--dsh-version", "1.0.0", "--target", "ohos")
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(read(os.path.join(self.prefix, rel)), ohos)
-        again = self.run_cli("--dsh-version", "1.0.0", "--target", "ohos")
+        again = self.run_cli("--dsh-version", "1.0.0", "--target", "android")
         self.assertEqual(again.returncode, 0, again.stdout)
         self.assertIn("already patched", again.stdout)
 
-    def test_every_known_intermediate_of_three_stage_chain_is_accepted(self):
-        first, second, _, final = self.target_fixture()
-        for initial in (ORIGINAL, first, second, final):
+    def test_every_known_intermediate_of_two_stage_chain_is_accepted(self):
+        first, final = self.chain_fixture()
+        for initial in (ORIGINAL, first, final):
             with self.subTest(initial=sha(initial)):
                 with open(self.target, "w") as out:
                     out.write(initial)
-                result = self.run_cli("--dsh-version", "1.0.0", "--target", "ohos")
-                self.assertEqual(result.returncode, 0, result.stdout)
-                self.assertEqual(read(self.target), final)
-
-    def test_ohos_declared_overlay_follows_android_even_if_name_sorts_first(self):
-        _, android, _, final = self.target_fixture()
-        os.rename(os.path.join(self.patches, "ohos/web.diff"),
-                  os.path.join(self.patches, "ohos/aa-feature.diff"))
-        pins = load(os.path.join(self.patches, "pins.json"))
-        pins["patches"]["ohos/aa-feature.diff"] = pins["patches"].pop("ohos/web.diff")
-        pins["targetSets"]["ohos"][-1] = "ohos/aa-feature.diff"
-        self.write_pins(pins)
-        self.write_series([name if name != "ohos/web.diff" else "ohos/aa-feature.diff" for name in self.series()])
-        for initial in (ORIGINAL, android, final):
-            with self.subTest(initial=sha(initial)):
-                with open(self.target, "w") as out:
-                    out.write(initial)
-                result = self.run_cli("--dsh-version", "1.0.0", "--target", "ohos")
+                result = self.run_cli("--dsh-version", "1.0.0", "--target", "android")
                 self.assertEqual(result.returncode, 0, result.stdout)
                 self.assertEqual(read(self.target), final)
 
@@ -688,69 +638,15 @@ class PatchDsh(unittest.TestCase):
         _, final = self.chain_fixture()
         pins = load(os.path.join(self.patches, "pins.json"))
         pins["targetSets"]["android"].reverse()
-        pins["targetSets"]["ohos"].reverse()
         self.write_pins(pins)
         result = self.run_cli("--dsh-version", "1.0.0", "--target", "android")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(read(self.target), final)
-        with open(self.target, "w") as out:
-            out.write(ORIGINAL)
-        result = self.run_cli("--dsh-version", "1.0.0", "--target", "ohos")
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(read(self.target), final)
-
-    def test_android_checks_excluded_original_in_ohos_application_order(self):
-        _, android, rel, intermediate = self.target_fixture(same_file=False)
-        final = intermediate + "later feature\n"
-        name = "ohos/aa-later-feature.diff"
-        import difflib
-        with open(os.path.join(self.patches, name), "w") as out:
-            out.write("".join(difflib.unified_diff(intermediate.splitlines(True), final.splitlines(True),
-                                                  fromfile="a/" + rel, tofile="b/" + rel)))
-        pins = load(os.path.join(self.patches, "pins.json"))
-        pins["targetSets"]["ohos"].append(name)
-        pins["patches"][name] = {"1.0.0": {rel: {"before": sha(intermediate), "after": sha(final)}}}
-        self.write_pins(pins)
-        self.add_series(name)
-        result = self.run_cli("--dsh-version", "1.0.0", "--target", "android")
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertEqual(read(self.target), android)
-        self.assertEqual(read(os.path.join(self.prefix, rel)), "feature off\n")
-        for polluted in (intermediate, final):
-            with self.subTest(polluted=sha(polluted)):
-                with open(self.target, "w") as out:
-                    out.write(ORIGINAL)
-                with open(os.path.join(self.prefix, rel), "w") as out:
-                    out.write(polluted)
-                before = self.fixture_state()
-                result = self.run_cli("--dsh-version", "1.0.0", "--target", "android")
-                self.assertNotEqual(result.returncode, 0, result.stdout)
-                self.assertIn("excludes changes", result.stdout)
-                self.assertEqual(self.fixture_state(), before)
-
-    def test_android_refuses_ohos_final_state_on_shared_file(self):
-        _, _, _, final = self.target_fixture()
-        with open(self.target, "w") as out:
-            out.write(final)
-        result = self.run_cli("--dsh-version", "1.0.0", "--target", "android")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("target android", result.stdout)
-        self.assertEqual(read(self.target), final)
-
-    def test_android_refuses_excluded_changes_before_any_selected_write(self):
-        _, _, rel, final = self.target_fixture(same_file=False)
-        with open(os.path.join(self.prefix, rel), "w") as out:
-            out.write(final)
-        result = self.run_cli("--dsh-version", "1.0.0", "--target", "android")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("excludes changes", result.stdout)
-        self.assertEqual(read(self.target), ORIGINAL)
-        self.assertEqual(read(os.path.join(self.prefix, rel)), final)
 
     def test_target_metadata_cannot_change_directory_selection(self):
-        _, android, _, _ = self.target_fixture()
+        _, android = self.chain_fixture()
         pins = load(os.path.join(self.patches, "pins.json"))
-        for metadata in ({"android": ["ohos/web.diff"], "ohos": []},
+        for metadata in ({"android": []},
                          {"android": ["missing.diff", "guard.diff", "guard.diff"]}, None):
             with self.subTest(metadata=metadata):
                 pins["targetSets"] = metadata
@@ -761,22 +657,24 @@ class PatchDsh(unittest.TestCase):
                 self.assertEqual(read(self.target), android)
 
     def test_record_generates_target_metadata_from_directories(self):
-        _, _, _, final = self.target_fixture()
+        _, final = self.chain_fixture()
         pins = load(os.path.join(self.patches, "pins.json"))
         pins.pop("targetSets")
         self.write_pins(pins)
-        result = self.run_cli("--target", "ohos", "--dsh-version", "1.0.0", "--record")
+        result = self.run_cli("--target", "android", "--dsh-version", "1.0.0", "--record")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(read(self.target), final)
         self.assertEqual(load(Path(self.patches, "pins.json"))["targetSets"], {
             "android": ["guard.diff", "zz-later.diff"],
-            "ohos": ["guard.diff", "zz-later.diff", "ohos/web.diff"],
         })
 
-    def test_directory_order_rejects_platform_before_common(self):
-        self.target_fixture()
-        self.write_series(["guard.diff", "ohos/web.diff", "zz-later.diff"])
-        result = self.run_cli("--target", "ohos", "--dsh-version", "1.0.0", "--record")
+    def test_directory_order_rejects_companion_before_common(self):
+        self.chain_fixture()
+        nested = Path(self.patches, "companion/web.diff")
+        nested.parent.mkdir()
+        nested.write_text(DIFF)
+        self.write_series(["guard.diff", "companion/web.diff", "zz-later.diff"])
+        result = self.run_cli("--target", "android", "--dsh-version", "1.0.0", "--record")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("series must order", result.stdout)
         self.assertEqual(read(self.target), ORIGINAL)
@@ -791,8 +689,8 @@ class PatchDsh(unittest.TestCase):
         self.assertIn("no pin for DSH 1.0.0", result.stdout)
         self.assertEqual(read(self.target), ORIGINAL)
 
-    def test_android_input_fingerprint_excludes_unselected_patch_bytes(self):
-        self.target_fixture()
+    def test_android_input_fingerprint_reflects_patch_bytes(self):
+        self.chain_fixture()
         report = os.path.join(self.tmp.name, "fingerprint.json")
 
         def fingerprint():
@@ -801,10 +699,6 @@ class PatchDsh(unittest.TestCase):
             return load(report)['inputSha256']
 
         original = fingerprint()
-        feature = os.path.join(self.patches, "ohos/web.diff")
-        with open(feature, "a") as out:
-            out.write("# OHOS-only patch note changes; Android input fingerprint stays stable.\n")
-        self.assertEqual(fingerprint(), original)
         common = os.path.join(self.patches, "guard.diff")
         with open(common, "a") as out:
             out.write("# Common patch source change is a new Android build input.\n")

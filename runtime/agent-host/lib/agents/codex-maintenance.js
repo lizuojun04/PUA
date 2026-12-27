@@ -11,7 +11,7 @@ const busy = reason => new AgentError('agent-busy', reason);
 export const daemonCommand = async (file, env, args, signal) => {
   try {
     const { stdout } = await run(file, ['app-server', 'daemon', ...args], {
-      env, cwd: homedir(), signal, timeout: 90_000, windowsHide: true,
+      env, cwd: homedir(), signal, timeout: 90_000,
     });
     return stdout;
   } catch {

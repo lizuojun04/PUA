@@ -41,12 +41,11 @@ function readTextQuiet(file) {
   try { return readFileSync(file, 'utf8'); } catch { return undefined; }
 }
 
-function detectClaude(env, home, platform) {
+function detectClaude(env, home) {
   if (env.CLAUDE_CODE_OAUTH_TOKEN?.trim()) return { status: 'ok', detail: 'oauth-env' };
   const configDir = expandTilde(env.CLAUDE_CONFIG_DIR?.trim(), home) || join(home, '.claude');
   const creds = readJsonQuiet(join(configDir, '.credentials.json'));
   if (creds && Object.keys(creds).length > 0) return { status: 'ok', detail: 'credentials-file' };
-  if (platform === 'darwin') return { status: 'unknown', detail: 'keychain' };
   return { status: 'missing' };
 }
 
@@ -99,13 +98,10 @@ function detectQwen(home) {
   return { status: 'missing' };
 }
 
-function detectOpenCode(env, home, platform) {
+function detectOpenCode(env, home) {
   const candidates = [
     join(expandTilde(env.XDG_DATA_HOME?.trim(), home) || join(home, '.local', 'share'), 'opencode', 'auth.json'),
   ];
-  if (platform === 'win32' && env.LOCALAPPDATA?.trim()) {
-    candidates.push(join(env.LOCALAPPDATA.trim(), 'opencode', 'auth.json'));
-  }
   for (const file of candidates) {
     const auth = readJsonQuiet(file);
     if (!auth) continue;
@@ -117,10 +113,10 @@ function detectOpenCode(env, home, platform) {
   return { status: 'missing' };
 }
 
-export function detectOAuth(backendId, { env = process.env, home, platform = process.platform, dataDir, cachedStatus } = {}) {
+export function detectOAuth(backendId, { env = process.env, home, dataDir, cachedStatus } = {}) {
   const resolvedHome = resolveHome(env, home);
   switch (backendId) {
-    case 'claude': return detectClaude(env, resolvedHome, platform);
+    case 'claude': return detectClaude(env, resolvedHome);
     case 'codex': return detectCodex(env, resolvedHome);
     case 'acp:agy':
       if (cachedStatus === 'ok' || cachedStatus === 'missing') return { status: cachedStatus, detail: 'cli-status' };
@@ -128,7 +124,7 @@ export function detectOAuth(backendId, { env = process.env, home, platform = pro
     case 'acp:pi': return detectPi(env, resolvedHome, dataDir);
     case 'acp:gemini': return detectGemini(resolvedHome);
     case 'acp:qwen': return detectQwen(resolvedHome);
-    case 'acp:opencode': return detectOpenCode(env, resolvedHome, platform);
+    case 'acp:opencode': return detectOpenCode(env, resolvedHome);
     default: return { status: 'unknown' };
   }
 }

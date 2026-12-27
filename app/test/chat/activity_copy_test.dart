@@ -425,8 +425,6 @@ void main() {
     test('platform filtering includes only the active OS tips and never leaks other OS tips', () {
       final start = rareStart(rare: false);
       final androidOnly = androidTipPhrases.toSet();
-      final iosOnly = iosTipPhrases.toSet();
-      final ohosOnly = ohosTipPhrases.toSet();
 
       Set<String> sample(String? os) {
         final seen = <String>{};
@@ -443,23 +441,9 @@ void main() {
       final defaultSeen = sample(null);
       expect(defaultSeen, containsAll(universalTipPhrases));
       expect(defaultSeen.intersection(androidOnly), isEmpty);
-      expect(defaultSeen.intersection(iosOnly), isEmpty);
-      expect(defaultSeen.intersection(ohosOnly), isEmpty);
 
       final androidSeen = sample('android');
       expect(androidSeen.intersection(androidOnly), androidOnly);
-      expect(androidSeen.intersection(iosOnly), isEmpty);
-      expect(androidSeen.intersection(ohosOnly), isEmpty);
-
-      final iosSeen = sample('ios');
-      expect(iosSeen.intersection(iosOnly), iosOnly);
-      expect(iosSeen.intersection(androidOnly), isEmpty);
-      expect(iosSeen.intersection(ohosOnly), isEmpty);
-
-      final ohosSeen = sample('ohos');
-      expect(ohosSeen.intersection(ohosOnly), ohosOnly);
-      expect(ohosSeen.intersection(androidOnly), isEmpty);
-      expect(ohosSeen.intersection(iosOnly), isEmpty);
     });
 
     test('all zh and en tips are distinct, disjoint from fun copy and fit a single pill line', () {
@@ -481,8 +465,6 @@ void main() {
         final allTips = [
           ...universalTipPhrases,
           ...androidTipPhrases,
-          ...iosTipPhrases,
-          ...ohosTipPhrases,
         ];
         expect(allTips.toSet().length, allTips.length, reason: '${locale.languageCode} duplicate tip');
         final funPools = {...thinkingPhrases, ...waitingPhrases, ...writingPhrases, ...nightPhrases};

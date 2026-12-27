@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
-import '../runtime/local_paths.dart';
 import 'agent_workspace.dart';
 import 'session_hub.dart';
 import 'chat_state.dart';
@@ -686,7 +685,7 @@ class PhoneOutputsController extends Notifier<List<PhoneOutput>> {
   List<PhoneOutput> build() {
     final local = ref.watch(activeConnectionProvider.select((c) => c.value?.isLocal ?? false));
     final storage = ref.watch(settingsProvider.select((s) => s.phoneStorage));
-    _enabled = local && (storage || LocalPaths.noGuest);
+    _enabled = local && storage;
     if (_enabled) unawaited(refresh());
     return const [];
   }

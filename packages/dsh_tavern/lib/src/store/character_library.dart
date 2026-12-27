@@ -222,7 +222,7 @@ class CharacterLibrary {
         await FileSystemEntity.identical(directory.path, directory.path);
       } on PathNotFoundException catch (error) {
         final code = error.osError?.errorCode;
-        if ((code == 2 || (Platform.isWindows && code == 3)) &&
+        if ((code == 2) &&
             await FileSystemEntity.type(directory.path, followLinks: false) == FileSystemEntityType.notFound) {
           return const AuthoringResourceSnapshot(present: false);
         }
@@ -293,7 +293,7 @@ class CharacterLibrary {
       return _sameAuthoringCaptureBytes(before.bytes!, actual);
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
-      if (code == 2 || (Platform.isWindows && code == 3)) {
+      if (code == 2) {
         return false;
       }
       rethrow;
@@ -929,7 +929,7 @@ class CharacterLibrary {
       return true;
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
-      if (code == 2 || (Platform.isWindows && code == 3)) {
+      if (code == 2) {
         return false;
       }
       rethrow;
@@ -1283,7 +1283,7 @@ class CharacterLibrary {
         await FileSystemEntity.identical(directory.path, directory.path);
       } on PathNotFoundException catch (error) {
         final code = error.osError?.errorCode;
-        if (code != 2 && !(Platform.isWindows && code == 3)) {
+        if (code != 2) {
           rethrow;
         }
         if (await FileSystemEntity.type(directory.path, followLinks: false) != FileSystemEntityType.notFound) {
@@ -1386,7 +1386,7 @@ class CharacterLibrary {
         probe = await file.open(mode: FileMode.read);
       } on PathNotFoundException catch (error) {
         final code = error.osError?.errorCode;
-        if (code == 2 || (Platform.isWindows && code == 3)) return;
+        if (code == 2) return;
         rethrow;
       }
       await probe.close();

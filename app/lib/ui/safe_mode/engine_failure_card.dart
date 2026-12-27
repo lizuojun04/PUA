@@ -149,8 +149,8 @@ class FailureCardModel {
         ? (rescue.first, [...rescue.skip(1), FailureAction.retry])
         : (FailureAction.retry, rescue);
     return FailureCardModel(
-      title: appL10n.harmonyFailureUnclean,
-      body: appL10n.harmonyFailureUncleanHint,
+      title: appL10n.runtimeFailureUnclean,
+      body: appL10n.runtimeFailureUncleanHint,
       primary: primary,
       secondary: [...rest, FailureAction.background, FailureAction.showLog],
       tone: StatusTone.warn,
@@ -273,7 +273,7 @@ class EngineFailureCard extends ConsumerWidget {
             if (failure.causeUnknown && held) ...[
               const SizedBox(height: 8),
               Text(
-                l10n.harmonyFailureHeld,
+                l10n.runtimeFailureHeld,
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ],

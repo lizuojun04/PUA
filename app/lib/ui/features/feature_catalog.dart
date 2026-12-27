@@ -8,7 +8,6 @@ import '../../l10n/l10n.dart';
 import '../../plugins/native/native_icons.dart';
 import '../../plugins/native/native_state.dart';
 import '../../plugins/seams/seams.dart';
-import '../../state/android_features.dart';
 import '../../state/plugins_state.dart';
 import '../../state/slim_mode_state.dart';
 import '../common/feature_tile.dart';
@@ -19,7 +18,6 @@ import '../cordis/cordis_page.dart';
 import '../files/files_page.dart';
 import '../forum/forum_home_page.dart';
 import '../phone/phone_control_screen.dart';
-import '../phone/system_actions_page.dart';
 import '../plugins/plugin_detail_sheet.dart';
 import '../plugins/plugins_screen.dart';
 import '../plugins/seats/plugin_seat_page.dart';
@@ -387,31 +385,6 @@ final featureSections = <FeatureSection>[
   ], id: settingsFeatureSection),
 ];
 
-final _sectionsWithoutAndroid = <FeatureSection>[
-  for (final section in featureSections)
-    section.items.any((item) => item.id == 'phone')
-        ? FeatureSection.localized(
-            section.titleIn,
-            [
-              for (final item in section.items)
-                if (item.id != 'phone')
-                  item
-                else
-                  FeatureItem.localized(
-                    id: 'system-actions',
-                    title: (l10n) => l10n.catalogSystemActions,
-                    summary: (l10n) => l10n.catalogSystemActionsSummary,
-                    icon: AppIcons.phoneControl,
-                    tile: FeatureKind.phone,
-                    native: (_) => const SystemActionsPage(),
-                  ),
-            ],
-            note: section.note,
-            id: section.id,
-          )
-        : section,
-];
-
 String get pluginFeatureSection => appL10n.catalogPlugins;
 
 const _communityItems = {'forum', 'community'};
@@ -433,9 +406,8 @@ List<FeatureSection> _withoutCommunity(List<FeatureSection> sections) => [
 ];
 
 final featureSectionsProvider = Provider.autoDispose<List<FeatureSection>>((ref) {
-  final base = ref.watch(androidSystemFeaturesProvider) ? featureSections : _sectionsWithoutAndroid;
   final community = ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.community)));
-  final sections = community ? base : _withoutCommunity(base);
+  final sections = community ? featureSections : _withoutCommunity(featureSections);
   final plan = ref.watch(seatPlanProvider(const SeatRequest(slot: Slots.main, placement: SeatPlacement.page)));
   final items = plan.visible;
   if (items.isEmpty) return sections;

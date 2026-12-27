@@ -103,28 +103,6 @@ void main() {
     expect(container.read(remoteBackgroundOptionsProvider).value, (audio: false, location: true));
   });
 
-  test('HarmonyOS keeps the remote link with background audio unless turned off', () async {
-    SharedPreferences.setMockInitialValues({});
-    final calls = <String>[];
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(_channel, (call) async {
-      calls.add('${call.method}:${call.arguments}');
-      return null;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
-    final container = ProviderContainer(overrides: [operatingSystemProvider.overrideWithValue('ohos')]);
-    addTearDown(container.dispose);
-    container.listen(remoteBackgroundProvider, (_, _) {});
-    expect(await container.read(remoteBackgroundOptionsProvider.future), (audio: true, location: false));
-    await container.pump();
-    expect(calls, ['setRemoteAudio:true']);
-
-    await container.read(remoteBackgroundOptionsProvider.notifier).setAudio(false);
-    await container.pump();
-    expect(calls, ['setRemoteAudio:true', 'setRemoteAudio:false']);
-    expect(container.read(remoteBackgroundOptionsProvider).value?.audio, isFalse);
-  });
-
   test('arms only after the remote link connects, keeps recovery armed, then releases', () async {
     SharedPreferences.setMockInitialValues({ActiveHostController.prefsKey: _host.encode()});
     final signals = <bool>[];
@@ -282,59 +260,4 @@ void main() {
     expect(calls.where((c) => c.startsWith('setRemoteWorkActive')), isEmpty);
   });
 
-  test('ignores MissingPluginException on setRemoteWorkActive and skips it on ohos', () async {
-    final previousOverrides = HttpOverrides.current;
-    HttpOverrides.global = null;
-    addTearDown(() => HttpOverrides.global = previousOverrides);
-
-    SharedPreferences.setMockInitialValues({ActiveHostController.prefsKey: _host.encode()});
-    final calls = <String>[];
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(_channel, (call) async {
-      calls.add('${call.method}:${call.arguments}');
-      if (call.method == 'setRemoteWorkActive') throw MissingPluginException();
-      return null;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
-
-    final host = await CompanionSignalTestHost.start();
-    addTearDown(host.close);
-    final client = _Client(await host.connect());
-    final link = _Link();
-    addTearDown(link.close);
-
-    final ohosContainer = ProviderContainer(
-      overrides: [
-        operatingSystemProvider.overrideWithValue('ohos'),
-        hostLinkProvider(_host).overrideWithValue(link),
-      ],
-    );
-    ohosContainer.listen(remoteBackgroundProvider, (_, _) {});
-    await ohosContainer.read(activeHostProvider.notifier).ready;
-    link.setPhase(HostLinkPhase.connected, client: client);
-    await Future<void>.delayed(Duration.zero);
-    await ohosContainer.pump();
-    await host.proof(client, session: 'ohos-turn', running: true);
-    expect(calls, ['setRemoteAudio:true', 'setRemoteActive:true']);
-    ohosContainer.dispose();
-    await Future<void>.delayed(Duration.zero);
-    expect(calls, ['setRemoteAudio:true', 'setRemoteActive:true', 'setRemoteActive:false']);
-
-    calls.clear();
-    final androidContainer = ProviderContainer(
-      overrides: [
-        operatingSystemProvider.overrideWithValue('android'),
-        hostLinkProvider(_host).overrideWithValue(link),
-      ],
-    );
-    addTearDown(androidContainer.dispose);
-    androidContainer.listen(remoteBackgroundProvider, (_, _) {});
-    await androidContainer.read(activeHostProvider.notifier).ready;
-    link.setPhase(HostLinkPhase.connected, client: client);
-    await Future<void>.delayed(Duration.zero);
-    await androidContainer.pump();
-    client.snapshots.single.complete(const []);
-    await host.proof(client, session: 'android-turn', running: true);
-    expect(calls, ['setRemoteActive:true', 'setRemoteWorkActive:true']);
-  });
 }

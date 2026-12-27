@@ -31,7 +31,6 @@ class PetOverlayStatus {
     this.sdk = 0,
     this.manufacturer = '',
     this.refused = false,
-    this.ios = false,
     this.usable = false,
     this.keepingAlive = false,
     this.pipActive = false,
@@ -51,7 +50,6 @@ class PetOverlayStatus {
     interactive: m['interactive'] is bool ? m['interactive']! as bool : null,
     sdk: (m['sdk'] as num?)?.toInt() ?? 0,
     manufacturer: m['manufacturer'] is String ? m['manufacturer']! as String : '',
-    ios: m['platform'] == 'ios',
     usable: m['usable'] == true,
     keepingAlive: m['keepingAlive'] == true,
     pipActive: m['active'] == true,
@@ -81,7 +79,6 @@ class PetOverlayStatus {
 
 
 
-  final bool ios;
 
   final bool usable;
 
@@ -104,7 +101,6 @@ class PetOverlayStatus {
     sdk: sdk,
     manufacturer: manufacturer,
     refused: refused ?? this.refused,
-    ios: ios,
     usable: usable,
     keepingAlive: keepingAlive,
     pipActive: pipActive,
@@ -128,7 +124,6 @@ class PetOverlayStatus {
       other.sdk == sdk &&
       other.manufacturer == manufacturer &&
       other.refused == refused &&
-      other.ios == ios &&
       other.usable == usable &&
       other.keepingAlive == keepingAlive &&
       other.pipActive == pipActive &&
@@ -148,7 +143,6 @@ class PetOverlayStatus {
     sdk,
     manufacturer,
     refused,
-    ios,
     usable,
     keepingAlive,
     pipActive,
@@ -203,18 +197,6 @@ class PetOverlayChannel {
   Future<bool> requestPermission() => _bool('requestPermission');
 
   Future<bool> openAppDetails() => _bool('openAppDetails');
-
-  Future<PetOverlayStatus> iosStep(String method, [Map<String, Object?>? args]) async {
-    try {
-      final raw = await channel.invokeMethod<Object?>(method, args);
-      if (raw is Map) return PetOverlayStatus.fromMap(raw);
-    } on MissingPluginException {
-      return const PetOverlayStatus.unavailable();
-    } on PlatformException catch (_) {}
-    return status();
-  }
-
-  Future<bool> startPictureInPicture() => _bool('startPictureInPicture');
 
   Stream<PetOverlayStatus> get statusChanges {
     _listen();
@@ -335,17 +317,4 @@ class PetOverlayController extends Notifier<PetOverlayStatus> {
   }
 
   Future<bool> openAppDetails() => _channel.openAppDetails();
-
-  Future<void> iosSetEnabled(bool on) async => _set(await _channel.iosStep('setEnabled', {'enabled': on}));
-
-  Future<void> iosSetAlwaysShow(bool on) async => _set(await _channel.iosStep('setAlwaysShow', {'on': on}));
-
-  Future<void> iosResume() async => _set(await _channel.iosStep('unsnooze'));
-
-  Future<void> iosReviewPausedTask() async => _set(await _channel.iosStep('reviewPausedTask'));
-
-  Future<void> iosStart() async {
-    await _channel.startPictureInPicture();
-    _set(await _channel.status());
-  }
 }

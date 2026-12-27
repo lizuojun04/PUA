@@ -9,7 +9,6 @@ import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/window.dart';
 import 'package:dsh_app/desktop/ui/window_controls.dart' show windowControlsProvider;
 import 'package:dsh_app/launch/launch_state.dart';
-import 'package:dsh_app/runtime/local_paths.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/connection_state.dart' show activeConnectionProvider;
 import 'package:dsh_app/state/locale_state.dart';
@@ -46,7 +45,7 @@ Future<void> main() async {
   await windowManager.setSize(_size);
   await windowManager.setPosition(const Offset(-20000, -20000));
   await windowManager.show(inactive: true);
-  await Future.wait([AppLanguageController.load(), LaunchController.begin(), LocalPaths.load()]);
+  await Future.wait([AppLanguageController.load(), LaunchController.begin()]);
   runApp(
     RepaintBoundary(
       key: _key,

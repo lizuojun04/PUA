@@ -52,7 +52,7 @@ String failureOneLiner(RuntimeFailure f) {
     FailureKind.startupFailed => appL10n.stateSafeStartupFailed,
     FailureKind.crashedEarly => appL10n.stateSafeCrashedEarly,
     FailureKind.crashedLate => appL10n.stateSafeCrashedLate,
-    FailureKind.killed => f.causeUnknown ? appL10n.harmonyEngineUnclean : appL10n.stateSafeKilled,
+    FailureKind.killed => f.causeUnknown ? appL10n.runtimeEngineUnclean : appL10n.stateSafeKilled,
     FailureKind.noSpace => appL10n.commonStorageFull,
   };
   if (f.causeUnknown) return what;
@@ -70,8 +70,8 @@ String failureOneLiner(RuntimeFailure f) {
   return what;
 }
 
-String repairPrompt(RuntimeStatus status, {bool harmony = false}) {
+String repairPrompt(RuntimeStatus status) {
   final f = status.mainFailure ?? status.failure;
   final what = f == null ? appL10n.stateSafeManualEntry : failureOneLiner(f);
-  return harmony ? appL10n.harmonySafeRepairPrompt(what) : appL10n.stateSafeRepairPrompt(what);
+  return appL10n.stateSafeRepairPrompt(what);
 }

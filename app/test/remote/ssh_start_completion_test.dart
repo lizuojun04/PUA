@@ -405,7 +405,6 @@ void main() {
   for (final exitCode in [0, 70]) {
     test(
       'the real POSIX trap preserves exit $exitCode and follows both outputs',
-      skip: Platform.isWindows ? 'needs /bin/sh' : false,
       () async {
         final home = Directory.systemTemp.createTempSync('dsh-start-completion-');
         final h = _Harness();
@@ -488,54 +487,7 @@ void main() {
     });
   });
 
-  const windowsBanner = 'SSH-2.0-OpenSSH_for_Windows_9.5';
-  final plainWindowsCommand = RegExp(r'^powershell -NoProfile -NonInteractive -EncodedCommand [A-Za-z0-9+/]+=*$');
-
-  testWidgets('a Windows host gets one plain command and the exact script on stdin', (tester) async {
-    await _using(tester, banner: windowsBanner, (h) async {
-      const script = "printf 'a\\nb\\n'\nfor c in x \\\n  y; do echo \"\$c\"; done\necho '中文'\n";
-      final result = _Outcome<RemoteExecResult>(h.transport.run(script));
-      await tester.pump();
-      expect(h.execution.command, matches(plainWindowsCommand));
-      expect(h.execution.script, 'unset DSHAPP_SCRIPT\n$script\n');
-      expect(h.execution.stdinClosed, isTrue);
-      h.execution.channel.text('a\nb\n中文\n');
-      h.execution.channel.text('warning\n', stderr: true);
-      h.execution.channel.finish(3);
-      await tester.pump();
-      expect(result.value?.stdout, 'a\nb\n中文\n');
-      expect(result.value?.stderr, 'warning\n');
-      expect(result.value?.exitCode, 3);
-    });
-  });
-
-  testWidgets('Windows startup takes its frames and Windows home from the script on stdin', (tester) async {
-    await _using(tester, banner: windowsBanner, (h) async {
-      final result = _Outcome(h.bootstrap.runningPua());
-      await tester.pump();
-      expect(h.execution.command, matches(plainWindowsCommand));
-      expect(h.execution.script, contains('cygpath -m "\$USERPROFILE"'));
-      h.execution.channel.text('DSHAPP home C:/Users/me\nDSHAPP started 42\n$_url');
-      h.execution.frames();
-      await tester.pump();
-      expect(result.value?.token, 'synthetic-full-token');
-      expect(result.value?.home, 'C:/Users/me');
-      expect(h.execution.channel.closeRequests, 1);
-    });
-  });
-
-  testWidgets('a Windows host without Git Bash is told to install Git for Windows', (tester) async {
-    await _using(tester, banner: windowsBanner, (h) async {
-      final result = _Outcome(h.bootstrap.runningPua());
-      await tester.pump();
-      h.execution.channel.text('PUA found no Git Bash on this Windows host.\n', stderr: true);
-      h.execution.channel.finish(127);
-      await tester.pump();
-      expect((result.error! as AgentHostException).kind, AgentHostFailure.noShell);
-    });
-  });
-
-  testWidgets('Linux, macOS and Cygwin servers keep sh -lc with nothing on stdin', (tester) async {
+  testWidgets('Linux servers keep sh -lc with nothing on stdin', (tester) async {
     await _using(tester, banner: 'SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.5', (h) async {
       final result = _Outcome<RemoteExecResult>(h.transport.run('echo hi'));
       await tester.pump();
@@ -547,38 +499,4 @@ void main() {
       expect(result.value?.exitCode, 0);
     });
   });
-
-  for (final exitCode in [0, 70]) {
-    test(
-      'the bash half of the Windows launcher preserves exit $exitCode and both frames',
-      skip: !File('/bin/bash').existsSync() ? 'needs /bin/bash' : false,
-      () async {
-        final home = Directory.systemTemp.createTempSync('dsh-git-bash-');
-        final h = _Harness(banner: windowsBanner);
-        try {
-          final badHome = File('${home.path}/not-a-directory')..writeAsStringSync('synthetic');
-          final result = _Outcome(h.command(exitCode == 0 ? home.path : badHome.path, exitCode));
-          await pumpEventQueue();
-          expect(h.execution.stdinClosed, isTrue);
-          final launcher = base64.decode(h.execution.command.split(' ').last);
-          final source = RegExp(r"""'-l -c "([^"]+)"'""").firstMatch(
-            String.fromCharCodes([for (var i = 0; i < launcher.length; i += 2) launcher[i] | launcher[i + 1] << 8]),
-          )!;
-          final ran = await Process.run(
-            '/bin/bash',
-            ['-c', source[1]!],
-            environment: {'DSHAPP_SCRIPT': h.execution.stdin.trim()},
-          );
-          expect(ran.exitCode, exitCode, reason: '${ran.stderr}');
-          expect(ran.stdout, endsWith(h.execution.frame(status: exitCode)));
-          expect(ran.stderr, endsWith(h.execution.frame(stderr: true, status: exitCode)));
-          expect(ran.stdout, contains('home ${exitCode == 0 ? home.path : badHome.path}'));
-          expect(result.settled, isFalse);
-        } finally {
-          await h.dispose();
-          home.deleteSync(recursive: true);
-        }
-      },
-    );
-  }
 }

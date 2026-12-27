@@ -21,10 +21,9 @@ void main() {
   group('slash commands', () {
     final all = mergeSlashCommands(testHostCommands);
 
-    test('/export: Android says 下载; HarmonyOS, where the system asks where, says 保存到文件', () {
+    test('/export describes the Android downloads folder', () {
       String export(List<SlashCommand> commands) => commands.firstWhere((c) => c.name == 'export').description;
       expect(export(all), '把这个对话的完整记录打包成 ZIP，分享或存到「下载」');
-      expect(export(mergeSlashCommands(testHostCommands, harmony: true)), '把这个对话的完整记录打包成 ZIP，分享或保存到文件');
 
       String palette(String os) {
         final container = ProviderContainer(
@@ -38,7 +37,6 @@ void main() {
       }
 
       expect(palette('android'), '把这个对话的完整记录打包成 ZIP，分享或存到「下载」');
-      expect(palette('ohos'), '把这个对话的完整记录打包成 ZIP，分享或保存到文件');
     });
 
     test('catalog: Chinese faces by definitionId, Web-only /export hidden', () {

@@ -28,7 +28,6 @@ class _UsageNoticeRowState extends ConsumerState<UsageNoticeRow> {
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(operatingSystemProvider) == 'ohos') return const SizedBox.shrink();
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final enabled = ref.watch(usageStatsProvider.select((s) => s.enabled));

@@ -347,7 +347,7 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
         settingsText = await settingsFile.readAsString();
       } on PathNotFoundException catch (error) {
         final code = error.osError?.errorCode;
-        if (code != 2 && (!Platform.isWindows || code != 3)) {
+        if (code != 2) {
           rethrow;
         }
         if (await FileSystemEntity.type(settingsFile.path) != FileSystemEntityType.notFound) {
@@ -3180,7 +3180,7 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
       return AuthoringResourceSnapshot(present: true, rawText: text.rawText);
     } on PathNotFoundException catch (error) {
       final code = error.osError?.errorCode;
-      if (code != 2 && (!Platform.isWindows || code != 3)) rethrow;
+      if (code != 2) rethrow;
       return const AuthoringResourceSnapshot(present: false);
     }
   }
@@ -3248,7 +3248,7 @@ class TavernEngine implements Tavern, TavernSPresetLogApi, TavernSPresetPageLife
           probe = await file.open(mode: FileMode.read);
         } on PathNotFoundException catch (error) {
           final code = error.osError?.errorCode;
-          if (code != 2 && (!Platform.isWindows || code != 3)) {
+          if (code != 2) {
             rethrow;
           }
         }

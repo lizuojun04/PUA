@@ -62,7 +62,7 @@ Tap **Workspace** in a conversation sidebar to browse files. AgentHub resolves t
 - **Import existing configurations.** Review supported CLI entries under **Discovered MCP servers**. When you confirm a migration, the app backs up the original file and removes the imported entry to prevent duplicate loading.
 - **Share a workspace.** MCP permissions cover calls routed through the app. Agents share a filesystem and can read accessible workspace and CLI files, which makes session migration possible. There is no per-agent filesystem sandbox. Install only trusted engines and tools, and enter credentials in settings.
 
-See the [architecture and source map](docs/architecture.md) for details. The diagram covers the normal Android APK startup path. [iOS](app/ios/README.md) and [native HarmonyOS](app/ohos/README.md) use separate runtimes.
+The diagram covers normal Android APK startup. See the [architecture and source map](docs/architecture.md) for the Linux desktop and terminal entry points.
 
 ## Linux desktop
 

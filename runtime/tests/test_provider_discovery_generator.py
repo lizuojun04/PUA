@@ -55,7 +55,7 @@ class ProviderDiscoveryGenerator(unittest.TestCase):
         self.assertEqual(names, ['dsh-api-remotes.diff', 'dsh-llm-pi-ai.diff', 'dsh-llm.diff'])
         pins = json.loads((self.output / 'pins.json').read_text(encoding='utf-8'))
         self.assertEqual(pins['schema'], 2)
-        self.assertEqual(pins['targetSets'], {'android': names, 'ohos': names})
+        self.assertEqual(pins['targetSets'], {'android': names})
         seen = set()
         for name in names:
             self.assertEqual(list(pins['patches'][name]), [generator.DSH_VERSION])

@@ -3,7 +3,6 @@
 
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -90,7 +89,7 @@ SystemUiOverlayStyle dshSystemOverlay(Brightness brightness) {
 }
 
 @visibleForTesting
-TargetPlatform? themePlatformFor(String os) => os == 'ohos' ? TargetPlatform.android : null;
+TargetPlatform? themePlatformFor(String os) => null;
 
 ThemeData _build(
   ColorScheme scheme,
@@ -137,7 +136,6 @@ ThemeData _build(
 
   return ThemeData(
     useMaterial3: true,
-    adaptations: const [_SwitchAdaptation()],
     platform: themePlatformFor(Platform.operatingSystem),
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
@@ -150,7 +148,7 @@ ThemeData _build(
     visualDensity: VisualDensity.standard,
     splashFactory: fluid
         ? AppInkGlow.splashFactory
-        : (defaultTargetPlatform == TargetPlatform.iOS ? NoSplash.splashFactory : null),
+        : (null),
     splashColor: scheme.primary.withValues(alpha: 0.08),
     highlightColor: scheme.primary.withValues(alpha: 0.04),
     hoverColor: scheme.onSurface.withValues(alpha: 0.04),
@@ -508,17 +506,4 @@ ThemeData _build(
       crossAxisMargin: 2,
     ),
   );
-}
-
-class _SwitchAdaptation extends Adaptation<SwitchThemeData> {
-  const _SwitchAdaptation();
-
-  @override
-  SwitchThemeData adapt(ThemeData theme, SwitchThemeData defaultValue) => theme.platform == TargetPlatform.iOS
-      ? SwitchThemeData(
-          thumbColor: defaultValue.thumbColor,
-          trackColor: defaultValue.trackColor,
-          trackOutlineColor: defaultValue.trackOutlineColor,
-        )
-      : defaultValue;
 }

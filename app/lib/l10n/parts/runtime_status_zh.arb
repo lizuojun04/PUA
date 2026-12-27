@@ -1,0 +1,21 @@
+{
+  "@@locale": "zh",
+  "runtimeNotifyWhy": "应用在运行时，回复跑完、需要确认会提醒你",
+  "runtimePausedInBackground": "对话在后台可能暂停过",
+  "runtimeSchedulesLocal": "本机定时任务仅在应用运行时触发；应用挂起期间到点不会执行",
+  "runtimePageUnavailable": "这个版本没有这个页面",
+  "runtimeSearchUnavailable": "这个版本没有这项功能",
+  "runtimeEngineUnclean": "没有正常退出",
+  "runtimeFailureUnclean": "引擎没有正常退出",
+  "runtimeFailureUncleanHint": "可能是被系统回收、手动关闭，或引擎异常，具体原因不明。",
+  "runtimeFailureHeld": "已连续异常多次，引擎暂停自动启动。可手动重试，或换方式启动。",
+  "runtimeUpdateNoticeTitle": "到发布页看获取方式",
+  "runtimeUpdateNoticeText": "请在发布页查看安装说明。",
+  "runtimeUpdateNoticeNoPage": "这个版本没有给出下载页，过些时候再看看。",
+  "runtimeTerminalNoPty": "这个引擎没有交互终端，可连 SSH 主机",
+  "runtimePluginRemoveRefused": "这个引擎不能卸载插件",
+  "runtimePluginRefusedHint": "可以开关随包插件，或连接电脑管理插件",
+  "runtimeSaved": "已保存",
+  "runtimeReminderSet": "已设提醒",
+  "runtimeReminderRefused": "系统未接受提醒，未设置（可能达上限或本版未开通）。"
+}

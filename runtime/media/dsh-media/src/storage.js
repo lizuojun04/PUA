@@ -48,8 +48,7 @@ async function syncDirectory(path) {
     handle = await open(path, constants.O_RDONLY | (constants.O_DIRECTORY ?? 0));
     await handle.sync();
   } catch (error) {
-    if (['EINVAL', 'ENOTSUP', 'EOPNOTSUPP'].includes(error?.code)
-      || (process.platform === 'win32' && ['EPERM', 'EISDIR'].includes(error?.code))) {
+    if (['EINVAL', 'ENOTSUP', 'EOPNOTSUPP'].includes(error?.code)) {
       fail('unsupported_backend');
     }
     throw error;

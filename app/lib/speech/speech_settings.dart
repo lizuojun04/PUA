@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../companion/companion_voice_source.dart';
-import '../secrets/secure_storage.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'speech_audio.dart';
 
 const speechVoiceKeys = VoiceSettingsKeys(
@@ -45,7 +45,7 @@ class CloudAsrSettings {
 class CloudAsrController extends Notifier<CloudAsrSettings> {
   static const _plainKey = 'speech_asr_cloud_v1';
   static const _secretKey = 'speech_asr_cloud_key';
-  static const _secure = AppSecureStorage();
+  static const _secure = FlutterSecureStorage();
   late Future<void> _loaded;
 
   @override

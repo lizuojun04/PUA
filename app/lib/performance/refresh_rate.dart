@@ -29,16 +29,11 @@ class RefreshRateService {
   @visibleForTesting
   static MethodChannel channel = const MethodChannel('dsh/app');
 
-  @visibleForTesting
-  static String operatingSystem = Platform.operatingSystem;
-
   static const idleAfter = Duration(milliseconds: 700);
 
   static const motionGap = Duration(milliseconds: 45);
 
   static const motionFrames = 2;
-
-  static const renewEvery = Duration(seconds: 1);
 
   RefreshRateMode _mode = RefreshRateMode.auto;
   bool _active = false;
@@ -49,7 +44,6 @@ class RefreshRateService {
   DateTime _anchorAt = DateTime(0);
   Duration _heldAt = Duration.zero;
   Duration _lastFrame = Duration.zero;
-  Duration _renewedAt = Duration.zero;
   int _motionRun = 0;
   int _passiveTickers = 0;
   bool _passiveFrame = false;
@@ -62,7 +56,7 @@ class RefreshRateService {
   int get passiveTickerCount => _passiveTickers;
 
   void start() {
-    if (_started || _systemDecides) return;
+    if (_started) return;
     _started = true;
     if (!_testing) {
       WidgetsBinding.instance.addPersistentFrameCallback(_onFrame);
@@ -91,12 +85,8 @@ class RefreshRateService {
 
   static bool get _testing => Platform.environment.containsKey('FLUTTER_TEST');
 
-  static bool get _renews => operatingSystem == 'ohos';
-
-  static bool get _systemDecides => operatingSystem == 'ios';
-
   Future<void> setMode(RefreshRateMode mode) async {
-    if (_mode == mode || _systemDecides) return;
+    if (_mode == mode) return;
     _mode = mode;
     _idle?.cancel();
     _idle = null;
@@ -121,9 +111,8 @@ class RefreshRateService {
     _lastFrame = timeStamp;
     if (_motionRun < motionFrames) return;
     _hold(timeStamp);
-    if (_active && (!_renews || timeStamp - _renewedAt < renewEvery)) return;
+    if (_active) return;
     _active = true;
-    _renewedAt = timeStamp;
     _sendActive(true);
   }
 
@@ -181,7 +170,6 @@ class RefreshRateService {
     _active = false;
     _started = false;
     _lastFrame = Duration.zero;
-    _renewedAt = Duration.zero;
     _motionRun = 0;
     _passiveTickers = 0;
     _passiveFrame = false;

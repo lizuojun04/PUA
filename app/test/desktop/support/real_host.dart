@@ -30,7 +30,7 @@ class RealHost {
       'PATH': [
         File('${Process.runSync('node', ['-p', 'process.execPath']).stdout}'.trim()).parent.path,
         ...onPath,
-      ].join(Platform.isWindows ? ';' : ':'),
+      ].join(':'),
       'PUA_GATEWAY_HOST': '127.0.0.1',
       'PUA_NO_HOST_ENV_PROBE': '1',
       'APPDATA': '${home.path}/appdata',

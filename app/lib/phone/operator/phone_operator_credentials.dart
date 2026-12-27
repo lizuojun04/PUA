@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
 
-import '../../secrets/secure_storage.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'phone_operator_config.dart';
 
 class PhoneOperatorCredentialStore {
   const PhoneOperatorCredentialStore();
-  static const _storage = AppSecureStorage();
+  static const _storage = FlutterSecureStorage();
   static String _key(String route) => 'phone_operator_binding_$route';
 
   Future<PhoneOperatorCredentialBinding?> read(String route) async {

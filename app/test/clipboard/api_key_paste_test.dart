@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/settings_state.dart';
@@ -52,67 +51,4 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('HarmonyOS: the system paste button\'s text, spaces gone, cursor at the end', (tester) async {
-    final paste = FakePaste(tester, reply: FakePaste.text(' sk-a b\n'), flutterText: 'wrong');
-    await pump(tester, os: 'ohos');
-    await tapPaste(tester);
-    expect(value(tester).text, 'sk-ab');
-    expect(value(tester).selection, const TextSelection.collapsed(offset: 5));
-    expect(paste.flutterReads, 0);
-    expect(paste.reads, hasLength(1));
-    expect(find.byType(SnackBar), findsNothing);
-  });
-
-  testWidgets('HarmonyOS: only blank on the clipboard leaves the field empty', (tester) async {
-    FakePaste(tester, reply: FakePaste.text(' \n'));
-    await pump(tester, os: 'ohos');
-    await tapPaste(tester);
-    expect(value(tester).text, isEmpty);
-  });
-
-  testWidgets('HarmonyOS: backed out of, nothing happens and nothing is said', (tester) async {
-    FakePaste(tester, reply: {'status': 'cancelled'});
-    await pump(tester, os: 'ohos');
-    await tapPaste(tester);
-    expect(value(tester).text, isEmpty);
-    expect(find.byType(SnackBar), findsNothing);
-  });
-
-  testWidgets('HarmonyOS: refused with the native toast up, no second notice', (tester) async {
-    FakePaste(tester, reply: {'status': 'denied', 'shown': true});
-    await pump(tester, os: 'ohos');
-    await tapPaste(tester);
-    expect(value(tester).text, isEmpty);
-    expect(find.byType(SnackBar), findsNothing);
-  });
-
-  testWidgets('HarmonyOS: no window to show one in, the page says it', (tester) async {
-    FakePaste(tester, reply: {'status': 'unavailable'});
-    await pump(tester, os: 'ohos');
-    await tapPaste(tester);
-    expect(value(tester).text, isEmpty);
-    expect(find.text('读不到剪贴板，请重试或手动输入'), findsOneWidget);
-    await tester.pumpAndSettle(const Duration(seconds: 3));
-  });
-
-  testWidgets('HarmonyOS: leaving the page closes the window, and the late text goes nowhere', (tester) async {
-    final paste = FakePaste(tester, reply: FakePaste.text('sk-late'))..gate = Completer<void>();
-    await pump(tester, os: 'ohos');
-    await tapPaste(tester);
-    await tester.pumpWidget(
-      goldenApp(
-        home: const SizedBox(),
-        brightness: Brightness.light,
-        overrides: [
-          operatingSystemProvider.overrideWithValue('ohos'),
-          settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
-        ],
-      ),
-    );
-    await tester.pump();
-    expect(paste.cancels, contains(paste.reads.single));
-    paste.gate!.complete();
-    await tester.pump();
-    expect(tester.takeException(), isNull);
-  });
 }

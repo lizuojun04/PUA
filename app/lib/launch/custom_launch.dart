@@ -4,7 +4,6 @@ import 'dart:ui';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../runtime/container_paths.dart';
 
 enum LaunchMediaKind {
   image,
@@ -191,24 +190,9 @@ class CustomLaunch {
       final store = prefs ?? await SharedPreferences.getInstance();
       final raw = store.getString(prefsKey);
       if (raw == null) return null;
-      var json = Map<String, Object?>.from(jsonDecode(raw) as Map);
-      final paths = ContainerPaths.enabled ? await ContainerPaths.load() : null;
-      if (paths != null) {
-        final relocated = await paths.decodeOwned(json, 'launch');
-        if (relocated == null) return null;
-        json = relocated;
-      }
+      final json = Map<String, Object?>.from(jsonDecode(raw) as Map);
       final custom = fromJson(json);
       if (custom == null || !File(custom.path).existsSync()) return null;
-      if (paths != null) {
-        final saved = jsonEncode(await paths.encodeOwned(custom.toJson(), 'launch'));
-        if (saved != raw) {
-          try {
-            await store.setString(prefsKey, saved);
-          } catch (_) {
-          }
-        }
-      }
       return custom;
     } catch (_) {
       return null;
@@ -217,10 +201,7 @@ class CustomLaunch {
 
   static Future<bool> save(CustomLaunch custom) async {
     final prefs = await SharedPreferences.getInstance();
-    final json = ContainerPaths.enabled
-        ? await (await ContainerPaths.load()).encodeOwned(custom.toJson(), 'launch')
-        : custom.toJson();
-    return prefs.setString(prefsKey, jsonEncode(json));
+    return prefs.setString(prefsKey, jsonEncode(custom.toJson()));
   }
 
   static Future<void> clear() async {

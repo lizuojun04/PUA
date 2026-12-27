@@ -47,7 +47,7 @@ class _RemoteCarrier extends DshCarrier {
 }
 
 void main() {
-  test('AgentBackendInfo parses v1 scan fields, getters, WSL matches and summary roundtrip', () {
+  test('AgentBackendInfo parses v1 scan fields, getters and summary roundtrip', () {
     final full = AgentBackendInfo.fromJson({
       'id': 'claude',
       'label': 'Claude Code',
@@ -63,20 +63,6 @@ void main() {
       'diagnostic': 'SDK missing',
       'overridePath': r'C:\custom\claude.exe',
       'cliFound': true,
-      'wslMatches': [
-        {
-          'distro': 'Ubuntu',
-          'executablePath': '/home/dev/.local/bin/claude',
-          'version': '2.1.346',
-          'source': 'local-bin',
-          'state': 'running',
-        },
-        {
-          'distro': 'Debian',
-          'executablePath': '/usr/local/bin/claude',
-          'state': 'asleep',
-        },
-      ],
     });
     expect(full.effectiveStatus, 'needs-component');
     expect(full.isNeedsComponent, isTrue);
@@ -89,12 +75,6 @@ void main() {
     expect(full.offPath, isTrue);
     expect(full.diagnostic, 'SDK missing');
     expect(full.overridePath, r'C:\custom\claude.exe');
-    expect(full.hasWslMatches, isTrue);
-    expect(full.wslMatches.length, 2);
-    expect((full.wslMatches[0].distro, full.wslMatches[0].isRunning, full.wslMatches[0].version),
-        ('Ubuntu', true, '2.1.346'));
-    expect((full.wslMatches[1].distro, full.wslMatches[1].isAsleep, full.wslMatches[1].version),
-        ('Debian', true, null));
 
     final roundtrip = AgentBackendInfo.fromJson(full.toSummaryJson());
     expect(roundtrip.id, full.id);
@@ -103,10 +83,9 @@ void main() {
     expect(roundtrip.source, full.source);
     expect(roundtrip.offPath, full.offPath);
     expect(roundtrip.overridePath, full.overridePath);
-    expect(roundtrip.wslMatches.length, 2);
   });
 
-  test('AgentBackendInfo stays compatible with legacy Hosts omitting status and WSL fields', () {
+  test('AgentBackendInfo stays compatible with legacy Hosts omitting status fields', () {
     final legacyClaudeWithCli = AgentBackendInfo.fromJson({
       'id': 'claude',
       'label': 'Claude Code',
@@ -118,7 +97,6 @@ void main() {
     expect(legacyClaudeWithCli.status, isNull);
     expect(legacyClaudeWithCli.cliFound, isTrue);
     expect(legacyClaudeWithCli.isNeedsComponent, isTrue);
-    expect(legacyClaudeWithCli.wslMatches, isEmpty);
 
     final legacyAbsent = AgentBackendInfo.fromJson({
       'id': 'codex',
@@ -155,10 +133,7 @@ void main() {
     expect(checking.cliFound, isTrue);
   });
 
-  test('AgentBackendsSnapshot parses optional WSL snapshot and strips live sessions in summary', () {
-    final legacy = AgentBackendsSnapshot.fromJson({'backends': const <Object?>[], 'live': const <Object?>[]});
-    expect(legacy.wsl, isNull);
-
+  test('AgentBackendsSnapshot strips live sessions in summary', () {
     final snapshot = AgentBackendsSnapshot.fromJson({
       'backends': [
         {'id': 'claude', 'label': 'Claude Code', 'kind': 'native', 'installed': true, 'status': 'ready'},
@@ -166,47 +141,14 @@ void main() {
       'live': [
         {'key': 'claude/s1', 'backendId': 'claude', 'sessionId': 's1', 'cwd': '/w', 'status': 'running'},
       ],
-      'wsl': {
-        'available': true,
-        'enabled': true,
-        'distros': [
-          {
-            'name': 'Ubuntu',
-            'state': 'running',
-            'probedAt': 1734500000000,
-            'clis': [
-              {
-                'backendId': 'claude',
-                'command': 'claude',
-                'executablePath': '/home/dev/.local/bin/claude',
-                'version': '2.1.346',
-                'source': 'local-bin',
-              },
-            ],
-          },
-          {
-            'name': 'Arch',
-            'state': 'asleep',
-            'clis': const <Object?>[],
-          },
-        ],
-      },
     });
-    final wsl = snapshot.wsl!;
-    expect((wsl.available, wsl.enabled, wsl.hasRunningDistros, wsl.hasClis), (true, true, true, true));
-    expect(wsl.distros.length, 2);
-    expect(wsl.distros[0].isRunning, isTrue);
-    expect(wsl.distros[0].probedAt, DateTime.fromMillisecondsSinceEpoch(1734500000000));
-    expect(wsl.distros[0].clis.single.backendId, 'claude');
-    expect(wsl.distros[1].isAsleep, isTrue);
 
     final summary = AgentBackendsSnapshot.fromJson(snapshot.toSummaryJson());
     expect(summary.live, isEmpty);
     expect(summary.backends.single.id, 'claude');
-    expect(summary.wsl?.distros.length, 2);
   });
 
-  test('agentBackends passes mode and wsl over HTTP and Remote carriers', () async {
+  test('agentBackends passes mode over HTTP and Remote carriers', () async {
     final queries = <Map<String, String>>[];
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
@@ -215,29 +157,23 @@ void main() {
       req.response
         ..statusCode = 200
         ..headers.contentType = ContentType.json
-        ..write(jsonEncode({
-          'v': 1,
-          'backends': [
-            {'id': 'codex', 'label': 'Codex', 'kind': 'native', 'installed': false, 'status': 'checking'},
-          ],
-          'live': const <Object?>[],
-          'wsl': {'available': false, 'enabled': false, 'distros': const <Object?>[]},
-        }))
+        ..write(
+          jsonEncode({
+            'v': 1,
+            'backends': [
+              {'id': 'codex', 'label': 'Codex', 'kind': 'native', 'installed': false, 'status': 'checking'},
+            ],
+            'live': const <Object?>[],
+          }),
+        )
         ..close();
     });
 
     final httpClient = DshClient(DshConnection(Uri.parse('http://127.0.0.1:${server.port}')));
     addTearDown(httpClient.close);
-    final fast = await httpClient.agentBackends(lang: 'en', refresh: true, mode: 'fast', wsl: false, only: ['codex']);
+    final fast = await httpClient.agentBackends(lang: 'en', refresh: true, mode: 'fast', only: ['codex']);
     expect(fast.backends.single.isChecking, isTrue);
-    expect(fast.wsl?.available, isFalse);
-    expect(queries.single, {
-      'lang': 'en',
-      'refresh': '1',
-      'only': '["codex"]',
-      'mode': 'fast',
-      'wsl': '0',
-    });
+    expect(queries.single, {'lang': 'en', 'refresh': '1', 'only': '["codex"]', 'mode': 'fast'});
 
     final remoteCalls = <Map<String, Object?>>[];
     final carrier = _RemoteCarrier((endpoint, args) {
@@ -245,7 +181,10 @@ void main() {
       final req = (args['request']! as Map).cast<String, Object?>();
       remoteCalls.add(req);
       if (req['op'] == 'backend-launch-args') {
-        return {'ok': true, 'result': {'args': req['args'] ?? '--example'}};
+        return {
+          'ok': true,
+          'result': {'args': req['args'] ?? '--example'},
+        };
       }
       if (req['op'] == 'backend-path-set') {
         return {
@@ -269,7 +208,7 @@ void main() {
       if (req['op'] == 'settings') {
         return {
           'ok': true,
-          'result': {'idleMinutes': 30, 'maxLive': 4, 'scanWsl': req['scanWsl']},
+          'result': {'idleMinutes': 30, 'maxLive': 4},
         };
       }
       return {
@@ -280,7 +219,7 @@ void main() {
     final remoteClient = DshClient.withCarrier(carrier);
     addTearDown(remoteClient.close);
 
-    await remoteClient.agentBackends(lang: 'zh', refresh: false, mode: 'full', wsl: true, only: ['claude']);
+    await remoteClient.agentBackends(lang: 'zh', refresh: false, mode: 'full', only: ['claude']);
     final setPath = await remoteClient.setAgentBackendPath('codex', r'D:\bin\codex.exe');
     expect(setPath.backend, 'codex');
     expect(setPath.overridePath, r'D:\bin\codex.exe');
@@ -291,26 +230,29 @@ void main() {
 
     expect(await remoteClient.agentLaunchArgs('codex'), '--example');
     expect(await remoteClient.agentLaunchArgs('codex', args: ''), '');
-    final wslSettings = await remoteClient.setAgentHostScanWsl(false);
-    expect(wslSettings.scanWsl, isFalse);
 
     expect(remoteCalls, [
-      {'op': 'list', 'lang': 'zh', 'refresh': false, 'only': ['claude'], 'mode': 'full', 'wsl': true},
+      {
+        'op': 'list',
+        'lang': 'zh',
+        'refresh': false,
+        'only': ['claude'],
+        'mode': 'full',
+      },
       {'op': 'backend-path-set', 'backend': 'codex', 'path': r'D:\bin\codex.exe'},
       {'op': 'backend-path-set', 'backend': 'codex', 'path': null},
       {'op': 'backend-launch-args', 'backend': 'codex'},
       {'op': 'backend-launch-args', 'backend': 'codex', 'args': ''},
-      {'op': 'settings', 'scanWsl': false},
     ]);
   });
 
-  test('AgentChannel sends list mode/wsl, backend-path-set and settings scanWsl', () async {
+  test('AgentChannel sends list mode, backend-path-set', () async {
     final socket = _Socket();
     final channel = AgentChannel(() async => socket);
     addTearDown(channel.dispose);
 
     socket.result = {'backends': const <Object?>[], 'live': const <Object?>[]};
-    await channel.list(lang: 'en', refresh: true, only: ['claude'], mode: 'fast', wsl: true);
+    await channel.list(lang: 'en', refresh: true, only: ['claude'], mode: 'fast');
 
     socket.result = {
       'backend': 'claude',
@@ -320,14 +262,15 @@ void main() {
     final pathResult = await channel.setAgentBackendPath('claude', '/opt/claude');
     expect(pathResult.item?.isReady, isTrue);
 
-    socket.result = {'idleMinutes': 30, 'maxLive': 4, 'scanWsl': true};
-    final settings = await channel.setAgentHostScanWsl(true);
-    expect(settings.scanWsl, isTrue);
-
     expect(socket.sent.map((r) => {...r}..remove('id')), [
-      {'op': 'list', 'lang': 'en', 'refresh': true, 'only': ['claude'], 'mode': 'fast', 'wsl': true},
+      {
+        'op': 'list',
+        'lang': 'en',
+        'refresh': true,
+        'only': ['claude'],
+        'mode': 'fast',
+      },
       {'op': 'backend-path-set', 'backend': 'claude', 'path': '/opt/claude'},
-      {'op': 'settings', 'scanWsl': true},
     ]);
   });
 }

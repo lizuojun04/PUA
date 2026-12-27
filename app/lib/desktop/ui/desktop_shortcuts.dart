@@ -123,7 +123,6 @@ class _DesktopShortcutsState extends State<DesktopShortcuts> {
         commandKey(LogicalKeyboardKey.slash): const _Help(),
         const SingleActivator(LogicalKeyboardKey.escape): const _Back(fromEscape: true),
         const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): const _Back(),
-        if (desktopUsesMeta) const SingleActivator(LogicalKeyboardKey.bracketLeft, meta: true): const _Back(),
         const SingleActivator(LogicalKeyboardKey.browserBack): const _Back(),
       },
       child: Actions(
@@ -151,8 +150,8 @@ class _ShortcutSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n, theme = Theme.of(context), colors = DshColors.of(context);
-    final mod = desktopUsesMeta ? '⌘' : 'Ctrl';
-    final backAlt = desktopUsesMeta ? ['⌘', '['] : ['Alt', '←'];
+    const mod = 'Ctrl';
+    const backAlt = ['Alt', '←'];
     final rows = <(String, List<List<String>>)>[
       (l10n.desktopKeySearch, [[mod, 'K']]),
       (l10n.desktopKeyNewChat, [[mod, 'N']]),

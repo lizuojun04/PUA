@@ -2,9 +2,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'windows_firewall.dart';
 
-export 'windows_firewall.dart' show WindowsFirewallOutcome, WindowsFirewallResult;
 
 enum ThisComputerPhase { starting, ready, failed }
 
@@ -41,9 +39,6 @@ abstract class ThisComputerController extends Notifier<ThisComputer> {
   Future<void> rename(String name);
   Future<void> remove(String deviceId);
 
-  Future<WindowsFirewallResult> allowFirewall() async => const WindowsFirewallResult.unavailable();
-
-  Future<void> refreshFirewall() async {}
 }
 
 final thisComputerProvider = NotifierProvider<ThisComputerController, ThisComputer>(

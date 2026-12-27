@@ -1,24 +1,15 @@
 import { execFile, spawn } from 'node:child_process';
-import { closeSync, existsSync, openSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, openSync, readdirSync, statSync } from 'node:fs';
 import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { CliEnvironmentManager, dedupePathEntries, injectNodeDir, pathKeyOf, resolveWindowsFnmDefaultDirs, splitPathEnv } from './agents/cli-env.js';
+import { CliEnvironmentManager, dedupePathEntries, injectNodeDir, pathKeyOf, splitPathEnv } from './agents/cli-env.js';
 import { installPackages } from './agents/package-install.js';
 
 const PACKAGE = '@deepseek-ai/dsh';
-const WINDOWS = process.platform === 'win32';
-const TASKKILL = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
 const LAUNCH = /https?:\/\/[^\s]*[?&]token=[^\s&]+/g;
-
-function envValue(env, upper) {
-  for (const [key, value] of Object.entries(env ?? {})) {
-    if (key.toUpperCase() === upper && typeof value === 'string' && value) return value;
-  }
-  return undefined;
-}
 
 function semverDesc(a, b) {
   const parse = name => name.replace(/^v/i, '').split('.').map(part => Number.parseInt(part, 10) || 0);
@@ -38,55 +29,7 @@ function places(home, env) {
   const nested = (root, ...rest) => {
     try { return readdirSync(root).sort(semverDesc).map(name => join(root, name, ...rest)); } catch { return []; }
   };
-  const pathEntries = splitPathEnv(env[pathKeyOf(env)] ?? '')
-    .filter(dir => !(WINDOWS && /(?:^|[\\/])microsoft[\\/]windowsapps(?:[\\/]|$)/i.test(dir)));
-  if (WINDOWS) {
-    const appData = envValue(env, 'APPDATA') ?? join(home, 'AppData', 'Roaming');
-    const localAppData = envValue(env, 'LOCALAPPDATA') ?? join(home, 'AppData', 'Local');
-    const pnpmHome = envValue(env, 'PNPM_HOME');
-    const bunInstall = envValue(env, 'BUN_INSTALL');
-    const voltaHome = envValue(env, 'VOLTA_HOME');
-    const fnmDir = envValue(env, 'FNM_DIR');
-    const nvmHome = envValue(env, 'NVM_HOME');
-    const nvmSymlink = envValue(env, 'NVM_SYMLINK');
-    const scoop = envValue(env, 'SCOOP');
-    const scoopGlobal = envValue(env, 'SCOOP_GLOBAL');
-    const choco = envValue(env, 'CHOCOLATEYINSTALL');
-    const programData = envValue(env, 'PROGRAMDATA') ?? 'C:\\ProgramData';
-    const miseData = envValue(env, 'MISE_DATA_DIR') ?? join(localAppData, 'mise');
-    return dedupePathEntries([
-      ...pathEntries,
-      join(appData, 'npm'),
-      pnpmHome,
-      pnpmHome && join(pnpmHome, 'bin'),
-      join(localAppData, 'pnpm'),
-      join(localAppData, 'pnpm', 'bin'),
-      join(home, '.local', 'bin'),
-      bunInstall && join(bunInstall, 'bin'),
-      join(home, '.bun', 'bin'),
-      voltaHome && join(voltaHome, 'bin'),
-      join(localAppData, 'Volta', 'bin'),
-      join(home, '.volta', 'bin'),
-      ...resolveWindowsFnmDefaultDirs({ env, home }),
-      ...(fnmDir ? nested(join(fnmDir, 'node-versions'), 'installation') : []),
-      ...nested(join(appData, 'fnm', 'node-versions'), 'installation'),
-      ...nested(join(home, '.fnm', 'node-versions'), 'installation'),
-      nvmSymlink,
-      ...(nvmHome ? nested(nvmHome) : []),
-      ...nested(join(appData, 'nvm')),
-      join(miseData, 'shims'),
-      scoop && join(scoop, 'shims'),
-      join(home, 'scoop', 'shims'),
-      scoopGlobal && join(scoopGlobal, 'shims'),
-      join(localAppData, 'Microsoft', 'WinGet', 'Links'),
-      choco && join(choco, 'bin'),
-      join(programData, 'chocolatey', 'bin'),
-      join(home, '.yarn', 'bin'),
-      join(localAppData, 'Yarn', 'bin'),
-      join(home, '.cargo', 'bin'),
-      'C:\\Program Files\\nodejs',
-    ].filter(Boolean));
-  }
+  const pathEntries = splitPathEnv(env[pathKeyOf(env)] ?? '');
   return dedupePathEntries([
     ...pathEntries,
     join(home, '.local', 'bin'),
@@ -95,13 +38,11 @@ function places(home, env) {
     join(home, '.volta', 'bin'),
     join(home, '.bun', 'bin'),
     join(home, '.local', 'share', 'pnpm'),
-    join(home, 'Library', 'pnpm'),
     join(home, '.yarn', 'bin'),
     join(home, '.local', 'share', 'mise', 'shims'),
     join(home, '.asdf', 'shims'),
     join(home, '.cargo', 'bin'),
     join(home, '.deno', 'bin'),
-    '/opt/homebrew/bin',
     '/usr/local/bin',
     ...nested(join(home, '.nvm', 'versions', 'node'), 'bin'),
     join(home, '.local', 'share', 'fnm', 'aliases', 'default', 'bin'),
@@ -113,31 +54,20 @@ function places(home, env) {
 
 const isFile = path => { try { return statSync(path).isFile(); } catch { return false; } };
 
-function launcher(file) {
-  if (!WINDOWS || !/\.(cmd|bat)$/i.test(file)) return { file, args: [] };
-  const text = readFileSync(file, 'utf8');
-  const script = /"(?:%~?dp0%?|%dp0%|\$\{?basedir\}?)[\\/]?([^"\r\n]+\.[cm]?js)"/i.exec(text)?.[1];
-  const entry = script && join(dirname(file), script);
-  return entry && existsSync(entry) ? { file: process.execPath, args: [entry] } : { file, args: [], shell: true };
-}
-
 export function findDsh({ home = homedir(), env = process.env } = {}) {
   for (const directory of places(home, env)) {
-    for (const name of WINDOWS ? ['dsh.cmd', 'dsh.exe', 'dsh.bat'] : ['dsh']) {
-      const file = join(directory, name);
-      if (isFile(file)) return launcher(file);
-    }
+    const file = join(directory, 'dsh');
+    if (isFile(file)) return { file, args: [] };
   }
 }
 
 function invocation(command, args) {
-  if (!command.shell) return [command.file, [...command.args, ...args]];
-  return [process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', `""${command.file}" ${args.join(' ')}"`]];
+  return [command.file, [...command.args, ...args]];
 }
 
 function output(command, args, { env, timeout = 15_000 } = {}) {
   return new Promise(resolve => {
-    execFile(...invocation(command, args), { env, timeout, windowsHide: true, windowsVerbatimArguments: command.shell }, (failure, stdout) => resolve(failure ? undefined : String(stdout).trim()));
+    execFile(...invocation(command, args), { env, timeout }, (failure, stdout) => resolve(failure ? undefined : String(stdout).trim()));
   });
 }
 
@@ -249,7 +179,7 @@ export function createDsh({ dataRoot, home = homedir(), env, startMs = 55_000 })
     try {
       child = spawn(...invocation(command, ['web', '--host', '127.0.0.1', '--port', '0', '--no-open']), {
         cwd: home, env: { ...withNodeOnPath(effectiveEnv), NO_COLOR: '1' }, stdio: ['ignore', log, log],
-        detached: !command.shell, windowsHide: true, windowsVerbatimArguments: command.shell,
+        detached: true,
       });
     } finally { closeSync(log); }
     let exited = false, spawnError;
@@ -271,12 +201,6 @@ export function createDsh({ dataRoot, home = homedir(), env, startMs = 55_000 })
   }
 
   async function stopProcess(pid) {
-    if (WINDOWS) {
-      const stopped = await new Promise(resolve => {
-        execFile(TASKKILL, ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, failure => resolve(!failure));
-      });
-      if (stopped) return;
-    }
     try { process.kill(pid); } catch { return; }
     for (const until = Date.now() + 2_000; alive(pid) && Date.now() < until;) await delay(25);
     if (alive(pid)) {

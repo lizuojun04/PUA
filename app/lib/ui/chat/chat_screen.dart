@@ -4,7 +4,6 @@
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -121,7 +120,6 @@ import 'widgets/quote_chip.dart';
 import 'widgets/send_mode.dart';
 import 'widgets/read_only_bar.dart';
 import 'widgets/phone_skill_banner.dart';
-import 'widgets/unknown_results_banner.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, this.onOpenDrawer, this.back, this.backdrop = true});
@@ -137,7 +135,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObserver {
-  final _toTop = defaultTargetPlatform == TargetPlatform.iOS ? StatusBarTop() : null;
+  final _toTop = null;
 
   void Function()? _endInteraction;
   bool _routeCurrent = true;
@@ -2013,17 +2011,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                   const PetPerch(
                     kind: PerchKind.banner,
                     child: RootMaintenanceBanner(padding: EdgeInsets.only(bottom: 8)),
-                  ),
-                  PetPerch(
-                    kind: PerchKind.banner,
-                    child: SmoothSize(
-                      duration: AppMotion.of(context, AppMotion.standard),
-                      curve: AppMotion.std,
-                      alignment: Alignment.bottomCenter,
-                      child: connected && sessionId != null
-                          ? UnknownResultsBanner(sessionId: sessionId, padding: const EdgeInsets.only(bottom: 8))
-                          : const SizedBox(width: double.infinity),
-                    ),
                   ),
                   SmoothSize(
                     duration: AppMotion.of(context, AppMotion.standard),

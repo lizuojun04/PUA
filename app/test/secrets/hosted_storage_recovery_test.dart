@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dsh_app/share_hosted/hosted_client.dart';
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/share_hosted/hosted_link.dart';
 import 'package:dsh_app/share_hosted/hosted_links_state.dart';
 import 'package:flutter/services.dart';
@@ -51,7 +50,6 @@ void main() {
     final host = FakeHost();
     final container = ProviderContainer(
       overrides: [
-        operatingSystemProvider.overrideWithValue('ohos'),
         hostedLinkStoreProvider.overrideWithValue(SecureHostedLinkStore(storage)),
         hostedShareClientProvider.overrideWithValue(
           HostedShareClient(client: host.client, origin: 'https://go.example'),
@@ -62,13 +60,14 @@ void main() {
     return (container, container.read(hostedLinksProvider.notifier), host);
   }
 
-  test('a transient secure read failure preserves the list and next add reloads it', () async {
+  test('a transient secure read failure preserves the list and retry reloads it', () async {
     final storage = FaultStorage([link('M000000099')])..readError = failure;
     final (container, links, _) = rig(storage);
     await links.ready;
-    expect(container.read(hostedLinksProvider).loaded, isFalse);
+    expect(container.read(hostedLinksProvider).storageError, HostedStorageError.read);
     storage.readError = null;
     await links.add(link('M000000002'));
+    expect(await links.retry(), isTrue);
     expect(container.read(hostedLinksProvider).visible.map((l) => l.id), ['M000000002', 'M000000099']);
     expect((jsonDecode(storage.raw!) as List), hasLength(2));
   });
@@ -82,12 +81,13 @@ void main() {
     await tester.pump(HostedLinksController.undoWindow + const Duration(seconds: 1));
     expect(host.requests, isEmpty);
   });
-  test('read failure stops upload before creating a remote orphan', () async {
+  test('a locked vault cannot be overwritten by a session-only upload', () async {
     final storage = FaultStorage([link('M000000099')])..readError = failure;
     final (_, links, host) = rig(storage);
     await links.ready;
-    await expectLater(links.publish(Uint8List.fromList(utf8.encode('fixture')), title: 'new'), throwsA(anything));
-    expect(host.requests, isEmpty);
+    final created = await links.publish(Uint8List.fromList(utf8.encode('fixture')), title: 'new');
+    expect(host.blobs, contains(created.id));
+    expect(links.isPersisted(created.id), isFalse);
     expect(storage.writes, 0);
   });
 
@@ -138,11 +138,12 @@ void main() {
     expect(await links.retry(), isTrue);
     expect((jsonDecode(storage.raw!) as List), hasLength(2));
   });
-  test('a failed initial read can recover on the next publish', () async {
+  test('a failed initial read can recover before the next publish', () async {
     final storage = FaultStorage([link('M000000099')])..readError = failure;
     final (_, links, host) = rig(storage);
     await links.ready;
     storage.readError = null;
+    expect(await links.retry(), isTrue);
     await links.publish(Uint8List.fromList([1]), title: 'retry');
     expect(host.blobs, hasLength(1));
     expect((jsonDecode(storage.raw!) as List), hasLength(2));
@@ -164,7 +165,6 @@ void main() {
         );
         final container = ProviderContainer(
           overrides: [
-            operatingSystemProvider.overrideWithValue('ohos'),
             hostedLinkStoreProvider.overrideWithValue(SecureHostedLinkStore(storage)),
             hostedShareClientProvider.overrideWithValue(client),
           ],
@@ -217,7 +217,6 @@ void main() {
     );
     final container = ProviderContainer(
       overrides: [
-        operatingSystemProvider.overrideWithValue('ohos'),
         hostedLinkStoreProvider.overrideWithValue(SecureHostedLinkStore(storage)),
         hostedShareClientProvider.overrideWithValue(client),
       ],

@@ -42,32 +42,4 @@ void main() {
     expect(paste.reads, isEmpty);
   });
 
-  testWidgets('HarmonyOS: the system paste button, without its whitespace', (tester) async {
-    final paste = FakePaste(tester, reply: FakePaste.text(' a b\n'), flutterText: 'wrong');
-    await pump(tester, os: 'ohos');
-    await tapPaste(tester);
-    expect(field(tester), 'ab');
-    expect(paste.flutterReads, 0);
-  });
-
-  testWidgets('HarmonyOS: a failure shows in the sheet; a paste that works clears it', (tester) async {
-    final paste = FakePaste(tester, reply: {'status': 'busy'});
-    await pump(tester, os: 'ohos');
-    await tapPaste(tester);
-    const text = '粘贴弹窗还没关好，请先完成或取消再试';
-    expect(find.text(text), findsOneWidget);
-    expect(field(tester), isEmpty);
-    paste.reply = FakePaste.text('ab');
-    await tapPaste(tester);
-    expect(find.text(text), findsNothing);
-    expect(field(tester), 'ab');
-  });
-
-  testWidgets('HarmonyOS: backed out of, nothing is said', (tester) async {
-    FakePaste(tester, reply: {'status': 'cancelled'});
-    await pump(tester, os: 'ohos');
-    await tapPaste(tester);
-    expect(field(tester), isEmpty);
-    expect(find.byType(SnackBar), findsNothing);
-  });
 }

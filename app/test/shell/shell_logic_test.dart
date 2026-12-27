@@ -308,16 +308,9 @@ void main() {
 
     final zh = lookupL10n(AppLocale.zhCN);
 
-    testWidgets('on HarmonyOS: stay here, no notification promised', (tester) async {
-      await setup(tester, 'ohos', waiting: true);
-      expect(find.text(zh.harmonySetupStay), findsOneWidget);
-      expect(find.text(zh.setupNotifyWhenDone), findsNothing);
-    });
-
     testWidgets('on Android: as ever', (tester) async {
       await setup(tester, 'android');
       expect(find.text(zh.shellRuntimeLocalOnly), findsOneWidget);
-      expect(find.text(zh.harmonySetupStay), findsNothing);
     });
   });
 
