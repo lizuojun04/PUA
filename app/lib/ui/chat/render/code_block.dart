@@ -67,15 +67,14 @@ import 'package:re_highlight/re_highlight.dart';
 import '../../../feel/feel.dart';
 import '../../../desktop/platform.dart';
 import '../../../l10n/l10n.dart';
-import '../../common/edge_fade.dart';
 import '../../common/fluid_bits.dart';
-import '../../common/overscroll_forwarder.dart';
 import '../../common/smooth_size.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'code_grid.dart';
 import 'code_language.dart';
-import 'diff_view.dart' show DiffLineKind, parseUnifiedDiff;
+import 'code_viewport.dart';
+import 'diff_view.dart' show DiffLines, parseUnifiedDiff;
 import 'markdown_blocks.dart' show MarkdownReplyScope;
 import 'mermaid_preview.dart';
 
@@ -372,7 +371,7 @@ class CodeBlock extends StatefulWidget {
     this.workspace = false,
     this.firstLineNumber = 1,
     this.maxHeight,
-    this.embedded = false,
+    this.sectionBuilder,
     this.replyActions = false,
     this.dense = false,
     this.onPreview,
@@ -385,7 +384,7 @@ class CodeBlock extends StatefulWidget {
   final int firstLineNumber;
   final double? maxHeight;
 
-  final bool embedded;
+  final CodeSectionBuilder? sectionBuilder;
 
   final bool replyActions;
 
@@ -413,17 +412,15 @@ class _CodeBlockState extends State<CodeBlock> {
   late _CopyButton _copyButton = _CopyButton(copied: false, onTap: _copy);
 
   bool _wrap = false;
-  _HeaderButton? _wrapButton;
+  CodeWrapButton? _wrapButton;
 
-  _HeaderButton _wrapControl(L10n l10n) {
-    final hint = _wrap ? l10n.chatUnwrapLines : l10n.chatWrapLines;
+  CodeWrapButton _wrapControl({bool compact = false}) {
     final button = _wrapButton;
-    if (button != null && button.selected == _wrap && button.tooltip == hint) return button;
-    return _wrapButton = _HeaderButton(
-      icon: AppIcons.wrapLines,
-      tooltip: hint,
-      selected: _wrap,
-      onTap: () {
+    if (button != null && button.wrap == _wrap && button.compact == compact) return button;
+    return _wrapButton = CodeWrapButton(
+      wrap: _wrap,
+      compact: compact,
+      onPressed: () {
         Feel.tap();
         setState(() => _wrap = !_wrap);
       },
@@ -539,54 +536,34 @@ class _CodeBlockState extends State<CodeBlock> {
 
     Widget body;
     if (diff) {
-      body = _DiffLines(code: code, style: style, wrap: _wrap);
+      body = DiffLines(lines: parseUnifiedDiff(code), style: style, wrap: _wrap, maxHeight: widget.maxHeight);
     } else {
-      body = Padding(
-        padding: EdgeInsets.fromLTRB(
-          widget.dense || widget.showLineNumbers ? 12 : 16,
-          widget.dense ? 4 : 12,
-          widget.dense ? 12 : 16,
-          12,
-        ),
-        child: Text.rich(codeGrid(context, _shown!, style)),
-      );
-      if (!_wrap) {
-        body = HorizontalEdgeFade(
-          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: body),
-        );
-      }
+      final source = codeGrid(context, _shown!, style);
+      body = widget.showLineNumbers
+          ? NumberedCode(
+              source: source,
+              style: style,
+              firstLine: widget.firstLineNumber,
+              lineCount: '\n'.allMatches(code).length + 1,
+              dense: widget.dense,
+              wrap: _wrap,
+              maxHeight: widget.maxHeight,
+            )
+          : CodeViewport(
+              wrap: _wrap,
+              maxHeight: widget.maxHeight,
+              child: Padding(
+                padding: widget.dense
+                    ? const EdgeInsets.fromLTRB(12, 4, 12, 12)
+                    : const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Text.rich(source),
+              ),
+            );
     }
     if (SelectionContainer.maybeOf(context) == null) {
       body = SelectionArea(selectionControls: glassSelectionControls, child: body);
     }
-    if (widget.showLineNumbers) {
-      final lineCount = '\n'.allMatches(code).length + 1;
-      final gutter = List.generate(lineCount, (i) => '${widget.firstLineNumber + i}').join('\n');
-      body = Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: widget.dense ? const EdgeInsets.fromLTRB(12, 4, 0, 12) : const EdgeInsets.fromLTRB(16, 12, 0, 12),
-            child: SelectionContainer.disabled(
-              child: Text(
-                gutter,
-                textAlign: TextAlign.right,
-                style: AppType.tabular(style.copyWith(color: dsh.lineNumberFg)),
-              ),
-            ),
-          ),
-          Expanded(child: body),
-        ],
-      );
-    }
-    if (widget.maxHeight != null) {
-      body = ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: widget.maxHeight!),
-        child: OverscrollForwarder(child: SingleChildScrollView(child: body)),
-      );
-    }
-
-    if (widget.embedded) return body;
+    if (widget.sectionBuilder case final section?) return section(body, _wrapControl(compact: true));
 
     final label = widget.language?.trim();
     final codeRadius = themeStyle.pack == null ? AppShape.md : themeStyle.codeRadius;
@@ -640,40 +617,55 @@ class _CodeBlockState extends State<CodeBlock> {
                 color: headerFill,
                 child: SizedBox(
                   height: math.max(36, _headerButtonHeight(context) + 8),
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 16),
-                      if (_mermaid) ...[
-                        Icon(AppIcons.diagram, size: 14, color: colors.onSurfaceVariant),
-                        const SizedBox(width: 6),
-                      ],
-                      Expanded(
-                        child: _mermaid
-                            ? Text(
-                                l10n.chatMermaidChart,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant, fontSize: 12),
-                              )
-                            : CodeLanguage(
-                                label == null || label.isEmpty ? 'text' : label,
-                                style: isDesktop ? theme.textTheme.labelMedium! : AppType.monoLabel(),
-                                background: headerFill,
-                              ),
-                      ),
-                      if (widget.replyActions && widget.onPreview != null)
-                        _HeaderButton(icon: AppIcons.preview, label: l10n.chatPreview, onTap: widget.onPreview!),
-                      if (widget.replyActions && _mermaid)
-                        _HeaderButton(
-                          icon: AppIcons.preview,
-                          label: l10n.chatPreview,
-                          onTap: () => Navigator.of(context).push(MermaidPreviewPage.route(source: code)),
-                        )
-                      else if (widget.replyActions)
-                        _wrapControl(l10n),
-                      _copyButton,
-                      const SizedBox(width: 8),
-                    ],
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final scaler = MediaQuery.textScalerOf(context);
+                      final compact = constraints.maxWidth < scaler.scale(400);
+                      final iconPreview = constraints.maxWidth < scaler.scale(245);
+                      return Row(
+                        children: [
+                          const SizedBox(width: 16),
+                          if (_mermaid) ...[
+                            Icon(AppIcons.diagram, size: 14, color: colors.onSurfaceVariant),
+                            const SizedBox(width: 6),
+                          ],
+                          Expanded(
+                            child: _mermaid
+                                ? Text(
+                                    l10n.chatMermaidChart,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                      fontSize: 12,
+                                    ),
+                                  )
+                                : CodeLanguage(
+                                    label == null || label.isEmpty ? 'text' : label,
+                                    style: isDesktop ? theme.textTheme.labelMedium! : AppType.monoLabel(),
+                                    background: headerFill,
+                                  ),
+                          ),
+                          if (widget.replyActions && widget.onPreview != null)
+                            _HeaderButton(
+                              icon: AppIcons.preview,
+                              label: iconPreview ? null : l10n.chatPreview,
+                              tooltip: l10n.chatPreview,
+                              onTap: widget.onPreview!,
+                            ),
+                          if (widget.replyActions && _mermaid)
+                            _HeaderButton(
+                              icon: AppIcons.preview,
+                              label: iconPreview ? null : l10n.chatPreview,
+                              tooltip: l10n.chatPreview,
+                              onTap: () => Navigator.of(context).push(MermaidPreviewPage.route(source: code)),
+                            ),
+                          _wrapControl(compact: compact),
+                          _copyButton,
+                          const SizedBox(width: 8),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),
@@ -689,18 +681,17 @@ class _CodeBlockState extends State<CodeBlock> {
 double _headerButtonHeight(BuildContext context) => math.max(28, MediaQuery.textScalerOf(context).scale(12) * 1.35 + 8);
 
 class _HeaderButton extends StatelessWidget {
-  const _HeaderButton({required this.icon, required this.onTap, this.label, this.tooltip, this.selected = false});
+  const _HeaderButton({required this.icon, required this.onTap, this.label, this.tooltip});
 
   final IconData icon;
   final String? label;
   final String? tooltip;
-  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = selected ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant;
+    final color = theme.colorScheme.onSurfaceVariant;
     final text = label;
     Widget button = InkWell(
       onTap: onTap,
@@ -734,71 +725,12 @@ class _HeaderButton extends StatelessWidget {
     final hint = tooltip ?? label;
     button = Semantics(
       button: true,
-      toggled: label == null ? selected : null,
       label: hint,
       excludeSemantics: true,
       onTap: onTap,
       child: hint == null ? button : Tooltip(message: hint, child: button),
     );
     return button;
-  }
-}
-
-class _DiffLines extends StatelessWidget {
-  const _DiffLines({required this.code, required this.style, required this.wrap});
-
-  final String code;
-  final TextStyle style;
-  final bool wrap;
-
-  @override
-  Widget build(BuildContext context) {
-    final dsh = DshColors.of(context);
-    final colors = Theme.of(context).colorScheme;
-    final hasWallpaper = DshSurfaces.maybeOf(context)?.hasWallpaper ?? false;
-    final lines = parseUnifiedDiff(code);
-    Widget row(String text, DiffLineKind kind) {
-      final (bg, fg) = switch (kind) {
-        DiffLineKind.add => (hasWallpaper ? dsh.diffAddBg.withValues(alpha: 0.78) : dsh.diffAddBg, dsh.diffAddFg),
-        DiffLineKind.del => (hasWallpaper ? dsh.diffDelBg.withValues(alpha: 0.78) : dsh.diffDelBg, dsh.diffDelFg),
-        DiffLineKind.hunk => (
-          hasWallpaper ? dsh.codeWellHeader.withValues(alpha: 0.72) : dsh.codeWellHeader,
-          dsh.diffHunkFg,
-        ),
-        DiffLineKind.meta => (null, colors.onSurfaceVariant),
-        DiffLineKind.context => (null, dsh.codeWellFg),
-      };
-      return Container(
-        color: bg,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text.rich(
-          codeGrid(context, TextSpan(text: text.isEmpty ? ' ' : text), style),
-          style: style.copyWith(color: fg),
-          softWrap: wrap,
-        ),
-      );
-    }
-
-    final column = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 12),
-        for (final line in lines) row(line.text, line.kind),
-        const SizedBox(height: 12),
-      ],
-    );
-    if (wrap) return column;
-    return LayoutBuilder(
-      builder: (context, constraints) => HorizontalEdgeFade(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: constraints.maxWidth),
-            child: IntrinsicWidth(child: column),
-          ),
-        ),
-      ),
-    );
   }
 }
 

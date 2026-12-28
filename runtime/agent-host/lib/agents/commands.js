@@ -238,7 +238,7 @@ export function createAgentCommands(hub, {
     async uninstall(message) {
       const backend = str(message.backend, 128), target = str(message.target, 256);
       if (!backend || !target) throw bad('backend and target are required');
-      return hub.uninstall(backend, target);
+      return hub.uninstall(backend, target, progress => push({ op: 'install-progress', backend, requestId: message.id, ...progress }));
     },
     'backend-updates'(message) {
       return hub.updates(str(message.backend, 128), message.refresh === true, message.ifRevision);

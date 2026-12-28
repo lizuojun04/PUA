@@ -10,6 +10,7 @@ import '../../common/fluid_bits.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../render/code_block.dart';
+import '../render/code_viewport.dart';
 import 'dsh_ui_blocks.dart';
 import 'dsh_ui_live_controls.dart';
 import 'dsh_ui_model.dart';
@@ -28,13 +29,7 @@ class PluginControlsScope extends InheritedNotifier<PluginDraftController> {
       context.dependOnInheritedWidgetOfExactType<PluginControlsScope>()?.notifier;
 }
 
-enum DshUiButtonTone {
-  neutral,
-
-  primary,
-
-  quiet,
-}
+enum DshUiButtonTone { neutral, primary, quiet }
 
 class DshUiControlButton extends StatelessWidget {
   const DshUiControlButton({
@@ -1493,6 +1488,7 @@ class _PluginCodeBlock extends StatefulWidget {
 }
 
 class _PluginCodeBlockState extends State<_PluginCodeBlock> {
+  bool _wrap = false;
   bool _copied = false;
   @override
   void didUpdateWidget(_PluginCodeBlock old) {
@@ -1527,6 +1523,11 @@ class _PluginCodeBlockState extends State<_PluginCodeBlock> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                CodeWrapButton(
+                  wrap: _wrap,
+                  compact: box.maxWidth < 400,
+                  onPressed: () => setState(() => _wrap = !_wrap),
+                ),
                 DshUiControlButton(
                   key: ValueKey('plugin-code-copy:${widget.path}'),
                   label: label,
@@ -1565,23 +1566,20 @@ class _PluginCodeBlockState extends State<_PluginCodeBlock> {
               header,
               _ControlPadding(
                 path: widget.path,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 240),
-                  child: SingleChildScrollView(
-                    primary: false,
-                    child: SingleChildScrollView(
-                      primary: false,
-                      scrollDirection: Axis.horizontal,
-                      child: SelectableText.rich(
-                        _readableCodeSpan(
-                          highlightCode(
-                            widget.code,
-                            widget.language,
-                            theme.brightness,
-                            style: AppType.mono().copyWith(color: tones.ink),
-                          ),
-                          tones.surface,
+                child: CodeViewport(
+                  maxHeight: 240,
+                  wrap: _wrap,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: SelectableText.rich(
+                      _readableCodeSpan(
+                        highlightCode(
+                          widget.code,
+                          widget.language,
+                          theme.brightness,
+                          style: AppType.mono().copyWith(color: tones.ink),
                         ),
+                        tones.surface,
                       ),
                     ),
                   ),

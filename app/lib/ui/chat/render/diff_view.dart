@@ -5,9 +5,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../common/overscroll_forwarder.dart';
-import '../../common/edge_fade.dart';
 import '../../theme/theme.dart';
+import 'code_grid.dart';
+import 'code_viewport.dart';
 
 enum DiffLineKind { hunk, add, del, context, meta }
 
@@ -101,66 +101,48 @@ List<DiffLine> computeLineDiff(String oldText, String newText) {
   return (added: added, removed: removed);
 }
 
-class DiffView extends StatelessWidget {
-  const DiffView({super.key, this.diffText, this.lines, this.maxHeight, this.embedded = false})
+class DiffView extends StatefulWidget {
+  const DiffView({super.key, this.diffText, this.lines, this.maxHeight, this.sectionBuilder})
     : assert(diffText != null || lines != null);
 
   final String? diffText;
   final List<DiffLine>? lines;
   final double? maxHeight;
 
-  final bool embedded;
+  final CodeSectionBuilder? sectionBuilder;
+
+  @override
+  State<DiffView> createState() => _DiffViewState();
+}
+
+class _DiffViewState extends State<DiffView> {
+  bool _wrap = false;
 
   @override
   Widget build(BuildContext context) {
     final dsh = DshColors.of(context);
-    final colors = Theme.of(context).colorScheme;
     final hasWallpaper = DshSurfaces.maybeOf(context)?.hasWallpaper ?? false;
-    final parsed = lines ?? parseUnifiedDiff(diffText!);
-    final style = AppType.mono(size: 12, height: 1.5);
-
-    Widget row(DiffLine line) {
-      final (bg, fg) = switch (line.kind) {
-        DiffLineKind.add => (hasWallpaper ? dsh.diffAddBg.withValues(alpha: 0.78) : dsh.diffAddBg, dsh.diffAddFg),
-        DiffLineKind.del => (hasWallpaper ? dsh.diffDelBg.withValues(alpha: 0.78) : dsh.diffDelBg, dsh.diffDelFg),
-        DiffLineKind.hunk => (hasWallpaper ? dsh.codeWellHeader.withValues(alpha: 0.72) : dsh.codeWellHeader, dsh.diffHunkFg),
-        DiffLineKind.meta => (null, colors.onSurfaceVariant),
-        DiffLineKind.context => (null, dsh.codeWellFg),
-      };
-      return Container(
-        color: bg,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Text(line.text.isEmpty ? ' ' : line.text, style: style.copyWith(color: fg), softWrap: false),
-      );
-    }
-
-    Widget body = LayoutBuilder(
-      builder: (context, constraints) => HorizontalEdgeFade(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: constraints.maxWidth),
-            child: IntrinsicWidth(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(height: embedded ? 4 : 8),
-                  for (final line in parsed) row(line),
-                  SizedBox(height: embedded ? 12 : 8),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    final toggle = CodeWrapButton(
+      wrap: _wrap,
+      compact: widget.sectionBuilder != null,
+      onPressed: () => setState(() => _wrap = !_wrap),
     );
-    if (maxHeight != null) {
-      body = ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight!),
-        child: OverscrollForwarder(child: SingleChildScrollView(child: body)),
-      );
-    }
-    if (embedded) return body;
+    final content = DiffLines(
+      lines: widget.lines ?? parseUnifiedDiff(widget.diffText!),
+      style: AppType.mono(size: 12, height: 1.5),
+      wrap: _wrap,
+      embedded: widget.sectionBuilder != null,
+      maxHeight: widget.maxHeight,
+    );
+    if (widget.sectionBuilder case final section?) return section(content, toggle);
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Align(alignment: AlignmentDirectional.centerEnd, child: toggle),
+        content,
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: DecoratedBox(
@@ -177,5 +159,60 @@ class DiffView extends StatelessWidget {
         child: Squircle.clip(radius: AppShape.md, child: body),
       ),
     );
+  }
+}
+
+class DiffLines extends StatelessWidget {
+  const DiffLines({
+    super.key,
+    required this.lines,
+    required this.style,
+    required this.wrap,
+    this.maxHeight,
+    this.embedded = false,
+  });
+
+  final List<DiffLine> lines;
+  final double? maxHeight;
+  final bool embedded;
+  final TextStyle style;
+  final bool wrap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dsh = DshColors.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final hasWallpaper = DshSurfaces.maybeOf(context)?.hasWallpaper ?? false;
+    Widget row(String text, DiffLineKind kind) {
+      final (bg, fg) = switch (kind) {
+        DiffLineKind.add => (hasWallpaper ? dsh.diffAddBg.withValues(alpha: 0.78) : dsh.diffAddBg, dsh.diffAddFg),
+        DiffLineKind.del => (hasWallpaper ? dsh.diffDelBg.withValues(alpha: 0.78) : dsh.diffDelBg, dsh.diffDelFg),
+        DiffLineKind.hunk => (
+          hasWallpaper ? dsh.codeWellHeader.withValues(alpha: 0.72) : dsh.codeWellHeader,
+          dsh.diffHunkFg,
+        ),
+        DiffLineKind.meta => (null, colors.onSurfaceVariant),
+        DiffLineKind.context => (null, dsh.codeWellFg),
+      };
+      return Container(
+        color: bg,
+        padding: EdgeInsets.symmetric(horizontal: embedded ? 12 : 16),
+        child: Text.rich(
+          codeGrid(context, TextSpan(text: text.isEmpty ? ' ' : text), style),
+          style: style.copyWith(color: fg),
+          softWrap: wrap,
+        ),
+      );
+    }
+
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(height: embedded ? 4 : 12),
+        for (final line in lines) row(line.text, line.kind),
+        const SizedBox(height: 12),
+      ],
+    );
+    return CodeViewport(wrap: wrap, fillWidth: true, maxHeight: maxHeight, child: column);
   }
 }

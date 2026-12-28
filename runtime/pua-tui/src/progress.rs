@@ -63,7 +63,11 @@ pub fn draw(
         rect,
     );
     let row = |n| Rect::new(rect.x + 2, rect.y + n, w - 4, 1);
-    let seconds = elapsed.as_secs();
+    let seconds = if done {
+        p["durationMs"].as_u64().unwrap_or_default() / 1000
+    } else {
+        elapsed.as_secs()
+    };
     let pct = p["percent"].as_u64();
     let icon = if done {
         ""

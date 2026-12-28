@@ -172,9 +172,10 @@ test('concurrent installs share one process and load the SDK without restarting'
   assert.equal(result.before, false);
   assert.equal(result.after, true);
   assert.equal(result.bindings, 1);
-  assert.equal(result.progress.at(-1).stage, 'complete');
+  assert.equal(result.progress.at(-2).stage, 'complete');
+  assert.equal(result.progress.at(-1).stage, 'finished');
   assert.equal(result.progress2[0].stage, 'starting');
-  assert.equal(result.progress2.at(-1).stage, 'complete');
+  assert.deepEqual(result.progress2.at(-1), result.progress.at(-1));
 });
 
 test('install output is bounded and removes credentials before channel progress', async () => {
@@ -201,7 +202,9 @@ test('disposing the hub aborts its installation and does not activate the SDK', 
   assert.equal(result.result.ok, false);
   assert.equal(result.after, 'disposed', 'a closed hub starts no detection');
   assert.equal(result.bindings, 0);
-  assert.equal(result.progress2.at(-1).stage, 'failed');
+  assert.equal(result.progress2.at(-2).stage, 'failed');
+  assert.equal(result.progress2.at(-1).stage, 'finished');
+  assert.equal(result.progress2.at(-1).ok, false);
 });
 
 test('awaiting dispose settles installation and reaps a child that ignores SIGTERM', async () => {

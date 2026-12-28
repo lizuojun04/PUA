@@ -4,7 +4,7 @@ import { CommandRegistry } from './command-registry.js';
 import { credentialsDir } from './pua-home.js';
 import { describeHarness, channelOptions } from './harness-policy.js';
 import { HostNetwork } from './network.js';
-import { replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
+import { trackMaintenance, replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
 import { HarnessUpdates, versionTarget } from './harness-updates.js';
 import { GatewaySessions } from './gateway-sessions.js';
 import { SessionCatalogs } from './session-catalogs.js';
@@ -1064,16 +1064,16 @@ export class AgentHub {
     return this.#removeOrToggle(backendId, { enabled });
   }
 
-  async uninstall(backendId, target) {
-    return this.#removeOrToggle(backendId, { target });
+  async uninstall(backendId, target, onProgress) {
+    return this.#removeOrToggle(backendId, { target, onProgress });
   }
 
-  async #removeOrToggle(backendId, { target, enabled }) {
+  async #removeOrToggle(backendId, { target, enabled, onProgress }) {
     const { module, backends } = await this.#backends();
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     if (!backends.has(backendId)) throw new AgentError('unsupported', 'Unknown agent');
     if (this.#installing.has(backendId)) throw new AgentError('agent-busy', 'Agent maintenance in progress');
-    const job = { kind: enabled === undefined ? 'uninstall' : 'availability', removing: true };
+    const job = { kind: enabled === undefined ? 'uninstall' : 'availability', removing: true, listeners: new Set(onProgress ? [onProgress] : []) };
     this.#maintenanceRevision++;
     this.#installing.set(backendId, job);
     this.#changed(backendId);
@@ -1121,7 +1121,7 @@ export class AgentHub {
       this.#maintenanceRevision++;
       this.#changed(backendId, true);
     });
-    this.notifications?.events.maintenance(backends.get(backendId), job, job.promise);
+    if (job.kind === 'uninstall') trackMaintenance(backends.get(backendId), job, this.notifications?.events);
     return job.promise;
   }
 
@@ -1259,7 +1259,7 @@ export class AgentHub {
       this.#changed(id, true);
       if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap();
     });
-    if (job.kind !== 'network') this.notifications?.events.maintenance(backend, job, job.promise);
+    if (job.kind !== 'network') trackMaintenance(backend, job, this.notifications?.events);
     return job.promise;
   }
 

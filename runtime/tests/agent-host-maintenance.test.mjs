@@ -70,7 +70,7 @@ test('two windows share a reload, retain history and see the next event once, ot
   const observe = list => hub.attach(key, message => list.push(...(message.events ?? [message])));
   const before = observe(first);
   observe(second);
-  const commands = createAgentCommands(hub, { push: event => progress.push(event.stage) });
+  const commands = createAgentCommands(hub, { push: event => progress.push(event) });
   const reload = () => commands['backend-reload']({ backend: 'codex' });
   const task = reload();
   await Promise.race([task, stopping.promise]);
@@ -85,7 +85,10 @@ test('two windows share a reload, retain history and see the next event once, ot
   await hub.start({ ...start, backendId: 'claude' });
   proceed.resolve();
   for (const result of await Promise.all([task, joined])) assert.equal(result.ok, true);
-  assert.deepEqual(progress, ['restoring', 'restoring']);
+  assert.deepEqual(progress.map(event => event.stage), ['restoring', 'restoring', 'finished', 'finished']);
+  assert.equal(progress[2].ok, true);
+  assert.ok(progress[2].durationMs >= 0);
+  assert.deepEqual(progress[2], progress[3]);
   assert.equal(opened.length, 3);
   assert.deepEqual(opened[2].target, { kind: 'resume', sessionId: 's1', cwd: '/work' });
   opened[2].emit([{ type: 'session.title', title: 'new title', source: 'auto' }]);

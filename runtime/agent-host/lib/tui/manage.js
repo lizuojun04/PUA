@@ -33,7 +33,10 @@ function agentRows(agents, updates) {
 export async function agents(app, id) {
   const { ui } = app;
   const list = async () => {
-    app.agents = (await app.call('list', { refresh: true })).backends;
+    const link = app.link;
+    const { backends } = await app.call('list', { refresh: true });
+    if (app.link !== link) return;
+    app.agents = link.agents = backends;
     app.showRecent();
   };
   if (id)
@@ -139,17 +142,11 @@ async function agentAction(app, b, list, choice) {
       return installation(
         app,
         b.label,
-        async (report) => {
-          const result = remove
-            ? await app.call('uninstall', { backend, target: b.uninstallTarget })
-            : await app.call('install', { backend }, report);
-          if (result.ok !== false && link === app.link) {
-            report({ stage: 'rescan' });
-            await list();
-          }
-          return result;
-        },
-        remove,
+        report => remove
+          ? app.call('uninstall', { backend, target: b.uninstallTarget }, report)
+          : app.call('install', { backend }, report),
+        remove ? 'Uninstall' : 'Install',
+        () => link === app.link && list(),
       );
     }
     case 'remove':
@@ -406,7 +403,7 @@ async function connector(app, id) {
           async () => {
             data = await request(op);
           },
-          op === 'uninstall',
+          op === 'uninstall' ? 'Uninstall' : 'Install',
         );
         continue;
       }

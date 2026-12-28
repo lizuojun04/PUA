@@ -1,6 +1,23 @@
 import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 
+// Installers can report "complete" before session restoration. Only the
+// settled maintenance job is final, including for clients joining it late.
+export function trackMaintenance(backend, job, events) {
+  const start = performance.now();
+  const finish = (ok, detail) => {
+    const outcome = {
+      stage: 'finished', ok: ok && !job.failed,
+      durationMs: Math.floor(performance.now() - start),
+      ...(!ok && detail && { text: cleanAgentDiagnostic(detail) }),
+    };
+    for (const listener of job.listeners) listener(outcome);
+    events?.maintenance(backend, job, outcome);
+  };
+  job.promise.then(result => finish(result?.ok !== false, result?.tail?.join('\n')),
+    error => finish(false, error.message));
+}
+
 export function resting(live) {
   return live.session.status === 'idle' && !live.commands.busy && !live.activeTurn && !live.cancellation &&
     !live.queue.length && !live.nativePending && !live.asks.list().length && !live.pendingPermissions.size && !live.autoApprovedIds.size &&

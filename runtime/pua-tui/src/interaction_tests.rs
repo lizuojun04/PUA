@@ -1021,10 +1021,14 @@ fn progress_fill_matches_bytes_and_does_not_bounce() {
         let bar = format!("[{active}{}]", "─".repeat(60 - filled));
         assert!(page.contains(&bar), "{page}");
     }
-    s.receive(json!({"update":1,"progress":{"stage":"Reloaded","percent":100,"done":true}}))
+    s.receive(json!({"update":1,"progress":{"stage":"Reloaded","percent":100,"done":true,"durationMs":65999}}))
         .unwrap();
     let done = rows(&screen(&mut s, 66, 15));
-    assert!(done.contains("Reloaded") && done.contains("━]"), "{done}");
+    assert!(done.contains("Reloaded  01:05") && done.contains("━]"), "{done}");
+    assert!(rows(&screen(&mut s, 90, 17)).contains("Reloaded  01:05"));
+    s.receive(json!({"update":1,"progress":{"stage":"Reload failed","failed":true,"done":true,"durationMs":11200}}))
+        .unwrap();
+    assert!(rows(&screen(&mut s, 80, 16)).contains("Reload failed  00:11"));
 }
 
 #[test]

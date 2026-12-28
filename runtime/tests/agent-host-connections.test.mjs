@@ -55,6 +55,24 @@ async function fixture(t) {
   return { dataRoot, gateway: server.gateway, host: await findHost(dataRoot) };
 }
 
+test('a real reload sends final progress before the terminal notification on the client socket', async t => {
+  const { host } = await fixture(t);
+  const link = await connect('', host);
+  t.after(() => link.close());
+  const received = [];
+  link.notification = frame => received.push(frame.op);
+  await link.call({ op: 'notifications', action: 'client', terminal: true, alias: '', ssh: true });
+  const { id } = await link.call({
+    op: 'custom-agent-add', agent: { label: 'Reload fixture', command: process.execPath, args: ['--version'] },
+  });
+  const result = await link.call({ op: 'backend-reload', backend: id }, undefined, frame => received.push(frame));
+  assert.equal(result.ok, true);
+  assert.equal(received[0].stage, 'finished');
+  assert.equal(received[0].ok, true);
+  assert.ok(received[0].durationMs >= 0);
+  assert.deepEqual(received.slice(1), ['notification']);
+});
+
 test('owner actions and transport leases are unavailable to the browser and ordinary client channels', async (t) => {
   const { host } = await fixture(t);
   const url = new URL('/pua/connections', host.url);

@@ -1,3 +1,4 @@
+import { trackMaintenance } from '../agent-host/lib/agents/harness-maintenance.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EventEmitter } from 'node:events';
@@ -115,12 +116,18 @@ test('maintenance only reports final outcomes and deduplicates available version
   const { events, sent } = source();
   const row = { id: 'codex', label: 'Codex' };
   for (let i = 0; i < 2; i++) events.update(row, { current: '1', latest: '2', available: true });
-  events.maintenance(row, { kind: 'update' }, Promise.resolve({ ok: true }));
-  events.maintenance(row, { kind: 'version', version: '1' }, Promise.resolve({ ok: false }));
-  events.maintenance(row, { kind: 'uninstall' }, Promise.reject(Error('sensitive')));
-  events.maintenance(row, { kind: 'login', cancelled: true }, Promise.resolve());
+  const outcomes = [];
+  const track = (job, promise) => trackMaintenance(row, {
+    ...job, promise, listeners: [outcome => outcomes.push({ outcome, sent: sent.length })],
+  }, events);
+  track({ kind: 'update' }, Promise.resolve({ ok: true }));
+  track({ kind: 'version', version: '1' }, Promise.resolve({ ok: false }));
+  track({ kind: 'uninstall' }, Promise.reject(Error('sensitive')));
+  track({ kind: 'login', cancelled: true }, Promise.resolve());
   await tick();
   assert.deepEqual(sent.map(i => i.event), ['Update available', 'Update completed', 'Version install failed', 'Uninstall failed']);
+  assert.deepEqual(outcomes.map(x => x.sent), [1, 2, 3, 4]);
+  assert.deepEqual(outcomes.slice(0, 3).map(x => x.outcome.durationMs), sent.slice(1).map(x => x.duration));
   assert.equal(sent[1].title, '1 → 2');
   assert.doesNotMatch(JSON.stringify(sent), /sensitive/);
 });

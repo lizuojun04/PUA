@@ -176,7 +176,7 @@ test('per-backend installs coalesce requests and isolate progress while refreshi
   assert.ok(result.p.some(e => e.text === 'package:pi'));
   assert.ok(result.a.every(e => e.text !== 'package:pi'));
   assert.ok(result.p.every(e => e.text !== 'package:codex'));
-  assert.ok([result.a, result.b, result.p].every(events => events.at(-1).stage === 'complete'));
+  assert.ok([result.a, result.b, result.p].every(events => events.at(-2).stage === 'complete' && events.at(-1).stage === 'finished' && events.at(-1).ok));
   assert.ok(result.after.filter(row => ['codex', 'acp:pi'].includes(row.id)).every(row => row.installed && row.install === undefined));
 });
 
@@ -234,7 +234,8 @@ for (const bridge of [false, true]) {
       await disposed;
       console.log(JSON.stringify({result,stages}));
     `, { oldDetect: true, bridge });
-    assert.deepEqual({ok:result.ok,stage:stages.at(-1)}, {ok:false,stage:'failed'});
+    assert.equal(result.ok, false);
+    assert.deepEqual(stages.slice(-2), ['failed', 'finished']);
     assert.match(result.tail.join('\n'), /cancelled/);
   });
 }
@@ -247,7 +248,7 @@ for (const bridge of [false, true]) {
       console.log(JSON.stringify({result,stages}));
     `, { skipCommand: 'codex', bridge });
     assert.equal(result.ok, false);
-    assert.equal(stages.at(-1), 'failed');
+    assert.deepEqual(stages.slice(-2), ['failed', 'finished']);
     assert.match(result.tail.join('\n'), /not found/i);
   });
 }
@@ -293,7 +294,7 @@ for (const bridge of [false, true]) {
   test(`${name} agy installs the checked release binary and detection finds it`, async t => {
     const r = await fixture(installAgy, { bridge, agy: await agyServer(t) });
     assert.deepEqual(r.result, { ok: true });
-    assert.equal(r.stages.at(-1), 'complete');
+    assert.deepEqual(r.stages.slice(-2), ['complete', 'finished']);
     assert.match(r.lines[0], /^Downloading agy 9\.9\.9 /);
     const size = agyFixtureArchive().length;
     assert.deepEqual(r.bytes, [[0, size], [size, size]]);
@@ -307,7 +308,7 @@ for (const bridge of [false, true]) {
   test(`${name} agy installs nothing when the download does not match the manifest checksum`, async t => {
     const r = await fixture(installAgy, { bridge, agy: await agyServer(t, { sha512: '0'.repeat(128) }) });
     assert.equal(r.result.ok, false);
-    assert.equal(r.stages.at(-1), 'failed');
+    assert.deepEqual(r.stages.slice(-2), ['failed', 'finished']);
     assert.match(r.result.tail.join('\n'), /checksum/);
     assert.deepEqual([r.installed, r.temp], [[], []]);
   });
@@ -315,7 +316,7 @@ for (const bridge of [false, true]) {
   test(`${name} agy download HTTP error fails with its status`, async t => {
     const r = await fixture(installAgy, { bridge, agy: await agyServer(t, { archive: response => response.writeHead(503).end() }) });
     assert.equal(r.result.ok, false);
-    assert.equal(r.stages.at(-1), 'failed');
+    assert.deepEqual(r.stages.slice(-2), ['failed', 'finished']);
     assert.match(r.result.tail.at(-1), /^Download failed: HTTP 503 from 127\.0\.0\.1:\d+$/);
     assert.deepEqual([r.installed, r.temp], [[], []]);
   });
@@ -334,7 +335,7 @@ for (const bridge of [false, true]) {
       console.log(JSON.stringify({result,stages,installed:fs.existsSync(agyDir),temp:fs.readdirSync(join(root,'tmp'))}));
     `, { bridge, agy });
     assert.equal(r.result.ok, false);
-    assert.equal(r.stages.at(-1), 'failed');
+    assert.deepEqual(r.stages.slice(-2), ['failed', 'finished']);
     assert.match(r.result.tail.join('\n'), /cancelled/);
     assert.deepEqual([r.installed, r.temp], [false, []]);
   });

@@ -350,7 +350,35 @@ test('agent maintenance confirms a single Host release and reports daemon and se
   await assert.rejects(run, (e) => e === cancel);
 });
 
-test('uninstall waits for the host and rescan, and reports rejection', async () => {
+test('reload finishes once before a slow RPC reply or rescan, even if refresh fails', async () => {
+  const reply = Promise.withResolvers();
+  const scan = Promise.withResolvers();
+  const { app, frames, choose } = fixture(async ({ op }, _, report) => {
+    if (op === 'list') return scan.promise;
+    assert.equal(op, 'backend-reload');
+    report({ stage: 'restoring' });
+    report({ stage: 'finished', ok: true, durationMs: 11400 });
+    return reply.promise;
+  });
+  const run = agents(app, 'codex');
+  await choose('Reload runtime');
+  await choose('Confirm');
+  const done = frames.at(-1).progress;
+  assert.equal(done.stage, 'Reloaded');
+  assert.equal(done.durationMs, 11400);
+  reply.resolve({ ok: true });
+  await tick();
+  scan.reject(Error('slow network'));
+  await tick();
+  assert.match(frames.at(-1).notice, /Refresh failed.*slow network/);
+  assert.deepEqual(frames.filter(f => f.progress?.done).map(f => f.progress), [done]);
+  app.ui.answer({ id: app.ui.active.id });
+  await tick();
+  app.ui.answer({ id: app.ui.active.id, cancel: true });
+  await assert.rejects(run, (e) => e === cancel);
+});
+
+test('uninstall waits for the host and reports rejection', async () => {
   for (const removed of [true, false]) {
     const pending = Promise.withResolvers();
     const agent = { id: 'acp:dsh', installed: true, label: 'DSH', uninstallTarget: 'managed' };
@@ -368,8 +396,8 @@ test('uninstall waits for the host and rescan, and reports rejection', async () 
     if (removed) pending.resolve({ removed: true });
     else pending.reject(Error('Busy'));
     await tick();
-    assert.equal(frames.at(-1).progress.stage, removed ? 'Uninstalled' : 'Uninstall failed');
-    if (!removed) assert.equal(frames.at(-1).progress.detail, 'Busy');
+    assert.equal(frames.findLast(f => f.progress).progress.stage, removed ? 'Uninstalled' : 'Uninstall failed');
+    if (!removed) assert.equal(frames.findLast(f => f.progress).progress.detail, 'Busy');
     app.ui.answer({ id });
     await tick();
     app.ui.answer({ id: current().id, cancel: true });

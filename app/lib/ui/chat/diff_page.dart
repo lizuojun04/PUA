@@ -10,6 +10,7 @@ import '../common/side_insets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import 'render/code_viewport.dart';
 import 'render/diff_view.dart';
 import 'turn_summary.dart';
 import 'widgets/change_card.dart';
@@ -54,7 +55,9 @@ class _ChangeDiffPageState extends State<ChangeDiffPage> {
       _selecting = false;
     } else {
       _selecting = true;
-      unawaited(_pages.animateToPage(index, duration: duration, curve: AppMotion.std).whenComplete(() => _selecting = false));
+      unawaited(
+        _pages.animateToPage(index, duration: duration, curve: AppMotion.std).whenComplete(() => _selecting = false),
+      );
     }
   }
 
@@ -368,19 +371,27 @@ class FileDiffPane extends StatelessWidget {
     final hasOld = lines.any((l) => l.oldNo != null);
     final hasNew = lines.any((l) => l.newNo != null);
     final maxNo = lines.fold(0, (m, l) => math.max(m, math.max(l.oldNo ?? 0, l.newNo ?? 0)));
-    final style = AppType.mono(size: 12, height: 1.6, color: dsh.codeWellFg);
+    final style = DefaultTextStyle.of(context).style.merge(AppType.mono(size: 12, height: 1.6, color: dsh.codeWellFg));
     final numberStyle = AppType.mono(size: 11, height: 1.6 * 12 / 11, color: dsh.lineNumberFg);
     final charWidth = _charWidth(context, style);
     final numberWidth = '$maxNo'.length * charWidth * 11 / 12 + 10;
     final gutter = (hasOld ? numberWidth : 0) + (hasNew ? numberWidth : 0) + 18.0;
-    final longest = lines.fold(0, (m, l) => math.max(m, l.text.length));
+    // The character count misses CJK, fallback glyphs and tab advances.
+    final textWidth = wrap || lines.isEmpty
+        ? 0.0
+        : TextPainter.computeWidth(
+            text: TextSpan(text: lines.map((line) => line.text).join('\n'), style: style),
+            textDirection: Directionality.of(context),
+            locale: Localizations.maybeLocaleOf(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          );
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final viewport = constraints.maxWidth;
         const sideMargin = 16.0;
         final wellWidth = viewport - sideMargin * 2;
-        final contentWidth = wrap ? wellWidth : math.max(wellWidth, gutter + longest * charWidth + 28);
+        final contentWidth = wrap ? wellWidth : math.max(wellWidth, gutter + textWidth.ceilToDouble() + 28);
 
         Widget row(int i) {
           final r = rows[i];
@@ -453,8 +464,8 @@ class FileDiffPane extends StatelessWidget {
           return ListView(children: [header, body]);
         }
         if (wrap) return list;
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        return CodeViewport(
+          wrap: false,
           child: SizedBox(width: contentWidth + sideMargin * 2, height: constraints.maxHeight, child: list),
         );
       },

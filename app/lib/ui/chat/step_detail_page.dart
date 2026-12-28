@@ -110,7 +110,6 @@ class _Missing extends StatelessWidget {
   );
 }
 
-
 class _ToolStep extends StatelessWidget {
   const _ToolStep({required this.trace, required this.span, required this.skew, this.work, this.wait, this.item});
 
@@ -214,40 +213,42 @@ class _ToolStep extends StatelessWidget {
       if (view.diff case final lines? when lines.isNotEmpty) {
         final change = fileChangesOf([tool]).firstOrNull;
         out.add(
-          CodeSection(
-            title: l10n.activityStepChanges,
-            copyText: change?.patch ?? lines.map((l) => l.text).join('\n'),
-            action: change == null
-                ? null
-                : (l10n.activityStepFullScreen, () => Navigator.of(context).push(ChangeDiffPage.route([change]))),
-            child: DiffView(lines: lines, embedded: true),
+          DiffView(
+            lines: lines,
+            sectionBuilder: (body, toggle) => CodeSection(
+              title: l10n.activityStepChanges,
+              copyText: change?.patch ?? lines.map((l) => l.text).join('\n'),
+              action: change == null
+                  ? null
+                  : (l10n.activityStepFullScreen, () => Navigator.of(context).push(ChangeDiffPage.route([change]))),
+              wrapButton: toggle,
+              child: body,
+            ),
           ),
         );
       } else if (view.readWindow case final window?) {
         out.add(
-          CodeSection(
-            title: l10n.activityStepReadContent,
-            copyText: window.code,
-            child: CodeBlock(
-              code: window.code,
-              language: window.language,
-              showLineNumbers: true,
-              firstLineNumber: window.firstLine,
-              embedded: true,
+          CodeBlock(
+            code: window.code,
+            language: window.language,
+            showLineNumbers: true,
+            firstLineNumber: window.firstLine,
+            sectionBuilder: (body, toggle) => CodeSection(
+              title: l10n.activityStepReadContent,
+              copyText: window.code,
+              wrapButton: toggle,
+              child: body,
             ),
           ),
         );
       } else if (view.writtenContent case final content? when content.isNotEmpty) {
         out.add(
-          CodeSection(
-            title: l10n.activityStepWrittenContent,
-            copyText: content,
-            child: CodeBlock(
-              code: content,
-              language: view.path == null ? null : languageForPath(view.path!),
-              showLineNumbers: true,
-              embedded: true,
-            ),
+          CodeBlock(
+            code: content,
+            language: view.path == null ? null : languageForPath(view.path!),
+            showLineNumbers: true,
+            sectionBuilder: (body, toggle) =>
+                CodeSection(title: l10n.activityStepWrittenContent, copyText: content, wrapButton: toggle, child: body),
           ),
         );
       }
@@ -301,7 +302,6 @@ class _ToolStep extends StatelessWidget {
     return out;
   }
 }
-
 
 class _ModelStep extends StatelessWidget {
   const _ModelStep({
@@ -506,7 +506,6 @@ class _CallRow extends StatelessWidget {
   }
 }
 
-
 String clockTime(DateTime t) {
   final local = t.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');
@@ -541,11 +540,7 @@ Widget _measure(BuildContext context, String text) => Text.rich(
 
 Widget _mono(BuildContext context, String text) => SelectableText(
   text,
-  style: AppType.mono(
-    size: 13,
-    color: Theme.of(context).colorScheme.onSurface,
-    height: 14 * 1.55 / 13,
-  ),
+  style: AppType.mono(size: 13, color: Theme.of(context).colorScheme.onSurface, height: 14 * 1.55 / 13),
 );
 
 (String, VoidCallback)? _viewAll(BuildContext context, String title, String text, {bool ansi = false, Color? color}) {
@@ -649,6 +644,7 @@ class CodeSection extends StatelessWidget {
     required this.title,
     required this.child,
     this.copyText,
+    this.wrapButton,
     this.action,
     this.prose = false,
   });
@@ -656,6 +652,7 @@ class CodeSection extends StatelessWidget {
   final String title;
   final Widget child;
   final String? copyText;
+  final Widget? wrapButton;
   final (String, VoidCallback)? action;
   final bool prose;
 
@@ -671,6 +668,7 @@ class CodeSection extends StatelessWidget {
             child: Text(title, style: AppType.eyebrow(color: dsh.textTertiary).copyWith(fontSize: 11)),
           ),
           if (action case (final label, final onTap)) TextButton(onPressed: onTap, child: Text(label)),
+          ?wrapButton,
           if (copyText case final text?)
             IconButton(
               tooltip: l10n.activityStepCopySection(title),

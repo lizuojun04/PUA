@@ -23,23 +23,18 @@ export class NotificationEvents {
     this.send({ group: 'auth', event: 'Sign-in required', attention: true, token: job.token, agent: labels[id] || id });
   }
 
-  maintenance(backend, job, promise) {
+  maintenance(backend, job, { ok, durationMs }) {
     const action = operations[job.kind];
     if (!action || job.logout) return;
-    const start = Date.now();
-    const finish = ok => {
-      if (job.token) this.send({ close: job.token });
-      if (job.cancelled) return;
-      if (job.failed) ok = false;
-      const info = this.versions.get(backend.id);
-      const version = job.version || (job.kind === 'update' && info?.latest);
-      this.send({ group: job.kind === 'login' ? 'auth' : 'maintenance',
-        event: action + (ok ? ' completed' : ' failed'), error: !ok,
-        agent: backend.descriptor?.label || labels[backend.id] || backend.id,
-        title: version && [info?.current, version].filter(Boolean).join(' → '),
-        duration: Date.now() - start });
-    };
-    promise.then(result => finish(result?.ok !== false), () => finish(false));
+    if (job.token) this.send({ close: job.token });
+    if (job.cancelled) return;
+    const info = this.versions.get(backend.id);
+    const version = job.version || (job.kind === 'update' && info?.latest);
+    this.send({ group: job.kind === 'login' ? 'auth' : 'maintenance',
+      event: action + (ok ? ' completed' : ' failed'), error: !ok,
+      agent: backend.descriptor?.label || labels[backend.id] || backend.id,
+      title: version && [info?.current, version].filter(Boolean).join(' → '),
+      duration: durationMs });
   }
 
   update(row, info) {

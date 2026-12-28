@@ -458,21 +458,39 @@ class ToolDetail extends StatelessWidget {
     final monoStyle = AppType.monoSmall(color: dsh.codeWellFg);
 
     final sections = <Widget>[];
-    void section(String title, Widget body) {
+    void append(Widget body) {
       if (sections.isNotEmpty) {
         sections.add(Divider(height: 1, thickness: 0.5, color: wellBorder));
       }
-      sections.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Text(
-            title,
-            style: AppType.eyebrow(color: dsh.textTertiary).copyWith(fontSize: 11, letterSpacing: 0.4),
-          ),
-        ),
-      );
       sections.add(body);
     }
+
+    Widget heading(String title, [Widget? toggle]) => Padding(
+      padding: EdgeInsets.fromLTRB(12, toggle == null ? 8 : 0, 12, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: AppType.eyebrow(color: dsh.textTertiary).copyWith(fontSize: 11, letterSpacing: 0.4),
+            ),
+          ),
+          ?toggle,
+        ],
+      ),
+    );
+
+    void section(String title, Widget body) {
+      append(heading(title));
+      sections.add(body);
+    }
+
+    Widget Function(Widget, Widget) source(String title) =>
+        (body, toggle) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [heading(title, toggle), body],
+        );
 
     Widget textWell(String title, String text, {bool ansi = false, TextStyle? style, InlineSpan? prompt}) =>
         LongTextWell(
@@ -543,29 +561,27 @@ class ToolDetail extends StatelessWidget {
       );
     } else if (item.status == ToolStatus.succeeded) {
       if (view.diff case final lines? when lines.isNotEmpty) {
-        section(l10n.chatChanges, DiffView(lines: lines, maxHeight: _kDetailMaxHeight, embedded: true));
+        append(DiffView(lines: lines, maxHeight: _kDetailMaxHeight, sectionBuilder: source(l10n.chatChanges)));
       } else if (view.readWindow case final window?) {
-        section(
-          resultTitle,
+        append(
           CodeBlock(
+            sectionBuilder: source(resultTitle),
             code: window.code,
             language: window.language,
             showLineNumbers: true,
             firstLineNumber: window.firstLine,
             maxHeight: _kDetailMaxHeight,
-            embedded: true,
             dense: true,
           ),
         );
       } else if (view.writtenContent case final content? when content.isNotEmpty) {
         final p = view.path;
-        section(
-          l10n.chatContent,
+        append(
           CodeBlock(
+            sectionBuilder: source(l10n.chatContent),
             code: content,
             language: p == null ? null : languageForPath(p),
             maxHeight: _kDetailMaxHeight,
-            embedded: true,
             dense: true,
           ),
         );

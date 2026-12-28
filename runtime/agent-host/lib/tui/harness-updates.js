@@ -47,17 +47,20 @@ export async function maintenance(app, b, list, reload = false, exact = false) {
       'Refresh the runtime after an external update or sign-in. Idle sessions will reconnect.');
   }
   if (link !== app.link) throw cancel;
-  return installation(app, b.label, async report => {
-    const result = await app.call(reload ? 'backend-reload' : 'backend-update',
-      { backend: b.id, ...(version && { version }), ...(exact && { exact }) }, report);
-    if (app.link === link) {
+  return installation(app, b.label,
+    report => app.call(reload ? 'backend-reload' : 'backend-update',
+      { backend: b.id, ...(version && { version }), ...(exact && { exact }) }, report),
+    reload ? 'Reload' : exact ? 'Install' : 'Update',
+    async () => {
+      if (app.link !== link) return;
       link.updates?.delete(b.id);
       await list();
-      if (app.key && app.agent === b.id) {
-        app.caps = await app.call('capabilities');
+      if (app.link !== link || !app.key || app.agent !== b.id) return;
+      const generation = app.generation;
+      const caps = await app.call('capabilities');
+      if (app.link === link && generation === app.generation) {
+        app.caps = caps;
         app.header();
       }
-    }
-    return result;
-  }, false, reload ? 'Reload' : exact ? 'Install' : 'Update');
+    });
 }
