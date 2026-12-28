@@ -175,12 +175,11 @@ void main() {
       expect(saved, contains('2.1.50'));
     });
 
-    test('two-phase scan settles fast backends immediately and isolates slow/failed probes', () async {
+    testWidgets('two-phase scan keeps timed out CLIs and rereads only the affected Host result', (tester) async {
       final codexGate = Completer<RpcResult>();
       final carrier = _FakeScanCarrier((endpoint, args) async {
         final only = args['only'] as List<Object?>?;
         if (only == null) {
-          expect(args['mode'], 'fast');
           return const RpcOk({
             'backends': [
               {
@@ -226,7 +225,14 @@ void main() {
             'live': <Object?>[],
           });
         }
-        if (only.single == 'codex') return codexGate.future;
+        if (only.single == 'codex') {
+          if (!codexGate.isCompleted) return codexGate.future;
+          return const RpcOk({
+            'backends': [
+              {'id': 'codex', 'label': 'Codex', 'kind': 'native', 'installed': true, 'status': 'ready'},
+            ],
+          });
+        }
         return const RpcOk({'backends': <Object?>[], 'live': <Object?>[]});
       });
 
@@ -234,9 +240,9 @@ void main() {
       addTearDown(container.dispose);
       final sub = container.listen(agentBackendsProvider, (_, _) {});
       addTearDown(sub.close);
-
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-      final mid = container.read(agentBackendsProvider).value!;
+      await tester.pump();
+      expect(carrier.calls.first.$2['mode'], 'fast');
+      final mid = container.read(agentBackendsScanProvider).snapshot!;
       expect(mid.backends.firstWhere((b) => b.id == 'claude').isReady, isTrue);
       expect(mid.backends.firstWhere((b) => b.id == 'claude').version, '2.1.34');
       expect(mid.backends.firstWhere((b) => b.id == 'claude').externalEnabled, isTrue);
@@ -245,14 +251,26 @@ void main() {
       expect(carrier.calls.where((c) => (c.$2['only'] as List?)?.contains('acp:gemini') == true), isEmpty);
 
       codexGate.complete(const RpcError(DshRemoteException('agent-backends/timeout', 'probe timed out after 15s')));
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await tester.pump();
 
-      final done = container.read(agentBackendsProvider).value!;
+      final done = container.read(agentBackendsScanProvider).snapshot!;
       expect(done.backends.firstWhere((b) => b.id == 'claude').isReady, isTrue);
       final codex = done.backends.firstWhere((b) => b.id == 'codex');
-      expect(codex.isBroken, isTrue);
+      expect(codex.isDegraded, isTrue);
+      expect(codex.installed, isTrue);
       expect(codex.diagnostic, contains('probe timed out'));
       expect(container.read(agentBackendsScanProvider).isRescanning, isFalse);
+      final count = carrier.calls.length;
+      await tester.pump(const Duration(seconds: 5));
+      expect(carrier.calls.length, count + 1);
+      expect(carrier.calls.last.$2['only'], ['codex']);
+      expect(carrier.calls.last.$2['refresh'], isNot(true));
+      expect(
+        container.read(agentBackendsScanProvider).snapshot!.backends.firstWhere((b) => b.id == 'codex').isReady,
+        isTrue,
+      );
+      await tester.pump(const Duration(seconds: 5));
+      expect(carrier.calls.length, count + 1);
     });
 
     test('an invalid scan request surfaces the Host error without retrying another protocol', () async {
@@ -400,6 +418,15 @@ void main() {
               'executablePath': r'C:\tools\codex.exe',
               'diagnostic': 'spawn EACCES',
             },
+            {
+              'id': 'acp:demo',
+              'label': 'Demo',
+              'kind': 'acp',
+              'installed': true,
+              'auth': 'ok',
+              'status': 'degraded',
+              'diagnostic': 'Version check timed out after 10s',
+            },
           ],
           'live': <Object?>[],
         });
@@ -417,6 +444,8 @@ void main() {
 
       expect(find.textContaining('检测异常'), findsOneWidget);
       expect(find.textContaining('spawn EACCES'), findsOneWidget);
+      expect(find.textContaining('正在重试'), findsOneWidget);
+      expect(find.textContaining('Version check timed out'), findsOneWidget);
 
       final beforeRescan = carrier.calls.length;
       await tester.tap(find.byKey(const ValueKey('agents-rescan')));

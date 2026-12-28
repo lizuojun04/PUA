@@ -236,6 +236,7 @@
   "agentLoginExpired": "The code expired. Try again.",
   "agentLoginFailed": "Sign-in didn't go through",
   "agentBackendChecking": "Checking…",
+  "agentBackendRetrying": "Check interrupted, retrying…",
   "agentBackendBroken": "Check failed",
   "agentBackendNeedsComponent": "CLI found · needs component",
   "agentScanRescan": "Rescan",

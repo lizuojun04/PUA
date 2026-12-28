@@ -241,7 +241,10 @@ mod tests {
                 .style
         };
         let mut seen = vec![];
-        for s in ["A", "B", "C", "D", "E", "F"] {
+        for (i, s) in ["A", "B", "C", "D", "E", "F"].into_iter().enumerate() {
+            let prefix = format!("{} ", "#".repeat(i + 1));
+            assert_eq!(lines[i * 2].to_string(), format!("{prefix}{s}"));
+            assert_eq!(style(&prefix), Style::new().fg(palette::OVERLAY1));
             assert!(!seen.contains(&style(s)));
             seen.push(style(s));
         }
@@ -264,7 +267,7 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n");
         assert!(
-            text.contains("│ Warning")
+            text.contains("▋ Warning")
                 && text.contains("Title\nMore")
                 && text.contains("[1] Detail"),
             "{text}"
@@ -282,6 +285,26 @@ mod tests {
                 .fg,
             Some(palette::SUBTEXT0)
         );
+    }
+    #[test]
+    fn alert_bars_keep_their_color_across_wrapped_titles_and_bodies() {
+        for kind in [
+            BlockQuoteKind::Note,
+            BlockQuoteKind::Tip,
+            BlockQuoteKind::Important,
+            BlockQuoteKind::Warning,
+            BlockQuoteKind::Caution,
+        ] {
+            let (name, color) = alert(kind);
+            let source = format!("> [!{}]\n> 一段需要换行的内容", name.to_uppercase());
+            let lines = markdown(&source, 9, "");
+            assert!(lines.len() > 2);
+            for line in lines {
+                assert!(line.width() <= 9);
+                assert_eq!(line.spans[0].content, "▋ ");
+                assert_eq!(line.spans[0].style.fg, Some(color));
+            }
+        }
     }
     #[test]
     fn alignment_uses_cell_width() {

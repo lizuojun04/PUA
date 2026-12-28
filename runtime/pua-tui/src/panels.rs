@@ -487,7 +487,17 @@ impl State {
             for (i, y, step) in layout.items {
                 let active = i == selected && focused;
                 let (icon, title, detail, current, status) = self.session_item(i, accent);
-                let width = row(y).width - 2;
+                let mut title_area = row(y);
+                if active {
+                    palette::select_row(f, title_area);
+                }
+                if current && i >= controls {
+                    let badge = palette::open_badge();
+                    let w = badge.width() as u16;
+                    title_area.width -= w + 2;
+                    f.render_widget(badge, Rect::new(title_area.right() + 1, y, w, 1));
+                }
+                let width = title_area.width - 2;
                 let mut spans = vec![if active {
                     "› ".fg(accent).bold()
                 } else {
@@ -496,6 +506,8 @@ impl State {
                 let rest_width = if let Some((prefix, ic_color)) = icon {
                     let color = if active && i < controls {
                         accent
+                    } else if prefix == crate::sessions::LOADED_ICON {
+                        palette::LOADED_SESSION_ICON
                     } else {
                         ic_color
                     };
@@ -557,10 +569,7 @@ impl State {
                         row(y + 1),
                     );
                 }
-                f.render_widget(text, row(y));
-                if active {
-                    palette::select_row(f, row(y));
-                }
+                f.render_widget(text, title_area);
             }
         }
         chat

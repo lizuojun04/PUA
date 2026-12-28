@@ -99,11 +99,20 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
   var _inFlightForced = false;
   DateTime? _lastAttemptAt;
   Future<void>? _activeRun;
+  final _retries = <String, Timer>{};
+
+  void _cancelRetries() {
+    for (final timer in _retries.values) {
+      timer.cancel();
+    }
+    _retries.clear();
+  }
 
   bool get isActivated => _activated;
 
   @override
   AgentBackendsScanState build() {
+    ref.onDispose(_cancelRetries);
     _connection = ref.watch(chatConnectionProvider);
     _host = ref.watch(activeHostProvider);
     _generation++;
@@ -118,7 +127,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       final generation = _generation;
       unawaited(() async {
         await _activeRun;
-        if (ref.mounted && generation == _generation) await rescan();
+        if (ref.mounted && generation == _generation) await rescan(force: false);
       }());
     });
     ref.listen(agentBackendsRefreshProvider, (previous, next) {
@@ -171,6 +180,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
   }
 
   void applyBackendUpdate(AgentBackendInfo item) {
+    _retries.remove(item.id)?.cancel();
     final current = state.snapshot;
     if (current == null) return;
     final updated = _replaceBackend(current, item);
@@ -213,6 +223,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     if (connection == null || !connection.client.canReachAgentBackends) return;
     final host = _host;
     final gen = ++_generation;
+    _cancelRetries();
     _inFlight = true;
     _inFlightForced = force;
     _lastAttemptAt = ref.read(agentScanClockProvider)();
@@ -350,15 +361,28 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       }
       final nextProbing = {...state.probingIds}..remove(id);
       state = state.copyWith(snapshot: updated, probingIds: nextProbing, fromCache: false, clearError: true);
-      ref.read(knownAgentsProvider.notifier).keep(updated.backends);
+      _rememberSnapshot(updated, persist: !state.isRescanning);
     } catch (error) {
       if (!ref.mounted || generation != _generation) return;
       final current = state.snapshot;
       if (current == null) return;
       final detail = error is DshException ? error.message : '$error';
-      final updated = _markProbeFailed(current, id, detail);
+      // A timeout on the client connection can hide a successful Host probe.
+      // Read just that result again. The Host owns retries for CLI failures.
+      final retry =
+          error is TimeoutException ||
+          error is DshTransportException ||
+          (error is DshRemoteException && (error.code.endsWith('/timeout') || error.code == 'RPC_TIMEOUT'));
+      final updated = _markProbeFailed(current, id, detail, retry: retry);
       final nextProbing = {...state.probingIds}..remove(id);
       state = state.copyWith(snapshot: updated, probingIds: nextProbing, fromCache: false);
+      if (retry) {
+        _retries[id] = Timer(const Duration(seconds: 5), () {
+          _retries.remove(id);
+          if (!ref.mounted || generation != _generation) return;
+          unawaited(_probeOne(connection, id: id, generation: generation, force: false));
+        });
+      }
     }
   }
 
@@ -394,16 +418,22 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     return snapshot.copyWith(backends: next);
   }
 
-  static AgentBackendsSnapshot _markProbeFailed(AgentBackendsSnapshot snapshot, String id, String? detail) {
+  static AgentBackendsSnapshot _markProbeFailed(
+    AgentBackendsSnapshot snapshot,
+    String id,
+    String? detail, {
+    bool retry = false,
+  }) {
     final existing = snapshot.backends.where((b) => b.id == id).firstOrNull;
-    if (existing == null || !existing.isChecking) return snapshot;
+    if (existing == null || !(existing.isChecking || existing.isDegraded)) return snapshot;
+    final degraded = retry && existing.cliFound;
     final broken = AgentBackendInfo(
       features: existing.features,
       id: existing.id,
       label: existing.label,
       settingsPage: existing.settingsPage,
       acp: existing.acp,
-      installed: existing.installed,
+      installed: existing.installed || degraded,
       auth: existing.auth,
       version: existing.version,
       hint: existing.hint,
@@ -416,7 +446,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       apiKey: existing.apiKey,
       activeChannel: existing.activeChannel,
       oauth: existing.oauth,
-      status: 'broken',
+      status: degraded ? 'degraded' : 'broken',
       executablePath: existing.executablePath,
       source: existing.source,
       offPath: existing.offPath,

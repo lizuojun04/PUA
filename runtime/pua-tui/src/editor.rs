@@ -102,7 +102,12 @@ impl Edit {
                 self.pos = self.line().1;
             }
             Char('u') if ctrl => {
-                self.erase(0..self.pos);
+                let start = self.line().0;
+                if self.pos == start {
+                    self.pos = self.back();
+                } else {
+                    self.erase(start..self.pos);
+                }
             }
             Char('w') if ctrl => {
                 let mut p = self.text[..self.pos].trim_end().len();
@@ -218,6 +223,39 @@ mod tests {
             e.key(KeyEvent::new(Char('e'), Mod::CONTROL));
             assert_eq!(e.pos, pos);
         }
+    }
+    #[test]
+    fn ctrl_u_clears_one_line_then_moves_to_the_previous_end() {
+        let mut e = Edit::new("第一行\n\nlast".into());
+        let ctrl_u = KeyEvent::new(Char('u'), Mod::CONTROL);
+        for prefix in ["第一行\n\n", "第一行\n", "第一行"] {
+            e.key(ctrl_u);
+            assert_eq!(&e.text[..e.pos], prefix);
+            assert_eq!(e.text, "第一行\n\n");
+        }
+        for _ in 0..2 {
+            e.key(ctrl_u);
+            assert_eq!((e.pos, e.text.as_str()), (0, "\n\n"));
+        }
+    }
+    #[test]
+    fn ctrl_u_preserves_the_suffix_and_attachments_outside_the_cut() {
+        let mut e = Edit::new("前".into());
+        e.attach(1, 1, "");
+        e.insert("\n删除");
+        e.attach(2, 2, "");
+        let cursor = e.pos;
+        e.insert("保留");
+        e.attach(3, 3, "");
+        e.pos = cursor;
+        let ctrl_u = KeyEvent::new(Char('u'), Mod::CONTROL);
+        e.key(ctrl_u);
+        assert_eq!(e.prompt(), "前\n保留");
+        assert_eq!(e.image_ids(), [1, 3]);
+        assert_eq!(e.image_offsets(), ["前".len(), "前\n保留".len()]);
+        e.key(ctrl_u);
+        assert_eq!(e.pos, e.images[0].end());
+        assert_eq!(e.prompt(), "前\n保留");
     }
     #[test]
     fn character_and_word_motion_keep_graphemes_and_attachments_whole() {

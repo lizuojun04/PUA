@@ -804,7 +804,7 @@ fn code_navigation_uses_final_positions_after_lists_and_diagrams_expand() {
     press(&mut s, Char('g'));
     press(&mut s, Char('}'));
     let frame = screen(&mut s, 90, 30);
-    assert!(rows(&frame).lines().nth(1).unwrap().contains("│ ╭─  rust"));
+    assert!(rows(&frame).lines().nth(1).unwrap().contains("▋ ╭─  rust"));
     press(&mut s, Char('y'));
     assert_eq!(s.out.pop().unwrap()["text"], "let x = 1;\n");
     press(&mut s, Char('}'));

@@ -102,15 +102,18 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
         detail.width().min(available.max(usize::from(r.width / 2))) as u16
     };
     let left = r.width.saturating_sub(right);
-    let l = if active {
-        Line::from(vec!["› ".into(), label.to_owned().into()])
-            .fg(accent)
-            .bold()
+    let mut spans = vec![if active { "› ".into() } else { "  ".into() }];
+    if let Some(session) = sessions::loaded_label(label) {
+        spans.extend(session);
+    } else if active {
+        spans.push(label.to_owned().into());
     } else {
-        let mut spans = vec!["  ".into()];
         spans.extend(styled_choice_label(label));
-        Line::from(spans)
-    };
+    }
+    let mut l = Line::from(spans);
+    if active {
+        l = l.fg(accent).bold();
+    }
     f.render_widget(
         l,
         Rect {
@@ -378,6 +381,17 @@ impl State {
             .collect::<Vec<_>>();
         if showing {
             self.page = count;
+            if self.panels.focus.is_none() {
+                let hint = if r.width >= 34 {
+                    " Ctrl+L complete · ↑/↓ select "
+                } else {
+                    " Ctrl+L complete "
+                };
+                f.render_widget(
+                    palette::hint_line(hint),
+                    Rect::new(r.x + 2, input.y - 1, r.width - 4, 1),
+                );
+            }
         }
         for (i, (name, descr)) in choices.iter().enumerate().map(|(j, v)| (j + offset, v)) {
             let row = Rect::new(r.x, bottom + (i - offset) as u16, r.width, 1);
@@ -404,8 +418,44 @@ impl State {
         }
         if self.head["session"] == true {
             let fixed = usize::from(bottom > 6);
+            let height = (bottom as usize).saturating_sub(fixed);
+            if !showing {
+                self.page = height;
+            }
+            let (len, start) = loop {
+                let len = self.transcript.layout(
+                    &mut self.rows,
+                    self.head["cwd"].as_str().unwrap_or_default(),
+                    r.width.into(),
+                    self.expanded,
+                    busy || self.head["status"] == "Waiting",
+                    &mut self.draft.scroll,
+                );
+                self.max_scroll = len.saturating_sub(height);
+                if height > 0
+                    && let Some(row) = self.reveal_command.take()
+                    && self.draft.scroll.is_none()
+                    && row + 1 == self.rows.len()
+                {
+                    let prior = height >= 5 && row > 0 && self.rows[row - 1].kind == "completion";
+                    let first = row - usize::from(prior);
+                    self.draft.scroll = self
+                        .transcript
+                        .row_start(first)
+                        .filter(|&i| i < self.max_scroll);
+                }
+                let limit = if self.reading {
+                    len.saturating_sub(1)
+                } else {
+                    self.max_scroll
+                };
+                let start = self.draft.scroll.unwrap_or(self.max_scroll).min(limit);
+                if !self.restore_diagrams(start, height) {
+                    break (len, start);
+                }
+            };
             if fixed > 0 {
-                let title = h("title");
+                let title = string(&self.head["title"]);
                 line(
                     f,
                     r,
@@ -421,30 +471,6 @@ impl State {
                     ]),
                 );
             }
-            let height = (bottom as usize).saturating_sub(fixed);
-            if !showing {
-                self.page = height;
-            }
-            let (len, start) = loop {
-                let len = self.transcript.layout(
-                    &mut self.rows,
-                    self.head["cwd"].as_str().unwrap_or_default(),
-                    r.width.into(),
-                    self.expanded,
-                    busy || self.head["status"] == "Waiting",
-                    &mut self.draft.scroll,
-                );
-                self.max_scroll = len.saturating_sub(height);
-                let limit = if self.reading {
-                    len.saturating_sub(1)
-                } else {
-                    self.max_scroll
-                };
-                let start = self.draft.scroll.unwrap_or(self.max_scroll).min(limit);
-                if !self.restore_diagrams(start, height) {
-                    break (len, start);
-                }
-            };
             self.trim_diagrams(Some(start..start + height));
             if self.expanded {
                 for (row, _) in self.transcript.visible_rows(start, height) {
@@ -577,8 +603,10 @@ impl State {
                     "Connecting to PUA Host…"
                 } else if has_sidebar {
                     "Enter select   l options   h back   Tab focus"
+                } else if self.binding("alt+a") == Some("agent") {
+                    "F2 Agents & Sessions   F3 Details   Alt+A Agent"
                 } else {
-                    "F2 Agents & Sessions   F3 Details   Ctrl+L Agent"
+                    "F2 Agents & Sessions   F3 Details   /agent"
                 };
                 line(f, r, y, palette::hint_line(text));
             }
@@ -606,9 +634,11 @@ impl State {
                 &mut self.max_scroll,
             );
         }
-        let full = m.view.is_some();
-        let a = f.area();
         let sessions = m.data["sessions"] == true;
+        let full = m.view.is_some();
+        let fullscreen = full || sessions || m.data["fullscreen"] == true;
+        let a = f.area();
+
         let grid_width = a.width.min(132);
         let grid = m.data["grid"]
             .as_array()
@@ -618,7 +648,7 @@ impl State {
                 let names: Vec<_> = values.iter().map(String::as_str).collect();
                 crate::grid::table(&names, usize::from(grid_width - 4))
             });
-        let w = if full || sessions {
+        let w = if fullscreen {
             a.width
         } else if grid.is_some() {
             grid_width
@@ -676,7 +706,7 @@ impl State {
             .count();
         let detail_divider = m.data["detailDivider"] == true && !detail.is_empty();
         let separators = dividers + usize::from(detail_divider);
-        let height = if full || sessions {
+        let height = if fullscreen {
             usize::from(a.height)
         } else if let Some(lines) = &grid {
             (lines.len() + actions + detail.len() + separators + 6).min(32)
@@ -713,10 +743,19 @@ impl State {
         } else {
             0
         };
+        let review = m.data["review"]
+            .as_str()
+            .map(|mode| crate::review::hint(mode, r.width));
         if let Some(image) = &mut m.picture {
+            if let Some(hint) = review {
+                image.canvas(f, r, &mut self.placements);
+                return line(f, r, r.height - 1, palette::hint_line(hint));
+            }
             return image.draw(f, r, m.data["gallery"] == true, &mut self.placements);
         }
-        let tip = if m.detail_page > 0 {
+        let tip = if let Some(hint) = review {
+            hint
+        } else if m.detail_page > 0 {
             "PgUp/PgDn text   Enter select   Esc back"
         } else if m.vim && full {
             "j/k scroll   h back"

@@ -118,6 +118,7 @@ pub struct State {
     pub max_scroll: usize,
     pub expanded: bool,
     pub reading: bool,
+    pub reveal_command: Option<usize>,
     pub notice: String,
     pub placements: Vec<crate::graphics::Placement>,
     pub hit: Vec<(Rect, usize)>,
@@ -258,6 +259,7 @@ impl State {
             self.draft.edit.prepend(text);
         }
         if v["rows"].is_array() {
+            self.reveal_command = None;
             self.history.clear();
             self.draft.recall = None;
             self.transcript.reset();
@@ -283,6 +285,9 @@ impl State {
                     self.rows[i].text.push_str(chunk);
                     self.rows[i].invalidate_text();
                     continue;
+                }
+                if change["reveal"] == true && !self.reading && self.draft.scroll.is_none() {
+                    self.reveal_command = Some(i);
                 }
                 let mut row: Row = serde_json::from_value(change)?;
                 if i == self.rows.len() {
@@ -556,6 +561,11 @@ impl State {
         if self.reading_event(&e) {
             return;
         }
+        if let Some(m) = &self.menu
+            && crate::review::handle(&e, &m.data, &mut self.out)
+        {
+            return;
+        }
         if let Some(m) = &mut self.menu
             && let Some(image) = &mut m.picture
         {
@@ -631,14 +641,28 @@ impl State {
             _ => {}
         }
     }
+    pub(crate) fn binding(&self, combo: &str) -> Option<&str> {
+        if self.head["keys"].is_object() {
+            return self.head["keys"][combo].as_str();
+        }
+        match combo {
+            "ctrl+k" => Some("switch"),
+            "ctrl+x" => Some("new"),
+            "ctrl+o" => Some("open"),
+            "alt+a" => Some("agent"),
+            "ctrl+r" => Some("resume"),
+            "ctrl+y" => Some("answer"),
+            "ctrl+t" => Some("tools"),
+            _ => None,
+        }
+    }
+
     fn key(&mut self, mut k: KeyEvent) {
         let ctrl = k.modifiers.contains(M::CONTROL);
         self.notice.clear();
-        if self.menu.is_none() && self.panel_key(k) {
+        let alt_a = k.modifiers == M::ALT && k.code == Char('a');
+        if self.menu.is_none() && !alt_a && self.panel_key(k) {
             return;
-        }
-        if self.menu.is_none() && self.panels.focus.is_none() && ctrl && k.code == Char('s') {
-            k.code = Tab;
         }
         if let Some(m) = &mut self.menu
             && m.vim
@@ -744,27 +768,31 @@ impl State {
             }
             return;
         }
-        if ctrl && let Char(c) = k.code {
-            let combo = format!("ctrl+{c}");
-            let name = if self.head["keys"].is_object() {
-                self.head["keys"][&combo].as_str()
-            } else {
-                match c {
-                    'k' => Some("switch"),
-                    'x' => Some("new"),
-                    'o' => Some("open"),
-                    'l' => Some("agent"),
-                    'r' => Some("resume"),
-                    'y' => Some("answer"),
-                    't' => Some("tools"),
-                    _ => None,
+        if (ctrl || alt_a)
+            && let Char(c) = k.code
+        {
+            if c == 'l' {
+                if self.panels.focus.is_none()
+                    && let Some((name, _)) = self.suggestions().get(self.selected.unwrap_or(0))
+                {
+                    if name.starts_with('$') {
+                        self.complete_skill(name.clone());
+                    } else {
+                        self.draft.edit = Edit::new(format!("/{name} "));
+                        self.selected = None;
+                    }
                 }
-            };
-            if let Some(name) = name {
+                return;
+            }
+            let combo = if alt_a { "alt+a" } else { &format!("ctrl+{c}") };
+            if combo != "ctrl+a"
+                && let Some(name) = self.binding(combo)
+            {
                 self.out.push(json!({"action":"quick","name":name}));
                 return;
             }
             match c {
+                's' if self.panels.focus.is_none() => k.code = Tab,
                 'c' => {
                     if !self.draft.edit.text.is_empty() {
                         self.draft.edit = Edit::default();
@@ -813,25 +841,20 @@ impl State {
                 }
             }
             Enter if k.modifiers.intersects(M::ALT | M::SHIFT) => self.draft.edit.insert("\n"),
+            Tab if !ctrl && !choices.is_empty() => {}
             Enter | Tab => {
                 let selected = self.selected.unwrap_or(0);
-                if let Some((name, _)) = choices.get(selected)
-                    && name.starts_with('$')
+                if k.code == Enter
+                    && let Some((name, _)) = choices.get(selected)
                 {
-                    if k.code == Tab
-                        || self.selected.is_some()
-                        || self.skill_query() != Some(&name[1..])
-                    {
-                        self.complete_skill(name.clone());
-                        return;
-                    }
-                } else if let Some((name, _)) = choices.get(selected) {
-                    let text = format!("/{name}");
-                    self.draft.edit = Edit::new(text);
-                    self.selected = None;
-                    if k.code == Tab {
-                        self.draft.edit.insert(" ");
-                        return;
+                    if let Some(skill) = name.strip_prefix('$') {
+                        if self.selected.is_some() || self.skill_query() != Some(skill) {
+                            self.complete_skill(name.clone());
+                            return;
+                        }
+                    } else {
+                        self.draft.edit = Edit::new(format!("/{name}"));
+                        self.selected = None;
                     }
                 }
                 if self.draft.edit.text.trim().is_empty() {

@@ -43,6 +43,7 @@ import 'model_channels_page.dart';
   if (job?.removing == true) return (StatusTone.busy, l10n.agentUninstalling);
   if (job != null) return (StatusTone.busy, l10n.agentBackendInstalling);
   if (backend.isChecking) return (StatusTone.busy, l10n.agentBackendChecking);
+  if (backend.isDegraded) return (StatusTone.warn, l10n.agentBackendRetrying);
   if (backend.stale) return (StatusTone.warn, l10n.agentBackendStale);
   if (backend.isBroken) return (StatusTone.error, l10n.agentBackendBroken);
   if (backend.isNeedsComponent) return (StatusTone.warn, l10n.agentBackendNeedsComponent);

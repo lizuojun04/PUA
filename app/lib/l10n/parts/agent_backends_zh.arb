@@ -236,6 +236,7 @@
   "agentLoginExpired": "登录码过期了，再试一次吧",
   "agentLoginFailed": "这次没能登录",
   "agentBackendChecking": "正在检测…",
+  "agentBackendRetrying": "检测中断，正在重试…",
   "agentBackendBroken": "检测异常",
   "agentBackendNeedsComponent": "已找到 CLI · 需装组件",
   "agentScanRescan": "重新扫描",

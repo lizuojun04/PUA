@@ -1,3 +1,4 @@
+import { reviewArtifacts } from './artifact-review.js';
 import { playback } from './playback.js';
 import { syncNotifications } from './notifications.js';
 import { nativeCommandHint } from './labels.js';
@@ -615,6 +616,8 @@ export class App extends SessionContext {
         if (!initial && frame.events) mediaChanges(this, frame.events);
         const edits = this.log.apply(frame);
         if (!initial) for (const event of frame.events || []) {
+          if (event.type === 'review.changed' && this.ui.active?.review)
+            this.ui.answer({ id: this.ui.active.id, step: 'refresh' });
           if (event.type === 'commands.changed' && !event.parentCallId) this.caps.commands = event.commands;
         }
         if (initial && this.caps?.effort) this.log.metrics.effort = this.caps.effort.current;
@@ -727,7 +730,13 @@ export class App extends SessionContext {
       submittedTo = this.id;
       const result = await this.call('submit', { placement, input: { clientMessageId, text, images } });
       if (!result.accepted) throw Error(result.reason || 'Input was declined');
-      if (result.command) { outbox.delete(clientMessageId); placement = 'command'; this.header(); }
+      // The receipt can arrive before command.started on a remote connection.
+      if (result.review) {
+        outbox.delete(clientMessageId);
+        this.header();
+        return result.review;
+      }
+      if (result.command) placement = 'command';
     } catch (e) {
       if (submittedTo && (this.link.closed || e.code === 'submission-unknown'))
         this.uncertain.set(submittedTo, { signature, id: clientMessageId });
@@ -873,8 +882,12 @@ export class App extends SessionContext {
           this.ui.send({ accepted: event.ticket });
           return this.command(match[1], match[2]);
         }
-        await this.send(text, queue, imageIds);
+        const review = await this.send(text, queue, imageIds);
         this.ui.send({ accepted: event.ticket });
+        if (review) {
+          try { await reviewArtifacts(this, review); }
+          catch (e) { if (e !== cancel) this.ui.notice(e.message); }
+        }
       } else {
         if (text.startsWith('!')) {
           const cwd = this.cwd || (await pickWorkspace(this));

@@ -2354,6 +2354,9 @@ class L10nEn extends L10n {
   String get agentBackendChecking => 'Checking…';
 
   @override
+  String get agentBackendRetrying => 'Check interrupted, retrying…';
+
+  @override
   String get agentBackendBroken => 'Check failed';
 
   @override
@@ -3536,6 +3539,52 @@ class L10nEn extends L10n {
   String agentInstructionSaveFailed(String error) {
     return 'Couldn\'t save: $error';
   }
+
+  @override
+  String get reviewTitle => 'Artifact review';
+
+  @override
+  String get reviewEmpty => 'No artifacts in this session.';
+
+  @override
+  String get reviewSent => 'Review sent to the agent.';
+
+  @override
+  String get reviewApprove => 'Approve';
+
+  @override
+  String get reviewReject => 'Reject';
+
+  @override
+  String get reviewComment => 'Add comment';
+
+  @override
+  String get reviewNote => 'Review comment';
+
+  @override
+  String get reviewNotice =>
+      'Sending this review starts a new turn in this conversation. It grants no tool permissions.';
+
+  @override
+  String get reviewApproved => 'Approval sent';
+
+  @override
+  String get reviewRejected => 'Rejection sent';
+
+  @override
+  String get reviewRequested => 'Review requested';
+
+  @override
+  String get reviewAvailable => 'Available';
+
+  @override
+  String get reviewComments => 'Comments';
+
+  @override
+  String get reviewMissing => 'Artifact number not found.';
+
+  @override
+  String get reviewPath => 'File on Host';
 
   @override
   String get agentExternalDisable => 'Disable in PUA';

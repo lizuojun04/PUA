@@ -45,6 +45,8 @@ pub struct Row {
     pub image_marks: Vec<(usize, u64)>,
     #[serde(rename = "imageRefs")]
     pub image_refs: Vec<String>,
+    #[serde(rename = "imageLabel")]
+    image_label: Option<String>,
     #[serde(skip)]
     missing: Vec<usize>,
     pub source: String,
@@ -402,6 +404,7 @@ fn blocks<'a>(
             }
             Event::Start(Tag::Heading { level, .. }) => {
                 lists.flush(&mut out, &mut line, width);
+                line.push_span(format!("{} ", "#".repeat(level as usize)).fg(palette::OVERLAY1));
                 style = markup::heading(level);
             }
             Event::End(TagEnd::Heading(_)) => {
@@ -507,20 +510,20 @@ fn blocks<'a>(
             Event::FootnoteReference(name) => line.push_span(format!("[{name}]").fg(palette::SKY)),
             Event::Start(Tag::BlockQuote(alert)) => {
                 lists.flush(&mut out, &mut line, width);
+                let inner = width.saturating_sub(2).max(1);
                 let mut quote = vec![];
                 let rail = if let Some(kind) = alert {
                     let (name, color) = markup::alert(kind);
-                    quote.push(Line::from(format!("│ {name}")).fg(color).bold());
+                    quote.extend(wrap(Line::from(name).fg(color).bold(), inner));
                     color
                 } else {
                     palette::TEAL
                 };
-                let inner = width.saturating_sub(2).max(1);
-                for mut row in blocks(events, inner, cwd, layout, snippets) {
-                    if width > 2 {
-                        row.spans.insert(0, "│ ".fg(rail));
+                quote.extend(blocks(events, inner, cwd, layout, snippets));
+                if width > 2 {
+                    for row in &mut quote {
+                        row.spans.insert(0, "▋ ".fg(rail));
                     }
-                    quote.push(row);
                 }
                 push_block(&mut out, quote);
             }
@@ -710,9 +713,18 @@ impl Row {
                 self.shell,
                 self.body.as_deref(),
                 self.progress.as_deref(),
+                self.image_label.as_deref(),
             ))
         });
-        layout.height(width)
+        layout.height(width) + crate::history::height(self.image_refs.len(), width)
+    }
+
+    pub fn thumbnail_offset(&self, expanded: bool) -> Option<usize> {
+        match self.kind.as_str() {
+            "user" => Some(1),
+            "tool" if expanded => self.tool_layout.as_ref().map(|layout| layout.text_height()),
+            _ => None,
+        }
     }
 
     pub fn transcript_line(
@@ -781,12 +793,22 @@ impl Row {
         } else {
             clean(&self.name)
         };
-        Line::from(vec![
+        let mut line = Line::from(vec![
             self.activity_icon(),
             name.bold(),
             " · ".dark_gray(),
             status,
-        ])
+        ]);
+        Self::image_count(&mut line, self.image_refs.len());
+        line
+    }
+
+    fn image_count(line: &mut Line<'static>, count: usize) {
+        if count > 0 {
+            let label = if count == 1 { "image" } else { "images" };
+            line.push_span(" · ".dark_gray());
+            line.push_span(format!("{count} {label}").gray());
+        }
     }
 
     pub fn is_activity(&self) -> bool {
@@ -822,6 +844,9 @@ impl Row {
         if count > 0 {
             line.push_span(format!("{count} {label}").gray());
         }
+        let images: std::collections::HashSet<_> =
+            tools.iter().flat_map(|r| &r.image_refs).collect();
+        Self::image_count(&mut line, images.len());
         if failed > 0 {
             line.push_span(format!(" · {failed} failed").fg(palette::TASK_FAILURE));
         }
@@ -916,16 +941,22 @@ impl Row {
             if let Some(progress) = &self.progress {
                 raw.push(Line::from(clean(progress)).fg(palette::SAPPHIRE));
             }
-            if let Some(body) = &self.body
-                && expanded
-            {
-                raw.extend(
-                    clean(body)
-                        .lines()
-                        .map(|line| Line::from(format!("  {line}")).gray()),
-                );
+            if expanded {
+                for body in self.body.iter().chain(&self.image_label) {
+                    raw.extend(
+                        clean(body)
+                            .lines()
+                            .map(|line| Line::from(format!("  {line}")).gray()),
+                    );
+                }
             }
             gap(&mut raw);
+            if expanded && self.kind == "tool" {
+                raw.resize(
+                    raw.len() + crate::history::height(self.image_refs.len(), width),
+                    Line::default(),
+                );
+            }
             self.cache = Some((
                 width,
                 expanded,
@@ -1163,10 +1194,10 @@ mod flow_tests {
         let rows: Vec<_> = lines.iter().map(ToString::to_string).collect();
         assert!(lines.iter().all(|l| l.width() <= 14));
         assert!(
-            rows[..rows.len() - 2].iter().all(|s| s.starts_with("│ ")),
+            rows[..rows.len() - 2].iter().all(|s| s.starts_with("▋ ")),
             "{rows:?}"
         );
-        assert!(rows.iter().any(|s| s.starts_with("│ │ ")));
+        assert!(rows.iter().any(|s| s.starts_with("▋ ▋ ")));
         assert_eq!(rows[rows.len() - 2..], ["", "正文"]);
     }
 

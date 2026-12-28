@@ -2272,6 +2272,9 @@ class L10nZh extends L10n {
   String get agentBackendChecking => '正在检测…';
 
   @override
+  String get agentBackendRetrying => '检测中断，正在重试…';
+
+  @override
   String get agentBackendBroken => '检测异常';
 
   @override
@@ -3421,6 +3424,51 @@ class L10nZh extends L10n {
   String agentInstructionSaveFailed(String error) {
     return '没保存上：$error';
   }
+
+  @override
+  String get reviewTitle => '成果审阅';
+
+  @override
+  String get reviewEmpty => '当前会话暂无成果。';
+
+  @override
+  String get reviewSent => '审阅已发送给智能体。';
+
+  @override
+  String get reviewApprove => '批准';
+
+  @override
+  String get reviewReject => '拒绝';
+
+  @override
+  String get reviewComment => '添加审阅意见';
+
+  @override
+  String get reviewNote => '审阅意见';
+
+  @override
+  String get reviewNotice => '发送后将在当前会话启动新一轮对话，不会授予工具权限。';
+
+  @override
+  String get reviewApproved => '已发送批准意见';
+
+  @override
+  String get reviewRejected => '已发送拒绝意见';
+
+  @override
+  String get reviewRequested => '待审阅';
+
+  @override
+  String get reviewAvailable => '可审阅';
+
+  @override
+  String get reviewComments => '审阅意见数';
+
+  @override
+  String get reviewMissing => '未找到该编号的成果。';
+
+  @override
+  String get reviewPath => '主机上的文件';
 
   @override
   String get agentExternalDisable => '在 PUA 中停用';

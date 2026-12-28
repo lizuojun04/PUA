@@ -1,0 +1,17 @@
+{
+  "reviewTitle": "Artifact review",
+  "reviewEmpty": "No artifacts in this session.",
+  "reviewSent": "Review sent to the agent.",
+  "reviewApprove": "Approve",
+  "reviewReject": "Reject",
+  "reviewComment": "Add comment",
+  "reviewNote": "Review comment",
+  "reviewNotice": "Sending this review starts a new turn in this conversation. It grants no tool permissions.",
+  "reviewApproved": "Approval sent",
+  "reviewRejected": "Rejection sent",
+  "reviewRequested": "Review requested",
+  "reviewAvailable": "Available",
+  "reviewComments": "Comments",
+  "reviewMissing": "Artifact number not found.",
+  "reviewPath": "File on Host"
+}

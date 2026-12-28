@@ -142,7 +142,7 @@ function workerActions(app, row) {
       ...(row.status === 'running' ? [option('Stop', 'stop')] : []),
     ],
     async (op) => {
-      if (op === 'lane') return ui.view('Trajectory · ' + agentId, lane.rows.map(r => [r.text, r.progress, r.body].filter(Boolean).join('\n')).join('\n\n'));
+      if (op === 'lane') return ui.view('Trajectory · ' + agentId, lane.rows.map(r => [r.text, r.progress, r.body, r.imageLabel].filter(Boolean).join('\n')).join('\n\n'));
       if (op === 'details') return ui.view('Details', row, 'code:json');
       if (op === 'output') {
         const { text } = await app.call('task-output', { taskId });
@@ -159,7 +159,7 @@ function workerActions(app, row) {
         history.apply({ events: page.events.map(({ parentCallId, ...event }) => event) });
         await ui.view(
           'History · ' + agentId,
-          history.rows.map((r) => [r.text, r.body].filter(Boolean).join('\n')).join('\n\n'),
+          history.rows.map((r) => [r.text, r.body, r.imageLabel].filter(Boolean).join('\n')).join('\n\n'),
         );
         if (
           !page.hasOlder ||

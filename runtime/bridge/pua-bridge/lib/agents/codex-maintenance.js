@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 import { AgentError } from './errors.js';
+import { daemonSettings } from './codex-socket.js';
 
 const run = promisify(execFile);
 const busy = reason => new AgentError('agent-busy', reason);
@@ -45,9 +46,9 @@ async function checkClients(file, module) {
 }
 
 async function checkThreads(file, env, module) {
-  const hub = module.acquireCodexHub({
-    executable: file, args: ['app-server', 'proxy'], env, cwd: homedir(), credentialMode: 'codex',
-  }, { handshakeTimeoutMs: 5000, restartDelaysMs: [] });
+  const settings = await daemonSettings({ executable: file, env, cwd: homedir(), credentialMode: 'codex' },
+    env.CODEX_HOME || join(homedir(), '.codex'));
+  const hub = module.acquireCodexHub(settings, { restartDelaysMs: [] });
   const release = hub.retain();
   try {
     await hub.ready;

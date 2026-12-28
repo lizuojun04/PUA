@@ -1,0 +1,17 @@
+{
+  "reviewTitle": "成果审阅",
+  "reviewEmpty": "当前会话暂无成果。",
+  "reviewSent": "审阅已发送给智能体。",
+  "reviewApprove": "批准",
+  "reviewReject": "拒绝",
+  "reviewComment": "添加审阅意见",
+  "reviewNote": "审阅意见",
+  "reviewNotice": "发送后将在当前会话启动新一轮对话，不会授予工具权限。",
+  "reviewApproved": "已发送批准意见",
+  "reviewRejected": "已发送拒绝意见",
+  "reviewRequested": "待审阅",
+  "reviewAvailable": "可审阅",
+  "reviewComments": "审阅意见数",
+  "reviewMissing": "未找到该编号的成果。",
+  "reviewPath": "主机上的文件"
+}

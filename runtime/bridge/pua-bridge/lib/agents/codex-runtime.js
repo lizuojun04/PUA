@@ -4,6 +4,8 @@ import { readdir, readFile, readlink, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { daemonCommand } from './codex-maintenance.js';
+import { daemonSettings } from './codex-socket.js';
+import { AgentError } from './errors.js';
 
 export function daemonOptions(args = []) {
   const options = {};
@@ -59,7 +61,21 @@ export async function daemonRouteMatches(home, env) {
   return routeKey(actual) === routeKey(env);
 }
 
-export async function sharedCodex(settings, args, connect, official, debug) {
+async function checkWriter(hub, threadId) {
+  let cursor;
+  do {
+    const page = await hub.call('thread/loaded/list', { cursor });
+    if (page.data.includes(threadId)) {
+      const { thread } = await hub.call('thread/read', { threadId, includeTurns: false });
+      if (!['idle', 'notLoaded'].includes(thread.status.type))
+        throw new AgentError('agent-busy', 'The Codex session is active. Finish the current turn or approval before resuming.');
+      return;
+    }
+    cursor = page.nextCursor;
+  } while (cursor);
+}
+
+export async function sharedCodex(settings, args, connect, official, debug, target) {
   const options = daemonOptions(args);
   if (!options || settings.credentialMode !== 'codex') return;
   const { executable, cwd } = settings;
@@ -67,27 +83,34 @@ export async function sharedCodex(settings, args, connect, official, debug) {
       !official({})) return;
   const env = daemonEnv(settings.env, args);
   const home = env.CODEX_HOME || join(homedir(), '.codex');
+  const socket = join(home, 'app-server-control/app-server-control.sock');
   let release;
   try {
-    if (!existsSync(join(home, 'app-server-control/app-server-control.sock'))) {
+    if (!existsSync(socket)) {
       await daemonCommand(executable, env, ['start'], AbortSignal.timeout(15000));
     }
     if (!await daemonRouteMatches(home, env)) {
       debug('codex: shared server network differs; using private app-server');
       return;
     }
-    const hub = connect({ ...settings, env, args: ['app-server', 'proxy'] });
+    const hub = connect(await daemonSettings({ ...settings, env }, home));
     release = hub.retain();
     await hub.ready;
-    const { config } = await hub.call('config/read', { includeLayers: false, cwd }, { timeoutMs: 5000 });
+    const { config } = await hub.call('config/read', { includeLayers: false, cwd }, { timeoutMs: 15000 });
     if (!official(config) || !await matchesSqlite(home, config, env.CODEX_SQLITE_HOME)) {
       debug('codex: shared server has a different provider or SQLite home; using private app-server');
       return;
     }
+    if (target?.kind === 'resume') await checkWriter(hub, target.sessionId);
     const result = { hub, release, sandbox: options.sandbox };
     release = undefined;
     return result;
-  } catch {
+  } catch (error) {
+    if (error.code === 'agent-busy') throw error;
+    if (target?.kind === 'resume' && existsSync(socket)) {
+      debug('codex: cannot verify the session owner: ' + error.message);
+      throw new AgentError('daemon-unavailable', 'Cannot reach the Codex daemon to check this session. Retry resume when it is ready.');
+    }
     debug('codex: local daemon unavailable; using private app-server');
   } finally { release?.(); }
 }

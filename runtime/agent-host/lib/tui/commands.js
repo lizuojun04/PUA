@@ -115,7 +115,8 @@ async function preference(app, key) {
     patch.theme = await ui.choose('Colors', themes, '', { selected });
   }
   if (key === 'keys') {
-    const keys = [...'abcdefghijklmnopqrstuvwxyz'].filter((c) => c !== 'n' && c !== 'p').map((c) => 'ctrl+' + c);
+    const keys = [...'abcdefghijklmnopqrstuvwxyz'].filter((c) => !['a', 'l', 'n', 'p'].includes(c)).map((c) => 'ctrl+' + c);
+    keys.push('alt+a');
     patch.keys = await form(ui, {
       title: 'Key bindings · enter command names without /',
       values: { ...(settings.keys || defaultKeys) },

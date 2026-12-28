@@ -117,10 +117,19 @@ export class Transcript {
         }
         continue;
       }
-      if (e.type === 'tool.result' || e.type === 'assistant.message') {
-        for (const image of e.images || []) {
-          this.rememberImage(image, e);
-          put('meta', 'Image · ' + (image.name || image.id) + ' · /images to preview');
+      let attachments;
+      if ((e.type === 'tool.result' || e.type === 'assistant.message') && e.images?.length) {
+        for (const image of e.images) this.rememberImage(image, e);
+        // A result belongs to the call even when parallel tools finish out of order.
+        // Keep assistant attachments and results outside the history window accessible.
+        if (e.type === 'tool.result' && this.tools.has(e.callId)) {
+          const names = new Map(e.images.map(image => [image.id, image.name || image.id]));
+          attachments = {
+            imageRefs: [...names.keys()],
+            imageLabel: (names.size === 1 ? 'Image' : 'Images') + ' · ' + [...names.values()].join(', ') + ' · /images to preview',
+          };
+        } else {
+          for (const image of e.images) put('meta', 'Image · ' + (image.name || image.id) + ' · /images to preview');
         }
       }
       this.metrics.apply(e);
@@ -128,13 +137,18 @@ export class Transcript {
       const thought = this.thoughts.get(e.attemptId);
       switch (e.type) {
         case 'command.started':
-          this.outbox.delete(e.id);
-          this.commandRows.set(e.id, put('meta', '/' + e.name + ' …'));
+          this.commandRows.set(e.id, {
+            index: put('meta', '/' + e.name + ' …'), local: this.outbox.delete(e.id),
+          });
           break;
-        case 'command.result':
-          put(e.error ? 'error' : 'command', '/' + e.name + '\n\n' + e.text, this.commandRows.get(e.id));
+        case 'command.result': {
+          const pending = this.commandRows.get(e.id);
+          const index = put(e.error ? 'error' : 'command', '/' + e.name + '\n\n' + e.text, pending?.index);
+          // Reveal once in the submitting viewport, never in snapshots or other clients.
+          if (pending?.local || this.outbox.delete(e.id)) edits.set(index, { ...this.rows[index], reveal: true });
           this.commandRows.delete(e.id);
           break;
+        }
         case 'compaction.start':
           finishThought(e.time);
           this.compaction = put('meta', 'Compacting context', this.compaction);
@@ -261,7 +275,7 @@ export class Transcript {
           const body =
             e.type === 'tool.output' ? (prev.body || '') + e.text : e.presentation?.output || textOf(e) || prev.body;
           const summary = e.type === 'tool.result' && !prev.summary ? toolSummary(e, prev.name) : [];
-          put('tool', prev.text, i, { ...prev, ...(summary.length && { summary }), body, done: e.type === 'tool.result', failed: !!e.isError });
+          put('tool', prev.text, i, { ...prev, ...attachments, ...(summary.length && { summary }), body, done: e.type === 'tool.result', failed: !!e.isError });
           break;
         }
         case 'permission.request':

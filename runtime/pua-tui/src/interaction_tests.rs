@@ -563,7 +563,12 @@ fn session_colors_survive_focus_and_separators_are_not_clickable() {
     {
         let y = 12 + i as u16 * 2;
         assert_eq!(buf[(3, y)].symbol(), icon);
-        assert_eq!(buf[(3, y)].fg, color);
+        let icon_color = if icon == "󰸳" {
+            Color::from_u32(0x14e4ff)
+        } else {
+            color
+        };
+        assert_eq!(buf[(3, y)].fg, icon_color);
         assert_eq!(buf[(5, y)].fg, color);
         assert_eq!(buf[(5, y)].bg, Color::Reset);
     }
@@ -2232,6 +2237,102 @@ fn only_active_selection_rows_paint_a_background_while_cards_stay_transparent() 
 }
 
 #[test]
+fn alt_a_opens_agents_from_sidebar_and_ctrl_a_edits_even_with_custom_bindings() {
+    let mut s = home();
+    let alt_a = || Event::Key(KeyEvent::new(Char('a'), M::ALT));
+    press(&mut s, F(2));
+    assert_eq!(s.out.pop().unwrap()["action"], "refreshRecent");
+    s.event(alt_a());
+    assert_eq!(s.out.pop().unwrap()["name"], "agent");
+    s.event(Event::Paste("one\n中文".into()));
+    s.head["keys"] = json!({"ctrl+a":"agent","alt+a":"switch"});
+    key(&mut s, 'a');
+    assert_eq!(s.draft.edit.pos, 4);
+    key(&mut s, 'a');
+    assert_eq!(s.draft.edit.pos, 0);
+    assert!(s.out.is_empty());
+    s.event(alt_a());
+    assert_eq!(s.out.pop().unwrap()["name"], "switch");
+    assert_eq!(s.draft.edit.text, "one\n中文");
+}
+
+#[test]
+fn prompt_completion_and_agent_selection_do_not_submit_or_steal_panel_focus() {
+    let mut s = home();
+    s.commands = vec![
+        ("art".into(), String::new()),
+        ("artifact".into(), String::new()),
+    ];
+    s.event(Event::Paste("/ar".into()));
+    press(&mut s, Down);
+    press(&mut s, F(2));
+    assert_eq!(s.out.pop().unwrap()["action"], "refreshRecent");
+    key(&mut s, 'l');
+    assert_eq!(s.draft.edit.text, "/ar");
+    press(&mut s, Tab);
+    assert!(rows(&screen(&mut s, 150, 25)).contains("Ctrl+L complete"));
+    key(&mut s, 'l');
+    assert_eq!(s.draft.edit.text, "/artifact ");
+    assert!(s.panels.focus.is_none());
+    press(&mut s, Char('2'));
+    key(&mut s, 'l');
+    assert_eq!(s.draft.edit.text, "/artifact 2");
+    assert!(s.out.is_empty());
+    key(&mut s, 'a');
+    assert!(s.out.is_empty());
+    assert_eq!(s.draft.edit.pos, 0);
+    s.event(Event::Key(KeyEvent::new(Char('a'), M::ALT)));
+    assert_eq!(
+        s.out.pop().unwrap(),
+        json!({"action":"quick","name":"agent"})
+    );
+    assert_eq!(s.draft.edit.text, "/artifact 2");
+    press(&mut s, Enter);
+    assert_eq!(s.out.pop().unwrap()["text"], "/artifact 2");
+    s.event(Event::Paste("/unknown".into()));
+    key(&mut s, 'l');
+    assert_eq!(s.draft.edit.text, "/unknown");
+    assert!(s.out.is_empty());
+}
+
+#[test]
+fn long_command_reveals_previous_duration_and_result_once_without_truncation() {
+    let mut s = home();
+    let done = "Worked for 5m 3s • 9:45 PM";
+    s.receive(
+        json!({"head":{"session":true,"id":"chat"},"commands":[],"rows":[
+            {"kind":"assistant","text":"previous reply"},
+            {"kind":"completion","text":done},
+            {"kind":"meta","text":"/artifact …"}
+        ]}),
+    )
+    .unwrap();
+    let result = format!(
+        "/artifact\n\n## Report\n\n{}last line",
+        "many lines\n\n".repeat(96)
+    );
+    let update =
+        |text: &str, reveal| json!({"edits":[[2,{"kind":"command","text":text,"reveal":reveal}]]});
+    s.receive(update("/artifact\n\nNo artifacts in this session.", true))
+        .unwrap();
+    assert!(rows(&screen(&mut s, 80, 20)).contains("No artifacts in this session."));
+    assert_eq!(s.draft.scroll, None);
+    s.receive(update(&result, true)).unwrap();
+    let first = rows(&screen(&mut s, 80, 20));
+    assert!(first.contains(done) && first.contains("/artifact") && first.contains("Report"));
+    assert!(!first.contains("last line") && first.contains("Esc to follow"));
+    press(&mut s, F(1));
+    press(&mut s, Char('G'));
+    assert!(rows(&screen(&mut s, 80, 20)).contains("last line"));
+    press(&mut s, Esc);
+    s.receive(update(&result, false)).unwrap();
+    assert!(rows(&screen(&mut s, 80, 20)).contains("last line"));
+    s.draft.scroll = Some(0);
+    s.receive(update(&result, true)).unwrap();
+    assert!(rows(&screen(&mut s, 80, 20)).contains("previous reply"));
+}
+
+#[test]
 fn inline_skills_have_their_own_completion_and_preserve_draft() {
     let mut s = home();
     s.commands = vec![
@@ -2250,7 +2351,7 @@ fn inline_skills_have_their_own_completion_and_preserve_draft() {
     }
     assert_eq!(s.suggestions()[0].0, "$review");
     assert!(!rows(&screen(&mut s, 100, 25)).contains("/$review"));
-    press(&mut s, Tab);
+    key(&mut s, 'l');
     assert_eq!(s.draft.edit.text, "请 $review 检查");
     assert!(s.suggestions().is_empty());
     press(&mut s, End);

@@ -123,15 +123,54 @@ export function withLaunchOptions(bundle) {
       return [field + count + ',', field + 'Number.MAX_SAFE_INTEGER,'];
     }),
     ['args: ["app-server", ...launch.args]', 'args: [...host.launchArgs ?? [], "app-server", ...launch.args]'],
-    ['const rejoinNativeDaemon = target.kind !== "resume"', 'const rejoinNativeDaemon = host.sharedCodex || host.launchArgs?.length || target.kind !== "resume"'],
+    ['function probeCodexVersion(executable, env = process.env) {',
+      `// Even --version runs Codex's arg0 cleanup. Read the manifest of the
+// executable's actual release, never that of a different CLI on PATH.
+async function standaloneVersion(file) {
+  const { access, readFile, realpath, constants } = require("node:fs/promises");
+  const { join, dirname } = require("node:path");
+  try {
+    const binary = await realpath(file);
+    const root = dirname(dirname(binary));
+    if (binary !== join(root, 'bin/codex')) return;
+    const info = JSON.parse(await readFile(join(root, 'codex-package.json'), 'utf8'));
+    if (info.variant !== 'codex' || info.entrypoint !== 'bin/codex' || typeof info.version !== 'string') return;
+    await access(binary, constants.X_OK);
+    return info.version;
+  } catch {
+    // Non-standalone installations still need the ordinary executable probe.
+  }
+}
+
+async function probeCodexVersion(executable, env = process.env) {
+  const version = parseCodexVersion(await standaloneVersion(executable) ?? "");
+  if (version) return { version };`],
+    ['const factory = deps.transportFactory ?? spawnTransport;',
+      'const factory = deps.transportFactory ?? settings.daemonTransport?.(wrapper_default, MAX_LINE_BYTES) ?? spawnTransport;'],
+    ['const rejoinNativeDaemon = target.kind !== "resume"',
+      'const rejoinNativeDaemon = shared || (!host.sharedCodex && host.launchArgs?.length) || target.kind !== "resume"'],
+    // The native daemon may have started between the initial check and resume.
+    // Recheck the same provider, network and SQLite policy on a writer conflict.
+    ['const daemon = acquireCodexHub({ ...settings, args: ["app-server", "proxy"], credentialMode: "codex" }, { ...deps, handshakeTimeoutMs: 5e3 });\n      const releaseDaemon = daemon.retain();',
+      `const retry = await connectShared();
+      if (host.sharedCodex && !retry) return void 0;
+      const daemon = retry?.hub ?? acquireCodexHub({ ...settings, args: ["app-server", "proxy"], credentialMode: "codex" }, deps);
+      const releaseDaemon = retry?.release ?? daemon.retain();`],
+    ['const loaded = rec4(await daemon.call(CLIENT.threadLoadedList, {}, { timeoutMs: 5e3 }));\n        if (!Array.isArray(loaded?.data) || !loaded.data.includes(target.sessionId)) return void 0;',
+      'if (!retry && !(await daemon.call(CLIENT.threadLoadedList, {})).data.includes(target.sessionId)) return void 0;'],
+    ['if (str3(rec4(thread?.status)?.type) !== "idle") return void 0;',
+      'if (!["idle", "notLoaded"].includes(thread?.status?.type)) return void 0;'],
+    ['hub: daemon,\n          release: releaseDaemon,',
+      'hub: daemon,\n          sharedDaemon: true,\n          sharedSandbox: retry?.sandbox,\n          release: releaseDaemon,'],
     ['if (permanentlyLost) return Promise.reject(new Error(codexText("codex-connection-failed", { err: "" })));',
       'if (permanentlyLost) return Promise.reject(new Error(codexText("codex-reconnect-incomplete")));'],
     ['submit(next, placement) {\n      if (disposing) return Promise.reject(new Error(codexText("codex-session-closed")));',
       'get needsReconnect() { return permanentlyLost; },\n    submit(next, placement) {\n      if (disposing) return Promise.reject(new Error(codexText("codex-session-closed")));'],
     ['let hub = acquireCodexHub(settings, deps);\n  let release = hub.retain();',
-      `const shared = await host.sharedCodex?.(settings, host.launchArgs,
-    options => acquireCodexHub(options, { ...deps, handshakeTimeoutMs: 5000 }),
-    config => codexAuthRoute(config, env).firstParty, host.debug);
+      `const connectShared = () => host.sharedCodex?.(settings, host.launchArgs,
+    options => acquireCodexHub(options, deps),
+    config => codexAuthRoute(config, env).firstParty, host.debug, target);
+  const shared = await connectShared();
   let hub = shared?.hub ?? acquireCodexHub(settings, deps);
   let release = shared?.release ?? hub.retain();`],
     ['catalogSource: catalogSource(settings.env, hub.info?.codexHome),', 'sharedDaemon: hub === shared?.hub,\n      sharedSandbox: shared?.sandbox,\n      catalogSource: catalogSource(settings.env, hub.info?.codexHome),'],
@@ -198,6 +237,16 @@ function credentialStoreFiles(home = dshHomeDir()) {
     const connect = sharedAcp && next === initialLaunch ? sharedAcp : handlers => new AcpConnection(next, handlers);
     const agent = connect({`],
     [replay[0], 'if (init.agentCapabilities?.loadSession !== true && supportsAcpResume(init)) {'],
+    // A located ACP launcher can still list and load sessions when --version
+    // times out. Build the normal catalog context for this exact launch.
+    ['const resolved = located.executablePath;\n      let version;',
+      'const resolved = located.executablePath;\n      let version, delayed;'],
+    ['if (probe.failed === true || probe.timedOut === true || probe.errorCode !== void 0 || failedExit) {',
+      `if (probe.timedOut || ["EAGAIN", "EBUSY", "ETXTBSY", "EMFILE", "ENFILE"].includes(probe.errorCode)) {
+            delayed = probe.diagnostic;
+          } else if (probe.failed === true || probe.errorCode !== void 0 || failedExit) {`],
+    ['status: "ready",\n        executablePath: resolved,',
+      'status: delayed ? "degraded" : "ready",\n        ...delayed ? { diagnostic: delayed } : {},\n        executablePath: resolved,'],
     ...['command: resolved', 'command'].map(key => [
       'const launch = { ' + key + ', args: spec.args,',
       'const launch = { ' + key + ', args: [...spec.args, ...host.launchArgs ?? []],',

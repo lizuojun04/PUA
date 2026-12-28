@@ -16,7 +16,7 @@ async function temporary(t) {
 
 for (const root of ['agent-host', 'bridge/pua-bridge']) {
   const { AgentHub } = await import('../' + root + '/lib/agents/hub.js');
-  async function fixture(t, capabilities) {
+  async function fixture(t, capabilities, policy) {
     const cwd = await temporary(t);
     const sent = [], events = [], mirror = [];
     const sessionId = randomUUID();
@@ -29,7 +29,7 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
       async dispose() {},
     };
     const adapter = {
-      id: 'peer', descriptor: { label: 'Peer' }, bundled: true, async open() { return session; },
+      id: 'peer', policy, descriptor: { label: 'Peer' }, bundled: true, async open() { return session; },
       catalog: { list: async () => [{ id: sessionId, cwd, title: { text: 'Excerpt', source: 'prompt' } }] },
     };
     const hub = new AgentHub({ dataRoot: cwd, adapters: [adapter], load: async () => ({}) });
@@ -50,6 +50,52 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     ]);
     return { hub, session, sessionId, key, emit, sent, send, events, mirror, next, turn };
   }
+
+  test(root + ' opens a private review, sends real feedback once and guards concurrent decisions', async t => {
+    let version = 'v1';
+    const artifact = () => ({ id: 'plan.md', version, text: 'Private artifact' });
+    const review = { list: async () => [artifact()], read: async () => artifact(),
+      feedback: (item, action, comment) => [item.id, action, comment].join(' / ') };
+    const f = await fixture(t, {}, { commands: () => [{ name: 'deliverables', review }] });
+    const { hub, key, sent, events, mirror } = f;
+    assert.equal((await hub.commands(key))[0].panel, 'review');
+    const receipt = await f.send('/deliverables 1');
+    assert.equal(receipt.review.number, 1);
+    assert.equal((await f.send('/deliverables bogus')).accepted, false);
+    assert.equal(sent.length, 0);
+    assert.ok(!events.some(e => e.type.startsWith('command.')));
+    const request = (action, options) => hub.review(key, { ...receipt.review, artifact: 'plan.md', action, ...options });
+    const read = async () => (await request('read')).item;
+    const first = await read();
+    await assert.rejects(request('read', { instanceId: 'different' }), { code:'review-stale' });
+    await assert.rejects(request('comment', { revision:first.revision, comment:'  ' }), { code:'bad-request' });
+    await request('comment', { revision:first.revision, comment:'keep the first line' });
+    assert.equal(sent[0][0], 'plan.md / comment / keep the first line');
+    assert.equal((await read()).comments, 1);
+    await assert.rejects(request('approve', { revision:first.revision }), { code:'review-stale' });
+    const { revision } = await read();
+    const results = await Promise.allSettled([request('approve', {revision}), request('reject', {revision})]);
+    assert.deepEqual(results.map(r => r.status), ['fulfilled','rejected']);
+    assert.equal((await request('list')).items[0].decision, 'approve');
+    assert.equal(mirror.filter(e => e.type === 'review.changed').length, 2);
+    assert.ok(!JSON.stringify(mirror).includes('Private artifact'));
+    const approved = await read();
+    await assert.rejects(request('reject', approved), { code:'review-stale' });
+    version = 'v2';
+    assert.equal((await read()).decision, undefined);
+    await assert.rejects(request('approve', approved), { code:'review-stale' });
+    f.session.status = 'running';
+    await assert.rejects(request('approve', {revision:version}), { code:'review-busy' });
+    f.session.status = 'idle';
+    assert.equal(sent.length, 2);
+    await request('reject', {revision:version, comment:'missing tests'});
+    assert.equal(sent.at(-1)[0], 'plan.md / reject / missing tests');
+    assert.equal((await read()).decision, 'reject');
+    version = 'v3';
+    f.session.submit = async () => ({accepted:false, dropped:true, reason:'denied'});
+    await assert.rejects(request('approve', {revision:version}), {code:'review-refused'});
+    assert.equal((await read()).decision, undefined);
+  });
 
   test(root + ' shares discovery, resolves aliases and never submits a withdrawn or unknown slash command', async t => {
     const deferred = Promise.withResolvers();
@@ -193,16 +239,23 @@ test('artifact reader scopes numbered choices to published regular files of the 
   const dir = join(home, '.gemini', 'antigravity-cli', 'brain', sessionId);
   assert.deepEqual(agyCommands({ ref: { sessionId: '../x' } }, home), []);
   const [artifact] = agyCommands({ ref: { sessionId } }, home);
-  assert.match(await artifact.execute(''), /No artifacts/);
+  assert.deepEqual(await artifact.review.list(), []);
   await mkdir(dir, { recursive: true });
   for (const name of ['notes.md', 'task.md', 'task.md.metadata.json', 'plan.md', 'plan.md.metadata.json', 'private.md.metadata.json'])
-    await writeFile(join(dir, name), name + ' content');
+    await writeFile(join(dir, name), name.endsWith('.json') ? '{"requestFeedback":true}' : name + ' content');
   await symlink('notes.md', join(dir, 'private.md'));
-  const choices = await artifact.execute('');
-  assert.match(choices, /1\. plan.md\n2\. task.md/);
-  assert.doesNotMatch(choices, /private|notes/);
-  assert.match(await artifact.execute('2'), /task.md content/);
-  await assert.rejects(artifact.execute('../notes.md'), /Choose/);
+  await writeFile(join(dir, 'hidden.md'), 'private');
+  await writeFile(join(dir, 'hidden.md.metadata.json'), '{"userFacing":false}');
+  const choices = await artifact.review.list();
+  assert.deepEqual(choices.map(i => i.id), ['plan.md','task.md']);
+  assert.equal(choices[0].requested, true);
+  const item = await artifact.review.read('task.md');
+  assert.equal(item.text, 'task.md content');
+  assert.match(artifact.review.feedback(item, 'approve', ''), /approve this artifact/);
+  assert.match(artifact.review.feedback(item, 'reject', '不要执行'), /reject this artifact[\s\S]*不要执行/);
+  await assert.rejects(artifact.review.read('../notes.md'), {code:'review-stale'});
+  await writeFile(join(dir, 'task.md'), 'different');
+  assert.notEqual((await artifact.review.read('task.md')).version, item.version);
 });
 
 test('a side command can span a main turn boundary in the TUI', () => {

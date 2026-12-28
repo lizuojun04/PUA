@@ -17,6 +17,7 @@ import 'session_api.dart';
 
 part 'agent_backends_channels_api.dart';
 part 'agent_backends_feeds.dart';
+part 'agent_review.dart';
 part 'agent_backends_remote.dart';
 part 'agent_session_catalog.dart';
 part 'agent_host_ops.dart';
@@ -175,6 +176,7 @@ class AgentBackendInfo {
   }
 
   bool get isReady => effectiveStatus == 'ready';
+  bool get isDegraded => effectiveStatus == 'degraded';
   bool get isNeedsComponent => effectiveStatus == 'needs-component';
   bool get isBroken => effectiveStatus == 'broken';
   bool get isChecking => effectiveStatus == 'checking';
@@ -411,6 +413,7 @@ class AgentCommand {
     this.invocation,
     this.aliasOf,
     this.execution,
+    this.panel,
     this.active,
     this.enabled = true,
     this.disabledReason,
@@ -425,6 +428,7 @@ class AgentCommand {
       invocation: asString(map['invocation']),
       aliasOf: asString(map['aliasOf']),
       execution: asString(map['execution']),
+      panel: asString(map['panel']),
       active: asBool(map['active']),
       enabled: asBool(map['enabled']) ?? true,
       disabledReason: asString(map['disabledReason']),
@@ -437,6 +441,7 @@ class AgentCommand {
   final String? invocation;
   final String? aliasOf;
   final String? execution;
+  final String? panel;
   final bool? active;
   final bool enabled;
   final String? disabledReason;
@@ -448,6 +453,7 @@ class AgentCommand {
     'invocation': ?invocation,
     'aliasOf': ?aliasOf,
     'execution': ?execution,
+    'panel': ?panel,
     'active': ?active,
     if (!enabled) 'enabled': false,
     'disabledReason': ?disabledReason,
@@ -770,6 +776,7 @@ class AgentSubmitReceipt {
     this.reason,
     this.dropped = false,
     this.command = false,
+    this.review,
     this.code,
   });
 
@@ -780,6 +787,7 @@ class AgentSubmitReceipt {
       reason: asString(map['reason']),
       dropped: asBool(map['dropped']) ?? false,
       command: asBool(map['command']) ?? false,
+      review: asMap(map['review']),
       code: asString(map['code']),
     );
   }
@@ -788,6 +796,7 @@ class AgentSubmitReceipt {
   final String? reason;
   final bool dropped;
   final bool command;
+  final JsonMap? review;
   final String? code;
 }
 

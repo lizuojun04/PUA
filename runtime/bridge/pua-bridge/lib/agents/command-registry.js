@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { sideConversation } from './side-conversation.js';
+import { ArtifactReview } from './artifact-review.js';
+import { AgentError } from './errors.js';
 import { invocation } from './command-actions.js';
 
 // Only a leading command token is dispatchable. Paths and inline references remain prose.
@@ -17,14 +19,16 @@ export class CommandRegistry {
   #loading;
   #pending = new Map();
   #side;
+  #reviews;
 
-  constructor(live, policy, publish) {
+  constructor(live, policy, publish, library, submit) {
     this.#live = live;
     this.#policy = policy;
     this.#publish = publish;
+    this.#reviews = new ArtifactReview(live, library, submit, publish);
   }
 
-  get busy() { return this.#pending.size > 0; }
+  get busy() { return this.#pending.size > 0 || this.#reviews.busy; }
 
   close() {
     ++this.#revision;
@@ -43,13 +47,13 @@ export class CommandRegistry {
     const entries = new Map();
     const add = (row, name, aliasOf) => {
       if (!name || /[\s/]/u.test(name) || entries.has(name)) return;
-      const { description, argumentHint, active, enabled, disabledReason, execute } = row;
+      const { description, argumentHint, active, enabled, disabledReason, execute, review } = row;
       const spelling = invocation(name);
       const info = { name, ...(name !== spelling && { invocation: spelling }), ...(aliasOf && { aliasOf }),
         ...(description && { description }), ...(argumentHint && { argumentHint }),
         ...(active !== undefined && { active }), ...(enabled === false && { enabled, disabledReason }),
-        ...(execute && { execution: 'host' }) };
-      entries.set(name, { info, execute });
+        ...((execute || review) && { execution: 'host' }), ...(review && { panel: 'review' }) };
+      entries.set(name, { info, execute, review });
     };
     const extensions = [...(this.#policy.commands?.(session) ?? [])];
     if (capabilities.sideQuery?.ask) extensions.push(this.#side ??= sideConversation(capabilities.sideQuery));
@@ -108,7 +112,14 @@ export class CommandRegistry {
 
   accepts(name) {
     const row = this.#entries.get(name);
-    return row && !row.execute && !row.info.aliasOf && row.info.enabled !== false;
+    return row && !row.execute && !row.review && !row.info.aliasOf && row.info.enabled !== false;
+  }
+
+  async review(message) {
+    if (!this.#ready) await this.discover();
+    const entry = this.#entries.get(message.command);
+    if (!entry?.review || entry.info.enabled === false) throw new AgentError('unsupported', 'Review is unavailable.');
+    return this.#reviews.request(entry.review, message);
   }
 
   async dispatch(input) {
@@ -125,6 +136,11 @@ export class CommandRegistry {
     if (info.enabled === false) return rejected('command-disabled', info.disabledReason || 'This command is not available.');
     const command = info.aliasOf ?? name;
     const args = match[2] ?? '';
+    if (entry.review) {
+      if (input.images?.length || (args && !/^[1-9]\d*$/.test(args))) return rejected('command-input', 'Choose an artifact by number.');
+      return { accepted: true, command: true, review: { command: name, instanceId: this.#live.instanceId,
+        ...(args && { number: Number(args) }) } };
+    }
     if (!execute) {
       const raw = input.text.trimStart();
       input.text = '/' + command + raw.slice(match[1].length + 1);

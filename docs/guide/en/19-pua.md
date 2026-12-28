@@ -47,15 +47,15 @@ Press F2 to choose an agent, then select Workspace and New chat. Switching back 
 | Manage a chat | Press l on a chat to rename, pin, fork, hand off or archive it |
 | Switch or manage hosts | On the F2 host row, press Enter to switch or `l` to manage hosts. Select the current host for session limits and live sessions. Keep Hive connected maintains a background SSH link until disconnected or the local Host restarts |
 | Check the current model | Open `/model`. The check mark shows the active model and the arrow follows the cursor |
-| Switch chats | Ctrl+K switches chats. Ctrl+R browses history on this host |
+| Switch chats | Alt+A chooses an agent. Ctrl+K switches chats. Ctrl+R browses history on this host |
 | Compose | Enter sends, Ctrl+J inserts a line break and Ctrl+S queues the next turn |
-| Move the cursor | Ctrl+B/F moves one character, Alt+B/F moves one word. Ctrl+A/E moves to the start/end of the line. Repeat to go to the previous line’s start or the next line’s end. With the default tmux prefix, press Ctrl+B twice to send it to PUA |
+| Move the cursor | Ctrl+B/F moves one character, Alt+B/F moves one word. Home moves to the start of the line. Ctrl+E or End moves to the end. With the default tmux prefix, press Ctrl+B twice to send it to PUA |
 | View shortcuts | Open `/help` for the shortcut and command tables. Use j/k to scroll or g/G to jump to the first or last row |
-| Choose a command | Type `/` and part of a command. Enter runs the highlighted command. Tab completes it so you can add arguments |
+| Choose a command | Type `/` and part of a command. Enter runs the highlighted command. Ctrl+L completes it so you can add arguments |
 | Manage a session | Press F2, highlight a session and press `l`. Choose Model & effort or Permission mode, or open More for usage, search and export. PUA asks before loading a saved session or switching prompts |
 | Adjust thinking effort | Use `/effort` or F2 → select a session → `l` → Model & effort → Thinking effort. A check mark precedes the current level. Available levels depend on the agent and model |
 | Track progress and respond | F3 shows Info and Trajectory. Ctrl+T expands tool calls with syntax highlighting for shell commands. Ctrl+Y answers requests |
-| Reference a Codex skill | Type `$` at the start or after a space, select a skill and press Tab. Use `/` for commands. |
+| Reference a Codex skill | Type `$` at the start or after a space, select a skill and press Ctrl+L. Use `/` for commands. |
 | Read history | Press F1, then j/k for lines, b/f for pages, u/d for half pages, or g/G for the start and end. F2 and F3 toggle the sidebars. Tab switches focus. Press F1 again or use q or Esc in the chat to return to the input |
 | Jump to a prompt | While reading, press `[` or `]` to align the previous or next prompt with the top of the conversation |
 | Work with a prompt | In F1, use `[` or `]` to select a prompt, then press Enter for actions. Fork includes the completed reply. Shift+C copies the prompt with its images. Paste into PUA with Ctrl+V. Press i to preview images, p for the previous image, n for the next, c to copy, and q or m to exit |

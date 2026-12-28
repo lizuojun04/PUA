@@ -435,6 +435,14 @@ export function createAgentCommands(hub, {
     async account(message) {
       return hub.account(str(message.key, 1024) ?? '');
     },
+    async review(message) {
+      if (message.comment !== undefined && str(message.comment, 100_000) === undefined) throw bad('Invalid review comment.');
+      const result = await hub.review(str(message.key, 1024) ?? '', {
+        command: str(message.command, 256), instanceId: str(message.instanceId, 128),
+        artifact: str(message.artifact), revision: str(message.revision), action: str(message.action), comment: message.comment,
+      });
+      return fitting(message, result, 'review-too-large', 'artifact');
+    },
     async commands(message) {
       return { commands: await hub.commands(str(message.key, 1024) ?? '') };
     },

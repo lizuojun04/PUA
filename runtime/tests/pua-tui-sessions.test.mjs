@@ -280,6 +280,35 @@ test('typing a prompt echoes before submit completes and only the matching Host 
   assert.ok(frames.some((f) => f.rejected === 2));
 });
 
+test('a command receipt and result can arrive in either order, only the sender reveals the result', async () => {
+  for (const receiptFirst of [true, false]) {
+    const { app } = fixture();
+    const mirror = new App(() => {});
+    const receipt = Promise.withResolvers();
+    let id;
+    app.call = async (op, { input }) => {
+      assert.equal(op, 'submit');
+      id = input.clientMessageId;
+      return receipt.promise;
+    };
+    const sent = app.input({ ticket: 1, text: '/artifact' });
+    receipt.resolve({ accepted: true, command: true });
+    if (receiptFirst) await sent;
+    const events = [
+      { type: 'command.started', name: 'artifact', id },
+      { type: 'command.result', name: 'artifact', id, text: 'No artifacts in this session.' },
+    ];
+    if (receiptFirst) app.log.apply({ events: [events.shift()] });
+    const [[, result]] = app.log.apply({ events });
+    await sent;
+    assert.equal(result.reveal, true);
+    assert.equal(result.text, '/artifact\n\nNo artifacts in this session.');
+    assert.equal(app.log.outbox.size, 0);
+    assert.equal(app.log.rows.at(-1).reveal, undefined);
+    assert.equal(mirror.log.apply({ events })[0][1].reveal, undefined);
+  }
+});
+
 test('a queued echo survives the previous turn and disappears when discarded', () => {
   const { log } = new App(() => {});
   log.outbox.set('queued', { kind: 'user', text: 'Question' });
@@ -451,7 +480,7 @@ function switchingWindow() {
   return { app, frames, calls, connection, drop };
 }
 
-test('F2, Ctrl+L and /agent restore the last visited conversation per host and agent, /new resets it', async () => {
+test('F2, Alt+A and /agent restore the last visited conversation per host and agent, /new resets it', async () => {
   const { app, connection, calls } = switchingWindow();
   const select = arg => app.input({ action: 'quick', name: 'agent', arg });
   await app.open({ key: 'codex/two' });

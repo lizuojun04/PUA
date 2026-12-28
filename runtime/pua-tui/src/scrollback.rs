@@ -157,6 +157,12 @@ impl Transcript {
         }
     }
 
+    pub fn row_start(&self, row: usize) -> Option<usize> {
+        self.lines
+            .iter()
+            .rposition(|entry| matches!(entry, Entry::Text(i, 0) if *i == row))
+    }
+
     pub fn invalidate(&mut self) {
         self.dirty = true;
     }

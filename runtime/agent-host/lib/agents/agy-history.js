@@ -37,7 +37,31 @@ function stepTimes(bytes) {
   return times;
 }
 
-async function readTimes(file) {
+// ACP can concatenate consecutive user inputs into a single replay turn.
+// Only restore a different grouping if the original prompts match end to end.
+function alignInputs(db, turns, events) {
+  const inputs = db.prepare('SELECT step_payload FROM steps WHERE step_type = 14 ORDER BY idx').iterate();
+  const prompts = events.filter(e => e.type === 'user.message' && e.source !== 'command-output');
+  const aligned = [];
+  let i = 0;
+  for (const { text } of prompts) {
+    const start = turns[i]?.start;
+    let offset = 0;
+    do {
+      const payload = inputs.next().value?.step_payload;
+      if (!payload || typeof text !== 'string') return [];
+      const input = Object.fromEntries(fields(payload))[19];
+      const part = Buffer.from(Object.fromEntries(fields(input))[2]).toString();
+      if (!text.startsWith(part, offset)) return [];
+      offset += part.length;
+      i++;
+    } while (offset < text.length);
+    aligned.push({ start, end: turns[i - 1].end });
+  }
+  return i === turns.length ? aligned : [];
+}
+
+async function readTimes(file, count, events) {
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(file, { readOnly: true });
   try {
@@ -47,7 +71,7 @@ async function readTimes(file) {
       if (row.step_type === 14) turns.push({ start: t[1] });
       else if (turns.length) turns.at(-1).end = t[8] ?? t[7] ?? t[1];
     }
-    return turns;
+    return turns.length > count ? alignInputs(db, turns, events) : turns;
   } finally {
     db.close();
   }
@@ -57,7 +81,7 @@ export async function agyHistory(events, id, home = homedir()) {
   const starts = events.filter(e => e.type === 'turn.start');
   if (!starts.length) return events;
   const file = join(home, '.gemini', 'antigravity-cli', 'conversations', id + '.db');
-  const times = /^[\da-f-]+$/i.test(id) && existsSync(file) ? await readTimes(file).catch(() => []) : [];
+  const times = /^[\da-f-]+$/i.test(id) && existsSync(file) ? await readTimes(file, starts.length, events).catch(() => []) : [];
   const turns = new Map(starts.map((e, i) => [e.turn, times.length === starts.length ? times[i] : undefined]));
   return events.map(event => {
     if (!turns.has(event.turn)) return event;

@@ -22027,7 +22027,27 @@ function codexTemp() {
   mkdirSync2(folder, { recursive: true });
   return folder;
 }
-function probeCodexVersion(executable, env = process.env) {
+// Even --version runs Codex's arg0 cleanup. Read the manifest of the
+// executable's actual release, never that of a different CLI on PATH.
+async function standaloneVersion(file) {
+  const { access, readFile, realpath, constants } = require("node:fs/promises");
+  const { join, dirname } = require("node:path");
+  try {
+    const binary = await realpath(file);
+    const root = dirname(dirname(binary));
+    if (binary !== join(root, 'bin/codex')) return;
+    const info = JSON.parse(await readFile(join(root, 'codex-package.json'), 'utf8'));
+    if (info.variant !== 'codex' || info.entrypoint !== 'bin/codex' || typeof info.version !== 'string') return;
+    await access(binary, constants.X_OK);
+    return info.version;
+  } catch {
+    // Non-standalone installations still need the ordinary executable probe.
+  }
+}
+
+async function probeCodexVersion(executable, env = process.env) {
+  const version = parseCodexVersion(await standaloneVersion(executable) ?? "");
+  if (version) return { version };
   return probeExecutableVersion(executable, ["--version"], {
     timeoutMs: 1e4,
     env: buildCodexEnv(env),
@@ -22746,7 +22766,7 @@ function threadOf(params) {
 function createCodexHub(settings, deps = {}) {
   const logDebug = deps.debug ?? (() => void 0);
   const clock = deps.clock ?? REAL_CLOCK2;
-  const factory = deps.transportFactory ?? spawnTransport;
+  const factory = deps.transportFactory ?? settings.daemonTransport?.(wrapper_default, MAX_LINE_BYTES) ?? spawnTransport;
   const delays = deps.restartDelaysMs ?? DEFAULT_RESTART_DELAYS_MS;
   const fingerprint = hubFingerprint(settings);
   const sinks = /* @__PURE__ */ new Map();
@@ -26931,9 +26951,10 @@ async function prepareCodexRuntime(target, host, options = {}) {
     clientVersion: host.appVersion ?? "dev",
     ...options.hubDeps
   };
-  const shared = await host.sharedCodex?.(settings, host.launchArgs,
-    options => acquireCodexHub(options, { ...deps, handshakeTimeoutMs: 5000 }),
-    config => codexAuthRoute(config, env).firstParty, host.debug);
+  const connectShared = () => host.sharedCodex?.(settings, host.launchArgs,
+    options => acquireCodexHub(options, deps),
+    config => codexAuthRoute(config, env).firstParty, host.debug, target);
+  const shared = await connectShared();
   let hub = shared?.hub ?? acquireCodexHub(settings, deps);
   let release = shared?.release ?? hub.retain();
   try {
@@ -27008,17 +27029,18 @@ async function prepareCodexRuntime(target, host, options = {}) {
       auth = acquireCodexAuth({ hub, cwd, config, env, credential, externalAllowed: route.firstParty, skipStoredCredential: true, debug: host.debug });
       await auth.start();
     }
-    const rejoinNativeDaemon = host.sharedCodex || host.launchArgs?.length || target.kind !== "resume" ? void 0 : async () => {
+    const rejoinNativeDaemon = shared || (!host.sharedCodex && host.launchArgs?.length) || target.kind !== "resume" ? void 0 : async () => {
       if (launch.provider !== void 0 || auth.source === "dsh-auth" || auth.managedFailed || settings.credentialMode === "native-fallback") return void 0;
-      const daemon = acquireCodexHub({ ...settings, args: ["app-server", "proxy"], credentialMode: "codex" }, { ...deps, handshakeTimeoutMs: 5e3 });
-      const releaseDaemon = daemon.retain();
+      const retry = await connectShared();
+      if (host.sharedCodex && !retry) return void 0;
+      const daemon = retry?.hub ?? acquireCodexHub({ ...settings, args: ["app-server", "proxy"], credentialMode: "codex" }, deps);
+      const releaseDaemon = retry?.release ?? daemon.retain();
       let handedOff = false;
       try {
         await daemon.ready;
-        const loaded = rec4(await daemon.call(CLIENT.threadLoadedList, {}, { timeoutMs: 5e3 }));
-        if (!Array.isArray(loaded?.data) || !loaded.data.includes(target.sessionId)) return void 0;
+        if (!retry && !(await daemon.call(CLIENT.threadLoadedList, {})).data.includes(target.sessionId)) return void 0;
         const thread = rec4(rec4(await daemon.call(CLIENT.threadRead, { threadId: target.sessionId, includeTurns: false }, { timeoutMs: 5e3 }))?.thread);
-        if (str3(rec4(thread?.status)?.type) !== "idle") return void 0;
+        if (!["idle", "notLoaded"].includes(thread?.status?.type)) return void 0;
         const daemonCwd = target.cwd ?? str3(thread?.cwd);
         if (daemonCwd === void 0 || daemonCwd === "") return void 0;
         const daemonConfig = rec4(rec4(await daemon.call(CLIENT.configRead, { includeLayers: false, cwd: daemonCwd }, { timeoutMs: 5e3 }))?.config);
@@ -27028,6 +27050,8 @@ async function prepareCodexRuntime(target, host, options = {}) {
         handedOff = true;
         return {
           hub: daemon,
+          sharedDaemon: true,
+          sharedSandbox: retry?.sandbox,
           release: releaseDaemon,
           cwd: daemonCwd,
           executable,
@@ -29315,7 +29339,7 @@ function createAcpBackend(spec, hostId) {
         };
       }
       const resolved = located.executablePath;
-      let version;
+      let version, delayed;
       if (spec.versionArgs !== void 0) {
         const fastVersion = fastPackageVersion(located, spec.versionArgs);
         if (fastVersion !== void 0) {
@@ -29328,7 +29352,9 @@ function createAcpBackend(spec, hostId) {
             parse: (stdout) => /\d+\.\d+[\w.+-]*/u.exec(stdout)?.[0]
           });
           const failedExit = probe.exitCode !== void 0 && probe.exitCode !== null && probe.exitCode !== 0;
-          if (probe.failed === true || probe.timedOut === true || probe.errorCode !== void 0 || failedExit) {
+          if (probe.timedOut || ["EAGAIN", "EBUSY", "ETXTBSY", "EMFILE", "ENFILE"].includes(probe.errorCode)) {
+            delayed = probe.diagnostic;
+          } else if (probe.failed === true || probe.errorCode !== void 0 || failedExit) {
             return {
               installed: false,
               cliFound: true,
@@ -29352,7 +29378,8 @@ function createAcpBackend(spec, hostId) {
       return {
         installed: true,
         cliFound: true,
-        status: "ready",
+        status: delayed ? "degraded" : "ready",
+        ...delayed ? { diagnostic: delayed } : {},
         executablePath: resolved,
         source: located.source,
         offPath: located.offPath,

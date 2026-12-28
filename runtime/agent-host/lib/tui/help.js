@@ -3,7 +3,7 @@ export const defaultKeys = {
   'ctrl+x': 'new',
   'ctrl+o': 'open',
   'ctrl+r': 'resume',
-  'ctrl+l': 'agent',
+  'alt+a': 'agent',
   'ctrl+y': 'answer',
   'ctrl+t': 'tools',
 };
@@ -24,11 +24,12 @@ const shortcuts = [
   ['', '/', 'Filter'],
   ['Views', 'g / G', 'First / last line'],
   ['Prompt', 'Enter', 'Send or steer'],
+  ['', 'Ctrl+L', 'Complete command or skill'],
   ['', 'Ctrl+S', 'Queue next turn'],
   ['', 'Shift+Enter or Ctrl+J', 'Insert newline'],
   ['', 'Ctrl+B / Ctrl+F', 'Back / forward one character'],
   ['', 'Alt+B / Alt+F', 'Back / forward one word'],
-  ['', 'Ctrl+A / Ctrl+E', 'Line start / end, repeat to cross lines'],
+  ['', 'Ctrl+A / Ctrl+E', 'Line start / end'],
   ['', 'Ctrl+G', 'Open editor'],
   ['', 'Ctrl+V', 'Paste clipboard image or text'],
   ['', '↑ / ↓', 'Browse session prompts from an empty input'],
@@ -55,7 +56,8 @@ const shortcuts = [
 export function help(commands, keys = defaultKeys) {
   const bindings = Object.entries(keys);
   const rows = Object.entries(commands).map(([name, label]) => {
-    const shortcuts = bindings.filter(([, cmd]) => cmd === name).map(([key]) => 'Ctrl+' + key.at(-1).toUpperCase());
+    const shortcuts = bindings.filter(([key, cmd]) => key !== 'ctrl+a' && cmd === name)
+      .map(([key]) => (key.startsWith('alt+') ? 'Alt+' : 'Ctrl+') + key.at(-1).toUpperCase());
     if (name === 'sessions') shortcuts.push('F2');
     if (name === 'details') shortcuts.push('F3');
     return [`/${name}`, shortcuts.join(', '), label.split(' · ')[0]];

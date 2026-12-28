@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SessionActivity } from '../agent-host/lib/agents/session-activity.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
+import { trajectory } from '../agent-host/lib/tui/navigation.js';
 import { mediaChanges } from '../agent-host/lib/tui/images.js';
 import { App } from '../agent-host/lib/tui/app.js';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -88,10 +89,52 @@ test('TUI keeps tool progress, plans, hook outcomes, worker lanes and relays sep
   assert.equal(log.rows[2].progress, '3s · halfway');
 });
 
+test('tool images update their call in place in both live and replayed transcripts', () => {
+  const a = { id: 'a', name: '14.png' }, b = { id: 'b', name: '06.png' };
+  const events = [
+    { type: 'tool.call', callId: 'first', name: 'read' },
+    { type: 'tool.call', callId: 'second', name: 'other' },
+    { type: 'tool.output', callId: 'second', text: 'partial output' },
+    { type: 'tool.result', callId: 'second', isError: true, images: [a, b, a], imageTime: 123 },
+    { type: 'tool.result', callId: 'first', text: 'ok', images: [a], imageTime: 123 },
+    { type: 'assistant.message', text: 'done' },
+  ];
+  const log = new Transcript();
+  for (const event of events) log.apply({ events: [event] });
+  const replay = new Transcript();
+  replay.apply({ events });
+  assert.deepEqual(replay.rows, log.rows);
+  assert.deepEqual(log.rows.map(r => r.kind), ['tool', 'tool', 'assistant']);
+  assert.deepEqual(log.rows.map(r => r.body), ['ok', 'partial output', undefined]);
+  assert.deepEqual(log.rows[0].imageRefs, ['a']);
+  assert.deepEqual(log.rows[1].imageRefs, ['a', 'b']);
+  assert.equal(log.rows[1].failed, true);
+  assert.equal(log.pictures.size, 2);
+  assert.equal(log.pictures.get('a').time, 123);
+  assert.match(trajectory(log), /Image · 14.png · \/images to preview[\s\S]*Images · 14.png, 06.png · \/images to preview/);
+  assert.deepEqual(log.apply({ events: [events[4]] }), [[0, log.rows[0]]]);
+});
+
+test('standalone and subagent images keep their own preview entry points', () => {
+  const log = new Transcript();
+  log.apply({ events: [
+    { type: 'assistant.message', images: [{ id: 'reply' }] },
+    { type: 'tool.result', callId: 'outside-window', images: [{ id: 'older' }] },
+    { type: 'tool.call', callId: 'tool', name: 'read', parentCallId: 'worker' },
+    { type: 'tool.result', callId: 'tool', parentCallId: 'worker', images: [{ id: 'worker-img' }] },
+  ] });
+  assert.deepEqual(log.rows.map(r => r.text), ['Image · reply · /images to preview', 'Image · older · /images to preview']);
+  assert.deepEqual(log.lanes.get('worker').rows[0].imageRefs, ['worker-img']);
+  assert.deepEqual([...log.pictures.keys()], ['reply', 'older', 'worker-img']);
+});
+
 test('result images in /images use the session scoped host reference', async () => {
   const app = new App(() => {});
   app.key = 'codex/thread';
-  app.log.apply({ events: [{ type: 'tool.result', callId: 'draw', images: [{ id: 'pic', name: 'preview.png' }] }] });
+  app.log.apply({ events: [
+    { type: 'tool.call', callId: 'draw', name: 'draw' },
+    { type: 'tool.result', callId: 'draw', images: [{ id: 'pic', name: 'preview.png' }] },
+  ] });
   app.link = {
     call: async (m) => {
       assert.deepEqual(m, { op: 'result-image', key: 'codex/thread', imageId: 'pic' });

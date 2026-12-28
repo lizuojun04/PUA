@@ -30,7 +30,7 @@ test('Codex keeps thread sandbox flags and never redirects a custom provider or 
   assert.equal(attempts, 0);
 });
 
-test('Codex proxy is retained only for the official provider and gets released on incompatibility',
+test('Codex daemon joins idle sessions only and releases the connection on incompatibility or failed checks',
   { skip: process.platform !== 'linux' }, async t => {
     const home = await mkdtemp(join(tmpdir(), 'pua-proxy-'));
     await writeFile(join(home, 'app-server'), 'process.stdin.resume()');
@@ -44,11 +44,24 @@ test('Codex proxy is retained only for the official provider and gets released o
     await mkdir(dir);
     await writeFile(join(dir, 'app-server-control.sock'), '');
     let held = 0;
+    let status = 'idle';
+    const pages = [];
     const proxy = settings => {
-      assert.deepEqual(settings.args, ['app-server', 'proxy']);
+      assert.deepEqual(settings.args, ['app-server', 'proxy', '--sock', join(dir, 'app-server-control.sock')]);
+      assert.equal(typeof settings.daemonTransport, 'function');
       return {
         retain() { ++held; return () => --held; },
-        call: async () => ({ config: { model_provider: 'openai' } }),
+        async call(method, params) {
+          if (method === 'config/read') return { config: { model_provider: 'openai' } };
+          if (method === 'thread/loaded/list') {
+            pages.push(params.cursor);
+            return params.cursor ? { data: ['retained'] } : { data: ['other'], nextCursor: 'page2' };
+          }
+          assert.equal(method, 'thread/read');
+          assert.equal(params.threadId, 'retained');
+          if (!status) throw new Error('lost daemon');
+          return { thread: { status: { type: status } } };
+        },
       };
     };
     const settings = { executable: 'codex', env: { CODEX_HOME: home }, credentialMode: 'codex' };
@@ -56,6 +69,14 @@ test('Codex proxy is retained only for the official provider and gets released o
     assert.equal(active.sandbox, 'read-only');
     assert.equal(held, 1);
     active.release();
+    const resume = () => sharedCodex(settings, [], proxy, () => true, () => {},
+      { kind: 'resume', sessionId: 'retained' });
+    (await resume()).release();
+    assert.deepEqual(pages, [undefined, 'page2']);
+    status = 'active';
+    await assert.rejects(resume(), { code: 'agent-busy' });
+    status = undefined;
+    await assert.rejects(resume(), { code: 'daemon-unavailable' });
     const different = { ...settings, env: { ...settings.env, HTTPS_PROXY: 'http://127.0.0.1:7890' } };
     assert.equal(await sharedCodex(different, [], proxy, () => true, () => {}), undefined);
     assert.equal(child.exitCode, null);
@@ -111,6 +132,35 @@ test('one ACP handshake, separate history, notifications, cancellation and permi
   wire.close();
   assert.deepEqual(events.slice(-3), ['a closed', ['b', 'second'], 'b closed']);
   assert.equal(b.alive, false);
+});
+
+test('shared ACP does not close a rejected load and waits for the previous close before reopening', async () => {
+  const stopping = Promise.withResolvers();
+  const { attach, connection: wire, owners } = multiplex({}, class extends Connection {
+    async request(method, params, receive) {
+      if (method === 'session/load' && params.sessionId === 'busy') throw Error('in use');
+      if (method === 'session/close') await stopping.promise;
+      return super.request(method, params, receive);
+    }
+  });
+  const client = () => attach({ notification() {}, exit() {} });
+  const denied = client();
+  await denied.request('initialize', {});
+  await assert.rejects(denied.request('session/load', { sessionId: 'busy' }), /in use/);
+  await denied.close();
+  assert.equal(owners.size, 0);
+  const first = client(), second = client();
+  const params = { sessionId: 'retained' };
+  await first.request('session/load', params);
+  await assert.rejects(second.request('session/resume', params), /already in use/);
+  const close = first.close();
+  const reopen = second.request('session/resume', params);
+  stopping.resolve();
+  await Promise.all([close, reopen]);
+  assert.deepEqual(wire.calls.map(([method]) => method), ['initialize', 'session/load', 'session/close', 'session/resume']);
+  assert.equal(owners.size, 1);
+  await second.close();
+  wire.close();
 });
 
 test('Antigravity official sessions share one process across opens, isolated key launches never join it', async t => {

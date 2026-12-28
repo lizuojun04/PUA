@@ -68,6 +68,16 @@ impl Resume {
     }
 }
 
+pub const LOADED_ICON: &str = "󰸳";
+
+pub fn loaded_label(label: &str) -> Option<Vec<Span<'static>>> {
+    let rest = label.strip_prefix(LOADED_ICON)?;
+    Some(vec![
+        LOADED_ICON.fg(palette::LOADED_SESSION_ICON),
+        rest.to_owned().into(),
+    ])
+}
+
 pub fn title(
     item: &Value,
     status: &str,
@@ -79,7 +89,7 @@ pub fn title(
         match status {
             "running" => ("", Color::LightGreen),
             "waiting" => ("󰏤", Color::LightYellow),
-            "active" => ("󰸳", Color::LightBlue),
+            "active" => (LOADED_ICON, Color::LightBlue),
             _ => ("", Color::Reset),
         }
     };
@@ -113,7 +123,14 @@ pub fn draw<'a>(
         }
         x += 2;
         for (j, (cell, w)) in cells.into_iter().zip(widths).enumerate() {
-            let mut line = Line::from(clip(cell, w, j == 1));
+            let text = clip(cell, w, j == 1);
+            let mut line = if j == 2
+                && let Some(spans) = loaded_label(&text)
+            {
+                Line::from(spans)
+            } else {
+                Line::from(text)
+            };
             if status.is_none() {
                 line = line.fg(palette::SKY).bold();
             } else if active {

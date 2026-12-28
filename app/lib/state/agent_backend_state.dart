@@ -319,6 +319,8 @@ class AgentChatController extends Notifier<AgentChatView> {
 
   final _transcript = AgentTranscript(language: () => _lang);
   final _toasts = StreamController<String>.broadcast();
+  final _reviews = StreamController<AgentReviewSession>.broadcast();
+  Stream<AgentReviewSession> get reviews => _reviews.stream;
 
   static const _streamBatchWindow = Duration(milliseconds: 32);
 
@@ -1046,6 +1048,9 @@ class AgentChatController extends Notifier<AgentChatView> {
         _pending = null;
         state = _view(error: receipt.reason ?? appL10n.agentBackendBusy);
         return false;
+      }
+      if (receipt.review case final target? when ref.mounted && generation == _generation && state.session != null) {
+        _reviews.add(AgentReviewSession(channel, state.session!.key, target));
       }
       if (running || receipt.command) {
         _pending = null;

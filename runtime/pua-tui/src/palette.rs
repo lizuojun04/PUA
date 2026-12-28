@@ -42,6 +42,14 @@ pub const TASK_FAILURE: Color = Color::Indexed(15);
 pub const TASK_DONE: Color = Color::Indexed(16);
 
 pub const TIDE_SESSION: Color = Color::from_u32(0xe0efff);
+pub const LOADED_SESSION_ICON: Color = Color::from_u32(0x14e4ff);
+
+pub fn open_badge() -> Span<'static> {
+    " OPEN "
+        .fg(Color::from_u32(0x74d6c1))
+        .bg(Color::from_u32(0x163830))
+        .bold()
+}
 
 fn foreground(color: Color, is_tide: bool) -> Color {
     let (base, rgb) = match color {
@@ -165,6 +173,10 @@ fn is_key_token(tok: &str, next: Option<&str>) -> bool {
             | "h/l"
             | "hjkl"
             | "p/n"
+            | "a"
+            | "r"
+            | "R"
+            | "t"
             | "q/m"
             | "+/-"
             | "0"
@@ -375,6 +387,7 @@ mod tests {
                 "head":{"id":"chat","key":"a","session":true,"theme":"tide"},
                 "commands":[], "recent":[
                     {"title":"当前","value":{"key":"a"}},
+                    {"title":"后台","status":"active","value":{"key":"d"}},
                     {"title":"运行","status":"running","pinned":true,"value":{"key":"b"}},
                     {"title":"等待","status":"waiting","value":{"key":"c"}}
                 ],
@@ -387,10 +400,84 @@ mod tests {
         assert_eq!(active.bg, SELECT_BG);
         assert!(active.modifier.contains(Modifier::BOLD));
         assert!(!active.modifier.contains(Modifier::UNDERLINED));
+        let badge = &buf[(28, 2)];
+        assert_eq!(badge.symbol(), "O");
+        assert_eq!(badge.fg, Color::from_u32(0x74d6c1));
+        assert_eq!(badge.bg, Color::from_u32(0x163830));
+        let loaded: Vec<_> = buf.content.iter().filter(|c| c.symbol() == "󰸳").collect();
+        assert_eq!(loaded.len(), 2);
+        assert!(loaded.iter().all(|c| c.fg == Color::from_u32(0x14e4ff)));
+        assert_eq!(cell(&buf, "后").fg, Color::from_u32(0xcddae4));
         for (icon, label, color) in [("", "运", 0x84deaf), ("󰏤", "等", 0xf2bd84)] {
             assert_eq!(cell(&buf, icon).fg, Color::from_u32(color));
             assert_eq!(cell(&buf, label).fg, Color::from_u32(0xcddae4));
             assert_eq!(cell(&buf, label).bg, Color::Reset);
         }
+    }
+
+    #[test]
+    fn loaded_icons_in_session_pickers_do_not_recolor_the_title() {
+        for table in [true, false] {
+            let mut state = State::default();
+            let rows = ["甲", "乙"].map(|name| {
+                if table {
+                    json!({"title": name, "status": "active"})
+                } else {
+                    json!({"label":format!("󰸳 {name}")})
+                }
+            });
+            state
+                .receive(json!({"head":{"id":"chat","theme":"tide"},"commands":[],
+                "menu":{"id":4,"sessions":table,"title":"Switch session","rows":rows}}))
+                .unwrap();
+            let buf = screen(&mut state, 144, 30);
+            let icons: Vec<_> = buf.content.iter().filter(|c| c.symbol() == "󰸳").collect();
+            assert_eq!(icons.len(), 2);
+            assert!(icons.iter().all(|c| c.fg == Color::from_u32(0x14e4ff)));
+            let colors = if table {
+                [0x83b5eb; 2]
+            } else {
+                [0x66d8ea, 0xcddae4]
+            };
+            assert_eq!(cell(&buf, "甲").fg, Color::from_u32(colors[0]));
+            assert_eq!(cell(&buf, "乙").fg, Color::from_u32(colors[1]));
+        }
+    }
+
+    #[test]
+    fn open_badge_follows_the_session_not_the_agent_status_or_cursor() {
+        use crate::interaction_tests::{press, rows};
+        use crossterm::event::KeyCode::{Down, F};
+
+        let mut state = State::default();
+        let mut head = json!({"id":"chat","key":"a","session":true,"agentId":"test",
+            "theme":"tide","status":"Working"});
+        state
+            .receive(json!({
+                "head":head, "commands":[], "recent":[
+                    {"title":"Agent","value":{"action":"agent","agent":"test"}},
+                    {"title":"很长的中文会话标题","value":{"key":"a"}},
+                    {"title":"Other","status":"active","value":{"key":"b"}}
+                ]
+            }))
+            .unwrap();
+        press(&mut state, F(2));
+        press(&mut state, Down);
+        let buf = screen(&mut state, 24, 10);
+        let text = rows(&buf);
+        assert_eq!(text.matches("OPEN").count(), 1);
+        let open = text.lines().find(|s| s.contains("OPEN")).unwrap();
+        assert!(open.contains("") && open.contains("很") && open.contains("…"));
+        assert_eq!(cell(&buf, "很").bg, Color::Reset);
+        assert_eq!(cell(&buf, "󰸳").bg, SELECT_BG);
+
+        head["key"] = json!("b");
+        state.receive(json!({"head":head,"commands":[]})).unwrap();
+        let text = rows(&screen(&mut state, 144, 30));
+        assert_eq!(text.matches("OPEN").count(), 1);
+        assert!(
+            text.lines()
+                .any(|s| s.contains("Other") && s.contains("OPEN"))
+        );
     }
 }

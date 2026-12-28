@@ -38,6 +38,7 @@ export async function agents(app, id) {
     const { backends } = await app.call('list', { refresh: true });
     if (app.link !== link) return;
     app.agents = link.agents = backends;
+    await app.refreshRecent();
     app.showRecent();
   };
   if (id)

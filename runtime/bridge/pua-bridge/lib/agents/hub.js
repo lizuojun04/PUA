@@ -8,6 +8,7 @@ import { trackMaintenance, replaceSessions, requireResting, resting as sessionRe
 import { HarnessUpdates, versionTarget } from './harness-updates.js';
 import { GatewaySessions } from './gateway-sessions.js';
 import { SessionCatalogs } from './session-catalogs.js';
+import { probeHealth } from './probe-health.js';
 import { branchInput, forkMessages, replyBoundary } from './fork.js';
 import { SessionLibrary, titleEvent } from './session-library.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -589,6 +590,10 @@ export class AgentHub {
       if (selected && !cacheFresh && !backend.bundled) {
         if (fast) {
           detection = this.#locateFast(backend, module, envSnapshot);
+          if (detection.status === 'checking' && cached?.detection.installed &&
+              cached.detection.executablePath === detection.executablePath) {
+            detection = { ...cached.detection, ...detection, installed: true };
+          }
         } else {
           detection = await this.#detect(backend, host, { refresh, cwd, locale: lang, envSnapshot, module });
         }
@@ -668,6 +673,7 @@ export class AgentHub {
 
   #invalidateDetection(id) {
     this.#registry.policy(id).invalidateUsage?.(this);
+    clearTimeout(this.#detected.get(id)?.retry);
     this.#detected.delete(id);
     this.#detectSeq.set(id, (this.#detectSeq.get(id) ?? 0) + 1);
     for (const key of this.#detectPending.keys()) {
@@ -689,6 +695,7 @@ export class AgentHub {
           return {
             installed: false,
             status: 'broken',
+            ...(error?.code === 'ETIMEDOUT' && { timedOut: true }),
             diagnostic: message,
             hint: message,
             ...(located?.executablePath ? {
@@ -740,9 +747,24 @@ export class AgentHub {
     if (existing !== undefined) return existing;
     const seq = (this.#detectSeq.get(backend.id) ?? 0) + 1;
     this.#detectSeq.set(backend.id, seq);
-    const pending = this.#probe(backend, host, { envSnapshot, module }).then(detection => {
+    const pending = this.#probe(backend, host, { envSnapshot, module }).then(raw => {
+      const previous = this.#detected.get(backend.id);
+      const detection = probeHealth(raw, previous?.detection, this.#registry.policy(backend.id), this.#dataRoot);
       if (!this.#disposed && this.#detectSeq.get(backend.id) === seq) {
-        this.#detected.set(backend.id, { at: Date.now(), cwd, locale, detection });
+        clearTimeout(previous?.retry);
+        const entry = { at: Date.now(), cwd, locale, detection };
+        this.#detected.set(backend.id, entry);
+        if (detection.status === 'degraded') {
+          entry.delay = Math.min((previous?.delay ?? 2500) * 2, DETECT_TTL_MS);
+          entry.retry = setTimeout(() => {
+            if (this.#disposed || this.#detectSeq.get(backend.id) !== seq) return;
+            void this.list({ only: [backend.id], refresh: true, cwd, locale })
+              .catch(error => this.#logger?.warn?.('agents: retry failed: ' + cleanAgentDiagnostic(error.message)));
+          }, entry.delay);
+          entry.retry.unref?.();
+        }
+        if ((previous?.detection.status === 'degraded') !== (detection.status === 'degraded'))
+          this.#changed(backend.id, detection.status !== 'degraded');
       }
       return detection;
     }).finally(() => {
@@ -1529,6 +1551,8 @@ export class AgentHub {
         model: row.model,
       }));
       const rows = policy.summaries ? await policy.summaries(summaries) : summaries;
+      if (!rows.length && entry.rows?.length && this.#detected.get(backendId)?.detection.status === 'degraded')
+        return entry.rows;
       if (current() && sequence > entry.committed) {
         entry.rows = rows;
         entry.committed = sequence;
@@ -1667,6 +1691,11 @@ export class AgentHub {
       error => this.#logger?.warn?.('Could not save session title: ' + error.code));
     live.commands = new CommandRegistry(live, this.#registry.policy(backendId), event => {
       if (this.#live.get(key) === live) this.#publish(live, [event]);
+    }, this.#library, input => {
+      if (this.#require(key) !== live) throw new AgentError('review-stale', 'Reopen review in the current session.');
+      if (live.activeTurn || live.session.status !== 'idle' || live.queue.length)
+        throw new AgentError('review-busy', 'Wait for the current turn to finish before sending feedback.');
+      return this.submit(key, input);
     });
     let buffered = [];
     let history;
@@ -2337,6 +2366,12 @@ export class AgentHub {
     return this.#capability(key, 'account', 'does not report its account').info();
   }
 
+  review(key, message) {
+    const live = this.#require(key);
+    live.lastActive = Date.now();
+    return live.commands.review(message);
+  }
+
   async commands(key) {
     return this.#require(key).commands.discover(true);
   }
@@ -2461,6 +2496,7 @@ export class AgentHub {
     this.catalogs.dispose();
     this.#pinnedGatewayRoutes.clear();
     this.#detectPending.clear();
+    for (const entry of this.#detected.values()) clearTimeout(entry.retry);
     this.#catalogs.clear();
     clearInterval(this.#reaper);
     clearInterval(this.#usageTimer);

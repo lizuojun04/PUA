@@ -17,6 +17,7 @@ mod previews;
 mod progress;
 mod reading;
 mod render;
+mod review;
 mod rich;
 mod scrollback;
 mod sessions;

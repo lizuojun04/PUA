@@ -147,7 +147,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
           if (backend.offPath) l10n.agentScanOffPathTag,
         ].join(' · ');
         about = path == null ? primary : '$primary\n${truncateCliPath(path)}';
-      } else if (showBroken) {
+      } else if (showBroken || backend.isDegraded) {
         final primary = [?backend.version, state, ?(backend.diagnostic ?? backend.hint)].join(' · ');
         about = path == null ? primary : '$primary\n${truncateCliPath(path)}';
       } else if (backend.isNeedsComponent) {

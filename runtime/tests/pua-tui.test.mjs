@@ -15,6 +15,7 @@ import { sessionOptions } from '../agent-host/lib/tui/session-options.js';
 import { hive } from '../agent-host/lib/tui/hive.js';
 import { weeklyLimit } from '../agent-host/lib/tui/usage.js';
 import { App } from '../agent-host/lib/tui/app.js';
+import { help } from '../agent-host/lib/tui/help.js';
 import { decodeImages } from '../agent-host/lib/agents/image-input.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
 import { browse, history, respond } from '../agent-host/lib/tui/sessions.js';
@@ -22,6 +23,15 @@ import { launchArgs } from '../agent-host/lib/tui/config.js';
 import { ownerActions } from '../agent-host/lib/service/owner-actions.js';
 import { command, commands } from '../agent-host/lib/tui/commands.js';
 import { trajectory, navigation } from '../agent-host/lib/tui/navigation.js';
+
+test('help reserves Ctrl+A for line start and labels Alt+A as the agent shortcut', () => {
+  const [shortcuts, actions] = help(commands);
+  assert.ok(shortcuts.some(([, keys]) => keys === 'Ctrl+A / Ctrl+E'));
+  assert.equal(actions.find(([name]) => name === '/agent')[1], 'Alt+A');
+  const [, custom] = help(commands, { 'ctrl+a': 'agent', 'alt+a': 'switch' });
+  assert.equal(custom.find(([name]) => name === '/agent')[1], '');
+  assert.equal(custom.find(([name]) => name === '/switch')[1], 'Alt+A');
+});
 
 test('Hive follows the local daemon even from a remote chat and unsubscribes on exit', async () => {
   const device = (id, state) => ({ id, name: id, agents: [{ id: 'dsh', label: 'DSH', state }] });
@@ -208,6 +218,15 @@ test('F2 subscribes when AGY becomes available, retains failed rows and ignores 
   assert.equal(heading().title, 'Recent · 0');
   send({ sessions: [{ id: 'a' }, { id: 'b' }] });
   assert.equal(heading().title, 'Recent · 2');
+  agy.status = 'degraded';
+  await app.refresh();
+  const agent = () => frames.findLast(f => f.recent).recent.find(r => r.value.action === 'agent' && r.value.agent === agy.id);
+  assert.match(agent().detail, /Retrying/);
+  assert.equal(heading().title, 'Recent · 2');
+  agy.status = 'ready';
+  await app.refresh();
+  assert.doesNotMatch(agent().detail, /Retrying/);
+  assert.equal(watchers.get(agy.id), send);
   send({ error: 'Session list unavailable' });
   assert.equal(heading().title, 'Recent · 2');
   assert.equal(heading().detail, 'Refresh failed');
@@ -774,10 +793,17 @@ test(
     await expect('%0', 'j/k scroll');
     await send('%0', 'h');
     await expect('%0', 'Trajectory');
-    await send('%0', 'F3', 'C-l');
+    await send('%0', 'F3', 'tail', 'C-a', 'head');
+    await expect('%0', 'headtail');
+    await send('%0', 'C-c', 'M-a');
     await expect('%0', 'Choose agent');
     await send('%0', 'Escape');
     await expect('%0', 'Select before sending');
+    await send('%0', 'F2', 'Tab', '/worksp');
+    await expect('%0', 'Ctrl+L complete');
+    await send('%0', 'C-l', 'demo');
+    await expect('%0', '/workspace demo');
+    await send('%0', 'C-c', 'F2');
     const settings = join(home, '.pua/config/tui/settings.json');
     await send('%0', '/theme', 'Enter');
     await expect('%0', '› Terminal');

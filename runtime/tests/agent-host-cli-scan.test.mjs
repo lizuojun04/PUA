@@ -22,6 +22,7 @@ import { createAgentRoutes as hostRoutes } from '../agent-host/lib/agents/routes
 import { createAgentRoutes as bridgeRoutes } from '../bridge/pua-bridge/lib/agents/routes.js';
 import { findDsh } from '../agent-host/lib/dsh.js';
 import { managerCommand } from '../agent-host/lib/agents/package-install.js';
+import { codexBackend, createAcpBackend } from '../agent-host/lib/vendor/agent-backends/agent-backends.mjs';
 
 const WINDOWS = process.platform === 'win32';
 
@@ -47,6 +48,30 @@ function fakeChildProcess({ stdout = '', exitCode = 0, delayMs = 0, error } = {}
   return child;
 }
 
+
+test('a real ACP version timeout still prepares its catalog', async t => {
+  const cwd = makeTempDir(t);
+  const backend = createAcpBackend({
+    key: 'slow', label: 'Slow', command: process.execPath, args: [],
+    versionArgs: ['-e', 'setTimeout(() => {}, 30000)'],
+  });
+  const row = await backend.detect({ cwd, env: { HOME: cwd }, debug() {} });
+  assert.equal(row.status, 'degraded');
+  assert.equal(row.installed, true);
+  assert.equal(typeof backend.catalog.list, 'function');
+});
+
+test('standalone Codex reads its own release version and ignores an unrelated manifest', async t => {
+  const cwd = makeTempDir(t);
+  mkdirSync(join(cwd, 'bin'));
+  const executableOverride = join(cwd, 'bin/codex');
+  writeFileSync(executableOverride, '#!/bin/sh\necho codex-cli 0.181.0\n', { mode: 0o700 });
+  const host = { cwd, env: { HOME: cwd, CODEX_HOME: cwd }, executableOverride, locale: () => 'en', debug() {} };
+  for (const variant of ['codex', 'other']) {
+    writeFileSync(join(cwd, 'codex-package.json'), JSON.stringify({ variant, entrypoint: 'bin/codex', version: '0.179.0' }));
+    assert.equal((await codexBackend.detect(host)).version, variant === 'codex' ? '0.179.0' : '0.181.0');
+  }
+});
 
 test('splitPathEnv strips matching quotes and drops empty entries on Linux', () => {
   assert.deepEqual(
@@ -172,6 +197,7 @@ test('normalizeOverridePath validates input and CliPaths persists atomically', a
 
 
 function makeHubFixture(t, Hub, commandsFactory, routesFactory, {
+  presets,
   detectImpl,
   locateImpl,
   readPackageVersion,
@@ -211,7 +237,7 @@ function makeHubFixture(t, Hub, commandsFactory, routesFactory, {
     CLAUDE_SDK_VERSION: '0.9.9',
     claudeBackend: makeBackend('claude', 'Claude Code'),
     codexBackend: makeBackend('codex', 'Codex'),
-    ACP_PRESETS: [{ key: 'gemini', label: 'Gemini CLI', command: 'gemini', args: ['--acp'] }],
+    ACP_PRESETS: presets ?? [{ key: 'gemini', label: 'Gemini CLI', command: 'gemini', args: ['--acp'] }],
     createAcpBackend: spec => {
       specs.set(`acp:${spec.key}`, spec);
       return makeBackend(`acp:${spec.key}`, spec.label, spec);
@@ -245,6 +271,7 @@ function makeHubFixture(t, Hub, commandsFactory, routesFactory, {
   return {
     root,
     hub,
+    module,
     commands: commandsFactory(hub),
     route,
     getReply: () => lastReply,
@@ -258,6 +285,74 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
   ['host', HostHub, hostCommands, hostRoutes],
   ['bridge', BridgeHub, bridgeCommands, bridgeRoutes],
 ]) {
+  test(`${name}: transient probes retain every installed harness, then recover without a manual scan`, async t => {
+    const presets = ['agy', 'opencode', 'gemini', 'qwen', 'pi', 'kimi', 'zcode', 'dsh', 'custom-demo']
+      .map(key => ({ key, command: key, label: key, args: [] }));
+    const ids = ['claude', 'codex', ...presets.map(p => 'acp:' + p.key)];
+    let timeout = false;
+    const f = makeHubFixture(t, Hub, commandsFactory, routesFactory, {
+      presets,
+      detectImpl: async () => ({
+        executablePath: process.execPath, cliFound: true,
+        ...timeout ? { installed: false, status: 'broken', diagnostic: 'Version check timed out after 10s' }
+          : { installed: true, version: '1.0.0', auth: 'ok' },
+      }),
+    });
+    const list = (refresh = false) => f.hub.list({ refresh, only: refresh ? ids : [] });
+    await list(true);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    timeout = true;
+    const result = await list(true);
+    for (const id of ids) {
+      const row = result.find(b => b.id === id);
+      assert.equal(row.installed, true, id);
+      assert.equal(row.status, 'degraded', id);
+      assert.equal(row.version, '1.0.0');
+      assert.equal(row.auth, 'ok');
+      if (row.kind === 'acp') assert.equal(row.resumable, true);
+      assert.equal(row.install, undefined);
+    }
+    const recovered = new Set();
+    const done = Promise.withResolvers();
+    f.hub.onChange(({ backend, catalog }) => {
+      if (catalog) recovered.add(backend);
+      if (recovered.size === ids.length) done.resolve();
+    });
+    timeout = false;
+    t.mock.timers.tick(5000);
+    await done.promise;
+    for (const row of await list()) {
+      assert.equal(row.status, 'ready', row.id);
+      assert.equal(row.diagnostic, undefined);
+    }
+    t.mock.timers.tick(60000);
+    assert.equal(f.detectCalls.length, ids.length * 3);
+  });
+
+  test(`${name}: a first probe timeout is distinct from an invalid or removed executable`, async t => {
+    let result = { installed: false, status: 'broken', cliFound: true, diagnostic: 'Version check timed out after 10s' };
+    const f = makeHubFixture(t, Hub, commandsFactory, routesFactory, {
+      detectImpl: async () => ({ ...result, executablePath: process.execPath }),
+    });
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const read = async () => (await f.hub.list({ refresh: true, only: ['codex'] })).find(b => b.id === 'codex');
+    const missingSdk = (await f.hub.list({ only: ['claude'] })).find(b => b.id === 'claude');
+    assert.equal(missingSdk.status, 'needs-component');
+    assert.equal(missingSdk.installed, false);
+    let rows = [{ id: 'retained' }];
+    f.module.codexBackend.catalog = { async list() { return rows; } };
+    await f.hub.sessions('codex');
+    rows = [];
+    assert.equal((await read()).status, 'degraded');
+    assert.deepEqual((await f.hub.sessions('codex')).map(row => row.id), ['retained']);
+    result = { ...result, diagnostic: 'Permission denied executing binary (EACCES)' };
+    assert.equal((await read()).installed, false);
+    result = { installed: false, status: 'not-installed', cliFound: false };
+    assert.equal((await read()).installed, false);
+    t.mock.timers.tick(60000);
+    assert.equal(f.detectCalls.length, 4);
+  });
+
   test(`${name}: sidebar cache drops an externally removed executable and probes only that agent`, async t => {
     let installed = true;
     const f = makeHubFixture(t, Hub, commandsFactory, routesFactory, {
@@ -476,6 +571,9 @@ test('agent-host and bridge lib/agents modules remain in sync', () => {
     'harness-updates.js',
     'harness-maintenance.js',
     'codex-maintenance.js',
+    'codex-socket.js',
+    'codex-runtime.js',
+    'probe-health.js',
     'codex-standalone.js',
   ];
   for (const file of identical) {

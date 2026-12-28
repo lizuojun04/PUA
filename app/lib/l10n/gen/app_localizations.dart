@@ -4220,6 +4220,12 @@ abstract class L10n {
   /// **'正在检测…'**
   String get agentBackendChecking;
 
+  /// No description provided for @agentBackendRetrying.
+  ///
+  /// In zh, this message translates to:
+  /// **'检测中断，正在重试…'**
+  String get agentBackendRetrying;
+
   /// No description provided for @agentBackendBroken.
   ///
   /// In zh, this message translates to:
@@ -6325,6 +6331,96 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'没保存上：{error}'**
   String agentInstructionSaveFailed(String error);
+
+  /// No description provided for @reviewTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'成果审阅'**
+  String get reviewTitle;
+
+  /// No description provided for @reviewEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前会话暂无成果。'**
+  String get reviewEmpty;
+
+  /// No description provided for @reviewSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'审阅已发送给智能体。'**
+  String get reviewSent;
+
+  /// No description provided for @reviewApprove.
+  ///
+  /// In zh, this message translates to:
+  /// **'批准'**
+  String get reviewApprove;
+
+  /// No description provided for @reviewReject.
+  ///
+  /// In zh, this message translates to:
+  /// **'拒绝'**
+  String get reviewReject;
+
+  /// No description provided for @reviewComment.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加审阅意见'**
+  String get reviewComment;
+
+  /// No description provided for @reviewNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'审阅意见'**
+  String get reviewNote;
+
+  /// No description provided for @reviewNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送后将在当前会话启动新一轮对话，不会授予工具权限。'**
+  String get reviewNotice;
+
+  /// No description provided for @reviewApproved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已发送批准意见'**
+  String get reviewApproved;
+
+  /// No description provided for @reviewRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已发送拒绝意见'**
+  String get reviewRejected;
+
+  /// No description provided for @reviewRequested.
+  ///
+  /// In zh, this message translates to:
+  /// **'待审阅'**
+  String get reviewRequested;
+
+  /// No description provided for @reviewAvailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'可审阅'**
+  String get reviewAvailable;
+
+  /// No description provided for @reviewComments.
+  ///
+  /// In zh, this message translates to:
+  /// **'审阅意见数'**
+  String get reviewComments;
+
+  /// No description provided for @reviewMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到该编号的成果。'**
+  String get reviewMissing;
+
+  /// No description provided for @reviewPath.
+  ///
+  /// In zh, this message translates to:
+  /// **'主机上的文件'**
+  String get reviewPath;
 
   /// No description provided for @agentExternalDisable.
   ///

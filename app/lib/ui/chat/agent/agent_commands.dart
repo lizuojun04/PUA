@@ -91,7 +91,7 @@ List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required S
 SlashCommand _agentRow(L10n l10n, AgentCommand command, {required String group, required bool preferLocalized}) {
   final face = _faceOf(l10n, command.name);
   final native = command.description?.trim() ?? '';
-  final hint = command.argumentHint?.trim();
+  final hint = command.panel == 'review' ? null : command.argumentHint?.trim();
   return SlashCommand(
     name: command.invocation ?? command.name,
     label: face?.label ?? command.name,

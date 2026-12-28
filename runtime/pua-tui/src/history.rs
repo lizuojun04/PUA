@@ -147,8 +147,11 @@ impl State {
             if row.image_refs.is_empty() || width < 10 {
                 continue;
             }
+            let Some(offset) = row.thumbnail_offset(self.expanded) else {
+                continue;
+            };
             let mut left = rect.x + 2;
-            let mut y = top + 1;
+            let mut y = top + offset as isize;
             for (n, id) in row.image_refs.iter().enumerate() {
                 if n > 0 && n % cols == 0 {
                     left = rect.x + 2;

@@ -30,7 +30,8 @@ export function sidebar(app) {
         const available = app.link?.updates?.get(b.id)?.available;
         const job = app.link?.jobs?.find(j => j.backend === b.id);
         const progress = job && [job.kind, job.stage, Number.isFinite(job.percent) && job.percent + '%'].filter(Boolean).join(' · ');
-        return ['agent', b.label, progress || b.maintenance || (available ? '↑ ' : '') + via, b.id];
+        const health = b.status === 'degraded' ? 'Retrying · ' + via : undefined;
+        return ['agent', b.label, progress || b.maintenance || health || (available ? '↑ ' : '') + via, b.id];
       }),
     ['workspace', 'Workspace', 'Choose folder'],
     ['new', 'New chat', app.current?.label],
@@ -95,6 +96,7 @@ export function trajectory(log) {
     if (row.kind === 'tool' || row.kind === 'error') {
       const mark = row.failed || row.kind === 'error' ? '×' : row.done ? '✓' : '●';
       steps.push(mark + ' ' + row.text + (row.progress ? ' · ' + row.progress : '') + (row.body ? '\n\n```text\n' + row.body + '\n```' : ''));
+      if (row.imageLabel) steps.push(row.imageLabel);
     }
   }
   return steps.join('\n\n') || 'No steps yet';

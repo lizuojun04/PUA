@@ -6,6 +6,7 @@ import { openCodeListener } from './native-agent.js';
 export function multiplex(launch, Connection, onExit, onIdle) {
   const clients = new Set();
   const owners = new Map();
+  const closing = new Map();
   let init, canClose;
   const connection = new Connection(launch, {
     notification(method, params) {
@@ -28,6 +29,7 @@ export function multiplex(launch, Connection, onExit, onIdle) {
   function attach(handlers) {
     clients.add(handlers);
     let id;
+    let attached = false;
     function claim(sessionId) {
       if (!sessionId) return;
       if (owners.has(sessionId) && owners.get(sessionId) !== handlers)
@@ -39,9 +41,12 @@ export function multiplex(launch, Connection, onExit, onIdle) {
       if (!clients.delete(handlers)) return;
       if (id) owners.delete(id);
       handlers.exit({ code: 0, signal: null });
-      if (id && canClose && connection.alive) {
-        await connection.request('session/close', { sessionId: id }, undefined, undefined,
+      if (attached && id && canClose && connection.alive) {
+        const pending = connection.request('session/close', { sessionId: id }, undefined, undefined,
           AbortSignal.timeout(3000)).catch(() => {});
+        closing.set(id, pending);
+        await pending;
+        closing.delete(id);
       }
       if (!clients.size) await onIdle?.();
     }
@@ -61,11 +66,20 @@ export function multiplex(launch, Connection, onExit, onIdle) {
           receive?.(response);
           return response;
         }
-        if (method === 'session/load' || method === 'session/resume') claim(params.sessionId);
+        const restoring = method === 'session/load' || method === 'session/resume';
+        if (restoring) {
+          const pending = closing.get(params.sessionId);
+          if (pending) await pending;
+          if (!this.alive) throw new Error('ACP session is closed');
+          // Route history during load, but never close a session whose owner
+          // rejected our request. Ownership is confirmed by the reply.
+          claim(params.sessionId);
+        }
         if (params?.sessionId && id !== params.sessionId) throw new Error('Wrong ACP session');
         return connection.request(method, params, value => {
           if (!this.alive) return;
           if (method === 'session/new') claim(value.sessionId);
+          if (restoring || method === 'session/new') attached = true;
           receive?.(value);
         }, error, signal);
       },

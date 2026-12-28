@@ -40,7 +40,7 @@ export class UI {
     return new Promise((resolve, reject) => {
       const id = ++this.serial;
       if (!spec.editor && !spec.clipboard) this.visible = id;
-      this.active = { id, resolve, reject };
+      this.active = { id, resolve, reject, review: spec.review };
       this.send({ menu: { id, ...spec } });
     });
   }
