@@ -68,30 +68,50 @@ impl Resume {
     }
 }
 
-pub const LOADED_ICON: &str = "󰸳";
+pub fn agent_label(label: &Value, id: &Value) -> String {
+    let name = string(label);
+    match palette::agent_icon(id) {
+        Some(icon) => format!("{icon} {name}"),
+        None => name,
+    }
+}
 
-pub fn loaded_label(label: &str) -> Option<Vec<Span<'static>>> {
-    let rest = label.strip_prefix(LOADED_ICON)?;
-    Some(vec![
-        LOADED_ICON.fg(palette::LOADED_SESSION_ICON),
-        rest.to_owned().into(),
-    ])
+const STATUS: &[(&str, &str, Color)] = &[
+    ("idle", "", Color::Reset),
+    ("active", "󰸳", Color::LightBlue),
+    ("running", "", Color::LightGreen),
+    ("waiting", "󰏤", Color::LightYellow),
+];
+
+fn badge(status: &str, fallback: &'static str) -> Span<'static> {
+    let icon = palette::session_icon(status).map_or_else(|| Span::raw(fallback), Span::raw);
+    if status == "active" {
+        icon.fg(palette::LOADED_SESSION_ICON)
+    } else {
+        icon
+    }
+}
+
+// Search menus carry the original status glyph in the label, unlike table rows.
+pub fn choice_label(label: &str) -> Option<Vec<Span<'static>>> {
+    let (prefix, rest) = label.split_once(' ')?;
+    let &(status, glyph, _) = STATUS.iter().find(|&&(_, glyph, _)| glyph == prefix)?;
+    Some(vec![badge(status, glyph), format!(" {rest}").into()])
 }
 
 pub fn title(
     item: &Value,
     status: &str,
     resuming: Option<&Resume>,
-) -> (&'static str, String, Color) {
+) -> (Span<'static>, String, Color) {
     let (icon, color) = if let Some(opening) = resuming.filter(|r| r.matches(&item["value"])) {
-        (resume_frame(opening.started), Color::Cyan)
+        (Span::raw(resume_frame(opening.started)), Color::Cyan)
     } else {
-        match status {
-            "running" => ("", Color::LightGreen),
-            "waiting" => ("󰏤", Color::LightYellow),
-            "active" => (LOADED_ICON, Color::LightBlue),
-            _ => ("", Color::Reset),
-        }
+        let &(name, glyph, color) = STATUS
+            .iter()
+            .find(|&&(name, _, _)| name == status)
+            .unwrap_or(&STATUS[0]);
+        (badge(name, glyph), color)
     };
     let pin = if item["pinned"] == true { "󰐃 " } else { "" };
     (icon, format!("{pin}{}", string(&item["title"])), color)
@@ -115,7 +135,8 @@ pub fn draw<'a>(
     let agent = (usable / 4).min(22);
     let path = ((usable - agent) * 2 / 5).min(72);
     let widths = [agent, path, usable - agent - path];
-    let draw_row = |f: &mut Frame, y, cells: [String; 3], active, status: Option<Color>| {
+    type Badge = (Span<'static>, Color);
+    let draw_row = |f: &mut Frame, y, cells: [String; 3], active, status: Option<Badge>| {
         let rect = Rect::new(area.x, y, area.width, 1);
         let mut x = rect.x;
         if active {
@@ -123,13 +144,17 @@ pub fn draw<'a>(
         }
         x += 2;
         for (j, (cell, w)) in cells.into_iter().zip(widths).enumerate() {
-            let text = clip(cell, w, j == 1);
             let mut line = if j == 2
-                && let Some(spans) = loaded_label(&text)
+                && let Some((icon, _)) = &status
             {
-                Line::from(spans)
+                let left = usize::from(w).saturating_sub(icon.width() + 1);
+                Line::from(vec![
+                    icon.clone(),
+                    " ".into(),
+                    clip(cell, left as u16, false).into(),
+                ])
             } else {
-                Line::from(text)
+                Line::from(clip(cell, w, j == 1))
             };
             if status.is_none() {
                 line = line.fg(palette::SKY).bold();
@@ -141,10 +166,10 @@ pub fn draw<'a>(
                 line = line.fg(palette::MINT);
             }
             if j == 2
-                && let Some(color) = status
-                && (!active || color != Color::Reset)
+                && let Some((_, color)) = &status
+                && (!active || *color != Color::Reset)
             {
-                line = line.fg(color);
+                line = line.fg(*color);
             }
             f.render_widget(line, Rect::new(x, y, w, 1));
             x += w + 1;
@@ -162,7 +187,7 @@ pub fn draw<'a>(
         None,
     );
     for (i, s) in rows.enumerate().skip(offset).take(count) {
-        let mut agent = string(&s["agent"]);
+        let mut agent = agent_label(&s["agent"], &s["value"]["agent"]);
         let host = string(&s["host"]);
         if !host.is_empty() {
             agent.push('@');
@@ -172,9 +197,9 @@ pub fn draw<'a>(
         let rect = draw_row(
             f,
             area.y + 1 + (i - offset) as u16,
-            [agent, string(&s["path"]), format!("{icon} {label}")],
+            [agent, string(&s["path"]), label],
             selected == Some(i),
-            Some(color),
+            Some((icon, color)),
         );
         hits.push((rect, i));
     }

@@ -1,6 +1,6 @@
 use crate::{
     palette,
-    sessions::clip,
+    sessions::{agent_label, clip},
     state::{State, string},
 };
 use Side::*;
@@ -323,13 +323,7 @@ impl State {
     }
 }
 
-type SessionItem = (
-    Option<(&'static str, Color)>,
-    String,
-    String,
-    bool,
-    Option<Color>,
-);
+type SessionItem = (Option<Span<'static>>, String, String, bool, Option<Color>);
 
 impl State {
     pub fn animating_recent(&self) -> bool {
@@ -341,15 +335,21 @@ impl State {
         let current = self.is_current(item);
         if let Some(action) = item["value"]["action"].as_str() {
             let (icon, row_color) = match action {
-                "agent" if current => (Some(("", accent)), Some(accent)),
-                "agent" => (Some(("", palette::MINT)), None),
-                "host" => (Some(("", palette::SAPPHIRE)), Some(palette::SAPPHIRE)),
-                "hive" => (Some(("", palette::MINT)), None),
-                "menu" => (Some(("", palette::AQUA)), None),
-                "workspace" => (Some(("", palette::MINT)), None),
-                "new" => (Some(("", accent)), None),
-                "resume" => (Some(("", palette::SAPPHIRE)), None),
-                "archives" => (Some(("", palette::SUBTEXT0)), None),
+                "agent" => {
+                    let icon = palette::agent_icon(&item["value"]["agent"])
+                        .map_or_else(|| Span::raw(if current { "" } else { "" }), Span::raw);
+                    (
+                        Some(icon.fg(if current { accent } else { palette::MINT })),
+                        current.then_some(accent),
+                    )
+                }
+                "host" => (Some("".fg(palette::SAPPHIRE)), Some(palette::SAPPHIRE)),
+                "hive" => (Some("".fg(palette::MINT)), None),
+                "menu" => (Some("".fg(palette::AQUA)), None),
+                "workspace" => (Some("".fg(palette::MINT)), None),
+                "new" => (Some("".fg(accent)), None),
+                "resume" => (Some("".fg(palette::SAPPHIRE)), None),
+                "archives" => (Some("".fg(palette::SUBTEXT0)), None),
                 _ => (None, None),
             };
             let mut title = string(&item["title"]);
@@ -370,21 +370,22 @@ impl State {
         } else {
             item["status"].as_str().unwrap_or("idle")
         };
-        let (icon, title, color) = crate::sessions::title(item, status, self.resuming.as_ref());
+        let (mut icon, title, color) = crate::sessions::title(item, status, self.resuming.as_ref());
+        icon.style.fg.get_or_insert(color);
         let path = string(&item["path"]);
         let folder = path.trim_end_matches('/').rsplit('/').next().unwrap_or("");
-        let agent = string(&item["agent"]);
+        let agent = agent_label(&item["agent"], &item["value"]["agent"]);
         let detail = if folder.is_empty() {
             agent
         } else {
             format!("{agent} · {folder}")
         };
-        (Some((icon, color)), title, detail, current, Some(color))
+        (Some(icon), title, detail, current, Some(color))
     }
 
     pub fn draw_panels(&mut self, f: &mut Frame, accent: Color) -> Rect {
         let chat = self.panels.layout(f.area());
-        let tide = self.head["theme"] == "tide";
+        let tide = palette::base_theme(&self.head["theme"]) == "tide";
         for side in [Sessions, Details] {
             let focused = self.panels.focus == Some(side);
             let n = self.panel_len(side);
@@ -499,17 +500,14 @@ impl State {
                 } else {
                     "  ".into()
                 }];
-                let rest_width = if let Some((prefix, ic_color)) = icon {
-                    let color = if active && i < controls {
-                        accent
-                    } else if prefix == crate::sessions::LOADED_ICON {
-                        palette::LOADED_SESSION_ICON
-                    } else {
-                        ic_color
-                    };
-                    spans.push(prefix.fg(color));
+                let rest_width = if let Some(mut prefix) = icon {
+                    if active && i < controls {
+                        prefix = prefix.fg(accent);
+                    }
+                    let remaining = usize::from(width).saturating_sub(prefix.width() + 1);
+                    spans.push(prefix);
                     spans.push(" ".into());
-                    width.saturating_sub(prefix.width() as u16 + 1)
+                    remaining as u16
                 } else {
                     width
                 };

@@ -1,0 +1,32 @@
+{
+  "apiVersion": 1,
+  "id": "metrics",
+  "name": "Metrics · Tide",
+  "theme": {
+    "base": "tide",
+    "colors": {
+      "accent": "#72C8ED",
+      "h2": "#95BBF8",
+      "h3": "#E08BA0",
+      "bold": "#74D6C1",
+      "code": "#61D7DD",
+      "border": "#47667B"
+    }
+  },
+  "icons": {
+    "agents": { "plugin:local-count": "∑" },
+    "sessions": { "active": "◆", "running": "▶", "idle": "◇" },
+    "code": { "metrics": { "glyph": "∑", "color": "#74D6C1" } }
+  },
+  "markdown": {
+    "renderers": {
+      "measurements": {
+        "target": "table",
+        "split": "=",
+        "header": "Metric\tValue",
+        "line": "$1\t$2"
+      }
+    },
+    "fences": { "metrics": "render:measurements", "tsv": "table", "py3": "code:python" }
+  }
+}

@@ -62,12 +62,14 @@ load(0);
 }
 
 class MermaidPreviewPage extends StatefulWidget {
-  const MermaidPreviewPage({super.key, required this.source});
+  const MermaidPreviewPage({super.key, required this.source, this.copySource});
 
   final String source;
+  final String? copySource;
 
-  static Route<void> route({required String source}) =>
-      MaterialPageRoute<void>(builder: (_) => MermaidPreviewPage(source: source));
+  static Route<void> route({required String source, String? copySource}) => MaterialPageRoute<void>(
+    builder: (_) => MermaidPreviewPage(source: source, copySource: copySource),
+  );
 
   @override
   State<MermaidPreviewPage> createState() => _MermaidPreviewPageState();
@@ -185,7 +187,7 @@ class _MermaidPreviewPageState extends State<MermaidPreviewPage> {
                       GlassIconButton(
                         icon: AppIcons.copy,
                         tooltip: l10n.chatCopyCode,
-                        onPressed: () => Clipboard.setData(ClipboardData(text: widget.source)),
+                        onPressed: () => Clipboard.setData(ClipboardData(text: widget.copySource ?? widget.source)),
                       ),
                     ],
                   ),

@@ -18697,6 +18697,38 @@ class L10nEn extends L10n {
   String get pluginsIconChangeFailed => 'Couldn’t change the icon. Try again later.';
 
   @override
+  String get clientPluginsTitle => 'Local client plugins';
+
+  @override
+  String get clientPluginsHint =>
+      'Import themes, icons and Markdown rules on this device. Tap a selected option to turn it off.';
+
+  @override
+  String get clientPluginsImport => 'Import plugin.json';
+
+  @override
+  String get clientPluginsRemove => 'Remove imported plugin';
+
+  @override
+  String get clientPluginsRemoveHint =>
+      'Remove this plugin from this device and clear its selections? You can then import another version.';
+
+  @override
+  String get clientPluginsChanged => 'The imported file changed or is missing. Refresh to check local plugins.';
+
+  @override
+  String get clientPluginsIcons => 'Icons';
+
+  @override
+  String get clientPluginsInvalid => 'Choose a valid v1 plugin with a theme, icons or Markdown rules.';
+
+  @override
+  String get clientPluginsDuplicate => 'A plugin with this ID is already installed.';
+
+  @override
+  String get clientPluginsStorage => 'Couldn’t read or save local plugins.';
+
+  @override
   String get pluginsTheme => 'Theme';
 
   @override

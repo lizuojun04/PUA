@@ -4,7 +4,7 @@ import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
-import { openCodeAccounts } from './oauth-detect.js';
+import { adapterPolicy } from './harness-policy.js';
 import { injectNodeDir, pathKeyOf, splitPathEnv } from './cli-env.js';
 import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
@@ -104,7 +104,8 @@ function hostCommand(name, label, { overridePath, env, locateExecutable } = {}) 
 
 function commandOf(backend, bundledClaude, options = {}) {
   if (backend === 'acp:kimi') return hostCommand('kimi', 'Kimi Code', options);
-  if (backend === 'acp:opencode') return hostCommand('opencode', 'OpenCode', options);
+  const { loginCommand } = adapterPolicy(backend);
+  if (loginCommand) return hostCommand(...loginCommand, options);
   if (backend === 'codex') return hostCommand('codex', 'Codex', options);
   if (backend === 'acp:agy') return hostCommand('agy', 'agy', options);
   if (backend === 'acp:pi') {
@@ -326,17 +327,9 @@ export class AgentLogin {
   }
 
   async auth(backend, action, loginId, force = false, code = undefined, provider = undefined, type = undefined) {
-    if (backend === 'acp:opencode') {
-      const accounts = () => openCodeAccounts(this.#options(backend).env);
-      if (action === 'logout') {
-        if (typeof provider !== 'string' || provider.startsWith('-') || !accounts().includes(provider))
-          throw new AgentError('bad-request', 'Choose an existing OAuth account.');
-        await this.#signOut(backend, ['auth', 'logout', provider]);
-        if (accounts().includes(provider)) throw new AgentError('auth-command-failed', 'The selected account is still signed in.');
-      } else if (action !== 'status') throw new AgentError('unsupported', 'Use opencode auth login on this host.');
-      const providers = accounts().map(id => ({ id, name: id, via: 'oauth', state: 'ready' }));
-      return { backend, method: 'providers', login: false, providers, auth: providers.length ? 'ok' : 'missing' };
-    }
+    const { account } = adapterPolicy(backend);
+    if (account) return account({ backend, action, provider, env: this.#options(backend).env,
+      signOut: args => this.#signOut(backend, args) });
     if (!Object.hasOwn(VIEWS, backend)) throw new AgentError('unsupported', 'this backend has no host login');
     if (backend === 'acp:pi') return this.#pi(action, loginId, code, provider, type);
     if (action === 'logout') {

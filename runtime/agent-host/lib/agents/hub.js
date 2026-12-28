@@ -356,12 +356,13 @@ export class AgentHub {
 
   async #backends() {
     this.#module ??= this.#load().then(async module => {
-      this.#vendor = module;
       const map = await this.#registry.load(module, {
+        report: (dir, reason) => this.#logger?.warn?.(`Skipping harness ${dir} (${reason})`),
         root: this.#dataRoot, peers: this.#peerDrivers, custom: await this.#custom.list(),
         preset: spec => this.#wrapPresetSpec(module, spec), user: spec => this.#wrapCustomSpec(module, spec),
       });
-      return { module, backends: map };
+      this.#vendor = this.#registry.module;
+      return { module: this.#vendor, backends: map };
     }).catch(error => {
       this.#module = undefined;
       throw error;
@@ -402,7 +403,7 @@ export class AgentHub {
       ...(env ? { env } : {}),
       ...(envSnapshot?.loginPath !== undefined ? { loginPath: envSnapshot.loginPath } : {}),
       ...(overridePath ? { executableOverride: overridePath } : {}),
-      ...launchOptions(backendId, this.#launchArgs.getSync(backendId)),
+      ...launchOptions(backendId, this.#launchArgs.getSync(backendId), this.#registry.policy(backendId)),
       ...(!this.#phone && this.#registry.launch(backendId, {
         root: this.#dataRoot,
         routed: () => this.#channels?.resolveForBackend(backendId),
@@ -600,7 +601,7 @@ export class AgentHub {
           detection = await this.#detect(backend, host, { refresh, cwd, locale: lang, envSnapshot, module });
         }
       }
-      const uninstall = backend.distribution?.uninstall() ?? uninstallPlan(backend.id, this.#dataRoot);
+      const uninstall = backend.distribution?.uninstall() ?? uninstallPlan(backend.id, this.#dataRoot, undefined, module);
       const install = detection?.installed === false && detection?.status !== 'checking' && (backend.distribution
         ? { kind: 'bundled', version: 'APK' } : installationOf(backend.id, module));
       const apiKey = API_KEY_BACKENDS.has(backend.id) ? activeApiKey(this.#dataDir(backend.id), backend.id) : undefined;
@@ -608,7 +609,7 @@ export class AgentHub {
       const oauth = detectOAuth(backend.id, {
         dataDir: this.#dataDir(backend.id),
         cachedStatus: this.#registry.policy(backend.id).cacheLogin ? this.#cachedLogin.get(backend.id) : undefined,
-      }).status;
+      }, this.#registry.policy(backend.id)).status;
       const overridePath = this.#cliPaths.getSync(backend.id);
       return {
         id: backend.id, features,
@@ -846,7 +847,8 @@ export class AgentHub {
   }
 
   #installedOnDisk(id) {
-    if (this.#registry.policy(id).managedLogin) return this.#login.installed(id);
+    const policy = this.#registry.policy(id);
+    if (policy.managedLogin && !policy.authenticate) return this.#login.installed(id);
     const command = this.#cliPaths.getSync(id) ?? this.#specs.get(id)?.command;
     if (!command) return false;
     const env = this.#cliEnv.cachedEnv();
@@ -861,7 +863,7 @@ export class AgentHub {
     const oauth = detectOAuth(id, {
       dataDir: this.#dataDir(id),
       cachedStatus: this.#registry.policy(id).cacheLogin ? this.#cachedLogin.get(id) : undefined,
-    });
+    }, this.#registry.policy(id));
     return {
       backend: id,
       label: backend.descriptor.label,
@@ -1110,7 +1112,7 @@ export class AgentHub {
       }
       await this.#registry.resting(backendId);
       const adapter = backends.get(backendId);
-      const plan = adapter.distribution?.uninstall() ?? uninstallPlan(backendId, this.#dataRoot);
+      const plan = adapter.distribution?.uninstall() ?? uninstallPlan(backendId, this.#dataRoot, undefined, module);
       if (enabled !== undefined) {
         try {
           if (enabled) await rm(this.#disabledFile(backendId), { force: true });
@@ -1241,7 +1243,7 @@ export class AgentHub {
     if (!network && policy.inspect) {
       sync = await policy.inspect({
         login: login && this.#login, row, module, phone: this.#phone, kind: job.kind,
-        env: this.#cliEnv.cachedEnv(), args: launchOptions(id, this.#launchArgs.getSync(id)).launchArgs,
+        env: this.#cliEnv.cachedEnv(), args: launchOptions(id, this.#launchArgs.getSync(id), this.#registry.policy(id)).launchArgs,
         locate: () => this.#locateForBackend(id, module)?.executablePath, signal: this.#stopInstall.signal,
       });
     }
@@ -2428,7 +2430,14 @@ export class AgentHub {
   async authBackend(backend, action, loginId, force = false, code = undefined, provider = undefined, type = undefined) {
     this.#checkEnabled(backend);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
-    const request = () => this.#login.auth(backend, action, loginId, force, code, provider, type);
+    if (this.#registry.needsDiscovery(backend)) {
+      await this.#backends();
+      if (!this.#registry.backends.has(backend)) throw new AgentError('unsupported', 'Unknown agent');
+    }
+    const { authenticate } = this.#registry.policy(backend);
+    const request = () => authenticate
+      ? authenticate({ action, loginId, force, code, provider, type, signal: this.#stopInstall.signal })
+      : this.#login.auth(backend, action, loginId, force, code, provider, type);
     if (action === 'logout') {
       const mode = this.#registry.policy(backend).logout;
       if (!mode || loginId !== undefined) throw new AgentError('unsupported', 'This agent does not support this sign-out request.');
@@ -2438,7 +2447,7 @@ export class AgentHub {
       const first = Promise.withResolvers();
       const job = { kind: 'login', logout: action === 'logout', listeners: new Set(), authenticate: async () => {
         const state = await request();
-        if (job.logout) {
+        if (job.logout || authenticate) {
           job.result = state;
           return true;
         }

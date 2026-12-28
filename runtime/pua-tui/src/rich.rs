@@ -1,9 +1,12 @@
 use crate::palette;
 use base64::{Engine, engine::general_purpose::STANDARD};
-use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use ratatui::{prelude::*, style::Stylize};
 use serde::Deserialize;
 mod emphasis;
+mod fences;
+use fences::Fence;
+pub(crate) use fences::configure_plugins;
 mod lists;
 mod markup;
 mod math;
@@ -12,6 +15,8 @@ mod reference;
 mod snippets;
 pub(crate) use snippets::{Snippet, code_block};
 mod table;
+pub(crate) use table::tsv;
+mod template;
 mod thinking;
 mod todo;
 mod tool_layout;
@@ -85,9 +90,12 @@ pub fn text_tables(groups: &[Vec<Vec<String>>], width: usize) -> Lines {
 }
 
 pub fn clean(s: &str) -> String {
-    s.replace('\t', "    ")
-        .chars()
-        .filter(|c| *c == '\n' || !c.is_control())
+    clean_markdown(s).replace('\t', "    ")
+}
+
+pub(crate) fn clean_markdown(s: &str) -> String {
+    s.chars()
+        .filter(|c| matches!(c, '\t' | '\n') || !c.is_control())
         .collect()
 }
 
@@ -281,7 +289,7 @@ fn markdown_body(
     s: &str,
     width: usize,
     cwd: &str,
-    diagrams: Option<&mut Vec<crate::visual::Diagram>>,
+    mut diagrams: Option<&mut Vec<crate::visual::Diagram>>,
     snippets: &mut Vec<Snippet>,
 ) -> Lines {
     let options = Options::ENABLE_TABLES
@@ -298,40 +306,42 @@ fn markdown_body(
     let protected = math::protect_pipes(&normalized, options);
     let s = protected.as_ref();
     let source = emphasis::prepare(s, options);
+    let registry = fences::registry();
     let mut events = Parser::new_ext(&source, options)
         .into_offset_iter()
         .map(|(event, range)| {
-            if let Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) = &event
-                && info.split_whitespace().next().is_some_and(|lang| {
-                    lang.eq_ignore_ascii_case("mermaid") || lang.eq_ignore_ascii_case("math")
-                })
-                && crate::visual::closed(&source[range.clone()])
-            {
-                return (event, true);
+            if let Event::Start(Tag::CodeBlock(block)) = &event {
+                let renderer = registry.resolve(block, &source[range]);
+                return (event, Some(renderer));
             }
-            if matches!(source, std::borrow::Cow::Borrowed(_)) {
-                return (event, false);
-            }
-            if let Event::Text(ref text) = event
+            if matches!(source, std::borrow::Cow::Owned(_))
+                && let Event::Text(ref text) = event
                 && text.as_ref() == &source[range.clone()]
                 && source[range.clone()] != s[range.clone()]
             {
-                return (Event::Text(s[range].into()), false);
+                return (Event::Text(s[range].into()), None);
             }
-            (event, false)
+            (event, None)
         });
-    let mut layout = VisualLayout::new(diagrams);
+    let mut layout = VisualLayout::new(diagrams.as_deref_mut());
     snippets.clear();
     let lines = blocks(&mut events, width, cwd, &mut layout, snippets);
     let mut lines = layout.finish(lines, width);
     if !snippets.is_empty() {
         snippets::locate(&mut lines, snippets);
     }
+    if let Some(diagrams) = diagrams {
+        let count = snippets.len();
+        snippets.extend(diagrams.iter().filter_map(crate::visual::Diagram::snippet));
+        if snippets.len() != count {
+            snippets.sort_by_key(|s| s.lines.start);
+        }
+    }
     lines
 }
 
 fn blocks<'a>(
-    events: &mut impl Iterator<Item = (Event<'a>, bool)>,
+    events: &mut impl Iterator<Item = (Event<'a>, Option<Fence>)>,
     width: usize,
     cwd: &str,
     layout: &mut VisualLayout<'_>,
@@ -348,7 +358,7 @@ fn blocks<'a>(
     let mut rows: Vec<Lines> = vec![];
     let mut alignment = vec![];
     let mut pictures = vec![];
-    while let Some((e, diagram)) = events.next() {
+    while let Some((e, renderer)) = events.next() {
         let e = match e {
             Event::Text(t) if fence.is_none() && t.contains('\t') => {
                 Event::Text(t.replace('\t', "    ").into())
@@ -528,28 +538,16 @@ fn blocks<'a>(
                 push_block(&mut out, quote);
             }
             Event::End(TagEnd::BlockQuote(_)) => break,
-            Event::Start(Tag::CodeBlock(block)) => {
+            Event::Start(Tag::CodeBlock(_)) => {
                 lists.flush(&mut out, &mut line, width);
-                let lang = match block {
-                    CodeBlockKind::Fenced(n) => {
-                        n.split_whitespace().next().unwrap_or("").to_owned()
-                    }
-                    _ => String::new(),
-                };
-                fence = Some((lang, diagram));
+                fence = renderer;
             }
             Event::End(TagEnd::CodeBlock) => {
-                let (lang, diagram) = fence.take().unwrap_or_default();
-                let block = if diagram {
-                    let kind = if lang.eq_ignore_ascii_case("mermaid") {
-                        Kind::Mermaid
-                    } else {
-                        Kind::Display
-                    };
-                    vec![Line::from(layout.add(std::mem::take(&mut body), kind))]
-                } else {
-                    snippets::frame(std::mem::take(&mut body), &lang, width, snippets)
-                };
+                let source = std::mem::take(&mut body);
+                let block = fence
+                    .take()
+                    .unwrap()
+                    .render(source, width, layout, snippets);
                 push_block(&mut out, block);
             }
             Event::DisplayMath(t) if rows.is_empty() => {
@@ -883,12 +881,12 @@ impl Row {
                 self.cache = Some((width, false, self.tool_tree(width)));
                 return &self.cache.as_ref().unwrap().2;
             }
-            let interactive = matches!(self.kind.as_str(), "assistant" | "command");
-            let text = if interactive {
-                self.text
-                    .chars()
-                    .filter(|c| matches!(c, '\t' | '\n') || !c.is_control())
-                    .collect()
+            let text = if matches!(self.kind.as_str(), "assistant" | "command")
+                || (self.kind == "markdown"
+                    && self.text.contains('\t')
+                    && fences::registry().needs_tabs())
+            {
+                clean_markdown(&self.text)
             } else {
                 clean(&self.text)
             };

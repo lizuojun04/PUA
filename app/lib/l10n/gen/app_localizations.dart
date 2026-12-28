@@ -32816,6 +32816,66 @@ abstract class L10n {
   /// **'没能更换，稍后再试'**
   String get pluginsIconChangeFailed;
 
+  /// No description provided for @clientPluginsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地客户端插件'**
+  String get clientPluginsTitle;
+
+  /// No description provided for @clientPluginsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在本机导入主题、图标和 Markdown 渲染规则。再次点按可停用。'**
+  String get clientPluginsHint;
+
+  /// No description provided for @clientPluginsImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入 plugin.json'**
+  String get clientPluginsImport;
+
+  /// No description provided for @clientPluginsRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除导入的插件'**
+  String get clientPluginsRemove;
+
+  /// No description provided for @clientPluginsRemoveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'从此设备移除该插件并清除其选用设置？移除后可以导入其他版本。'**
+  String get clientPluginsRemoveHint;
+
+  /// No description provided for @clientPluginsChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入的文件已更改或不存在，请刷新本地插件。'**
+  String get clientPluginsChanged;
+
+  /// No description provided for @clientPluginsIcons.
+  ///
+  /// In zh, this message translates to:
+  /// **'图标'**
+  String get clientPluginsIcons;
+
+  /// No description provided for @clientPluginsInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择包含主题、图标或 Markdown 规则的有效 v1 插件。'**
+  String get clientPluginsInvalid;
+
+  /// No description provided for @clientPluginsDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'已安装相同 ID 的插件。'**
+  String get clientPluginsDuplicate;
+
+  /// No description provided for @clientPluginsStorage.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取或保存本地插件。'**
+  String get clientPluginsStorage;
+
   /// No description provided for @pluginsTheme.
   ///
   /// In zh, this message translates to:

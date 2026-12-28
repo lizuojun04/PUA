@@ -1,4 +1,5 @@
 mod cycle;
+mod fences;
 mod reuse;
 use super::*;
 use crate::interaction_tests::{press, rows, screen};

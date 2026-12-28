@@ -29,6 +29,7 @@ import 'code_block.dart';
 import 'file_reference.dart';
 import 'html_block.dart';
 import 'markdown_blocks.dart';
+import 'markdown_fence.dart';
 import 'markdown_image.dart';
 import 'markdown_math.dart';
 import 'markdown_prepare.dart';
@@ -152,13 +153,14 @@ class MarkdownBody extends StatefulWidget {
     final shrink = secondary ? 0.9 : 1.0;
     final headingColor =
         reply?.heading ?? (reply?.components.headingStyle == ThemeHeadingStyle.accent ? colors.primary : null);
-    final linkColor = reply?.link ?? colors.primary;
-    TextStyle heading(double size, {double height = 1.45}) {
+    final custom = theme.clientStyle.colors;
+    final linkColor = custom['link'] ?? reply?.link ?? colors.primary;
+    TextStyle heading(int level, double size, {double height = 1.45}) {
       final style = TextStyle(
         fontSize: size * shrink,
         fontWeight: FontWeight.w600,
         height: height,
-        color: headingColor ?? (secondary ? colors.onSurfaceVariant : colors.onSurface),
+        color: custom['h$level'] ?? headingColor ?? (secondary ? colors.onSurfaceVariant : colors.onSurface),
         leadingDistribution: TextLeadingDistribution.even,
       );
       return reply == null ? style : reply.headingTextStyle(reply.applyFontRole(style, reply.typography.uiFont));
@@ -166,12 +168,12 @@ class MarkdownBody extends StatefulWidget {
 
     return GptMarkdownThemeData(
       brightness: theme.brightness,
-      h1: heading(20, height: 1.4),
-      h2: heading(18, height: 1.4),
-      h3: heading(16.5),
-      h4: heading(16),
-      h5: heading(15),
-      h6: heading(15),
+      h1: heading(1, 20, height: 1.4),
+      h2: heading(2, 18, height: 1.4),
+      h3: heading(3, 16.5),
+      h4: heading(4, 16),
+      h5: heading(5, 15),
+      h6: heading(6, 15),
       hrLineThickness: 0.5,
       hrLineColor: colors.outlineVariant,
       hrLinePadding: const EdgeInsets.symmetric(vertical: 12),
@@ -226,7 +228,7 @@ class MarkdownBody extends StatefulWidget {
         ),
         hr: HrStyle(thickness: 0.5, color: colors.outlineVariant),
         table: TableStyle(
-          borderColor: DshPalette.tableRule,
+          borderColor: custom['border'] ?? DshPalette.tableRule,
           borderWidth: 0.5,
           borderRadius: Radius.zero,
           headerBackground: tableFills.header,
@@ -238,6 +240,20 @@ class MarkdownBody extends StatefulWidget {
       ),
     );
   }
+
+  // gpt_markdown has no strong colour slot. Leave nested markup to its parser.
+  static final _bold = InlinePattern(
+    pattern: RegExp(
+      r'(?<![\\*])\*\*(?!\s)([^*\n\x60\[<~=&\\]+?)(?<!\s)\*\*(?!\*)|'
+      r'(?<![\\\w])__(?!\s)([^_\n\x60\[<~=&\\]+?)(?<!\s)__(?!\w)',
+    ),
+    builder: (context, match, style) => TextSpan(
+      text: match[1] ?? match[2],
+      style: style.copyWith(fontWeight: FontWeight.bold, color: Theme.of(context).clientStyle.colors['bold']),
+    ),
+  );
+  static final _boldOnly = [_bold];
+  static final _boldWith = Expando<List<InlinePattern>>();
 
   static final _highlight = InlinePattern(
     pattern: RegExp(r'(?<![=\\])==(?!=|\s)([^=\n]*?\S)==(?!=)'),
@@ -484,35 +500,45 @@ class MarkdownBody extends StatefulWidget {
   static Widget _buildCode(BuildContext context, String name, String code, bool closed) {
     final info = name.trim();
     final language = info.isEmpty ? null : info.split(_whitespaceRun).first;
+    final source = code.replaceAll(_cursorSentinel, '');
     if (language == 'dsh-ui') {
       return DshUiBlock(
-        source: code.replaceAll(_cursorSentinel, ''),
+        source: source,
         streaming: !closed && (code.contains(_cursorSentinel) || _RevealStreaming.of(context)),
         closed: closed,
       );
     }
     if (language == 'dsh-app') {
       return DshUiAppBlock(
-        source: code.replaceAll(_cursorSentinel, ''),
+        source: source,
         streaming: !closed && (code.contains(_cursorSentinel) || _RevealStreaming.of(context)),
         closed: closed,
       );
     }
-    if ((language?.toLowerCase() == 'html' || language?.toLowerCase() == 'htm') && htmlPreviewSupported) {
-      return HtmlFenceBlock(code: code.replaceAll(_cursorSentinel, ''), closed: closed);
-    }
-    if (closed && language?.toLowerCase() == 'math') {
-      return MathFormula(tex: code.trim(), style: AppType.chatBody(context), display: true);
-    }
     if (language == pendingMathLanguage) {
       final style = AppType.chatBody(context);
       return MathSource(
-        source: code.replaceAll(_cursorSentinel, ''),
+        source: source,
         style: style,
         trailing: code.contains(_cursorSentinel) ? _cursorSpan(style) : null,
       );
     }
-    return CodeBlock(code: code.replaceAll(_cursorSentinel, ''), language: language, replyActions: true);
+    final tag = language?.toLowerCase();
+    Widget builtin(BuildContext context) {
+      if ((tag == 'html' || tag == 'htm') && htmlPreviewSupported) {
+        return HtmlFenceBlock(code: source, closed: closed);
+      }
+      if (closed && tag == 'math') {
+        return MathFormula(tex: code.trim(), style: AppType.chatBody(context), display: true);
+      }
+      return CodeBlock(code: source, language: language, replyActions: true);
+    }
+
+    if (language == null || !_hasProviderScope(context)) return builtin(context);
+    // The reveal cache retains closed fences across plugin changes.
+    return Consumer(
+      builder: (context, ref, _) => pluginFence(context, ref, language, source, closed) ?? builtin(context),
+    );
   }
 
   static Widget _headingBuilder(BuildContext context, int level, Widget content, HeadingStyle style) {
@@ -612,6 +638,7 @@ class _MarkdownBodyState extends State<MarkdownBody> {
 
   final _built = <({String text, bool live, Widget widget})>[];
   TextStyle? _builtStyle;
+  bool _customBold = false;
 
   int _shown = 0;
 
@@ -644,6 +671,11 @@ class _MarkdownBodyState extends State<MarkdownBody> {
   GptMarkdown _markdown(String data, TextStyle body, {required bool live, List<InlinePattern>? patterns}) {
     final context = this.context;
     final pictures = PictureLinks(data, _markdownHtml);
+    if (_customBold && (data.contains('**') || data.contains('__'))) {
+      patterns = patterns == null
+          ? MarkdownBody._boldOnly
+          : MarkdownBody._boldWith[patterns] ??= [MarkdownBody._bold, ...patterns];
+    }
     return GptMarkdown(
       pictures.source,
       style: body,
@@ -736,6 +768,11 @@ class _MarkdownBodyState extends State<MarkdownBody> {
         : baseBody;
     final source = _source;
     final extra = MarkdownPatterns.maybeOf(context);
+    final customBold = theme.clientStyle.colors.containsKey('bold');
+    if (_customBold != customBold) {
+      _customBold = customBold;
+      _built.clear();
+    }
 
     final Widget text = _blocked && extra == null
         ? _blocksFor(body)

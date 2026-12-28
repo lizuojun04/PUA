@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../desktop/platform.dart';
+import '../../themes/client_style.dart';
 import 'accent.dart';
 import 'app_icons.dart';
 import 'ink_glow.dart';
@@ -28,6 +29,7 @@ ThemeData buildLightTheme({
   bool instantPages = false,
   bool fluid = false,
   ThemePack? themePack,
+  ClientStyle clientStyle = const ClientStyle(),
   Map<String, String> loadedFonts = const {},
 }) => _build(
   applyThemePackScheme(DshPalette.lightScheme(accent), themePack),
@@ -44,6 +46,7 @@ ThemeData buildLightTheme({
   instantPages,
   fluid,
   themePack,
+  clientStyle,
   loadedFonts,
 );
 
@@ -55,6 +58,7 @@ ThemeData buildDarkTheme({
   bool instantPages = false,
   bool fluid = false,
   ThemePack? themePack,
+  ClientStyle clientStyle = const ClientStyle(),
   Map<String, String> loadedFonts = const {},
 }) => _build(
   applyThemePackScheme(DshPalette.darkScheme(accent), themePack),
@@ -71,6 +75,7 @@ ThemeData buildDarkTheme({
   instantPages,
   fluid,
   themePack,
+  clientStyle,
   loadedFonts,
 );
 
@@ -101,8 +106,12 @@ ThemeData _build(
   bool instantPages,
   bool fluid, [
   ThemePack? themePack,
+  ClientStyle clientStyle = const ClientStyle(),
   Map<String, String> loadedFonts = const {},
 ]) {
+  scheme = clientStyle.scheme(scheme);
+  colors = clientStyle.semantic(colors);
+  surfaces = clientStyle.surfaces(surfaces);
   final pages = instantPages || isDesktop
       ? const AppPageTransitionsBuilder.instant()
       : fluid
@@ -145,7 +154,7 @@ ThemeData _build(
     fontFamilyFallback: isDesktop
         ? AppType.desktopFallback(Platform.operatingSystem, locale: locale)
         : const [AppType.symbols],
-    extensions: [colors, surfaces, themeStyle],
+    extensions: [colors, surfaces, themeStyle, clientStyle],
     pageTransitionsTheme: transitions,
     visualDensity: VisualDensity.standard,
     splashFactory: fluid

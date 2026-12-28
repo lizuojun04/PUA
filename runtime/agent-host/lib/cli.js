@@ -15,6 +15,7 @@ export const help = `PUA
   pua host list | add SSH_ALIAS | remove SSH_ALIAS | link SSH_ALIAS [--background] | unlink SSH_ALIAS
     link keeps Hive connected until Ctrl+C. Use --background to return to the shell.
   pua connect SSH_ALIAS | --host SSH_ALIAS COMMAND ...
+  pua plugins list|reload
   pua native codex|agy|opencode [SESSION]
   pua server start|status|stop|autostart on|off`;
 const safe = s => stripVTControlCharacters(String(s)).replace(/[\x00-\x08\x0b-\x1f\x7f]/g,'');
@@ -133,6 +134,7 @@ async function tui(initial, opts) {
 export async function client(args,version) {
   if (['--help','help','-h'].includes(args[0])) return console.log(help);
   if (['peer','relay','console'].includes(args[0])) return sshClient(args);
+  if (args[0] === 'plugins') return (await import('./service/plugins.js')).plugins(args[1]);
   if (args[0] === 'native') return (await import('./agents/native-agent.js')).nativeAgent(DEFAULT_DATA_ROOT, args.slice(1));
   if (args[0]==='restore') return (await import('./tui/config.js')).restore(args[1]);
   if (!await findHost()) {

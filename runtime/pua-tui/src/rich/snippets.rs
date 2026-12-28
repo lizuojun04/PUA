@@ -24,10 +24,13 @@ static MARKS: LazyLock<HashMap<&str, Mark>> = LazyLock::new(|| {
 pub(crate) fn code_block(src: &str, lang: &str, width: usize) -> Lines {
     let body = code(&clean(src), lang);
     let label = if lang.is_empty() { "text" } else { lang };
-    let (glyph, color) = MARKS
-        .get(label.to_ascii_lowercase().as_str())
-        .unwrap_or(&MARKS["text"]);
-    let title = format!("{glyph} {label}");
+    let key = label.to_ascii_lowercase();
+    let (title, color) = if let Some((glyph, color)) = palette::code_icon(&key) {
+        (format!("{glyph} {label}"), color)
+    } else {
+        let (glyph, color) = MARKS.get(key.as_str()).unwrap_or(&MARKS["text"]);
+        (format!("{glyph} {label}"), *color)
+    };
     let content = body.iter().map(Line::width).max().unwrap_or(0);
     let natural = (content + 4).max(title.width() + 6);
     framed_block(
@@ -36,7 +39,7 @@ pub(crate) fn code_block(src: &str, lang: &str, width: usize) -> Lines {
         "",
         width.min(natural),
         palette::OVERLAY1,
-        *color,
+        color,
     )
 }
 

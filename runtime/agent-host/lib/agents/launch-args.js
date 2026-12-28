@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { adapterPolicy } from './harness-policy.js';
 import { homedir } from 'node:os';
 import { AgentError } from './errors.js';
 
@@ -44,35 +44,8 @@ export function normalizeArgs(value) {
   return value.trim() ? value : null;
 }
 
-export function launchOptions(backend, raw) {
+export function launchOptions(backend, raw, policy = adapterPolicy(backend)) {
   if (!raw) return {};
   const launchArgs = parseLaunchArgs(raw);
-  if (backend === 'codex') {
-    const args = [];
-    for (let i = 0; i < launchArgs.length; i++) {
-      const arg = launchArgs[i];
-      args.push(arg);
-      if ((arg === '--sandbox' || arg === '-s') && i + 1 < launchArgs.length) {
-        const mode = launchArgs[++i];
-        args.push(mode, '-c', 'sandbox_mode=' + JSON.stringify(mode));
-      } else if (arg.startsWith('--sandbox=')) {
-        args.push('-c', 'sandbox_mode=' + JSON.stringify(arg.slice('--sandbox='.length)));
-      }
-    }
-    return { launchArgs: args };
-  }
-  if (backend !== 'claude') return { launchArgs };
-  return {
-    configureClaudeSdk: sdk => ({
-      ...sdk,
-      query: input => sdk.query({
-        ...input,
-        options: {
-          ...input.options,
-          spawnClaudeCodeProcess: ({ command, args, cwd, env, signal }) =>
-            spawn(command, [...args, ...launchArgs], { cwd, env, signal, stdio: 'pipe' }),
-        },
-      }),
-    }),
-  };
+  return policy.launchOptions?.(launchArgs) ?? { launchArgs };
 }

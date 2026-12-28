@@ -52,9 +52,12 @@ class AgentMark extends StatelessWidget {
         ? BorderSide(color: quietCardRim(theme), width: 0.5)
         : BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5), width: 0.5);
     final mark = id == null ? null : agentMarkOf(id!, label: label ?? '');
+    final glyph = theme.clientStyle.icons?.agents[id];
     final Widget child;
     if (icon != null) {
       child = Icon(icon, size: size * 0.57, color: scheme.onSurfaceVariant);
+    } else if (glyph != null) {
+      child = ClientGlyph(glyph, size: size * 0.74, color: scheme.onSurface);
     } else if (mark != null) {
       child = Image.asset(
         mark.asset,
@@ -110,6 +113,8 @@ class AgentGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ink = color ?? theme.colorScheme.onSurface;
+    final glyph = theme.clientStyle.icons?.agents[id];
+    if (glyph != null) return ClientGlyph(glyph, size: size, color: ink);
     final mark = agentMarkOf(id, label: label);
     if (mark == null) {
       return Text(

@@ -16,6 +16,14 @@ flutter:
     - bin/
     - lib/
     - lib/agents/
+    - lib/agents/harnesses/agy/
+    - lib/agents/harnesses/claude/
+    - lib/agents/harnesses/codex/
+    - lib/agents/harnesses/dsh/
+    - lib/agents/harnesses/kimi/
+    - lib/agents/harnesses/opencode/
+    - lib/agents/harnesses/pi/
+    - lib/agents/harnesses/zcode/
     - lib/managed/
     - lib/notifications/
     - lib/gateway/

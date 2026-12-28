@@ -43,7 +43,7 @@ function targetOf(row, module, root, env) {
     return;
   }
   if (!file) return;
-  const managed = Boolean(!row.overridePath && installPrefix && uninstallPlan(id, root) &&
+  const managed = Boolean(!row.overridePath && installPrefix && uninstallPlan(id, root, installPrefix, module) &&
     sameFile(file, join(installPrefix, 'bin', basename(file))));
   const current = (managed && spec?.packages && installedPackage(installPrefix, spec.packages[0].name)) || row.version;
   const base = { spec, current, file, managed };

@@ -877,7 +877,9 @@ class _ImagePlaceholder extends StatelessWidget {
               ),
             ),
           ),
-          child: Center(child: Icon(AppIcons.image, size: 22, color: dsh.textTertiary)),
+          child: Center(
+            child: Icon(AppIcons.image, size: 22, color: Theme.of(context).clientStyle.colors['image'] ?? dsh.textTertiary),
+          ),
         ),
       ),
     );
@@ -915,7 +917,7 @@ class _ImageError extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(AppIcons.imageBroken, size: 20, color: dsh.textTertiary),
+            Icon(AppIcons.imageBroken, size: 20, color: theme.clientStyle.colors['image'] ?? dsh.textTertiary),
             const SizedBox(width: 10),
             Flexible(
               child: Column(
@@ -926,7 +928,7 @@ class _ImageError extends StatelessWidget {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: text?.copyWith(color: theme.colorScheme.onSurface, height: 1.35),
+                    style: text?.copyWith(color: theme.clientStyle.colors['image'] ?? theme.colorScheme.onSurface, height: 1.35),
                   ),
                   Text(
                     action == null ? message : '$message · $action',

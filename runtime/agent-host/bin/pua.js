@@ -28,7 +28,7 @@ const commands = {
     delete process.env.PUA_BUILD;
     delete process.env.PUA_HOST_BUILD;
     const service = await startAgentHost({
-      host, port, dataRoot, logger: { debug: log, warn: log },
+      host, port, dataRoot, logger: { warn: log },
       ...supervised ? { build, hostBuild, onRestart: () => process.exit(RESTART) } : {},
     });
     const end = () => { service.close().catch(failure => { log(failure.message); process.exitCode = 1; }); };

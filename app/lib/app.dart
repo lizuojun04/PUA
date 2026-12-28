@@ -52,6 +52,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
   bool? _instantPages;
   bool? _fluid;
   ThemePack? _themePack;
+  ClientStyle? _clientStyle;
   Map<String, String> _loadedFonts = const {};
   ThemeData? _light;
   ThemeData? _dark;
@@ -107,6 +108,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
     bool instantPages,
     bool fluid,
     ThemePack? themePack,
+    ClientStyle clientStyle,
     Map<String, String> loadedFonts, {
     required bool needDark,
   }) {
@@ -117,6 +119,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
         instantPages != _instantPages ||
         fluid != _fluid ||
         themePack != _themePack ||
+        clientStyle != _clientStyle ||
         !mapEquals(loadedFonts, _loadedFonts);
     if (changed) {
       _accent = accent;
@@ -125,10 +128,11 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
       _instantPages = instantPages;
       _fluid = fluid;
       _themePack = themePack;
+      _clientStyle = clientStyle;
       _loadedFonts = loadedFonts;
       _light = null;
       _dark = null;
-      DshUiAppAccent.set(accent.seed.toARGB32());
+      DshUiAppAccent.set((clientStyle.colors['accent'] ?? accent.seed).toARGB32());
     }
     final glyphs = AppLocale.glyphLocaleFor(locale);
     if (needDark) {
@@ -140,6 +144,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
         instantPages: instantPages,
         fluid: fluid,
         themePack: themePack,
+        clientStyle: clientStyle,
         loadedFonts: loadedFonts,
       );
     } else {
@@ -151,6 +156,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
         instantPages: instantPages,
         fluid: fluid,
         themePack: themePack,
+        clientStyle: clientStyle,
         loadedFonts: loadedFonts,
       );
     }
@@ -201,7 +207,9 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
       ref.listen(talkDaysProvider, (_, _) {});
     }
     unawaited(RefreshRateService.instance.setMode(ref.watch(performancePrefsProvider.select((p) => p.refreshRate))));
-    final themeMode = ref.watch(uiThemeModeProvider.select((s) => s.value));
+    final clientStyle = ref.watch(activeClientStyleProvider);
+    final requestedMode = ref.watch(uiThemeModeProvider.select((s) => s.value));
+    final themeMode = clientStyle.fixedMode ?? requestedMode;
     final appearance = ref.watch(appearanceProvider);
     final waiting =
         !appearance.loaded ||
@@ -239,6 +247,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
       reduced,
       fluid,
       ref.watch(activeThemePackProvider),
+      clientStyle,
       ref.watch(activeThemeFontsProvider),
       needDark: needDark,
     );

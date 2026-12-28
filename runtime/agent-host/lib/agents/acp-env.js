@@ -1,3 +1,4 @@
+import { bundledPlugins, customChannel } from './harness-plugins.js';
 import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -10,16 +11,7 @@ const ANTHROPIC_DEFAULT = 'https://api.anthropic.com';
 export const PI_APIS = { openai: 'openai-completions', anthropic: 'anthropic-messages', responses: 'openai-responses', gemini: 'google-generative-ai' };
 const OPENCODE_PROTOCOLS = ['openai', 'anthropic', 'gemini', 'responses'];
 
-const BUILTIN_SLUGS = {
-  claude: 'claude',
-  codex: 'codex',
-  'acp:agy': 'agy',
-  'acp:pi': 'pi',
-  'acp:opencode': 'opencode',
-  'acp:kimi': 'kimi',
-  'acp:zcode': 'zcode',
-  'acp:dsh': 'dsh',
-};
+const BUILTIN_SLUGS = Object.fromEntries([...bundledPlugins].map(([id, plugin]) => [id, plugin.slug]));
 
 export function channelHomeSlug(backendId) {
   return BUILTIN_SLUGS[backendId] ?? `c-${createHash('sha256').update(String(backendId)).digest('hex').slice(0, 8)}`;
@@ -255,7 +247,7 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
     return { ...extra, ZCODE_HOME: home };
   }
 
-  if (backendId.startsWith('acp:custom-')) {
+  if (customChannel(backendId)) {
     if (isGateway) {
       return {
         OPENAI_BASE_URL: gatewayEndpoint.v1Url,

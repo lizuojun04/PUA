@@ -1,0 +1,36 @@
+{
+  "apiVersion": 1,
+  "id": "opencode",
+  "name": "OpenCode",
+  "harness": {
+    "order": 5,
+    "channel": {
+      "storage": "binding"
+    },
+    "acp": {
+      "command": "opencode",
+      "args": [
+        "acp"
+      ],
+      "versionArgs": [
+        "--version"
+      ],
+      "hint": "Install OpenCode: npm i -g opencode-ai"
+    },
+    "install": {
+      "kind": "npm-global",
+      "packages": [
+        {
+          "name": "opencode-ai",
+          "version": "1.19.6"
+        }
+      ]
+    },
+    "policy": {
+      "logout": "provider",
+      "loginHint": "opencode auth login"
+    },
+    "entry": "adapter.js",
+    "scanOrder": 6
+  }
+}

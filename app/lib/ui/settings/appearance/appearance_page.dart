@@ -17,6 +17,7 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../settings_widgets.dart';
 import 'app_icon_picker.dart';
+import 'client_plugins_section.dart';
 import 'hue_slider.dart';
 import 'icon_shortcut_sheet.dart';
 import 'launch_screen_section.dart';
@@ -35,8 +36,10 @@ class AppearanceEntryTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final accent = ref.watch(accentProvider);
-    final seed = accent.seedFor(Theme.of(context).brightness);
-    final mode = switch (ref.watch(uiThemeModeProvider.select((s) => s.value))) {
+    final style = ref.watch(activeClientStyleProvider);
+    final seed = style.colors['accent'] ?? accent.seedFor(Theme.of(context).brightness);
+    final requested = ref.watch(uiThemeModeProvider.select((s) => s.value));
+    final mode = switch (style.fixedMode ?? requested) {
       ThemeMode.light => l10n.commonLight,
       ThemeMode.dark => l10n.commonDark,
       ThemeMode.system => l10n.commonFollowSystem,
@@ -105,11 +108,13 @@ class AppearancePage extends ConsumerWidget {
           footer: Text(WallpaperImport.videosHere ? l10n.wallpaperFooterMedia : l10n.wallpaperFooter),
           children: [SpotAnchor(spot: Spots.wallpaper, child: const WallpaperSection())],
         ),
-        if (includeThemePacks)
+        if (includeThemePacks) ...[
+          const ClientPluginsSection(),
           SettingsSection(
             title: AppLocale.usesEnglishFallback ? 'Theme Packs & Workshop' : '主题包与创意工坊',
             children: const [ThemePacksSection()],
           ),
+        ],
       ],
     );
   }
@@ -142,7 +147,8 @@ class ThemeModePicker extends ConsumerWidget {
       (ThemeMode.system, l10n.commonFollowSystem),
     ];
     final mode = ref.watch(uiThemeModeProvider);
-    final (light, dark) = _themesFor(ref.watch(accentProvider), ref.watch(activeThemePackProvider));
+    final style = ref.watch(activeClientStyleProvider);
+    final (light, dark) = _themesFor(ref.watch(accentProvider), ref.watch(activeThemePackProvider), style);
     const room = _ModeTile.room;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -167,12 +173,17 @@ class ThemeModePicker extends ConsumerWidget {
                 Expanded(
                   child: _ModeTile(
                     label: label,
-                    selected: mode.value == m,
+                    selected: (style.fixedMode ?? mode.value) == m,
                     enabled: !mode.fromUiJson,
                     light: m == ThemeMode.dark ? null : light,
                     dark: m == ThemeMode.light ? null : dark,
                     onTap: () => unawaited(
-                      ThemeRevealHost.run(context, () => ref.read(settingsProvider.notifier).setThemeMode(m)),
+                      ThemeRevealHost.run(context, () async {
+                        if (style.fixedMode != null && style.fixedMode != m) {
+                          await ref.read(appearanceProvider.notifier).selectThemePack(null);
+                        }
+                        if (context.mounted) await ref.read(settingsProvider.notifier).setThemeMode(m);
+                      }),
                     ),
                   ),
                 ),
@@ -185,18 +196,18 @@ class ThemeModePicker extends ConsumerWidget {
   }
 }
 
-(ThemeData, ThemeData) _themesFor(AppAccent accent, [ThemePack? pack]) {
-  final key = (accent, pack);
+(ThemeData, ThemeData) _themesFor(AppAccent accent, ThemePack? pack, ClientStyle style) {
+  final key = (accent, pack, style);
   final hit = _themeCache[key];
   if (hit != null) return hit;
   if (_themeCache.length > 6) _themeCache.clear();
   return _themeCache[key] = (
-    buildLightTheme(accent: accent, themePack: pack),
-    buildDarkTheme(accent: accent, themePack: pack),
+    buildLightTheme(accent: accent, themePack: pack, clientStyle: style),
+    buildDarkTheme(accent: accent, themePack: pack, clientStyle: style),
   );
 }
 
-final _themeCache = <(AppAccent, ThemePack?), (ThemeData, ThemeData)>{};
+final _themeCache = <(AppAccent, ThemePack?, ClientStyle), (ThemeData, ThemeData)>{};
 
 class _ModeTile extends StatelessWidget {
   const _ModeTile({

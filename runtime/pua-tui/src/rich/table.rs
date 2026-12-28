@@ -3,6 +3,19 @@ use crate::palette::TABLE_RULE;
 use pulldown_cmark::Alignment;
 use ratatui::prelude::*;
 
+pub(crate) fn tsv(source: &str, width: usize) -> Lines {
+    let rows = source
+        .strip_suffix('\n')
+        .unwrap_or(source)
+        .split('\n')
+        .map(|row| row.split('\t').map(|s| Line::from(s.to_owned())).collect())
+        .collect();
+    tables(&[rows], width, &[], &mut VisualLayout::new(None))
+        .into_iter()
+        .flat_map(|line| wrap(line, width))
+        .collect()
+}
+
 pub(super) fn block(line: &mut Line<'static>, span: Span<'static>) {
     if let Some(last) = line.spans.last_mut()
         && last.content != "\n"

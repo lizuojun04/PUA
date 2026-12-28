@@ -18,9 +18,10 @@ abstract final class MarkdownMath {
 }
 
 class MathFormula extends StatelessWidget {
-  const MathFormula({super.key, required this.tex, required this.style, this.display = false});
+  const MathFormula({super.key, required this.tex, required this.style, this.display = false, this.source});
 
   final String tex;
+  final String? source;
 
   final TextStyle style;
   final bool display;
@@ -57,7 +58,10 @@ class MathFormula extends StatelessWidget {
     }
     return MouseRegion(
       cursor: SystemMouseCursors.zoomIn,
-      child: GestureDetector(onTap: () => showFormulaPreview(context, tex), child: math),
+      child: GestureDetector(
+        onTap: () => showFormulaPreview(context, tex, source: source),
+        child: math,
+      ),
     );
   }
 }

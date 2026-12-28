@@ -112,6 +112,10 @@ class SessionTile extends StatelessWidget {
               child: Row(
                 children: [
                   _CheckSlot(selecting: selecting, selected: selected),
+                  if (theme.clientStyle.sessionGlyph(current: current, running: running) case final glyph?) ...[
+                    ClientGlyph(glyph, size: 16, color: current ? scheme.primary : scheme.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                  ],
                   Expanded(
                     child: AnimatedDefaultTextStyle(
                       duration: AppMotion.of(context, AppMotion.quick),

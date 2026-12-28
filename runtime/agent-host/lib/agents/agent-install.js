@@ -9,13 +9,8 @@ import { pipeline } from 'node:stream/promises';
 import { installClaudeSdk } from './claude-sdk.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 import { installPackages, runManager } from './package-install.js';
+import { bundledPlugins } from './harness-plugins.js';
 
-const CODEX_VERSION = '0.177.4';
-const OPENCODE_VERSION = '1.19.6';
-const KIMI_VERSION = '2.10.1';
-const ZCODE_VERSION = '4.2.1-55';
-const PI_VERSION = '1.10.0';
-const PI_ACP_VERSION = '0.0.36';
 const MB = 1 << 20;
 
 function agyPlatform() {
@@ -33,22 +28,12 @@ export const agyRelease = {
 };
 
 export function installationOf(id, module) {
-  if (id === 'claude') return { kind: 'claude-sdk', version: module.CLAUDE_SDK_VERSION };
-  if (id === 'acp:dsh' && managedPrefix) return { kind: 'npm-global', version: '0.3.0-rc.4',
-    packages: [{ name: '@deepseek-ai/dsh', version: '0.3.0-rc.4' }] };
-  if (id === 'codex') return { kind: 'npm-global', version: CODEX_VERSION, packages: [{ name: '@openai/codex', version: CODEX_VERSION }] };
-  if (id === 'acp:opencode') return { kind: 'npm-global', version: OPENCODE_VERSION, packages: [{ name: 'opencode-ai', version: OPENCODE_VERSION }] };
-  if (id === 'acp:kimi') return { kind: 'npm-global', version: KIMI_VERSION, packages: [{ name: '@moonshot-ai/kimi-code', version: KIMI_VERSION }] };
-  if (id === 'acp:zcode') {
-    return { kind: 'npm-global', version: ZCODE_VERSION,
-      packages: [{ name: 'zcode-app-cli', version: ZCODE_VERSION }, { name: 'zcode-acp-server', version: '0.118.3' }] };
-  }
-  if (id === 'acp:pi') {
-    return { kind: 'npm-global', version: PI_VERSION,
-      packages: [{ name: '@earendil-works/pi-coding-agent', version: PI_VERSION }, { name: 'pi-acp', version: PI_ACP_VERSION }] };
-  }
-  if (id === 'acp:agy' && agyRelease.platform) return { kind: 'agy-release', version: 'latest' };
-  return undefined;
+  const spec = bundledPlugins.get(id)?.install ?? module?.installs?.get(id);
+  if (!spec || (spec.managedOnly && !managedPrefix)) return;
+  const { kind, packages } = spec;
+  if (kind === 'claude-sdk') return { kind, version: module.CLAUDE_SDK_VERSION };
+  if (kind === 'agy-release') return agyRelease.platform ? { kind, version: 'latest' } : undefined;
+  return { kind, version: packages[0].version, packages };
 }
 
 async function download(url, signal) {
@@ -130,7 +115,7 @@ export async function installAgent(id, module, dataRoot, { signal: shutdown, ins
   const deadline = AbortSignal.timeout(installTimeoutMs);
   const signal = shutdown ? AbortSignal.any([shutdown, deadline]) : deadline;
   const spec = update?.spec ?? installationOf(id, module);
-  if (id === 'claude') {
+  if (spec.kind === 'claude-sdk') {
     const result = await installClaudeSdk(dataRoot, spec.version, { signal, onProgress });
     if (signal.reason?.name === 'TimeoutError' && !result.ok && Array.isArray(result.tail) && result.tail.length > 0) {
       result.tail[result.tail.length - 1] = 'SDK installation timed out.';
@@ -155,7 +140,7 @@ export async function installAgent(id, module, dataRoot, { signal: shutdown, ins
     if (ok) {
       const detected = await verifyUntilStopped(verify, signal);
       ok = detected.installed;
-      if (ok && update && detected.version && detected.version !== spec.version && id !== 'acp:pi') {
+      if (ok && update && detected.version && detected.version !== spec.version && !bundledPlugins.get(id)?.policy?.skipVersionProbe) {
         ok = false;
         result.tail.push('Expected ' + spec.version + ', found ' + detected.version);
       }

@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { routeKey } from './network.js';
 import { AgentError } from './errors.js';
-import { openCodeListener } from './native-agent.js';
+import { adapterPolicy } from './harness-policy.js';
 
 export function multiplex(launch, Connection, onExit, onIdle) {
   const clients = new Set();
@@ -109,10 +109,8 @@ export class SharedAcp {
 
   async #open(id, workspace, key, launch, Connection, root) {
     const env = { ...process.env, ...launch.env };
-    const openCode = id === 'acp:opencode';
-    if (launch.args.length !== 1 || launch.args[0] !== 'acp') return;
-    if (openCode ? env.PUA_OPENCODE_API_KEY || env.OPENCODE_CONFIG || env.OPENCODE_CONFIG_CONTENT || env.OPENCODE_AUTH_CONTENT
-      : id !== 'acp:agy' || env.GEMINI_API_KEY || env.GOOGLE_GEMINI_BASE_URL) return;
+    const { pool } = adapterPolicy(id);
+    if (!pool || launch.args.length !== 1 || launch.args[0] !== 'acp' || pool.excludes.some(name => env[name])) return;
     // ACP updates are session-scoped, but some servers accumulate workspace
     // roots for the lifetime of the process, including across session/load.
     const current = this.#servers.get(key);
@@ -122,7 +120,7 @@ export class SharedAcp {
     }
     if (current) await this.#close(key, current);
     let shared;
-    const listener = openCode ? await openCodeListener(root, workspace, () => [...shared.owners.keys()]) : undefined;
+    const listener = await pool.listener?.(root, workspace, () => [...shared.owners.keys()]);
     const release = () => {
       if (this.#servers.get(key)?.connection !== shared.connection) return;
       listener?.close();

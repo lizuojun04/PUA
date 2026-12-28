@@ -131,6 +131,7 @@ pub struct State {
     pub visual: crate::visual::Session,
     pub transcript: crate::scrollback::Transcript,
     pub head: Value,
+    pub plugins: Value,
     pub rows: Vec<Row>,
     pub sending: Vec<Row>,
     pub recent: Vec<Value>,
@@ -202,6 +203,29 @@ impl State {
             self.invalidate_media(changes);
         }
         if let Some(h) = v.get("head") {
+            if h.get("plugins").is_some() || h["theme"] != self.head["theme"] {
+                if let Some(plugins) = h.get("plugins") {
+                    self.plugins = plugins.clone();
+                }
+                let markdown = rich::configure_plugins(&self.plugins);
+                let theme = crate::palette::configure_plugins(
+                    &self.plugins,
+                    h["theme"].as_str().unwrap_or_default(),
+                );
+                if markdown || theme {
+                    self.transcript.invalidate();
+                    for row in &mut self.rows {
+                        row.invalidate_text();
+                        if markdown {
+                            row.diagrams.clear();
+                            row.snippets.clear();
+                        }
+                    }
+                    if markdown {
+                        self.visual.reset();
+                    }
+                }
+            }
             if h["id"] != self.head["id"] || h["stopTarget"] != self.head["stopTarget"] {
                 self.interrupt = None;
             }

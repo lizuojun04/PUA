@@ -2,6 +2,7 @@ library;
 
 export 'accent.dart';
 export 'app_theme.dart';
+export 'client_glyph.dart';
 export 'backdrop.dart';
 export 'feather.dart';
 export 'frame_clock.dart';
@@ -16,6 +17,7 @@ export 'selection_chrome.dart';
 export 'semantic_colors.dart';
 export 'shapes.dart';
 export 'squircle.dart';
+export '../../themes/client_style.dart';
 export '../../themes/theme_pack.dart';
 export 'surfaces.dart';
 export 'theme_reveal.dart';

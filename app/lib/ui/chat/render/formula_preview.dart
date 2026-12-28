@@ -6,12 +6,13 @@ import '../../../l10n/l10n.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 
-Future<void> showFormulaPreview(BuildContext context, String tex) =>
-    showDialog<void>(context: context, builder: (_) => _FormulaPreview(tex));
+Future<void> showFormulaPreview(BuildContext context, String tex, {String? source}) =>
+    showDialog<void>(context: context, builder: (_) => _FormulaPreview(tex, source ?? tex));
 
 class _FormulaPreview extends StatefulWidget {
-  const _FormulaPreview(this.tex);
+  const _FormulaPreview(this.tex, this.source);
   final String tex;
+  final String source;
 
   @override
   State<_FormulaPreview> createState() => _FormulaPreviewState();
@@ -40,7 +41,7 @@ class _FormulaPreviewState extends State<_FormulaPreview> {
     final colors = Theme.of(context).colorScheme;
     final code = SingleChildScrollView(
       padding: const EdgeInsets.all(20),
-      child: SelectableText(widget.tex, style: AppType.mono(size: 16, color: colors.onSurface)),
+      child: SelectableText(widget.source, style: AppType.mono(size: 16, color: colors.onSurface)),
     );
     return Dialog(
       insetPadding: const EdgeInsets.all(12),
@@ -61,7 +62,7 @@ class _FormulaPreviewState extends State<_FormulaPreview> {
                   tooltip: copied ? l.commonCopied : l.commonCopy,
                   icon: Icon(copied ? AppIcons.done : AppIcons.copy),
                   onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: widget.tex));
+                    await Clipboard.setData(ClipboardData(text: widget.source));
                     if (mounted) setState(() => copied = true);
                   },
                 ),

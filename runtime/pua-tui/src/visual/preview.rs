@@ -13,6 +13,7 @@ pub struct Preview {
     count: usize,
     kind: Kind,
     source: Arc<str>,
+    block_source: Option<Arc<str>>,
     show_source: bool,
     image: Option<Viewer>,
     player: Option<Player>,
@@ -53,6 +54,7 @@ impl State {
             count: self.transcript.media.len(),
             kind: d.kind,
             source: d.src.clone(),
+            block_source: d.block_source.clone(),
             show_source: false,
             image: None,
             player: if d.kind == Kind::Picture {
@@ -161,10 +163,16 @@ impl State {
             Char('h' | 'l') if p.player.as_ref().is_some_and(|m| m.kind == Motion::Video) => {
                 p.player.as_mut().unwrap().seek(key == Char('l'))
             }
-            Char('c') if matches!(p.kind, Kind::Inline | Kind::Display) => {
-                self.out.push(serde_json::json!({
-                    "action":"copyFormula", "draft":self.head["id"], "text":p.source.trim()
-                }));
+            Char('c') => {
+                if let Some(source) = &p.block_source {
+                    self.out.push(json!({
+                        "action":"copyBlock", "draft":self.head["id"], "text":&**source
+                    }));
+                } else if matches!(p.kind, Kind::Inline | Kind::Display) {
+                    self.out.push(json!({
+                        "action":"copyFormula", "draft":self.head["id"], "text":p.source.trim()
+                    }));
+                }
             }
             Char('s') if p.kind != Kind::Picture => {
                 p.show_source = !p.show_source;
@@ -196,12 +204,11 @@ impl Preview {
         } else {
             String::new()
         };
-        let title = if self.kind == Kind::Picture {
-            "Image"
-        } else if self.kind == Kind::Mermaid {
-            "Mermaid"
-        } else {
-            "Formula"
+        let title = match self.kind {
+            Kind::Picture => "Image",
+            Kind::Mermaid => "Mermaid",
+            Kind::Table => "Table",
+            Kind::Inline | Kind::Display => "Formula",
         };
         let mut label = Line::from(format!("{title}{page}").fg(palette::AQUA).bold());
         let mut hints = String::from(if self.kind == Kind::Picture {
@@ -211,7 +218,8 @@ impl Preview {
         } else {
             "s source  "
         });
-        if matches!(self.kind, Kind::Inline | Kind::Display) {
+        let copy = self.block_source.is_some() || matches!(self.kind, Kind::Inline | Kind::Display);
+        if copy {
             hints.push_str("c copy  ");
         }
         if self.count > 1 {
@@ -225,9 +233,17 @@ impl Preview {
             hints.push_str("+/- zoom  0 fit  1 actual  ");
         } else {
             let lines = if self.show_source {
-                self.source
+                self.block_source
+                    .as_ref()
+                    .unwrap_or(&self.source)
                     .lines()
-                    .map(|s| Line::from(s.to_owned()))
+                    .map(|s| {
+                        Line::from(if self.block_source.is_some() {
+                            s.replace('\t', "    ")
+                        } else {
+                            s.to_owned()
+                        })
+                    })
                     .collect()
             } else if self.text.is_empty() {
                 vec![Line::from("Loading…".fg(palette::SUBTEXT0))]
@@ -265,7 +281,7 @@ impl Preview {
             } else {
                 "s  ".into()
             };
-            if matches!(self.kind, Kind::Inline | Kind::Display) {
+            if copy {
                 hints.push_str("c  ");
             }
             if self.count > 1 {

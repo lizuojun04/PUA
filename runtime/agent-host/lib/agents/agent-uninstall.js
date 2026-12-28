@@ -22,7 +22,7 @@ function localPackage(prefix, name) {
   }
 }
 
-export function uninstallPlan(id, dataRoot, prefix = managedPrefix ?? phonePrefix) {
+export function uninstallPlan(id, dataRoot, prefix = managedPrefix ?? phonePrefix, module) {
   if (id === 'claude') {
     const dir = claudeSdkDir(dataRoot);
     if (lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
@@ -38,7 +38,7 @@ export function uninstallPlan(id, dataRoot, prefix = managedPrefix ?? phonePrefi
     }
     return;
   }
-  const spec = installationOf(id);
+  const spec = installationOf(id, module);
   if (spec?.kind !== 'npm-global') return;
   const names = spec.packages.map(pkg => pkg.name).filter(name => localPackage(prefix, name));
   if (!names.length) return;

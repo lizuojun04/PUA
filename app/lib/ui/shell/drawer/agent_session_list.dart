@@ -482,6 +482,10 @@ class AgentSessionTile extends StatelessWidget {
               },
               child: Row(
                 children: [
+                  if (theme.clientStyle.sessionGlyph(current: row.current, running: row.running) case final glyph?) ...[
+                    ClientGlyph(glyph, size: 16, color: row.current ? scheme.primary : scheme.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                  ],
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,

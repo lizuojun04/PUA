@@ -17853,6 +17853,36 @@ class L10nZh extends L10n {
   String get pluginsIconChangeFailed => '没能更换，稍后再试';
 
   @override
+  String get clientPluginsTitle => '本地客户端插件';
+
+  @override
+  String get clientPluginsHint => '在本机导入主题、图标和 Markdown 渲染规则。再次点按可停用。';
+
+  @override
+  String get clientPluginsImport => '导入 plugin.json';
+
+  @override
+  String get clientPluginsRemove => '移除导入的插件';
+
+  @override
+  String get clientPluginsRemoveHint => '从此设备移除该插件并清除其选用设置？移除后可以导入其他版本。';
+
+  @override
+  String get clientPluginsChanged => '导入的文件已更改或不存在，请刷新本地插件。';
+
+  @override
+  String get clientPluginsIcons => '图标';
+
+  @override
+  String get clientPluginsInvalid => '请选择包含主题、图标或 Markdown 规则的有效 v1 插件。';
+
+  @override
+  String get clientPluginsDuplicate => '已安装相同 ID 的插件。';
+
+  @override
+  String get clientPluginsStorage => '无法读取或保存本地插件。';
+
+  @override
   String get pluginsTheme => '主题';
 
   @override

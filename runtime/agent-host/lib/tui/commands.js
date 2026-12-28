@@ -12,6 +12,7 @@ import { previewImage } from './images.js';
 import { copyReply } from './clipboard.js';
 import { grouped, cancel, option, items } from './ui.js';
 import { update, openPane, saveLayout, restore, pane } from './config.js';
+import { clientPlugins, localPlugins } from './plugins.js';
 import { history, sessionRows, pickWorkspace, browse, handoff, respond } from './sessions.js';
 import { trajectory } from './navigation.js';
 import { agents, channels, mcp, login, launchArgs } from './manage.js';
@@ -91,7 +92,7 @@ async function preference(app, key) {
     return ui.menu(
       'Settings',
       grouped(
-        items({ startup: '  Startup', theme: '  Colors', keys: '  Key bindings', mouse: '󰍽  Mouse capture' }),
+        items({ startup: '  Startup', theme: '  Colors', plugins: '  Local plugins', keys: '  Key bindings', mouse: '󰍽  Mouse capture' }),
         items({ hostName: '  Host name', hosts: '󰒋  Manage hosts', network: '  Host network', notifications: '󰂚  Notifications' }),
       ),
       (selected) => preference(app, selected),
@@ -110,8 +111,16 @@ async function preference(app, key) {
     update(app.prefs, { auto: !!id });
     return;
   }
+  if (key === 'plugins') return localPlugins(app);
   if (key === 'theme') {
     const themes = items({ terminal: 'Terminal', tide: 'Tide', night: 'Tokyo Night', plain: 'Monochrome' });
+    for (const { id, name, theme } of clientPlugins(true)) {
+      if (Object.entries(theme?.colors ?? {}).some(([slot, color]) =>
+        /^(h[1-6]|bold|code|link|path|image|text|muted|accent|success|error|border|background)$/.test(slot)
+        && typeof color === 'string' && /^#[\da-f]{6}$/i.test(color))) {
+        themes.push(option(name, id));
+      }
+    }
     const selected = Math.max(0, themes.findIndex(row => row.value === settings.theme));
     themes[selected].detail = 'Current';
     patch.theme = await ui.choose('Colors', themes, '', { selected });

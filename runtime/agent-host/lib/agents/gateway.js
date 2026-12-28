@@ -1,3 +1,4 @@
+import { bundledPlugins } from './harness-plugins.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import {
@@ -17,17 +18,8 @@ const BASE_COOLDOWN_MS = 15_000;
 const AUTH_COOLDOWN_MS = 3 * 60 * 1000;
 const QUOTA_400_COOLDOWN_MS = 60_000;
 
-const KNOWN_SLUGS = {
-  claude: 'claude',
-  codex: 'codex',
-  'acp:agy': 'agy',
-  'acp:pi': 'pi',
-  'acp:opencode': 'opencode',
-  'acp:kimi': 'kimi',
-  'acp:zcode': 'zcode',
-  'acp:dsh': 'dsh',
-  dsh: 'dsh-native',
-};
+const KNOWN_SLUGS = Object.fromEntries([...bundledPlugins].flatMap(([id, { slug, policy }]) =>
+  policy?.peer ? [[id, slug], [policy.peer, slug + '-native']] : [[id, slug]]));
 
 const OFFICIAL_DEFAULTS = {
   anthropic: 'https://api.anthropic.com',

@@ -14,6 +14,7 @@ import { promptAction, promptMime, pastePrompt } from './prompt-actions.js';
 import { copyReply, copyText } from './clipboard.js';
 import { connect, hostLabel } from './link.js';
 import { UI, cancel, option } from './ui.js';
+import { clientPlugins } from './plugins.js';
 import { read, save, update, pane, paneFile, exec } from './config.js';
 import { Transcript } from './transcript.js';
 import { mergeSessions, pickWorkspace, respond } from './sessions.js';
@@ -477,7 +478,8 @@ export class App extends SessionContext {
     };
     this.windowTitle?.update(this, head, edits);
     const signature = JSON.stringify([head, native]);
-    if (!rows && signature === this.lastHeader) {
+    const plugins = clientPlugins();
+    if (!rows && plugins === this.sentPlugins && signature === this.lastHeader) {
       if (edits?.length) ui.send({ edits });
       return;
     }
@@ -495,6 +497,11 @@ export class App extends SessionContext {
       this.showRecent();
     }
     const own = Object.entries(commands);
+    // Packs may contain thousands of glyphs. Send once per local reload.
+    if (plugins !== this.sentPlugins) {
+      head.plugins = plugins;
+      this.sentPlugins = plugins;
+    }
     ui.send({ head, edits, rows, commands: [...own, ...native] });
     if (pane) {
       const saved = { pid: process.pid, target: this.target };

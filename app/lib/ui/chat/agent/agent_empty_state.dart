@@ -167,9 +167,11 @@ class _HeroMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final glyph = theme.clientStyle.icons?.agents[id];
+    if (glyph != null) return ClientGlyph(glyph, size: size, color: theme.colorScheme.onSurface);
     final mark = agentMarkOf(id, label: label);
     if (mark == null) return AgentMark(id: id, label: label, size: size + 8, quiet: true);
-    final theme = Theme.of(context);
     Widget image(Color? tint) => Image.asset(
       mark.asset,
       width: size,

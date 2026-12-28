@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
+import '../plugins/client_plugins.dart';
 import '../themes/accent.dart';
+import '../themes/client_style.dart';
 import '../themes/theme_library.dart';
 import '../themes/theme_pack.dart';
 
@@ -24,6 +26,7 @@ class AppearanceSettings {
     this.presetId = 'mist',
     this.customColor = defaultCustom,
     this.themePackId,
+    this.iconPluginId,
     this.loaded = false,
   });
 
@@ -34,6 +37,7 @@ class AppearanceSettings {
   final int customColor;
 
   final String? themePackId;
+  final String? iconPluginId;
   final bool loaded;
 
   static const defaultCustom = 0xFF5F7A55;
@@ -44,12 +48,15 @@ class AppearanceSettings {
     int? customColor,
     String? themePackId,
     bool clearThemePack = false,
+    String? iconPluginId,
+    bool clearIconPlugin = false,
     bool? loaded,
   }) => AppearanceSettings(
     source: source ?? this.source,
     presetId: presetId ?? this.presetId,
     customColor: customColor ?? this.customColor,
     themePackId: clearThemePack ? null : (themePackId ?? this.themePackId),
+    iconPluginId: clearIconPlugin ? null : (iconPluginId ?? this.iconPluginId),
     loaded: loaded ?? this.loaded,
   );
 }
@@ -59,6 +66,7 @@ class AppearanceController extends Notifier<AppearanceSettings> {
   static const _presetKey = 'appearance.preset';
   static const _customKey = 'appearance.custom_color';
   static const _themePackKey = 'appearance.theme_pack';
+  static const _iconPluginKey = 'appearance.icon_plugin';
 
   static const notifyColorKey = 'appearance.notify_color';
 
@@ -79,6 +87,7 @@ class AppearanceController extends Notifier<AppearanceSettings> {
         presetId: AppAccent.preset(prefs.getString(_presetKey)).id,
         customColor: prefs.getInt(_customKey) ?? AppearanceSettings.defaultCustom,
         themePackId: prefs.getString(_themePackKey),
+        iconPluginId: prefs.getString(_iconPluginKey),
         loaded: true,
       );
     } catch (_) {
@@ -127,6 +136,25 @@ class AppearanceController extends Notifier<AppearanceSettings> {
       }
     },
   );
+
+  Future<void> selectIconPlugin(String? id) => _save(
+    state.copyWith(iconPluginId: id, clearIconPlugin: id == null),
+    (p) async {
+      if (id == null) {
+        await p.remove(_iconPluginKey);
+      } else {
+        await p.setString(_iconPluginKey, id);
+      }
+    },
+  );
+
+  Future<void> removeClientPlugin(ClientPlugin plugin) async {
+    await _loaded;
+    await ref.read(clientPluginStoreProvider).remove(plugin);
+    if (state.themePackId == plugin.themeId) await selectThemePack(null);
+    if (state.iconPluginId == plugin.id) await selectIconPlugin(null);
+    ref.invalidate(clientPluginCatalogProvider);
+  }
 
   Future<void> leaveWallpaper() => selectPreset(state.presetId);
 }
@@ -220,11 +248,25 @@ final themePreviewOverrideProvider =
       ThemePreviewOverrideController.new,
     );
 
+final activeClientStyleProvider = Provider<ClientStyle>((ref) {
+  final appearance = ref.watch(appearanceProvider);
+  final themeId = appearance.themePackId;
+  final iconId = appearance.iconPluginId;
+  if (iconId == null && themeId?.startsWith(ClientPlugin.themePrefix) != true) return const ClientStyle();
+  final installed = ref.watch(clientPluginsProvider).installed;
+  final theme = themeId != null &&
+          themeId.startsWith(ClientPlugin.themePrefix) &&
+          ref.watch(themePreviewOverrideProvider) == null
+      ? installed[themeId.substring(ClientPlugin.themePrefix.length)]
+      : null;
+  return ClientStyle(theme: theme != null && theme.colors.isNotEmpty ? theme : null, icons: installed[iconId]);
+});
+
 final activeThemePackProvider = Provider<ThemePack?>((ref) {
   final preview = ref.watch(themePreviewOverrideProvider);
   if (preview != null) return preview.pack;
   final id = ref.watch(appearanceProvider.select((s) => s.themePackId));
-  if (id == null || id.isEmpty) return null;
+  if (id == null || id.isEmpty || id.startsWith(ClientPlugin.themePrefix)) return null;
   final builtIn = ThemePack.builtInById(id);
   if (builtIn != null) return builtIn;
   return ref.watch(themePackByIdProvider(id)).value;
@@ -234,7 +276,9 @@ final activeThemeFontsProvider = Provider<Map<String, String>>((ref) {
   final preview = ref.watch(themePreviewOverrideProvider);
   if (preview != null) return preview.fonts;
   final id = ref.watch(appearanceProvider.select((s) => s.themePackId));
-  if (id == null || id.isEmpty || ThemePack.builtInById(id) != null) return const {};
+  if (id == null || id.isEmpty || id.startsWith(ClientPlugin.themePrefix) || ThemePack.builtInById(id) != null) {
+    return const {};
+  }
   return ref.watch(themeLoadedFontsProvider(id)).value ?? const {};
 });
 
@@ -246,6 +290,19 @@ final accentProvider = Provider<AppAccent>((ref) {
     final packAccent = AppAccent.fromThemePack(themePack);
     if (s.loaded && !previewing) unawaited(_publishNotifyColor(packAccent));
     return packAccent;
+  }
+  final plugin = ref.watch(activeClientStyleProvider.select((style) => style.theme));
+  if (plugin != null) {
+    // Use the terminal palette's accent as the seed for adaptive GUI tones.
+    final seed = plugin.colors['accent'] ?? switch (plugin.base) {
+      'night' => const Color(0xff7aa2f7),
+      'terminal' => const Color(0xff52bdff),
+      'plain' => AppAccent.graphite.seed,
+      _ => const Color(0xff83b5eb),
+    };
+    final accent = AppAccent.derive(seed, id: plugin.themeId, label: plugin.name);
+    if (s.loaded) unawaited(_publishNotifyColor(accent));
+    return accent;
   }
   final preset = AppAccent.preset(s.presetId);
   final accent = switch (s.source) {

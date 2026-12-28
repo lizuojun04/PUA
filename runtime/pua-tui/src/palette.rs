@@ -1,6 +1,10 @@
 use ratatui::prelude::*;
 
+mod plugins;
+pub use plugins::{agent_icon, base_theme, code_icon, configure_plugins, session_icon};
+
 // Terminal palette.
+pub const NIGHT_ACCENT: Color = Color::Rgb(122, 162, 247);
 pub const SAPPHIRE: Color = Color::from_u32(0x52bdff);
 pub const SKY: Color = Color::from_u32(0x00e5ff);
 pub const IMAGE_TITLE: Color = Color::from_u32(0x00bcd4);
@@ -43,6 +47,36 @@ pub const TASK_DONE: Color = Color::Indexed(16);
 
 pub const TIDE_SESSION: Color = Color::from_u32(0xe0efff);
 pub const LOADED_SESSION_ICON: Color = Color::from_u32(0x14e4ff);
+
+// An explicit icon RGB may coincide with a foreground recolored by the base
+// palette or the selected theme. Reserve slots only for those collisions.
+const ICON_BASE: u8 = 17;
+const ICON_RGB: &[Color] = &[
+    TEXT,
+    SUBTEXT1,
+    SUBTEXT0,
+    OVERLAY1,
+    TABLE_RULE,
+    SAPPHIRE,
+    SKY,
+    IMAGE_TITLE,
+    AQUA,
+    TEAL,
+    MINT,
+    GREEN,
+    PEACH,
+    CORAL,
+    NIGHT_ACCENT,
+    TIDE_SESSION,
+    LOADED_SESSION_ICON,
+];
+
+fn icon_color(color: Color) -> Color {
+    match ICON_RGB.iter().position(|&rgb| color == rgb) {
+        Some(i) => Color::Indexed(ICON_BASE + i as u8),
+        None => color,
+    }
+}
 
 pub fn open_badge() -> Span<'static> {
     " OPEN "
@@ -122,10 +156,28 @@ fn tide(color: Color) -> Color {
 }
 
 pub fn apply_theme(buffer: &mut Buffer, theme: &str) {
+    let plugins = plugins::PLUGINS.read().unwrap();
+    let plugin = plugins.theme(theme);
+    let theme = plugin.map_or(theme, |t| t.base);
+    let background = plugin.and_then(|t| t.background).unwrap_or(Color::Reset);
     for cell in &mut buffer.content {
         if cell.symbol() == crate::graphics::ANCHOR
             || (cell.bg != Color::Reset && cell.symbol() == "▀")
         {
+            continue;
+        }
+        if cell.bg == Color::Reset || theme == "plain" {
+            cell.bg = background;
+        }
+        if let Color::Indexed(index @ ICON_BASE..) = cell.fg
+            && let Some(&color) = ICON_RGB.get(usize::from(index - ICON_BASE))
+            && theme != "plain"
+        {
+            cell.fg = color;
+            continue;
+        }
+        if let Some(color) = plugin.and_then(|t| t.color(cell.fg, cell.symbol())) {
+            cell.fg = color;
             continue;
         }
         let fg = foreground(cell.fg, theme == "tide");
@@ -136,10 +188,7 @@ pub fn apply_theme(buffer: &mut Buffer, theme: &str) {
                 Color::DarkGray => Color::Rgb(113, 124, 160),
                 other => other,
             },
-            "plain" => {
-                cell.bg = Color::Reset;
-                Color::Reset
-            }
+            "plain" => Color::Reset,
             _ => terminal(fg),
         }
     }

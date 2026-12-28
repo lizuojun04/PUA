@@ -76,6 +76,7 @@ import 'code_language.dart';
 import 'code_viewport.dart';
 import 'diff_view.dart' show DiffLines, parseUnifiedDiff;
 import 'markdown_blocks.dart' show MarkdownReplyScope;
+import 'markdown_fence_table.dart';
 import 'mermaid_preview.dart';
 
 const _kHighlightMaxChars = 20000;
@@ -362,11 +363,15 @@ List<String> codeChunks(String code) {
   return chunks;
 }
 
+enum CodeBlockMode { code, mermaid, table }
+
 class CodeBlock extends StatefulWidget {
   const CodeBlock({
     super.key,
     required this.code,
     this.language,
+    this.mode,
+    this.renderedCode,
     this.showLineNumbers = false,
     this.workspace = false,
     this.firstLineNumber = 1,
@@ -379,6 +384,8 @@ class CodeBlock extends StatefulWidget {
 
   final String code;
   final String? language;
+  final CodeBlockMode? mode;
+  final String? renderedCode;
   final bool showLineNumbers;
   final bool workspace;
   final int firstLineNumber;
@@ -392,6 +399,8 @@ class CodeBlock extends StatefulWidget {
 
   final VoidCallback? onPreview;
 
+  static String trimNewline(String code) => code.endsWith('\n') ? code.substring(0, code.length - 1) : code;
+
   @override
   State<CodeBlock> createState() => _CodeBlockState();
 }
@@ -403,6 +412,7 @@ class _CodeBlockState extends State<CodeBlock> {
   String? _cachedCode;
   String? _cachedLanguage;
   Brightness? _cachedBrightness;
+  Color? _cachedForeground;
   AppAccent? _cachedAccent;
   ThemeSyntaxColors? _cachedSyntax;
   bool? _cachedDense;
@@ -443,18 +453,15 @@ class _CodeBlockState extends State<CodeBlock> {
     if (mounted && !identical(_shown, _span)) setState(() {});
   }
 
-  bool get _mermaid => widget.language?.trim().toLowerCase() == 'mermaid';
+  bool get _mermaid =>
+      widget.mode == null ? widget.language?.trim().toLowerCase() == 'mermaid' : widget.mode == CodeBlockMode.mermaid;
 
-  String get _trimmedCode {
-    var code = widget.code;
-    if (code.endsWith('\n')) code = code.substring(0, code.length - 1);
-    return code;
-  }
+  String get _source => CodeBlock.trimNewline(widget.code);
 
   void _setCopied(bool copied) => setState(() => _copyButton = _CopyButton(copied: copied, onTap: _copy));
 
   void _copy() {
-    Clipboard.setData(ClipboardData(text: _trimmedCode));
+    Clipboard.setData(ClipboardData(text: _source));
     Feel.tap();
     _setCopied(true);
     _copiedReset?.cancel();
@@ -474,11 +481,11 @@ class _CodeBlockState extends State<CodeBlock> {
     final surfaces = DshSurfaces.of(context);
     final accent = surfaces.accent;
     final hasWallpaper = surfaces.hasWallpaper;
-    final code = _trimmedCode;
+    final code = widget.renderedCode ?? _source;
     final themeStyle = DshThemeStyle.of(context);
     final tokyo = widget.workspace || (isDesktop && themeStyle.syntax == null);
     final syntax = tokyo ? tokyoSyntax(brightness) : themeStyle.syntax;
-    final foreground = tokyo ? tokyoForeground(brightness) : dsh.codeWellFg;
+    final foreground = theme.clientStyle.colors['code'] ?? (tokyo ? tokyoForeground(brightness) : dsh.codeWellFg);
     final baseStyle = widget.dense ? AppType.monoSmall(color: foreground) : AppType.mono(color: foreground);
     final style = isDesktop
         ? baseStyle.copyWith(letterSpacing: 0)
@@ -486,18 +493,20 @@ class _CodeBlockState extends State<CodeBlock> {
         ? baseStyle
         : themeStyle.codeTextStyle(baseStyle);
 
+    final table = widget.mode == CodeBlockMode.table;
     final diff = !widget.showLineNumbers && normalizedLanguage(widget.language) == 'diff';
     final previous = _cachedCode;
     final sameLook =
         _span != null &&
         _cachedLanguage == widget.language &&
         _cachedBrightness == brightness &&
+        _cachedForeground == foreground &&
         _cachedAccent == accent &&
         _cachedSyntax == syntax &&
         _cachedDense == widget.dense &&
         _cachedFontFamily == style.fontFamily &&
         _cachedFontSize == style.fontSize;
-    if (diff) {
+    if (table || diff) {
       _span = _shown = null;
       _cachedCode = null;
       _cooldown?.cancel();
@@ -522,6 +531,7 @@ class _CodeBlockState extends State<CodeBlock> {
         _cachedCode = code;
         _cachedLanguage = widget.language;
         _cachedBrightness = brightness;
+        _cachedForeground = foreground;
         _cachedAccent = accent;
         _cachedSyntax = syntax;
         _cachedDense = widget.dense;
@@ -535,7 +545,9 @@ class _CodeBlockState extends State<CodeBlock> {
     }
 
     Widget body;
-    if (diff) {
+    if (table) {
+      body = MarkdownFenceTable(source: code);
+    } else if (diff) {
       body = DiffLines(lines: parseUnifiedDiff(code), style: style, wrap: _wrap, maxHeight: widget.maxHeight);
     } else {
       final source = codeGrid(context, _shown!, style);
@@ -626,7 +638,10 @@ class _CodeBlockState extends State<CodeBlock> {
                         children: [
                           const SizedBox(width: 16),
                           if (_mermaid) ...[
-                            Icon(AppIcons.diagram, size: 14, color: colors.onSurfaceVariant),
+                            if (theme.clientStyle.icons?.code['mermaid'] case final mark?)
+                              ClientGlyph(mark.glyph, size: 14, color: mark.color)
+                            else
+                              Icon(AppIcons.diagram, size: 14, color: colors.onSurfaceVariant),
                             const SizedBox(width: 6),
                           ],
                           Expanded(
@@ -658,9 +673,11 @@ class _CodeBlockState extends State<CodeBlock> {
                               icon: AppIcons.preview,
                               label: iconPreview ? null : l10n.chatPreview,
                               tooltip: l10n.chatPreview,
-                              onTap: () => Navigator.of(context).push(MermaidPreviewPage.route(source: code)),
+                              onTap: () =>
+                                  Navigator.of(context)
+                                      .push(MermaidPreviewPage.route(source: code, copySource: _source)),
                             ),
-                          _wrapControl(compact: compact),
+                          if (!table) _wrapControl(compact: compact),
                           _copyButton,
                           const SizedBox(width: 8),
                         ],

@@ -29,6 +29,7 @@ pub fn placeholder(span: &Span) -> bool {
 #[derive(Copy, Clone, Eq, Hash, PartialEq)]
 pub enum Kind {
     Mermaid,
+    Table,
     Picture,
     Inline,
     Display,
@@ -43,6 +44,7 @@ impl Kind {
         match self {
             Self::Picture => picture::render(src, graphics).unwrap_or(Output::Source),
             Self::Mermaid => mermaid::render(src, graphics),
+            Self::Table => Output::Text(rich::tsv(src, usize::MAX)),
             _ => math::render(src, self == Self::Display, graphics, table),
         }
     }
@@ -71,6 +73,7 @@ enum Art {
 }
 pub struct Diagram {
     kind: Kind,
+    block_source: Option<Arc<str>>,
     src: Arc<str>,
     art: Option<Art>,
     duration: u64,
@@ -86,6 +89,7 @@ impl Diagram {
     fn new(src: String, kind: Kind) -> Self {
         Self {
             kind,
+            block_source: None,
             src: src.into(),
             art: None,
             duration: 0,
@@ -104,7 +108,22 @@ impl Diagram {
             .then_some(self.top..self.top + self.height)
     }
 
+    pub fn snippet(&self) -> Option<rich::Snippet> {
+        let source = self.block_source.as_ref()?;
+        (self.height > 0).then(|| rich::Snippet {
+            lines: self.top..self.top + self.height,
+            source: source.clone(),
+        })
+    }
+
+    fn source(&self) -> &str {
+        self.block_source.as_deref().unwrap_or(&self.src)
+    }
+
     fn lines(&mut self, width: usize, interactive: bool) -> Lines {
+        if self.kind == Kind::Table {
+            return rich::tsv(&self.src, width);
+        }
         if self.kind == Kind::Display {
             return self.formula_text(width);
         }
@@ -153,7 +172,7 @@ impl Diagram {
                 let cols = lines.iter().map(Line::width).max().unwrap_or(0);
                 if cols > available {
                     if !picture && (!interactive || width < 30) {
-                        return rich::code_block(&self.src, "mermaid", width);
+                        return rich::code_block(self.source(), "mermaid", width);
                     }
                     // Clip each row at the same column; wrapping would break the edges.
                     let rows = lines
@@ -183,7 +202,7 @@ impl Diagram {
             None if picture => return vec![Line::from("Loading image…".fg(palette::SUBTEXT0))],
             Some(Art::Failed(message)) => return vec![Line::from((*message).fg(palette::CORAL))],
             _ if picture => return vec![Line::from("[Image]".fg(palette::PICTURE))],
-            _ => return rich::code_block(&self.src, "mermaid", width),
+            _ => return rich::code_block(self.source(), "mermaid", width),
         };
         let frame = (cols + 4).max(name.width() + hint.width() + 6).min(width);
         self.left += (frame - cols) / 2;
@@ -216,6 +235,21 @@ impl<'a> Layout<'a> {
     pub fn add(&mut self, src: String, kind: Kind) -> Span<'static> {
         self.insert(src, kind, false)
     }
+    pub fn add_fence(
+        &mut self,
+        source: String,
+        output: Option<String>,
+        kind: Kind,
+    ) -> Span<'static> {
+        let (body, original) = match output {
+            Some(body) => (body, Some(Arc::from(source))),
+            None => (source, None),
+        };
+        let mark = self.add(body, kind);
+        let item = self.items.last_mut().unwrap();
+        item.block_source = Some(original.unwrap_or_else(|| item.src.clone()));
+        mark
+    }
     fn insert(&mut self, src: String, kind: Kind, table: bool) -> Span<'static> {
         let mut d = self
             .old
@@ -223,7 +257,7 @@ impl<'a> Layout<'a> {
             .position(|d| d.kind == kind && *d.src == src && d.cell.is_some() == table)
             .and_then(|i| self.old.remove(i))
             .unwrap_or_else(|| Diagram::new(src, kind));
-        if self.cache.is_none() {
+        if self.cache.is_none() && kind != Kind::Table {
             d.art = Some(match kind.render(&d.src, false, table) {
                 Output::Text(lines) => Art::Text(lines.into()),
                 _ => Art::Source,
@@ -231,6 +265,7 @@ impl<'a> Layout<'a> {
         }
         d.width = 0;
         d.height = 0;
+        d.block_source = None;
         let index = self.items.len();
         let mark = if table {
             d.cell.get_or_insert_default();
@@ -566,6 +601,11 @@ impl State {
         for (i, top) in self.transcript.visible_rows(start, rect.height.into()) {
             let mut batch = vec![];
             for d in &mut self.rows[i].diagrams {
+                // TSV reflows with the transcript. Only the pannable preview
+                // needs a full-width rendering from the worker.
+                if d.kind == Kind::Table {
+                    continue;
+                }
                 let y = top + d.top as isize;
                 if d.height == 0 || y >= rect.height as isize || y + d.height as isize <= 0 {
                     continue;

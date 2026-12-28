@@ -103,7 +103,7 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
     };
     let left = r.width.saturating_sub(right);
     let mut spans = vec![if active { "› ".into() } else { "  ".into() }];
-    if let Some(session) = sessions::loaded_label(label) {
+    if let Some(session) = sessions::choice_label(label) {
         spans.extend(session);
     } else if active {
         spans.push(label.to_owned().into());
@@ -156,8 +156,8 @@ impl State {
             line(f, rect, 0, "Resize terminal".into());
             return;
         }
-        let accent = if self.head["theme"] == "night" {
-            Color::Rgb(122, 162, 247)
+        let accent = if palette::base_theme(&self.head["theme"]) == "night" {
+            palette::NIGHT_ACCENT
         } else {
             palette::SKY
         };
@@ -658,7 +658,12 @@ impl State {
         };
         let width = usize::from(w - 4);
         if m.detail.0 != width {
-            let content = rich::clean(m.data["detail"].as_str().unwrap_or(""));
+            let detail = m.data["detail"].as_str().unwrap_or_default();
+            let content = if m.data["detailMarkdown"] == true {
+                rich::clean_markdown(detail)
+            } else {
+                rich::clean(detail)
+            };
             let mut lines = if !m.detail_table.is_empty() {
                 let mut table = rich::text_tables(std::slice::from_ref(&m.detail_table), width);
                 if !content.is_empty() {
@@ -720,7 +725,7 @@ impl State {
         let rect = Rect::new((a.width - w) / 2, (a.height - h) / 2, w, h);
 
         let title = string(&m.data["title"]);
-        let border = if self.head["theme"] == "night" {
+        let border = if palette::base_theme(&self.head["theme"]) == "night" {
             accent
         } else {
             palette::SAPPHIRE

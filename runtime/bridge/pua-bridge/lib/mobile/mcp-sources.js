@@ -3,49 +3,31 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { bundledPlugins } from '../agents/harness-plugins.js';
+import { adapterPolicy } from '../agents/harness-policy.js';
 import { channelHomeDir } from '../agents/acp-env.js';
+
+const sources = [...bundledPlugins.values()].sort((a, b) => a.scanOrder - b.scanOrder);
 
 export function locations(dir, workspaces) {
   const home = homedir(), env = process.env;
-  const channel = name => channelHomeDir(dir, 'acp:' + name);
   const files = new Map();
-  const add = (agent, file, project, format = 'json') => {
-    const path = resolve(file);
-    if (!files.has(path)) files.set(path, { file: path, agent, project, format });
-  };
-  add('codex', join(env.CODEX_HOME || join(home, '.codex'), 'config.toml'), null, 'toml');
-  add('claude', join(env.CLAUDE_CONFIG_DIR || home, '.claude.json'));
-  for (const folder of ['config','antigravity','antigravity-cli'])
-    add('acp:agy', join(home, '.gemini', folder, 'mcp_config.json'));
-  add('acp:kimi', join(env.KIMI_SHARE_DIR || join(home, '.kimi'), 'mcp.json'));
-  add('acp:pi', join(env.PI_CODING_AGENT_DIR || join(home, '.pi/agent'), 'mcp.json'));
-  const openCode = (folder, project) => {
-    for (const name of ['opencode.json', 'opencode.jsonc']) add('acp:opencode', join(folder, name), project, 'jsonc');
-  };
-  openCode(join(env.XDG_CONFIG_HOME || join(home, '.config'), 'opencode'));
-  if (env.OPENCODE_CONFIG) add('acp:opencode', env.OPENCODE_CONFIG, null, 'jsonc');
-  if (env.OPENCODE_CONFIG_DIR) openCode(env.OPENCODE_CONFIG_DIR);
-  openCode(channel('opencode'));
-  openCode(join(channel('opencode'), 'config/opencode'));
-  for (const root of [env.ZCODE_HOME || join(home, '.zcode'), join(channel('zcode'), '.zcode')])
-    for (const name of ['config.json','setting.json']) add('acp:zcode', join(root,'cli',name));
-  const dsh = env.DSH_HOME || join(home, '.dsh');
-  for (const root of [dsh, join(dsh, 'profiles/acp')])
-    for (const name of ['cordis.yml','cordis.patch.yml']) add('acp:dsh', join(root, name), null, 'yaml');
+  const projects = new Set();
   for (const cwd of workspaces) {
-    add('claude', join(cwd, '.mcp.json'), cwd);
-    add('acp:agy', join(cwd, '.agents/mcp_config.json'), cwd);
-    add('acp:pi', join(cwd, '.pi/mcp.json'), cwd);
-    for (const path of ['zcode.json','.zcode/config.json']) add('acp:zcode', join(cwd, path), cwd);
     let root = resolve(cwd);
     while (root !== dirname(root) && root !== home && !existsSync(join(root, '.git'))) root = dirname(root);
     const project = existsSync(join(root, '.git')) ? root : resolve(cwd);
     for (let folder = resolve(cwd); ; folder = dirname(folder)) {
-      openCode(folder, folder);
-      openCode(join(folder,'.opencode'), folder);
-      add('codex', join(folder,'.codex/config.toml'), folder, 'toml');
+      projects.add(folder);
       if (folder === project) break;
     }
+  }
+  for (const { id: agent } of sources) {
+    const add = (file, project, format = 'json') => {
+      const path = resolve(file);
+      if (!files.has(path)) files.set(path, { file: path, agent, project, format });
+    };
+    adapterPolicy(agent).mcpSources?.({ add, home, env, workspaces, projects, channel: channelHomeDir(dir, agent) });
   }
   return files.values();
 }

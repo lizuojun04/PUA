@@ -129,7 +129,7 @@ impl Diagram {
             Some(Art::Text(lines)) => {
                 let cols = lines.iter().map(Line::width).max().unwrap_or(0);
                 if cols > width {
-                    return rich::code_block(&self.src, "math", width);
+                    return rich::code_block(self.source(), "math", width);
                 }
                 let pad = " ".repeat((width - cols) / 2);
                 lines
@@ -141,7 +141,7 @@ impl Diagram {
                     })
                     .collect()
             }
-            _ => rich::code_block(&self.src, "math", width),
+            _ => rich::code_block(self.source(), "math", width),
         }
     }
 }

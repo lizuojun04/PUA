@@ -1,0 +1,40 @@
+{
+  "apiVersion": 1,
+  "id": "zcode",
+  "name": "ZCode",
+  "harness": {
+    "order": 7,
+    "channel": {
+      "storage": "binding",
+      "protocol": "openai",
+      "requiresModel": true
+    },
+    "acp": {
+      "command": "zcode-acp",
+      "args": [
+        "server"
+      ],
+      "env": {
+        "ZCODE_ACP_MODE": "guarded"
+      }
+    },
+    "install": {
+      "kind": "npm-global",
+      "packages": [
+        {
+          "name": "zcode-app-cli",
+          "version": "4.2.1-55"
+        },
+        {
+          "name": "zcode-acp-server",
+          "version": "0.118.3"
+        }
+      ]
+    },
+    "policy": {
+      "installNotice": "thirdParty"
+    },
+    "entry": "adapter.js",
+    "scanOrder": 7
+  }
+}

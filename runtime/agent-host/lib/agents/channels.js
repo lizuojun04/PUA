@@ -1,3 +1,4 @@
+import { customChannel } from './harness-plugins.js';
 import { credentialsDir } from './pua-home.js';
 import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -50,7 +51,7 @@ const unique = (wanted, taken, separator) => {
 export function targetIdsOf(backends) {
   if (!backends) return [...CHANNEL_TARGETS];
   const builtin = CHANNEL_TARGETS.filter(id => backends.has(id));
-  const custom = [...backends.keys()].filter(id => id.startsWith('acp:custom-')).sort();
+  const custom = [...backends.keys()].filter(customChannel).sort();
   return [...builtin, ...custom];
 }
 

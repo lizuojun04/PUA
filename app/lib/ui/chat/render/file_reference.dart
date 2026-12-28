@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
 import '../../../state/artifacts.dart';
+import '../../../themes/client_style.dart';
 import 'markdown_image.dart';
 import 'picture_links.dart';
 
@@ -14,7 +15,7 @@ InlineSpan markdownLink(LinkBuildDetails link, {Uri? site, bool preview = true})
   final url = site?.toString() ?? link.url;
   if (url.startsWith('https://') || url.startsWith('http://')) {
     final title = link.label.isEmpty || link.label == link.url ? url : link.label;
-    return _reference(link, title, url, preview);
+    return _reference(link, title, url, preview, 'link');
   }
   final path = resolveWorkspaceLink(link.url);
   if (path == null || path.endsWith('/') || _controls.hasMatch(path)) return link.defaultSpan();
@@ -34,12 +35,16 @@ InlineSpan markdownLink(LinkBuildDetails link, {Uri? site, bool preview = true})
   final short = _pathLabel.hasMatch(label) || label == path || label == relative || label == link.url;
   final text = short ? name : label;
   if (text.isEmpty) return link.defaultSpan();
-  return _reference(link, text, target, preview);
+  return _reference(link, text, target, preview, 'path');
 }
 
-InlineSpan _reference(LinkBuildDetails link, String text, String target, bool preview) {
-  final dark = Theme.of(link.context).brightness == Brightness.dark;
-  final color = dark ? const Color(0xff52bdff) : const Color(0xff0065a4);
+InlineSpan _reference(LinkBuildDetails link, String text, String target, bool preview, String role) {
+  final theme = Theme.of(link.context);
+  final dark = theme.brightness == Brightness.dark;
+  final custom = theme.clientStyle.colors;
+  final image = pictureLink(link.url);
+  final color =
+      (image ? custom['image'] : null) ?? custom[role] ?? (dark ? const Color(0xff52bdff) : const Color(0xff0065a4));
   final style = link.style.copyWith(color: color, decorationColor: color, decoration: TextDecoration.underline);
   final title = link.defaultSpan(
     style: style.copyWith(decoration: TextDecoration.none),
@@ -49,14 +54,14 @@ InlineSpan _reference(LinkBuildDetails link, String text, String target, bool pr
         TextSpan(
           text: ' ($target)',
           style: style.copyWith(
-            color: dark ? const Color(0xff8ca6b8) : const Color(0xff50677a),
+            color: custom['muted'] ?? (dark ? const Color(0xff8ca6b8) : const Color(0xff50677a)),
             decoration: TextDecoration.none,
             fontWeight: FontWeight.normal,
           ),
         ),
     ],
   );
-  if (!preview || !pictureLink(link.url)) return title;
+  if (!preview || !image) return title;
   return TextSpan(
     children: [
       title,
