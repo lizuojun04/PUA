@@ -725,7 +725,9 @@ test(
     await expect('%0', '›  Test Echo');
     await send('%0', 'l');
     await expect('%0', 'Launch arguments');
-    await send('%0', 'j', 'j', 'j', 'l');
+    await send('%0', '/launch');
+    await expect('%0', '› Launch arguments');
+    await send('%0', 'Enter');
     await expect('%0', 'Next process on');
     await send('%0', '--arg "hello world"', 'Enter');
     await expect('%0', 'Launch arguments saved');

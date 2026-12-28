@@ -8,6 +8,7 @@ import { importServers, parseMcpJson } from '../agent-host/lib/managed/import-se
 import { directoryPage, directoryVariant, npmCompatible, npmSupport } from '../agent-host/lib/managed/mcp-directory.js';
 import { mcpServers, addMcp } from '../agent-host/lib/tui/mcp.js';
 import { mcp } from '../agent-host/lib/tui/manage.js';
+import { App } from '../agent-host/lib/tui/app.js';
 import { UI, cancel } from '../agent-host/lib/tui/ui.js';
 
 const anchor = process.env.DSH_PREFIX && join(process.env.DSH_PREFIX, 'package.json');
@@ -182,7 +183,7 @@ test('TUI displays empty scans, files, retry and a partial directory when one so
     await new Promise(resolve=>setImmediate(resolve));
   };
   let count = 0;
-  const app = {ui,agents:[],cwd:'/work',call:async (op, {runtime}={}) => {
+  const app = {ui,agents:[{id:'acp:agy',label:'Antigravity'}],cwd:'/work',call:async (op, {runtime}={}) => {
     if (op==='mcp-access') return {servers:[]};
     if (runtime.action==='mcp-import') {
       assert.equal(runtime.cwd,'/work');
@@ -190,8 +191,11 @@ test('TUI displays empty scans, files, retry and a partial directory when one so
       return {found:[],sources:[
         {file:'/work/.mcp.json',agent:'claude',status:'missing'},
         {file:'/home/用户/a|b/config.toml',agent:'codex',status:'empty',count:0},
-        {file:'/work/.agents/mcp_config.json',agent:'acp:agy',status:'found',count:2},
+        {file:'/home/.gemini/config/mcp_config.json',agent:'acp:agy',status:'empty',count:0},
+        {file:'/home/.gemini/antigravity/mcp_config.json',agent:'acp:agy',status:'missing'},
         {file:'/work/opencode.json',agent:'acp:opencode',status:'unreadable'},
+        {file:'/work/.agents/mcp_config.json',agent:'acp:agy',status:'found',count:2},
+        {file:'/work/.codex/config.toml',agent:'codex',status:'unreadable'},
       ]};
     }
     if (runtime.source==='registry') throw Error('offline');
@@ -208,7 +212,10 @@ test('TUI displays empty scans, files, retry and a partial directory when one so
     ['Agent','Status','Count','Configuration file'],
     ['claude','missing','—','/work/.mcp.json'],
     ['codex','empty','0','/home/用户/a|b/config.toml'],
-    ['acp:agy','found','2','/work/.agents/mcp_config.json'],
+    ['','unreadable','—','/work/.codex/config.toml'],
+    ['Antigravity','empty','0','/home/.gemini/config/mcp_config.json'],
+    ['','missing','—','/home/.gemini/antigravity/mcp_config.json'],
+    ['','found','2','/work/.agents/mcp_config.json'],
     ['acp:opencode','unreadable','—','/work/opencode.json'],
   ]]});
   cancelMenu();
@@ -220,8 +227,8 @@ test('TUI displays empty scans, files, retry and a partial directory when one so
   await select('+ Add MCP server');
   assert.deepEqual(labels(),['Online directory','Command','HTTP','Paste JSON']);
   await select('Online directory');
-  assert.match(frames.at(-1).menu.detail,/Unavailable · registry/);
-  assert.ok(frames.at(-1).menu.rows.some(row=>row.label==='pkg'));
+  assert.match(frames.at(-1).search.detail,/Unavailable · registry/);
+  assert.deepEqual(frames.at(-1).search.rows.map(r=>r.label),['Refresh','pkg']);
   cancelMenu();
   await new Promise(resolve=>setImmediate(resolve));
   cancelMenu();
@@ -240,7 +247,9 @@ test('TUI directory verifies compatibility, masks parameters and requires confir
   const app = {ui,agents:[],call:async (op, {runtime}={}) => {
     if (op === 'mcp-access') return {servers:[{name:'notes'}]};
     if (runtime.action === 'mcp-npm-support') return {supported:true};
-    if (runtime.action === 'mcp-directory') return {entries:[{id:'example/notes',title:'Notes',variants:[variant]}]};
+    if (runtime.action === 'mcp-directory') return {entries:[{
+      id:runtime.source === 'registry' ? 'example/notes' : 'notes',title:'Notes',variants:[variant],
+    }]};
     assert.equal(runtime.action,'mcp');
     saved.push(runtime);
   }};
@@ -248,11 +257,11 @@ test('TUI directory verifies compatibility, masks parameters and requires confir
     ui.answer({id:ui.active.id,...input});
     await new Promise(resolve=>setImmediate(resolve));
   };
-  const current = () => frames.at(-1).menu;
+  const current = () => frames.at(-1).menu ?? frames.at(-1).search;
   const result = addMcp(app);
   await reply({index:0});
-  assert.equal(current().rows.filter(r=>r.label==='example/notes').length,1);
-  await reply({index:2});
+  assert.deepEqual(current().rows.map(r=>r.label), ['Refresh','example/notes']);
+  await reply({value:current().rows[1].value});
   await reply({index:0});
   assert.equal(current().form.fields[1].secret,true);
   assert.equal(current().form.values.name,'notes-2');
@@ -326,4 +335,96 @@ test('migration confirmation names the HTTP host, project, merge target and sele
   await reply(1);
   assert.equal(await pending,'existing');
   assert.deepEqual(calls,[{action:'mcp-import',pick:'second',grant:'claude',cwd:'/work'}]);
+});
+
+test('online directory debounces both sources, ignores stale pages and cancels pending input on exit', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const frames = [], calls = [], slow = Promise.withResolvers();
+  const ui = new UI(frame => frames.push(frame));
+  const app = {ui, call: async (_, {runtime}) => {
+    calls.push([runtime.source, runtime.search, runtime.cursor]);
+    if (!runtime.search && calls.length <= 2) return slow.promise;
+    return {entries: [{id: runtime.source + '-' + runtime.search, variants: [{kind:'npm', label:runtime.source}]}]};
+  }};
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  const run = addMcp(app).catch(error => assert.equal(error, cancel));
+  ui.answer({id:ui.active.id, index:0});
+  await flush();
+  const menu = ui.active.id;
+  const type = query => App.prototype.input.call(app, {action:'menuSearch', menu, query});
+  assert.equal(frames.at(-1).menu.remoteSearch, true);
+  assert.equal(frames.at(-1).menu.loading, true);
+  await type('飞');
+  t.mock.timers.tick(350);
+  await type('飞书');
+  t.mock.timers.tick(399);
+  assert.equal(calls.length, 2);
+  t.mock.timers.tick(1);
+  await flush();
+  assert.deepEqual(calls.slice(2), [['registry','飞书',null],['npm','飞书',null]]);
+  const current = frames.at(-1).search;
+  assert.equal(current.loading, false);
+  assert.deepEqual(current.rows.map(r=>r.label), ['Refresh','registry-飞书','npm-飞书']);
+  slow.resolve({entries: [{id:'stale',variants:[]}]});
+  await flush();
+  assert.equal(frames.at(-1).search, current);
+  await type('');
+  await flush();
+  assert.deepEqual(calls.slice(4), [['registry','',null],['npm','',null]]);
+  await type('cancelled');
+  ui.answer({id:menu,cancel:true});
+  await flush();
+  await type('obsolete menu');
+  t.mock.timers.tick(500);
+  assert.equal(calls.length, 6);
+  ui.answer({id:ui.active.id,cancel:true});
+  await run;
+});
+
+test('online directory appends by source cursor, hides duplicate packages and restores results after Back', async () => {
+  const frames = [], calls = [];
+  const ui = new UI(frame => frames.push(frame));
+  const item = (id, label) => ({id, title:id, variants:[
+    {kind:'npm', label, supported:true, spec:{identifier:label.slice(0,label.lastIndexOf('@'))}},
+  ]});
+  const app = {ui, call:async (_, {runtime:{source, cursor}}) => {
+    calls.push([source, cursor]);
+    if (source === 'registry') return cursor
+      ? {entries:[item('io/a','a@1'), item('io/b','b@1')]}
+      : {entries:[item('io/a','a@1')], next:'reg2'};
+    if (!cursor) return {entries:[item('b','b@2')], next:'30'};
+    if (cursor === '30') return {entries:[item('a','a@1')], next:'60'};
+    return {entries:[item('c','c@3')], next:'60'};
+  }};
+  const run = addMcp(app).catch(error => assert.equal(error,cancel));
+  const answer = async data => {
+    ui.answer({id:ui.active.id, ...data});
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  const current = () => frames.at(-1).menu ?? frames.at(-1).search;
+  const labels = () => current().rows.map(r=>r.label);
+  await answer({index:0});
+  assert.deepEqual(labels(), ['Refresh','io/a','b']);
+  const selected = current().rows[2].value;
+  assert.equal(current().more, true);
+  const more = {action:'menuSearch', menu:ui.active.id, query:'', more:true};
+  await Promise.all([App.prototype.input.call(app, more), App.prototype.input.call(app, more)]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls,[['registry',null],['npm',null],['registry','reg2'],['npm','30'],['npm','60']]);
+  assert.deepEqual(labels(), ['Refresh','io/a','io/b','c']);
+  assert.equal(current().more, false);
+  assert.equal(current().rows[2].value, selected);
+  await answer({value:selected});
+  assert.deepEqual(labels(), ['npm · b@1','npm · b@2']);
+  await answer({cancel:true});
+  assert.equal(current().selected, 2);
+  await answer({value:current().rows.at(-1).value});
+  assert.equal(current().title, 'c');
+  await answer({cancel:true});
+  assert.equal(current().selected, 3);
+  assert.deepEqual(labels(), ['Refresh','io/a','io/b','c']);
+  assert.equal(calls.length, 5);
+  await answer({cancel:true});
+  await answer({cancel:true});
+  await run;
 });

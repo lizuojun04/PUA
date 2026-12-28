@@ -57,13 +57,14 @@ export async function mcpServers(app, access) {
     const result = await ui.menu(title, grouped(rows, native, actions), async choice => {
       if (choice === ':rescan') return choice;
       if (choice === ':files') {
-        const rows = sources.map(({agent: id, status, count, file}) => [
-          agent(app, id), status, status === 'found' || status === 'empty' ? String(count) : '—', file,
-        ]);
-        await ui.ask({
-          title: 'Scanned files',
-          view: {kind: 'tables', tables: [[['Agent', 'Status', 'Count', 'Configuration file'], ...rows]]},
-        });
+        const table = [['Agent', 'Status', 'Count', 'Configuration file']];
+        for (const [id, files] of Map.groupBy(sources, source => source.agent)) {
+          for (const [index, {status, count, file}] of files.entries()) {
+            const total = status === 'found' || status === 'empty' ? String(count) : '—';
+            table.push([index === 0 ? agent(app, id) : '', status, total, file]);
+          }
+        }
+        await ui.ask({title: 'Scanned files', view: {kind: 'tables', tables: [table]}});
         throw cancel;
       }
       if (typeof choice === 'string') return access(choice);
@@ -128,46 +129,126 @@ async function install(app, entry) {
   }, entry.description);
 }
 
+function searchResults(query) {
+  return {
+    query, next: new Map([['registry', null], ['npm', null]]), seen: new Set(),
+    entries: new Map(), packages: new Map(), failed: [], loading: false,
+  };
+}
+
+function mergePage(results, source, page) {
+  if (page.next && !results.seen.has(source + ':' + page.next)) results.next.set(source, page.next);
+  for (const item of page.entries) {
+    const value = source + ':' + item.id;
+    if (results.entries.has(value)) continue;
+    const supported = item.variants.filter(v => v.supported);
+    if (source === 'registry') {
+      for (const v of supported) {
+        if (v.kind !== 'npm') continue;
+        const pkg = 'npm:' + v.spec.identifier;
+        if (!results.packages.has(pkg)) results.packages.set(pkg, value);
+      }
+    }
+    const kinds = [...new Set(supported.map(v => v.kind))].join(' / ');
+    const detail = source === 'npm' && kinds ? 'npm' : source + ' · ' + (kinds || 'Unsupported');
+    results.entries.set(value, {item, detail});
+  }
+}
+
+function directoryItem({entries, packages}, value) {
+  const key = packages.get(value) ?? value;
+  const {item} = entries.get(key);
+  const variants = [...item.variants];
+  for (const [pkg, server] of packages) {
+    if (server !== key || !entries.has(pkg)) continue;
+    const [release] = entries.get(pkg).item.variants;
+    if (!variants.some(v => v.kind === 'npm' && v.label === release.label)) variants.push(release);
+  }
+  return {...item, variants};
+}
+
+function directoryView({query, entries, packages, next, failed, loading}, selected) {
+  const rows = [], shown = new Set();
+  // Keep the first row's position and selection even when Registry metadata arrives later.
+  for (const value of entries.keys()) {
+    const key = packages.get(value) ?? value;
+    if (shown.has(key)) continue;
+    shown.add(key);
+    const {item, detail} = entries.get(key);
+    rows.push({label: item.id, value, detail, group: 1});
+  }
+  const detail = [
+    !loading && !rows.length && failed.length < 2 && 'No results',
+    failed.length && 'Unavailable · ' + failed.join(', '),
+  ].filter(Boolean).join(' · ');
+  if (rows.length || !loading) rows.unshift(option('Refresh', ':refresh'));
+  const index = rows.findIndex(r => r.value === selected);
+  return {query, rows, detail, loading, more: next.size > 0, selected: index < 0 ? Number(rows.length > 1) : index};
+}
+
 async function directory(app) {
   const {ui} = app;
-  const pages = [{registry: null, npm: null}];
-  let search = '';
-  for (;;) {
-    const sources = Object.entries(pages.at(-1));
-    ui.busy('Searching MCP directory');
-    const results = await Promise.allSettled(sources.map(([source, cursor]) =>
-      request(app, 'mcp-directory', {source, cursor, search})));
-    const next = {}, failed = [], entries = [], seen = new Set();
-    results.forEach(({value}, i) => {
-      const [source] = sources[i];
-      if (!value) { failed.push(source); return; }
-      if (value.next) next[source] = value.next;
-      for (const item of value.entries) {
-        if (source === 'npm' && seen.has(item.variants[0].label)) continue;
-        for (const v of item.variants) if (v.kind === 'npm' && v.supported) seen.add(v.label);
-        const kinds = [...new Set(item.variants.filter(v => v.supported).map(v => v.kind))];
-        entries.push(option(item.id, item, source + ' · ' + (kinds.join(' / ') || 'Unsupported')));
-      }
-    });
-    const navigation = [option('Search', ':search', search), option('Refresh', ':refresh')];
-    if (pages.length > 1) navigation.push(option('Previous page', ':back'));
-    if (Object.keys(next).length) navigation.push(option('Next page', ':next'));
-    const detail = [!entries.length && 'No results', failed.length && 'Unavailable · ' + failed.join(', ')].filter(Boolean);
-    const result = await ui.menu('Online directory · ' + pages.length, grouped(navigation, entries), async choice => {
-      if (choice === ':search') {
-        search = await ui.prompt('Search MCP Registry and npm', search);
-        pages.splice(1);
-      } else if (choice === ':back') pages.pop();
-      else if (choice === ':next') pages.push(next);
-      else if (choice !== ':refresh') {
-        if (!choice.variants.length) {
-          await ui.view('No supported transport', choice.description, 'text');
-          throw cancel;
+  let results = searchResults(''), selected, menu, timer;
+  async function load() {
+    const batch = results;
+    if (batch.loading || !batch.next.size) return;
+    batch.loading = true;
+    const current = () => results === batch && ui.active === menu;
+    const redraw = () => {
+      if (current()) ui.send({update: menu.id, search: directoryView(batch)});
+    };
+    const initial = directoryView(batch).rows.length;
+    do {
+      const sources = [...batch.next];
+      batch.next.clear();
+      let pending = sources.length;
+      await Promise.all(sources.map(async ([source, cursor]) => {
+        batch.seen.add(source + ':' + cursor);
+        try {
+          const page = await request(app, 'mcp-directory', {source, cursor, search: batch.query});
+          mergePage(batch, source, page);
+        } catch {
+          batch.failed.push(source);
         }
-        return install(app, choice);
-      }
-    }, detail.join(' · '));
-    if (result) return result;
+        if (--pending) redraw();
+      }));
+      // Skip empty or repeated pages without waiting for another scroll event.
+    } while (current() && batch.next.size && directoryView(batch).rows.length <= initial);
+    batch.loading = false;
+    redraw();
+  }
+  function search({query, more}) {
+    if (more) {
+      if (results.query === query) void load();
+      return;
+    }
+    clearTimeout(timer);
+    results = searchResults(query);
+    if (query) timer = setTimeout(load, 400);
+    else void load();
+  }
+  for (;;) {
+    const first = !results.seen.size;
+    const display = first ? {rows: [], loading: true} : directoryView(results, selected);
+    const choice = ui.ask({
+      title: 'Online directory', remoteSearch: true, value: results.query, ...display,
+    });
+    menu = ui.active;
+    menu.onSearch = search;
+    if (first) void load();
+    try { ({value: selected} = await choice); }
+    finally { clearTimeout(timer); }
+    if (selected === ':refresh') {
+      results = searchResults(results.query);
+      continue;
+    }
+    const item = directoryItem(results, selected);
+    try {
+      if (!item.variants.length) await ui.view('No supported transport', item.description, 'text');
+      else return await install(app, item);
+    } catch (error) {
+      if (error !== cancel) throw error;
+    }
   }
 }
 

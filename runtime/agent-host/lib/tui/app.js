@@ -798,6 +798,11 @@ export class App extends SessionContext {
       if (this.working && this.ui.active?.id === event.id) this.ui.wait();
       return this.ui.answer(event);
     }
+    if (event.action === 'menuSearch') {
+      const menu = this.ui.active;
+      if (menu?.id === event.menu) menu.onSearch?.(event);
+      return;
+    }
     if (event.action === 'sortSessions') {
       const sessionOrder = this.settings.sessionOrder === 'name' ? 'recent' : 'name';
       update('settings', { sessionOrder });

@@ -154,7 +154,7 @@ pub fn select_row(f: &mut Frame, area: Rect) {
 
 fn is_key_token(tok: &str, next: Option<&str>) -> bool {
     if tok == "/" {
-        return next == Some("filter");
+        return matches!(next, Some("filter" | "search"));
     }
     matches!(
         tok,

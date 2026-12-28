@@ -47,7 +47,11 @@ impl Menu {
         Ok(())
     }
     fn filter(&mut self) {
-        let query = self.edit.text.to_lowercase();
+        let query = if self.data["remoteSearch"] == true {
+            String::new()
+        } else {
+            self.edit.text.to_lowercase()
+        };
         self.matches = self.data["rows"]
             .as_array()
             .into_iter()
@@ -66,12 +70,38 @@ impl Menu {
             .collect();
         self.select = 0;
     }
-    fn update_sessions(&mut self, v: &mut Value) {
+    fn edited(&mut self, out: &mut Vec<Value>) {
+        if self.data["remoteSearch"] != true {
+            return self.filter();
+        }
+        if self.data["value"] == self.edit.text {
+            return;
+        }
+        self.data["value"] = json!(self.edit.text);
+        self.data["loading"] = Value::Bool(true);
+        self.data["rows"] = json!([]);
+        self.data["detail"] = Value::Null;
+        self.detail = Default::default();
+        self.matches.clear();
+        self.select = 0;
+        out.push(json!({"action":"menuSearch","menu":self.data["id"],"query":self.edit.text}));
+    }
+    fn update_rows(&mut self, v: &mut Value) {
         let selected = self
             .matches
             .get(self.select)
             .map(|&i| self.data["rows"][i]["value"].clone());
-        self.data["rows"] = v["sessionRows"].take();
+        if self.data["remoteSearch"] == true {
+            if v["query"] != self.edit.text {
+                return;
+            }
+            self.data["rows"] = v["rows"].take();
+            self.data["more"] = v["more"].take();
+            self.data["detail"] = v["detail"].take();
+            self.detail = Default::default();
+        } else {
+            self.data["rows"] = v["sessionRows"].take();
+        }
         self.data["loading"] = v["loading"].take();
         self.data["error"] = v["error"].take();
         self.filter();
@@ -82,6 +112,8 @@ impl Menu {
                 .position(|&i| self.data["rows"][i]["value"] == value)
         {
             self.select = pos;
+        } else if let Some(index) = v["selected"].as_u64() {
+            self.select = index as usize;
         }
     }
 }
@@ -376,11 +408,13 @@ impl State {
                     m.data["progress"] = v["progress"].take();
                 } else if v["view"].is_object() {
                     m.set_view(v["view"].take())?;
+                } else if v["search"].is_object() {
+                    m.update_rows(&mut v["search"]);
                 } else {
                     if v["hive"].is_object() {
                         m.data["hive"] = v["hive"].take();
                     }
-                    m.update_sessions(&mut v);
+                    m.update_rows(&mut v);
                 }
             }
             if v["id"] == m.data["id"] && v["complete"].is_string() {
@@ -460,13 +494,19 @@ impl State {
                 m.scroll = m.scroll.saturating_add_signed(dy).min(self.max_scroll);
             } else if m.data["input"] != true {
                 let count = m.matches.len();
-                m.select = if !wheel && step.abs() == 1 && count > 0 {
+                let paged = m.data["remoteSearch"] == true
+                    && (m.data["more"] == true || m.data["loading"] == true);
+                m.select = if !paged && !wheel && step.abs() == 1 && count > 0 {
                     (m.select as isize + step).rem_euclid(count as isize) as usize
                 } else {
                     m.select
                         .saturating_add_signed(step)
                         .min(count.saturating_sub(1))
                 };
+                if paged && step > 0 && m.select + 1 == count && m.data["loading"] != true {
+                    m.data["loading"] = Value::Bool(true);
+                    self.out.push(json!({"action":"menuSearch","menu":m.data["id"],"query":m.edit.text,"more":true}));
+                }
             }
             return;
         }
@@ -506,7 +546,10 @@ impl State {
             if m.data["hive"].is_object() {
                 return;
             }
-            if m.data["sessions"] == true || m.data["directory"] == true {
+            if m.data["sessions"] == true
+                || m.data["directory"] == true
+                || m.data["remoteSearch"] == true
+            {
                 self.out
                     .push(json!({"id":id,"value":m.data["rows"][index]["value"],"open":open,"filter":m.edit.text}));
                 return;
@@ -608,7 +651,7 @@ impl State {
                 if let Some(m) = self.menu.as_mut() {
                     m.vim = false;
                     m.edit.insert(&text);
-                    m.filter();
+                    m.edited(&mut self.out);
                 } else {
                     self.panels.focus = None;
                     self.draft.edit.insert(&text);
@@ -747,22 +790,26 @@ impl State {
                 Char('c') if ctrl && self.head["status"] == "Waiting" => {
                     self.out.push(json!({"action":"stop"}))
                 }
+                Esc if m.data["remoteSearch"] == true && !m.edit.text.is_empty() => {
+                    m.edit = Edit::default();
+                    m.vim = true;
+                    m.edited(&mut self.out);
+                }
                 Esc | Char('c') if k.code == Esc || ctrl => {
                     self.out.push(json!({"id":id,"cancel":true}))
                 }
                 Enter => self.choose(false),
                 Char('o') if ctrl => self.choose(true),
                 Tab | BackTab if m.data["input"] != true && !m.matches.is_empty() => {
-                    let count = m.matches.len();
                     let back = k.code == BackTab || k.modifiers.contains(M::SHIFT);
-                    m.select = (m.select + if back { count - 1 } else { 1 }) % count;
+                    self.navigate(if back { -1 } else { 1 }, false);
                 }
                 Tab if m.data["complete"] == true => self
                     .out
                     .push(json!({"action":"complete","menu":id,"text":m.edit.text})),
                 _ if m.view.is_none() => {
                     m.edit.key(k);
-                    m.filter();
+                    m.edited(&mut self.out);
                 }
                 _ => {}
             }

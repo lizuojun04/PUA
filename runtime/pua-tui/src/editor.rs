@@ -102,8 +102,10 @@ impl Edit {
                 self.pos = self.line().1;
             }
             Char('u') if ctrl => {
-                let start = self.line().0;
-                if self.pos == start {
+                let (start, end) = self.line();
+                if start == end {
+                    self.erase(self.back()..start);
+                } else if self.pos == start {
                     self.pos = self.back();
                 } else {
                     self.erase(start..self.pos);
@@ -225,18 +227,29 @@ mod tests {
         }
     }
     #[test]
-    fn ctrl_u_clears_one_line_then_moves_to_the_previous_end() {
+    fn ctrl_u_clears_one_line_then_removes_one_empty_line_at_a_time() {
         let mut e = Edit::new("第一行\n\nlast".into());
         let ctrl_u = KeyEvent::new(Char('u'), Mod::CONTROL);
-        for prefix in ["第一行\n\n", "第一行\n", "第一行"] {
+        for remaining in ["第一行\n\n", "第一行\n", "第一行", "", ""] {
             e.key(ctrl_u);
-            assert_eq!(&e.text[..e.pos], prefix);
-            assert_eq!(e.text, "第一行\n\n");
+            assert_eq!(e.text, remaining);
+            assert_eq!(e.pos, remaining.len());
         }
-        for _ in 0..2 {
-            e.key(ctrl_u);
-            assert_eq!((e.pos, e.text.as_str()), (0, "\n\n"));
-        }
+    }
+    #[test]
+    fn ctrl_u_removes_a_middle_line_without_joining_its_neighbors() {
+        let mut e = Edit::new("上行\n删除".into());
+        let cursor = e.pos;
+        e.insert("\n下行");
+        e.attach(1, 1, "");
+        e.pos = cursor;
+        let ctrl_u = KeyEvent::new(Char('u'), Mod::CONTROL);
+        e.key(ctrl_u);
+        assert_eq!(e.prompt(), "上行\n\n下行");
+        e.key(ctrl_u);
+        assert_eq!(e.prompt(), "上行\n下行");
+        assert_eq!(e.pos, "上行".len());
+        assert_eq!(e.image_offsets(), ["上行\n下行".len()]);
     }
     #[test]
     fn ctrl_u_preserves_the_suffix_and_attachments_outside_the_cut() {

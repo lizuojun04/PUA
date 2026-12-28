@@ -2778,3 +2778,88 @@ fn block_copy_matches_the_painted_frame_during_streaming_and_reflow() {
     press(&mut s, Char('y'));
     assert!(s.transcript.block_status().is_none() && s.out.is_empty());
 }
+
+#[test]
+fn online_directory_uses_host_results_and_esc_clears_before_leaving() {
+    let mut s = State::default();
+    s.receive(json!({"rows":[{"kind":"assistant","text":"unchanged"}]}))
+        .unwrap();
+    s.receive(
+        json!({"menu":{"id":10,"title":"Online directory","remoteSearch":true,
+        "value":"","rows":[{"label":"old","value":"old"}]}}),
+    )
+    .unwrap();
+    assert_shortcut(&screen(&mut s, 76, 14), "/ search");
+    press(&mut s, Char('/'));
+    assert!(s.out.is_empty());
+    s.event(Event::Paste("飞书".into()));
+    assert!(rows(&screen(&mut s, 76, 14)).contains("Searching…"));
+    assert_eq!(
+        s.out.pop(),
+        Some(json!({"action":"menuSearch","menu":10,"query":"飞书"}))
+    );
+    press(&mut s, Left);
+    press(&mut s, Enter);
+    assert!(s.out.is_empty());
+    s.receive(json!({"update":10,"search":{"query":"","rows":[{"label":"stale"}]}}))
+        .unwrap();
+    assert!(s.menu.as_ref().unwrap().matches.is_empty());
+    s.receive(json!({"update":10,"search":{"query":"飞书","selected":1,
+        "rows":[{"label":"Refresh","value":":refresh"},{"label":"feishu","value":"registry:a"}]}}))
+        .unwrap();
+    assert_eq!(s.rows[0].text, "unchanged");
+    let buf = screen(&mut s, 76, 14);
+    assert!(rows(&buf).contains("› feishu"));
+    assert_shortcut(&buf, "Esc clear");
+    press(&mut s, Enter);
+    assert_eq!(s.out.pop().unwrap()["value"], "registry:a");
+    press(&mut s, Esc);
+    assert_eq!(
+        s.out.pop(),
+        Some(json!({"action":"menuSearch","menu":10,"query":""}))
+    );
+    assert!(s.menu.as_ref().unwrap().vim);
+    press(&mut s, Esc);
+    assert_eq!(s.out.pop(), Some(json!({"id":10,"cancel":true})));
+}
+
+#[test]
+fn online_directory_fetches_once_at_the_bottom_and_keeps_the_selected_entry() {
+    let wheel = Event::Mouse(MouseEvent {
+        kind: MouseEventKind::ScrollDown,
+        column: 2,
+        row: 3,
+        modifiers: M::NONE,
+    });
+    for event in [
+        Event::Key(KeyEvent::new(Char('j'), M::NONE)),
+        Event::Key(KeyEvent::new(Tab, M::NONE)),
+        Event::Key(KeyEvent::new(PageDown, M::NONE)),
+        wheel,
+    ] {
+        let mut s = State::default();
+        s.receive(
+            json!({"menu":{"id":8,"remoteSearch":true,"value":"","more":true,
+            "rows":[{"label":"A","value":"a"},{"label":"B","value":"b"}]}}),
+        )
+        .unwrap();
+        screen(&mut s, 64, 12);
+        s.event(event.clone());
+        s.event(event);
+        assert_eq!(
+            s.out,
+            vec![json!({"action":"menuSearch","menu":8,"query":"","more":true})]
+        );
+        assert_eq!(s.menu.as_ref().unwrap().select, 1);
+        s.receive(
+            json!({"update":8,"search":{"query":"","more":false,"loading":false,"selected":0,
+            "rows":[{"label":"B","value":"b"},{"label":"C","value":"c"}]}}),
+        )
+        .unwrap();
+        assert!(rows(&screen(&mut s, 64, 12)).contains("› B"));
+        press(&mut s, Down);
+        press(&mut s, Enter);
+        assert_eq!(s.out.pop().unwrap()["value"], "c");
+        assert_eq!(s.out.len(), 1);
+    }
+}

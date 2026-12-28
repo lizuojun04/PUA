@@ -635,6 +635,7 @@ impl State {
             );
         }
         let sessions = m.data["sessions"] == true;
+        let search = m.data["remoteSearch"] == true;
         let full = m.view.is_some();
         let fullscreen = full || sessions || m.data["fullscreen"] == true;
         let a = f.area();
@@ -708,6 +709,8 @@ impl State {
         let separators = dividers + usize::from(detail_divider);
         let height = if fullscreen {
             usize::from(a.height)
+        } else if search {
+            24
         } else if let Some(lines) = &grid {
             (lines.len() + actions + detail.len() + separators + 6).min(32)
         } else {
@@ -755,6 +758,14 @@ impl State {
         }
         let tip = if let Some(hint) = review {
             hint
+        } else if search {
+            if !m.edit.text.is_empty() {
+                "Esc clear   ↑↓ or Tab move   Enter open"
+            } else if m.vim {
+                "/ search   j/k or Tab move   Enter open   Esc back"
+            } else {
+                "Esc back   ↑↓ or Tab move   Enter open"
+            }
         } else if m.detail_page > 0 {
             "PgUp/PgDn text   Enter select   Esc back"
         } else if m.vim && full {
@@ -869,6 +880,9 @@ impl State {
         if !input {
             let count = (r.height - info - 2) as usize;
             self.page = count;
+            if search && m.data["loading"] == true && rows.is_empty() && count > 0 {
+                return line(f, r, info + 1, Line::from("  Searching…").gray());
+            }
             if sessions {
                 self.page = count.saturating_sub(1);
                 let area = Rect::new(r.x, r.y + info + 1, r.width, count as u16);
