@@ -95,6 +95,30 @@ void main() {
     );
   });
 
+  test('host controls management capabilities and account logout never sends a key', () async {
+    final (socket, channel) = fixture();
+    final agent = AgentBackendInfo.fromJson({
+      'id': 'other', 'enabled': false, 'installed': true, 'status': 'disabled',
+      'features': {'logout': 'provider', 'channelBinding': true, 'hostLogin': true},
+    });
+    final cached = AgentBackendInfo.fromJson(agent.toSummaryJson());
+    expect(cached.installed, isTrue);
+    expect(cached.available, isFalse);
+    expect(cached.features.logout, 'provider');
+    expect(cached.features.hostLogin, isTrue);
+    expect(cached.features.channelBinding, isTrue);
+    socket.result = {'enabled': true};
+    await channel.setBackendEnabled('other', true);
+    socket.result = {'state': 'completed'};
+    await channel.logoutBackend('other');
+    await channel.logoutBackend('other', provider: 'work');
+    expect(socket.sent.map((r) => Map.of(r)..remove('id')), [
+      {'op': 'backend-enabled', 'backend': 'other', 'enabled': true},
+      {'op': 'auth', 'backend': 'other', 'action': 'logout'},
+      {'op': 'auth', 'backend': 'other', 'action': 'logout', 'provider': 'work'},
+    ]);
+  });
+
   test('backend auth preserves the host view and names one explicit action per request', () async {
     final (socket, channel) = fixture();
     const base = {'backend': 'codex', 'method': 'device-code', 'command': 'codex login --device-auth', 'login': true};
@@ -933,17 +957,9 @@ void main() {
         },
         {'backend': 'acp:agy', 'nativeProtocol': 'gemini', 'label': 'AGY', 'installed': true, 'mode': 'one'},
         {
-          'backend': 'acp:gemini',
-          'nativeProtocol': 'gemini',
-          'label': 'Gemini',
-          'installed': false,
-          'mode': 'one',
-          'account': 'missing',
-        },
-        {
-          'backend': 'acp:qwen',
+          'backend': 'acp:kimi',
           'nativeProtocol': 'openai',
-          'label': 'Qwen',
+          'label': 'Kimi',
           'installed': true,
           'mode': 'one',
           'account': 'unknown',
@@ -969,8 +985,7 @@ void main() {
         ('claude', 'ok', null, 'anthropic', null, false, 0),
         ('codex', 'missing', null, 'responses', null, false, 0),
         ('acp:agy', 'unknown', null, 'gemini', null, false, 0),
-        ('acp:gemini', 'missing', null, 'gemini', null, false, 0),
-        ('acp:qwen', 'unknown', null, 'openai', null, false, 0),
+        ('acp:kimi', 'unknown', null, 'openai', null, false, 0),
         ('acp:pi', 'ok', null, 'multi', null, false, 0),
         ('acp:custom-foo', 'unknown', null, 'multi', null, false, 0),
       ],
@@ -995,7 +1010,7 @@ void main() {
           'models': ['gpt-5', 'claude-sonnet'],
           'keyTail': '1234',
           'hasKey': true,
-          'fits': ['claude', 'codex', 'acp:qwen'],
+          'fits': ['claude', 'codex', 'acp:kimi'],
           'uses': ['claude', 'codex'],
           'note': 'primary pool',
           'modelSlots': {'default': 'claude-sonnet', 'opus': 'claude-opus', 'fast': 'claude-haiku'},

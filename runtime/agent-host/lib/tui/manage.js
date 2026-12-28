@@ -1,4 +1,5 @@
-import { checkUpdates, maintenance } from './harness-updates.js';
+import { availableAgent } from './labels.js';
+import { checkUpdates, installDetails, maintenance } from './harness-updates.js';
 import { editChannel } from './channel-form.js';
 import { copyText } from './clipboard.js';
 import { field, form, jsonField } from './form.js';
@@ -88,7 +89,7 @@ async function agentDetails(app, b, list) {
   const versions = [release?.current || b.version, release?.available && release.latest].filter(Boolean).join(' → ');
   return ui.menu(
     b.label,
-    () => agentActions(current()),
+    () => agentActions(current(), app),
     (choice) => agentAction(app, current(), list, choice),
     [app.link?.info?.updatePending && 'Host update pending · New features will be available after active sessions disconnect.',
       release && [origin, versions].filter(Boolean).join(' · '), b.executablePath || b.path || b.hint || b.diagnostic]
@@ -96,22 +97,55 @@ async function agentDetails(app, b, list) {
   );
 }
 
-function agentActions(b) {
-  const actions = {};
-  if (b.installed)
-    Object.assign(actions, { default: 'Set as default', login: 'Login', channel: 'Channel binding' });
-  if (b.features?.supportsApiKey) actions.keys = 'API keys';
-  actions.args = 'Launch arguments';
-  const maintenance = {};
-  if (b.install || (b.uninstallTarget && b.installed)) maintenance.install = b.installed ? 'Update package' : 'Install';
-  if (b.installed && !b.features?.bundled && !maintenance.install) maintenance.check = 'Check for updates';
+function agentActions(b, app) {
+  const actions = {}, maintenance = {}, settings = {};
+  const features = b.features ?? {};
+  const sessionLogin = app.key && app.agent === b.id && app.caps.auth?.login;
+  if (availableAgent(b)) {
+    actions.default = 'Set as default';
+    if (features.hostLogin || sessionLogin) actions.login = 'Login';
+    else if (features.loginHint) actions.loginHelp = 'Login · Host CLI';
+    if (features.logout) actions.logout = 'Logout';
+    if (features.channelBinding) actions.channel = 'Channel binding';
+  }
+  if (features.supportsApiKey && b.enabled !== false) actions.keys = 'API keys';
+  if (!features.bundled && b.enabled !== false) actions.args = 'Launch arguments';
+  if (b.install) maintenance.install = 'Install';
   if (b.versioned) maintenance.version = 'Install specific version';
-  if (b.installed && !b.features?.bundled) maintenance.reload = 'Reload runtime';
+  if (availableAgent(b) && !features.bundled) {
+    maintenance.check = 'Check for updates';
+    const update = app.link?.updates?.get(b.id);
+    if (update?.available && update.canUpdate) maintenance.update = 'Update package';
+    maintenance.reload = 'Reload runtime';
+  }
   if (b.uninstallTarget) maintenance.uninstall = 'Uninstall · ' + b.uninstallTarget;
-  if (b.externalEnabled !== undefined) maintenance.enable = b.externalEnabled ? 'Disable in PUA' : 'Enable in PUA';
-  if (b.custom) maintenance.remove = 'Remove from PUA';
-  else maintenance.path = 'Set executable path';
-  return grouped(items(actions), items(maintenance));
+  if (b.enabled !== undefined) settings.enable = b.enabled ? 'Disable in PUA' : 'Enable in PUA';
+  if (b.custom) settings.remove = 'Remove from PUA';
+  if (features.executableOverride && b.enabled !== false) settings.path = 'Set executable path';
+  return grouped(items(actions), items(maintenance), items(settings));
+}
+
+async function logout(app, b, list) {
+  const { ui, link } = app;
+  const auth = (action, provider) => app.call('auth', { backend: b.id, action, ...(provider && { provider }) });
+  let provider;
+  if (b.features.logout === 'provider') {
+    const { providers } = await auth('status');
+    if (link !== app.link) throw cancel;
+    const accounts = providers.filter(p => p.state === 'ready' && p.via === 'oauth');
+    if (!accounts.length) return ui.view('Logout', 'No signed-in accounts on ' + app.host);
+    provider = await ui.choose('Logout · ' + b.label, accounts.map(p => option(p.name || p.id, p.id)));
+  }
+  await ui.confirm('Logout · ' + b.label + ' on ' + app.host + '?', [
+    provider, 'Sign out of the official account. PUA API keys and channels are unchanged.',
+    b.features.logoutNotice === 'sharedSecrets' && 'The CLI may also remove saved MCP logins and plugin secrets.',
+  ].filter(Boolean).join('\n'));
+  if (link !== app.link) throw cancel;
+  ui.busy('Signing out · ' + b.label);
+  await auth('logout', provider);
+  if (link !== app.link) throw cancel;
+  await list();
+  ui.notice('Signed out · ' + b.label);
 }
 
 async function agentAction(app, b, list, choice) {
@@ -125,22 +159,28 @@ async function agentAction(app, b, list, choice) {
     case 'default':
       await app.call('preferences', { changes: { defaultAgent: backend } });
       return;
+    case 'loginHelp':
+      return ui.view('Login · ' + app.host, b.features.loginHint, 'text');
+    case 'logout':
+      return logout(app, b, list);
     case 'login':
       return login(app, backend);
     case 'channel':
       return bindChannel(app, b);
+    case 'update':
     case 'check':
     case 'reload':
       return maintenance(app, b, list, choice === 'reload');
     case 'version':
       return maintenance(app, b, list, false, true);
     case 'install':
-      if (b.installed) return maintenance(app, b, list);
     case 'uninstall': {
       const remove = choice === 'uninstall';
-      const action = remove ? 'Uninstall' : 'Install or update';
-      await ui.confirm(action + ' ' + b.label + ' on ' + app.host + '?', remove ? b.uninstallTarget : '');
+      const action = remove ? 'Uninstall' : 'Install';
       const link = app.link;
+      await ui.confirm(action + ' ' + b.label + ' on ' + app.host + '?',
+        remove ? b.uninstallTarget : installDetails(b, b.install.version));
+      if (link !== app.link) throw cancel;
       return installation(
         app,
         b.label,
@@ -156,7 +196,7 @@ async function agentAction(app, b, list, choice) {
       await app.call('custom-agent-remove', { backend });
       break;
     case 'enable':
-      await app.call('external-enabled', { backend, enabled: !b.externalEnabled });
+      await app.call('backend-enabled', { backend, enabled: !b.enabled });
       break;
     case 'path':
       await app.call('backend-path-set', {
@@ -172,6 +212,13 @@ async function agentAction(app, b, list, choice) {
 export async function login(app, backend = app.agent) {
   const { ui } = app;
   const auth = (action, opts) => app.call('auth', { backend, action, ...opts });
+  const b = app.agents.find(agent => agent.id === backend);
+  if (b?.features && !b.features.hostLogin && app.key && backend === app.agent && app.caps.auth?.login) {
+    await ui.confirm('Sign in to ' + b.label + '?');
+    return ui.view('Login', await app.call('auth', { action: 'login' }));
+  }
+  if (b?.features?.loginHint)
+    return ui.view('Login · ' + app.host, b.features.loginHint, 'text');
   let state, feedback;
   const cursor = {};
   try {
@@ -196,7 +243,7 @@ export async function login(app, backend = app.agent) {
           status: 'Check again',
           cancel: 'Cancel login',
         }
-      : { login: 'Sign in', status: 'Refresh status', ...(providers ? { logout: 'Sign out' } : {}) };
+      : { login: 'Sign in', status: 'Refresh status', ...(b?.features?.logout ? { logout: 'Logout' } : {}) };
     state = await ui.menu(
       (app.agents.find((b) => b.id === backend)?.label || backend) + ' · ' + (phase || state.auth || 'Login'),
       items(actions),
@@ -221,8 +268,11 @@ export async function login(app, backend = app.agent) {
           return state;
         }
         const opts = active ? { loginId } : {};
-        if (action === 'logout') await ui.confirm('Sign out on ' + app.host + '?');
-        if (providers?.length && ['login', 'logout'].includes(action))
+        if (action === 'logout') {
+          await logout(app, b, () => app.refresh());
+          return auth('status');
+        }
+        if (providers?.length && action === 'login')
           opts.provider = await ui.choose(
             'Provider',
             providers.map((p) => option(p.name || p.id, p.id)),
@@ -428,7 +478,7 @@ async function access(app, name, cursor = {}) {
   let shared = row.shared;
   for (;;) {
     const agents = app.agents
-      .filter((b) => !row.excludedAgents?.includes(b.id) && (b.installed || grants.has(b.id)))
+      .filter((b) => !row.excludedAgents?.includes(b.id) && (availableAgent(b) || grants.has(b.id)))
       .map((b) => option((grants.has(b.id) ? '✓ ' : '  ') + b.label, b.id));
     const rows = [];
     if (row.localHttp) rows.push(option('Local service', ':service', row.supervised ? 'Managed' : 'Manual'));

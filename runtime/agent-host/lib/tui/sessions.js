@@ -1,3 +1,4 @@
+import { availableAgent } from './labels.js';
 import { button, choice, field, form, toggle } from './form.js';
 import { grouped, cancel, option } from './ui.js';
 import { read, update } from './config.js';
@@ -270,7 +271,7 @@ export async function respond(app) {
 
 export async function handoff(app, arg, source = app) {
   const data = await app.call('handoff', { key: source.key });
-  const agents = app.agents.filter((b) => b.installed && b.id !== source.agent);
+  const agents = app.agents.filter((b) => availableAgent(b) && b.id !== source.agent);
   if (!arg && !agents.length) throw Error('No other agent available');
   const { agent, cwd, ...enabled } = await form(app.ui, {
     title: 'Move to another agent',

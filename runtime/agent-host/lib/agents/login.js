@@ -4,7 +4,7 @@ import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
-import { bundledClaude } from './claude-sdk.js';
+import { openCodeAccounts } from './oauth-detect.js';
 import { injectNodeDir, pathKeyOf, splitPathEnv } from './cli-env.js';
 import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
@@ -16,8 +16,9 @@ const STOP_GRACE_MS = 1000;
 const CODEX = { backend: 'codex', method: 'device-code', command: 'codex login --device-auth', login: true };
 const CLAUDE = { backend: 'claude', method: 'paste-code', command: 'claude auth login', login: true };
 const AGY = { backend: 'acp:agy', method: 'paste-code', command: 'agy acp --login', login: true };
+const KIMI = { backend: 'acp:kimi', method: 'device-code', command: 'kimi login', login: true };
 const PI = { backend: 'acp:pi', method: 'providers', command: 'pi auth login', login: true };
-const VIEWS = { codex: CODEX, claude: CLAUDE, 'acp:agy': AGY, 'acp:pi': PI };
+const VIEWS = { codex: CODEX, claude: CLAUDE, 'acp:agy': AGY, 'acp:kimi': KIMI, 'acp:pi': PI };
 const PI_HELPER = fileURLToPath(new URL('./pi-auth.js', import.meta.url));
 const PI_OWNED = 'pua-';
 const PI_LIST_TIMEOUT_MS = 30_000;
@@ -102,6 +103,8 @@ function hostCommand(name, label, { overridePath, env, locateExecutable } = {}) 
 }
 
 function commandOf(backend, bundledClaude, options = {}) {
+  if (backend === 'acp:kimi') return hostCommand('kimi', 'Kimi Code', options);
+  if (backend === 'acp:opencode') return hostCommand('opencode', 'OpenCode', options);
   if (backend === 'codex') return hostCommand('codex', 'Codex', options);
   if (backend === 'acp:agy') return hostCommand('agy', 'agy', options);
   if (backend === 'acp:pi') {
@@ -124,12 +127,6 @@ function commandOf(backend, bundledClaude, options = {}) {
     if (file) return [file];
     throw error;
   }
-}
-
-export function anyAgentInstalled(dataRoot, options = {}) {
-  return ['codex', 'acp:agy', 'claude'].some(backend => {
-    try { return Boolean(commandOf(backend, () => bundledClaude(dataRoot), options)); } catch { return false; }
-  });
 }
 
 async function checkStatus(backend, [file, ...args], signal, job, env) {
@@ -180,7 +177,33 @@ const linkChallenge = hosts => output => {
   return url.startsWith('https://') && URL.canParse(url) && hosts.includes(new URL(url).hostname) ? { url, input: 'code' } : null;
 };
 
+function kimiChallenge(output) {
+  const text = stripVTControlCharacters(output);
+  const match = /Kimi device login: (\S+)\s+[^\n]*enter code: ([\w-]+)\r?\n/.exec(text);
+  if (!match) return undefined;
+  const [, url, code] = match;
+  if (!URL.canParse(url) || !url.startsWith('https://') || !/(^|\.)kimi\.(com|ai)$/.test(new URL(url).hostname)) return null;
+  return { url, code };
+}
+
+async function acpLogout([command, ...args], env) {
+  const { withAcpAgent } = await import('../vendor/agent-backends/agent-backends.mjs');
+  try {
+    await withAcpAgent({ command, args: [...args, 'acp'], env: injectNodeDir(env) }, { debug() {} },
+      async (connection, init, signal) => {
+        if (!init.agentCapabilities?.auth?.logout)
+          throw new AgentError('unsupported', 'This version does not advertise ACP logout.');
+        await connection.request('logout', {}, undefined, undefined, signal);
+      });
+    return { code: 0 };
+  } catch (error) {
+    if (error instanceof AgentError) throw error;
+    throw new AgentError('auth-command-failed', 'ACP sign-out failed on this host.');
+  }
+}
+
 const FLOWS = {
+  'acp:kimi': { args: ['login'], stdin: 'ignore', challenge: kimiChallenge },
   codex: { args: ['login', '--device-auth'], stdin: 'ignore', challenge: deviceChallenge },
   claude: { args: ['auth', 'login'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS.claude) },
   'acp:agy': { args: ['acp', '--login'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS['acp:agy']) },
@@ -303,9 +326,23 @@ export class AgentLogin {
   }
 
   async auth(backend, action, loginId, force = false, code = undefined, provider = undefined, type = undefined) {
-    if (!VIEWS[backend]) throw new AgentError('unsupported', 'this backend has no host login');
+    if (backend === 'acp:opencode') {
+      const accounts = () => openCodeAccounts(this.#options(backend).env);
+      if (action === 'logout') {
+        if (typeof provider !== 'string' || provider.startsWith('-') || !accounts().includes(provider))
+          throw new AgentError('bad-request', 'Choose an existing OAuth account.');
+        await this.#signOut(backend, ['auth', 'logout', provider]);
+        if (accounts().includes(provider)) throw new AgentError('auth-command-failed', 'The selected account is still signed in.');
+      } else if (action !== 'status') throw new AgentError('unsupported', 'Use opencode auth login on this host.');
+      const providers = accounts().map(id => ({ id, name: id, via: 'oauth', state: 'ready' }));
+      return { backend, method: 'providers', login: false, providers, auth: providers.length ? 'ok' : 'missing' };
+    }
+    if (!Object.hasOwn(VIEWS, backend)) throw new AgentError('unsupported', 'this backend has no host login');
     if (backend === 'acp:pi') return this.#pi(action, loginId, code, provider, type);
-    if (action === 'logout') throw new AgentError('unsupported', 'this backend signs out in its own CLI');
+    if (action === 'logout') {
+      await this.#signOut(backend, backend === 'claude' ? ['auth', 'logout'] : ['logout']);
+      return { ...VIEWS[backend], state: 'completed', auth: 'missing' };
+    }
     if (loginId !== undefined || action === 'cancel' || action === 'submit') {
       const job = this.#jobs.get(backend);
       if (job === undefined || job.id !== loginId) throw new AgentError('auth-flow-not-found', 'this login is no longer current');
@@ -321,6 +358,7 @@ export class AgentLogin {
     const current = this.#jobs.get(backend);
     const options = this.#options(backend);
     if (action === 'status') {
+      if (backend === 'acp:kimi') return unfinished(current) ? view(current) : { ...KIMI, auth: 'unknown' };
       let auth = 'unknown';
       if (!unfinished(current)) {
         const check = checkStatus(backend, commandOf(backend, this.#bundledClaude, options), this.#stop.signal, undefined, options.env);
@@ -335,7 +373,7 @@ export class AgentLogin {
     if (unfinished(current)) throw new AgentError('auth-busy', `${backend} is already signing in`);
     const job = { id: randomUUID(), backend, state: 'starting', env: options.env };
     this.#jobs.set(backend, job);
-    if (FLOWS[backend].stdin === 'pipe') {
+    if (backend !== 'codex') {
       this.#start(job, command);
       await Promise.race([job.prompted, job.done]);
       return view(job);
@@ -380,8 +418,24 @@ export class AgentLogin {
     return view(job);
   }
 
-  #logout(job, [file, ...args]) {
-    const child = spawn(file, [...args, 'logout'], { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: injectNodeDir(job.env ?? process.env) });
+  async #signOut(backend, args) {
+    if (this.signingIn(backend)) throw new AgentError('auth-busy', 'Sign-in is in progress.');
+    const options = this.#options(backend);
+    const command = commandOf(backend, this.#bundledClaude, options);
+    const job = { backend, state: 'starting', env: options.env };
+    this.#jobs.set(backend, job);
+    try {
+      job.done = backend === 'acp:kimi' ? acpLogout(command, options.env ?? process.env) : this.#logout(job, command, args);
+      const result = await job.done;
+      if (result.code !== 0) throw new AgentError('auth-command-failed', 'Sign-out failed on this host.');
+      this.#onComplete?.(backend);
+    } finally {
+      this.#jobs.delete(backend);
+    }
+  }
+
+  #logout(job, [file, ...args], logout = ['logout']) {
+    const child = spawn(file, [...args, ...logout], { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: injectNodeDir(job.env ?? process.env) });
     job.child = child;
     const stopping = stopOnAbort(child, this.#stop.signal, 10_000);
     job.stop = stopping.stop;
@@ -418,7 +472,7 @@ export class AgentLogin {
         job.stop();
       } else if (found) {
         job.challenge = found;
-        if (found.code) job.secrets = [found.code];
+        if (found.code) job.secrets = [found.url, found.code];
         job.state = 'waiting';
         prompted();
       }

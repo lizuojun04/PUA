@@ -10,7 +10,7 @@
 
 两个包共用 `tooling/desktop/linux/AppRun`。首次启动将随包的 Node.js 、npm 和连接器运行库解到 `$XDG_DATA_HOME/pua/`（默认 `~/.local/share/pua/`）下的版本目录，约需 280 MB。启动器通过 `PUA_NODE_BIN` 告知 Dart 可执行文件的位置。主机程序与数据分别存放在 `~/.pua/host` 和 `~/.pua/agents`，不依赖 AppImage 临时挂载点。
 
-Linux 版通过私有 Node 目录下的 `pua-tools/package.json` 定位连接器依赖。`GET /pua/v1/agent-host?ping=1` 返回 `applicationTools: true`，客户端直接使用 AgentHub 会话通道和带所有者凭据的 `POST /runtime`。DSH 在 Linux 上以 `acp:dsh` 注册，卸载它不影响连接器、授权和其他 Agent。系统已有的 CLI 可通过 `external-enabled` 停用或重新启用，主机在 `disabled-agents/` 保存选择，停用期间跳过扫描并拒绝创建会话。
+Linux 版通过私有 Node 目录下的 `pua-tools/package.json` 定位连接器依赖。`GET /pua/v1/agent-host?ping=1` 返回 `applicationTools: true`，客户端直接使用 AgentHub 会话通道和带所有者凭据的 `POST /runtime`。DSH 在 Linux 上以 `acp:dsh` 注册，卸载它不影响连接器、授权和其他 Agent。已安装的 Agent 可通过 `backend-enabled` 停用或重新启用。主机在 `disabled-agents/` 保存选择，停用期间的扫描只检查程序位置，不启动版本探针或会话。如果程序已被移除，仍可安装并验证版本，安装后维持停用。停用会保留程序、账号及会话记录。卸载只针对主机明确列出的托管组件。
 
 发布包以 Ubuntu 22.04 为构建基线。在该系统准备项目的 Flutter SDK、JDK 和下列工具，再从仓库根目录打包。
 

@@ -313,6 +313,12 @@ Claude Code 和 Codex 可以不登录账号，改用 API Key（官方，或兼�
 
 Key 只上行一次：回执、后端列表和日志都只有末四位 `keyTail`。后端列表的 `claude` / `codex` / `acp:agy` 行在有当前 Key 时带 `apiKey:{id,name}`，所有后端行同时带 `activeChannel:{id,name,transport,protocol,host}|null` 与独立探测的本地 `oauth:'ok'|'missing'|'unknown'`，列表不读凭据库。Claude/Codex 直连地址按适配器规则校验（https，仅 localhost 可 http；不带账号、查询、片段或像 Key 的路径段），不合格报 `api-key-url-invalid`；Key 须为可打印 ASCII，否则 `api-key-invalid`；写不进去报 `api-key-store-failed`；没有该 Key 报 `unknown-api-key`；其他后端报 `unsupported`。
 
+## Agent 管理与登录
+
+`list` 将程序安装状态 `installed` 与 Host 上的启用状态 `enabled` 分开。可用条件是 `installed && enabled !== false`。有 `enabled` 字段才显示启停操作，客户端发送 `backend-enabled`、`backend` 和布尔值 `enabled`。停用和卸载会清除仍指向该 Agent 的默认选择。仅 `install`、`versioned`、`uninstallTarget` 分别授权显示安装、版本选择和卸载入口，卸载时 Host 重新核对目标。
+
+`features.hostLogin` 表示支持 Host 登录流程，`loginHint` 给出需在主机终端执行的命令。会话内登录另由当前会话的能力决定。`features.logout` 为 `account` 时发送 `auth`、`backend`、`action:logout`。为 `provider` 时先用 `action:status` 选择已登录的 OAuth 账号，再携带 `provider` 退出。没有退出能力的 Agent 不显示退出按钮。`logoutNotice:sharedSecrets` 要求确认时告知用户原生程序可能同时清除 MCP 和插件凭据。退出登录不删除 PUA 管理的 API 密钥和模型渠道。
+
 ## pi 主机登录与兼容端点
 
 pi（`acp:pi`）的 `pi auth login` 一定要交互终端，所以桥不跑 CLI，而是用随桥分发的 `lib/agents/pi-auth.js` 起一个 `node` 子进程：从 PATH 上 `pi` 的真实位置（Linux/手机上是 npm 全局 bin 的符号链接，解析到 `…/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js`；Windows 上是 `pi.cmd` 旁边的同一路径）往上找到 `@earendil-works/pi-coding-agent` 包，导入它的 SDK（`ModelRuntime`），做和 CLI 一样的调用：`login(provider, type, interaction, {getDeviceId})`，成功后按 CLI 的做法刷新该提供方的模型目录（15 秒上限）。代理照 CLI 读 `settings.json` 的 `httpProxy`。凭据由 pi 自己写进 `<agent 目录>/auth.json`（`PI_CODING_AGENT_DIR`，默认 `~/.pi/agent`）。PATH 上没有 `pi` 报 `not-installed`；有 `pi` 但找不到 SDK 包（比如独立二进制）时 `auth:'unknown'`、`providers:[]`，`login` 报 `auth-command-failed`。
@@ -392,7 +398,7 @@ models.json 里写成：
 
 Kimi Code（`acp:kimi`）和 ZCode（`acp:zcode`）沿用 `npm-global` 按需安装、卸载和标准 ACP 会话。Kimi Code 使用 `@moonshot-ai/kimi-code` 的 `kimi acp`。ZCode 使用社区包 `zcode-app-cli` 和 `zcode-acp-server`，以 `zcode-acp server` 启动，初始模式为 `guarded`。两者的直连渠道需要 OpenAI Chat Completions 地址和模型名，网关模式使用本地端点。Kimi 通过进程环境接收配置，ZCode 使用专属 `channel-homes/zcode/.zcode/v2/provider_config.json`，解除绑定时只移除渠道文件，保留会话。
 
-一个 API Key 只填一次，交给能用它的各个 Agent（覆盖 `claude`、`codex`、`acp:agy`、`acp:pi`、`acp:gemini`、`acp:opencode`、`acp:qwen` 以及全部自定义 `acp:custom-*`）。主机上有一份渠道登记（`<数据根>/model-channels.json`，0600，临时文件改名写入）：每个渠道有 `id`、`name`、按协议分的地址 `endpoints`、模型 id 列表 `models`，可选 `note`、`modelSlots`（`default`/`opus`/`sonnet`/`haiku`/`fast`/`subagent`）、`authHeader`（`auto|bearer|x-api-key|x-goog-api-key`）、`headers`、`extraEnv`、`transport`（`gateway|direct`，缺省 `direct`）、`fallbackIds`、`piProvider` 与 `dsh`（App 同步给 DSH 引擎的路由标记），以及非原生存储 ACP 后端的 `bindings`。渠道 Key 存 DSH 凭据库，按 `dataRoot` 哈希前缀隔离（`CHANNEL_PUA_CH_<HASH8>_<ID>_TOKEN`），避免 Bridge 与独立 `agent-host` 互踩；回执只有末四位 `keyTail`。
+一个 API Key 只填一次，交给能用它的各个 Agent（覆盖 `claude`、`codex`、`acp:agy`、`acp:pi`、`acp:opencode`、`acp:kimi`、`acp:zcode`、`acp:dsh` 以及全部自定义 `acp:custom-*`）。主机上有一份渠道登记（`<数据根>/model-channels.json`，0600，临时文件改名写入）：每个渠道有 `id`、`name`、按协议分的地址 `endpoints`、模型 id 列表 `models`，可选 `note`、`modelSlots`（`default`/`opus`/`sonnet`/`haiku`/`fast`/`subagent`）、`authHeader`（`auto|bearer|x-api-key|x-goog-api-key`）、`headers`、`extraEnv`、`transport`（`gateway|direct`，缺省 `direct`）、`fallbackIds`、`piProvider` 与 `dsh`（App 同步给 DSH 引擎的路由标记），以及非原生存储 ACP 后端的 `bindings`。渠道 Key 存 DSH 凭据库，按 `dataRoot` 哈希前缀隔离（`CHANNEL_PUA_CH_<HASH8>_<ID>_TOKEN`），避免 Bridge 与独立 `agent-host` 互踩；回执只有末四位 `keyTail`。
 
 协议：`anthropic`（Anthropic Messages）、`openai`（OpenAI Chat Completions）、`responses`（OpenAI Responses）、`gemini`（Gemini API）。空地址 `''` 在直连模式下允许用于 `gemini`（Google 官方），在 `transport:'gateway'` 下允许用于全部四种协议（分别默认对应各官方基址），且网关模式额外放行私有局域网 HTTP（`10.*`/`192.168.*`/`172.16-31.*`/`[::1]`/`*.local`），公网 HTTP 仍报 `api-key-url-invalid`。
 
@@ -410,16 +416,16 @@ Kimi Code（`acp:kimi`）和 ZCode（`acp:zcode`）沿用 `npm-global` 按需安
 渠道 id 字段叫 `channelId`，不叫 `id`：`id` 是 Agent channel 请求自己的。
 
 - `C = {id,name,endpoints:{anthropic?,openai?,responses?,gemini?},models:[string],keyTail,piProvider?,dsh?,note?,modelSlots?,authHeader?,headers?,extraEnv?,transport?,fallbackIds?,hasKey?,fits:[backend],uses:[backend]}`（空/默认可选字段在视图中省略以兼容旧客户端；缺 Key 时显式带 `hasKey:false`）。
-- `T = {backend,label,installed,mode:'one'|'many',active:id|null,account,oauth:'ok'|'missing'|'unknown',oauthDetail?,nativeProtocol,gatewayActive,liveCount}`，覆盖当前已注册的全部内置后端与自定义 `acp:custom-*`。`oauth` 独立只读探测各 CLI 本地凭据文件（`claude`/`codex`/`acp:pi`/`acp:gemini`/`acp:qwen`/`acp:opencode`；`acp:agy` 缺缓存态时为 `unknown`），不因第三方渠道激活而被屏蔽。列出渠道不启动任何 Agent 或网关。
+- `T = {backend,label,installed,mode:'one'|'many',active:id|null,account,oauth:'ok'|'missing'|'unknown',oauthDetail?,nativeProtocol,gatewayActive,liveCount}`，覆盖当前已注册的全部内置后端与自定义 `acp:custom-*`。`oauth` 独立只读探测各 CLI 本地凭据文件（`claude`/`codex`/`acp:pi`/`acp:opencode`；`acp:agy` 缺缓存态时为 `unknown`），不因第三方渠道激活而被屏蔽。列出渠道不启动任何 Agent 或网关。
 
 `fits`（哪些 Agent 能用）由 `transport` 与协议决定：
 - `transport:'gateway'`：只要渠道含至少一个端点，全部单路由后端及自定义 ACP 均可跨协议接入本地回环网关（`http://127.0.0.1:<port>/gw/<slug>` + 回环令牌）；`acp:pi` 还需至少一个模型 id（`models` 或 `modelSlots.default`）。
-- `transport:'direct'`（缺省）：`claude` 要 `anthropic`，`codex` 要 `responses`，`acp:agy` 与 `acp:gemini` 要 `gemini`（空串表官方，非空表自定义基址），`acp:qwen` 要 `openai`，`acp:opencode` 与 `acp:custom-*` 有任一端点即可；`acp:pi` 优先保留 `auth.json` 中已有 OAuth（有 OAuth 且带端点与模型时改写 `models.json`，纯 `piProvider` 写入前备份至 DSH 凭据库并在解绑时恢复与清除）。
+- `transport:'direct'`（缺省）：`claude` 要 `anthropic`，`codex` 要 `responses`，`acp:agy` 要 `gemini`（空串表官方，非空表自定义基址），`acp:kimi` 和 `acp:zcode` 要 `openai`，`acp:opencode` 与 `acp:custom-*` 有任一端点即可；`acp:pi` 优先保留 `auth.json` 中已有 OAuth（有 OAuth 且带端点与模型时改写 `models.json`，纯 `piProvider` 写入前备份至 DSH 凭据库并在解绑时恢复与清除）。
 
 `channel-use` 生效与热切语义：
 - `claude` / `codex` / `acp:agy`：切换渠道时清理同一后端下其他托管渠道的残留行与孤儿 tokenRef。Claude 将 6 槽 `modelSlots` 分别映射至 `ANTHROPIC_MODEL`、`ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU,FABLE}_MODEL`、`CLAUDE_CODE_SUBAGENT_MODEL`，直连模式同时将 `headers` 写入 `ANTHROPIC_CUSTOM_HEADERS`；网关模式下原生存储只写入回环地址与回环令牌，且每次开新会话前自动同步主机重启后的新回环端口与令牌。
 - `acp:pi`（`mode:'many'`）：网关模式下只往 `models.json` 写入回环地址（独立路由 `acp:pi:<channelId>`）与回环令牌，绝不把真 Key 落盘，也不碰 `auth.json`。
-- `acp:gemini` / `acp:opencode` / `acp:qwen` / `acp:custom-*`：通过动态 `spec.env` Proxy（与 `acp:qwen` 动态 `spec.args` `--auth-type openai`）及 `<数据根>/channel-homes/<slug>/`（0700）隔离配置注入，不改写用户本机 OAuth 凭据；`acp:gemini` 同时 unset 冲突父变量 `GOOGLE_API_KEY` / `GOOGLE_GENAI_USE_VERTEXAI`；`acp:opencode` 使用自定义 provider ID `pua-<id>` 与 `{env:DSH_GO_OPENCODE_API_KEY}` 引用避免明文落盘与内置 OAuth 劫持；`acp:custom-*` 以不可枚举 `env` getter 保持 `Object.keys(spec)` 契约不变。
+- `acp:opencode` / `acp:custom-*`：通过动态 `spec.env` Proxy及 `<数据根>/channel-homes/<slug>/`（0700）隔离配置注入，不改写用户本机 OAuth 凭据；`acp:opencode` 使用自定义 provider ID `pua-<id>` 与 `{env:DSH_GO_OPENCODE_API_KEY}` 引用避免明文落盘与内置 OAuth 劫持；`acp:custom-*` 以不可枚举 `env` getter 保持 `Object.keys(spec)` 契约不变。
 - 热切与重启：当 `backend` 已有 live 会话时，若这些会话均经由网关启动且切后仍走网关（非 `acp:pi`），直接刷新网关路由并回报 `hotSwitched:true, restartRequired:false, closedLive:0`；否则当 `restartLive:true` 时关闭该后端全部 live 会话并回报 `closedLive:n`，未设 `restartLive` 时回报 `restartRequired:true`。
 
 改 Key、地址、模型或传输模式会重新应用至所有在用 Agent（不再适合的撤掉）并通知网关清冷却；删除渠道先从所有 Agent 撤掉并清理其他渠道对它的 `fallbackIds` 引用。`api-keys` 系列旧 op 照常工作，列出渠道时自动收编未登记的旧行（忽略指向 `127.0.0.1/gw/` 的网关行）。
@@ -428,7 +434,7 @@ Kimi Code（`acp:kimi`）和 ZCode（`acp:zcode`）沿用 `npm-global` 按需安
 
 ```json
 {"op":"channel-save","name":"DeepSeek","endpoints":{"anthropic":"https://api.deepseek.com/anthropic","openai":"https://api.deepseek.com"},"models":["deepseek-chat"],"transport":"gateway","key":"sk-…"}
-→ {"channel":{"id":"deepseek","name":"DeepSeek","endpoints":{"anthropic":"https://api.deepseek.com/anthropic","openai":"https://api.deepseek.com"},"models":["deepseek-chat"],"keyTail":"wxyz","transport":"gateway","fits":["claude","codex","acp:agy","acp:pi","acp:gemini","acp:opencode","acp:qwen"],"uses":[]}}
+→ {"channel":{"id":"deepseek","name":"DeepSeek","endpoints":{"anthropic":"https://api.deepseek.com/anthropic","openai":"https://api.deepseek.com"},"models":["deepseek-chat"],"keyTail":"wxyz","transport":"gateway","fits":["claude","codex","acp:agy","acp:pi","acp:opencode","acp:kimi","acp:zcode","acp:dsh"],"uses":[]}}
 {"op":"channel-use","channelId":"deepseek","backend":"claude","on":true}
 → {"channel":{…,"uses":["claude"]},"channels":[…],"targets":[…],"gateway":{"running":true,"host":"127.0.0.1","port":43210,"routes":[]},"hotSwitched":false,"restartRequired":false,"closedLive":0}
 {"op":"channel-use","channelId":null,"backend":"claude","restartLive":true}

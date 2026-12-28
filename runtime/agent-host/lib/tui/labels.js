@@ -1,3 +1,5 @@
+export const availableAgent = agent => agent.installed && agent.enabled !== false;
+
 const effortLabels = new Map([
   ['', 'Provider default'],
   ['default', 'Default'],

@@ -567,10 +567,7 @@ export class AgentHub {
         installable: !!(backend.distribution || installationOf(backend.id, module)),
         custom: this.#registry.policy(backend.id).custom, bundled: backend.bundled,
       });
-      if (existsSync(this.#disabledFile(backend.id))) {
-        return { features, id: backend.id, label: backend.descriptor.label, kind: this.#registry.policy(backend.id).kind,
-          installed: false, status: 'not-installed', externalEnabled: false };
-      }
+      const enabled = !existsSync(this.#disabledFile(backend.id));
       const host = this.#host(backend.id, cwd, locale, undefined, { envSnapshot });
       const lang = host.locale();
       let cached = this.#detected.get(backend.id);
@@ -588,7 +585,11 @@ export class AgentHub {
         const { hint, diagnostic, drift, ...facts } = cached.detection;
         detection = facts;
       }
-      if (selected && !cacheFresh && !backend.bundled) {
+      if (!enabled) {
+        // Never launch a disabled binary, including for version probes.
+        const found = detection ?? this.#locateFast(backend, module, envSnapshot);
+        detection = { ...found, installed: found.installed || (found.cliFound && found.status === 'checking'), status: 'disabled' };
+      } else if (selected && !cacheFresh && !backend.bundled) {
         if (fast) {
           detection = this.#locateFast(backend, module, envSnapshot);
           if (detection.status === 'checking' && cached?.detection.installed &&
@@ -619,19 +620,19 @@ export class AgentHub {
         ...(detection ?? { unknown: true }),
         ...(overridePath ? { overridePath } : {}),
         ...(this.#registry.policy(backend.id).loginInSession === false ? { loginInSession: false } : {}),
-        ...(uninstall ? { uninstallTarget: uninstall.target }
-          : detection?.installed && !backend.bundled && !this.#registry.policy(backend.id).custom ? { externalEnabled: true } : {}),
+        ...(uninstall && { uninstallTarget: uninstall.target }),
+        ...((!enabled || detection?.installed) && { enabled }),
         ...(install ? { install: { kind: install.kind, version: install.version } } : {}),
         ...(apiKey ? { apiKey } : {}),
         activeChannel,
         oauth,
-        resumable: this.#registry.policy(backend.id).kind === 'acp' ? detection?.installed === true : backend.catalog !== undefined,
+        resumable: enabled && (this.#registry.policy(backend.id).kind === 'acp' ? detection?.installed === true : backend.catalog !== undefined),
       };
     }));
 
     const rows = await rowsPromise;
     for (const row of rows) {
-      if (versionTarget(row, module, this.#dataRoot, this.#cliEnv.cachedEnv())) row.versioned = true;
+      if ((row.enabled !== false || row.install) && !row.features.bundled && versionTarget(row, module, this.#dataRoot, this.#cliEnv.cachedEnv())) row.versioned = true;
     }
     if (only?.length !== 0 && !fast) this.hive?.look();
     return { backends: rows };
@@ -790,6 +791,8 @@ export class AgentHub {
   async removeCustomAgent(id) {
     const { backends } = await this.#backends();
     await this.#custom.remove(id);
+    await rm(this.#disabledFile(id), { force: true });
+    await this.state.preferences({ defaultAgent: null }, id);
     backends.delete(id);
     this.#specs.delete(id);
     this.#baseCommands.delete(id);
@@ -862,7 +865,7 @@ export class AgentHub {
     return {
       backend: id,
       label: backend.descriptor.label,
-      installed: detection?.installed ?? this.#installedOnDisk(id),
+      installed: !existsSync(this.#disabledFile(id)) && (detection?.installed ?? this.#installedOnDisk(id)),
       mode: this.#registry.policy(id).multiple ? 'many' : 'one',
       active,
       account: detection?.auth ?? 'unknown',
@@ -1083,7 +1086,7 @@ export class AgentHub {
     }
   }
 
-  async setExternalEnabled(backendId, enabled) {
+  async setBackendEnabled(backendId, enabled) {
     return this.#removeOrToggle(backendId, { enabled });
   }
 
@@ -1109,9 +1112,6 @@ export class AgentHub {
       const adapter = backends.get(backendId);
       const plan = adapter.distribution?.uninstall() ?? uninstallPlan(backendId, this.#dataRoot);
       if (enabled !== undefined) {
-        if (!enabled && (plan || adapter.bundled || this.#registry.policy(backendId).custom)) {
-          throw new AgentError('uninstall-unavailable', 'This agent is managed separately');
-        }
         try {
           if (enabled) await rm(this.#disabledFile(backendId), { force: true });
           else {
@@ -1122,6 +1122,7 @@ export class AgentHub {
         } catch { throw new AgentError('agent-setting-failed', 'Cannot save agent availability'); }
         this.#invalidateCatalog(backendId);
         this.#invalidateDetection(backendId);
+        if (!enabled) await this.state.preferences({ defaultAgent: null }, backendId);
         return { enabled };
       }
       if (!plan || plan.target !== target) throw new AgentError('uninstall-unavailable', 'Installation changed or not managed');
@@ -1129,7 +1130,9 @@ export class AgentHub {
         await this.#registry.stop(backendId);
         await adapter.focus?.(false);
         await plan.remove(AbortSignal.any([this.#stopInstall.signal, AbortSignal.timeout(60000)]));
+        await rm(this.#disabledFile(backendId), { force: true });
         this.#registry.policy(backendId).afterRemove?.(module);
+        await this.state.preferences({ defaultAgent: null }, backendId);
         return { removed: true };
       } catch (error) {
         throw new AgentError('uninstall-failed', cleanAgentDiagnostic(error.message));
@@ -1192,7 +1195,7 @@ export class AgentHub {
     if (!refresh && ifRevision === revision) return { revision };
     const rows = await this.list({ only: backend ? [backend] : undefined, refresh });
     const env = this.#cliEnv.cachedEnv();
-    const updates = await Promise.all(rows.filter(row => !row.features.bundled && (row.installed || this.#installing.has(row.id)) && (!backend || row.id === backend)).map(async row => {
+    const updates = await Promise.all(rows.filter(row => row.enabled !== false && !row.features.bundled && (row.installed || this.#installing.has(row.id)) && (!backend || row.id === backend)).map(async row => {
       const checked = await this.#updates.check(row, this.#vendor, this.#dataRoot, env, refresh);
       this.notifications?.events.update(row, checked?.info);
       const job = this.#installing.get(row.id);
@@ -1223,9 +1226,10 @@ export class AgentHub {
     };
     let row, update, sync;
     const policy = this.#registry.policy(id);
-    if (!network && !login && (job.kind === 'version' || job.kind === 'update' || reload || vendorReady(module))) {
+    if (!network && !login && (job.kind === 'version' || job.kind === 'update' || reload || vendorReady(module) || existsSync(this.#disabledFile(id)))) {
       const rows = await this.list({ only: [id], refresh: true });
       row = rows.find(item => item.id === id);
+      if (row?.enabled === false && !(row.install && (job.kind === 'install' || job.kind === 'version'))) this.#checkEnabled(id);
       if (!row || ((job.kind === 'update' || reload) && !row.installed))
         throw new AgentError('update-unavailable', 'The selected installation changed.');
       const env = this.#cliEnv.cachedEnv();
@@ -1287,7 +1291,6 @@ export class AgentHub {
   }
 
   async install(backendId, onProgress, kind = 'install', version) {
-    this.#checkEnabled(backendId);
     const { module, backends } = await this.#backends();
     const backend = backends.get(backendId);
     if (!backend || (kind !== 'install' && (backend.bundled || this.#registry.policy(backendId).bundled)) || (kind === 'install' && !backend.distribution && !installationOf(backendId, module)))
@@ -2426,10 +2429,19 @@ export class AgentHub {
     this.#checkEnabled(backend);
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     const request = () => this.#login.auth(backend, action, loginId, force, code, provider, type);
-    if (loginId === undefined && (action === 'login' || (action === 'logout' && this.#registry.policy(backend).multiple))) {
+    if (action === 'logout') {
+      const mode = this.#registry.policy(backend).logout;
+      if (!mode || loginId !== undefined) throw new AgentError('unsupported', 'This agent does not support this sign-out request.');
+      if (mode === 'account' && provider !== undefined) throw new AgentError('bad-request', 'This login has no provider selection.');
+    }
+    if (loginId === undefined && (action === 'login' || action === 'logout')) {
       const first = Promise.withResolvers();
       const job = { kind: 'login', logout: action === 'logout', listeners: new Set(), authenticate: async () => {
         const state = await request();
+        if (job.logout) {
+          job.result = state;
+          return true;
+        }
         job.loginId = state.loginId;
         if (this.#login.signingIn(backend)) {
           first.resolve(state);
@@ -2439,7 +2451,7 @@ export class AgentHub {
         job.cancelled = this.#login.cancelled(backend);
         job.failed = !this.#login.changed(backend);
         job.result = state;
-        return action === 'logout' || this.#login.changed(backend);
+        return this.#login.changed(backend);
       } };
       const done = this.#reserve({ id: backend }, this.#vendor, job);
       done.then(() => first.resolve(job.result), error => {
@@ -2782,7 +2794,7 @@ export class AgentHub {
     let rows = await this.list({ only: [] });
     const missing = rows.filter(row => row.unknown).map(row => row.id);
     if (missing.length) rows = await this.list({ only: missing });
-    const agents = rows.filter(row => row.installed && row.auth !== 'missing').map(({ id, label }) => ({ id, label }));
+    const agents = rows.filter(row => row.enabled !== false && row.installed && row.auth !== 'missing').map(({ id, label }) => ({ id, label }));
     const sessions = [...this.#live.values()].map(live => ({
       agent: live.backendId,
       busy: live.session.status !== 'idle' || !!live.activeTurn,

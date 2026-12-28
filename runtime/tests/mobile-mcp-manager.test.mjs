@@ -65,8 +65,8 @@ test('all adapters use session-scoped MCP loans, including native DSH', { skip: 
   const { dir, access } = await setup(t);
   const server = new PeerServer(dir);
   try {
-    for (const id of ['codex','claude','acp:agy','acp:kimi','acp:zcode','acp:opencode','acp:gemini',
-      'acp:qwen','acp:pi','acp:dsh','acp:custom-example']) {
+    for (const id of ['codex','claude','acp:agy','acp:kimi','acp:zcode','acp:opencode',
+      'acp:pi','acp:dsh','acp:custom-example']) {
       const loan = await server.lend(access, id);
       assert.deepEqual(loan.servers.map(s => s.name), ['pua_mcp']);
       assert.ok(!loan.servers[0].trusted);
@@ -126,17 +126,17 @@ test('identical CLI entries migrate to one instance only after the updated previ
   process.env.HOME = dir;
   t.after(() => { process.env.HOME = previous; });
   const options = { dir, anchor, access, workspaces: [] };
-  for (const [folder, file] of [['.kimi','mcp.json'],['.gemini','settings.json']]) {
-    await mkdir(join(dir,folder));
+  for (const [folder, file] of [['.kimi','mcp.json'],['.pi/agent','mcp.json']]) {
+    await mkdir(join(dir,folder), {recursive:true});
     await writeFile(join(dir,folder,file), JSON.stringify({ mcpServers: { demo: { command: 'demo' } } }));
   }
   const { found } = await importServers(options);
-  const first = found.find(r => r.agent === 'acp:kimi'), other = found.find(r => r.agent === 'acp:gemini');
+  const first = found.find(r => r.agent === 'acp:kimi'), other = found.find(r => r.agent === 'acp:pi');
   await importServers(options, first.id);
   await assert.rejects(importServers(options, other.id), /mcp-conflict/);
-  const second = (await importServers(options)).found.find(r => r.agent === 'acp:gemini');
+  const second = (await importServers(options)).found.find(r => r.agent === 'acp:pi');
   assert.equal(second.merge, 'demo');
   await importServers(options, second.id);
-  assert.deepEqual((await access.list()).servers.filter(s => s.source === 'mobile').map(s => s.agents), [['acp:kimi','acp:gemini']]);
+  assert.deepEqual((await access.list()).servers.filter(s => s.source === 'mobile').map(s => s.agents), [['acp:kimi','acp:pi']]);
   assert.deepEqual((await importServers(options)).found.filter(s => s.name === 'demo'), []);
 });

@@ -229,7 +229,7 @@ class _ScanState extends ConsumerState<_Scan> {
     final backends = [
       for (final backend in snapshot?.value?.backends ?? const <AgentBackendInfo>[])
         if (!backend.acp ||
-            backend.installed ||
+            backend.available ||
             backend.cliFound ||
             backend.isChecking ||
             backend.installVersion != null ||
@@ -505,7 +505,7 @@ class _AgentRow extends ConsumerWidget {
     final updatable = !backend.isChecking && backend.stale && agentBackendCanInstall(backend);
     final installable =
         !backend.installed && !backend.isChecking && !showBroken && !backend.stale && backend.installVersion != null;
-    final signIn = backend.installed && backend.signInMissing;
+    final signIn = backend.signInMissing;
     final String about;
     if (backend.isChecking) {
       about = [

@@ -10,6 +10,15 @@ export async function checkUpdates(app, refresh = false) {
   return updates;
 }
 
+export function installDetails(backend, detail) {
+  return [
+    detail,
+    backend.features?.installNotice === 'thirdParty' &&
+      'Community packages run on this host and can access the selected model and workspace.',
+    backend.enabled === false && 'The agent will remain disabled after installation.',
+  ].filter(Boolean).join('\n');
+}
+
 export async function maintenance(app, b, list, reload = false, exact = false) {
   const { ui, link } = app;
   let version;
@@ -20,7 +29,7 @@ export async function maintenance(app, b, list, reload = false, exact = false) {
       option((v === current ? '✓ ' : '  ') + v, v, v === latest ? 'Latest' : '')), current && 'Current · ' + current);
     if (version === current) throw cancel;
     await ui.confirm('Install ' + b.label + ' on ' + app.host + '?',
-      (current ? current + ' → ' : '') + version + '\nIdle sessions will reconnect. Finish active tasks first.');
+      installDetails(b, current ? current + ' → ' + version + '\nIdle sessions will reconnect. Finish active tasks first.' : version));
   } else if (!reload) {
     const { updates } = await app.call('backend-updates', { backend: b.id, refresh: true });
     if (link !== app.link) throw cancel;
@@ -40,8 +49,8 @@ export async function maintenance(app, b, list, reload = false, exact = false) {
     }
     version = info.latest;
     await ui.confirm('Update ' + b.label + ' on ' + app.host + '?',
-      (info.source === 'managed' ? 'PUA managed' : 'External') + ' · ' + info.current + ' → ' + version +
-      '\nIdle sessions will reconnect. Finish active tasks first.');
+      installDetails(b, (info.source === 'managed' ? 'PUA managed' : 'External') + ' · ' + info.current + ' → ' + version +
+      '\nIdle sessions will reconnect. Finish active tasks first.'));
   } else {
     await ui.confirm('Reload ' + b.label + ' on ' + app.host + '?',
       'Refresh the runtime after an external update or sign-in. Idle sessions will reconnect.');

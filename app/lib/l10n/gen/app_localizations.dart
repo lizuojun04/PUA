@@ -6479,8 +6479,38 @@ abstract class L10n {
   /// No description provided for @agentExternalHint.
   ///
   /// In zh, this message translates to:
-  /// **'此 Agent 由外部安装。停用只影响 PUA，保留系统中的程序、账号和会话。'**
+  /// **'停用只影响 PUA，保留主机中的程序、账号和会话。'**
   String get agentExternalHint;
+
+  /// No description provided for @agentLogout.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出登录'**
+  String get agentLogout;
+
+  /// No description provided for @agentSignedOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'已退出登录'**
+  String get agentSignedOut;
+
+  /// No description provided for @agentLogoutHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出此主机上的官方账号。保留 PUA 的 API 密钥和模型渠道配置。'**
+  String get agentLogoutHint;
+
+  /// No description provided for @agentLogoutSecrets.
+  ///
+  /// In zh, this message translates to:
+  /// **'原生 CLI 还可能清除已保存的 MCP 登录和插件密钥。'**
+  String get agentLogoutSecrets;
+
+  /// No description provided for @agentNoAccount.
+  ///
+  /// In zh, this message translates to:
+  /// **'此主机没有已登录的账号。'**
+  String get agentNoAccount;
 
   /// No description provided for @agentExternalUpdating.
   ///

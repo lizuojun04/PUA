@@ -263,5 +263,5 @@ export function withCodexMaintenance(source) {
   if (source.split(marker).length !== 2 || !source.includes('function acquireCodexHub('))
     throw Error('Review Codex app-server maintenance integration');
   return Buffer.from(source.replace(marker, '    get pid() { return transport?.pid; },\n' + marker) +
-    '\nexport { acquireCodexHub };\nexport function codexHubPids() { return [...registry.values()].map(hub => hub.pid); }\n');
+    '\nexport { acquireCodexHub, withAcpAgent };\nexport function codexHubPids() { return [...registry.values()].map(hub => hub.pid); }\n');
 }

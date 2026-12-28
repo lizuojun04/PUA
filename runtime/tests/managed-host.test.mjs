@@ -108,13 +108,13 @@ test('external CLI availability survives restart and never deletes the executabl
   let hub = open();
   const status = async () => (await hub.list({ only: ['codex'], refresh: true })).find(row => row.id === 'codex');
   try {
-    assert.equal((await status()).externalEnabled, true);
-    await hub.setExternalEnabled('codex', false);
+    assert.equal((await status()).enabled, true);
+    await hub.setBackendEnabled('codex', false);
     await hub.dispose();
     hub = open();
-    assert.equal((await status()).externalEnabled, false);
+    assert.equal((await status()).enabled, false);
     await assert.rejects(hub.start({ backendId: 'codex', target: { kind: 'create', cwd: dataRoot } }), { code: 'agent-disabled' });
-    await hub.setExternalEnabled('codex', true);
+    await hub.setBackendEnabled('codex', true);
     assert.equal((await status()).installed, true);
     assert.equal(await readFile(path, 'utf8'), 'external');
   } finally { await hub.dispose(); }

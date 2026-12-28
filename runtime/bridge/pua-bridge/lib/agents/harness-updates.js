@@ -6,10 +6,6 @@ import { installPrefix, uninstallPlan } from './agent-uninstall.js';
 import { claudeSdkInstalledVersion } from './claude-sdk.js';
 import { AgentError } from './errors.js';
 
-const externalPackages = {
-  'acp:gemini': '@google/gemini-cli', 'acp:opencode': 'opencode-ai',
-  'acp:qwen': '@qwen-code/qwen-code', 'acp:dsh': '@deepseek-ai/dsh',
-};
 const versionPattern = /^\d+\.\d+\.\d+(?:-[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*)?$/;
 
 export function compareVersions(a, b) {
@@ -58,7 +54,7 @@ function targetOf(row, module, root, env) {
   }
   if (!row.overridePath && id === 'codex' && sameFile(file, join(env.CODEX_HOME || join(homedir(), '.codex'), 'packages/standalone/current/bin/codex')))
     return { ...base, standalone: true, packages: ['@openai/codex'] };
-  const packages = spec?.packages?.map(p => p.name) ?? (externalPackages[id] && [externalPackages[id]]);
+  const packages = spec?.packages?.map(p => p.name) ?? (id === 'acp:dsh' ? ['@deepseek-ai/dsh'] : undefined);
   if (packages) return { ...base, packages, prefix: managed ? installPrefix : undefined };
 }
 

@@ -7,6 +7,7 @@ import { inspectCodex } from './codex-maintenance.js';
 import { codexImage, codexPreview } from './codex-preview.js';
 import { dshReplay, steerDsh } from './dsh-steer.js';
 import { dshHistory } from './dsh-history.js';
+import { channelAdapter } from './channel-adapters.js';
 import { CHANNEL_EFFORT_LEVELS } from './channels.js';
 
 const standard = ['default', 'bypassPermissions'];
@@ -70,11 +71,13 @@ const adapters = {
 
 export function adapterPolicy(id, policy) {
   const kind = id.startsWith('acp:') ? 'acp' : 'native';
-  return { kind, queueInHub: kind === 'acp', steer: false, custom: id.startsWith('acp:custom-'), ...adapters[id], ...policy };
+  return { kind, channelBinding: !!channelAdapter(id), queueInHub: kind === 'acp', steer: false, custom: id.startsWith('acp:custom-'), ...adapters[id], ...policy };
 }
 
 export function describeHarness(policy, { installable, custom, bundled }) {
   return {
+    hostLogin: !!policy.managedLogin, logout: policy.logout, logoutNotice: policy.logoutNotice,
+    loginHint: policy.loginHint, channelBinding: policy.channelBinding,
     installable, sessionSource: policy.sessionChannel, bundled: Boolean(bundled || policy.bundled),
     steer: policy.steer, supportsApiKey: !!policy.apiKeyForm, apiKeyForm: policy.apiKeyForm,
     signOutBeforeLogin: policy.signOutBeforeLogin, loginCode: policy.loginCode,

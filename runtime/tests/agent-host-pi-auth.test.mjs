@@ -253,7 +253,7 @@ test('pi is signed in on the host, not in its session', async () => {
     assert.deepEqual(rows, { claude: false, codex: true, 'acp:pi': false, 'acp:agy': true });
     const commands = createAgentCommands(hub);
     assert.equal((await runAgentCommand(commands, { op: 'auth', backend: 'acp:pi', action: 'login', type: 'token' })).error.code, 'bad-request');
-    assert.equal((await runAgentCommand(commands, { op: 'auth', backend: 'codex', action: 'logout' })).error.code, 'unsupported');
+    assert.equal((await runAgentCommand(commands, { op: 'auth', backend: 'codex', action: 'logout', loginId: 'stale' })).error.code, 'unsupported');
   } finally {
     await hub.dispose();
     rmSync(root, { recursive: true, force: true });

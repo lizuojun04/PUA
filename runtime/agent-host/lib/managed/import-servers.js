@@ -16,7 +16,6 @@ function convert(item, agent, project) {
   const type = item.type ?? item.transport;
   const url = item.serverUrl ?? item.httpUrl ?? item.url;
   if (item.serverUrl && agent && agent !== 'acp:agy' || item.httpUrl && agent === 'acp:agy') return;
-  if (item.url && ['acp:gemini','acp:qwen'].includes(agent) && !type) return; // Legacy SSE
   if (item.cwd && typeof item.cwd !== 'string') return;
   if (item.command && typeof item.command !== 'string' && !Array.isArray(item.command)) return;
   if (url != null) {
@@ -81,7 +80,7 @@ export async function importServers({ dir, anchor, access, workspaces = new Set(
   const managed = await access.managed();
   const found = [], sources = [];
   for (const source of locations(dir, workspaces)) {
-    const { file, agent, format, sharedWith } = source;
+    const { file, agent, format } = source;
     let raw, parsed, linked;
     try {
       const meta = await lstat(file);
@@ -127,7 +126,7 @@ export async function importServers({ dir, anchor, access, workspaces = new Set(
         if (pick) {
           if (status !== 'ready') throw new Error('mcp-conflict');
           const targetAgent = grant ?? agent;
-          if (targetAgent !== agent && !sharedWith?.includes(targetAgent)) throw Error('mcp-conflict');
+          if (targetAgent !== agent) throw Error('mcp-conflict');
           const remove = () => replace(dir, file, raw, text);
           if (merge) {
             await access.save({ ...existing, agents: [...new Set([...existing.agents, targetAgent])] }, remove);
@@ -139,7 +138,7 @@ export async function importServers({ dir, anchor, access, workspaces = new Set(
         const target = settings?.url ? new URL(settings.url).hostname :
           settings?.command && !/\s/.test(settings.command) ? basename(settings.command) : undefined;
         const reason = linked ? 'symlink' : inactive || item?.disabled || item?.enabled === false ? 'disabled' : undefined;
-        found.push({ id, name, agent, sharedWith, file, project, target, transport: settings?.transport,
+        found.push({ id, name, agent, file, project, target, transport: settings?.transport,
           status, reason, merge: merge ? match.name : undefined });
       }
     }

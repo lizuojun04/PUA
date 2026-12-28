@@ -11,6 +11,7 @@ import { cleanAgentDiagnostic } from './diagnostics.js';
 import { installPackages, runManager } from './package-install.js';
 
 const CODEX_VERSION = '0.177.4';
+const OPENCODE_VERSION = '1.19.6';
 const KIMI_VERSION = '2.10.1';
 const ZCODE_VERSION = '4.2.1-55';
 const PI_VERSION = '1.10.0';
@@ -36,6 +37,7 @@ export function installationOf(id, module) {
   if (id === 'acp:dsh' && managedPrefix) return { kind: 'npm-global', version: '0.3.0-rc.4',
     packages: [{ name: '@deepseek-ai/dsh', version: '0.3.0-rc.4' }] };
   if (id === 'codex') return { kind: 'npm-global', version: CODEX_VERSION, packages: [{ name: '@openai/codex', version: CODEX_VERSION }] };
+  if (id === 'acp:opencode') return { kind: 'npm-global', version: OPENCODE_VERSION, packages: [{ name: 'opencode-ai', version: OPENCODE_VERSION }] };
   if (id === 'acp:kimi') return { kind: 'npm-global', version: KIMI_VERSION, packages: [{ name: '@moonshot-ai/kimi-code', version: KIMI_VERSION }] };
   if (id === 'acp:zcode') {
     return { kind: 'npm-global', version: ZCODE_VERSION,

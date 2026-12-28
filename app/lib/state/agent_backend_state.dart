@@ -140,7 +140,7 @@ final activeAgentBackendProvider = Provider<String?>((ref) {
   final snapshot = ref.watch(agentBackendsProvider).value;
   final installed = snapshot == null ? ref.watch(knownAgentsProvider) : knownAgentsFromBackends(snapshot.backends);
   if (choice != null &&
-      (snapshot == null || snapshot.backends.any((b) => b.id == choice && (b.installed || b.isChecking)))) {
+      (snapshot == null || snapshot.backends.any((b) => b.id == choice && (b.available || b.isChecking)))) {
     return choice;
   }
   return installed.where((a) => !a.signInMissing).firstOrNull?.id ?? installed.firstOrNull?.id;
@@ -158,7 +158,7 @@ final sessionEntryProvider = Provider.autoDispose<void>((ref) {
     final owner = catalog.backends.where((b) => b.features.sessionSource).firstOrNull;
     if (owner?.isChecking == true) return;
     pending = null;
-    if (owner == null || !owner.installed) return;
+    if (owner == null || !owner.available) return;
     unawaited(ref.read(agentBackendChoiceProvider.notifier).select(owner.id));
     unawaited(ref.read(agentChatProvider.notifier).resume(AgentSessionSummary(id: id, title: '', cwd: '')));
   }

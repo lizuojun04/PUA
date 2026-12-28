@@ -14,7 +14,7 @@ const anchor = process.env.DSH_PREFIX && join(process.env.DSH_PREFIX, 'package.j
 async function fixture(t) {
   const home = await mkdtemp(join(tmpdir(),'pua-cli-scan-'));
   const original = {...process.env};
-  for (const key of ['CODEX_HOME','CLAUDE_CONFIG_DIR','GEMINI_CLI_HOME','KIMI_SHARE_DIR','PI_CODING_AGENT_DIR',
+  for (const key of ['CODEX_HOME','CLAUDE_CONFIG_DIR','KIMI_SHARE_DIR','PI_CODING_AGENT_DIR',
     'XDG_CONFIG_HOME','OPENCODE_CONFIG','OPENCODE_CONFIG_DIR','ZCODE_HOME','DSH_HOME']) delete process.env[key];
   process.env.HOME = home;
   const dir = join(home,'.pua/agents'), cwd = join(home,'workspace');
@@ -53,14 +53,12 @@ test('native MCP sources are visible without changing grants or sending secrets 
     http:{serverUrl:'https://example.org/mcp?code=hidden-value',headers:{Authorization:'hidden-value'}}}};
   const config = await put('.gemini/config/mcp_config.json',cli);
   await put('workspace/.agents/mcp_config.json',{mcpServers:{project:{command:'one'}}});
-  await put('.qwen/settings.json',{mcpServers:{q:{command:'two'}}});
-  await put('.gemini/settings.json',{mcpServers:{g:{httpUrl:'https://test.invalid/mcp'}}});
   await put('.pi/agent/mcp.json',{mcpServers:{pi:{command:'pi'}}});
   await put('.kimi/mcp.json',{mcpServers:{k:{command:'k'}}});
   await put('.zcode/cli/config.json',{mcp:{servers:{z:{command:'z'}}}});
   await put('.claude.json',{projects:{'/tmp/project':{mcpServers:{claude:{command:'claude'}}}}});
   const {found,sources} = await scan();
-  assert.deepEqual(found.map(r => r.name).sort(),['chrome_devtools','claude','g','http','k','pi','project','q','z']);
+  assert.deepEqual(found.map(r => r.name).sort(),['chrome_devtools','claude','http','k','pi','project','z']);
   assert.ok(found.every(r => r.status === 'ready'));
   assert.ok(sources.some(s => s.status === 'missing'));
   assert.equal(JSON.stringify({found,sources}).includes('hidden-value'),false);
@@ -85,7 +83,7 @@ test('native MCP sources are visible without changing grants or sending secrets 
   assert.equal((await access.managed())[1].settings.headers.Authorization,'hidden-value');
 });
 
-test('shared project files grant one selected owner, and JSONC retains comments and unrelated data', async t => {
+test('project files grant the source agent, and JSONC retains comments and unrelated data', async t => {
   const {put,scan,access} = await fixture(t);
   const raw = '{// heading\n"mcp":{"one":{"type":"local","command":["one","--stdio"]},/* keep */"two":{"enabled":false},},"other":1234567890123456789,}';
   const file = await put('workspace/opencode.jsonc',raw);
@@ -95,9 +93,8 @@ test('shared project files grant one selected owner, and JSONC retains comments 
   await scan(found.find(r=>r.name==='one').id);
   assert.equal(await readFile(file,'utf8'),raw.replace('"one":{"type":"local","command":["one","--stdio"]},',''));
   const project = found.find(r=>r.name==='project');
-  assert.deepEqual(project.sharedWith,['acp:qwen']);
-  await scan(project.id,'acp:qwen');
-  assert.deepEqual((await access.list()).servers.find(s=>s.name==='project').agents,['acp:qwen']);
+  await scan(project.id,'claude');
+  assert.deepEqual((await access.list()).servers.find(s=>s.name==='project').agents,['claude']);
 });
 
 test('unreadable, empty, disabled, linked and nonportable entries stay read only', async t => {
@@ -305,10 +302,10 @@ test('migration confirmation names the HTTP host, project, merge target and sele
   let menu;
   const ui = new UI(frame => { if (frame.menu) menu = frame.menu; });
   const calls = [];
-  const app = {ui,agents:[{id:'acp:qwen',label:'Qwen Code'}],cwd:'/work',call:async (op,{runtime}={})=>{
+  const app = {ui,agents:[{id:'claude',label:'Claude Agent'}],cwd:'/work',call:async (op,{runtime}={})=>{
     if (op==='mcp-access') return {servers:[]};
     if (runtime.pick) { calls.push(runtime); return {name:'existing'}; }
-    return {found:[{agent:'claude',sharedWith:['acp:qwen'],name:'docs',status:'ready',id:'second',
+    return {found:[{agent:'claude',name:'docs',status:'ready',id:'second',
       file:'/work/.mcp.json',project:'/work',merge:'existing',target:'example.org',transport:'streamable-http'}]};
   }};
   const reply = async index => {
@@ -318,16 +315,15 @@ test('migration confirmation names the HTTP host, project, merge target and sele
   const pending = mcp(app);
   await reply(0);
   await reply(0);
-  await reply(1);
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(menu.detailTable,[
     ['Field','Value'],['Source file','/work/.mcp.json'],['Server host','example.org'],
-    ['Source project','/work'],['Merge into','existing'],['Grant access to','Qwen Code'],
+    ['Source project','/work'],['Merge into','existing'],['Grant access to','Claude Agent'],
     ['Scope','All workspaces on this host'],
   ]);
   assert.match(menu.detail,/Keep existing grants/);
   assert.deepEqual(calls,[]);
   await reply(1);
   assert.equal(await pending,'existing');
-  assert.deepEqual(calls,[{action:'mcp-import',pick:'second',grant:'acp:qwen',cwd:'/work'}]);
+  assert.deepEqual(calls,[{action:'mcp-import',pick:'second',grant:'claude',cwd:'/work'}]);
 });

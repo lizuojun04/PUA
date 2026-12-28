@@ -69,8 +69,8 @@ class _RecordedRemoval extends AgentInstalls {
   final calls = <String>[];
 
   @override
-  Future<String?> toggleExternal(AgentBackendInfo backend) async {
-    calls.add('${backend.id}/${!backend.externalEnabled!}');
+  Future<String?> toggleBackend(AgentBackendInfo backend) async {
+    calls.add('${backend.id}/${!backend.enabled!}');
     return null;
   }
 
@@ -769,13 +769,24 @@ void main() {
     expect(asleepController.setModeCalls, isEmpty);
   });
 
-  for (final enabled in [true, false]) {
-    testWidgets('External OpenCode has a reversible toggle, enabled=$enabled', (tester) async {
+  for (final (installed, enabled) in [(true, true), (true, false), (false, false)]) {
+    testWidgets('OpenCode availability is independent from installation, installed=$installed enabled=$enabled', (
+      tester,
+    ) async {
       usePhoneView(tester);
       final actions = _RecordedRemoval();
       final snapshot = AgentBackendsSnapshot.fromJson({
         'backends': [
-          {'id': 'acp:opencode', 'label': 'OpenCode', 'kind': 'acp', 'installed': enabled, 'externalEnabled': enabled},
+          {
+            'id': 'acp:opencode',
+            'label': 'OpenCode',
+            'kind': 'acp',
+            'installed': installed,
+            if (!installed) 'install': {'kind': 'npm-global', 'version': '1.19.6'},
+            if (!installed) 'versioned': true,
+            'enabled': enabled,
+            'features': {'logout': 'provider', 'loginHint': 'opencode auth login'},
+          },
         ],
       });
       await tester.pumpWidget(
@@ -794,8 +805,14 @@ void main() {
         ),
       );
       await pumpFrames(tester);
+      expect(find.byKey(const ValueKey('agent-logout')), enabled ? findsOneWidget : findsNothing);
+      if (!installed) {
+        expect(find.text('安装'), findsOneWidget);
+        expect(find.byKey(const ValueKey('agent-install-version')), findsOneWidget);
+      }
       final toggle = find.byKey(const ValueKey('agent-external-toggle'));
       await tester.scrollUntilVisible(toggle, 220);
+      await pumpFrames(tester);
       expect(find.byKey(const ValueKey('agent-uninstall')), findsNothing);
       await tester.tap(toggle);
       await pumpFrames(tester);
@@ -884,7 +901,8 @@ void main() {
       await pumpFrames(tester);
 
       final button = find.byKey(const ValueKey('agent-uninstall'));
-      await tester.scrollUntilVisible(button, 220);
+      await tester.ensureVisible(button);
+      await pumpFrames(tester);
       await tester.tap(button);
       await pumpFrames(tester);
       expect(find.textContaining(target).last, findsOneWidget);

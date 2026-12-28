@@ -37,7 +37,7 @@ class AgentEngineOption {
 
 List<KnownAgent> knownAgentsFromBackends(Iterable<AgentBackendInfo> backends) => [
   for (final b in backends)
-    if (b.installed) KnownAgent(id: b.id, label: b.label, signInMissing: b.signInMissing),
+    if (b.available) KnownAgent(id: b.id, label: b.label, signInMissing: b.signInMissing),
 ];
 
 List<AgentEngineOption> resolveAgentEngineOptions({required List<KnownAgent> known}) => [
@@ -95,7 +95,7 @@ class KnownAgents extends Notifier<List<KnownAgent>> {
       final previous = backend.isChecking ? state.where((agent) => agent.id == backend.id).firstOrNull : null;
       if (previous != null) {
         next.add(previous);
-      } else if (backend.installed) {
+      } else if (backend.available) {
         next.add(KnownAgent(id: backend.id, label: backend.label, signInMissing: backend.signInMissing));
       }
     }

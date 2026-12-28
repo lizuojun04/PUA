@@ -1,3 +1,4 @@
+import { availableAgent } from './labels.js';
 import { applyChannelEffort } from './channel-effort.js';
 import { button, check, choice, csv, field, form, jsonField, section, secret, toggle } from './form.js';
 
@@ -54,7 +55,7 @@ export async function editChannel(app, all, c = {}, configureModel) {
     for (const level of levels) values['effort:' + level + ':' + model] = true;
   for (const agent of previous) values['use:' + agent] = true;
   const agents = targets.filter(
-    (t) => previous.has(t.backend) || app.agents.some((a) => a.id === t.backend && a.installed),
+    (t) => previous.has(t.backend) || app.agents.some((a) => a.id === t.backend && availableAgent(a)),
   );
   const fallback = channels.filter((ch) => ch.id !== c.id);
   const order = [...new Set([...(c.fallbackIds || []), ...fallback.map((ch) => ch.id)])];

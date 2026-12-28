@@ -38,7 +38,9 @@ Future<void> confirmAgentMaintenance(
         [
           if (version != null) current == null ? version : '$current → $version',
           if (update != null) '${update.current} → ${update.latest}',
-          l10n.harnessConfirm,
+          if ((version != null || update != null) && backend.features.installNotice == 'thirdParty')
+            l10n.agentZcodeInstall,
+          if (backend.enabled == false) l10n.agentExternalDisabled else l10n.harnessConfirm,
         ].join('\n\n'),
       ),
       actions: [
@@ -162,9 +164,9 @@ class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
     final remote = jobs?.whereType<Map>().where((j) => j['backend'] == backend.id).firstOrNull;
     final running = job != null || remote != null || info?.maintenance != null;
     final busy = running || checking || releases.isLoading;
-    final origin = info?.source ?? (backend.externalEnabled != null ? 'external' : null);
+    final origin = info?.source;
     final failed = releases.hasError || info?.error != null;
-    final manual = info?.latest == null || info?.current == null || (info?.available == true && !info!.canUpdate);
+    final manual = info != null && (info.latest == null || info.current == null || (info.available && !info.canUpdate));
     return ListPageCard(
       children: [
         ListPageRow(
@@ -187,7 +189,7 @@ class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
             trailing: checking ? const AgentRowSpinner() : null,
             onTap: busy ? null : () => unawaited(_check(versions: true)),
           ),
-        if (backend.installed && (info != null || failed || busy))
+        if (backend.available)
           ListPageRow(
             key: const ValueKey('agent-check-updates'),
             icon: AppIcons.refresh,
@@ -221,7 +223,7 @@ class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
             value: info.latest,
             onTap: busy ? null : () => unawaited(confirmAgentMaintenance(context, ref, backend, update: info)),
           ),
-        if (info != null)
+        if (backend.available)
           ListPageRow(
             key: const ValueKey('agent-reload-runtime'),
             icon: AppIcons.refresh,

@@ -1,7 +1,7 @@
 import { reviewArtifacts } from './artifact-review.js';
 import { playback } from './playback.js';
 import { syncNotifications } from './notifications.js';
-import { nativeCommandHint } from './labels.js';
+import { availableAgent, nativeCommandHint } from './labels.js';
 import { cycleHiveLayout } from './hive.js';
 import { weeklyLimit } from './usage.js';
 import { checkUpdates } from './harness-updates.js';
@@ -249,7 +249,7 @@ export class App extends SessionContext {
     return this.ui.choose(
       'Choose agent',
       this.agents
-        .filter((b) => b.installed && b.id !== exclude)
+        .filter((b) => availableAgent(b) && b.id !== exclude)
         .map((b) => option(b.label, b.id, b.activeChannel?.name || b.status)),
     );
   }
@@ -263,7 +263,7 @@ export class App extends SessionContext {
     const fallback = { auto: read(this.prefs).auto, ...this.link.preferences };
     this.agent = opts.agent
       ? this.agentId(opts.agent)
-      : this.agents.find((a) => a.installed && a.id === fallback.defaultAgent)?.id || this.agent;
+      : this.agents.find((a) => availableAgent(a) && a.id === fallback.defaultAgent)?.id || this.agent;
     this.cwd = opts.cwd
       ? await this.path(!opts.host && !opts.cwd.startsWith('~') ? resolve(opts.cwd) : opts.cwd)
       : fallback.base;
@@ -294,7 +294,7 @@ export class App extends SessionContext {
     void checkUpdates(this).catch(() => {});
     const prefs = next.preferences || {};
     this.agent =
-      backends.find((a) => a.id === prefs.defaultAgent && a.installed)?.id || backends.find((a) => a.installed)?.id;
+      backends.find((a) => a.id === prefs.defaultAgent && availableAgent(a))?.id || backends.find((a) => availableAgent(a))?.id;
     this.cwd = prefs.base;
     this.defaults = {};
     this.recent = [];
@@ -401,6 +401,8 @@ export class App extends SessionContext {
     const changed = link.maintenanceRevision !== result.maintenanceRevision;
     link.maintenanceRevision = result.maintenanceRevision;
     this.agents = link.agents = result.backends;
+    if (!this.key && !this.agents.some(b => b.id === this.agent && availableAgent(b)))
+      this.agent = this.agents.find(availableAgent)?.id;
     if (changed) {
       void checkUpdates(this).catch(() => {});
       if (this.key && !this.agents.find(b => b.id === this.agent)?.maintenance) {

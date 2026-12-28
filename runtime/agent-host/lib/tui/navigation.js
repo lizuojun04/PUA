@@ -1,3 +1,4 @@
+import { availableAgent } from './labels.js';
 import { grouped, option } from './ui.js';
 import { orderSessions } from './sessions.js';
 import { tableRows } from './catalog.js';
@@ -17,7 +18,7 @@ export function sidebar(app) {
     ['hive', 'Hive', 'Agent status'],
     ['menu', 'Menu', 'Settings & more'],
     ...app.agents
-      .filter((b) => b.installed)
+      .filter((b) => availableAgent(b))
       .map((b) => {
         const channel = b.activeChannel;
         const via = channel

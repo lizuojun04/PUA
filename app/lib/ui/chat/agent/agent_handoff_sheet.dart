@@ -184,7 +184,7 @@ class _HandoffSheetState extends ConsumerState<_HandoffSheet> {
     final source = backends.where((b) => b.id == current).firstOrNull?.label ?? current ?? l10n.commonThisPhone;
     final targets = [
       for (final b in backends)
-        if (b.id != current && b.installed && !b.stale) b,
+        if (b.id != current && b.available && !b.stale) b,
     ];
     final hint = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final target = _target;

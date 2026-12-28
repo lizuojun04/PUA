@@ -85,6 +85,7 @@ const fs = require('node:fs'), path = require('node:path');
 const root = process.env.FAKE_AGY_ROOT, signedIn = path.join(root, 'agy-signed-in');
 const [, , command, flag] = process.argv;
 fs.appendFileSync(path.join(root, 'agy-calls'), JSON.stringify([command, flag]) + '\\n');
+if (command === 'logout') { fs.rmSync(signedIn, {force:true}); process.exit(0); }
 if (command === 'login' && flag === '--status') process.exit(fs.existsSync(signedIn) ? 0 : 1);
 if (command === 'acp' && flag === '--login') {
   // The pid is whole (renamed into place) before the link that ends the host's wait.
@@ -112,6 +113,7 @@ const FAKE_CLAUDE = `
 const fs = require('node:fs'), path = require('node:path');
 const signedIn = path.join(process.env.FAKE_CLAUDE_ROOT, 'claude-signed-in');
 const [, , command, flag] = process.argv;
+if (command === 'auth' && flag === 'logout') { fs.rmSync(signedIn, {force:true}); process.exit(0); }
 if (command === 'auth' && flag === 'status') {
   console.log(JSON.stringify({ loggedIn: fs.existsSync(signedIn) }));
   process.exit(fs.existsSync(signedIn) ? 0 : 1);
@@ -342,6 +344,30 @@ test('a host with no claude of its own signs in with the runtime its SDK carries
 
 for (const [name, Hub, commands] of [['host', HostHub, hostCommands], ['bridge', BridgeHub, bridgeCommands]]) {
   const impl = { Hub, commands };
+
+  test(`${name}: explicit logout clears only the selected account without starting another login`, async t => {
+    const { root, auth, calls } = fixture(t, { impl });
+    for (const marker of ['signed-in', 'claude-signed-in', 'agy-signed-in']) writeFileSync(join(root, marker), '');
+    for (const backend of ['codex', 'claude', 'acp:agy']) {
+      assert.equal((await auth({backend, action:'status'})).auth, 'ok');
+      assert.equal((await auth({backend, action:'logout'})).state, 'completed');
+      assert.equal((await auth({backend, action:'status'})).auth, 'missing');
+    }
+    assert.equal(calls().filter(([command]) => command === 'logout').length, 1);
+    assert.ok(!calls().some(([,arg]) => arg === '--device-auth'));
+    await assert.rejects(auth({backend:'acp:custom-x', action:'logout'}), {code:'unsupported'});
+  });
+
+  test(`${name}: a failed logout keeps credentials, does not leak output and releases maintenance`, async t => {
+    const { root, auth } = fixture(t, { impl });
+    writeFileSync(join(root, 'signed-in'), '');
+    writeFileSync(join(root, 'fail-logout'), 'private-output');
+    await assert.rejects(auth({backend:'codex',action:'logout'}), error =>
+      error.code === 'auth-command-failed' && !error.message.includes('private-output'));
+    assert.equal((await auth({backend:'codex',action:'status'})).auth, 'ok');
+    rmSync(join(root, 'fail-logout'));
+    assert.equal((await auth({backend:'codex',action:'logout'})).auth, 'missing');
+  });
 
   test(`${name}: forced sign-in locks until the idle session reconnects and the running daemon restarts`,
     { skip: process.platform === 'win32' }, async t => {
@@ -614,3 +640,51 @@ for (const [name, Hub, commands] of [['host', HostHub, hostCommands], ['bridge',
     assert.equal((await auth({ backend: 'codex', action: 'status' })).auth, 'missing');
   });
 }
+
+test('OpenCode only signs out the selected OAuth provider and checks that it disappeared', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'opencode-login-'));
+  const login = new AgentLogin({ resolveEnv: () => ({ HOME:root, XDG_DATA_HOME:root, PATH:join(root, 'bin') }) });
+  t.after(async () => { await login.dispose(); rmSync(root, { recursive:true, force:true }); });
+  const path = join(root, 'opencode', 'auth.json');
+  mkdirSync(join(root, 'opencode'));
+  mkdirSync(join(root, 'bin'));
+  const cmd = join(root, 'bin', 'opencode');
+  const accounts = { first:{ type:'oauth' }, second:{ type:'oauth' }, other:{ type:'api' } };
+  writeFileSync(path, JSON.stringify(accounts));
+  writeFileSync(cmd, `#!${process.execPath}
+    const fs = require('node:fs');
+    const file = process.env.HOME + '/opencode/auth.json';
+    if (process.argv.slice(2).join(' ') !== 'auth logout first') process.exit(0);
+    const entries = JSON.parse(fs.readFileSync(file));
+    delete entries.first;
+    fs.writeFileSync(file, JSON.stringify(entries));
+  `, {mode:0o755});
+  const logout = id => login.auth('acp:opencode', 'logout', undefined, false, undefined, id);
+  assert.deepEqual((await login.auth('acp:opencode','status')).providers.map(p => p.id), ['first','second']);
+  await assert.rejects(logout('other'), {code:'bad-request'});
+  await assert.rejects(logout('second'), {code:'auth-command-failed'});
+  assert.deepEqual((await logout('first')).providers.map(p => p.id), ['second']);
+  assert.deepEqual(JSON.parse(readFileSync(path)), { second:accounts.second, other:accounts.other });
+});
+
+test('Kimi uses a device challenge for login and the advertised ACP logout method', async t => {
+  const {root, login} = fixture(t);
+  writeFileSync(join(root, 'bin/kimi'), `#!${process.execPath}
+    if (process.argv[2] === 'login') {
+      console.log('Kimi device login: https://www.kimi.com/code\\nPlease enter code: ABC-123');
+      setInterval(() => {}, 1000);
+    } else if (process.argv[2] === 'acp') {
+      require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+        const {id, method} = JSON.parse(line);
+        const result = method === 'initialize' ? {protocolVersion:1, agentCapabilities:{auth:{logout:true}}} : {};
+        if (method === 'logout') require('node:fs').writeFileSync(process.env.FAKE_CODEX_ROOT+'/signed-out','');
+        console.log(JSON.stringify({jsonrpc:'2.0',id,result}));
+      });
+    } else process.exit(2);
+  `, {mode:0o755});
+  const job = await login.auth('acp:kimi', 'login');
+  assert.deepEqual([job.state,job.code,job.url], ['waiting','ABC-123','https://www.kimi.com/code']);
+  await login.auth('acp:kimi','cancel',job.loginId);
+  await login.auth('acp:kimi','logout');
+  assert.ok(existsSync(join(root,'signed-out')));
+});

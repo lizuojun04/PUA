@@ -18,7 +18,6 @@ export function locations(dir, workspaces) {
   for (const folder of ['config','antigravity','antigravity-cli'])
     add('acp:agy', join(home, '.gemini', folder, 'mcp_config.json'));
   add('acp:kimi', join(env.KIMI_SHARE_DIR || join(home, '.kimi'), 'mcp.json'));
-  add('acp:qwen', join(home, '.qwen/settings.json'));
   add('acp:pi', join(env.PI_CODING_AGENT_DIR || join(home, '.pi/agent'), 'mcp.json'));
   const openCode = (folder, project) => {
     for (const name of ['opencode.json', 'opencode.jsonc']) add('acp:opencode', join(folder, name), project, 'jsonc');
@@ -28,20 +27,14 @@ export function locations(dir, workspaces) {
   if (env.OPENCODE_CONFIG_DIR) openCode(env.OPENCODE_CONFIG_DIR);
   openCode(channel('opencode'));
   openCode(join(channel('opencode'), 'config/opencode'));
-  for (const root of [env.GEMINI_CLI_HOME || home, channel('gemini')])
-    add('acp:gemini', join(root, '.gemini/settings.json'));
   for (const root of [env.ZCODE_HOME || join(home, '.zcode'), join(channel('zcode'), '.zcode')])
     for (const name of ['config.json','setting.json']) add('acp:zcode', join(root,'cli',name));
   const dsh = env.DSH_HOME || join(home, '.dsh');
   for (const root of [dsh, join(dsh, 'profiles/acp')])
     for (const name of ['cordis.yml','cordis.patch.yml']) add('acp:dsh', join(root, name), null, 'yaml');
   for (const cwd of workspaces) {
-    const common = resolve(cwd, '.mcp.json');
-    add('claude', common, cwd);
-    files.get(common).sharedWith = ['acp:qwen'];
+    add('claude', join(cwd, '.mcp.json'), cwd);
     add('acp:agy', join(cwd, '.agents/mcp_config.json'), cwd);
-    add('acp:gemini', join(cwd,'.gemini/settings.json'), cwd);
-    add('acp:qwen', join(cwd,'.qwen/settings.json'), cwd);
     add('acp:pi', join(cwd, '.pi/mcp.json'), cwd);
     for (const path of ['zcode.json','.zcode/config.json']) add('acp:zcode', join(cwd, path), cwd);
     let root = resolve(cwd);

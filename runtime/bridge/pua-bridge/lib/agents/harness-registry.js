@@ -7,15 +7,17 @@ import { adapterPolicy } from './harness-policy.js';
 import { AgentError } from './errors.js';
 import { bundledClaude, claudeSdkInstalledVersion, useInstalledClaudeSdk } from './claude-sdk.js';
 import { agyApiKeyEnv } from './api-keys.js';
-import { attachPresetAcpChannel, resolveAcpChannelEnv, resolveDshArgs, resolveQwenArgs } from './acp-env.js';
+import { attachPresetAcpChannel, resolveAcpChannelEnv, resolveDshArgs } from './acp-env.js';
 
 const policies = new Map([
   ['claude', { command: 'claude', executable: 'CLAUDE_CODE_EXECUTABLE', hostLogin: 'claude login',
-    loginInSession: false, managedLogin: true, component: true, locate: locateClaude,
+    loginInSession: false, managedLogin: true, logout: 'account', logoutNotice: 'sharedSecrets', component: true, locate: locateClaude,
     afterInstall: useInstalledClaudeSdk, afterRemove: module => module.useClaudeSdkModule(undefined, undefined) }],
-  ['codex', { command: 'codex', executable: 'CODEX_EXECUTABLE', managedLogin: true }],
-  ['acp:agy', { managedLogin: true, cacheLogin: true }],
-  ['acp:pi', { managedLogin: true, loginInSession: false, multiple: true }],
+  ['codex', { command: 'codex', executable: 'CODEX_EXECUTABLE', managedLogin: true, logout: 'account' }],
+  ['acp:agy', { managedLogin: true, logout: 'account', cacheLogin: true }],
+  ['acp:pi', { managedLogin: true, logout: 'provider', loginInSession: false, multiple: true }],
+  ['acp:opencode', { logout: 'provider', loginHint: 'opencode auth login' }],
+  ['acp:kimi', { managedLogin: true, logout: 'account' }],
 ]);
 export const loginOptions = root => ({ bundledClaude: () => bundledClaude(root()) });
 export function multiProviderRoute(channels, slug, slugOf) {
@@ -53,19 +55,16 @@ export function presetCommand(spec, { inbox, env, channelEnv, channels, gateway,
       if (channel.transport === 'gateway' && !gatewayEndpoint) return base;
       return { ...base, ...resolveAcpChannelEnv({ dataRoot: root, backendId, channel, key: keys.GEMINI_API_KEY, gatewayEndpoint }) };
     }
-    return ['gemini','opencode','kimi','zcode','qwen','dsh'].includes(spec.key) ? { ...base, ...channelEnv() } : base;
+    return ['opencode','kimi','zcode','dsh'].includes(spec.key) ? { ...base, ...channelEnv() } : base;
   };
   const resolveArgs = args => {
     if (typeof module.fileChannelTokens !== 'function') return [...args];
     const channel = channels().resolveForBackend(backendId)?.channel;
     const endpoint = channel?.transport === 'gateway' ? gateway() : undefined;
     if (channel?.transport === 'gateway' && !endpoint) return [...args];
-    if (spec.key === 'dsh') {
-      return resolveDshArgs(args, root, channel, endpoint, inbox?.());
-    }
-    return resolveQwenArgs(args, channel);
+    return resolveDshArgs(args, root, channel, endpoint, inbox?.());
   };
-  return attachPresetAcpChannel(spec, { resolveEnv, ...(['qwen', 'dsh'].includes(spec.key) && { resolveArgs }) });
+  return attachPresetAcpChannel(spec, { resolveEnv, ...(spec.key === 'dsh' && { resolveArgs }) });
 }
 
 export async function bundledHarnesses() {

@@ -135,7 +135,7 @@ class _AgentProvidersPageState extends ConsumerState<AgentProvidersPage> {
     if (!sure || !mounted) return;
     setState(() => _busy = provider.id);
     try {
-      final view = await _channel!.logoutBackendProvider(_id, provider.id);
+      final view = await _channel!.logoutBackend(_id, provider: provider.id);
       if (!mounted) return;
       Feel.thud();
       setState(() => _view = view);

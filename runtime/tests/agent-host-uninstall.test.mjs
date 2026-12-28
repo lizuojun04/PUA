@@ -38,6 +38,17 @@ test('owner can remove just the Claude SDK, never a live session or a client-sup
   const row = (await hub.list())[0];
   assert.equal(row.uninstallTarget, 'Claude Agent SDK');
   assert.equal(row.installed, true);
+  assert.equal(row.enabled, true);
+  await hub.state.preferences({defaultAgent:'claude'});
+  await commands['backend-enabled']({backend:'claude',enabled:false});
+  const disabled = (await hub.list())[0];
+  assert.equal(disabled.status, 'disabled');
+  assert.equal(disabled.resumable, false);
+  assert.equal(disabled.uninstallTarget, row.uninstallTarget);
+  assert.equal((await hub.state.preferences()).defaultAgent, null);
+  assert.equal(existsSync(sdk), true);
+  await commands['backend-enabled']({backend:'claude',enabled:true});
+  assert.equal((await hub.list())[0].installed, true);
   assert.equal((await remove(keep)).error.code, 'uninstall-unavailable');
   assert.equal((await remove(keep, 'acp:custom-random')).error.code, 'unsupported');
   const key = await hub.start({ backendId: 'claude', target: { kind: 'create', cwd: dataRoot } });
@@ -80,4 +91,40 @@ test('agy removal leaves other executables alone', async t => {
   await uninstallPlan('acp:agy', prefix, prefix).remove();
   assert.equal(existsSync(join(prefix, 'bin/agy')), false);
   assert.ok(existsSync(join(prefix, 'bin/claude')));
+});
+
+test('every shipped ACP preset has a distribution and OpenCode removal is scoped to its managed package', async t => {
+  const { bundledHarnesses } = await import('../agent-host/lib/agents/harness-registry.js');
+  const { installationOf } = await import('../agent-host/lib/agents/agent-install.js');
+  const module = await bundledHarnesses();
+  const keys = module.ACP_PRESETS.map(preset => preset.key).sort();
+  assert.deepEqual(keys, ['agy','kimi','opencode','pi','zcode']);
+  for (const key of keys) assert.ok(installationOf('acp:' + key, module), key);
+  const root = fixture(t);
+  const id = 'acp:opencode';
+  const spec = installationOf(id, module);
+  assert.deepEqual(spec.packages, [{ name:'opencode-ai', version:spec.version }]);
+  assert.equal(uninstallPlan(id, root, root), undefined);
+  const dir = join(root, 'lib/node_modules/opencode-ai');
+  mkdirSync(dir, {recursive:true});
+  writeFileSync(join(dir, 'package.json'), JSON.stringify(spec.packages[0]));
+  assert.equal(uninstallPlan(id, root, root).target, 'opencode-ai');
+});
+
+test('a disabled agent whose executable disappeared can be reinstalled without launching it during discovery', async t => {
+  const dataRoot = fixture(t);
+  const hub = new AgentHub({ dataRoot, load: async () => ({
+    ACP_PRESETS:[{key:'opencode', command:'opencode'}],
+    createAcpBackend: () => ({id:'acp:opencode', descriptor:{label:'OpenCode'},
+      detect: async () => assert.fail('disabled executable must not be started by a scan')}),
+    locateExecutable: () => undefined,
+  }) });
+  t.after(() => hub.dispose());
+  await hub.setBackendEnabled('acp:opencode', false);
+  const [row] = await hub.list({refresh:true});
+  assert.equal(row.enabled, false);
+  assert.equal(row.installed, false);
+  assert.equal(row.install.kind, 'npm-global');
+  assert.equal(row.versioned, true);
+  await assert.rejects(hub.install(row.id, undefined, 'reload'), { code:'agent-disabled' });
 });

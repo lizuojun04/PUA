@@ -231,7 +231,7 @@ void main() {
                 'executablePath': r'C:\tools\codex.exe',
                 'source': 'path',
               },
-              {'id': 'acp:gemini', 'label': 'Gemini CLI', 'kind': 'acp', 'installed': false, 'status': 'not-installed'},
+              {'id': 'acp:kimi', 'label': 'Kimi Code', 'kind': 'acp', 'installed': false, 'status': 'not-installed'},
             ],
             'live': <Object?>[],
           });
@@ -245,7 +245,7 @@ void main() {
                 'kind': 'native',
                 'installed': true,
                 'version': '2.1.34',
-                'externalEnabled': true,
+                'enabled': true,
                 'status': 'ready',
                 'executablePath': r'C:\npm\claude.cmd',
                 'source': 'npm',
@@ -274,10 +274,10 @@ void main() {
       final mid = container.read(agentBackendsScanProvider).snapshot!;
       expect(mid.backends.firstWhere((b) => b.id == 'claude').isReady, isTrue);
       expect(mid.backends.firstWhere((b) => b.id == 'claude').version, '2.1.34');
-      expect(mid.backends.firstWhere((b) => b.id == 'claude').externalEnabled, isTrue);
+      expect(mid.backends.firstWhere((b) => b.id == 'claude').enabled, isTrue);
       expect(mid.backends.firstWhere((b) => b.id == 'codex').isChecking, isTrue);
       expect(container.read(agentBackendsScanProvider).probingIds, {'codex'});
-      expect(carrier.calls.where((c) => (c.$2['only'] as List?)?.contains('acp:gemini') == true), isEmpty);
+      expect(carrier.calls.where((c) => (c.$2['only'] as List?)?.contains('acp:kimi') == true), isEmpty);
 
       codexGate.complete(const RpcError(DshRemoteException('agent-backends/timeout', 'probe timed out after 15s')));
       await tester.pump();

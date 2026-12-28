@@ -125,14 +125,14 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
       final path = backend.executablePath;
       final canQuickUse =
           !installing &&
-          backend.installed &&
+          backend.available &&
           choice != id &&
           !backend.stale &&
           !backend.isBroken &&
           !backend.isNeedsComponent;
       final String about;
       final showBroken = backend.isBroken && !backend.stale;
-      if (backend.externalEnabled == false) {
+      if (backend.enabled == false) {
         about = state;
       } else if (installing) {
         about = progress == null
@@ -187,6 +187,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
 
       final available = release != null && release.available && release.canUpdate;
       final showUpdatePill =
+          backend.enabled != false &&
           !installing &&
           !backend.isChecking &&
           (available || (!backend.installed && backend.stale && agentBackendCanInstall(backend)));

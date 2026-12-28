@@ -3614,8 +3614,23 @@ class L10nEn extends L10n {
   String get agentExternalDisabled => 'Disabled';
 
   @override
-  String get agentExternalHint =>
-      'This agent was installed outside PUA. Disabling it leaves the program, accounts and conversations intact.';
+  String get agentExternalHint => 'Disabling this agent keeps the program, accounts and conversations on the host.';
+
+  @override
+  String get agentLogout => 'Log out';
+
+  @override
+  String get agentSignedOut => 'Logged out';
+
+  @override
+  String get agentLogoutHint =>
+      'Sign out of the official account on this host. PUA API keys and model channels will stay configured.';
+
+  @override
+  String get agentLogoutSecrets => 'The CLI may also remove saved MCP logins and plugin secrets.';
+
+  @override
+  String get agentNoAccount => 'No signed-in accounts on this host.';
 
   @override
   String get agentExternalUpdating => 'Updating…';

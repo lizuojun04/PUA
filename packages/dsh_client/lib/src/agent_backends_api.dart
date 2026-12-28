@@ -33,6 +33,11 @@ class AgentFeatures {
   const AgentFeatures([this._data = const {}]);
   final Map<String, dynamic> _data;
   bool get steer => _data['steer'] == true;
+  bool get hostLogin => _data['hostLogin'] == true;
+  String? get logout => asString(_data['logout']);
+  String? get logoutNotice => asString(_data['logoutNotice']);
+  String? get loginHint => asString(_data['loginHint']);
+  bool get channelBinding => _data['channelBinding'] == true;
   bool get supportsApiKey => _data['supportsApiKey'] == true;
   String? get apiKeyForm => asString(_data['apiKeyForm']);
   bool get multiple => _data['multiple'] == true;
@@ -66,7 +71,7 @@ class AgentBackendInfo {
     this.loginInSession = false,
     this.installVersion,
     this.uninstallTarget,
-    this.externalEnabled,
+    this.enabled,
     this.resumable = false,
     this.apiKey,
     this.activeChannel,
@@ -99,7 +104,7 @@ class AgentBackendInfo {
       stale: asBool(map['stale']) ?? false,
       loginInSession: asBool(map['loginInSession']) ?? false,
       uninstallTarget: _nonEmptyString(map['uninstallTarget']),
-      externalEnabled: map['externalEnabled'] is bool ? map['externalEnabled'] as bool : null,
+      enabled: map['enabled'] is bool ? map['enabled'] as bool : null,
       installVersion: asString(asMapOrEmpty(map['install'])['version']),
       resumable: asBool(map['resumable']) ?? false,
       apiKey: map['apiKey'] == null ? null : AgentApiKey.fromJson(map['apiKey']),
@@ -137,7 +142,7 @@ class AgentBackendInfo {
 
   final String? uninstallTarget;
 
-  final bool? externalEnabled;
+  final bool? enabled;
   final bool resumable;
 
   final AgentApiKey? apiKey;
@@ -182,7 +187,8 @@ class AgentBackendInfo {
   bool get isChecking => effectiveStatus == 'checking';
   bool get isNotInstalled => effectiveStatus == 'not-installed';
 
-  bool get signInMissing => auth == 'missing' && apiKey == null && activeChannel == null;
+  bool get available => installed && enabled != false;
+  bool get signInMissing => available && auth == 'missing' && apiKey == null && activeChannel == null;
 
   Map<String, Object?> toSummaryJson() => {
     'id': id,
@@ -198,7 +204,7 @@ class AgentBackendInfo {
     if (stale) 'stale': true,
     if (loginInSession) 'loginInSession': true,
     'uninstallTarget': ?uninstallTarget,
-    'externalEnabled': ?externalEnabled,
+    'enabled': ?enabled,
     if (installVersion != null) 'install': {'version': installVersion},
     if (resumable) 'resumable': true,
     if (apiKey case final key?) 'apiKey': {'id': key.id, 'name': key.name, 'keyTail': ?key.keyTail},
@@ -1205,9 +1211,9 @@ class AgentChannel {
     }),
   );
 
-  Future<AgentBackendAuthView> logoutBackendProvider(String backend, String provider) async =>
+  Future<AgentBackendAuthView> logoutBackend(String backend, {String? provider}) async =>
       AgentBackendAuthView.fromJson(
-        await request('auth', {'backend': backend, 'action': 'logout', 'provider': provider}),
+        await request('auth', {'backend': backend, 'action': 'logout', 'provider': ?provider}),
       );
 
   Future<AgentBackendAuthView> cancelBackendLogin(String backend, String loginId) async =>
@@ -1307,8 +1313,8 @@ class AgentChannel {
   Future<AgentInstallResult> installBackend(String backend) async =>
       AgentInstallResult.fromJson(await request('install', {'backend': backend}, timeout: const Duration(minutes: 10)));
 
-  Future<void> setExternalEnabled(String backend, bool enabled) async {
-    final result = await request('external-enabled', {'backend': backend, 'enabled': enabled});
+  Future<void> setBackendEnabled(String backend, bool enabled) async {
+    final result = await request('backend-enabled', {'backend': backend, 'enabled': enabled});
     if (asMapOrEmpty(result)['enabled'] != enabled) {
       throw const DshRemoteException('agent-backends/agent-setting-failed', 'Host did not confirm agent availability');
     }

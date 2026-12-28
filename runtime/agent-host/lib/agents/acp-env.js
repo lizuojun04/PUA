@@ -15,9 +15,7 @@ const BUILTIN_SLUGS = {
   codex: 'codex',
   'acp:agy': 'agy',
   'acp:pi': 'pi',
-  'acp:gemini': 'gemini',
   'acp:opencode': 'opencode',
-  'acp:qwen': 'qwen',
   'acp:kimi': 'kimi',
   'acp:zcode': 'zcode',
   'acp:dsh': 'dsh',
@@ -91,15 +89,6 @@ function primaryModelOf(channel) {
   return channel.modelSlots?.default || channel.models?.[0];
 }
 
-function ensureGeminiHome(dataRoot) {
-  const dir = channelHomeDir(dataRoot, 'acp:gemini');
-  mkdirSync(join(dir, '.gemini'), { recursive: true, mode: 0o700 });
-  writeJson(join(dir, '.gemini', 'settings.json'), {
-    security: { auth: { selectedType: 'gemini-api-key' } },
-  });
-  return dir;
-}
-
 function opencodeDirectTarget(channel) {
   const protocol = OPENCODE_PROTOCOLS.find(each => channel.endpoints?.[each] !== undefined);
   if (protocol === undefined) return undefined;
@@ -155,12 +144,11 @@ export function syncAcpChannelFiles(dataRoot, backendId, channel, { gatewayEndpo
     return;
   }
   if (!channel) {
-    if (backendId === 'acp:gemini' || backendId === 'acp:opencode' || backendId === 'acp:dsh') cleanChannelHome(dataRoot, backendId);
+    if (backendId === 'acp:opencode' || backendId === 'acp:dsh') cleanChannelHome(dataRoot, backendId);
     return;
   }
   if (channel.transport === 'gateway' && !gatewayEndpoint) return;
-  if (backendId === 'acp:gemini') ensureGeminiHome(dataRoot);
-  else if (backendId === 'acp:opencode') ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint);
+  if (backendId === 'acp:opencode') ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint);
 }
 
 export function resolveDshArgs(baseArgs, dataRoot, channel, gatewayEndpoint, dir) {
@@ -204,15 +192,6 @@ export function dshChannelProfile(channel, gatewayEndpoint) {
   return { provider, model };
 }
 
-export function resolveQwenArgs(baseArgs, channel) {
-  if (!channel) return [...baseArgs];
-  const args = [...baseArgs];
-  if (!args.includes('--auth-type')) args.push('--auth-type', 'openai');
-  const model = primaryModelOf(channel);
-  if (model && !args.includes('--model')) args.push('--model', model);
-  return args;
-}
-
 export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewayEndpoint }) {
   if (!channel) return {};
   const isGateway = Boolean(gatewayEndpoint);
@@ -230,20 +209,6 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
       ...extra,
       GEMINI_API_KEY: effectiveKey,
       ...(baseUrl ? { GOOGLE_GEMINI_BASE_URL: baseUrl } : {}),
-    };
-  }
-
-  if (backendId === 'acp:gemini') {
-    const home = ensureGeminiHome(dataRoot);
-    const baseUrl = isGateway ? gatewayEndpoint.rootUrl : (channel.endpoints?.gemini || undefined);
-    return {
-      GOOGLE_API_KEY: undefined,
-      GOOGLE_GENAI_USE_VERTEXAI: undefined,
-      GOOGLE_GEMINI_BASE_URL: baseUrl,
-      ...extra,
-      GEMINI_CLI_HOME: home,
-      GEMINI_API_KEY: effectiveKey,
-      ...(primaryModel ? { GEMINI_MODEL: primaryModel } : {}),
     };
   }
 
@@ -288,16 +253,6 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
       defaultModelSelection: { providerId, modelId: primaryModel },
     } });
     return { ...extra, ZCODE_HOME: home };
-  }
-
-  if (backendId === 'acp:qwen') {
-    const baseUrl = isGateway ? gatewayEndpoint.v1Url : (channel.endpoints?.openai || OPENAI_DEFAULT);
-    return {
-      ...extra,
-      OPENAI_BASE_URL: baseUrl,
-      OPENAI_API_KEY: effectiveKey,
-      ...(primaryModel ? { OPENAI_MODEL: primaryModel, QWEN_MODEL: primaryModel } : {}),
-    };
   }
 
   if (backendId.startsWith('acp:custom-')) {

@@ -237,7 +237,7 @@ function makeHubFixture(t, Hub, commandsFactory, routesFactory, {
     CLAUDE_SDK_VERSION: '0.9.9',
     claudeBackend: makeBackend('claude', 'Claude Code'),
     codexBackend: makeBackend('codex', 'Codex'),
-    ACP_PRESETS: presets ?? [{ key: 'gemini', label: 'Gemini CLI', command: 'gemini', args: ['--acp'] }],
+    ACP_PRESETS: presets ?? [{ key: 'opencode', label: 'OpenCode', command: 'opencode', args: ['--acp'] }],
     createAcpBackend: spec => {
       specs.set(`acp:${spec.key}`, spec);
       return makeBackend(`acp:${spec.key}`, spec.label, spec);
@@ -286,7 +286,7 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
   ['bridge', BridgeHub, bridgeCommands, bridgeRoutes],
 ]) {
   test(`${name}: transient probes retain every installed harness, then recover without a manual scan`, async t => {
-    const presets = ['agy', 'opencode', 'gemini', 'qwen', 'pi', 'kimi', 'zcode', 'dsh', 'custom-demo']
+    const presets = ['agy', 'opencode', 'pi', 'kimi', 'zcode', 'dsh', 'custom-demo']
       .map(key => ({ key, command: key, label: key, args: [] }));
     const ids = ['claude', 'codex', ...presets.map(p => 'acp:' + p.key)];
     let timeout = false;
@@ -356,18 +356,18 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
   test(`${name}: sidebar cache drops an externally removed executable and probes only that agent`, async t => {
     let installed = true;
     const f = makeHubFixture(t, Hub, commandsFactory, routesFactory, {
-      detectImpl: async id => id === 'acp:gemini' && installed ? { installed, executablePath: path } : { installed: false },
+      detectImpl: async id => id === 'acp:opencode' && installed ? { installed, executablePath: path } : { installed: false },
     });
-    const path = join(f.root, 'gemini');
+    const path = join(f.root, 'opencode');
     writeFileSync(path, 'fixture');
-    const read = async only => (await f.commands.list({ only })).backends.find(b => b.id === 'acp:gemini');
-    assert.equal((await read(['acp:gemini'])).installed, true);
+    const read = async only => (await f.commands.list({ only })).backends.find(b => b.id === 'acp:opencode');
+    assert.equal((await read(['acp:opencode'])).installed, true);
     assert.equal((await read([])).installed, true);
     installed = false;
     rmSync(path);
     assert.equal((await read([])).unknown, true);
-    assert.equal((await read(['acp:gemini'])).status, 'not-installed');
-    assert.deepEqual(f.detectCalls.map(b => b.id), ['acp:gemini', 'acp:gemini']);
+    assert.equal((await read(['acp:opencode'])).status, 'not-installed');
+    assert.deepEqual(f.detectCalls.map(b => b.id), ['acp:opencode', 'acp:opencode']);
   });
 
   test(`${name}: mode=fast locates binaries without running detect(), distinguishes checking/needs-component/not-installed, and does not poison full cache`, async t => {
@@ -398,8 +398,8 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(byId.codex.version, '0.177.4');
     assert.equal(byId.codex.install, undefined, 'checking must not flash an install button');
 
-    assert.equal(byId['acp:gemini'].status, 'not-installed');
-    assert.equal(byId['acp:gemini'].cliFound, false);
+    assert.equal(byId['acp:opencode'].status, 'not-installed');
+    assert.equal(byId['acp:opencode'].cliFound, false);
 
     const full = await f.commands.list({});
     assert.equal(f.detectCalls.length, 3);
@@ -439,10 +439,10 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
       invalidateScanCache: () => { invalidated += 1; },
       locateImpl: (cmd, opts) => {
         const target = opts?.executableOverride ?? cmd;
-        return target.includes('custom-gemini') ? { executablePath: target, source: 'path', offPath: false } : undefined;
+        return target.includes('custom-opencode') ? { executablePath: target, source: 'path', offPath: false } : undefined;
       },
       detectImpl: async (id, host, spec) => {
-        if (id === 'acp:gemini' && spec.command.includes('custom-gemini')) {
+        if (id === 'acp:opencode' && spec.command.includes('custom-opencode')) {
           return { installed: true, version: '2.0.0', executablePath: spec.command, source: 'override' };
         }
         if (id === 'codex' && host.executableOverride) {
@@ -452,11 +452,11 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
       },
     });
 
-    const fakeBin = join(f.root, WINDOWS ? 'custom-gemini.exe' : 'custom-gemini');
+    const fakeBin = join(f.root, WINDOWS ? 'custom-opencode.exe' : 'custom-opencode');
     writeFileSync(fakeBin, 'stub', { mode: 0o755 });
 
-    const setRes = await f.commands['backend-path-set']({ backend: 'acp:gemini', path: `"${fakeBin}"` });
-    assert.equal(setRes.backend, 'acp:gemini');
+    const setRes = await f.commands['backend-path-set']({ backend: 'acp:opencode', path: `"${fakeBin}"` });
+    assert.equal(setRes.backend, 'acp:opencode');
     assert.equal(setRes.overridePath, fakeBin);
     assert.equal(setRes.item.installed, true);
     assert.equal(setRes.item.status, 'ready');
@@ -464,7 +464,7 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(setRes.item.executablePath, fakeBin);
     assert.ok(invalidated >= 1);
 
-    await f.hub.start({ backendId: 'acp:gemini', target: { kind: 'create', cwd: f.root } });
+    await f.hub.start({ backendId: 'acp:opencode', target: { kind: 'create', cwd: f.root } });
     assert.equal(f.openCalls.at(-1).command, fakeBin);
     assert.equal(f.openCalls.at(-1).host.executableOverride, fakeBin);
 
@@ -518,11 +518,11 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     await assert.rejects(f.commands['backend-path-set']({ backend: 'acp:nope', path: fakeBin }), { code: 'unknown-backend' });
     await assert.rejects(f.commands['backend-path-set']({ backend: 'codex', path: 'bad\0path' }), { code: 'bad-request' });
 
-    const cleared = await f.commands['backend-path-set']({ backend: 'acp:gemini', path: null });
+    const cleared = await f.commands['backend-path-set']({ backend: 'acp:opencode', path: null });
     assert.equal(cleared.overridePath, null);
     assert.equal(cleared.item.overridePath, undefined);
     assert.equal(cleared.item.installed, false);
-    assert.equal(f.specs.get('acp:gemini').command, 'gemini');
+    assert.equal(f.specs.get('acp:opencode').command, 'opencode');
   });
 
 }

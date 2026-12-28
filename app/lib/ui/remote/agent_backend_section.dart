@@ -140,7 +140,7 @@ class AgentBackendSection extends ConsumerWidget {
   }
 
   Future<void> _tap(BuildContext context, WidgetRef ref, AgentBackendInfo backend) async {
-    if (backend.isChecking) return _open(context, AgentSettingsPage.route(backend.id));
+    if (backend.enabled == false || backend.isChecking) return _open(context, AgentSettingsPage.route(backend.id));
     if (backend.stale) {
       if (agentBackendCanInstall(backend)) return installAgentWithNotice(context, ref, backend);
       return _open(context, AgentSettingsPage.route(backend.id));

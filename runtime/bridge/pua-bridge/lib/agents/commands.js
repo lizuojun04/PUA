@@ -231,10 +231,10 @@ export function createAgentCommands(hub, {
       if (before !== undefined && !(Number.isSafeInteger(before) && before > 0)) throw bad('invalid preview cursor');
       return hub.preview(str(message.backend, 128) ?? '', sessionId, { cwd: folderOf(str(message.cwd)), limit, before });
     },
-    async 'external-enabled'(message) {
+    async 'backend-enabled'(message) {
       const backend = str(message.backend, 128);
       if (!backend || typeof message.enabled !== 'boolean') throw bad('backend and enabled are required');
-      return hub.setExternalEnabled(backend, message.enabled);
+      return hub.setBackendEnabled(backend, message.enabled);
     },
     async uninstall(message) {
       const backend = str(message.backend, 128), target = str(message.target, 256);

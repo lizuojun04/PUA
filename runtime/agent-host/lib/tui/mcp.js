@@ -17,10 +17,7 @@ async function migrate(app, row) {
     await ui.view(row.status, [detail, status[row.status]].join('\n\n'), 'text');
     throw cancel;
   }
-  const grant = row.sharedWith
-    ? await ui.choose('Grant access to one agent', [row.agent,...row.sharedWith].map(id => option(agent(app,id),id)),
-      'Moving this shared file entry removes it for all readers.')
-    : row.agent;
+  const grant = row.agent;
   const detailTable = [['Field', 'Value'], ['Source file', row.file]];
   if (row.target) detailTable.push([row.transport === 'streamable-http' ? 'Server host' : 'Program', row.target]);
   if (row.project) detailTable.push(['Source project', row.project]);
@@ -50,7 +47,7 @@ export async function mcpServers(app, access) {
       option(s.name, s.name, ['PUA', ...s.agents.map(id => agent(app,id))].join(' · ')));
     const {found = [], sources = []} = scan.value ?? {};
     const native = found.map(r => option(r.name || r.file, r,
-      ['Native', [r.agent, ...r.sharedWith ?? []].map(id => agent(app,id)).join(' / '), r.reason || r.status].join(' · ')));
+      ['Native', agent(app, r.agent), r.reason || r.status].join(' · ')));
     const info = [
       managed.status === 'rejected' && 'Could not read PUA servers',
       scan.status === 'rejected' ? 'CLI scan failed' : !found.length && !rows.length && 'No native MCP servers found',

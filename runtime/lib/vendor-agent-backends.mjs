@@ -33,6 +33,19 @@ const result = await esbuild.build({
   absWorkingDir: tui,
   entryPoints: [join(tui, 'src/agent-backends.ts')],
   bundle: true,
+  plugins: [{
+    name: 'pua-acp-presets',
+    setup(build) {
+      build.onLoad({ filter: /backends\/acp\/manifest\.ts$/ }, ({ path }) => {
+        const supported = new Set(['agy', 'opencode', 'pi']);
+        const contents = readFileSync(path, 'utf8').split('\n').filter(line => {
+          const key = line.match(/^\s*\{ key: '([^']+)'/)?.[1];
+          return !key || supported.has(key);
+        }).join('\n');
+        return { contents, loader: 'ts' };
+      });
+    },
+  }],
   format: 'esm',
   platform: 'node',
   target: 'node22',

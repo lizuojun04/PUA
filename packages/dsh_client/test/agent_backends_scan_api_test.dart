@@ -121,8 +121,8 @@ void main() {
     expect(broken.cliFound, isTrue);
 
     final checking = AgentBackendInfo.fromJson({
-      'id': 'acp:gemini',
-      'label': 'Gemini CLI',
+      'id': 'acp:kimi',
+      'label': 'Kimi Code',
       'kind': 'acp',
       'installed': false,
       'status': 'checking',

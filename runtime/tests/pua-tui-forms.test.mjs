@@ -299,11 +299,11 @@ test('back restores the identity and filter of a parent even when a row was inse
   await next;
 });
 
-test('successful install and rescan return to the same action even when new actions precede it', async () => {
+test('successful installation replaces Install with maintenance actions after a rescan', async () => {
   const dsh = { id: 'acp:dsh', label: 'DSH', install: true };
   const { app, current, choose, frames } = fixture(async ({ op }) => {
     if (op === 'install') return { ok: true };
-    if (op === 'list') return { backends: [{ ...dsh, installed: true }] };
+    if (op === 'list') return { backends: [{ id:dsh.id, label:dsh.label, installed:true }] };
     throw Error(op);
   });
   app.agents = [dsh];
@@ -314,7 +314,8 @@ test('successful install and rescan return to the same action even when new acti
   assert.equal(frames.at(-1).progress.percent, 100);
   app.ui.answer({ id: app.ui.active.id });
   await tick();
-  assert.equal(current().rows[current().selected].label, 'Update package');
+  assert.ok(current().rows.some(row => row.label === 'Check for updates'));
+  assert.ok(!current().rows.some(row => row.label === 'Install'));
   app.ui.answer({ id: current().id, cancel: true });
   await assert.rejects(run, (e) => e === cancel);
 });
@@ -338,7 +339,7 @@ test('agent maintenance confirms a single Host release and reports daemon and se
   app.agents = [codex];
   app.showRecent = () => {};
   const run = agents(app, 'codex');
-  await choose('Update package');
+  await choose('Check for updates');
   assert.match(JSON.stringify(current()), /1\.0\.0 → 1\.2\.0/);
   await choose('Confirm');
   assert.ok(frames.some(f => f.progress?.stage === 'Synchronizing daemon'));
@@ -615,7 +616,7 @@ test('channel assignments stay open, preserve filter and refresh bindings after 
     else uses.delete(m.backend);
     return snapshot();
   });
-  app.agents.push({ id: 'other', label: 'Other', installed: true });
+  app.agents.push({ id: 'other', label: 'Other', installed: true, features: {channelBinding: true} });
   const run = channels(app);
   await tick();
   await choose('Relay');
@@ -669,7 +670,7 @@ test('standalone Codex offers release selection alongside updates and marks the 
     assert.equal(backend, 'codex');
     return { current: '0.179.0', latest: '0.180.0', versions: ['0.180.0', '0.179.0', '0.178.0'] };
   });
-  Object.assign(app.agents[0], { externalEnabled: true, versioned: true });
+  Object.assign(app.agents[0], { enabled: true, versioned: true });
   app.link.updates = new Map([['codex', { source: 'external', current: '0.179.0' }]]);
   const run = agents(app, 'codex');
   assert.match(current().detail, /External installation/);
@@ -692,7 +693,7 @@ test('agent channel binding only offers compatible channels and uses the chosen 
     };
     requests.push(m);
   });
-  app.agents.push({ id: 'other', label: 'Other', installed: true });
+  app.agents.push({ id: 'other', label: 'Other', installed: true, features: {channelBinding: true} });
   const run = agents(app, 'other');
   assert.ok(!current().rows.some(row => row.label === 'New chat'));
   await choose('Channel binding');
@@ -865,4 +866,33 @@ test('Host name in Settings edits the selected Host and leaves the SSH alias int
   await setup;
   assert.deepEqual(changes, [{ op: 'host-name', name: '新名称' }]);
   assert.equal(app.link.alias, 'lab');
+});
+
+test('agent management follows Host capabilities, separates accounts from keys and confirms the selected provider', async () => {
+  const calls = [];
+  const agent = { id:'other', label:'Other', installed:true, enabled:true, uninstallTarget:'managed',
+    features:{logout:'provider', executableOverride:true, supportsApiKey:true, channelBinding:true} };
+  const { app, current, choose } = fixture(async m => {
+    if (m.op === 'list') return { backends:[agent] };
+    if (m.action === 'status') return { providers: [
+      {id:'key',via:'api_key',state:'ready'}, {id:'signed-out',state:'missing'},
+      {id:'account',name:'Personal',via:'oauth',state:'ready'},
+    ] };
+    calls.push(m);
+    return {};
+  });
+  app.agents = [agent];
+  app.showRecent = () => {};
+  app.refreshRecent = async () => {};
+  const run = agents(app, agent.id).catch(e => e);
+  const labels = () => current().rows.map(r => r.label);
+  assert.deepEqual(labels(), ['Set as default', 'Logout', 'Channel binding', 'API keys', 'Launch arguments',
+    'Check for updates', 'Reload runtime', 'Uninstall · managed', 'Disable in PUA', 'Set executable path']);
+  await choose('Logout');
+  assert.deepEqual(labels(), ['Personal']);
+  await choose('Personal');
+  assert.deepEqual(calls, []);
+  await choose('Confirm');
+  assert.deepEqual(calls, [{op:'auth',backend:'other',action:'logout',provider:'account'}]);
+  await run;
 });

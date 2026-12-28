@@ -40,9 +40,7 @@ test('backendSlugFor produces deterministic short lowercase slugs (< 16 chars, C
   assert.equal(backendSlugFor('codex'), 'codex');
   assert.equal(backendSlugFor('acp:agy'), 'agy');
   assert.equal(backendSlugFor('acp:pi'), 'pi');
-  assert.equal(backendSlugFor('acp:gemini'), 'gemini');
   assert.equal(backendSlugFor('acp:opencode'), 'opencode');
-  assert.equal(backendSlugFor('acp:qwen'), 'qwen');
 
   const custom1 = backendSlugFor('acp:custom-foo');
   const custom2 = backendSlugFor('acp:custom-foo');
@@ -50,7 +48,7 @@ test('backendSlugFor produces deterministic short lowercase slugs (< 16 chars, C
   assert.match(custom1, /^c-[0-9a-f]{8}$/);
   assert.ok(custom1.length < 16);
 
-  for (const id of ['claude', 'codex', 'acp:agy', 'acp:pi', 'acp:gemini', 'acp:opencode', 'acp:qwen', 'acp:custom-very-long-name-1234567890abcdef']) {
+  for (const id of ['claude', 'codex', 'acp:agy', 'acp:pi', 'acp:opencode', 'acp:kimi', 'acp:custom-very-long-name-1234567890abcdef']) {
     const slug = backendSlugFor(id);
     assert.ok(slug.length < 16, `${id} -> ${slug} exceeds 15 chars`);
     assert.match(slug, /^[a-z0-9-]+$/);
@@ -407,7 +405,7 @@ test('Magpie Failover: pre-commit 503/429/quota-400/TTFB-timeout failover, coold
   const gw = createChannelGateway({
     ttfbTimeoutMs: 120,
     resolveRoute: () => ({
-      backendId: 'acp:qwen',
+      backendId: 'acp:kimi',
       nativeProtocol: 'openai',
       token: 'sk-primary',
       channel: { id: 'p1', name: 'Primary', endpoints: { openai: `${primary.url}/v1` }, models: ['qwen-coder'] },
@@ -419,7 +417,7 @@ test('Magpie Failover: pre-commit 503/429/quota-400/TTFB-timeout failover, coold
 
   try {
     await gw.ensureStarted();
-    const ep = gw.endpointFor('acp:qwen');
+    const ep = gw.endpointFor('acp:kimi');
     const post = () => fetch(`${ep.v1Url}/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${ep.token}` },
@@ -438,7 +436,7 @@ test('Magpie Failover: pre-commit 503/429/quota-400/TTFB-timeout failover, coold
     assert.equal(fallbackHits, 2);
 
     primaryMode = 'ok';
-    gw.notifyRouteChange('acp:qwen');
+    gw.notifyRouteChange('acp:kimi');
     const r3 = await post();
     assert.equal(r3.status, 200);
     assert.equal((await r3.json()).choices[0].message.content, 'from primary');
@@ -449,20 +447,20 @@ test('Magpie Failover: pre-commit 503/429/quota-400/TTFB-timeout failover, coold
     assert.equal(r4.status, 200);
     assert.equal((await r4.json()).choices[0].message.content, 'from fallback');
 
-    gw.notifyRouteChange('acp:qwen');
+    gw.notifyRouteChange('acp:kimi');
     primaryMode = 'semantic400';
     const fbBefore = fallbackHits;
     const r5 = await post();
     assert.equal(r5.status, 400);
     assert.equal(fallbackHits, fbBefore, 'semantic 400 must never failover');
 
-    gw.notifyRouteChange('acp:qwen');
+    gw.notifyRouteChange('acp:kimi');
     primaryMode = 'stall';
     const r6 = await post();
     assert.equal(r6.status, 200);
     assert.equal((await r6.json()).choices[0].message.content, 'from fallback');
 
-    gw.notifyRouteChange('acp:qwen');
+    gw.notifyRouteChange('acp:kimi');
     primaryMode = '503';
     fallbackFail = true;
     const r7 = await post();
@@ -848,7 +846,7 @@ test('Malformed percent-encoded Gemini path never throws unhandledRejection (401
 
   const gw = createChannelGateway({
     resolveRoute: () => ({
-      backendId: 'acp:gemini',
+      backendId: 'acp:agy',
       nativeProtocol: 'gemini',
       token: 'sk-openrouter',
       channel: { id: 'or', name: 'OpenRouter', endpoints: { openai: `${mockChat.url}/v1` }, models: [] },
@@ -862,7 +860,7 @@ test('Malformed percent-encoded Gemini path never throws unhandledRejection (401
 
   try {
     await gw.ensureStarted();
-    const ep = gw.endpointFor('acp:gemini');
+    const ep = gw.endpointFor('acp:agy');
 
     const rUnauth = await fetch(`${ep.rootUrl}/v1beta/models/%ZZ:generateContent`, {
       method: 'POST',
@@ -956,9 +954,9 @@ test('Same-protocol hot-switch and failover remap stale models to candidate mode
               fallbacks: [],
             };
       }
-      if (slug === 'qwen') {
+      if (slug === 'kimi') {
         return {
-          backendId: 'acp:qwen',
+          backendId: 'acp:kimi',
           nativeProtocol: 'openai',
           token: 'sk-p',
           channel: { id: 'p-oa', name: 'Primary OA', endpoints: { openai: `${mockPrimaryFail.url}/v1` }, models: ['primary-model'] },
@@ -1003,16 +1001,16 @@ test('Same-protocol hot-switch and failover remap stale models to candidate mode
     assert.equal((await rBCustom.json()).content[0].text, 'B:custom-on-b');
     assert.deepEqual(seenB, ['model-b-1', 'model-b-1', 'custom-on-b']);
 
-    const qwenEp = gw.endpointFor('acp:qwen');
-    const postQwen = () => fetch(`${qwenEp.v1Url}/chat/completions`, {
+    const kimiEp = gw.endpointFor('acp:kimi');
+    const postKimi = () => fetch(`${kimiEp.v1Url}/chat/completions`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${qwenEp.token}` },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${kimiEp.token}` },
       body: JSON.stringify({ model: 'primary-model', messages: [{ role: 'user', content: 'hi' }], stream: false }),
     });
-    const f1 = await postQwen();
+    const f1 = await postKimi();
     assert.equal(f1.status, 200);
     assert.equal((await f1.json()).choices[0].message.content, 'FB:fb-model-1');
-    const f2 = await postQwen();
+    const f2 = await postKimi();
     assert.equal(f2.status, 200);
     assert.equal((await f2.json()).choices[0].message.content, 'FB:fb-model-1');
     assert.deepEqual(seenFb, ['fb-model-1', 'fb-model-1']);

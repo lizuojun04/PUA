@@ -51,7 +51,7 @@ export class HostState {
   }
 
   get pending() { return this.#pending; }
-  preferences(changes) {
+  preferences(changes, expectedDefault) {
     const action = this.#pending.then(async () => {
       if (!this.#preferences) {
         try { this.#preferences = JSON.parse(await readFile(this.file, 'utf8')); }
@@ -60,7 +60,7 @@ export class HostState {
           this.#preferences = { defaults: {}, pins: [], recent: [], groups: {} };
         }
       }
-      if (changes === undefined) return this.#preferences;
+      if (changes === undefined || (expectedDefault !== undefined && this.#preferences.defaultAgent !== expectedDefault)) return this.#preferences;
       if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw invalid();
       const next = patch(this.#preferences, changes);
       if (JSON.stringify(next) === JSON.stringify(this.#preferences)) return this.#preferences;

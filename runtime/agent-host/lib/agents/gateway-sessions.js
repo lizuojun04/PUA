@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 
-const routed = new Set(['acp:agy', 'acp:gemini', 'acp:kimi', 'acp:qwen', 'acp:zcode']);
+const routed = new Set(['acp:agy', 'acp:kimi', 'acp:zcode']);
 
 export class GatewaySessions {
   #launch = new AsyncLocalStorage();

@@ -1,7 +1,7 @@
 import { notificationSettings } from './notifications.js';
 import { hasBackendUsage, showUsage } from './usage.js';
 import { defaultKeys, help } from './help.js';
-import { english, effortLabel, permissionOption, nativeCommandHint } from './labels.js';
+import { availableAgent, english, effortLabel, permissionOption, nativeCommandHint } from './labels.js';
 import { hostNetwork } from './network.js';
 import { applyChannelEffort } from './channel-effort.js';
 import { form, field } from './form.js';
@@ -104,7 +104,7 @@ async function preference(app, key) {
   if (key === 'startup') {
     const id = await ui.choose('Start in', grouped(
       [option('New chat', null)],
-      app.agents.filter((b) => b.installed).map((b) => option(b.label, b.id)),
+      app.agents.filter((b) => availableAgent(b)).map((b) => option(b.label, b.id)),
     ));
     await app.call('preferences', { changes: { defaultAgent: id } });
     update(app.prefs, { auto: !!id });

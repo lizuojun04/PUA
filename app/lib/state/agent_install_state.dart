@@ -10,7 +10,6 @@ import 'agent_known_state.dart';
 
 import 'host_projection.dart';
 import 'hosts_state.dart';
-import 'primary_agent.dart';
 
 typedef AgentMaintenance = ({String line, bool removing});
 
@@ -33,7 +32,7 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
 
   Future<String?> uninstall(AgentBackendInfo backend, String target) => _run(backend, target: target);
 
-  Future<String?> toggleExternal(AgentBackendInfo backend) => _run(backend, enable: !backend.externalEnabled!);
+  Future<String?> toggleBackend(AgentBackendInfo backend) => _run(backend, enable: !backend.enabled!);
 
   Future<String?> _run(
     AgentBackendInfo backend, {
@@ -68,6 +67,7 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
           exact: exact,
         );
         if (failure == null &&
+            backend.enabled != false &&
             version == null &&
             !reload &&
             ref.mounted &&
@@ -80,18 +80,12 @@ class AgentInstalls extends Notifier<Map<String, AgentMaintenance>> {
         final channel = connection.client.openAgentChannel();
         try {
           if (enable != null) {
-            await channel.setExternalEnabled(backend.id, enable);
+            await channel.setBackendEnabled(backend.id, enable);
           } else {
             await channel.uninstallBackend(backend.id, target!);
           }
         } finally {
           unawaited(channel.dispose());
-        }
-        if (enable != true && ref.mounted && identical(host, _host)) {
-          final primary = await ref.read(primaryAgentProvider.future);
-          if (ref.mounted && identical(host, _host) && primary == backend.id) {
-            await ref.read(primaryAgentProvider.notifier).select(null);
-          }
         }
         if (enable != true &&
             ref.mounted &&

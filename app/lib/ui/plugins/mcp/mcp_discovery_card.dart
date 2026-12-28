@@ -55,24 +55,7 @@ class _McpDiscoveryCardState extends ConsumerState<McpDiscoveryCard> {
     final merge = row['merge'] as String?;
     final action = merge == null ? l10n.mcpTakeOver : l10n.mcpMergeAccess;
     final agent = row['agent'] as String;
-    final others = (row['sharedWith'] as List?)?.cast<String>() ?? const <String>[];
-    final grant = others.isEmpty
-        ? agent
-        : await showDialog<String>(
-            context: context,
-            builder: (ctx) => SimpleDialog(
-              title: Text(l10n.mcpSharedConfig),
-              children: [
-                for (final id in [agent, ...others])
-                  SimpleDialogOption(
-                    onPressed: () => Navigator.pop(ctx, id),
-                    child: Text(labels[id] ?? mcpAgentName(id)),
-                  ),
-              ],
-            ),
-          );
-    if (!mounted || grant == null) return;
-    final label = labels[grant] ?? mcpAgentName(grant);
+    final label = labels[agent] ?? mcpAgentName(agent);
     final fields = [
       (l10n.stateConfigFile, row['file'] as String),
       if (row['target'] case final String target)
@@ -130,7 +113,7 @@ class _McpDiscoveryCardState extends ConsumerState<McpDiscoveryCard> {
     setState(() => _busy = true);
     var message = l10n.commonSaved;
     try {
-      await runtime.request('mcp-import', {'pick': row['id'], 'grant': grant, 'cwd': ?cwd});
+      await runtime.request('mcp-import', {'pick': row['id'], 'grant': agent, 'cwd': ?cwd});
     } catch (error) {
       message = switch (error) {
         StateError(message: 'mcp-conflict') => l10n.mcpConflict,
@@ -165,12 +148,7 @@ class _McpDiscoveryCardState extends ConsumerState<McpDiscoveryCard> {
       return ListPageRow(
         leading: AgentMark(id: agent, label: label),
         title: row['name'] as String? ?? label,
-        subtitle: [
-          label,
-          for (final id in (row['sharedWith'] as List? ?? []).cast<String>()) labels[id] ?? mcpAgentName(id),
-          if (ready) row['target'] else status(row),
-          row['file'],
-        ].whereType<String>().join(' · '),
+        subtitle: [label, if (ready) row['target'] else status(row), row['file']].whereType<String>().join(' · '),
         subtitleMaxLines: 4,
         meta: ready ? (row['merge'] == null ? l10n.mcpTakeOver : l10n.mcpMergeAccess) : null,
         onTap: ready && !_busy && !state.isLoading ? () => _move(row, labels, state.value?['cwd'] as String?) : null,

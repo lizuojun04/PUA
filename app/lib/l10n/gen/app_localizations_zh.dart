@@ -3498,7 +3498,22 @@ class L10nZh extends L10n {
   String get agentExternalDisabled => '已停用';
 
   @override
-  String get agentExternalHint => '此 Agent 由外部安装。停用只影响 PUA，保留系统中的程序、账号和会话。';
+  String get agentExternalHint => '停用只影响 PUA，保留主机中的程序、账号和会话。';
+
+  @override
+  String get agentLogout => '退出登录';
+
+  @override
+  String get agentSignedOut => '已退出登录';
+
+  @override
+  String get agentLogoutHint => '退出此主机上的官方账号。保留 PUA 的 API 密钥和模型渠道配置。';
+
+  @override
+  String get agentLogoutSecrets => '原生 CLI 还可能清除已保存的 MCP 登录和插件密钥。';
+
+  @override
+  String get agentNoAccount => '此主机没有已登录的账号。';
 
   @override
   String get agentExternalUpdating => '正在更新…';

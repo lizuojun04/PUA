@@ -87,31 +87,16 @@ function detectPi(env, home, dataDir) {
   return { status: 'missing' };
 }
 
-function detectGemini(home) {
-  const creds = readJsonQuiet(join(home, '.gemini', 'oauth_creds.json'));
-  if (creds && Object.keys(creds).length > 0) return { status: 'ok', detail: 'oauth-file' };
-  return { status: 'missing' };
-}
-
-function detectQwen(home) {
-  const creds = readJsonQuiet(join(home, '.qwen', 'oauth_creds.json'));
-  if (creds && Object.keys(creds).length > 0) return { status: 'ok', detail: 'oauth-file' };
-  return { status: 'missing' };
+export function openCodeAccounts(env = process.env, home = resolveHome(env)) {
+  const base = expandTilde(env.XDG_DATA_HOME?.trim(), home) || join(home, '.local', 'share');
+  const auth = readJsonQuiet(join(base, 'opencode', 'auth.json'));
+  return Object.entries(auth ?? {}).filter(([, entry]) => isRecord(entry) &&
+    (entry.type === 'oauth' || entry.refresh || entry.access)).map(([id]) => id).sort();
 }
 
 function detectOpenCode(env, home) {
-  const candidates = [
-    join(expandTilde(env.XDG_DATA_HOME?.trim(), home) || join(home, '.local', 'share'), 'opencode', 'auth.json'),
-  ];
-  for (const file of candidates) {
-    const auth = readJsonQuiet(file);
-    if (!auth) continue;
-    const providers = Object.entries(auth)
-      .filter(([, entry]) => isRecord(entry) && (entry.type === 'oauth' || Boolean(entry.refresh || entry.access)))
-      .map(([provider]) => provider);
-    if (providers.length > 0) return { status: 'ok', detail: providers.sort().join(',') };
-  }
-  return { status: 'missing' };
+  const providers = openCodeAccounts(env, home);
+  return providers.length ? { status: 'ok', detail: providers.join(',') } : { status: 'missing' };
 }
 
 export function detectOAuth(backendId, { env = process.env, home, dataDir, cachedStatus } = {}) {
@@ -123,8 +108,6 @@ export function detectOAuth(backendId, { env = process.env, home, dataDir, cache
       if (cachedStatus === 'ok' || cachedStatus === 'missing') return { status: cachedStatus, detail: 'cli-status' };
       return { status: 'unknown' };
     case 'acp:pi': return detectPi(env, resolvedHome, dataDir);
-    case 'acp:gemini': return detectGemini(resolvedHome);
-    case 'acp:qwen': return detectQwen(resolvedHome);
     case 'acp:opencode': return detectOpenCode(env, resolvedHome);
     default: return { status: 'unknown' };
   }
