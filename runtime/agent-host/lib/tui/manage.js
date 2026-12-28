@@ -2,7 +2,8 @@ import { checkUpdates, maintenance } from './harness-updates.js';
 import { editChannel } from './channel-form.js';
 import { copyText } from './clipboard.js';
 import { field, form, jsonField } from './form.js';
-import { apiKeys, importMcp, mcpService, mcpForm } from './provider-tools.js';
+import { addMcp, mcpServers } from './mcp.js';
+import { apiKeys, mcpService, mcpForm } from './provider-tools.js';
 import { connectorIds } from '../managed/connector-packages.js';
 import { grouped, cancel, items, option } from './ui.js';
 import { update } from './config.js';
@@ -469,22 +470,18 @@ export async function mcp(app) {
     [
       option('Servers and agent access', ':access'),
       option('+ Add MCP server', ':add'),
-      option('Import from CLI', ':import'),
       option('Official connectors', ':official'),
     ],
     (choice) => openMcp(app, choice),
   );
 }
 async function openMcp(app, choice) {
-  if (choice === ':import') return importMcp(app);
-  if (choice === ':add') return access(app, await mcpForm(app));
+  if (choice === ':add') return access(app, await addMcp(app));
   if (choice === ':official')
     return app.ui.menu(
       'Official connectors',
       connectorIds.map((id) => option(id, id)),
       (id) => connector(app, id),
     );
-  const { servers } = await app.call('mcp-access');
-  const rows = servers.map((s) => option(s.name, s.name, agentSummary(s.agents)));
-  return app.ui.menu('Servers and agent access', rows, (name) => access(app, name));
+  return mcpServers(app, (name) => access(app, name));
 }

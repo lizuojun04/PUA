@@ -26,6 +26,7 @@ pub struct Menu {
     pub picture: Option<crate::viewer::Viewer>,
     pub scroll: usize,
     pub detail_page: usize,
+    pub detail_table: Vec<Vec<String>>,
     pub detail: (usize, rich::Lines),
     pub select: usize,
     pub matches: Vec<usize>,
@@ -306,6 +307,11 @@ impl State {
             } else {
                 let edit = Edit::new(rich::clean(data["value"].as_str().unwrap_or("")));
                 let mut menu = Menu {
+                    detail_table: if data["detailTable"].is_array() {
+                        serde_json::from_value(data["detailTable"].take())?
+                    } else {
+                        Vec::new()
+                    },
                     form: if data["form"].is_object() {
                         Some(crate::form::Form::new(data["form"].take())?)
                     } else {

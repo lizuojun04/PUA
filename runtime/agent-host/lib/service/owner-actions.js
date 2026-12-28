@@ -152,7 +152,7 @@ export function ownerActions(hub, tools, gateway, view) {
       try {
         return await tools.request(runtime);
       } catch (e) {
-        if (runtime.action?.startsWith('mcp')) hub.notifications?.publish({
+        if (['mcp','mcp-update','mcp-service'].includes(runtime.action) || runtime.pick) hub.notifications?.publish({
           group: 'failure', agent: 'PUA', event: 'MCP operation failed', error: true });
         throw Error(runtimeError(e));
       }

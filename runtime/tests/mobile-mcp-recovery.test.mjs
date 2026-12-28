@@ -14,7 +14,7 @@ const anchor = process.env.DSH_PREFIX && join(process.env.DSH_PREFIX, 'package.j
 const name = 'xiaohongshu-mcp', actor = 'acp:agy';
 const signal = () => new AbortController().signal;
 const call = async (session, op, args = { name }) => {
-  const response = await session.request('dsh_go_mcp', 'tools/call', { name: op, arguments: args }, signal());
+  const response = await session.request('pua_mcp', 'tools/call', { name: op, arguments: args }, signal());
   return JSON.parse(response.content[0].text);
 };
 const fixture = `
@@ -81,7 +81,7 @@ test('installed HTTP tools: separate edit rights, current ACL, session snapshot 
     const relay = new PeerServer(dir);
     try {
       const loan = await relay.lend(access, actor);
-      const client = await connectMcp(anchor, { ...loan.servers.find(s => s.name === 'dsh_go_mcp'), transport: 'stdio' });
+      const client = await connectMcp(anchor, { ...loan.servers.find(s => s.name === 'pua_mcp'), transport: 'stdio' });
       try {
         assert.match(client.getInstructions(), /mcp_list/);
         const reply = await client.callTool({ name: 'mcp_tools', arguments: { name } });
@@ -161,7 +161,7 @@ test('AGY session/new receives an existing direct server and the discovery fallb
     session = await backend.open({ kind: 'create', cwd: dir }, {
       cwd: dir, dataDir: dir, mcpServers: loan.servers, locale: () => 'en', warn() {}, debug() {},
     });
-    assert.deepEqual(JSON.parse(await readFile(join(dir, 'names'), 'utf8')).sort(), ['dsh_go_mcp', name]);
+    assert.deepEqual(JSON.parse(await readFile(join(dir, 'names'), 'utf8')).sort(), ['pua_mcp', name]);
     assert.equal((await access.service({ ...address, launch })).status, 'online');
     assert.equal((await row()).supervised, true);
     direct = await connectMcp(anchor, { ...loan.servers.find(s => s.name === name), transport: 'stdio' });

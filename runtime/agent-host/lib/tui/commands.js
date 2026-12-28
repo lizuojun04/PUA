@@ -226,7 +226,7 @@ export async function command(app, name, arg) {
     case 'details':
       return ui.send({ panel: name });
     case 'help':
-      return ui.ask({ title: 'Commands and shortcuts', view: { kind: 'shortcuts', tables: help(commands, app.settings.keys) } });
+      return ui.ask({ title: 'Commands and shortcuts', view: { kind: 'tables', tables: help(commands, app.settings.keys) } });
     case 'settings':
     case 'theme':
     case 'titles':

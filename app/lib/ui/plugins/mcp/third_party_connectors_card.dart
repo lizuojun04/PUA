@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mcp_mark.dart';
+import '../../../state/mobile_runtime.dart';
+import '../../common/brief_notice.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../state/agent_mcp_access.dart';
@@ -25,18 +27,26 @@ class ThirdPartyConnectorsCard extends ConsumerWidget {
         _row(l10n.mcpXiaohongshu, 'xiaohongshu-mcp', l10n.mcpConnect, onConnect),
       if ('微信公众号 wechat official accounts weixin-search-mcp'.contains(term) &&
           !managed.any((s) => s.packageName == 'weixin-search-mcp' || s.name == 'weixin_search_mcp'))
-        _row(l10n.mcpWeixin, 'weixin_search_mcp', l10n.commonAdd, () {
-          onAdd(
-            McpListing('weixin_search_mcp', l10n.mcpWeixin, l10n.mcpWeixinHint, [
-              McpVariant('pypi', const {
-                'identifier': 'weixin-search-mcp',
-                'version': '0.2.1',
-                'packageArguments': [
-                  {'type': 'named', 'name': '--transport', 'value': 'stdio'},
-                ],
-              }),
-            ]),
-          );
+        _row(l10n.mcpWeixin, 'weixin_search_mcp', l10n.commonAdd, () async {
+          final runtime = ref.read(applicationRuntimeProvider)!;
+          try {
+            final variant = await runtime.request('mcp-variant', const {
+              'variant': {
+                'kind': 'pypi',
+                'spec': {
+                  'identifier': 'weixin-search-mcp',
+                  'version': '0.2.1',
+                  'packageArguments': [
+                    {'type': 'named', 'name': '--transport', 'value': 'stdio'},
+                  ],
+                },
+              },
+            });
+            if (!context.mounted || ref.read(applicationRuntimeProvider) != runtime) return;
+            onAdd(McpListing('weixin_search_mcp', l10n.mcpWeixin, l10n.mcpWeixinHint, [McpVariant.fromHost(variant)]));
+          } catch (_) {
+            if (context.mounted) ScaffoldMessenger.of(context).showBriefNotice(l10n.commonFailedTryAgain);
+          }
         }),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();

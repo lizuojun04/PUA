@@ -224,7 +224,7 @@ class _SetupState extends ConsumerState<_Setup> {
   Future<void> _save(McpVariant selected) async {
     setState(() => saving = true);
     try {
-      await widget.mobile.request('mcp', {'name': name, 'settings': selected.settings(values)});
+      await widget.mobile.request('mcp', {'name': name, 'variant': selected.reference, 'values': values});
       if (mounted) Navigator.pop(context, name);
     } catch (error) {
       if (mounted) {
@@ -244,7 +244,7 @@ class _SetupState extends ConsumerState<_Setup> {
       MaterialPageRoute(
         builder: (_) => McpHostServerFormPage(
           mobile: widget.mobile,
-          initial: McpHostServer(name, selected.settings({}), own: true),
+          initial: McpHostServer(name, selected.preview, own: true),
           onAdded: (value) => saved = value,
         ),
       ),
@@ -300,7 +300,7 @@ class _SetupState extends ConsumerState<_Setup> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: SelectableText(
-                    [selected.settings({})['command'], ...selected.settings({})['args'] as List].join(' '),
+                    [selected.preview['command'], ...selected.preview['args'] as List].join(' '),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

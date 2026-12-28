@@ -3578,7 +3578,65 @@ class L10nEn extends L10n {
 
   @override
   String get mcpMergeHint =>
-      'These configurations match. PUA will back up and remove the original entry, grant the source agent access and keep current grants. Reopen affected sessions.';
+      'These configurations match. PUA will back up the source file, remove only this entry and keep existing grants. Reopen affected sessions.';
+
+  @override
+  String get mcpScanDetails => 'Scan details';
+
+  @override
+  String get mcpScanFound => 'Found';
+
+  @override
+  String get mcpScanReadError => 'Read error';
+
+  @override
+  String get mcpRescan => 'Rescan';
+
+  @override
+  String get mcpScanEmpty => 'No native MCP servers found';
+
+  @override
+  String get mcpUnreadable => 'Cannot read this file. Check permissions and syntax.';
+
+  @override
+  String get mcpFileMissing => 'Missing file';
+
+  @override
+  String get mcpNoServers => 'No servers';
+
+  @override
+  String get mcpDisabled => 'Disabled';
+
+  @override
+  String get mcpSymlink => 'Symbolic link, read only';
+
+  @override
+  String get mcpSharedConfig =>
+      'Moving this entry removes it for all CLIs sharing the file. Choose an agent to grant access.';
+
+  @override
+  String get mcpProgram => 'Program';
+
+  @override
+  String get mcpServerHost => 'Server host';
+
+  @override
+  String get mcpSourceProject => 'Source project';
+
+  @override
+  String get mcpMergeInto => 'Merge into';
+
+  @override
+  String get mcpGrantTo => 'Grant access to';
+
+  @override
+  String get mcpGrantScope => 'Scope';
+
+  @override
+  String get mcpAllWorkspaces => 'All workspaces on this host';
+
+  @override
+  String get mcpNativeSource => 'Native configuration';
 
   @override
   String get mcpNativeFound => 'Discovered MCP servers';
@@ -3588,7 +3646,7 @@ class L10nEn extends L10n {
 
   @override
   String get mcpMoveHint =>
-      'Move only trusted servers. The original file will be backed up and this entry removed. Only the source agent gets access. Reopen affected sessions to avoid loading twice.';
+      'Move only trusted servers. PUA will back up the source file, remove only this entry and grant access only to the listed agent. Reopen affected sessions to avoid loading twice.';
 
   @override
   String get mcpNativeConflict => 'Name already in use. Original unchanged.';

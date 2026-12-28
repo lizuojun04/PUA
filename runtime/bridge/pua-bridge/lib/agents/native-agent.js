@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { chmod, mkdir, rm } from 'node:fs/promises';
+import { chmod, mkdir, readdir, rm } from 'node:fs/promises';
 import { connect, createServer } from 'node:net';
 import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -37,13 +37,28 @@ export async function inspectAgy(file, base) {
   };
 }
 
-const socketPath = root => join(root, 'native', 'opencode.sock');
+async function openCodeEndpoint(root, session) {
+  const dir = join(root, 'native');
+  const names = await readdir(dir).catch(() => []);
+  const live = (await Promise.all(names.filter(name => /^opencode-[a-f0-9]+\.sock$/.test(name)).map(async name => {
+    try {
+      let data = '';
+      for await (const chunk of connect(join(dir, name))) data += chunk;
+      if (data) return JSON.parse(data);
+    } catch { /* The workspace closed during discovery. */ }
+  }))).filter(Boolean);
+  const target = live.find(row => row.sessions.includes(session)) ??
+    live.find(row => row.workspace === process.cwd());
+  if (!target) throw new Error('Open an official OpenCode chat in PUA in this workspace first.');
+  return target;
+}
 
-export async function openCodeListener(root) {
+export async function openCodeListener(root, workspace = process.cwd(), sessions = () => []) {
   const dir = join(root, 'native');
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await chmod(dir, 0o700);
-  const path = socketPath(root);
+  const suffix = '-' + createHash('sha256').update(workspace).digest('hex').slice(0, 16);
+  const path = join(dir, 'opencode' + suffix + '.sock');
   await rm(path, { force: true });
   const probe = createServer();
   probe.listen(0, '127.0.0.1');
@@ -58,7 +73,7 @@ export async function openCodeListener(root) {
     try {
       const response = await fetch(url + '/session', { signal: AbortSignal.timeout(3000), redirect: 'error' });
       await response.body?.cancel();
-      if (response.status === 401) return socket.end(JSON.stringify({ port, password }));
+      if (response.status === 401) return socket.end(JSON.stringify({ port, password, workspace, sessions: sessions() }));
     } catch {  }
     socket.end();
   });
@@ -89,13 +104,7 @@ export async function nativeAgent(root, [name, session, ...rest]) {
   let env = { ...process.env };
   let args;
   if (name === 'opencode') {
-    let data = '';
-    try {
-      const socket = connect(socketPath(root));
-      for await (const chunk of socket) data += chunk;
-    } catch { throw new Error('Open an official OpenCode chat in PUA on this host first.'); }
-    if (!data) throw new Error('The native OpenCode server is not ready.');
-    const { port, password } = JSON.parse(data);
+    const { port, password } = await openCodeEndpoint(root, session);
     env.OPENCODE_SERVER_USERNAME = 'opencode';
     env.OPENCODE_SERVER_PASSWORD = password;
     args = ['attach', 'http://127.0.0.1:' + port, ...session ? ['--session', session] : []];

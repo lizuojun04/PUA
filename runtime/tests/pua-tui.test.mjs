@@ -1206,6 +1206,7 @@ test('F2 switches MCP pages without closing the overlay and goes back one level 
   app.call = async (op, data) => {
     calls.push({ op, ...data });
     if (op === 'mcp-access' && calls.length === 1) await loading.promise;
+    if (op === 'runtime' && data.runtime.action === 'mcp-import') return {found: [], sources: []};
     return { servers };
   };
   const run = app.input({ action: 'quick', name: 'menu' });
@@ -1246,7 +1247,7 @@ test('F2 switches MCP pages without closing the overlay and goes back one level 
   assert.deepEqual(frames.at(-1), { dismiss: id });
   assert.deepEqual(
     calls.map((m) => m.op),
-    ['mcp-access', 'mcp-access'],
+    ['mcp-access', 'runtime', 'mcp-access'],
   );
 });
 

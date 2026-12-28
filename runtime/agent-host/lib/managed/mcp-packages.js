@@ -13,7 +13,7 @@ const npmName = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 const pyName = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
 const release = /^[0-9][0-9a-zA-Z.+_-]*$/;
 
-function valid(kind, name, version) {
+export function valid(kind, name, version) {
   return typeof name === 'string' && (kind === 'npm' ? npmName : pyName).test(name)
     && typeof version === 'string' && release.test(version);
 }

@@ -6401,8 +6401,122 @@ abstract class L10n {
   /// No description provided for @mcpMergeHint.
   ///
   /// In zh, this message translates to:
-  /// **'两个服务的配置完全相同。将备份并移除原条目，为来源 Agent 增加访问权限，已有授权不变。请重新打开相关会话。'**
+  /// **'两个服务的配置相同。PUA 将备份原文件，仅移除这条配置，并保留已有授权。请重新打开相关会话。'**
   String get mcpMergeHint;
+
+  /// No description provided for @mcpScanDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描详情'**
+  String get mcpScanDetails;
+
+  /// No description provided for @mcpScanFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'已发现'**
+  String get mcpScanFound;
+
+  /// No description provided for @mcpScanReadError.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取失败'**
+  String get mcpScanReadError;
+
+  /// No description provided for @mcpRescan.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新扫描'**
+  String get mcpRescan;
+
+  /// No description provided for @mcpScanEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'未发现原生 MCP 服务'**
+  String get mcpScanEmpty;
+
+  /// No description provided for @mcpUnreadable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取，请检查文件权限和语法'**
+  String get mcpUnreadable;
+
+  /// No description provided for @mcpFileMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件不存在'**
+  String get mcpFileMissing;
+
+  /// No description provided for @mcpNoServers.
+  ///
+  /// In zh, this message translates to:
+  /// **'未配置 MCP'**
+  String get mcpNoServers;
+
+  /// No description provided for @mcpDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停用'**
+  String get mcpDisabled;
+
+  /// No description provided for @mcpSymlink.
+  ///
+  /// In zh, this message translates to:
+  /// **'符号链接，仅可查看'**
+  String get mcpSymlink;
+
+  /// No description provided for @mcpSharedConfig.
+  ///
+  /// In zh, this message translates to:
+  /// **'此配置由多个 CLI 共用。迁移会移除共用条目。请选择要授权的 Agent。'**
+  String get mcpSharedConfig;
+
+  /// No description provided for @mcpProgram.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动程序'**
+  String get mcpProgram;
+
+  /// No description provided for @mcpServerHost.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务主机'**
+  String get mcpServerHost;
+
+  /// No description provided for @mcpSourceProject.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源项目'**
+  String get mcpSourceProject;
+
+  /// No description provided for @mcpMergeInto.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并到'**
+  String get mcpMergeInto;
+
+  /// No description provided for @mcpGrantTo.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权给'**
+  String get mcpGrantTo;
+
+  /// No description provided for @mcpGrantScope.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权范围'**
+  String get mcpGrantScope;
+
+  /// No description provided for @mcpAllWorkspaces.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前主机的所有工作区'**
+  String get mcpAllWorkspaces;
+
+  /// No description provided for @mcpNativeSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'原生配置'**
+  String get mcpNativeSource;
 
   /// No description provided for @mcpNativeFound.
   ///
@@ -6419,7 +6533,7 @@ abstract class L10n {
   /// No description provided for @mcpMoveHint.
   ///
   /// In zh, this message translates to:
-  /// **'仅迁移你信任的服务。将备份原文件，移除其中这条配置，初始只授权来源 Agent。请重新打开相关会话，避免重复加载。'**
+  /// **'仅迁移你信任的服务。PUA 将备份原文件，仅移除这条配置，初始只授权所列智能体。请重新打开相关会话，避免重复加载。'**
   String get mcpMoveHint;
 
   /// No description provided for @mcpNativeConflict.

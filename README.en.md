@@ -58,7 +58,7 @@ Tap **Workspace** in a conversation sidebar to browse files. AgentHub resolves t
 
 ### Tool sharing and permission boundaries
 
-- **Install from chat.** Tools installed through `dsh_go_mcp` appear in **Manage**. Only the requesting agent has access initially. It can update or remove its own private packages. You control sharing and account sign-in in the app.
+- **Install from chat.** Tools installed through `pua_mcp` appear in **Manage**. Only the requesting agent has access initially. It can update or remove its own private packages. You control sharing and account sign-in in the app.
 - **Import existing configurations.** Review supported CLI entries under **Discovered MCP servers**. When you confirm a migration, the app backs up the original file and removes the imported entry to prevent duplicate loading.
 - **Share a workspace.** MCP permissions cover calls routed through the app. Agents share a filesystem and can read accessible workspace and CLI files, which makes session migration possible. There is no per-agent filesystem sandbox. Install only trusted engines and tools, and enter credentials in settings.
 

@@ -10,7 +10,7 @@ import { dshHistory } from './dsh-history.js';
 import { CHANNEL_EFFORT_LEVELS } from './channels.js';
 
 const standard = ['default', 'bypassPermissions'];
-const pool = {
+const workspacePool = {
   launch: ({ id, shared, root, routed }) => ({
     sharedAcp: (launch, Connection) => routed() ? undefined : shared.prepare(id, launch, Connection, root),
   }),
@@ -41,7 +41,7 @@ const adapters = {
   },
   'acp:agy': {
     commands: agyCommands, imageRoot: agyImageRoot,
-    ...pool, modeCommand: 'mode', apiKeyForm: 'key', featured: true,
+    ...workspacePool, modeCommand: 'mode', apiKeyForm: 'key', featured: true,
     defaultModes: ['default', 'accept-edits', 'auto', 'plan', 'bypassPermissions'],
     environment: env => ({ ...env, AGY_ENABLE_SHARED_SERVER: '0' }),
     inspect: ({ login, row, env, locate, phone, kind }) =>
@@ -49,7 +49,7 @@ const adapters = {
     history: async (events, id) => ({ events: await agyHistory(events, id) }),
     usage: agyUsage, invalidateUsage: invalidateAgyUsage,
   },
-  'acp:opencode': { ...pool, modelId: (label, channel) => 'pua-' + channel.id + '/' + label },
+  'acp:opencode': { ...workspacePool, modelId: (label, channel) => 'pua-' + channel.id + '/' + label },
   'acp:pi': { apiKeyForm: 'endpoint' },
   'acp:zcode': { installNotice: 'thirdParty' },
   'acp:dsh': {

@@ -65,6 +65,23 @@ pub struct Row {
     #[serde(skip)]
     tool_layout: Option<Box<tool_layout::ToolLayout>>,
 }
+pub fn text_tables(groups: &[Vec<Vec<String>>], width: usize) -> Lines {
+    let groups: Vec<Vec<Lines>> = groups
+        .iter()
+        .map(|group| {
+            group
+                .iter()
+                .map(|row| {
+                    row.iter()
+                        .map(|cell| Line::from(clean(cell).replace('\n', "⏎")))
+                        .collect()
+                })
+                .collect()
+        })
+        .collect();
+    table::tables(&groups, width, &[], &mut VisualLayout::new(None))
+}
+
 pub fn clean(s: &str) -> String {
     s.replace('\t', "    ")
         .chars()
@@ -870,19 +887,7 @@ impl Row {
                     &mut self.snippets,
                 ),
                 "markdown" => markdown(&text, width, cwd),
-                "shortcuts" => {
-                    let groups: Vec<Vec<Lines>> = self
-                        .tables
-                        .iter()
-                        .map(|group| {
-                            group
-                                .iter()
-                                .map(|row| row.iter().cloned().map(Line::from).collect())
-                                .collect()
-                        })
-                        .collect();
-                    table::tables(&groups, width, &[], &mut VisualLayout::new(None))
-                }
+                "tables" => text_tables(&self.tables, width),
                 "plan" => todo::lines(&self.items, width, expanded),
                 "completion" => vec![Line::from(text).gray()],
                 "grid" => crate::grid::table(&text.lines().collect::<Vec<_>>(), width),
@@ -1041,7 +1046,7 @@ mod tests {
     #[test]
     fn shortcut_tables_share_columns_but_keep_separate_headers() {
         let mut row: Row = serde_json::from_value(serde_json::json!({
-            "kind":"shortcuts", "tables":[
+            "kind":"tables", "tables":[
                 [["Area","Keys","Action"],["Prompt","Shift+Enter or Ctrl+J","Newline"]],
                 [["Command","Shortcut","Action"],["/permissions","F2","Set permission mode"]]
             ]
@@ -1059,6 +1064,43 @@ mod tests {
             assert!(lines.iter().any(|s| s.starts_with("Area")));
             let header = lines.iter().position(|s| s.starts_with("Command")).unwrap();
             assert!(lines[header - 1].is_empty() && !lines[header - 2].is_empty());
+        }
+    }
+
+    #[test]
+    fn scan_rows_keep_literal_paths_in_the_last_column_across_resizes() {
+        let mut row: Row = serde_json::from_value(serde_json::json!({
+            "kind":"tables", "tables":[[
+                ["Agent","Status","Count","Configuration file"],
+                ["Antigravity","found","1","/home/用户/a|b/**demo**/.gemini/config/mcp_config.json"],
+                ["Codex","empty","0","/test/line\nbreak/config.toml"],
+                ["Pi","missing","—","/tmp/.pi/mcp.json"]
+            ]]
+        }))
+        .unwrap();
+        for width in [120, 44, 80] {
+            let lines = row.lines(width, false, "");
+            assert!(lines.iter().all(|l| l.width() <= width));
+            let (gap, lines) = lines.split_last().unwrap();
+            assert_eq!(gap.width(), 0);
+            let mut rows = vec![String::new()];
+            for line in lines {
+                let text = line.to_string();
+                if text.contains('┼') {
+                    rows.push(String::new());
+                    continue;
+                }
+                let columns: Vec<_> = text.split('│').collect();
+                assert_eq!(columns.len(), 4, "{text}");
+                rows.last_mut().unwrap().push_str(columns[3].trim());
+            }
+            assert_eq!(rows.len(), 4);
+            assert_eq!(
+                rows[1],
+                "/home/用户/a|b/**demo**/.gemini/config/mcp_config.json"
+            );
+            assert_eq!(rows[2], "/test/line⏎break/config.toml");
+            assert_eq!(rows[3], "/tmp/.pi/mcp.json");
         }
     }
 

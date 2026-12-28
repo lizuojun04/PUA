@@ -42,14 +42,14 @@ export async function apiKeys(app, backend, formType) {
   );
 }
 
-export async function mcpForm(app, row) {
+export async function mcpForm(app, row, initial = {}) {
   const revision = row?.revision;
   const existing = row
     ? (await app.call('runtime', { runtime: { action: 'mcp-settings', name: row.name, revision } })).settings
-    : {};
+    : initial.settings ?? {};
   const { transport = 'stdio', command = '', url = '', args = [], env, headers, ...other } = existing;
   const values = {
-    name: row?.name || '',
+    name: row?.name ?? initial.name ?? '',
     transport,
     command,
     url,
@@ -66,11 +66,11 @@ export async function mcpForm(app, row) {
         ? [
             field('command', 'Executable'),
             field('args', 'Arguments · JSON'),
-            secret('env', 'Environment · JSON', env ? 'Empty keeps saved values' : 'Optional'),
+            secret('env', 'Environment · JSON', env ? 'Empty keeps supplied values' : 'Optional'),
           ]
         : [
             field('url', 'Server URL'),
-            secret('headers', 'Headers · JSON', headers ? 'Empty keeps saved values' : 'Optional'),
+            secret('headers', 'Headers · JSON', headers ? 'Empty keeps supplied values' : 'Optional'),
           ]),
       field('other', 'Other options · JSON'),
     ],
@@ -88,21 +88,6 @@ export async function mcpForm(app, row) {
       return name;
     },
   });
-}
-
-export async function importMcp(app) {
-  const { ui } = app;
-  const { found } = await app.call('runtime', { runtime: { action: 'mcp-import' } });
-  return ui.menu(
-    'Import from CLI',
-    found.map((r) => option(r.name || r.file, r, r.agent + ' · ' + r.status)),
-    async (row) => {
-      if (row.status !== 'ready') return ui.view(row.status, row.file);
-      await ui.confirm('Move ' + row.name + ' to PUA?', 'The original entry will be removed from ' + row.file);
-      const { name } = await app.call('runtime', { runtime: { action: 'mcp-import', pick: row.id } });
-      ui.notice('Imported · ' + name);
-    },
-  );
 }
 
 export async function mcpService(app, { name, revision }) {

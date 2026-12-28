@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { daemonOptions, sharedCodex } from '../agent-host/lib/agents/codex-runtime.js';
@@ -176,7 +176,7 @@ test('OpenCode native attach requires an authenticated loopback listener and det
     assert.equal(args.includes(env.OPENCODE_SERVER_PASSWORD), false);
     const read = async () => {
       let data = '';
-      for await (const chunk of connect(join(root, 'native/opencode.sock'))) data += chunk;
+      for await (const chunk of connect(join(root, 'native', (await readdir(join(root, 'native')))[0]))) data += chunk;
       return data;
     };
     let protectedRoute = false, busy = true;
@@ -358,5 +358,32 @@ test('Codex retry, login, context and quota notices stay English across clients'
   for (const notice of await Promise.all([first(), second()])) {
     assert.match(notice.text, /Codex is retrying: Reconnecting\.\.\. 5\/5/);
     assert.match(notice.localizedText.zh, /正在重试.*Reconnecting\.\.\. 5\/5/);
+  }
+});
+
+test('concurrent ACP opens only multiplex within the same workspace, and retire independently', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'pua-pool-'));
+  const pool = new SharedAcp();
+  t.after(async () => { await pool.dispose(); await rm(root, {recursive:true,force:true}); });
+  for (const command of ['agy','opencode']) {
+    const id = 'acp:' + command;
+    const open = cwd => pool.prepare(id, {command, args:['acp'], cwd,
+      env: {GEMINI_API_KEY:'',GOOGLE_GEMINI_BASE_URL:'',OPENCODE_CONFIG:'',OPENCODE_AUTH_CONTENT:'',
+        OPENCODE_CONFIG_CONTENT:'',PUA_OPENCODE_API_KEY:''}}, Connection, root);
+    const [a, b, again] = await Promise.all([open('/work/one'),open('/work/two'),open('/work/one/.')]);
+    assert.equal(a, again);
+    assert.notEqual(a,b);
+    const events = [];
+    const left = a({notification() { events.push('one'); }, exit() {}});
+    const right = b({notification() { events.push('two'); }, exit() {}});
+    for (const client of [left, right]) await client.request('session/load', {sessionId:'same'});
+    assert.deepEqual(events, ['one','two']);
+    if (command === 'opencode') assert.equal((await readdir(join(root,'native'))).length, 2);
+    await left.close();
+    if (command === 'agy') assert.notEqual(await open('/work/one'), a);
+    assert.equal(await open('/work/two'),b);
+    assert.equal(right.alive,true);
+    await pool.stop(id);
+    assert.equal(right.alive,false);
   }
 });

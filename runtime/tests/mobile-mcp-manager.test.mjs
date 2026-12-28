@@ -13,7 +13,7 @@ const anchor = process.env.DSH_PREFIX && join(process.env.DSH_PREFIX, 'package.j
 const end = () => new AbortController().signal;
 const install = { kind: 'http', name: 'notes', url: 'https://example.invalid/mcp' };
 const call = async (loan, name, input) => {
-  const res = await loan.request('dsh_go_mcp', 'tools/call', { name, arguments: input }, end());
+  const res = await loan.request('pua_mcp', 'tools/call', { name, arguments: input }, end());
   return JSON.parse(res.content[0].text);
 };
 
@@ -36,6 +36,8 @@ async function setup(t) {
 test('session identity, private ownership, collision, sharing, and durable revoke', async t => {
   const { access, open } = await setup(t);
   const codex = await access.lend('codex', end()), other = await access.lend('acp:kimi', end());
+  assert.equal((await call(codex, 'mcp_install', { ...install, name: 'pua_mcp' })).code, 'mcp-conflict');
+  assert.equal((await call(codex, 'mcp_tools', { name: 'pua_mcp' })).code, 'mcp-denied');
   assert.equal((await call(codex, 'mcp_install', { ...install, actor: 'dsh' })).code, 'mcp-invalid');
   const attempts = await Promise.all([install, { ...install, name: 'alias' }].map(i => call(codex, 'mcp_install', i)));
   assert.equal(attempts[0].status, 'saved');
@@ -63,9 +65,10 @@ test('all adapters use session-scoped MCP loans, including native DSH', { skip: 
   const { dir, access } = await setup(t);
   const server = new PeerServer(dir);
   try {
-    for (const id of ['codex','claude','acp:agy','acp:kimi','acp:zcode','acp:custom-example']) {
+    for (const id of ['codex','claude','acp:agy','acp:kimi','acp:zcode','acp:opencode','acp:gemini',
+      'acp:qwen','acp:pi','acp:dsh','acp:custom-example']) {
       const loan = await server.lend(access, id);
-      assert.deepEqual(loan.servers.map(s => s.name), ['dsh_go_mcp']);
+      assert.deepEqual(loan.servers.map(s => s.name), ['pua_mcp']);
       assert.ok(!loan.servers[0].trusted);
       loan.end();
     }
@@ -73,15 +76,19 @@ test('all adapters use session-scoped MCP loans, including native DSH', { skip: 
     const names = async () => (await access.lend('dsh', end())).servers;
     const client = await connectMcp(anchor, { ...loan.servers[0], transport: 'stdio' });
     try {
-      assert.ok((await client.listTools()).tools.some(t => t.name === 'mcp_install'));
+      assert.equal(client.getServerVersion().name, 'pua_mcp');
+      assert.match(client.getInstructions(), /mcp_list/);
+      assert.deepEqual((await client.listTools()).tools.map(t => t.name).sort(), [
+        'mcp_call', 'mcp_configure', 'mcp_install', 'mcp_list', 'mcp_search', 'mcp_tools', 'mcp_uninstall', 'mcp_update',
+      ]);
       const run = async (name, args) => {
         const result = await client.callTool({ name, arguments: args });
         assert.ok(!result.isError);
       };
       await run('mcp_install', install);
-      assert.deepEqual(await names(), ['notes','dsh_go_mcp']);
+      assert.deepEqual(await names(), ['notes','pua_mcp']);
       await run('mcp_uninstall', { name: 'notes' });
-      assert.deepEqual(await names(), ['dsh_go_mcp']);
+      assert.deepEqual(await names(), ['pua_mcp']);
     } finally { await client.close(); }
   } finally { await server.close(); }
 });

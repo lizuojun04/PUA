@@ -31,7 +31,7 @@ globalThis.fetch=async (input,options)=>{
   if (!data.stream) return Response.json({...message,content:[{type:'text',text:'Test title'}],stop_reason:'end_turn'});
   if (options.body.includes('wait-for-stop')) return new Promise((_,reject) =>
     options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));
-  if (!data.tools?.some(t => t.name === 'mcp__dsh_go_mcp__mcp_list')) throw new Error('missing MCP manager');
+  if (!data.tools?.some(t => t.name === 'mcp__pua_mcp__mcp_list')) throw new Error('missing MCP manager');
   const ask = options.body.includes('ask-a-question') && !options.body.includes('call_fixture');
   const frames=ask ? [
     {type:'message_start',message},

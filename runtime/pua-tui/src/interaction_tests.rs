@@ -255,6 +255,47 @@ fn menu_refresh_keeps_the_selected_filtered_row_and_vim_keys() {
 }
 
 #[test]
+fn confirmation_tables_reflow_and_scroll_without_changing_the_default_choice() {
+    let mut s = home();
+    s.receive(json!({"menu":{
+        "id":8,"title":"Move chrome_devtools to PUA?",
+        "detailTable":[["Field","Value"],["Source file","/home/用户/a|b/**dir**/.gemini/config/mcp_config.json"],
+                       ["Program","node"],["Grant access to","Antigravity"],["Scope","All workspaces on this host"]],
+        "detail":"Back up the source file and remove only this entry.\nReopen affected sessions.",
+        "rows":[{"label":"Cancel"},{"label":"Confirm"}]
+    }})).unwrap();
+    let wide = rows(&screen(&mut s, 110, 26));
+    for part in [
+        "a|b/**dir**",
+        "│ node",
+        "│ Antigravity",
+        "│ All workspaces",
+        "Back up",
+    ] {
+        assert!(wide.contains(part), "{wide}");
+    }
+    assert_eq!(wide.matches('┼').count(), 4);
+    let narrow = rows(&screen(&mut s, 44, 13));
+    assert!(
+        narrow.contains("Source file") && narrow.contains("PgUp/PgDn"),
+        "{narrow}"
+    );
+    for _ in 0..5 {
+        press(&mut s, PageDown);
+    }
+    let last = rows(&screen(&mut s, 44, 13));
+    assert!(
+        last.contains("Reopen affected sessions.")
+            && last.contains("Cancel")
+            && last.contains("Confirm"),
+        "{last}"
+    );
+    assert_eq!(rows(&screen(&mut s, 110, 26)), wide);
+    press(&mut s, Enter);
+    assert_eq!(s.out.last().unwrap()["index"], 0);
+}
+
+#[test]
 fn custom_answers_keep_choices_visible_without_filtering_or_selecting_them() {
     let mut s = home();
     s.receive(json!({"menu":{

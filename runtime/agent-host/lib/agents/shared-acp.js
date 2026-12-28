@@ -1,8 +1,9 @@
+import { resolve } from 'node:path';
 import { routeKey } from './network.js';
 import { AgentError } from './errors.js';
 import { openCodeListener } from './native-agent.js';
 
-export function multiplex(launch, Connection, onExit) {
+export function multiplex(launch, Connection, onExit, onIdle) {
   const clients = new Set();
   const owners = new Map();
   let init, canClose;
@@ -42,6 +43,7 @@ export function multiplex(launch, Connection, onExit) {
         await connection.request('session/close', { sessionId: id }, undefined, undefined,
           AbortSignal.timeout(3000)).catch(() => {});
       }
+      if (!clients.size) await onIdle?.();
     }
     return {
       get alive() { return clients.has(handlers) && connection.alive; },
@@ -73,49 +75,80 @@ export function multiplex(launch, Connection, onExit) {
       close,
     };
   }
-  return { attach, connection, clients };
+  return { attach, connection, clients, owners };
 }
 
 export class SharedAcp {
   #servers = new Map();
 
+  #pending = new Map();
+
   async prepare(id, launch, Connection, root) {
+    const workspace = resolve(launch.cwd ?? process.cwd());
+    const key = JSON.stringify([id, workspace]);
+    while (this.#pending.has(key)) await this.#pending.get(key);
+    const task = this.#open(id, workspace, key, launch, Connection, root);
+    this.#pending.set(key, task);
+    try { return await task; }
+    finally { if (this.#pending.get(key) === task) this.#pending.delete(key); }
+  }
+
+  async #open(id, workspace, key, launch, Connection, root) {
     const env = { ...process.env, ...launch.env };
     const openCode = id === 'acp:opencode';
     if (launch.args.length !== 1 || launch.args[0] !== 'acp') return;
     if (openCode ? env.PUA_OPENCODE_API_KEY || env.OPENCODE_CONFIG || env.OPENCODE_CONFIG_CONTENT || env.OPENCODE_AUTH_CONTENT
       : id !== 'acp:agy' || env.GEMINI_API_KEY || env.GOOGLE_GEMINI_BASE_URL) return;
-    const current = this.#servers.get(id);
+    // ACP updates are session-scoped, but some servers accumulate workspace
+    // roots for the lifetime of the process, including across session/load.
+    const current = this.#servers.get(key);
     if (current?.connection.alive) {
       if (current.command === launch.command && current.route === routeKey(env)) return current.attach;
       if (current.clients.size) return;
     }
-    if (current) await this.stop(id);
-    const listener = openCode ? await openCodeListener(root) : undefined;
-    const shared = multiplex(listener ? listener.launch(launch) : launch, Connection, () => {
-      if (this.#servers.get(id)?.connection !== shared.connection) return;
+    if (current) await this.#close(key, current);
+    let shared;
+    const listener = openCode ? await openCodeListener(root, workspace, () => [...shared.owners.keys()]) : undefined;
+    const release = () => {
+      if (this.#servers.get(key)?.connection !== shared.connection) return;
       listener?.close();
-      this.#servers.delete(id);
-    });
-    this.#servers.set(id, { ...shared, listener, route: routeKey(env), command: launch.command });
+      this.#servers.delete(key);
+    };
+    const idle = async () => {
+      if (listener && !await listener.idle()) return;
+      if (shared.clients.size || this.#servers.get(key)?.connection !== shared.connection) return;
+      await this.#close(key, { ...shared, listener });
+    };
+    try {
+      shared = multiplex(listener ? listener.launch(launch) : launch, Connection, release, idle);
+    } catch (error) {
+      listener?.close();
+      throw error;
+    }
+    this.#servers.set(key, { ...shared, id, listener, route: routeKey(env), command: launch.command });
     return shared.attach;
   }
 
-  async resting(id) {
-    const listener = this.#servers.get(id)?.listener;
-    if (listener && !await listener.idle())
-      throw new AgentError('agent-busy', 'Check for active native OpenCode sessions before maintenance.');
-  }
-
-  async stop(id) {
-    const server = this.#servers.get(id);
-    if (!server) return;
-    this.#servers.delete(id);
+  async #close(key, server) {
+    this.#servers.delete(key);
     server.listener?.close();
     await server.connection.close();
   }
 
+  async resting(id) {
+    for (const server of this.#servers.values()) {
+      if (server.id === id && server.listener && !await server.listener.idle())
+        throw new AgentError('agent-busy', 'Check for active native OpenCode sessions before maintenance.');
+    }
+  }
+
+  async stop(id) {
+    await Promise.all([...this.#servers].filter(([, server]) => server.id === id)
+      .map(([key, server]) => this.#close(key, server)));
+  }
+
   async dispose() {
-    await Promise.all([...this.#servers.keys()].map(id => this.stop(id)));
+    await Promise.allSettled(this.#pending.values());
+    await Promise.all([...this.#servers].map(([key, server]) => this.#close(key, server)));
   }
 }

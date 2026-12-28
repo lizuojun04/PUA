@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { mobileConnectors } from './connectors.js';
-import { importServers } from './import-servers.js';
+import { directoryPage, directoryVariant, npmSupport } from './mcp-directory.js';
+import { importServers, parseMcpJson } from './import-servers.js';
 import { mobileCatalog } from './catalog.js';
 import { mcpManager, updatedSettings } from './mcp-manager.js';
 
@@ -10,8 +11,6 @@ export async function applicationTools({ dir, anchor, origin, phone, web = {} })
   const connectors = await mobileConnectors({ dir, anchor, origin });
   const access = await mobileCatalog({ dir, phone, web, anchor, connectors });
   access.manager = mcpManager(access, connectors);
-  const workspaces = new Set([process.cwd()]);
-  access.observeWorkspace = cwd => workspaces.add(cwd);
   return {
     access,
     callback: connectors.callback,
@@ -31,7 +30,14 @@ export async function applicationTools({ dir, anchor, origin, phone, web = {} })
         case 'connectors':
           try { return (await connectors.manage(request)); }
           catch { throw new Error('connector-operation-failed'); }
-        case 'mcp-import': return (await importServers({ dir, anchor, access, workspaces }, request.pick));
+        case 'mcp-import': {
+          const roots = request.cwd && isAbsolute(request.cwd) ? [request.cwd] : [];
+          return importServers({ dir, anchor, access, workspaces: roots }, request.pick, request.grant);
+        }
+        case 'mcp-json': return parseMcpJson(request.data);
+        case 'mcp-directory': return directoryPage(request);
+        case 'mcp-variant': return directoryVariant(request.variant);
+        case 'mcp-npm-support': return npmSupport(request);
         case 'mcp-update': {
           const { name, revision } = request;
           const { settings } = await access.settings(request);
@@ -42,7 +48,11 @@ export async function applicationTools({ dir, anchor, origin, phone, web = {} })
         }
         case 'mcp-service': return (await access.service(request));
         case 'mcp-settings': return (await access.settings(request));
-        case 'mcp': await access.edit(request); return {};
+        case 'mcp': {
+          const settings = request.variant ? await directoryVariant(request.variant, request.values ?? {}) : request.settings;
+          await access.edit({ ...request, settings });
+          return {};
+        }
         default: throw new Error('invalid-action');
       }
     },

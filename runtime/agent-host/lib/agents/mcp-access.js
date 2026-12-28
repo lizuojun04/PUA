@@ -1,3 +1,4 @@
+import { MCP_MANAGER } from './mcp-names.js';
 import { proxyEnvironment } from './network.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -169,7 +170,7 @@ export class McpAccess {
     const servers = [...allowed.keys()];
     const manager = this.manager?.(backend, (name, revision) => allowed.set(name, revision),
       row => allowed.get(row.name) === row.revision);
-    if (manager) servers.push(this.managerName);
+    if (manager) servers.push(MCP_MANAGER);
     if (servers.length) lifetime.addEventListener('abort', () => {
       void this.#release(slot => slot.owner === id);
     }, { once: true });
@@ -177,10 +178,10 @@ export class McpAccess {
       const row = (await this.#read()).get(name);
       return !lifetime.aborted && row && allowed.get(name) === row.revision && this.#policy(row).agents.includes(backend);
     }, request: async (name, method, params, signal) => {
-      if (manager && name === this.managerName) {
+      if (manager && name === MCP_MANAGER) {
         lifetime.throwIfAborted();
         return manager(method, params, AbortSignal.any([signal, lifetime]), async (server, op, input) => {
-          if (server === this.managerName || server === 'peers' || server === 'phone') throw fail('denied', 'Invalid server');
+          if (server === MCP_MANAGER || server === 'peers' || server === 'phone') throw fail('denied', 'Invalid server');
           return loan.request(server, op, input, signal);
         });
       }

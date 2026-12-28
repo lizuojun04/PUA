@@ -18,6 +18,7 @@ class _Runtime extends MobileRuntime {
   _Runtime() : super(AgentsAddress(uri: Uri.parse('http://localhost'), token: 'fixture'));
   final calls = <String>[];
   final discovered = <Map<String, Object>>[];
+  final sources = <Map<String, Object>>[];
   final migrated = <String>[];
   final installed = <String>{};
   @override
@@ -30,6 +31,18 @@ class _Runtime extends MobileRuntime {
       }
       return {
         'found': [...discovered],
+        'sources': [...sources],
+      };
+    }
+    if (action == 'mcp-variant') {
+      return {
+        ...args['variant'] as Map,
+        'label': 'weixin-search-mcp@0.2.1',
+        'supported': true,
+        'preview': {
+          'command': 'python3',
+          'args': ['weixin-search-mcp', '--transport', 'stdio'],
+        },
       };
     }
     if (action == 'connectors') {
@@ -56,8 +69,9 @@ class _Runtime extends MobileRuntime {
 
 void main() {
   test('directory icons match theme, skip invalid links and use package owner when available', () {
-    final entry = McpListing.fromRegistry({
-      'name': 'io.example/test',
+    final entry = McpListing.fromHost({
+      'id': 'io.example/test',
+      'title': 'test',
       'icons': [
         {'src': 'http://localhost/test'},
         {'src': 'https://example.org/light.svg', 'theme': 'light'},
@@ -70,125 +84,43 @@ void main() {
     expect(npm.icon(dark: true)?.url, 'https://github.com/example.png?size=96');
   });
 
-  test('npm package must expose a CLI for this guest OS, architecture and C library', () {
-    const cli = {
-      'bin': {'run': 'cli.js'},
-    };
-    expect(npmSupportsGuest(cli, 'arm64'), isTrue);
-    expect(npmSupportsGuest({}, 'arm64'), isFalse);
-    expect(
-      npmSupportsGuest({
-        ...cli,
-        'cpu': ['x64'],
-      }, 'arm64'),
-      isFalse,
-    );
-    expect(
-      npmSupportsGuest({
-        ...cli,
-        'os': ['!linux'],
-      }, 'arm64'),
-      isFalse,
-    );
-    expect(npmSupportsGuest({...cli, 'os': 'win32'}, 'x64'), isFalse);
-    expect(npmSupportsGuest({...cli, 'libc': 'musl'}, 'arm64'), isFalse);
+  McpVariant packageVariant(String name, String version) => McpVariant.fromHost({
+    'kind': 'npm',
+    'label': '$name@$version',
+    'spec': {'identifier': name, 'version': version},
+    'supported': true,
   });
 
-  const query = (source: McpSource.registry, search: '小红书', cursor: 'a/b:1+two');
-  test('keeps the registry cursor and all transports, only builds supported configurations', () {
-    final uri = mcpDirectoryUrl(query);
-    expect(uri.queryParameters['cursor'], query.cursor);
-    expect(uri.queryParameters['search'], 'xiaohongshu');
-    final data = parseMcpPage(query, {
-      'metadata': {'nextCursor': 'next'},
-      'servers': [
+  test('Host variants preserve fields, name collision handling and preview metadata', () {
+    final listing = McpListing.fromHost({
+      'id': 'io.example/notes',
+      'title': 'Notes',
+      'variants': [
         {
-          'server': {
-            'name': 'io.example/notes',
-            'remotes': [
-              {
-                'type': 'streamable-http',
-                'url': 'https://example.org/{team}',
-                'headers': [
-                  {'name': 'Authorization', 'value': 'Bearer {key}', 'isSecret': true},
-                ],
-              },
-            ],
-            'packages': [
-              {'registryType': 'oci', 'identifier': 'container'},
-              {
-                'registryType': 'npm',
-                'identifier': '@example/notes',
-                'version': '1.2.3',
-                'packageArguments': [
-                  {'type': 'positional', 'value': 'serve'},
-                ],
-                'environmentVariables': [
-                  {'name': 'NOTES_TOKEN', 'isRequired': true},
-                ],
-              },
-              {'registryType': 'pypi', 'identifier': 'notes', 'version': '1.2.3'},
-            ],
+          'kind': 'streamable-http',
+          'label': 'Notes',
+          'spec': {'url': 'https://example.org/{team}'},
+          'supported': true,
+          'fields': {
+            'team': {'isRequired': true},
+            'key': {'isSecret': true},
           },
+          'preview': {'transport': 'streamable-http'},
         },
+        {'kind': 'oci', 'label': 'Image', 'spec': {}, 'supported': false},
       ],
     });
-    expect(data.next, 'next');
-    final listing = data.entries.single;
     expect(listing.suggestedName({'notes'}), 'notes-2');
-    final variants = listing.variants;
-    expect(variants.map((v) => v.supported), [true, false, true, true]);
-    expect(variants.first.fields.keys, ['team', 'key']);
-    expect(variants.first.settings({'team': 'a/b', 'key': 'fixture'}), {
-      'transport': 'streamable-http',
-      'url': 'https://example.org/a%2Fb',
-      'headers': {'Authorization': 'Bearer fixture'},
-    });
-    expect(variants[2].settings({'NOTES_TOKEN': 'fixture'})['env'], {'NOTES_TOKEN': 'fixture'});
-    expect(variants[2].settings({})['args'], [
-      'exec',
-      '--yes',
-      '--ignore-scripts',
-      '--',
-      '@example/notes@1.2.3',
-      'serve',
-    ]);
-    expect(variants[3].settings({})['command'], 'python3');
-    expect(McpVariant('npm', {'identifier': 'https://example.org/pkg', 'version': '1.0.0'}).supported, isFalse);
-    expect(
-      McpVariant('npm', {
-        'identifier': 'pkg',
-        'version': '1.0.0',
-        'environmentVariables': [
-          {'name': 'NODE_OPTIONS'},
-        ],
-      }).supported,
-      isFalse,
-    );
-  });
-
-  test('npm pagination uses the result offset and stops at total', () {
-    const npm = (source: McpSource.npm, search: 'rednote', cursor: '30');
-    expect(mcpDirectoryUrl(npm).queryParameters['from'], '30');
-    final data = parseMcpPage(npm, {
-      'objects': [
-        {
-          'package': {'name': 'rednote-mcp', 'version': '0.1.1'},
-        },
-      ],
-      'total': 31,
-    });
-    expect(data.next, isNull);
-    expect(data.entries.single.variants.single.label, 'rednote-mcp@0.1.1');
+    expect(listing.variants.map((v) => v.supported), [true, false]);
+    expect(listing.variants.first.fields.keys, ['team', 'key']);
+    expect(listing.variants.first.preview['transport'], 'streamable-http');
     for (final name in ['kimi', 'zcode']) {
       expect(agentMarkOf('acp:$name')?.asset, 'assets/agents/$name.png');
     }
   });
 
   test('the same npm release appears once with its registry configuration', () {
-    McpListing package(String id, String version) => McpListing(id, id, '', [
-      McpVariant('npm', {'identifier': 'example-mcp', 'version': version}),
-    ]);
+    McpListing package(String id, String version) => McpListing(id, id, '', [packageVariant('example-mcp', version)]);
     final merged = mergeMcpListings({
       McpSource.registry: (entries: [package('io.example/mcp', '1.0')], next: null),
       McpSource.npm: (entries: [package('npm', '1.0'), package('npm-new', '2.0')], next: null),
@@ -196,15 +128,78 @@ void main() {
     expect(merged.map((e) => e.id), ['io.example/mcp', 'npm-new']);
   });
 
+  testWidgets('scan table keeps literal paths and distinguishes empty from unavailable files on desktop and phone', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final mobile = _Runtime();
+    addTearDown(mobile.close);
+    const path = '/home/用户/a|b/**demo**/.gemini/config/mcp_config.json';
+    mobile.sources.addAll([
+      {'agent': 'claude', 'file': '/work/.mcp.json', 'status': 'missing'},
+      {'agent': 'codex', 'file': '/work/config.toml', 'status': 'empty', 'count': 0},
+      {'agent': 'acp:agy', 'file': path, 'status': 'found', 'count': 2},
+      {'agent': 'acp:opencode', 'file': '/work/opencode.json', 'status': 'unreadable'},
+    ]);
+    final client = DshClient.withCarrier(FakePluginCarrier());
+    addTearDown(client.close);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      testApp(
+        const ConnectorsPage(),
+        overrides: [
+          ...pluginOverrides(HostConnection(client: client, isLocal: true, hasDsh: false)),
+          mobileRuntimeProvider.overrideWithValue(mobile),
+          agentMcpAccessProvider.overrideWith((ref) async => []),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+    await tester.ensureVisible(find.text('扫描详情'));
+    await tester.tap(find.text('扫描详情'));
+    await pumpFrames(tester);
+    final table = tester.widget<DataTable>(find.byType(DataTable));
+    expect(table.columns.map((c) => (c.label as Text).data), ['智能体', '状态', '数量', '配置文件']);
+    expect(table.rows.map((r) => (r.cells[1].child as Text).data), ['文件不存在', '未配置 MCP', '已发现', '读取失败']);
+    expect(table.rows.map((r) => (r.cells[2].child as Text).data), ['—', '0', '2', '—']);
+    expect(find.text(path), findsOneWidget);
+    tester.view.physicalSize = const Size(390, 844);
+    await pumpFrames(tester);
+    final before = tester.getTopLeft(find.text(path));
+    await tester.drag(find.byType(DataTable), const Offset(-300, 0));
+    await pumpFrames(tester);
+    expect(tester.getTopLeft(find.text(path)).dx, lessThan(before.dx));
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.widgetWithText(TextButton, '关闭'));
+    await pumpFrames(tester);
+    expect(find.byType(DataTable), findsNothing);
+    expect(mobile.migrated, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('native MCPs require confirmation and identical definitions offer to merge', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final mobile = _Runtime();
     addTearDown(mobile.close);
     mobile.discovered.addAll([
-      {'agent': 'acp:kimi', 'file': '/root/.kimi/mcp.json', 'id': 'first', 'status': 'ready', 'name': 'personal'},
+      {
+        'agent': 'acp:kimi',
+        'file': '/root/.kimi/mcp.json',
+        'id': 'first',
+        'status': 'ready',
+        'name': 'personal',
+        'target': 'node',
+        'transport': 'stdio',
+      },
       {
         'agent': 'acp:zcode',
-        'file': 'zcode.json',
+        'file': '/home/用户/a|b/**dir**/.zcode/config.json',
+        'project': '/home/用户/a|b/**dir**',
+        'target': 'example.org',
+        'transport': 'streamable-http',
         'id': 'second',
         'status': 'ready',
         'name': 'shared',
@@ -225,16 +220,31 @@ void main() {
     );
     await pumpFrames(tester);
     expect(find.text('发现的 MCP'), findsOneWidget);
-    expect(find.text('Kimi Code'), findsOneWidget);
-    expect(find.text('ZCode'), findsOneWidget);
+    expect(find.textContaining('Kimi Code'), findsOneWidget);
+    expect(find.textContaining('ZCode'), findsOneWidget);
     await tester.tap(find.text('personal'));
     await pumpFrames(tester);
+    final fields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(Table));
+    expect(tester.widget<Table>(fields).children.length, 4);
+    for (final value in ['配置文件', '/root/.kimi/mcp.json', '启动程序', 'node', '授权给', 'Kimi Code', '授权范围', '当前主机的所有工作区']) {
+      expect(find.descendant(of: fields, matching: find.text(value)), findsOneWidget);
+    }
     await tester.tap(find.text('取消'));
     await pumpFrames(tester);
     expect(mobile.migrated, isEmpty);
     await tester.tap(find.text('shared'));
     await pumpFrames(tester);
-    expect(find.textContaining('→ hosted'), findsOneWidget);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pumpFrames(tester);
+    expect(tester.widget<Table>(fields).children.length, 6);
+    for (final value in ['服务主机', 'example.org', '合并到', 'hosted', '来源项目', '/home/用户/a|b/**dir**', 'ZCode']) {
+      expect(find.descendant(of: fields, matching: find.text(value)), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+    expect(mobile.migrated, isEmpty);
     await tester.tap(find.widgetWithText(TextButton, '合并授权'));
     await pumpFrames(tester);
     expect(mobile.migrated, ['second']);
@@ -325,7 +335,7 @@ void main() {
     expect(find.text('weixin-search-mcp@0.2.1'), findsOneWidget);
     expect(find.textContaining('--transport stdio'), findsOneWidget);
     expect(mobile.installed, isEmpty);
-    expect(mobile.calls.toSet(), {'connectors', 'mcp-import'});
+    expect(mobile.calls.toSet(), {'connectors', 'mcp-import', 'mcp-variant'});
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -389,9 +399,7 @@ void main() {
               if (q.search == 'github') throw StateError('npm unavailable');
               return (
                 entries: [
-                  McpListing('npm-only', 'npm-only', '', [
-                    McpVariant('npm', {'identifier': 'npm-only', 'version': '1.0'}),
-                  ]),
+                  McpListing('npm-only', 'npm-only', '', [packageVariant('npm-only', '1.0')]),
                 ],
                 next: null,
               );
@@ -399,7 +407,12 @@ void main() {
             return (
               entries: [
                 McpListing('io.example/offline', q.cursor == null ? 'First MCP' : 'Second MCP', 'demo', [
-                  McpVariant('streamable-http', {'url': 'https://example.org/mcp'}),
+                  McpVariant.fromHost({
+                    'kind': 'streamable-http',
+                    'label': 'https://example.org/mcp',
+                    'supported': true,
+                    'spec': {'url': 'https://example.org/mcp'},
+                  }),
                 ]),
               ],
               next: q.cursor == null ? 'second' : null,

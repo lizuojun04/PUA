@@ -655,6 +655,6 @@ id 由主机分配为 `acp:custom-<uuid>`，重启后不变，不能用此接口
 
 读取 `mcp-access` 时通过适配器同步 DSH 的可共享服务器定义，保存在 `pua/agents/dsh-mcp.json`。独立定义在 `mobile-mcp.json`，授权在 `mcp-access.json`，文件权限为 0600。独立服务器和内建工具均对各 Agent 单独授权，包括 `dsh`。AgentHub 向各适配器提供带会话凭据的 MCP 代理命令。DSH 在会话内挂载客户端，关闭会话时销毁。手机操控沿用 Android 原生确认流程。内建 `peers` 控制跨 Agent 委托，默认关闭。授权决定能否调用工具，接收方按自身权限执行。撤销后拒绝后续调用。共享连接可复用服务登录状态。应用内的 Shell 使用同一系统身份，可读取共同工作区和会话文件，这些授权不提供操作系统级文件隔离。
 
-`dsh_go_mcp.mcp_list` 的 `manageable` 表示会话可否编辑定义，`access` 表示调用方式。会话可通过 `mcp_tools` 和 `mcp_call` 使用已挂载或本会话刚安装的服务，每次请求复核授权和定义版本。新增授权在新会话中生效，手机操控与跨 Agent 委托仍由专用工具处理。
+`pua_mcp.mcp_list` 的 `manageable` 表示会话可否编辑定义，`access` 表示调用方式。会话可通过 `mcp_tools` 和 `mcp_call` 使用已挂载或本会话刚安装的服务，每次请求复核授权和定义版本。新增授权在新会话中生效，手机操控与跨 Agent 委托仍由专用工具处理。
 
 Android 本机控制接口 `mcp-service` 用 `name` 与 `revision` 定位显式端口的 HTTP 回环服务。省略 `launch` 时仅查看端口及启动配置，传入 `null` 关闭托管，传入 `{command,cwd,args,env}` 保存用户确认的程序、目录、参数和环境并检测工具列表。启动配置与程序摘要保存在 `mobile-mcp.json`，只由本机控制接口管理。存在有效授权时在本机启动及请求时检查服务，按需启动，程序内容变化后需重新确认。取消全部授权或关闭托管会停止应用启动的进程。连接失败时不自动重放工具调用。

@@ -92,7 +92,7 @@ export async function createMobileHost({ dir, adapters = [], phone, token, ancho
     } catch (error) {
       if (error.message === 'invalid-action') return send(res, 400, { error: error.message });
       if (error.message === 'connector-operation-failed') return send(res, 500, { error: error.message });
-      if (/^mcp-(conflict|duplicate|invalid|denied|unsupported|package|launch-failed|timeout|offline)$/.test(error.message)) {
+      if (/^mcp-(conflict|duplicate|invalid|denied|unsupported|package|launch-failed|timeout|offline|required|directory-unavailable)$/.test(error.message)) {
         return send(res, 409, { error: error.message });
       }
       send(res, 500, { error: 'agent-runtime-failed' });

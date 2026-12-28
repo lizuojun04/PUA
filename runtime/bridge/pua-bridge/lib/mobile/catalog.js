@@ -1,3 +1,4 @@
+import { MCP_MANAGER, userMcpName } from '../agents/mcp-names.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -51,7 +52,7 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
       all.set(row.name, { ...row, info, available: !all.has(row.name) });
     }
     for (const row of connectors?.rows() ?? []) all.set(row.name, { ...row, shareable: false });
-    all.delete('dsh_go_mcp');
+    all.delete(MCP_MANAGER);
     if (phone) all.set('phone', entry('phone', phone, 'builtin'));
     if (web.key) all.set('web_search', entry('web_search', { web: true }, 'builtin'));
     return all;
@@ -67,7 +68,6 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
       close: () => lifetime.abort(),
     };
   });
-  access.managerName = 'dsh_go_mcp';
   access.refreshSources = catalogs => serialize(() => refreshSources(catalogs));
   access.prepare = row => {
     if (!own.some(item => item.service === row.service)) throw new Error('mcp-conflict');
@@ -141,8 +141,7 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
       const check = async policy => {
         const all = await entries();
         const previous = all.get(name);
-        if (typeof name !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(name) || name.startsWith('official_') ||
-            ['phone','web_search','peers','ask_dsh','dsh_go_mcp'].includes(name) ||
+        if (!userMcpName(name) ||
             (previous && previous.source !== 'mobile') || previous?.revision !== revision ||
             (!settings && !previous)) throw new Error('mcp-conflict');
         if (actor && previous && (previous.initialAgent !== actor || !previous.managedByAgent ||

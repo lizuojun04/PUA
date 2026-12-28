@@ -3459,7 +3459,64 @@ class L10nZh extends L10n {
   String get mcpMergeAccess => '合并授权';
 
   @override
-  String get mcpMergeHint => '两个服务的配置完全相同。将备份并移除原条目，为来源 Agent 增加访问权限，已有授权不变。请重新打开相关会话。';
+  String get mcpMergeHint => '两个服务的配置相同。PUA 将备份原文件，仅移除这条配置，并保留已有授权。请重新打开相关会话。';
+
+  @override
+  String get mcpScanDetails => '扫描详情';
+
+  @override
+  String get mcpScanFound => '已发现';
+
+  @override
+  String get mcpScanReadError => '读取失败';
+
+  @override
+  String get mcpRescan => '重新扫描';
+
+  @override
+  String get mcpScanEmpty => '未发现原生 MCP 服务';
+
+  @override
+  String get mcpUnreadable => '无法读取，请检查文件权限和语法';
+
+  @override
+  String get mcpFileMissing => '文件不存在';
+
+  @override
+  String get mcpNoServers => '未配置 MCP';
+
+  @override
+  String get mcpDisabled => '已停用';
+
+  @override
+  String get mcpSymlink => '符号链接，仅可查看';
+
+  @override
+  String get mcpSharedConfig => '此配置由多个 CLI 共用。迁移会移除共用条目。请选择要授权的 Agent。';
+
+  @override
+  String get mcpProgram => '启动程序';
+
+  @override
+  String get mcpServerHost => '服务主机';
+
+  @override
+  String get mcpSourceProject => '来源项目';
+
+  @override
+  String get mcpMergeInto => '合并到';
+
+  @override
+  String get mcpGrantTo => '授权给';
+
+  @override
+  String get mcpGrantScope => '授权范围';
+
+  @override
+  String get mcpAllWorkspaces => '当前主机的所有工作区';
+
+  @override
+  String get mcpNativeSource => '原生配置';
 
   @override
   String get mcpNativeFound => '发现的 MCP';
@@ -3468,7 +3525,7 @@ class L10nZh extends L10n {
   String get mcpTakeOver => '迁入管理';
 
   @override
-  String get mcpMoveHint => '仅迁移你信任的服务。将备份原文件，移除其中这条配置，初始只授权来源 Agent。请重新打开相关会话，避免重复加载。';
+  String get mcpMoveHint => '仅迁移你信任的服务。PUA 将备份原文件，仅移除这条配置，初始只授权所列智能体。请重新打开相关会话，避免重复加载。';
 
   @override
   String get mcpNativeConflict => '已有同名服务，原配置未修改';

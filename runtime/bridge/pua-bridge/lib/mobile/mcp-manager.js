@@ -1,3 +1,4 @@
+import { directoryPage, searchTerm } from './mcp-directory.js';
 import { mcpFailure } from '../agents/mcp-access.js';
 import { connectorIds } from './connector-packages.js';
 import { packageOf, packageSettings } from './mcp-packages.js';
@@ -25,21 +26,18 @@ const tools = [
 ];
 
 async function search(query, signal) {
-  const q = new Map([['小红书','xiaohongshu'],['飞书','feishu'],['微信','wechat'],['钉钉','dingtalk'],
-    ['腾讯会议','tencent-meeting'],['企业微信','wecom'],['腾讯文档','tencent-docs']]).get(query) ?? query;
+  const q = searchTerm(query);
   const official = connectorIds.filter(id => id.includes(q.toLowerCase()));
-  const get = async url => {
-    const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) });
-    if (!res.ok) throw new Error();
-    return res.json();
-  };
   const [registry, npm] = await Promise.allSettled([
-    get('https://registry.modelcontextprotocol.io/v0.1/servers?limit=15&version=latest&search=' + encodeURIComponent(q))
-      .then(data => data.servers.map(({ server: s }) => ({ id: s.name, description: s.description,
-        packages: s.packages?.map(({ registryType, identifier, version }) => ({ kind: registryType, package: identifier, version })),
-        urls: s.remotes?.filter(r => r.type === 'streamable-http').map(r => r.url) }))),
-    get('https://registry.npmjs.org/-/v1/search?size=15&text=' + encodeURIComponent(q + ' mcp'))
-      .then(data => data.objects.map(({ package: p }) => ({ package: p.name, version: p.version, description: p.description }))),
+    directoryPage({ source: 'registry', search: q }, signal, 15).then(({entries}) =>
+      entries.map(({id, description, variants}) => ({
+        id, description,
+        packages: variants.filter(v => v.spec.identifier).map(({kind, spec}) =>
+          ({kind, package: spec.identifier, version: spec.version})),
+        urls: variants.filter(v => v.kind === 'streamable-http').map(v => v.label),
+      }))),
+    directoryPage({ source: 'npm', search: q }, signal, 15).then(({entries}) =>
+      entries.map(({id, description, variants}) => ({package: id, version: variants[0].spec.version, description}))),
   ]);
   return { official, registry: registry.value ?? 'unavailable', npm: npm.value ?? 'unavailable' };
 }

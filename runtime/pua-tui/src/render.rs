@@ -628,18 +628,28 @@ impl State {
         let width = usize::from(w - 4);
         if m.detail.0 != width {
             let content = rich::clean(m.data["detail"].as_str().unwrap_or(""));
-            let mut lines = if m.data["detailMarkdown"] == true {
-                rich::markdown(
+            let mut lines = if !m.detail_table.is_empty() {
+                let mut table = rich::text_tables(std::slice::from_ref(&m.detail_table), width);
+                if !content.is_empty() {
+                    table.push(Line::default());
+                }
+                table
+            } else {
+                Vec::new()
+            };
+            if m.data["detailMarkdown"] == true {
+                lines.extend(rich::markdown(
                     &content,
                     width,
                     self.head["cwd"].as_str().unwrap_or_default(),
-                )
+                ));
             } else {
-                content
-                    .lines()
-                    .flat_map(|s| rich::wrap(Line::from(s.to_owned()), width))
-                    .collect()
-            };
+                lines.extend(
+                    content
+                        .lines()
+                        .flat_map(|s| rich::wrap(Line::from(s.to_owned()), width)),
+                );
+            }
             if let Some(rows) = m.data["referenceRows"].as_array()
                 && !rows.is_empty()
             {

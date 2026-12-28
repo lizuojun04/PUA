@@ -98,8 +98,8 @@ export class UI {
     const { text } = await this.ask({ title, value, input: true, ...settings });
     return settings.secret ? text : text.trim();
   }
-  async confirm(title, detail = '') {
-    if (!(await this.choose(title, [option('Cancel', false), option('Confirm', true)], detail))) throw cancel;
+  async confirm(title, detail = '', settings) {
+    if (!(await this.choose(title, [option('Cancel', false), option('Confirm', true)], detail, settings))) throw cancel;
   }
   async view(title, data, kind = 'assistant', gallery = false, asset) {
     if (asset) {
