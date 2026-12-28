@@ -207,7 +207,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     final keyValid = _keyFor == '$host:$port';
     return SshHostConfig(
       id: _id,
-      name: _name.text.trim().isEmpty ? host : _name.text.trim(),
+      name: _auth == SshAuthMethod.openSsh || _name.text.trim().isEmpty ? host : _name.text.trim(),
       host: host,
       port: port!,
       user: user,
@@ -220,7 +220,6 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   }
 
   void _selectAlias(String alias) {
-    if (_name.text.trim().isEmpty || _name.text.trim() == _host.text.trim()) _name.text = alias;
     _host.text = alias;
     setState(() {
       _auth = SshAuthMethod.openSsh;
@@ -417,18 +416,19 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
               children: [
                 FormFieldGroup(
                   children: [
-                    FormFieldBlock(
-                      label: l10n.commonName,
-                      child: TextField(
-                        controller: _name,
-                        textInputAction: TextInputAction.next,
-                        decoration: InputDecoration(hintText: l10n.remoteHostNameHint),
+                    if (_auth != SshAuthMethod.openSsh)
+                      FormFieldBlock(
+                        label: l10n.sshConnectionAlias,
+                        child: TextField(
+                          controller: _name,
+                          textInputAction: TextInputAction.next,
+                          decoration: InputDecoration(hintText: l10n.sshConnectionAliasHint),
+                        ),
                       ),
-                    ),
                     FormFieldBlock(
                       key: _fieldKeys[_F.host],
                       error: _errors[_F.host],
-                      label: l10n.remoteHost,
+                      label: _auth == SshAuthMethod.openSsh ? l10n.sshConnectionAlias : l10n.remoteHost,
                       child: TextField(
                         controller: _host,
                         keyboardType: TextInputType.url,

@@ -26,6 +26,7 @@ import '../theme/theme.dart';
 import '../web/web_view_page.dart';
 import 'devices_page.dart';
 import 'host_key_dialog.dart';
+import 'host_name.dart';
 import 'host_status.dart';
 import 'link_progress.dart';
 import 'network_details_sheet.dart';
@@ -128,6 +129,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
       title: l10n.commonRemoteHost,
       subtitle: Text(l10n.remoteHostsIntro),
       actions: [
+        const HostNameAction(),
         if (signedIn)
           GlassIconButton(
             icon: AppIcons.refresh,
@@ -488,7 +490,7 @@ class _ComputersSection extends ConsumerWidget {
                 key: ValueKey('computer-${computer.id}'),
                 icon: hostKindIcon(HostKind.computer),
                 tinted: false,
-                title: computer.name,
+                title: ref.watch(hostNameProvider(host)) ?? computer.name,
                 subtitle: computer.addresses.firstOrNull,
                 onTap: () async {
                   final navigator = Navigator.of(context);
@@ -496,9 +498,9 @@ class _ComputersSection extends ConsumerWidget {
                 },
                 value: view == null ? null : _HostState(view),
                 trailing: _EdgeIconButton(
-                  icon: const Icon(AppIcons.configure, size: 20),
-                  tooltip: l10n.commonEdit,
-                  onPressed: () => unawaited(_editComputer(context, ref, computer)),
+                  icon: const Icon(Icons.link_off, size: 20),
+                  tooltip: l10n.computerRemove,
+                  onPressed: () => unawaited(_removeComputer(context, ref, computer)),
                 ),
               );
             },
@@ -515,85 +517,32 @@ class _ComputersSection extends ConsumerWidget {
   }
 }
 
-Future<void> _editComputer(BuildContext context, WidgetRef ref, PairedComputer computer) async {
+Future<void> _removeComputer(BuildContext context, WidgetRef ref, PairedComputer computer) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final result = await showAppDialog<(String, String)>(
-    context: context,
-    builder: (_) => _EditComputerDialog(initialName: computer.name),
-  );
-  if (result == null || !context.mounted) return;
   final computers = ref.read(computersProvider.notifier);
-  final (action, nextName) = result;
-  if (action == 'save') {
+  final name = ref.read(hostNameProvider(HostRef.computer(computer.id))) ?? computer.name;
+  final sure = await showAppDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text(l10n.computerRemoveTitle(name)),
+      content: Text(l10n.computerRemoveBody),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.computerRemove)),
+      ],
+    ),
+  );
+  if (sure == true) {
     try {
-      await computers.rename(computer.id, nextName);
+      await computers.remove(computer.id);
     } on Object {
       if (context.mounted) {
         messenger
           ?..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(l10n.commonSaveFailedRetry)));
+          ..showSnackBar(SnackBar(content: Text(l10n.commonFailedTryAgain)));
       }
     }
-  } else if (action == 'remove') {
-    final sure = await showAppDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(l10n.computerRemoveTitle(computer.name)),
-        content: Text(l10n.computerRemoveBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.computerRemove)),
-        ],
-      ),
-    );
-    if (sure == true) {
-      try {
-        await computers.remove(computer.id);
-      } on Object {
-        if (context.mounted) {
-          messenger
-            ?..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(l10n.commonFailedTryAgain)));
-        }
-      }
-    }
-  }
-}
-
-class _EditComputerDialog extends StatefulWidget {
-  const _EditComputerDialog({required this.initialName});
-
-  final String initialName;
-
-  @override
-  State<_EditComputerDialog> createState() => _EditComputerDialogState();
-}
-
-class _EditComputerDialogState extends State<_EditComputerDialog> {
-  late final _name = TextEditingController(text: widget.initialName);
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return AlertDialog(
-      title: Text(widget.initialName),
-      content: TextField(
-        controller: _name,
-        decoration: InputDecoration(labelText: l10n.computerRename),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, ('remove', '')), child: Text(l10n.computerRemove)),
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
-        FilledButton(onPressed: () => Navigator.pop(context, ('save', _name.text)), child: Text(l10n.commonSave)),
-      ],
-    );
   }
 }
 
@@ -615,7 +564,7 @@ class _SshRow extends ConsumerWidget {
       child: SettingsTile(
         icon: hostKindIcon(HostKind.ssh),
         tinted: false,
-        title: config.name,
+        title: ref.watch(hostNameProvider(HostRef.ssh(config.id))) ?? config.name,
         subtitle: config.address,
         onTap: onTap,
         value: view == null ? null : _HostState(view),
@@ -628,7 +577,6 @@ class _SshRow extends ConsumerWidget {
     );
   }
 }
-
 
 class _RelayHostsSection extends ConsumerWidget {
   const _RelayHostsSection({required this.onUse, required this.onOffline});
@@ -867,7 +815,7 @@ class _RelayRow extends ConsumerWidget {
       child: SettingsTile(
         icon: hostKindIcon(HostKind.relay),
         tinted: false,
-        title: host.name,
+        title: ref.watch(hostNameProvider(hostRef)) ?? host.name,
         subtitle: host.subtitle,
         onTap: onTap,
         value: KeyedSubtree(

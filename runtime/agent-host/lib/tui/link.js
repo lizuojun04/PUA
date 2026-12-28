@@ -1,6 +1,10 @@
 import { callHost, findHost } from '../instance.js';
 import { SERVICE_PATH } from '../service/install.js';
 
+export function hostLabel(link) {
+  return link.snapshot?.hostName || link.info?.hostName || link.alias || link.info?.hostname || 'This computer';
+}
+
 export async function connect(alias = '', host = findHost(), changed) {
   host = await host;
   if (!host) throw Error('PUA Host is offline');

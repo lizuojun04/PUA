@@ -42,7 +42,10 @@ final petHostChoicesProvider = Provider<List<PetHostChoice>>((ref) {
     for (final h in ref.watch(relayAccountProvider).value?.hosts ?? <RelayHost>[])
       if (h.trust == RelayTrust.pinned) (HostRef.relay(h.id, name: h.name), hostLabel(HostKind.relay, h.name)),
   ];
-  return [for (final (host, label) in hosts) PetHostChoice(host, snippet(label, max: 40)!, current: host == current)];
+  return [
+    for (final (host, label) in hosts)
+      PetHostChoice(host, snippet(ref.watch(hostNameProvider(host)) ?? label, max: 40)!, current: host == current),
+  ];
 });
 
 class _AskOffer {

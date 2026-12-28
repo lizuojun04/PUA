@@ -25,7 +25,7 @@ function source() {
 
 function fixture(t, deliver) {
   const dir = mkdtempSync(join(tmpdir(), 'pua-alerts-'));
-  const directory = { read: async () => [{ auth: 'openSsh', host: 'lab', name: 'qh01' }] };
+  const directory = { name: alias => alias === 'lab' ? 'qh01' : undefined };
   const service = new Notifications(dir, directory, deliver);
   t.after(() => { service.dispose(); rmSync(dir, { recursive: true, force: true }); });
   const view = () => {

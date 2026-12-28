@@ -1,5 +1,5 @@
 import { readAgentImage } from '../agents/image-bytes.js';
-import { homedir, hostname } from 'node:os';
+import { homedir } from 'node:os';
 import { readFile, readdir, stat, lstat, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -29,7 +29,7 @@ export function ownerActions(hub, tools, gateway, view) {
     const cwd = path(m.cwd || '~');
     switch (m.op) {
       case 'info':
-        return { hostname: hostname(), home, applicationTools: !!tools };
+        return { ...hub.state.name.view(), home, applicationTools: !!tools };
       case 'path':
         if (!(await stat(cwd)).isDirectory()) throw Error('Not a directory');
         return cwd;
@@ -126,7 +126,7 @@ export function ownerActions(hub, tools, gateway, view) {
       if (!closed) stopHive = hub.hive.subscribe(data => view.send(JSON.stringify({ op: 'hive', ...data })));
       return snapshot;
     },
-    async devices({ action, link, device, name }) {
+    async devices({ action, link, device }) {
       if (action === 'invite') {
         if (gateway.state().pairing) throw Error('Another pairing code is open');
         const { pairing } = await gateway.pair();
@@ -138,7 +138,6 @@ export function ownerActions(hub, tools, gateway, view) {
       if (action === 'cancel') cancelPairing();
       if (action === 'join') await gateway.join(link);
       if (action === 'remove') gateway.remove(device);
-      if (action === 'rename') gateway.rename(name);
       const state = gateway.state();
       return {
         name: state.name,

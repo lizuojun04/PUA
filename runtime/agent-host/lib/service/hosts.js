@@ -15,7 +15,7 @@ export function hosts(pool, directory = new HostDirectory(), changed = () => {})
   }
   return async (message, step) => {
     const { action, alias, id } = message;
-    if (action === 'directory') return { records: await directory.read() };
+    if (action === 'directory') return { records: directory.display(await directory.read()) };
     if (action === 'save' || (action === 'remove' && id)) {
       const before = await directory.read();
       const records = await directory.change(message);
@@ -23,7 +23,7 @@ export function hosts(pool, directory = new HostDirectory(), changed = () => {})
         if (old.auth === 'openSsh' && !records.some(h => h.auth === old.auth && h.host === old.host))
           links.get(old.host)?.owner.destroy();
       }
-      return { records };
+      return { records: directory.display(records) };
     }
     if (action === 'list') {
       const records = await directory.read();
@@ -34,7 +34,7 @@ export function hosts(pool, directory = new HostDirectory(), changed = () => {})
       for (const alias of links.keys()) {
         if (!rows.some((row) => row.alias === alias)) rows.push({ alias, saved: false });
       }
-      return { hosts: rows.map((row) => ({ ...row, linked: !!links.get(row.alias)?.linked })) };
+      return { hosts: rows.map((row) => ({ ...row, name: row.desktop ? row.name : directory.name(row.alias) || row.alias, linked: !!links.get(row.alias)?.linked })) };
     }
     checkAlias(alias);
     if (action === 'unlink' || action === 'remove') {

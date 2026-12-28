@@ -152,7 +152,7 @@ class _ComputerNameState extends ConsumerState<_ComputerName> {
     if (!_editing) return;
     final next = _text.text.trim();
     setState(() => _editing = false);
-    if (next.isNotEmpty && next != widget.name) unawaited(ref.read(thisComputerProvider.notifier).rename(next));
+    if (next != widget.name) unawaited(ref.read(thisComputerProvider.notifier).rename(next));
   }
 
   void _cancel() {
@@ -191,7 +191,7 @@ class _ComputerNameState extends ConsumerState<_ComputerName> {
               counterText: '',
               filled: true,
               fillColor: desktopWell(context),
-              hintText: l10n.desktopComputerName,
+              hintText: l10n.hostNameReset,
               contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               border: OutlineInputBorder(borderRadius: AppShape.radiusSm, borderSide: BorderSide.none),
               focusedBorder: OutlineInputBorder(

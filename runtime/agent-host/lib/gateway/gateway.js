@@ -4,7 +4,8 @@ import { EventEmitter, once } from 'node:events';
 import dgram from 'node:dgram';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
-import { hostname, networkInterfaces } from 'node:os';
+import { HostName } from '../agents/host-name.js';
+import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { generateKey, NoiseSession, publicKeyOf } from './noise.js';
 import { frame, Messages, PING, Wire } from './wire.js';
@@ -139,7 +140,7 @@ export class Gateway extends EventEmitter {
   #closed = false;
   #changed = false;
 
-  constructor({ dataRoot, version, token, target, node, dsh, name, listen = {}, pingMs, backoff = {}, handshakeMs = 10_000, maxPending = 16, pairingMs = PAIRING_MS, renewMs = 60_000, discovery = {}, logger }) {
+  constructor({ dataRoot, version, token, target, node, dsh, name, hostName, presence, listen = {}, pingMs, backoff = {}, handshakeMs = 10_000, maxPending = 16, pairingMs = PAIRING_MS, renewMs = 60_000, discovery = {}, logger }) {
     super();
     Object.assign(this, { version, token, target, node, dsh, pingMs, handshakeMs, maxPending, pairingMs, renewMs, logger });
     this.discovery = { port: DISCOVERY_PORT, targets: undefined, ...discovery };
@@ -151,12 +152,13 @@ export class Gateway extends EventEmitter {
     let identity = readJson(file, undefined);
     if (!identity?.privateKey) {
       const { privateKey, publicKey } = generateKey();
-      identity = { v: 1, privateKey: privateKey.toString('base64url'), publicKey: publicKey.toString('base64url'), name: name ?? hostname(), port: 0 };
-      saveJson(file, identity);
-    } else if (name && name !== identity.name) {
-      identity.name = name;
+      identity = { v: 1, privateKey: privateKey.toString('base64url'), publicKey: publicKey.toString('base64url'), port: 0 };
       saveJson(file, identity);
     }
+    this.presence = presence;
+    this.hostName = hostName ?? new HostName(dataRoot);
+    if (name) this.hostName.rename(name);
+    this.hostName.on('change', () => this.#changedSoon());
     chmodSync(file, 0o600);
     this.#identity = identity;
     this.key = { privateKey: Buffer.from(identity.privateKey, 'base64url'), publicKey: Buffer.from(identity.publicKey, 'base64url') };
@@ -166,8 +168,7 @@ export class Gateway extends EventEmitter {
     for (const device of this.#devices.values()) if (device.dial) this.#redial(device, 0);
   }
 
-  get name() { return this.#identity.name; }
-
+  get name() { return this.hostName.value; }
 
   #saveIdentity() { saveJson(join(this.#dir, 'identity.json'), this.#identity); }
   #saveDevices() { saveJson(join(this.#dir, 'devices.json'), [...this.#devices.values()]); }
@@ -177,7 +178,6 @@ export class Gateway extends EventEmitter {
     this.#changed = true;
     queueMicrotask(() => { this.#changed = false; this.emit('change'); });
   }
-
 
   addresses() {
     const port = this.#server?.address()?.port;
@@ -193,13 +193,12 @@ export class Gateway extends EventEmitter {
     const online = id => this.#connections.has(id);
     return {
       v: 1, id: this.id, name: this.name, listening: this.#server?.listening ?? false, port: this.#server?.address()?.port ?? null, addresses,
-      pairing: pairing?.link && pairing.expires > Date.now() ? { link: `${pairing.link}&a=${addresses.join(',')}`, expires: pairing.expires } : null,
+      pairing: pairing?.link && pairing.expires > Date.now() ? { link: `${pairing.link}&n=${encodeURIComponent(this.name)}&a=${addresses.join(',')}`, expires: pairing.expires } : null,
       devices: [...this.#devices.values()].map(({ id, name, platform, kind, lastSeen, dial }) => ({
         id, name, platform, kind, ...(dial ? { dial: true } : {}), online: online(id), path: online(id) ? 'lan' : null, lastSeen: online(id) ? Date.now() : lastSeen ?? null,
       })),
     };
   }
-
 
   #sync() {
     const wanted = !this.#closed && (this.#pairing !== null || [...this.#devices.values()].length > 0);
@@ -256,7 +255,6 @@ export class Gateway extends EventEmitter {
     udp.bind(discoveryPort, host === '::' ? '0.0.0.0' : host);
   }
 
-
   async pair() {
     if (this.#pairing && this.#pairing.expires - Date.now() > this.renewMs) {
       this.#sync();
@@ -271,7 +269,7 @@ export class Gateway extends EventEmitter {
     this.#sync();
     await this.#whenListening();
     if (this.#pairing?.secret !== secret) return this.state();
-    const query = `v=1&k=${this.#identity.publicKey}&s=${secret}&n=${encodeURIComponent(this.name)}`;
+    const query = `v=1&k=${this.#identity.publicKey}&s=${secret}`;
     this.#pairing.link = `pua://pair?${query}`;
     this.#changedSoon();
     return this.state();
@@ -300,7 +298,6 @@ export class Gateway extends EventEmitter {
     return true;
   }
 
-
   #add(device) {
     this.#devices.set(device.id, device);
     this.#saveDevices();
@@ -322,14 +319,9 @@ export class Gateway extends EventEmitter {
   }
 
   rename(name) {
-    const clean = text(name, 64).trim();
-    if (!clean) throw new GatewayError('bad-request', 'a name is needed');
-    this.#identity.name = clean;
-    this.#saveIdentity();
-    this.#changedSoon();
+    this.hostName.rename(name);
     return this.state();
   }
-
 
   #accept(socket) {
     socket.on('error', () => {});
@@ -376,6 +368,7 @@ export class Gateway extends EventEmitter {
       device = { id, publicKey: publicKey.toString('base64url'), name: text(hello.name, 64) || 'device', platform: text(hello.platform, 32), kind: hello.kind === 'computer' ? 'computer' : 'app', lastSeen: Date.now() };
       this.#add(device);
     }
+    if (device.kind === 'computer') device.name = text(hello.name, 64) || device.name;
     return { device, body: { v: 1, name: this.name, id: this.id, platform: process.platform, version: this.version, token: this.token() } };
   }
 
@@ -406,7 +399,6 @@ export class Gateway extends EventEmitter {
     return true;
   }
 
-
   computer(id) {
     const held = this.#connections.get(id);
     if (!held?.token) throw new GatewayError('offline', 'Paired computer unavailable');
@@ -431,9 +423,26 @@ export class Gateway extends EventEmitter {
 
   #hive(device, stream) {
     const node = this.node();
-    linkHive(node, stream);
+    linkHive(node, stream, id => {
+      device.hostId = id;
+      this.updateNames(this.presence?.devices || []);
+    });
   }
 
+  updateNames(devices) {
+    let changed = false;
+    for (const device of this.#devices.values()) {
+      if (!device.hostId || !this.#connections.has(device.id)) continue;
+      const host = devices.find(row => row.id === device.hostId);
+      if (!host?.name || host.name === device.name) continue;
+      device.name = host.name;
+      changed = true;
+    }
+    if (changed) {
+      this.#saveDevices();
+      this.#changedSoon();
+    }
+  }
 
   async join(link) {
     const { publicKey, secret, name, addresses } = parseLink(link);
@@ -471,6 +480,7 @@ export class Gateway extends EventEmitter {
         const { wire } = result;
         dial.wait = this.backoff.min;
         if (this.#closed || !this.#devices.has(device.id)) return wire.close('gone');
+        device.name = text(result.reply.name, 64) || device.name;
         this.#adopt(device, wire, true, result.reply.token);
       } catch (failure) {
         if (failure.code === 'unknown' && this.#devices.has(device.id)) return void this.remove(device.id);
@@ -508,7 +518,6 @@ export class Gateway extends EventEmitter {
     });
   }
 
-
   async handle(req, res, url, { send, readJson, error }) {
     if (req.method === 'GET') {
       if (!url.searchParams.has('watch')) return send(res, 200, this.state());
@@ -530,7 +539,7 @@ export class Gateway extends EventEmitter {
       if (action === 'rename') return send(res, 200, this.rename(name));
       if (action === 'remove') return send(res, 200, this.remove(id));
     } catch (failure) {
-      if (failure instanceof GatewayError) return error(res, failure.code === 'not-found' ? 404 : failure.code === 'bad-request' || failure.code === 'bad-link' ? 400 : 502, failure.code, failure.message);
+      if (failure instanceof GatewayError || failure.code === 'bad-request') return error(res, failure.code === 'not-found' ? 404 : failure.code === 'bad-request' || failure.code === 'bad-link' ? 400 : 502, failure.code, failure.message);
       throw failure;
     }
     return error(res, 400, 'bad-request', 'action must be pair, cancel, join, rename or remove');

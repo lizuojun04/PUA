@@ -5,11 +5,20 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'agent_backend_state.dart';
+import 'host_names.dart';
+import 'hosts_state.dart';
 
 final hostProjectionProvider = Provider<AsyncValue<AgentHostUpdate>>((ref) {
-  final client = ref.watch(chatConnectionProvider)?.client;
+  final client = ref.watch(chatConnectionProvider.select((c) => c?.client));
   if (client == null || !client.canReachAgentBackends) return const AsyncLoading();
-  return ref.watch(clientProjectionProvider(client));
+  final host = ref.watch(activeHostProvider);
+  final updates = clientProjectionProvider(client);
+  ref.listen(updates.select((v) => (v.value?.data['hostId'], v.value?.data['hostName'])), (_, value) {
+    if (value case (String id, String name)) {
+      unawaited(ref.read(observedHostNamesProvider.notifier).remember(host, id, name));
+    }
+  }, fireImmediately: true);
+  return ref.watch(updates);
 });
 
 final clientProjectionProvider = StreamProvider.autoDispose.family<AgentHostUpdate, DshClient>((ref, client) {

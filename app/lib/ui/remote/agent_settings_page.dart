@@ -33,6 +33,7 @@ import 'agent_update_card.dart';
 import 'agent_launch_args_sheet.dart';
 import 'agent_inventory_pages.dart';
 import 'agent_scan_widgets.dart';
+import 'host_name.dart';
 import 'agent_sign_in_page.dart';
 import 'channels/channel_bits.dart' show agentRouteLabel;
 import 'model_channels_page.dart';
@@ -115,7 +116,7 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(l10n.pluginsUninstallNamed(backend.label)),
-        content: Text(l10n.agentUninstallBody(connection.label, target)),
+        content: Text(l10n.agentUninstallBody(ref.read(currentHostNameProvider) ?? connection.label, target)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
           FilledButton(

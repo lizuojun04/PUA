@@ -12,7 +12,6 @@ import '../l10n/l10n.dart';
 
 import 'agent_backend_state.dart';
 import 'agent_known_state.dart';
-import 'connection_state.dart';
 import 'host_projection.dart';
 import 'hosts_state.dart';
 
@@ -91,7 +90,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
   static String swrPrefsKey(HostRef host) => 'agent_backends_swr.${host.kind.name}.${host.id}';
   static String _memoryKey(HostRef host) => '${host.kind.name}.${host.id}';
 
-  HostConnection? _connection;
+  DshClient? _connection;
   late HostRef _host;
   var _generation = 0;
   var _activated = false;
@@ -113,7 +112,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
   @override
   AgentBackendsScanState build() {
     ref.onDispose(_cancelRetries);
-    _connection = ref.watch(chatConnectionProvider);
+    _connection = ref.watch(chatConnectionProvider.select((c) => c?.client));
     _host = ref.watch(activeHostProvider);
     _generation++;
     _activated = false;
@@ -137,7 +136,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     });
 
     final connection = _connection;
-    if (connection == null || !connection.client.canReachAgentBackends) {
+    if (connection == null || !connection.canReachAgentBackends) {
       return const AgentBackendsScanState(supported: false);
     }
     return const AgentBackendsScanState();
@@ -146,7 +145,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
   void ensureActivated() {
     if (_activated) return;
     final connection = _connection;
-    if (connection == null || !connection.client.canReachAgentBackends) return;
+    if (connection == null || !connection.canReachAgentBackends) return;
     _activated = true;
     final gen = _generation;
     unawaited(
@@ -160,7 +159,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
   Future<void> maybeRefresh({Duration cooldown = defaultCooldown}) async {
     if (!_activated || _inFlight || !state.supported) return;
     final connection = _connection;
-    if (connection == null || !connection.client.canReachAgentBackends) return;
+    if (connection == null || !connection.canReachAgentBackends) return;
     final now = ref.read(agentScanClockProvider)();
     final last = state.lastCompletedAt ?? _lastAttemptAt;
     if (last != null && now.difference(last) < cooldown) return;
@@ -195,11 +194,11 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
 
   Future<String?> setBackendPath(String backendId, String? path) async {
     final connection = _connection;
-    if (connection == null || !connection.client.canReachAgentBackends) return '';
+    if (connection == null || !connection.canReachAgentBackends) return '';
     final trimmed = path?.trim();
     final normalized = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
     try {
-      final result = await connection.client.setAgentBackendPath(backendId, normalized);
+      final result = await connection.setAgentBackendPath(backendId, normalized);
       if (!ref.mounted) return null;
       if (result.item case final item?) {
         applyBackendUpdate(item);
@@ -220,7 +219,7 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
 
   Future<void> _executeScan({required bool force, required bool allowSwr}) async {
     final connection = _connection;
-    if (connection == null || !connection.client.canReachAgentBackends) return;
+    if (connection == null || !connection.canReachAgentBackends) return;
     final host = _host;
     final gen = ++_generation;
     _cancelRetries();
@@ -334,9 +333,9 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
     ref.read(knownAgentsProvider.notifier).keep(cached.backends);
   }
 
-  Future<AgentBackendsSnapshot?> _fetchPhase1(HostConnection connection, {required bool force}) async {
+  Future<AgentBackendsSnapshot?> _fetchPhase1(DshClient connection, {required bool force}) async {
     try {
-      return await connection.client.agentBackends(lang: _scanLang, refresh: force, mode: 'fast');
+      return await connection.agentBackends(lang: _scanLang, refresh: force, mode: 'fast');
     } on DshRemoteException catch (error) {
       if (error.code == 'agent-backends/unsupported') return null;
       rethrow;
@@ -344,13 +343,13 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
   }
 
   Future<void> _probeOne(
-    HostConnection connection, {
+    DshClient connection, {
     required String id,
     required bool force,
     required int generation,
   }) async {
     try {
-      final response = await connection.client.agentBackends(lang: _scanLang, refresh: force, only: [id]);
+      final response = await connection.agentBackends(lang: _scanLang, refresh: force, only: [id]);
       if (!ref.mounted || generation != _generation) return;
       final current = state.snapshot;
       if (current == null) return;

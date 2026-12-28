@@ -45,7 +45,7 @@ tar xzf pua-cli-*-linux-x86_64.tar.gz
 | 切换焦点、浏览列表 | Tab 或 Shift+Tab 切换栏目，j/k 或 Ctrl+N/P 移动，g/G 跳至首尾 |
 | 浏览 F2 菜单 | Enter 或 `l` 进入，`h` 返回上一级，`/` 筛选。MCP 授权页选 Save 才会保存更改 |
 | 查看对话操作 | 在对话上按 l，可重命名、置顶、分支、交接或归档 |
-| 切换或管理主机 | 在 F2 主机行按 Enter 切换，按 `l` 管理。选中当前主机可设置对话上限或关闭运行中的对话。Keep Hive connected 让本机 Host 在后台维持 SSH 链接，直到断开或本机 Host 重启 |
+| 切换或管理主机 | 在 F2 主机行按 Enter 或 `l` 切换。通过 `/hosts` 或 Settings → Manage hosts 管理。Settings → Host name 可修改当前主机在各客户端的显示名，留空恢复系统主机名。SSH 别名保持原样。选中当前主机可设置对话上限或关闭运行中的对话。Keep Hive connected 让本机 Host 在后台维持 SSH 链接，直到断开或本机 Host 重启 |
 | 查看当前模型 | 打开 `/model`，勾号标出当前模型，箭头跟随光标移动 |
 | 切换对话 | Alt+A 选择 Agent，Ctrl+K 切换对话，Ctrl+R 查找当前主机的历史 |
 | 发送、换行、排队 | Enter 发送，Ctrl+J 换行，Ctrl+S 排到下一轮 |

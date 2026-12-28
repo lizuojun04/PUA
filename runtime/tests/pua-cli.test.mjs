@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { appendFile, cp, mkdtemp, mkdir, writeFile, readFile, access, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -269,7 +269,7 @@ test('host add and connect reuse a running SSH host without uploading it again',
   const link = await run('host','link','lab','--background');
   assert.match(link.stderr, /✓ Handshake with Hive/);
   assert.match(link.stdout, /Hive connected to lab in the background/);
-  assert.match((await run('host','list')).stdout, /lab Hive/);
+  assert.ok((await run('host','list')).stdout.includes(hostname() + ' (lab) Hive'));
   await run('host','unlink','lab');
   await run('--host','lab','stop');
   const stopped = await run('--host','lab','status','--json');
@@ -296,7 +296,10 @@ test('two independent Hive watchers see a shared SSH lease and its last release'
       assert.equal(initial.devices.length, 1);
     }
     remote = await connect('lab', host);
-    await waitFor(() => two.at(-1)?.includes('lab'));
+    const renamed = await remote.call({ op: 'host-name', name: 'Shared lab' });
+    assert.equal(renamed.hostName, 'Shared lab');
+    await waitFor(() => two.at(-1)?.includes('Shared lab'));
+    assert.equal((await a.call({ op: 'hosts', action: 'list' })).hosts.find(h => h.alias === 'lab').name, 'Shared lab');
     assert.deepEqual(one.at(-1), two.at(-1));
     assert.equal(two.at(-1).length, 2);
     second = await connect('lab', host);
@@ -322,7 +325,7 @@ test('two independent Hive watchers see a shared SSH lease and its last release'
     });
     assert.ok(gui.ok);
     try {
-      await waitFor(() => two.at(-1)?.includes('lab'));
+      await waitFor(() => two.at(-1)?.includes('Shared lab'));
     } finally { await gui.body.cancel(); }
     await waitFor(() => two.at(-1)?.length === 1);
   } finally {
@@ -340,7 +343,7 @@ test('a failed Hive channel recovers without reconnecting the chat transport', l
   let chat;
   try {
     await observer.watchHive(frame => {
-      const remote = frame?.devices.find(d => d.name === 'lab');
+      const remote = frame?.devices[1];
       if (remote?.error) failed.resolve(remote.error);
       else if (remote) recovered.resolve();
     });
@@ -507,5 +510,5 @@ test('two SSH windows receive a single Host notification even after detaching th
   await delay(100);
   assert.equal(frames.length, 1);
   assert.equal(frames[0].notice.title, '✓ Turn completed');
-  assert.match(frames[0].notice.body, /^lab\nEcho\n~ · /);
+  assert.ok(frames[0].notice.body.startsWith(hostname() + '\nEcho\n~ · '));
 });

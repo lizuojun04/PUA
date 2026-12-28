@@ -94,6 +94,7 @@ export function createAgentCommands(hub, {
 } = {}) {
   return {
     network(message) { return hub.network(message); },
+    'host-name'({ name }) { return hub.state.name.rename(name); },
     preferences(message) {
       return hub.state.preferences(message.changes);
     },

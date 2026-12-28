@@ -44,12 +44,13 @@ test('terminal titles follow Host state without leaking prompt fallbacks or repe
 test('SSH uses the remote display name and a connected host takes precedence', async () => {
   const { app, title } = fixture(true);
   assert.equal((await title()).text, ' server01 · PUA');
-  app.settings.sshHostLabel = 'lab';
+  app.link.snapshot = { hostName: 'lab' };
   app.key = 'a';
   app.log.title = '双臂实验';
   assert.equal((await title()).text, ' lab · Echo · 双臂实验');
   app.link.alias = 'cluster';
-  assert.equal((await title()).text, ' cluster · Echo · 双臂实验');
+  app.link.snapshot = { hostName: '计算节点' };
+  assert.equal((await title()).text, ' 计算节点 · Echo · 双臂实验');
 });
 
 test('only live successful turns show a completion mark and refocusing acknowledges it', async () => {

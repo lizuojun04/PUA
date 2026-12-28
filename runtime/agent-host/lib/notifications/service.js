@@ -114,7 +114,7 @@ export class Notifications {
     } : undefined;
     let name = alias || this.gateway?.name || hostname();
     if (alias.startsWith('@')) name = this.gateway?.state().devices.find(row => row.id === alias.slice(1))?.name || 'Paired computer';
-    else if (alias) name = (await this.directory.read()).find(row => row.auth === 'openSsh' && row.host === alias)?.name || name;
+    else if (alias) name = this.directory.name(alias) || alias;
     if (!current()) return;
     const notice = formatNotification(name, item, settings);
     const remoteTerminal = test ? clients.get(test)?.ssh && clients.get(test)?.terminal

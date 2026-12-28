@@ -1,3 +1,4 @@
+import { hostLabel } from './link.js';
 import { activity, savedSessions, mergeSessions, orderSessions, target } from './sessions.js';
 
 export function refreshCatalog(app, link, backends) {
@@ -30,7 +31,7 @@ export function refreshCatalog(app, link, backends) {
   }
 }
 
-export function tableRows(rows, agents, host) {
+export function tableRows(rows, agents, host, name) {
   const labels = new Map(agents.map((b) => [b.id, b.label]));
   return rows.map((s) => ({
     agent: labels.get(s.backendId) || s.backendId,
@@ -38,7 +39,7 @@ export function tableRows(rows, agents, host) {
     status: activity(s),
     pinned: !!s.pinned,
     title: s.title?.trim() || 'Untitled',
-    host: host === undefined ? '' : host || 'Local',
+    host: name ?? (host === undefined ? '' : host || 'Local'),
     value: target({ ...s, host }),
   }));
 }
@@ -56,7 +57,7 @@ export async function pickSession(app, name, arg, previous) {
   const rows = () =>
     hosts.flatMap(({ link, agents, live }) => {
       const sessions = mergeSessions(live, link.catalog || []).filter((s) => !agent || s.backendId === agent);
-      return tableRows(orderSessions(sessions, app.settings.sessionOrder), agents, multi ? link.alias : undefined);
+      return tableRows(orderSessions(sessions, app.settings.sessionOrder), agents, multi ? link.alias : undefined, multi ? hostLabel(link) : undefined);
     });
   const initial = rows();
   const prev = previous?.value;

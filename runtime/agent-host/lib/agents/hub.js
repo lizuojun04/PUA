@@ -246,6 +246,7 @@ export class AgentHub {
       if (mcpAccess) this.#peerServer = new PeerServer(dataRoot);
       this.hive = new Presence(this.node, () => this.#presence(peers), logger);
       this.hive.subscribe(() => this.state.changed());
+      this.state.name.on('change', () => this.hive.look());
     }
     this.#reaper = setInterval(() => this.#reap(), 60_000);
     this.#reaper.unref?.();
@@ -2791,7 +2792,7 @@ export class AgentHub {
       agents.push(...await driver.agents());
       sessions.push(...driver.sessions());
     }
-    return { phone: this.#phone, agents, sessions };
+    return { name: this.state.name.value, phone: this.#phone, agents, sessions };
   }
   async #setUp(key, { model, mode, effort } = {}) {
     for (const [what, value, set] of [['model', model, () => this.setModel(key, model)], ['mode', mode, () => this.setMode(key, mode)], ['effort', effort, () => this.setEffort(key, effort)]]) {

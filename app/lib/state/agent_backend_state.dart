@@ -102,8 +102,8 @@ class AgentBackendsRefresh extends Notifier<int> {
 final agentBackendsRefreshProvider = NotifierProvider<AgentBackendsRefresh, int>(AgentBackendsRefresh.new);
 
 final agentBackendsProvider = FutureProvider.autoDispose<AgentBackendsSnapshot?>((ref) {
-  final connection = ref.watch(chatConnectionProvider);
-  if (connection == null || !connection.client.canReachAgentBackends) return null;
+  final client = ref.watch(chatConnectionProvider.select((c) => c?.client));
+  if (client == null || !client.canReachAgentBackends) return null;
   final controller = ref.read(agentBackendsScanProvider.notifier);
   controller.ensureActivated();
   final scan = ref.watch(agentBackendsScanProvider);
@@ -365,7 +365,7 @@ class AgentChatController extends Notifier<AgentChatView> {
   @override
   AgentChatView build() {
     final backend = ref.watch(activeAgentBackendProvider);
-    final connection = ref.watch(chatConnectionProvider);
+    final client = ref.watch(chatConnectionProvider.select((c) => c?.client));
     _host = ref.watch(activeHostProvider);
     _backend = backend ?? '';
     _cache = ref.read(agentTranscriptCacheProvider);
@@ -374,9 +374,9 @@ class AgentChatController extends Notifier<AgentChatView> {
     _parked = false;
     _attaching = null;
     _blank();
-    if (backend == null || connection == null) return _fresh();
+    if (backend == null || client == null) return _fresh();
 
-    final channel = connection.client.openAgentChannel();
+    final channel = client.openAgentChannel();
     _channel = channel;
     _pushes = channel.pushes.listen(_onPush);
     ref.listen(hostProjectionProvider, (_, next) => _syncSession(next.value));

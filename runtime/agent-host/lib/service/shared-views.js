@@ -4,7 +4,7 @@ import { MAX_LOG, compactHistory, logOf, notesOf, retain } from '../agents/sessi
 
 // All caches belong to one SSH relay. Losing that relay drops every projection.
 // Only read streams are shared. Mutations and progress stay on the caller's wire.
-export function sharedViews(channel) {
+export function sharedViews(channel, onHostState) {
   const sessions = new Map(), watches = new Map(), reads = new Map();
   function connect(push, lost) {
     const wire = new EventEmitter(), requests = new Map();
@@ -39,6 +39,7 @@ export function sharedViews(channel) {
       const clients = new Map();
       const wire = connect((frame, text) => {
         if (frame.op !== 'host-state' && frame.op !== 'session-catalog') return;
+        if (frame.op === 'host-state') onHostState?.(frame);
         watch.last = text;
         for (const client of clients.keys()) client.send(text);
       }, () => { for (const client of clients.keys()) client.close(); });

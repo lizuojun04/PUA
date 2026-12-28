@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../desktop/platform.dart';
-import '../l10n/l10n.dart';
 
 import 'connection_state.dart';
 import 'host_projection.dart';
@@ -53,7 +52,7 @@ final hiveSourcesProvider = Provider.autoDispose<List<HiveSource>>((ref) {
     sources.add(
       HiveSource(
         host: own ? owner : HostRef.computer(device.id),
-        name: local ? (isDesktop ? appL10n.desktopThisComputer : appL10n.commonThisPhone) : device.name,
+        name: device.name,
         phone: local,
         mobileDevice: device.isPhone,
         direct: own,

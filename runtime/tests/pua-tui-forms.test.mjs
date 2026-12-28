@@ -852,3 +852,17 @@ test('Host network edits target the selected Host and test only the saved route'
   assert.equal(calls[2].action,'apply');
   assert.equal(calls[2].settings.httpProxy,'http://localhost:7890');
 });
+
+test('Host name in Settings edits the selected Host and leaves the SSH alias intact', async () => {
+  const changes = [];
+  const { app, current, choose, change } = fixture(async m => changes.push(m));
+  app.link.snapshot = { hostName: 'Remote', hostname: 'node42' };
+  const setup = app.command('settings');
+  await tick();
+  await choose('  Host name');
+  assert.equal(current().form.values.name, 'Remote');
+  await change(':save', { name: '新名称' });
+  await setup;
+  assert.deepEqual(changes, [{ op: 'host-name', name: '新名称' }]);
+  assert.equal(app.link.alias, 'lab');
+});

@@ -1976,7 +1976,7 @@ fn sidebar_cycles_between_host_and_last_chat_and_opens_live_hive() {
     press(&mut s, Enter);
     assert_eq!(s.out.last().unwrap()["name"], "host");
     press(&mut s, Char('l'));
-    assert_eq!(s.out.last().unwrap()["name"], "hosts");
+    assert_eq!(s.out.last().unwrap()["name"], "host");
     key(&mut s, 'n');
     press(&mut s, Char('l'));
     assert_eq!(s.out.last().unwrap()["name"], "hive");

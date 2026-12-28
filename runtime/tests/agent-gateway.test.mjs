@@ -691,3 +691,16 @@ test('gateway: a computer that moved is found by asking the network, and its new
   const kept = JSON.parse(readFileSync(join(b.root, 'gateway', 'devices.json'), 'utf8'))[0].addresses[0];
   assert.equal(kept, (await a.state()).addresses[0]);
 });
+
+test('gateway: paired computers share live Host name changes without replacing keys or links', TIMEOUT, async t => {
+  const { a, b } = await joined(cleanup(t));
+  await until(() => online(a));
+  const original = (await b.state()).devices[0].id;
+  await a.post({ action: 'rename', name: '工作站' });
+  await until(async () => (await b.state()).devices[0]?.name === '工作站');
+  assert.equal((await b.state()).devices[0].id, original);
+  assert.equal(await online(b), true);
+  await b.post({ action: 'rename', name: '工作站' });
+  await until(async () => (await a.state()).devices[0]?.name === '工作站');
+  assert.equal(await online(a), true);
+});

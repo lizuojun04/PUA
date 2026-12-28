@@ -174,10 +174,6 @@ impl State {
             && let Some(row) = self.recent.get(self.panels.left.selected)
         {
             let value = &row["value"];
-            if value["action"] == "host" {
-                self.out.push(json!({"action":"quick","name":"hosts"}));
-                return;
-            }
             if value["action"] == "agent" {
                 self.out
                     .push(json!({"action":"quick","name":"agents","arg":value["agent"]}));
@@ -307,7 +303,7 @@ impl State {
                             && side == Sessions
                             && matches!(
                                 self.recent[i]["value"]["action"].as_str(),
-                                Some("agent" | "host")
+                                Some("agent")
                             )
                         {
                             self.open_options(side);

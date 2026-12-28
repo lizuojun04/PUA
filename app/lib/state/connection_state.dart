@@ -17,6 +17,7 @@ import '../runtime/runtime_bridge.dart';
 import '../runtime/runtime_state.dart';
 import '../usage/usage_stats.dart';
 import 'computers_state.dart';
+import 'host_names.dart';
 import 'hosts_state.dart';
 import 'mobile_runtime.dart';
 import 'permission_default_repair.dart';
@@ -145,15 +146,13 @@ class LocalConnectionController extends AsyncNotifier<HostConnection?> {
   Future<void> _pushKey(DshClient client, String key) async {
     try {
       await client.setProviderKey(key);
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 }
 
 final localConnectionProvider = AsyncNotifierProvider<LocalConnectionController, HostConnection?>(
   LocalConnectionController.new,
 );
-
 
 final networkKicksProvider = Provider<Stream<void>>((ref) => networkKicks());
 
@@ -298,15 +297,27 @@ final hostLinkStatusProvider = StreamProvider.autoDispose.family<HostLinkStatus,
   });
 });
 
+final thisHostNameProvider = Provider<String?>((ref) => null);
+
 final hostNameProvider = Provider.autoDispose.family<String?, HostRef>((ref, host) {
+  final seen = ref.watch(observedHostNamesProvider.select((s) => s[ObservedHostNames.route(host)]));
   return switch (host.kind) {
-    HostKind.local => appL10n.commonThisPhone,
-    HostKind.ssh => ref.watch(hostsProvider.select((s) => s.sshById(host.id)?.name)),
-    HostKind.relay => ref.watch(relayAccountProvider.select((a) => a.value?.hostById(host.id)?.name)) ?? host.name,
+    HostKind.local => seen ?? appL10n.commonThisPhone,
+    HostKind.ssh => ref.watch(
+      hostsProvider.select((s) {
+        final entry = s.sshById(host.id);
+        if (entry?.auth == SshAuthMethod.openSsh && entry!.name != entry.host) return entry.name;
+        return seen ?? entry?.name;
+      }),
+    ),
+    HostKind.relay =>
+      seen ?? ref.watch(relayAccountProvider.select((a) => a.value?.hostById(host.id)?.name)) ?? host.name,
     HostKind.computer =>
       host.isThisComputer
-          ? appL10n.computerThisComputer
-          : ref.watch(_daemonName(host.id)) ?? ref.watch(computersProvider.select((s) => s.byId(host.id)?.name)),
+          ? ref.watch(thisHostNameProvider) ?? seen ?? appL10n.computerThisComputer
+          : ref.watch(_daemonName(host.id)) ??
+                seen ??
+                ref.watch(computersProvider.select((s) => s.byId(host.id)?.name)),
   };
 });
 

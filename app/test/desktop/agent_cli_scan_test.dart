@@ -6,7 +6,9 @@ import 'package:dsh_app/desktop/ui/first_run.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
+import 'package:dsh_app/state/host_projection.dart';
 import 'package:dsh_app/state/hosts_state.dart';
+import 'package:dsh_app/ui/remote/host_name.dart';
 import 'package:dsh_app/state/model_channels_state.dart';
 import 'package:dsh_app/ui/remote/agent_scan_widgets.dart';
 import 'package:dsh_app/ui/remote/agent_settings_page.dart';
@@ -97,6 +99,33 @@ void main() {
   setUp(() {
     AppLocale.use(AppLocale.zhCN);
     SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('the current Host receives a rename and clearing uses the system hostname', (tester) async {
+    final carrier = _FakeScanCarrier((endpoint, request) async => RpcOk({}));
+    await tester.pumpWidget(
+      _wrapApp(const Scaffold(body: HostNameAction()), [
+        ..._baseOverrides(carrier),
+        hostProjectionProvider.overrideWithValue(
+          const AsyncData(AgentHostUpdate({'hostName': 'My Host', 'hostname': 'node01'})),
+        ),
+      ]),
+    );
+    for (final name in ['远端实验室', '']) {
+      await tester.tap(find.byKey(const ValueKey('host-name')));
+      await tester.pumpAndSettle();
+      expect(find.text('My Host'), findsOneWidget);
+      expect(find.text('系统主机名 · node01'), findsOneWidget);
+      if (name.isEmpty) {
+        await tester.tap(find.byIcon(Icons.restore));
+      } else {
+        await tester.enterText(find.byType(TextField), name);
+      }
+      await tester.tap(find.widgetWithText(FilledButton, '保存'));
+      await tester.pumpAndSettle();
+      expect(carrier.calls.last.$2['op'], 'host-name');
+      expect(carrier.calls.last.$2['name'], name);
+    }
   });
 
   group('truncateCliPath', () {

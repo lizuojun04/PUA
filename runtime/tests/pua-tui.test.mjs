@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFile } from 'node:child_process';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -131,6 +131,7 @@ test('switching sessions while a submit receipt is in flight keeps the last sele
 test('switcher disambiguates identical session keys from different hosts', async () => {
   const make = (alias) => ({
     alias,
+    snapshot: { hostName: 'Same name' },
     call: async () => ({ backends: [], live: [{ backendId: 'codex', key: 'codex/1', sessionId: '1', cwd: '/work' }] }),
   });
   const sent = [];
@@ -145,8 +146,8 @@ test('switcher disambiguates identical session keys from different hosts', async
   const pending = command(app, 'switch');
   await delay(0);
   const { sessionRows: rows, update: id } = sent.at(-1);
-  assert.equal(rows[0].host, 'Local');
-  assert.equal(rows[1].host, 'lab');
+  assert.equal(rows[0].host, 'Same name');
+  assert.equal(rows[1].host, 'Same name');
   app.ui.answer({ id, value: rows[1].value });
   const target = await pending;
   assert.equal(target.host, 'lab');
@@ -730,18 +731,9 @@ test(
     await expect('%0', 'Launch arguments saved');
     assert.deepEqual(await rpc({ op: 'backend-launch-args', backend: agent.id }), { args: '--arg "hello world"' });
     await send('%0', 'G', 'j', 'l');
-    await expect('%0', 'Manage hosts');
-    await expect('%0', '✓ This computer');
-    await send('%0', 'Enter');
-    await expect('%0', 'Session limits');
-    await expect('%0', 'Close live sessions');
-    await send('%0', 'h');
-    await expect('%0', 'Manage hosts');
-    await send('%0', 'h');
-    await expect('%0', 'F2 Agents');
-    await send('%0', 'Enter');
     await expect('%0', 'Switch host');
-    await expect('%0', '✓ This computer');
+    assert.ok(!(await screen('%0')).includes('l manage'));
+    await expect('%0', '✓ ' + hostname());
     await send('%0', 'h');
     await expect('%0', 'F2 Agents');
     await send('%0', 'j', 'l');

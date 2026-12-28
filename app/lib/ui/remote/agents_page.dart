@@ -29,6 +29,7 @@ import '../theme/theme.dart';
 import 'agent_custom_page.dart';
 import 'agent_live_card.dart';
 import 'agent_scan_widgets.dart';
+import 'host_name.dart';
 import 'host_network.dart';
 import 'agent_settings_page.dart';
 import 'agent_update_card.dart';
@@ -61,6 +62,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final l10n = context.l10n;
     final colors = DshColors.of(context);
     final connection = ref.watch(chatConnectionProvider);
+    final hostLabelText = ref.watch(currentHostNameProvider) ?? connection?.label ?? '';
     final snapshot = ref.watch(agentBackendsProvider);
     final backends = snapshot.value?.backends;
     if (connection == null || backends == null) {
@@ -68,7 +70,8 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
         title: l10n.agentsTitle,
         actions: [
           if (connection != null) ...[
-            HostNetworkAction(client: connection.client, label: connection.label),
+            const HostNameAction(),
+            HostNetworkAction(client: connection.client, label: hostLabelText),
             const AgentRescanAction(buttonKey: ValueKey('agents-rescan')),
           ],
         ],
@@ -254,12 +257,13 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
     final page = AppPage.list(
       title: l10n.agentsTitle,
       subtitle: Text(
-        [connection.label, if (ready > 0) l10n.agentsReady(ready)].join(' · '),
+        [hostLabelText, if (ready > 0) l10n.agentsReady(ready)].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       actions: [
-        HostNetworkAction(client: connection.client, label: connection.label),
+        const HostNameAction(),
+        HostNetworkAction(client: connection.client, label: hostLabelText),
         const AgentRescanAction(buttonKey: ValueKey('agents-rescan')),
       ],
       children: [

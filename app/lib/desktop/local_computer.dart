@@ -11,7 +11,7 @@ import 'linux_process.dart';
 import '../remote/ssh/agent_host_package.dart';
 import '../state/agent_host_state.dart' show agentHostPackageProvider;
 import '../state/app_info.dart';
-import '../state/connection_state.dart' show daemonComputersProvider, thisHostPlaceProvider;
+import '../state/connection_state.dart' show daemonComputersProvider, thisHostNameProvider, thisHostPlaceProvider;
 import '../state/hosts_state.dart' show HostRef, defaultHostProvider;
 import 'ssh_directory.dart';
 import 'this_computer.dart';
@@ -366,6 +366,7 @@ class LocalComputerController extends ThisComputerController {
 final localComputerProvider = NotifierProvider<LocalComputerController, ThisComputer>(LocalComputerController.new);
 
 List<Override> thisComputerOverrides() => [
+  thisHostNameProvider.overrideWith((ref) => ref.watch(thisComputerProvider.select((c) => c.gateway?.name))),
   defaultHostProvider.overrideWithValue(HostRef.thisComputer),
   thisComputerProvider.overrideWith(LocalComputerController.new),
   daemonComputersProvider.overrideWith(

@@ -61,15 +61,15 @@ void main() {
       req.response.write(
         jsonEncode({
           'hosts': [
-            {'alias': 'lab', 'linked': linked},
+            {'alias': 'lab', 'name': 'Research', 'linked': linked},
           ],
         }),
       );
       await req.response.close();
     });
-    expect(await hostHiveLinks(client), {'lab': false});
-    expect(await hostHiveLinks(client, alias: 'lab', enabled: true), {'lab': true});
-    expect(await hostHiveLinks(client, alias: 'lab'), {'lab': false});
+    expect(await hostHiveLinks(client), {'lab': (name: 'Research', linked: false)});
+    expect(await hostHiveLinks(client, alias: 'lab', enabled: true), {'lab': (name: 'Research', linked: true)});
+    expect(await hostHiveLinks(client, alias: 'lab'), {'lab': (name: 'Research', linked: false)});
     client.cookie = null;
     await expectLater(hostHiveLinks(client), throwsA(isA<SocketException>()));
     expect(actions, ['list', 'link', 'list', 'unlink', 'list']);

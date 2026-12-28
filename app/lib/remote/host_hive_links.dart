@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:dsh_client/dsh_client.dart';
 
-Future<Map<String, bool>> hostHiveLinks(DshConnection connection, {String? alias, bool enabled = false}) async {
+typedef HostHiveLink = ({String name, bool linked});
+
+Future<Map<String, HostHiveLink>> hostHiveLinks(DshConnection connection, {String? alias, bool enabled = false}) async {
   final cookie = connection.cookie;
   final uri = connection.baseUri;
   if (uri.host != '127.0.0.1' ||
@@ -28,7 +30,8 @@ Future<Map<String, bool>> hostHiveLinks(DshConnection connection, {String? alias
     final rows = (await request('list'))['hosts'] as List;
     return {
       for (final row in rows)
-        if (row['desktop'] != true) row['alias'] as String: row['linked'] == true,
+        if (row['desktop'] != true)
+          row['alias'] as String: (name: row['name'] as String, linked: row['linked'] == true),
     };
   } finally {
     http.close(force: true);

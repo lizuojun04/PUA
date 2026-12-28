@@ -152,7 +152,7 @@ export async function client(args,version) {
     const [, action, alias, flag] = args;
     if (action === 'list') {
       const { hosts } = await call('hosts', { action });
-      for (const row of hosts) console.log(row.saved ? '✓' : ' ', row.alias, row.linked ? 'Hive' : '');
+      for (const row of hosts) console.log(row.saved ? '✓' : ' ', row.name === row.alias ? row.alias : row.name + ' (' + row.alias + ')', row.linked ? 'Hive' : '');
       return;
     }
     checkAlias(alias);

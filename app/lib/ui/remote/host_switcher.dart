@@ -261,7 +261,7 @@ class _HostRow extends ConsumerWidget {
       child: SettingsTile(
         icon: hostKindIcon(host.kind),
         tinted: false,
-        title: title,
+        title: ref.watch(hostNameProvider(host)) ?? title,
         subtitle: subtitle,
         onTap: onTap,
         value: view == null

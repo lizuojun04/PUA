@@ -13,7 +13,7 @@ export function sidebar(app) {
   const loading = !count && watch?.loading;
   const total = count || (watch?.error ? '!' : loading ? '' : 0);
   const actions = [
-    ['host', app.host, '↵ switch · l manage'],
+    ['host', app.host, 'switch'],
     ['hive', 'Hive', 'Agent status'],
     ['menu', 'Menu', 'Settings & more'],
     ...app.agents

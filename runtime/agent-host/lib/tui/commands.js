@@ -16,7 +16,7 @@ import { history, sessionRows, pickWorkspace, browse, handoff, respond } from '.
 import { trajectory } from './navigation.js';
 import { agents, channels, mcp, login, launchArgs } from './manage.js';
 import { hive, setHiveLayout } from './hive.js';
-import { hosts, profiles } from './work.js';
+import { hostName, hosts, profiles } from './work.js';
 
 const imageDateTime = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' });
 
@@ -92,11 +92,13 @@ async function preference(app, key) {
       'Settings',
       grouped(
         items({ startup: '  Startup', theme: '  Colors', keys: '  Key bindings', mouse: '󰍽  Mouse capture' }),
-        items({ network: '  Host network', notifications: '󰂚  Notifications' }),
+        items({ hostName: '  Host name', hosts: '󰒋  Manage hosts', network: '  Host network', notifications: '󰂚  Notifications' }),
       ),
       (selected) => preference(app, selected),
     );
   }
+  if (key === 'hostName') return hostName(app);
+  if (key === 'hosts') return hosts(app, true);
   if (key === 'network') return hostNetwork(app);
   if (key === 'notifications') return notificationSettings(app);
   if (key === 'startup') {

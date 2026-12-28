@@ -57,7 +57,7 @@ export class Connections {
   }
 }
 
-export async function openSsh(alias, hive, notifications) {
+export async function openSsh(alias, hive, notifications, onHostState) {
   checkAlias(alias);
   const dir = await mkdtemp(join(tmpdir(), 'pua-'));
   const controlPath = join(dir, 's');
@@ -121,7 +121,7 @@ export async function openSsh(alias, hive, notifications) {
     relay = withControl(controlPath, () => remote(alias, 'exec "$HOME/.pua/bin/pua" relay', ['pipe', 'pipe', 'ignore']));
     relay.on('error', () => relay.kill());
     relay.on('close', () => { pending = undefined; });
-    pending = sharedViews(multiplex(relay.stdout, relay.stdin));
+    pending = sharedViews(multiplex(relay.stdout, relay.stdin), onHostState);
     notifications?.subscribe(pending, alias);
     return pending;
   }

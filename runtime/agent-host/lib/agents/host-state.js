@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { HostName } from './host-name.js';
 import { AgentError } from './errors.js';
 
 const invalid = () => new AgentError('bad-request', 'Invalid Host preference');
@@ -43,6 +44,8 @@ export class HostState {
   constructor(root, snapshot, ready) {
     this.ready = ready;
     this.root = root;
+    this.name = new HostName(root);
+    this.name.on('change', () => this.changed());
     this.file = join(root, 'preferences.json');
     this.snapshot = snapshot;
   }
@@ -86,7 +89,7 @@ export class HostState {
 
   view() {
     return { op: 'host-state', revision: this.#revision, config: this.#config,
-      directoryRevision: this.directoryRevision, preferences: this.#preferences, ...this.snapshot() };
+      ...this.name.view(), directoryRevision: this.directoryRevision, preferences: this.#preferences, ...this.snapshot() };
   }
 
   async watch(send, signal) {

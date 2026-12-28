@@ -58,12 +58,12 @@ void main() {
     await tester.tap(find.text('qh01'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(fields.first).controller!.text, 'qh01');
-    await tester.enterText(fields.first, 'Cluster');
+    expect(find.text('SSH 连接别名'), findsOneWidget);
     await tester.tap(find.text('lab'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pumpAndSettle();
-    expect(saved?.name, 'Cluster');
+    expect(saved?.name, 'lab');
     expect(saved?.host, 'lab');
     expect(saved?.auth, SshAuthMethod.openSsh);
     expect(saved?.needsStoredSecrets, isFalse);

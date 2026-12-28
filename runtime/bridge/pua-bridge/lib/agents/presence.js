@@ -57,19 +57,19 @@ export class Presence {
 
   alias(id, name) {
     this.#errors.delete(name);
-    this.#aliases.set(id, name);
+    this.#aliases.set(name, id);
     this.#notify();
     return () => {
-      if (this.#aliases.get(id) === name) this.#aliases.delete(id);
+      if (this.#aliases.get(name) === id) this.#aliases.delete(name);
       this.#notify();
     };
   }
 
+  get aliases() { return this.#aliases; }
+
   #view() {
-    return { devices: [this.#here, ...Array.from(this.#remote.values(), device => ({
-      ...device, name: this.#aliases.get(device.id) || device.name,
-    })), ...Array.from(this.#errors, ([name, error]) => ({
-      id: 'ssh:' + name, name, error, sessions: [], agents: [],
+    return { devices: [this.#here, ...this.#remote.values(), ...Array.from(this.#errors, ([name, error]) => ({
+      id: 'ssh:' + name, name: this.cachedName?.(name) || name, error, sessions: [], agents: [],
     }))] };
   }
 

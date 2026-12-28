@@ -12,7 +12,7 @@ import { markdownImage, syncImageRoute } from './markdown-image.js';
 import { prepareImages, historyImage, mediaChanges } from './images.js';
 import { promptAction, promptMime, pastePrompt } from './prompt-actions.js';
 import { copyReply, copyText } from './clipboard.js';
-import { connect } from './link.js';
+import { connect, hostLabel } from './link.js';
 import { UI, cancel, option } from './ui.js';
 import { read, save, update, pane, paneFile, exec } from './config.js';
 import { Transcript } from './transcript.js';
@@ -24,7 +24,7 @@ import { commands, command, openTarget } from './commands.js';
 
 class SessionContext {
   get host() {
-    return this.link.alias || this.link.info.hostname;
+    return hostLabel(this.link);
   }
   get prefs() {
     return 'workspace-' + this.link.alias;

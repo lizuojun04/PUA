@@ -45,7 +45,7 @@ Press F2 to choose an agent, then select Workspace and New chat. Switching back 
 | Navigate | Tab or Shift+Tab changes panels. Use j/k or Ctrl+N/P to move and g/G to jump to either end |
 | Browse the F2 menu | Press Enter or `l` to open, `h` to go back one level and `/` to filter. Select Save to apply MCP access changes |
 | Manage a chat | Press l on a chat to rename, pin, fork, hand off or archive it |
-| Switch or manage hosts | On the F2 host row, press Enter to switch or `l` to manage hosts. Select the current host for session limits and live sessions. Keep Hive connected maintains a background SSH link until disconnected or the local Host restarts |
+| Switch or manage hosts | Press Enter or `l` on the F2 host row to switch. Open `/hosts` or Settings → Manage hosts for management. Settings → Host name changes the current host’s name across clients. Clear it to use the system hostname. SSH aliases stay unchanged. Select the current host for session limits and live sessions. Keep Hive connected maintains a background SSH link until disconnected or the local Host restarts |
 | Check the current model | Open `/model`. The check mark shows the active model and the arrow follows the cursor |
 | Switch chats | Alt+A chooses an agent. Ctrl+K switches chats. Ctrl+R browses history on this host |
 | Compose | Enter sends, Ctrl+J inserts a line break and Ctrl+S queues the next turn |

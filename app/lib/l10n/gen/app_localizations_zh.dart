@@ -1827,6 +1827,24 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get puaHostName => '主机名称';
+
+  @override
+  String get hostSystemName => '系统主机名';
+
+  @override
+  String get hostNameHint => '留空使用系统主机名。修改会同步到所有连接的客户端。';
+
+  @override
+  String get hostNameReset => '恢复系统主机名';
+
+  @override
+  String get sshConnectionAlias => 'SSH 连接别名';
+
+  @override
+  String get sshConnectionAliasHint => '仅用于本地识别连接';
+
+  @override
   String get agentCreatingSession => '正在创建会话';
 
   @override

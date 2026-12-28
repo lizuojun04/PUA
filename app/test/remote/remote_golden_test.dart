@@ -4,6 +4,7 @@ import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/remote/ssh/ssh_link.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
+import 'package:dsh_app/state/host_projection.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/ui/remote/host_key_dialog.dart';
@@ -14,6 +15,7 @@ import 'package:dsh_app/ui/remote/ssh_host_form.dart';
 import 'package:dsh_app/ui/shell/home_shell.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncLoading;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -72,6 +74,7 @@ List<Override> _remote({
 }) => [
   secretStoreProvider.overrideWithValue(MemorySecretStore()),
   networkKicksProvider.overrideWithValue(const Stream.empty()),
+  hostProjectionProvider.overrideWithValue(const AsyncLoading()),
   hostsProvider.overrideWith(() => _FakeHosts(hosts)),
   activeHostProvider.overrideWith(() => _FakeActive(active)),
   relayBackendProvider.overrideWithValue(relay ?? FakeRelayBackend(user: sampleRelayUser)),

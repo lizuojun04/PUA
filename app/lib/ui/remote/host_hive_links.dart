@@ -22,7 +22,7 @@ class _Links extends ConsumerStatefulWidget {
 }
 
 class _LinksState extends ConsumerState<_Links> {
-  Map<String, bool> links = {};
+  Map<String, HostHiveLink> links = {};
   bool busy = false, failed = false;
 
   @override
@@ -74,9 +74,10 @@ class _LinksState extends ConsumerState<_Links> {
             if (links.isEmpty && !failed && !busy) Text(l.puaHiveLinksEmpty),
             for (final entry in links.entries)
               SwitchListTile.adaptive(
-                title: Text(entry.key),
+                title: Text(entry.value.name),
+                subtitle: entry.key == entry.value.name ? null : Text('SSH · ${entry.key}'),
                 contentPadding: EdgeInsets.zero,
-                value: entry.value,
+                value: entry.value.linked,
                 onChanged: busy ? null : (enabled) => refresh(entry.key, enabled),
               ),
           ],

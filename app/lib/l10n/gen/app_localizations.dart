@@ -3458,6 +3458,42 @@ abstract class L10n {
   /// **'没能保存：{reason}'**
   String agentApiKeySaveFailed(String reason);
 
+  /// No description provided for @puaHostName.
+  ///
+  /// In zh, this message translates to:
+  /// **'主机名称'**
+  String get puaHostName;
+
+  /// No description provided for @hostSystemName.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统主机名'**
+  String get hostSystemName;
+
+  /// No description provided for @hostNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空使用系统主机名。修改会同步到所有连接的客户端。'**
+  String get hostNameHint;
+
+  /// No description provided for @hostNameReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复系统主机名'**
+  String get hostNameReset;
+
+  /// No description provided for @sshConnectionAlias.
+  ///
+  /// In zh, this message translates to:
+  /// **'SSH 连接别名'**
+  String get sshConnectionAlias;
+
+  /// No description provided for @sshConnectionAliasHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅用于本地识别连接'**
+  String get sshConnectionAliasHint;
+
   /// No description provided for @agentCreatingSession.
   ///
   /// In zh, this message translates to:

@@ -80,7 +80,7 @@ class HostRef {
 }
 
 String hostLabel(HostKind kind, String? name) => switch (kind) {
-  HostKind.local => isDesktop ? appL10n.desktopThisComputer : appL10n.commonThisPhone,
+  HostKind.local => name ?? (isDesktop ? appL10n.desktopThisComputer : appL10n.commonThisPhone),
   HostKind.ssh => '${_short(name ?? appL10n.stateSshHost)} · SSH',
   HostKind.relay => appL10n.stateHostRemoteLabel(_short(name ?? appL10n.commonRemoteHost)),
   HostKind.computer => _short(name ?? appL10n.commonRemoteHost),

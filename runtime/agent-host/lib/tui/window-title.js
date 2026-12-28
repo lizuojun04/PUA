@@ -5,8 +5,8 @@ const clean = text => text?.replace(/[\s\p{Cc}]+/gu, ' ').trim();
 const join = (...parts) => parts.filter(Boolean).join(' · ');
 
 function titles(app, head, completed, ssh) {
-  const { log, link, settings } = app;
-  const remote = clean(link.alias || (ssh ? settings.sshHostLabel || head.host : ''));
+  const { log, link } = app;
+  const remote = link.alias || ssh ? clean(head.host) : '';
   const folder = head.cwd && basename(head.cwd);
   const offline = link.closed || ['Disconnected', 'Reconnecting'].includes(head.status);
   const compact = head.status !== 'Resuming' && (log.hostActivity?.kind === 'compaction' || log.compaction !== undefined);
@@ -26,7 +26,7 @@ function titles(app, head, completed, ssh) {
   const title = !log.title && head.title === log.firstPrompt ? undefined : head.title;
   const name = compact ? 'Compacting' : clean(title) || folder;
   const tab = home ? join(remote, 'PUA') : join(remote, agent, name);
-  const window = join(agent, compact ? name : folder || name);
+  const window = join(remote, agent, compact ? name : folder || name);
   return {
     text: (spin ? '' : mark + ' ') + clean(tab),
     spin,

@@ -1906,6 +1906,24 @@ class L10nEn extends L10n {
   }
 
   @override
+  String get puaHostName => 'Host name';
+
+  @override
+  String get hostSystemName => 'System hostname';
+
+  @override
+  String get hostNameHint => 'Leave blank to use the system hostname. Changes apply to all connected clients.';
+
+  @override
+  String get hostNameReset => 'Use system hostname';
+
+  @override
+  String get sshConnectionAlias => 'SSH connection alias';
+
+  @override
+  String get sshConnectionAliasHint => 'Local connection label';
+
+  @override
   String get agentCreatingSession => 'Creating session';
 
   @override

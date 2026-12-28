@@ -195,17 +195,6 @@ class ComputersController extends Notifier<ComputersState> {
     ];
   });
 
-  Future<void> rename(String id, String name) async {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return;
-    await _mutate(
-      (computers) => [
-        for (final each in computers)
-          if (each.id == id) each.copyWith(name: trimmed) else each,
-      ],
-    );
-  }
-
   Future<void> remove(String id) async {
     await _mutate((computers) => [...computers.where((each) => each.id != id)]);
     unawaited(ref.read(activeHostProvider.notifier).forget((host) => host == HostRef.computer(id)));

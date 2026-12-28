@@ -1,4 +1,5 @@
-import { form, choice } from './form.js';
+import { hostLabel } from './link.js';
+import { form, choice, field, section } from './form.js';
 import { grouped, cancel, option, items } from './ui.js';
 import { read, save, names, forget } from './config.js';
 
@@ -27,6 +28,22 @@ async function invite(ui, local) {
   }
 }
 
+export function hostName({ ui, link }) {
+  const system = link.snapshot?.hostname || link.info.hostname;
+  const current = hostLabel(link);
+  return form(ui, {
+    title: 'Host name · ' + current,
+    values: { name: current === system ? '' : current },
+    fields: [
+      section('System hostname · ' + system),
+      ...(link.alias && !link.alias.startsWith('@') ? [section('SSH alias · ' + link.alias)] : []),
+      field('name', 'Host name', system),
+      section('Shared across clients · Leave blank to use the system hostname'),
+    ],
+    submit: ({ name }) => link.call({ op: 'host-name', name }),
+  });
+}
+
 export async function hosts(app, manage, arg) {
   const { ui } = app;
   const local = await app.connection('');
@@ -40,7 +57,13 @@ export async function hosts(app, manage, arg) {
   if (active && !active.startsWith('@') && !known.some(h => h.alias === active))
     known.push({ alias: active });
   const build = () => {
-    const rows = [option('This computer', ''), ...known.map(h => option(h.name || h.alias, h.alias, h.desktop ? 'GUI credentials' : h.linked ? 'Hive' : h.saved ? 'Saved · SSH' : 'SSH'))];
+    const rows = [option(hostLabel(local), '', 'This computer')];
+    for (const h of known) {
+      const link = app.links?.get(h.alias);
+      const name = (!link?.closed && link?.snapshot?.hostName) || h.name || h.alias;
+      const kind = h.desktop ? 'GUI credentials' : h.linked ? 'Hive' : h.saved ? 'Saved · SSH' : 'SSH';
+      rows.push(option(name, h.alias, name === h.alias || h.desktop ? kind : kind + ' · ' + h.alias));
+    }
     for (const device of devices.filter((d) => d.dial))
       rows.push(option(device.name, '@' + device.id, device.online ? 'Paired' : 'Offline'));
     const selected = rows.find(row => row.value === active);
@@ -51,7 +74,7 @@ export async function hosts(app, manage, arg) {
   if (arg) return open(arg);
   let rows = build();
   const title = manage ? 'Manage hosts' : 'Switch host';
-  const detail = manage ? '' : 'Press l on the F2 host row to manage hosts and devices.';
+  const detail = manage ? '' : 'Manage hosts and devices in Settings or /hosts.';
   let selected = Math.max(0, rows.findIndex(row => row.value === active));
   let revision = 0;
   local.directoryChanged = async () => {
@@ -88,7 +111,7 @@ async function hostOptions(app, local, known, devices, manage, alias) {
     return ui.menu(
       'Paired devices',
       grouped(
-        [option('Show pairing QR code', ':invite'), option('+ Pair with a computer', null), option('Rename this host', ':rename')],
+        [option('Show pairing QR code', ':invite'), option('+ Pair with a computer', null)],
         devices.map(d => option(d.name, d, d.online ? 'Connected' : 'Offline')),
       ),
       async (device) => {
@@ -98,8 +121,6 @@ async function hostOptions(app, local, known, devices, manage, alias) {
           await local.call({ op: 'devices', action: 'join', link });
         } else if (device === ':invite') {
           await invite(ui, local);
-        } else if (device === ':rename') {
-          await local.call({ op: 'devices', action: 'rename', name: await ui.prompt('Name') });
         } else {
           return ui.menu(
             device.name,
@@ -127,16 +148,17 @@ async function hostOptions(app, local, known, devices, manage, alias) {
     const host = known.find(h => h.alias === alias);
     const device = devices.find(d => '@' + d.id === alias);
     if (alias.startsWith('@') && !device) throw Error('Unknown paired device');
-    const name = device?.name || alias || 'This computer';
+    const name = current ? app.host : device?.name || host?.name || alias || hostLabel(local);
     const actions = {};
     if (!current || app.link.closed) actions.use = 'Connect';
     if (ssh) actions[host?.linked ? 'unlink' : 'link'] = (host?.linked ? '✓ ' : '  ') + 'Keep Hive connected';
     const options = grouped(
       items(actions),
-      current ? items({ limits: 'Session limits', release: 'Close live sessions' }) : [],
+      current ? items({ hostName: 'Host name', limits: 'Session limits', release: 'Close live sessions' }) : [],
       host?.saved ? [option('Remove saved alias', 'remove')] : [],
     );
     return ui.menu(name, options, async (op) => {
+      if (op === 'hostName') return hostName(app);
       if (op === 'use') return app.switchHost(alias);
       if (op === 'release') return app.command('release');
       if (op === 'limits') return sessionLimits(app);

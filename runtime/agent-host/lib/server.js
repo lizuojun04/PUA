@@ -77,7 +77,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   hub.notifications = notifications;
   const operations = createAgentCommands(hub);
   const connections = new Connections({
-    ssh: alias => openSsh(alias, hub.hive, notifications),
+    ssh: alias => openSsh(alias, hub.hive, notifications, state => directory.remember(alias, state)),
     computer: async id => openComputer(gateway.computer(id), notifications, id),
   });
   const directoryChanged = () => {
@@ -167,7 +167,7 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
           if (res.destroyed) return;
           res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
           const sendRows = rows => {
-            if (!res.write(JSON.stringify({ records: rows }) + '\n') && res.writableLength > 1024 * 1024) res.destroy();
+            if (!res.write(JSON.stringify({ records: directory.display(rows) }) + '\n') && res.writableLength > 1024 * 1024) res.destroy();
           };
           const stop = directory.subscribe(sendRows);
           streams.add(res);
@@ -339,11 +339,20 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   const local = { '0.0.0.0': '127.0.0.1', '::': '[::1]' }[address.address] ?? hostname;
   try {
     gateway = new Gateway({
+      hostName: hub.state.name, presence: hub.hive,
       dataRoot, version: VERSION, token: () => token, node: () => hub.node, dsh, logger: diagnosticLog,
       target: () => ({ host: local.replace(/^\[|\]$/g, ''), port: address.port }),
       ...process.env.PUA_GATEWAY_HOST ? { listen: { host: process.env.PUA_GATEWAY_HOST } } : {}, ...gatewayOptions,
     });
     gateway.on('change', directoryChanged);
+    hub.hive.cachedName = alias => directory.name(alias);
+    hub.hive.subscribe(({ devices }) => {
+      for (const [alias, id] of hub.hive.aliases) {
+        const remote = devices.find(row => row.id === id);
+        if (remote) directory.remember(alias, { hostId: id, hostName: remote.name });
+      }
+      gateway.updateNames(devices);
+    });
     notifications.gateway = gateway;
     release = await claimHost(dataRoot, { v: 1, client: 1, url: `http://${local}:${address.port}`, token, pid: process.pid, version: VERSION, build, hostBuild, program: process.execPath });
   } catch (failure) {

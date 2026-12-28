@@ -105,7 +105,7 @@ void main() {
     }
   });
 
-  test('refused and throwing writes do not publish a rename or removal', () async {
+  test('refused and throwing writes do not publish a removal', () async {
     SharedPreferences.setMockInitialValues({});
     final previous = SharedPreferencesStorePlatform.instance;
     final store = _Refused({
@@ -123,13 +123,13 @@ void main() {
     final controller = container.read(computersProvider.notifier);
     await controller.ready;
     final desk = container.read(computersProvider).computers.single;
-    await expectLater(controller.rename(desk.id, 'other'), throwsStateError);
+    await expectLater(controller.remove(desk.id), throwsStateError);
     store.fail = true;
     await expectLater(controller.remove(desk.id), throwsA(isA<FileSystemException>()));
     expect(container.read(computersProvider).computers.single, same(desk));
   });
 
-  testWidgets('RemoteScreen surfaces persistence failures when renaming or removing a paired computer', (tester) async {
+  testWidgets('RemoteScreen surfaces persistence failures when removing a paired computer', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final previous = SharedPreferencesStorePlatform.instance;
     final store = _Refused({
@@ -168,19 +168,9 @@ void main() {
     final row = find.byKey(ValueKey('computer-${desk.id}'));
     expect(row, findsOneWidget);
 
-    await tester.tap(find.descendant(of: row, matching: find.byTooltip('编辑')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'renamed');
-    await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.text('没能保存，请重试'), findsOneWidget);
-    expect(container.read(computersProvider).computers.single.name, 'desk');
-
+    expect(find.descendant(of: row, matching: find.byTooltip('编辑')), findsNothing);
     store.fail = true;
-    await tester.tap(find.descendant(of: row, matching: find.byTooltip('编辑')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('移除'));
+    await tester.tap(find.descendant(of: row, matching: find.byTooltip('移除')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('移除').last);
     await tester.pumpAndSettle();

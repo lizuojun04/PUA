@@ -1,4 +1,10 @@
 {
+  "puaHostName": "主机名称",
+  "hostSystemName": "系统主机名",
+  "hostNameHint": "留空使用系统主机名。修改会同步到所有连接的客户端。",
+  "hostNameReset": "恢复系统主机名",
+  "sshConnectionAlias": "SSH 连接别名",
+  "sshConnectionAliasHint": "仅用于本地识别连接",
   "agentCreatingSession": "正在创建会话",
   "agentSendingMessage": "正在提交消息",
   "agentCreateTimeout": "{name} 创建会话超时，消息尚未发送。请检查 Agent 是否能启动，以及它的 MCP 配置。",
