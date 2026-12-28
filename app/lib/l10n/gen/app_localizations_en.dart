@@ -6973,6 +6973,15 @@ class L10nEn extends L10n {
   String get chatImageTooLarge => 'Image too large';
 
   @override
+  String get chatImageAccessDenied => 'Image access denied';
+
+  @override
+  String get chatImageTimeout => 'Image download timed out';
+
+  @override
+  String get chatImageDecodeFailed => 'Couldn’t decode image';
+
+  @override
   String get chatImageReadFailed => 'Can’t read file';
 
   @override

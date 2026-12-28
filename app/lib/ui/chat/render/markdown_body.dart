@@ -34,6 +34,7 @@ import 'markdown_math.dart';
 import 'markdown_prepare.dart';
 import 'markdown_split.dart';
 import 'math_syntax.dart';
+import 'picture_links.dart';
 import 'stream_repair.dart';
 import 'table_resize.dart';
 import 'table_syntax.dart';
@@ -642,8 +643,9 @@ class _MarkdownBodyState extends State<MarkdownBody> {
 
   GptMarkdown _markdown(String data, TextStyle body, {required bool live, List<InlinePattern>? patterns}) {
     final context = this.context;
+    final pictures = PictureLinks(data, _markdownHtml);
     return GptMarkdown(
-      data,
+      pictures.source,
       style: body,
       followLinkColor: false,
       htmlTags: _htmlTags,
@@ -657,7 +659,13 @@ class _MarkdownBodyState extends State<MarkdownBody> {
           : patterns == null
           ? MarkdownBody._highlights
           : MarkdownBody._highlightWith[patterns] ??= [MarkdownBody._highlight, ...patterns],
-      inlineLinkBuilder: MarkdownBody._link,
+      inlineLinkBuilder: pictures.deferred.isEmpty
+          ? MarkdownBody._link
+          : (link) => markdownLink(
+              link,
+              site: MarkdownBody.bareDomainLink(link.url),
+              preview: !pictures.deferred.contains(link.url),
+            ),
       onLinkTap: (url, title) => MarkdownBody._onLinkTap(context, url, title),
       codeBuilder: MarkdownBody._codeBuilder,
       inlineCodeBuilder: MarkdownBody._inlineCodeBuilder,
@@ -665,7 +673,12 @@ class _MarkdownBodyState extends State<MarkdownBody> {
       headingBuilder: MarkdownBody._headingBuilder,
       inlineLatexBuilder: MarkdownMath.inline,
       blockLatexBuilder: MarkdownMath.block,
-      imageBuilder: markdownImageBuilder,
+      imageBuilder: pictures.previews.isEmpty
+          ? markdownImageBuilder
+          : (context, url, width, height) {
+              final preview = pictures.previews[url];
+              return MarkdownImage(url: preview?.$1 ?? url, companion: preview?.$2, width: width, height: height);
+            },
       orderedListBuilder: MarkdownLists.ordered,
       unOrderedListBuilder: MarkdownLists.unordered,
     );

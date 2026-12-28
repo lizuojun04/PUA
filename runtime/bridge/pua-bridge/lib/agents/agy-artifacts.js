@@ -3,10 +3,13 @@ import { constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-export function agyCommands(session, home = homedir()) {
-  const { sessionId } = session.ref;
-  if (!/^[\da-f-]+$/i.test(sessionId)) return [];
-  const dir = join(home, '.gemini', 'antigravity-cli', 'brain', sessionId);
+export function agyImageRoot(sessionId, home = homedir()) {
+  if (/^[\da-f-]+$/i.test(sessionId)) return join(home, '.gemini', 'antigravity-cli', 'brain', sessionId);
+}
+
+export function agyCommands(session, home) {
+  const dir = agyImageRoot(session.ref.sessionId, home);
+  if (!dir) return [];
   return [{
     name: 'artifact', description: 'Review session artifacts', argumentHint: '[number]',
     async execute(arg) {

@@ -76,7 +76,7 @@ impl State {
 impl Session {
     fn prepare_item(&mut self, d: &Diagram, out: &mut Vec<Value>, draft: &Value) {
         let key = self.cache.diagram_key(d);
-        let cached = self.cache.rendered(&key).cloned();
+        let cached = self.cache.rendered(&key).map(|(art, _)| art.clone());
         if d.art.is_some() || d.request.is_some() {
             return;
         }

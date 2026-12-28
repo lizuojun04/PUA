@@ -12302,6 +12302,24 @@ abstract class L10n {
   /// **'图片过大'**
   String get chatImageTooLarge;
 
+  /// No description provided for @chatImageAccessDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'无权读取图片'**
+  String get chatImageAccessDenied;
+
+  /// No description provided for @chatImageTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片下载超时'**
+  String get chatImageTimeout;
+
+  /// No description provided for @chatImageDecodeFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片解码失败'**
+  String get chatImageDecodeFailed;
+
   /// No description provided for @chatImageReadFailed.
   ///
   /// In zh, this message translates to:

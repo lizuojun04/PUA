@@ -80,7 +80,7 @@ async function textPage(file, offset, limit) {
   return { text: lines.join('\n'), lines: lines.length, eof: true };
 }
 
-export async function workspaceFiles(cwd, { action, path = '', query, offset, length, limit }, sandboxFiles) {
+export async function workspaceFiles(cwd, { action, path = '', query, offset, length, limit }, sandboxFiles, imageRoot) {
   if (!cwd || !isAbsolute(cwd)) throw failure('not-found');
   if (typeof path !== 'string' || path.includes('\0')) throw failure('bad-request');
   try {
@@ -90,17 +90,21 @@ export async function workspaceFiles(cwd, { action, path = '', query, offset, le
     if (linked && (!sandboxFiles?.has(target) || !['stat', 'read', 'bytes'].includes(action))) {
       throw failure('outside-workspace');
     }
-    const root = await realpath(linked ? sandboxRoot : cwd);
+    // Adapter directories are not extra workspaces. Grant only image reads,
+    // and never follow a link in the path to another session or account.
+    const external = !linked && !inside(cwd, target);
+    if (external && !(imageRoot && inside(imageRoot, target) && ['stat', 'bytes'].includes(action)
+        && /\.(png|jpe?g|webp|bmp|ico|gif|svg)$/i.test(target))) throw failure('outside-workspace');
+    const root = await realpath(linked ? sandboxRoot : external ? imageRoot : cwd);
     if (action === 'search') {
       if (typeof query !== 'string' || !query.trim()) throw failure('bad-request');
       return await search(root, query.trim().toLowerCase());
     }
-    if (!linked && !inside(cwd, target)) throw failure('outside-workspace');
     const canonical = await realpath(target);
-    if (!inside(root, canonical) || (linked && canonical !== target)) throw failure('outside-workspace');
+    if (!inside(root, canonical) || ((linked || external) && canonical !== target)) throw failure('outside-workspace');
     if (action === 'list') return await list(root, canonical);
     const info = await stat(canonical, { bigint: true });
-    if (linked && !info.isFile()) throw failure('not-allowed');
+    if ((linked || external) && !info.isFile()) throw failure('not-allowed');
     if (action === 'stat') return metadata(target, info);
     if (!info.isFile()) throw failure('not-allowed');
     const file = await open(canonical, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -114,6 +118,6 @@ export async function workspaceFiles(cwd, { action, path = '', query, offset, le
     } finally { await file.close(); }
   } catch (error) {
     if (error instanceof AgentError) throw error;
-    throw failure(({ ENOENT: 'not-found', ENOTDIR: 'not-directory', EACCES: 'not-allowed' })[error.code] ?? 'read-failed');
+    throw failure(({ ENOENT: 'not-found', ENOTDIR: 'not-directory', EACCES: 'not-allowed', EPERM: 'not-allowed' })[error.code] ?? 'read-failed');
   }
 }

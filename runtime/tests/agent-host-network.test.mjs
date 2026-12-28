@@ -104,3 +104,35 @@ test('manual proxy URL validation and route isolation for shared ACP', async () 
   assert.notEqual(next,first);
   await pool.dispose();
 });
+
+test('Markdown images use the viewer proxy and re-check redirect destinations', async t => {
+  const { markdownImage, webImage } = await import('../agent-host/lib/tui/markdown-image.js');
+  const seen = [];
+  const proxy = await listen(t, (req, res) => {
+    seen.push(req.url);
+    if (req.url.endsWith('/blocked')) res.writeHead(302, { location: 'http://127.0.0.1/private' });
+    else if (req.url.endsWith('/missing')) res.writeHead(404);
+    else if (req.url.endsWith('/denied')) res.writeHead(403);
+    else if (req.url.endsWith('/html')) res.writeHead(200, { 'content-type': 'text/html' });
+    else if (req.url.endsWith('/hang')) return;
+    else res.writeHead(200, { 'content-type': 'image/png' });
+    res.end('image');
+  });
+  const settings = networkSettings({ mode: 'manual', httpProxy: 'http://127.0.0.1:' + proxy.address().port });
+  const links = new Map([['', { call: async () => ({ settings }) }]]);
+  const frames = [];
+  const app = { id: 1, links, ui: { send: msg => frames.push(msg.markdownImage) } };
+  const origin = 'http://192.0.2.1/';
+  const load = async path => {
+    await markdownImage(app, { draft: 1, request: 1, url: origin + path });
+    return frames.at(-1);
+  };
+  assert.equal((await load('image')).base64, Buffer.from('image').toString('base64'));
+  assert.equal((await load('blocked')).error, 'denied');
+  assert.deepEqual(seen, [origin + 'image', origin + 'blocked']);
+  for (const error of ['missing', 'denied', 'html']) {
+    assert.equal((await load(error)).error, error === 'html' ? 'decode' : error);
+  }
+  await assert.rejects(webImage(new URL(origin + 'hang'), AbortSignal.timeout(100), routedEnv(settings, {})),
+    { code: 'ABORT_ERR' });
+});

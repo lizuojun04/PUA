@@ -10,6 +10,7 @@ import 'package:dsh_app/ui/chat/render/markdown_blocks.dart';
 import 'package:dsh_app/ui/chat/render/markdown_body.dart';
 import 'package:dsh_app/ui/chat/render/markdown_image.dart';
 import 'package:dsh_app/ui/chat/render/markdown_math.dart';
+import 'package:dsh_app/ui/chat/render/picture_companion.dart';
 import 'package:dsh_app/ui/common/streaming_cursor.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
@@ -404,6 +405,95 @@ $$
       await tester.pumpWidget(testApp(const SizedBox(), overrides: overrides));
       await tester.pumpWidget(testApp(_reply('图：\n\n![测试图](test-image.jpg)'), overrides: overrides));
       expect(reader.calls, hasLength(1));
+    });
+
+    for (final width in [330.0, 960.0]) {
+      testWidgets('linked original keeps its punctuation and compares embedded bytes at $width', (tester) async {
+        const local = 'file:///work/mdcat-preview.png';
+        const web = 'https://example.com/screenshots/side-by-side.png';
+        const text = '* **预览图**（本地原图：[mdcat-preview.png]($local)）：\n  ![mdcat 预览图]($web)';
+        for (final variant in ['same', 'different', 'offline']) {
+          final reader = _FakeReader(image: RasterImage(MemoryImage(tinyPng)));
+          await tester.pumpWidget(
+            testApp(
+              _reply(text, width: width),
+              overrides: [
+                ..._imageOverrides(reader),
+                pictureDownloadProvider(web).overrideWith((ref) async {
+                  if (variant == 'offline') throw Exception('offline');
+                  return variant == 'same' ? tinyPng : Uint8List.fromList([...tinyPng, 0]);
+                }),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final shown = tester.widgetList<MarkdownImage>(find.byType(MarkdownImage)).toList();
+          expect(shown.map((m) => m.url), [local, if (variant == 'different') web]);
+          expect(shown.first.companion, web);
+          expect(_paintedText(tester), contains('mdcat-preview.png)）：'));
+          expect(reader.calls, [('s1', '/work/mdcat-preview.png')]);
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
+    }
+
+    testWidgets('a missing local original uses the embedded image, with access errors if both fail', (tester) async {
+      const web = 'https://example.com/preview';
+      for (final offline in [false, true]) {
+        final reader = _FakeReader(error: const ArtifactError('workspace-file/outside-workspace'));
+        await tester.pumpWidget(
+          testApp(
+            _reply('[source](file:///work/out.png)：\n![preview]($web)'),
+            overrides: [
+              ..._imageOverrides(reader),
+              pictureDownloadProvider(web).overrideWith((ref) async {
+                if (offline) throw Exception('offline');
+                return tinyPng;
+              }),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('无权读取图片'), offline ? findsOneWidget : findsNothing);
+        expect(find.byType(Image), offline ? findsNothing : findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('multiple originals match their own previews and never cross paragraph boundaries', (tester) async {
+      final reader = _FakeReader(image: RasterImage(MemoryImage(tinyPng)));
+      const a = 'https://example.com/a';
+      const b = 'https://example.com/b';
+      await tester.pumpWidget(
+        testApp(
+          _reply('[a](a.png)：\n![A]($a)\n[b](b.png)：\n![B]($b)\n\n[c](c.png)\n第二行说明。'),
+          overrides: [..._imageOverrides(reader), pictureDownloadProvider.overrideWith((ref, url) async => tinyPng)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final images = tester.widgetList<MarkdownImage>(find.byType(MarkdownImage));
+      expect(images.map((m) => m.companion), [a, b, null]);
+      expect(images.map((m) => m.url), ['a.png', 'b.png', 'c.png']);
+      expect(_paintedText(tester), contains('第二行说明。'));
+    });
+
+    testWidgets('ordinary picture previews follow prose, keep code literal and stay separate across items', (
+      tester,
+    ) async {
+      final reader = _FakeReader(image: RasterImage(MemoryImage(tinyPng)));
+      await tester.pumpWidget(
+        testApp(
+          _reply('* 本地（[图](file:///a.png)）：说明。\n* 第二张 [图](file:///b.png)。\n\n`[example](c.png)`'),
+          overrides: _imageOverrides(reader),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(_paintedText(tester), contains('图 (/a.png)）：说明。'));
+      expect(reader.calls, [('s1', '/a.png'), ('s1', '/b.png')]);
+      expect(_paintedText(tester), contains('[example](c.png)'));
     });
 
     testWidgets('image links keep captions, respect workspace paths and do not duplicate linked images', (

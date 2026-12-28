@@ -254,11 +254,6 @@ fn push_block(out: &mut Lines, block: impl IntoIterator<Item = Line<'static>>) {
     gap(out);
 }
 
-fn flush_pictures(out: &mut Lines, pictures: &mut Lines) {
-    for picture in pictures.drain(..) {
-        push_block(out, [picture]);
-    }
-}
 pub fn markdown(s: &str, width: usize, cwd: &str) -> Lines {
     markdown_body(s, width, cwd, None, &mut vec![])
 }
@@ -342,6 +337,38 @@ fn blocks<'a>(
             Event::Code(t) if t.contains('\t') => Event::Code(t.replace('\t', "    ").into()),
             other => other,
         };
+        if let Some((_, linked)) = pictures.last_mut()
+            && matches!(&e, Event::Text(t) | Event::Code(t) if t.contains(char::is_alphanumeric))
+        {
+            // Prose between an original link and a new image makes them independent.
+            *linked = false;
+        }
+        // Tight list items have no Paragraph event. Finish their text before
+        // emitting previews, including punctuation following a picture link.
+        if !pictures.is_empty()
+            && matches!(
+                e,
+                Event::End(
+                    TagEnd::Paragraph
+                        | TagEnd::Item
+                        | TagEnd::Heading(_)
+                        | TagEnd::BlockQuote(_)
+                        | TagEnd::FootnoteDefinition
+                ) | Event::Start(
+                    Tag::List(_)
+                        | Tag::BlockQuote(_)
+                        | Tag::CodeBlock(_)
+                        | Tag::Heading { .. }
+                        | Tag::Table(_)
+                ) | Event::DisplayMath(_)
+                    | Event::Rule
+            )
+        {
+            lists.flush(&mut out, &mut line, width);
+            for picture in layout.pictures(&mut pictures) {
+                push_block(&mut out, [picture]);
+            }
+        }
         match e {
             Event::Start(Tag::TableHead | Tag::TableRow) => rows.push(vec![]),
             Event::Start(Tag::Table(a)) => {
@@ -397,10 +424,13 @@ fn blocks<'a>(
                     line.push_span(Span::styled(alt, style.fg(palette::PICTURE)));
                 }
                 if layout.interactive() {
-                    pictures.push(Line::from(layout.add(dest_url.to_string(), Kind::Picture)));
-                    if links.is_empty() {
+                    pictures.push((dest_url.to_string(), false));
+                    if pictures.len() == 1 && links.is_empty() {
+                        // An explicit image without a preceding file link is a block in its own right.
                         lists.flush(&mut out, &mut line, width);
-                        flush_pictures(&mut out, &mut pictures);
+                        for picture in layout.pictures(&mut pictures) {
+                            push_block(&mut out, [picture]);
+                        }
                     }
                 }
             }
@@ -413,10 +443,10 @@ fn blocks<'a>(
                     palette::WEB_LINK
                 };
                 style = style.fg(color).underlined();
-                links.push((line.spans.len(), dest_url, picture));
+                links.push((line.spans.len(), dest_url, picture, pictures.len()));
             }
             Event::End(TagEnd::Link) => {
-                let (start, dest, picture) = links.pop().unwrap();
+                let (start, dest, picture, before) = links.pop().unwrap();
                 if line.spans[start.min(line.spans.len())..]
                     .iter()
                     .any(placeholder)
@@ -424,9 +454,9 @@ fn blocks<'a>(
                     line.push_span(Span::styled(dest.to_string(), style));
                 } else {
                     reference::finish(&mut line, start, &dest, cwd, picture);
-                    if layout.interactive() && pictures.is_empty() && picture {
+                    if layout.interactive() && pictures.len() == before && picture {
                         if rows.is_empty() {
-                            pictures.push(Line::from(layout.add(dest.to_string(), Kind::Picture)));
+                            pictures.push((dest.to_string(), true));
                         } else {
                             table::block(
                                 &mut line,
@@ -436,10 +466,6 @@ fn blocks<'a>(
                     }
                 }
                 style = styles.pop().unwrap_or_default();
-                if rows.is_empty() && !pictures.is_empty() {
-                    lists.flush(&mut out, &mut line, width);
-                    flush_pictures(&mut out, &mut pictures);
-                }
             }
             Event::Start(Tag::List(n)) => {
                 lists.flush(&mut out, &mut line, width);

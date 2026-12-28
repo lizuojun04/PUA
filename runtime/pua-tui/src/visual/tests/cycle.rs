@@ -190,3 +190,106 @@ fn single_and_two_item_sessions_share_pending_transcript_downloads() {
         assert!(requests(&mut s).is_empty());
     }
 }
+
+#[test]
+fn linked_original_keeps_punctuation_and_only_equal_web_previews_collapse() {
+    for mode in [Mode::Kitty, Mode::Blocks] {
+        for case in ["same", "different", "offline", "missing"] {
+            let mut s = chat(
+                "* **预览图**（本地原图：[mdcat-preview.png](file:///work/mdcat-preview.png)）：\n  ![mdcat 预览图](https://example.org/side-by-side.png)",
+            );
+            s.visual.mode = mode;
+            let frame = rendered(&mut s, 96);
+            assert!(
+                frame.replace(' ', "").contains("mdcat-preview.png)）："),
+                "{frame}"
+            );
+            assert!(frame.rfind('：').unwrap() < frame.find("Loading image").unwrap());
+            let reads = requests(&mut s);
+            assert_eq!(reads.len(), 2);
+            if case == "offline" {
+                s.receive(
+                    json!({"markdownImage":{"draft":"one","request":reads[1].1,"error":"timeout"}}),
+                )
+                .unwrap();
+            } else if case == "different" {
+                let mut buf = std::io::Cursor::new(vec![]);
+                image::RgbImage::new(16, 8)
+                    .write_to(&mut buf, image::ImageFormat::Png)
+                    .unwrap();
+                s.receive(json!({"markdownImage":{"draft":"one","request":reads[1].1,"base64":STANDARD.encode(buf.into_inner())}})).unwrap();
+            } else {
+                answer(&mut s, reads[1].1);
+            }
+            rendered(&mut s, 96);
+            if case == "missing" {
+                s.receive(
+                    json!({"markdownImage":{"draft":"one","request":reads[0].1,"error":"missing"}}),
+                )
+                .unwrap();
+            } else {
+                answer(&mut s, reads[0].1);
+            }
+            for width in [96, 58] {
+                let frame = rendered(&mut s, width);
+                let n = if case == "different" { 2 } else { 1 };
+                assert_eq!(s.transcript.media.len(), n, "{case}: {frame}");
+                assert_eq!(frame.matches(" image").count(), n, "{case}: {frame}");
+                assert!(
+                    !frame.contains("[Image") && !frame.contains("Loading image"),
+                    "{frame}"
+                );
+                assert_eq!(s.transcript.media[0].slot, usize::from(case == "missing"));
+                assert!(requests(&mut s).is_empty());
+            }
+        }
+    }
+}
+
+#[test]
+fn web_previews_only_collapse_with_their_own_original() {
+    let mut s = chat(
+        "[A](a.png)：\n![A](https://example.org/a)\n[B](b.png)：\n![B](https://example.org/b)\n\n[C](c.png) 另一张图 ![D](https://example.org/d)",
+    );
+    rendered(&mut s, 100);
+    let reads = requests(&mut s);
+    assert_eq!(reads.len(), 6);
+    for (url, id) in reads.into_iter().rev() {
+        if url == "b.png" {
+            s.receive(json!({"markdownImage":{"draft":"one","request":id,"error":"missing"}}))
+                .unwrap();
+        } else {
+            answer(&mut s, id);
+        }
+    }
+    for width in [100, 52] {
+        let frame = rendered(&mut s, width);
+        let slots: Vec<_> = s.transcript.media.iter().map(|m| m.slot).collect();
+        assert_eq!(slots, [0, 3, 4, 5], "{frame}");
+        assert!(!frame.contains("[Image not found]"));
+        assert!(requests(&mut s).is_empty());
+    }
+}
+
+#[test]
+fn markdown_image_errors_are_distinct_in_prose_and_tables() {
+    for (error, label) in [
+        ("denied", "access denied"),
+        ("timeout", "download timed out"),
+        ("missing", "not found"),
+        ("decode", "decode failed"),
+    ] {
+        let mut s = chat("[image](one.png) in full.\n\n|example|\n|---|\n|![](two.png)|");
+        rendered(&mut s, 80);
+        for (_, id) in requests(&mut s) {
+            let result = if error == "decode" {
+                json!({"draft":"one","request":id,"base64":"YWJj"})
+            } else {
+                json!({"draft":"one","request":id,"error":error})
+            };
+            s.receive(json!({"markdownImage":result})).unwrap();
+        }
+        let frame = rendered(&mut s, 80);
+        assert_eq!(frame.matches(label).count(), 2, "{frame}");
+    }
+}

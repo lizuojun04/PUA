@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:dsh_client/dsh_client.dart';
@@ -22,6 +23,7 @@ import '../artifact_preview.dart';
 import '../media/media_paths.dart';
 import '../widgets/image_actions.dart';
 import '../widgets/image_gallery.dart' show ViewerImage;
+import 'picture_companion.dart';
 
 const maxMarkdownImageBytes = 20 * 1024 * 1024;
 
@@ -33,7 +35,6 @@ ImageProvider inlineImageProvider(ImageProvider source, double dpr, Size? hint) 
   height: (math.min(hint?.height ?? maxMarkdownImageHeight, maxMarkdownImageHeight) * dpr).round(),
   policy: ResizeImagePolicy.fit,
 );
-
 
 sealed class ImageSource {
   const ImageSource();
@@ -91,7 +92,6 @@ String imageDisplayName(String url) {
   return name.isEmpty ? appL10n.chatImage : name;
 }
 
-
 class MarkdownImageScope extends InheritedWidget {
   const MarkdownImageScope({super.key, required this.sessionId, this.baseDir, this.turn, required super.child});
 
@@ -125,7 +125,7 @@ class MarkdownGalleryScope extends InheritedWidget {
             : image._galleryImage != null) {
           images.add(image);
         }
-        return;
+        if (image.widget.companion == null) return;
       }
       element.visitChildElements(visit);
     }
@@ -137,7 +137,6 @@ class MarkdownGalleryScope extends InheritedWidget {
   @override
   bool updateShouldNotify(MarkdownGalleryScope oldWidget) => false;
 }
-
 
 sealed class LoadedImage {
   const LoadedImage();
@@ -278,7 +277,11 @@ final turnWorkspaceImageReaderProvider = Provider.autoDispose.family<CachedImage
 String imageErrorText(Object error) {
   final code = switch (error) {
     ImageTooLarge() || ImageSnapshotTooLarge() => 'too-large',
-    ImageSnapshotMissing() => 'missing',
+    ImageSnapshotMissing() || PathNotFoundException() => 'missing',
+    NetworkImageLoadException(statusCode: 404 || 410) => 'missing',
+    NetworkImageLoadException(statusCode: 401 || 403) || PathAccessException() => 'denied',
+    TimeoutException() || SocketException(osError: OSError(errorCode: 110)) => 'timeout',
+    SocketException() || HttpException() || NetworkImageLoadException() => 'network',
     ArtifactError(:final code) => code,
     PlatformException(:final code) => code,
     DshRemoteException(:final code) => code,
@@ -289,11 +292,13 @@ String imageErrorText(Object error) {
     'missing' || 'workspace-file/not-found' => appL10n.chatImageNotFound,
     'offline' => appL10n.chatImageOffline,
     'too-large' || 'workspace-file/too-large' => appL10n.chatImageTooLarge,
-    'unsupported' || 'workspace-file/unsupported' || 'workspace-file/not-allowed' => appL10n.chatImageReadFailed,
+    'denied' || 'workspace-file/not-allowed' || 'workspace-file/outside-workspace' => appL10n.chatImageAccessDenied,
+    'timeout' => appL10n.chatImageTimeout,
+    'network' => appL10n.chatImageDownloadFailed,
+    'unsupported' || 'workspace-file/unsupported' || 'workspace-file/read-failed' => appL10n.chatImageReadFailed,
     _ => appL10n.chatImageDisplayFailed,
   };
 }
-
 
 final _knownSizes = <String, Size>{};
 
@@ -353,7 +358,10 @@ bool _inlineEmoji(String url) {
 }
 
 class MarkdownImage extends ConsumerStatefulWidget {
-  const MarkdownImage({super.key, required this.url, this.width, this.height});
+  const MarkdownImage({super.key, required this.url, this.width, this.height, this.companion, this.webBytes});
+
+  final String? companion;
+  final Uint8List? webBytes;
 
   final String url;
   final double? width;
@@ -600,7 +608,30 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
             child: _ImagePlaceholder(hint: _hint),
           );
     Widget failed(Object? error) {
-      final message = error == null ? l10n.chatImageDisplayFailed : imageErrorText(error);
+      if (widget.companion case final url? when _loaded == null) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final download = ref.watch(pictureDownloadProvider(url));
+            if (download.hasError) {
+              final message = error == null ? l10n.chatImageDecodeFailed : imageErrorText(error);
+              return _ImageError(
+                name: name,
+                message: message,
+                action: l10n.chatImageTapToRetry,
+                onTap: () {
+                  ref.invalidate(pictureDownloadProvider(url));
+                  _retry();
+                },
+              );
+            }
+            final bytes = download.value;
+            return bytes == null
+                ? placeholder()
+                : MarkdownImage(url: url, webBytes: bytes, width: widget.width, height: widget.height);
+          },
+        );
+      }
+      final message = error == null ? l10n.chatImageDecodeFailed : imageErrorText(error);
       if (error is ImageTooLarge) {
         return _ImageError(name: name, message: message, action: l10n.chatImageTapToView, onTap: () => _open(null));
       }
@@ -627,6 +658,11 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
         child = _ImageError(name: name, message: l10n.chatImageUnsupportedAddress);
       case WebImageSource() when _engineUrl != null:
         child = read();
+      case WebImageSource(:final url) when widget.webBytes != null:
+        final bytes = widget.webBytes!;
+        child = isSvgUrl(url)
+            ? _framed(memorySvg(bytes, fit: BoxFit.contain, error: (_) => failed(null)), onTap: null)
+            : _raster(MemoryImage(bytes), placeholder: placeholder, failed: failed);
       case WebImageSource(:final url) when isSvgUrl(url):
         child = _framed(
           NetworkSvg(
@@ -658,7 +694,21 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
             _loaded is! SvgImageBytes;
         child = read();
     }
-    return Semantics(image: true, label: name, child: child);
+    final primary = Semantics(image: true, label: name, child: child);
+    if (widget.companion case final url? when _loaded != null && _engineUrl == null) {
+      final bytes = ref.watch(pictureCompanionProvider((_loaded!, url))).value;
+      if (bytes != null) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            primary,
+            MarkdownImage(url: url, webBytes: bytes, width: widget.width, height: widget.height),
+          ],
+        );
+      }
+    }
+    return primary;
   }
 
   Size? get _hint {
@@ -694,7 +744,9 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
         errorBuilder: (context, error, _) {
           _galleryImage = null;
           _workspaceGallery = false;
-          return failed(error);
+          return failed(
+            error is IOException || error is NetworkImageLoadException || error is TimeoutException ? error : null,
+          );
         },
       ),
     );

@@ -1548,20 +1548,21 @@ test('Markdown previews read images on the selected host and discard stale repli
   const frames = [], calls = [];
   const app = new App(frame => frames.push(frame));
   app.cwd = '/workspace';
+  const key = app.key = 'peer/sample';
   app.link = { alias: 'lab', call: async task => {
     calls.push(task);
     if (task.path.endsWith('late.png')) app.key = 'other';
-    return 'YWJj';
+    return { data: 'YWJj', version: 'v1', bytes: 3, eof: true };
   } };
   const load = url => app.input({ action: 'markdownImage', request: 17, draft: app.id, url });
   await load('images/a%20b.png?ver=3');
   await load('file:///workspace/preview.png');
   await load('data:image/png;base64,YWJj');
-  assert.deepEqual(calls, ['/workspace/images/a b.png', '/workspace/preview.png'].map(path => ({ op: 'read', path, image: true })));
+  assert.deepEqual(calls, ['/workspace/images/a b.png', '/workspace/preview.png'].map(path => ({ op: 'workspace', key, path, action: 'bytes', offset: 0, length: 262144 })));
   assert.deepEqual(frames.map(f => f.markdownImage.base64), ['YWJj', 'YWJj', 'YWJj']);
   for (const url of ['http://127.0.0.1/img', 'http://[::1]/', 'http://169.254.169.254/img', 'ftp://server/image']) {
     await load(url);
-    assert.equal(frames.at(-1).markdownImage.base64, undefined);
+    assert.equal(frames.at(-1).markdownImage.error, 'denied');
   }
   await load('late.png');
   assert.equal(frames.length, 7);

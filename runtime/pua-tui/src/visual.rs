@@ -65,12 +65,14 @@ pub fn closed(raw: &str) -> bool {
 enum Art {
     Image(Texture, u32, u32),
     Text(std::rc::Rc<Lines>),
+    Failed(&'static str),
     Source,
 }
 pub struct Diagram {
     kind: Kind,
     src: Arc<str>,
     art: Option<Art>,
+    fingerprint: Option<u64>,
     request: Option<u64>,
     cell: Option<table::Cell>,
     top: usize,
@@ -84,6 +86,7 @@ impl Diagram {
             kind,
             src: src.into(),
             art: None,
+            fingerprint: None,
             request: None,
             cell: None,
             top: 0,
@@ -94,7 +97,7 @@ impl Diagram {
     }
 
     pub fn lines_in_row(&self) -> Option<std::ops::Range<usize>> {
-        (self.height > 0 && !matches!(self.art, Some(Art::Source)))
+        (self.height > 0 && !matches!(self.art, Some(Art::Source | Art::Failed(_))))
             .then_some(self.top..self.top + self.height)
     }
 
@@ -160,7 +163,8 @@ impl Diagram {
                 (lines.as_ref().clone(), cols)
             }
             None if picture => return vec![Line::from("Loading image…".fg(palette::SUBTEXT0))],
-            _ if picture => return vec![Line::from("[Image not found]".fg(palette::CORAL))],
+            Some(Art::Failed(message)) => return vec![Line::from((*message).fg(palette::CORAL))],
+            _ if picture => return vec![Line::from("[Image]".fg(palette::PICTURE))],
             _ => return rich::code_block(&self.src, "mermaid", width),
         };
         let frame = (cols + 4).max(name.width() + hint.width() + 6).min(width);
@@ -288,7 +292,7 @@ struct Job {
     // Preview-only results live outside the transcript and never trigger reflow.
     row: Option<usize>,
     sources: Vec<(Arc<str>, cache::Key)>,
-    task: JoinHandle<Vec<Output>>,
+    task: JoinHandle<Vec<(Output, Option<u64>)>>,
 }
 #[derive(Default)]
 pub struct Session {
@@ -316,7 +320,16 @@ impl Session {
                 batch
                     .into_iter()
                     .map(|(kind, src, data, table)| {
-                        kind.render(data.as_deref().unwrap_or(&src), graphics, table)
+                        use std::hash::{DefaultHasher, Hash, Hasher};
+                        let fingerprint = data.as_ref().map(|bytes| {
+                            let mut hash = DefaultHasher::new();
+                            bytes.hash(&mut hash);
+                            hash.finish()
+                        });
+                        (
+                            kind.render(data.as_deref().unwrap_or(&src), graphics, table),
+                            fingerprint,
+                        )
                     })
                     .collect()
             }),
@@ -362,7 +375,7 @@ impl State {
             {
                 self.visual.cache.download(&source, data);
             } else if let Some(slot) = self.visual.window.art_slot(&source) {
-                *slot = Some(Art::Source);
+                *slot = Some(picture::failure(&result["error"]));
             }
             return;
         }
@@ -372,7 +385,7 @@ impl State {
                 if let Some(data) = result["base64"].as_str() {
                     self.visual.cache.download(&d.src, data);
                 } else {
-                    d.art = Some(Art::Source);
+                    d.art = Some(picture::failure(&result["error"]));
                     row.invalidate_text();
                     self.transcript.invalidate();
                 }
@@ -401,7 +414,7 @@ impl State {
         let job = self.visual.job.take().unwrap();
         let mut answers = job.task.join().unwrap_or_default().into_iter();
         for (source, key) in job.sources {
-            let result = answers.next().unwrap_or(Output::Source);
+            let (result, fingerprint) = answers.next().unwrap_or((Output::Source, None));
             // A preview may close while decoding. Keep the result if its
             // source still belongs to this transcript and has not changed.
             let window = &mut self.visual.window;
@@ -420,7 +433,10 @@ impl State {
                     .rows
                     .get_mut(i)
                     .and_then(|r| r.diagrams.iter_mut().find(|d| Arc::ptr_eq(&source, &d.src)))
-                    .map(|d| &mut d.art),
+                    .map(|d| {
+                        d.fingerprint = fingerprint;
+                        &mut d.art
+                    }),
                 None => window.art_slot(&source),
             };
             if target.is_none() && job.row.is_some() {
@@ -433,9 +449,10 @@ impl State {
                     h,
                 ),
                 Output::Text(lines) => Art::Text(lines.into()),
+                Output::Source if fingerprint.is_some() => Art::Failed("[Image decode failed]"),
                 Output::Source => Art::Source,
             };
-            self.visual.cache.store_art(key, &art);
+            self.visual.cache.store_art(key, &art, fingerprint);
             if let Some(slot) = target {
                 *slot = Some(art);
             }
@@ -459,10 +476,11 @@ impl State {
                     continue;
                 }
                 let key = cache.diagram_key(d);
-                if let Some(art) = cache.rendered(&key)
+                if let Some((art, fingerprint)) = cache.rendered(&key)
                     && d.art.is_none()
                 {
                     d.art = Some(art.clone());
+                    d.fingerprint = *fingerprint;
                     d.request = None;
                     restored = true;
                 }
@@ -490,7 +508,9 @@ impl State {
             let Some(d) = self.rows[item.row].diagrams.get_mut(item.slot) else {
                 continue;
             };
-            if matches!(d.art, None | Some(Art::Source)) || cache.contains(&cache.diagram_key(d)) {
+            if matches!(d.art, None | Some(Art::Source | Art::Failed(_)))
+                || cache.contains(&cache.diagram_key(d))
+            {
                 continue;
             }
             if viewport

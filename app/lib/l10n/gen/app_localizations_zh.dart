@@ -6672,6 +6672,15 @@ class L10nZh extends L10n {
   String get chatImageTooLarge => '图片过大';
 
   @override
+  String get chatImageAccessDenied => '无权读取图片';
+
+  @override
+  String get chatImageTimeout => '图片下载超时';
+
+  @override
+  String get chatImageDecodeFailed => '图片解码失败';
+
+  @override
   String get chatImageReadFailed => '无法读取文件';
 
   @override

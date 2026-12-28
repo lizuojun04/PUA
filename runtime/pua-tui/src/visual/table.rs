@@ -14,7 +14,7 @@ impl Diagram {
     fn fallback(&self) -> Span<'static> {
         match (&self.kind, &self.art) {
             (Kind::Picture, None) => "Loading image…".fg(palette::SUBTEXT0),
-            (Kind::Picture, _) => "[Image not found]".fg(palette::CORAL),
+            (Kind::Picture, Some(Art::Failed(message))) => (*message).fg(palette::CORAL),
             _ => self.src.to_string().fg(palette::TEAL),
         }
     }

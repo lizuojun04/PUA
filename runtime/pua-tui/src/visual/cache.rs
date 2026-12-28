@@ -21,7 +21,7 @@ pub(super) struct Key {
 
 enum Asset {
     Download(String),
-    Rendered(Art),
+    Rendered((Art, Option<u64>)),
     Thumbnail(Rc<Preview>),
     Gallery(Viewer),
 }
@@ -119,7 +119,7 @@ impl Cache {
         Some(data)
     }
 
-    pub(super) fn rendered(&mut self, key: &Key) -> Option<&Art> {
+    pub(super) fn rendered(&mut self, key: &Key) -> Option<&(Art, Option<u64>)> {
         match self.entries.get(key)? {
             (Asset::Rendered(art), _) => Some(art),
             _ => None,
@@ -130,7 +130,7 @@ impl Cache {
         self.entries.contains(key)
     }
 
-    pub(super) fn store_art(&mut self, key: Key, art: &Art) {
+    pub(super) fn store_art(&mut self, key: Key, art: &Art, fingerprint: Option<u64>) {
         let bytes = match art {
             Art::Image(t, ..) => t.bytes(),
             Art::Text(lines) => {
@@ -143,9 +143,9 @@ impl Cache {
                         })
                         .sum::<usize>()
             }
-            Art::Source => return,
+            Art::Source | Art::Failed(_) => return,
         };
-        self.insert(key, Asset::Rendered(art.clone()), bytes);
+        self.insert(key, Asset::Rendered((art.clone(), fingerprint)), bytes);
     }
 
     pub fn thumbnail(&mut self, id: &str) -> Option<Rc<Preview>> {
@@ -276,6 +276,7 @@ impl super::State {
                 // New identity rejects results from an earlier in-flight render.
                 d.src = Arc::from(&*d.src);
                 d.art = None;
+                d.fingerprint = None;
                 d.request = None;
                 if let Some(cell) = &mut d.cell {
                     cell.fitted = None;
@@ -305,11 +306,11 @@ mod tests {
         let art = Art::Image(Texture::from_png(Mode::Kitty, "x".repeat(1024)), 1, 1);
         let [a, b, c] =
             ["a", "b", "c"].map(|name| cache.source_key(Kind::Picture, &name.into(), false));
-        cache.store_art(a.clone(), &art);
+        cache.store_art(a.clone(), &art, None);
         cache.limit = 2 * cache.bytes;
-        cache.store_art(b.clone(), &art);
+        cache.store_art(b.clone(), &art, None);
         assert!(cache.rendered(&a).is_some());
-        cache.store_art(c.clone(), &art);
+        cache.store_art(c.clone(), &art, None);
         assert_eq!(cache.bytes, cache.limit);
         assert!(cache.contains(&a) && !cache.contains(&b) && cache.contains(&c));
         let huge = Art::Image(
@@ -317,7 +318,7 @@ mod tests {
             1,
             1,
         );
-        cache.store_art(b.clone(), &huge);
+        cache.store_art(b.clone(), &huge, None);
         assert!(cache.contains(&a) && !cache.contains(&b) && cache.contains(&c));
         cache.forget("");
         assert_eq!(cache.bytes, 0);

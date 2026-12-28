@@ -105,3 +105,42 @@ test('only session reply links can name a sandbox file, even across streaming bo
     assert.equal(sandboxPath('sandbox:/mnt/data/' + part), undefined);
   }
 });
+
+for (const base of ['bridge/pua-bridge', 'agent-host']) {
+  test(base + ' grants only this adapter session’s regular image files outside the workspace', async t => {
+    const { adapterPolicy } = await import('../' + base + '/lib/agents/harness-policy.js');
+    const { workspaceFiles } = await import('../' + base + '/lib/agents/workspace.js');
+    const dir = await mkdtemp(join(tmpdir(), 'session-images-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const cwd = join(dir, 'work');
+    const { imageRoot } = adapterPolicy('acp:agy');
+    const root = imageRoot('abc-123', dir);
+    assert.equal(imageRoot('../abc', dir), undefined);
+    assert.equal(adapterPolicy('acp:peer').imageRoot, undefined);
+    const preview = join(root, 'previews/mdcat-preview.png');
+    const other = join(imageRoot('abc-456', dir), 'other.png');
+    await mkdir(cwd);
+    await mkdir(join(root, 'previews'), { recursive: true });
+    await mkdir(imageRoot('abc-456', dir));
+    await writeFile(preview, 'picture');
+    await writeFile(other, 'private');
+    await writeFile(join(root, 'other.txt'), 'private');
+    await symlink(other, join(root, 'leak.png'));
+    await symlink(root, join(cwd, 'escape'));
+    const read = (action, path, imageRoot = root) =>
+      workspaceFiles(cwd, { action, path, length: 4, offset: 0 }, undefined, imageRoot);
+    const meta = await read('stat', preview);
+    const page = await read('bytes', preview);
+    assert.equal(page.version, meta.version);
+    assert.equal(Buffer.from(page.data, 'base64').toString(), 'pict');
+    assert.equal(page.eof, false);
+    for (const action of ['read', 'list', 'search']) {
+      await assert.rejects(read(action, preview), { code: 'workspace-file/outside-workspace' });
+    }
+    for (const path of [other, join(root, 'other.txt'), join(root, 'leak.png'), join(cwd, 'escape/previews/mdcat-preview.png')]) {
+      await assert.rejects(read('bytes', path), { code: 'workspace-file/outside-workspace' });
+    }
+    await assert.rejects(read('stat', preview, null), { code: 'workspace-file/outside-workspace' });
+    await assert.rejects(read('stat', join(root, 'missing.png')), { code: 'workspace-file/not-found' });
+  });
+}

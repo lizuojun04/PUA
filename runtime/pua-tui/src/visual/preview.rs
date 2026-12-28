@@ -70,8 +70,8 @@ impl State {
             match art {
                 Some(Art::Image(t, w, h)) => p.image = Some(Viewer::graphic(t.clone(), *w, *h)),
                 Some(Art::Text(lines)) => p.text = lines.as_ref().clone(),
-                Some(Art::Source) if p.kind == Kind::Picture => {
-                    p.text = vec![Line::from("[Image not found]".fg(palette::CORAL))]
+                Some(Art::Failed(message)) => {
+                    p.text = vec![Line::from((*message).fg(palette::CORAL))]
                 }
                 Some(Art::Source) => p.show_source = true,
                 None => {}
