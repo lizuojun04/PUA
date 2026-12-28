@@ -7,7 +7,8 @@
     "channel": {
       "storage": "binding",
       "protocol": "openai",
-      "requiresModel": true
+      "requiresModel": true,
+      "sessionModel": true
     },
     "acp": {
       "command": "zcode-acp",
@@ -35,6 +36,11 @@
       "installNotice": "thirdParty"
     },
     "entry": "adapter.js",
-    "scanOrder": 7
-  }
+    "scanOrder": 7,
+    "driver": "driver.js"
+  },
+  "capabilities": [
+    "harness"
+  ],
+  "dependencies": []
 }

@@ -222,7 +222,7 @@ class ModelChannel {
     this.channelEfforts = const {},
     this.models = const [],
     this.keyTail,
-    this.piProvider,
+    this.modelProvider,
     this.route,
     this.fits = const {},
     this.uses = const {},
@@ -250,7 +250,7 @@ class ModelChannel {
       channelEfforts: {for (final e in asMapOrEmpty(map['channelEfforts']).entries) e.key: asStringList(e.value)},
       models: asStringList(map['models']),
       keyTail: keyTail,
-      piProvider: asString(map['piProvider']),
+      modelProvider: asString(map['modelProvider']),
       route: asString(map['route']),
       fits: asStringList(map['fits']).toSet(),
       uses: asStringList(map['uses']).toSet(),
@@ -274,7 +274,7 @@ class ModelChannel {
   final List<String> models;
   final String? keyTail;
 
-  final String? piProvider;
+  final String? modelProvider;
 
   final String? route;
 

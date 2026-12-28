@@ -1,3 +1,4 @@
+import { directories } from '../agents/directory-plugins.js';
 import { directoryPage, searchTerm } from './mcp-directory.js';
 import { mcpFailure } from '../agents/mcp-access.js';
 import { connectorIds } from './connector-packages.js';
@@ -28,18 +29,16 @@ const tools = [
 async function search(query, signal) {
   const q = searchTerm(query);
   const official = connectorIds.filter(id => id.includes(q.toLowerCase()));
-  const [registry, npm] = await Promise.allSettled([
-    directoryPage({ source: 'registry', search: q }, signal, 15).then(({entries}) =>
-      entries.map(({id, description, variants}) => ({
-        id, description,
-        packages: variants.filter(v => v.spec.identifier).map(({kind, spec}) =>
-          ({kind, package: spec.identifier, version: spec.version})),
-        urls: variants.filter(v => v.kind === 'streamable-http').map(v => v.label),
-      }))),
-    directoryPage({ source: 'npm', search: q }, signal, 15).then(({entries}) =>
-      entries.map(({id, description, variants}) => ({package: id, version: variants[0].spec.version, description}))),
-  ]);
-  return { official, registry: registry.value ?? 'unavailable', npm: npm.value ?? 'unavailable' };
+  const results = await Promise.all([...directories].map(async ([source, plugin]) => {
+    try {
+      const { entries } = await directoryPage({ source, search: q }, signal, 15);
+      return [source, entries.map(plugin.summary)];
+    } catch {
+      signal?.throwIfAborted();
+      return [source, 'unavailable'];
+    }
+  }));
+  return { official, ...Object.fromEntries(results) };
 }
 
 export async function updatedSettings(settings, version, signal) {

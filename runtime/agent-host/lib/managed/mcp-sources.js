@@ -61,36 +61,11 @@ export function withoutJsonServer(raw, format, name, expected) {
 }
 
 export function readSource({ agent, format, project = null }, raw, anchor) {
-  if (format === 'yaml') {
-    const doc = createRequire(anchor)('yaml').parseDocument(raw);
-    if (doc.errors.length) throw doc.errors[0];
-    const tables = [];
-    function visit(rows, base, disabled = false) {
-      if (!Array.isArray(rows)) return;
-      for (const [i, row] of rows.entries()) {
-        if (!row) continue;
-        const inactive = disabled || !!row.disabled;
-        const path = [...base, i];
-        if (row.name === '@deepseek-ai/dsh-mcp-manager/server' && row.config?.serverName) {
-          const {serverName, ...settings} = row.config;
-          tables.push({ table: { [serverName]: settings }, path, inactive });
-        } else if (row.name === '@deepseek-ai/dsh-mcp-manager' || row.id === 'mcp') {
-          tables.push({ table: row.config?.servers, path: [...path, 'config', 'servers'], map: true, inactive });
-        }
-        visit(row.insert, [...path, 'insert'], inactive);
-      }
-    }
-    visit(doc.toJS(), []);
-    return {doc, tables};
-  }
+  const policy = adapterPolicy(agent);
+  if (policy.mcpDocument) return { ...policy.mcpDocument(raw, createRequire(anchor)), remove: policy.mcpRemove };
   const parse = format === 'toml' ? createRequire(anchor)('smol-toml').parse : JSON.parse;
   const data = parse(format === 'jsonc' ? cleanJsonc(raw) : raw);
-  const table = agent === 'codex' ? data?.mcp_servers : agent === 'acp:opencode' ? data?.mcp :
-    agent === 'acp:zcode' ? data?.mcp?.servers : data?.mcpServers;
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('mcp-invalid');
-  const tables = [{ project, table }];
-  if (agent === 'claude') {
-    for (const [path, item] of Object.entries(data?.projects ?? {})) tables.push({ project: path, table: item?.mcpServers });
-  }
-  return {data, parse, tables};
+  const tables = policy.mcpTables?.(data, project) ?? [{ project, table: data.mcpServers }];
+  return { data, parse, tables, remove: policy.mcpRemove };
 }

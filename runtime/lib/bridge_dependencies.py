@@ -47,14 +47,23 @@ def copy_pdf(prefix, node_modules):
     return target
 
 
+def stage(out):
+    # The shipped bridge is standalone even when the checkout shares Host code.
+    shared = BRIDGE.parents[1] / 'agent-host/lib'
+    for path in (BRIDGE / 'lib').rglob('*'):
+        if path.is_symlink() and not path.resolve(strict=True).is_relative_to(shared):
+            raise ValueError(f'Unexpected bridge source link: {path}')
+    shutil.copytree(BRIDGE, out, symlinks=False, ignore=shutil.ignore_patterns('node_modules'))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--prefix', required=True, type=Path)
+    parser.add_argument('--prefix', type=Path, help='include the locked PDF dependency for offline Android')
     parser.add_argument('--out', required=True, type=Path)
     args = parser.parse_args()
-    pdf_files(args.prefix)
-    shutil.copytree(BRIDGE, args.out, symlinks=True, ignore=shutil.ignore_patterns('node_modules'))
-    copy_pdf(args.prefix, args.out / 'node_modules')
+    stage(args.out)
+    if args.prefix:
+        copy_pdf(args.prefix, args.out / 'node_modules')
 
 
 if __name__ == '__main__':

@@ -29,9 +29,7 @@ class McpDirectory extends ConsumerStatefulWidget {
 
 class _McpDirectoryState extends ConsumerState<McpDirectory> {
   final _search = TextEditingController();
-  final _pages = <Map<McpSource, String?>>[
-    {for (final source in McpSource.values) source: null},
-  ];
+  final _pages = <Map<McpSource, String?>>[];
   String _term = '';
   Timer? _debounce;
 
@@ -47,7 +45,7 @@ class _McpDirectoryState extends ConsumerState<McpDirectory> {
     _debounce = Timer(const Duration(milliseconds: 350), () {
       setState(() {
         _term = value.trim();
-        _pages.length = 1;
+        _pages.clear();
       });
     });
   }
@@ -88,8 +86,24 @@ class _McpDirectoryState extends ConsumerState<McpDirectory> {
     final next = <McpSource, String?>{};
     final errors = <Widget>[];
     final pages = <McpSource, McpPage>{};
-    var loading = false;
-    for (final cursor in _pages.last.entries) {
+    final sources = ref.watch(mcpSourcesProvider);
+    var loading = sources.isLoading;
+    if (sources.hasError || (sources.value?.isEmpty ?? false)) {
+      errors.add(
+        ListPageCard(
+          children: [
+            ListPageRow(
+              icon: AppIcons.refresh,
+              title: l10n.mcpOnlineDirectory,
+              subtitle: l10n.commonFailedTryAgain,
+              onTap: () => ref.invalidate(mcpSourcesProvider),
+            ),
+          ],
+        ),
+      );
+    }
+    final current = _pages.lastOrNull ?? {for (final s in sources.value ?? const <McpSource>[]) s: null};
+    for (final cursor in current.entries) {
       final provider = mcpDirectoryProvider((source: cursor.key, search: _term, cursor: cursor.value));
       final result = ref.watch(provider);
       loading |= result.isLoading;
@@ -99,7 +113,7 @@ class _McpDirectoryState extends ConsumerState<McpDirectory> {
             children: [
               ListPageRow(
                 icon: AppIcons.refresh,
-                title: cursor.key == McpSource.npm ? 'npm' : 'MCP Registry',
+                title: cursor.key.name,
                 subtitle: l10n.commonFailedTryAgain,
                 onTap: () => ref.invalidate(provider),
               ),
@@ -118,13 +132,13 @@ class _McpDirectoryState extends ConsumerState<McpDirectory> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          TextButton(onPressed: _pages.length > 1 ? () => _page(null) : null, child: Text(l10n.mcpPrevious)),
-          Text('${_pages.length}', style: Theme.of(context).textTheme.labelMedium),
+          TextButton(onPressed: _pages.isNotEmpty ? () => _page(null) : null, child: Text(l10n.mcpPrevious)),
+          Text('${_pages.length + 1}', style: Theme.of(context).textTheme.labelMedium),
           TextButton(onPressed: loading || next.isEmpty ? null : () => _page(next), child: Text(l10n.mcpNext)),
         ],
       ),
     );
-    final paged = _pages.length > 1 || next.isNotEmpty;
+    final paged = _pages.isNotEmpty || next.isNotEmpty;
     return SliverList.list(
       children: [
         Padding(
@@ -139,7 +153,7 @@ class _McpDirectoryState extends ConsumerState<McpDirectory> {
             },
           ),
         ),
-        if (_pages.length == 1) ...[
+        if (_pages.isEmpty) ...[
           if (_term.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 14),

@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 
-const routed = new Set(['acp:agy', 'acp:kimi', 'acp:zcode']);
+import { CHANNEL_TARGETS, channelAdapter } from './channel-adapters.js';
+const routed = new Set(CHANNEL_TARGETS.filter(id => channelAdapter(id).sessionModel));
 
 export class GatewaySessions {
   #launch = new AsyncLocalStorage();

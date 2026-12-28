@@ -14,6 +14,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../chat/support/harness.dart';
 import 'support/fake_plugin_host.dart';
 
+const _registry = (id: 'official-test', name: 'MCP Registry', packageKind: null);
+const _packages = (id: 'packages-test', name: 'npm', packageKind: 'npm');
+
 class _Runtime extends MobileRuntime {
   _Runtime() : super(AgentsAddress(uri: Uri.parse('http://localhost'), token: 'fixture'));
   final calls = <String>[];
@@ -23,6 +26,13 @@ class _Runtime extends MobileRuntime {
   final installed = <String>{};
   @override
   Future<Map<String, dynamic>> request(String action, [Map<String, Object?> args = const {}]) async {
+    if (action == 'mcp-directory-sources') {
+      return {
+        'sources': [
+          for (final s in [_registry, _packages]) {'id': s.id, 'name': s.name, 'packageKind': s.packageKind},
+        ],
+      };
+    }
     calls.add(action);
     if (action == 'mcp-import') {
       if (args['pick'] case final String id) {
@@ -122,8 +132,8 @@ void main() {
   test('the same npm release appears once with its registry configuration', () {
     McpListing package(String id, String version) => McpListing(id, id, '', [packageVariant('example-mcp', version)]);
     final merged = mergeMcpListings({
-      McpSource.registry: (entries: [package('io.example/mcp', '1.0')], next: null),
-      McpSource.npm: (entries: [package('npm', '1.0'), package('npm-new', '2.0')], next: null),
+      _registry: (entries: [package('io.example/mcp', '1.0')], next: null),
+      _packages: (entries: [package('npm', '1.0'), package('npm-new', '2.0')], next: null),
     });
     expect(merged.map((e) => e.id), ['io.example/mcp', 'npm-new']);
   });
@@ -395,7 +405,7 @@ void main() {
           agentMcpAccessProvider.overrideWith((ref) async => []),
           mcpDirectoryProvider.overrideWith((ref, q) async {
             queries.add(q);
-            if (q.source == McpSource.npm) {
+            if (q.source == _packages) {
               if (q.search == 'github') throw StateError('npm unavailable');
               return (
                 entries: [
@@ -433,7 +443,7 @@ void main() {
     await tester.enterText(field, 'github');
     await tester.pump(const Duration(milliseconds: 400));
     await pumpFrames(tester);
-    expect(queries.where((q) => q.search == 'github').map((q) => q.source), containsAll(McpSource.values));
+    expect(queries.where((q) => q.search == 'github').map((q) => q.source), containsAll([_registry, _packages]));
     expect(find.text('First MCP'), findsOneWidget);
     expect(tester.testTextInput.isVisible, isTrue);
     tester.testTextInput.updateEditingValue(
@@ -443,13 +453,13 @@ void main() {
     tester.testTextInput.updateEditingValue(const TextEditingValue(text: '小红书'));
     await tester.pump(const Duration(milliseconds: 400));
     await pumpFrames(tester);
-    expect(queries.where((q) => q.search == '小红书').map((q) => q.source), containsAll(McpSource.values));
+    expect(queries.where((q) => q.search == '小红书').map((q) => q.source), containsAll([_registry, _packages]));
     expect(find.text('npm-only'), findsOneWidget);
     expect(find.text('First MCP'), findsOneWidget);
     expect(tester.testTextInput.isVisible, isTrue);
     await tester.tap(find.text('下一页').first);
     await pumpFrames(tester);
-    expect(queries.last, (source: McpSource.registry, search: '小红书', cursor: 'second'));
+    expect(queries.last, (source: _registry, search: '小红书', cursor: 'second'));
     expect(find.text('npm-only'), findsNothing);
     expect(find.text('Second MCP'), findsOneWidget);
     await tester.tap(find.text('Second MCP'));

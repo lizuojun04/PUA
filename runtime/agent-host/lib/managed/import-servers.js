@@ -1,3 +1,4 @@
+import { adapterPolicy } from '../agents/harness-policy.js';
 import { userMcpName } from '../agents/mcp-names.js';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { lstat, stat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -15,7 +16,10 @@ function convert(item, agent, project) {
         'headers','http_headers','enabled','disabled'].includes(k))) return;
   const type = item.type ?? item.transport;
   const url = item.serverUrl ?? item.httpUrl ?? item.url;
-  if (item.serverUrl && agent && agent !== 'acp:agy' || item.httpUrl && agent === 'acp:agy') return;
+  if (agent) {
+    const field = adapterPolicy(agent).mcpUrlField ?? 'httpUrl';
+    if ((item.serverUrl && field !== 'serverUrl') || (item.httpUrl && field !== 'httpUrl')) return;
+  }
   if (item.cwd && typeof item.cwd !== 'string') return;
   if (item.command && typeof item.command !== 'string' && !Array.isArray(item.command)) return;
   if (url != null) {
@@ -45,22 +49,6 @@ export function parseMcpJson(data) {
   const settings = rows.length === 1 && convert(item);
   if (!settings) throw Error('mcp-invalid');
   return {name, settings};
-}
-
-function withoutTomlServer(parse, raw, name) {
-  let remove = false;
-  const next = raw.split(/(?<=\n)/).filter(line => {
-    if (/^\s*\[/.test(line)) {
-      const header = line.match(/^\s*\[\s*mcp_servers\s*\.\s*["']?([\w-]+)["']?\s*[.\]]/);
-      remove = header?.[1] === name;
-    }
-    return !remove;
-  }).join('');
-  const expected = parse(raw);
-  delete expected.mcp_servers[name];
-  const actual = parse(next);
-  actual.mcp_servers ??= Object.create(null);
-  if (isDeepStrictEqual(expected, actual)) return next;
 }
 
 async function replace(dir, path, raw, text) {
@@ -110,11 +98,8 @@ export async function importServers({ dir, anchor, access, workspaces = new Set(
         let text;
         if (!linked && settings && userMcpName(name)) {
           try {
-            if (format === 'toml') text = withoutTomlServer(parsed.parse, raw, name);
-            else if (format === 'yaml') {
-              const copy = parsed.doc.clone();
-              if (copy.deleteIn(map ? [...path, name] : path)) text = String(copy);
-            } else {
+            if (parsed.remove) text = parsed.remove(parsed, raw, name, path, map);
+            else {
               delete table[name];
               text = withoutJsonServer(raw, format, name, parsed.data);
             }

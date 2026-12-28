@@ -4,16 +4,17 @@ import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { AgentError } from './errors.js';
 import {
-  activeApiKey, apiKeyRows, backupPiOAuth, checkedKey, checkedUrl, credentialScopeOf,
-  deactivateApiKey, piFile, piHasOAuth, piKey, putApiKey, putPiEndpoint, readPiJson,
-  prepareChannelCredentials, removeApiKey, restorePiOAuth, storeFailed, writeJson,
+  activeApiKey, apiKeyRows, providerStore, checkedKey, checkedUrl, credentialScopeOf,
+  deactivateApiKey, putApiKey,
+  prepareChannelCredentials, removeApiKey, storeFailed, writeJson,
 } from './api-keys.js';
-import { PI_APIS, syncAcpChannelFiles } from './acp-env.js';
+import { syncAcpChannelFiles } from './acp-env.js';
 
 import { channelAdapter, CHANNEL_TARGETS, credentialTargets } from './channel-adapters.js';
+const supportsProviders = id => channelAdapter(id)?.storage === 'providers';
+const providerBackends = CHANNEL_TARGETS.filter(supportsProviders);
 export { CHANNEL_TARGETS };
 
-const PROTOCOL_OF = Object.fromEntries(Object.entries(PI_APIS).map(([protocol, api]) => [api, protocol]));
 export const PROTOCOLS = ['anthropic', 'openai', 'responses', 'gemini'];
 const MODEL_SLOTS = ['default', 'opus', 'sonnet', 'haiku', 'fast', 'subagent'];
 const AUTH_HEADERS = new Set(['auto', 'bearer', 'x-api-key', 'x-goog-api-key']);
@@ -59,37 +60,23 @@ const isNativeBacked = backend => channelAdapter(backend)?.storage === 'key';
 const isAcpBound = backend => channelAdapter(backend)?.storage === 'binding';
 const primaryModelOf = channel => channel.modelSlots?.default || channel.models?.[0];
 
-function piRoute(channel, offers, auth) {
-  const hasModels = channel.models.length > 0 || Boolean(channel.modelSlots?.default);
-  const hasEndpoint = Object.keys(channel.endpoints).length > 0 && hasModels;
-  if (channel.transport === 'gateway') return hasEndpoint ? 'endpoint' : undefined;
-  if (channel.piProvider !== undefined && offers?.has(channel.piProvider) !== false) {
-    if (auth && piHasOAuth(auth, channel.piProvider) && hasEndpoint) return 'endpoint';
-    return 'provider';
-  }
-  return hasEndpoint ? 'endpoint' : undefined;
-}
-
 function fitsOf(channel, offers, targetIds, auth) {
   const hasEndpoints = Object.keys(channel.endpoints).length > 0;
   const isGateway = channel.transport === 'gateway';
   return targetIds.filter(backend => {
     const adapter = channelAdapter(backend);
     if (!adapter) return false;
-    if (adapter.storage === 'providers') return piRoute(channel, offers, auth) !== undefined;
+    if (adapter.storage === 'providers') return providerStore(backend).route(channel, offers?.[backend], auth[backend]) !== undefined;
     if (adapter.requiresModel && !primaryModelOf(channel)) return false;
     if (isGateway || adapter.anyEndpoint || !adapter.protocol) return hasEndpoints;
     return channel.endpoints[adapter.protocol] !== undefined;
   });
 }
 
-const piSignedIn = (channel, key, auth) => channel.piProvider !== undefined && Boolean(key)
-  && auth[channel.piProvider]?.type === 'api_key' && auth[channel.piProvider].key === piKey(key);
-
 function usesOf(channel, key, { rows, auth, bindings }, targetIds) {
   return targetIds.filter(backend => {
-    if (backend === 'acp:pi') {
-      return rows[backend]?.keys.some(row => row.id === nativeId(channel, backend)) || piSignedIn(channel, key, auth);
+    if (supportsProviders(backend)) {
+      return rows[backend]?.keys.some(row => row.id === nativeId(channel, backend)) || providerStore(backend).signedIn(channel, key, auth[backend]);
     }
     if (isNativeBacked(backend)) return rows[backend]?.active === nativeId(channel, backend);
     return bindings[backend] === channel.id;
@@ -242,15 +229,17 @@ function modelIds(body) {
   return [...new Set(ids)].sort();
 }
 
-export async function listChannelModels({ endpoints, key, authHeader, headers: extraHeaders }, { timeoutMs = 15_000 } = {}) {
+export async function listChannelModels({ endpoints, key, authHeader, headers: extraHeaders }, { extensions, timeoutMs = 15_000 } = {}) {
   let failure;
   for (const protocol of Object.keys(MODEL_LISTS).filter(each => endpoints[each] !== undefined)) {
+    const provider = extensions?.provider(protocol, endpoints[protocol]);
     const [urls, defaultAuths] = MODEL_LISTS[protocol](endpoints[protocol], key);
     const auths = authCandidates(protocol, defaultAuths, key, authHeader);
-    for (const url of urls) {
+    for (const url of provider?.modelsUrl ? [provider.modelsUrl(endpoints[protocol])] : urls) {
       let tryNextUrl = false;
       for (const auth of auths) {
-        const headers = extraHeaders ? { ...extraHeaders, ...auth } : auth;
+        const defaults = extraHeaders ? { ...extraHeaders, ...auth } : auth;
+        const headers = provider?.headers?.(defaults, key) ?? defaults;
         try {
           const response = await fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
           if (!response.ok) {
@@ -258,7 +247,8 @@ export async function listChannelModels({ endpoints, key, authHeader, headers: e
             if (response.status === 404 || response.status === 405) tryNextUrl = true;
             continue;
           }
-          const ids = modelIds(await response.json());
+          const data = await response.json();
+          const ids = provider?.modelIds?.(data) ?? modelIds(data);
           if (ids.length > 0) return ids.slice(0, 1000);
           failure ??= 'no model list';
         } catch (error) {
@@ -277,8 +267,8 @@ function fieldsOf(module, raw) {
   if (!name) throw bad('a channel needs a name');
   const models = raw.models ?? [];
   if (!Array.isArray(models) || models.length > 1000 || !models.every(model => text(model, 256))) throw bad('models is a list of model ids');
-  const piProvider = raw.piProvider ?? undefined;
-  if (piProvider !== undefined && !/^[a-z0-9][a-z0-9.-]{0,63}$/.test(piProvider)) throw bad('piProvider is a pi provider id');
+  const modelProvider = raw.modelProvider ?? undefined;
+  if (modelProvider !== undefined && !/^[a-z0-9][a-z0-9.-]{0,63}$/.test(modelProvider)) throw bad('modelProvider is a provider id');
   const transport = transportOf(raw.transport);
   const isGateway = transport === 'gateway';
   const note = noteOf(raw.note);
@@ -293,7 +283,7 @@ function fieldsOf(module, raw) {
       name,
       endpoints: endpointsOf(module, raw.endpoints, { allowEmpty: isGateway, allowLanHttp: isGateway }),
       models: [...new Set(models.map(model => model.trim()))],
-      ...(piProvider === undefined ? {} : { piProvider }),
+      ...(modelProvider === undefined ? {} : { modelProvider }),
       ...(note === undefined ? {} : { note }),
       ...(modelSlots === undefined ? {} : { modelSlots }),
       ...(authHeader === undefined ? {} : { authHeader }),
@@ -329,12 +319,9 @@ export function activeChannelSummary(file, dirOf, backendId) {
     if (!active) return null;
     channel = store.channels.find(ch => nativeId(ch, backendId) === active.id);
     if (!channel) fallback = active;
-  } else if (backendId === 'acp:pi') {
-    const providers = (() => {
-      try { return readPiJson(piFile('models.json')).providers ?? {}; } catch { return {}; }
-    })();
-    const owned = Object.keys(providers).filter(id => id.startsWith('pua-')).map(id => id.slice('pua-'.length));
-    channel = store.channels.find(ch => owned.includes(nativeId(ch, 'acp:pi')));
+  } else if (supportsProviders(backendId)) {
+    const owned = providerStore(backendId).owned();
+    channel = store.channels.find(ch => owned.has(nativeId(ch, backendId)));
     if (!channel) return null;
   } else if (isAcpBound(backendId)) {
     const id = store.bindings[backendId];
@@ -423,15 +410,15 @@ export class ModelChannels {
         backend,
         apiKeyRows(this.#module, backend, this.#dirOf(backend), this.#debug, { scope: this.#scope }),
       ])),
-      auth: readPiJson(piFile('auth.json')),
+      auth: Object.fromEntries(providerBackends.map(id => [id, providerStore(id).auth()])),
       bindings: storedBindings,
     };
   }
 
-  #offers(channels) {
-    return channels.some(channel => channel.piProvider !== undefined && channel.transport !== 'gateway')
-      ? this.#login.piKeyProviders()
-      : undefined;
+  async #offers(channels) {
+    if (!channels.some(c => c.modelProvider !== undefined && c.transport !== 'gateway')) return;
+    return Object.fromEntries(await Promise.all(providerBackends.map(async id =>
+      [id, await providerStore(id).offers(this.#login.providers(id))])));
   }
 
   #find(channels, id) {
@@ -449,7 +436,7 @@ export class ModelChannels {
       endpoints: channel.endpoints,
       models: channel.models,
       keyTail: (key ?? '').slice(-4),
-      ...(channel.piProvider === undefined ? {} : { piProvider: channel.piProvider }),
+      ...(channel.modelProvider === undefined ? {} : { modelProvider: channel.modelProvider }),
       ...(channel.route === undefined ? {} : { route: channel.route }),
       ...(channel.note === undefined ? {} : { note: channel.note }),
       ...(channel.modelSlots === undefined ? {} : { modelSlots: channel.modelSlots }),
@@ -478,11 +465,11 @@ export class ModelChannels {
       const { keys } = natives.rows[backend];
       for (const row of keys) {
         if (isGatewayUrl(row.baseUrl)) continue;
-        const protocol = backend === 'acp:pi' ? PROTOCOL_OF[row.api] : channelAdapter(backend).protocol;
+        const protocol = supportsProviders(backend) ? providerStore(backend).protocol(row) : channelAdapter(backend).protocol;
         const address = channelAdapter(backend).implicitEndpoint ? '' : row.baseUrl;
         if (!row.key || protocol === undefined || typeof address !== 'string'
           || channels.some(channel => nativeId(channel, backend) === row.id)) continue;
-        const models = backend === 'acp:pi' ? row.models : row.model ? [row.model] : [];
+        const models = supportsProviders(backend) ? row.models : row.model ? [row.model] : [];
         const same = channels.find(channel => (channel.endpoints[protocol] ?? address) === address
           && Object.values(channel.endpoints).some(each => hostOf(each) === hostOf(address))
           && !keys.some(other => other.id === nativeId(channel, backend)) && this.#key(channel) === row.key);
@@ -561,7 +548,7 @@ export class ModelChannels {
     const gatewayByBackend = {};
     for (const backend of targetIds) {
       const using = store.channels.filter((ch, i) => views[i].uses.includes(backend));
-      if (backend === 'acp:pi') {
+      if (supportsProviders(backend)) {
         activeByBackend[backend] = using[0]?.id ?? null;
         gatewayByBackend[backend] = using.some(ch => ch.transport === 'gateway');
       } else {
@@ -580,12 +567,9 @@ export class ModelChannels {
       const active = activeApiKey(this.#dirOf(backendId), backendId);
       if (!active) return null;
       channel = store.channels.find(ch => nativeId(ch, backendId) === active.id);
-    } else if (backendId === 'acp:pi') {
-      const providers = (() => {
-        try { return readPiJson(piFile('models.json')).providers ?? {}; } catch { return {}; }
-      })();
-      const owned = Object.keys(providers).filter(id => id.startsWith('pua-')).map(id => id.slice('pua-'.length));
-      channel = store.channels.find(ch => owned.includes(nativeId(ch, 'acp:pi')));
+    } else if (supportsProviders(backendId)) {
+      const owned = providerStore(backendId).owned();
+      channel = store.channels.find(ch => owned.has(nativeId(ch, backendId)));
     } else if (isAcpBound(backendId)) {
       const id = store.bindings[backendId];
       if (id) channel = store.channels.find(ch => ch.id === id);
@@ -596,15 +580,13 @@ export class ModelChannels {
     return this.#resolvedEntry(channel, key, store.channels);
   }
 
-  resolvePiBySlug(slug, slugOf) {
+  resolveProviderBySlug(backendId, slug, slugOf) {
     const store = this.#readStore();
-    const providers = (() => {
-      try { return readPiJson(piFile('models.json')).providers ?? {}; } catch { return {}; }
-    })();
+    const owned = providerStore(backendId).owned();
     for (const channel of store.channels) {
       if (channel.transport !== 'gateway') continue;
-      if (!Object.hasOwn(providers, `pua-${nativeId(channel, 'acp:pi')}`)) continue;
-      if (slugOf(`acp:pi:${channel.id}`) !== slug) continue;
+      if (!owned.has(nativeId(channel, backendId))) continue;
+      if (slugOf(`${backendId}:${channel.id}`) !== slug) continue;
       const key = this.#key(channel);
       if (!key) return null;
       return this.#resolvedEntry(channel, key, store.channels);
@@ -635,12 +617,10 @@ export class ModelChannels {
   }
 
   isBackendGatewayActive(backendId) {
-    if (backendId === 'acp:pi') {
+    if (supportsProviders(backendId)) {
       const store = this.#readStore();
-      const providers = (() => {
-        try { return readPiJson(piFile('models.json')).providers ?? {}; } catch { return {}; }
-      })();
-      return store.channels.some(ch => ch.transport === 'gateway' && Object.hasOwn(providers, `pua-${nativeId(ch, 'acp:pi')}`));
+      const owned = providerStore(backendId).owned();
+      return store.channels.some(ch => ch.transport === 'gateway' && owned.has(nativeId(ch, backendId)));
     }
     const resolved = this.resolveForBackend(backendId);
     return resolved?.channel.transport === 'gateway';
@@ -650,14 +630,14 @@ export class ModelChannels {
     if (!this.isBackendGatewayActive(backendId)) return false;
     const store = this.#readStore();
     const natives = this.#natives(store.bindings);
-    if (backendId === 'acp:pi') {
-      const providers = readPiJson(piFile('models.json')).providers ?? {};
+    if (supportsProviders(backendId)) {
+      const owned = providerStore(backendId).owned();
       for (const ch of store.channels) {
         if (ch.transport !== 'gateway') continue;
-        if (!Object.hasOwn(providers, `pua-${nativeId(ch, 'acp:pi')}`)) continue;
+        if (!owned.has(nativeId(ch, backendId))) continue;
         const key = this.#key(ch);
         if (!key) continue;
-        await this.#apply('acp:pi', ch, key, undefined, natives, store, { ensureGateway });
+        await this.#apply(backendId, ch, key, undefined, natives, store, { ensureGateway });
       }
       return true;
     }
@@ -672,7 +652,7 @@ export class ModelChannels {
       throw new AgentError('missing-key', 'this channel has no saved API key on this host; save a key first');
     }
     const isGateway = channel.transport === 'gateway';
-    const gw = isGateway ? await ensureGateway?.(backend === 'acp:pi' ? `acp:pi:${channel.id}` : backend) : undefined;
+    const gw = isGateway ? await ensureGateway?.(supportsProviders(backend) ? `${backend}:${channel.id}` : backend) : undefined;
     if (isGateway && !gw) throw new AgentError('gateway-unavailable', 'local channel gateway is not available');
 
     if (isNativeBacked(backend)) {
@@ -702,32 +682,11 @@ export class ModelChannels {
       return;
     }
 
-    if (backend === 'acp:pi') {
-      const route = piRoute(channel, offers, natives.auth);
-      if (route === 'endpoint') {
-        const protocol = Object.keys(PI_APIS).find(each => channel.endpoints[each] !== undefined) ?? 'openai';
-        const modelsList = channel.models.length > 0 ? channel.models : (channel.modelSlots?.default ? [channel.modelSlots.default] : []);
-        const url = isGateway
-          ? (protocol === 'anthropic' ? gw.rootUrl : protocol === 'gemini' ? `${gw.rootUrl}/v1beta` : gw.v1Url)
-          : (channel.endpoints[protocol] || OFFICIAL_BASE[protocol]);
-        putPiEndpoint({
-          id: nativeId(channel, backend),
-          name: channel.name,
-          key: isGateway ? gw.token : key,
-          url,
-          api: PI_APIS[protocol],
-          models: modelsList,
-        });
-      } else {
-        const hadOAuth = piHasOAuth(natives.auth, channel.piProvider);
-        const backupOpts = { tokens: this.#tokens, scope: this.#scope };
-        if (hadOAuth) backupPiOAuth(this.#dirOf('acp:pi'), channel.piProvider, natives.auth[channel.piProvider], backupOpts);
-        const ok = await this.#login.piApiKey(channel.piProvider, piKey(key));
-        if (!ok) {
-          if (hadOAuth) restorePiOAuth(this.#dirOf('acp:pi'), channel.piProvider, backupOpts);
-          throw new AgentError('channel-unfit', `pi's ${channel.piProvider} sign-in asks for more than a key`);
-        }
-      }
+    if (supportsProviders(backend)) {
+      await providerStore(backend).apply({
+        backend, channel, id: nativeId(channel, backend), key, gw, offers: offers?.[backend], auth: natives.auth[backend],
+        login: this.#login, dir: this.#dirOf(backend), tokens: this.#tokens, scope: this.#scope, defaults: OFFICIAL_BASE,
+      });
       return;
     }
 
@@ -746,15 +705,15 @@ export class ModelChannels {
       }
       return;
     }
-    if (backend === 'acp:pi') {
+    if (supportsProviders(backend)) {
       const id = nativeId(channel, backend);
       if (natives.rows[backend]?.keys.some(row => row.id === id)) {
         removeApiKey(this.#module, backend, this.#dirOf(backend), id, this.#debug, { scope: this.#scope });
       }
-      if (piSignedIn(channel, key, natives.auth)) {
-        await this.#login.auth('acp:pi', 'logout', undefined, false, undefined, channel.piProvider);
-        restorePiOAuth(this.#dirOf('acp:pi'), channel.piProvider, { tokens: this.#tokens, scope: this.#scope });
-      }
+      await providerStore(backend).deactivate({
+        backend, channel, key, auth: natives.auth[backend], login: this.#login,
+        dir: this.#dirOf(backend), tokens: this.#tokens, scope: this.#scope,
+      });
       return;
     }
     if (isAcpBound(backend) && store.bindings[backend] === channel.id) {
@@ -798,7 +757,7 @@ export class ModelChannels {
     const offers = await this.#offers([after]);
     const fits = fitsOf(after, offers, allTargets, natives.auth);
     for (const backend of used) {
-      if (backend === 'acp:pi' || !fits.includes(backend)) {
+      if (supportsProviders(backend) || !fits.includes(backend)) {
         await this.#unapply(backend, before, oldKey, natives, store);
       }
       if (fits.includes(backend)) {

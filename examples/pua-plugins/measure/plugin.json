@@ -1,0 +1,17 @@
+{
+  "apiVersion": 1,
+  "id": "measure",
+  "name": "Measure text",
+  "dependencies": [],
+  "capabilities": [
+    "panels"
+  ],
+  "entry": "plugin.mjs",
+  "panels": [
+    {
+      "name": "measure",
+      "description": "Measure UTF-8 text on this Host",
+      "argumentHint": "text"
+    }
+  ]
+}

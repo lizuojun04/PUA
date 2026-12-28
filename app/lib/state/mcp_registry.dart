@@ -2,7 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'mobile_runtime.dart';
 
-enum McpSource { registry, npm }
+typedef McpSource = ({String id, String name, String? packageKind});
+
+final mcpSourcesProvider = FutureProvider.autoDispose<List<McpSource>>((ref) async {
+  final runtime = ref.watch(applicationRuntimeProvider)!;
+  final data = await runtime.request('mcp-directory-sources');
+  return [
+    for (final row in _rows(data['sources']))
+      (id: row['id'] as String, name: row['name'] as String, packageKind: row['packageKind'] as String?),
+  ];
+}, retry: (_, _) => null);
 
 typedef McpPage = ({List<McpListing> entries, String? next});
 typedef McpQuery = ({McpSource source, String search, String? cursor});
@@ -10,7 +19,7 @@ typedef McpQuery = ({McpSource source, String search, String? cursor});
 final mcpDirectoryProvider = FutureProvider.autoDispose.family<McpPage, McpQuery>((ref, query) async {
   final runtime = ref.watch(applicationRuntimeProvider)!;
   final data = await runtime.request('mcp-directory', {
-    'source': query.source.name,
+    'source': query.source.id,
     'search': query.search,
     'cursor': ?query.cursor,
   });
@@ -30,20 +39,24 @@ List<Map> _rows(Object? value) => value is List ? value.whereType<Map>().toList(
 String _text(Object? value) => value is String ? value.trim() : '';
 
 List<McpListing> mergeMcpListings(Map<McpSource, McpPage> pages) {
-  final registry = pages[McpSource.registry]?.entries ?? const <McpListing>[];
   final known = {
-    for (final entry in registry)
-      for (final variant in entry.variants)
-        if (variant.kind == 'npm' && variant.supported) variant.label,
+    for (final page in pages.entries)
+      if (page.key.packageKind == null)
+        for (final entry in page.value.entries)
+          for (final variant in entry.variants)
+            if (variant.supported) (variant.kind, variant.label),
   };
-  final npm = (pages[McpSource.npm]?.entries ?? const <McpListing>[])
-      .where((entry) => !known.contains(entry.variants.single.label))
-      .toList();
+  final groups = [
+    for (final page in pages.entries)
+      [
+        for (final entry in page.value.entries)
+          if (page.key.packageKind == null || !entry.variants.any((v) => known.contains((v.kind, v.label)))) entry,
+      ],
+  ];
   return [
-    for (var i = 0; i < registry.length || i < npm.length; i++) ...[
-      if (i < registry.length) registry[i],
-      if (i < npm.length) npm[i],
-    ],
+    for (var i = 0; groups.any((g) => i < g.length); i++)
+      for (final group in groups)
+        if (i < group.length) group[i],
   ];
 }
 

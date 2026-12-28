@@ -4,7 +4,13 @@ import { bundledPlugins, loadEntry } from './harness-plugins.js';
 const policies = new Map();
 const extensions = [];
 for (const plugin of bundledPlugins.values()) {
-  const hooks = plugin.entry ? await loadEntry(plugin.dir, plugin.entry) : {};
+  let hooks;
+  try { hooks = plugin.entry ? await loadEntry(plugin.dir, plugin.entry) : {}; }
+  catch {
+    process.emitWarning(plugin.dir + ': adapter unavailable');
+    bundledPlugins.delete(plugin.id);
+    continue;
+  }
   extensions.push(hooks);
   const policy = { ...plugin.policy, ...hooks.policy };
   if (policy.peer) policies.set(policy.peer, hooks.peerPolicy);

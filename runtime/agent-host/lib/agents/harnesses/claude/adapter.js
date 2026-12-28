@@ -16,8 +16,12 @@ function locateClaude(root, located, version) {
     ...(bundled ? { executablePath: bundled, source: 'native', offPath: false } : {}), version: sdkVersion };
 }
 
-export const loginOptions = root => ({ bundledClaude: () => bundledClaude(root()) });
+export const loginOptions = root => ({ fallbacks: { claude: () => bundledClaude(root()) } });
 export const policy = {
+  mcpTables(data, project) {
+    return [{ project, table: data.mcpServers }, ...Object.entries(data.projects ?? {})
+      .map(([path, item]) => ({ project: path, table: item?.mcpServers }))];
+  },
   mcpSources({ add, home, env, workspaces }) {
     add(join(env.CLAUDE_CONFIG_DIR || home, '.claude.json'));
     for (const cwd of workspaces) add(join(cwd, '.mcp.json'), cwd);

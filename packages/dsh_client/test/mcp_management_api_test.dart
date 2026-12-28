@@ -133,7 +133,7 @@ void main() {
     };
     final client = await connect();
     final sources = await client.scanMcpImports();
-    expect(sources.map((s) => s.kind), [McpImportSourceKind.codex, McpImportSourceKind.claudeCode]);
+    expect(sources.map((s) => s.kind), ['codex', 'claude-code']);
     expect(sources.first.state, 'unreadable');
     expect(sources.first.reason, 'syntax');
     final servers = sources.last.servers;

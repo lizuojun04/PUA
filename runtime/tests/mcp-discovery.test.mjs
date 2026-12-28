@@ -1,3 +1,4 @@
+import { directorySources } from '../agent-host/lib/agents/directory-plugins.js';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -198,6 +199,7 @@ test('TUI displays empty scans, files, retry and a partial directory when one so
         {file:'/work/.codex/config.toml',agent:'codex',status:'unreadable'},
       ]};
     }
+    if (runtime.action === 'mcp-directory-sources') return {sources:directorySources};
     if (runtime.source==='registry') throw Error('offline');
     return {entries:[{id:'pkg',variants:[{kind:'npm',label:'pkg@1',supported:true}]}]};
   }};
@@ -227,7 +229,7 @@ test('TUI displays empty scans, files, retry and a partial directory when one so
   await select('+ Add MCP server');
   assert.deepEqual(labels(),['Online directory','Command','HTTP','Paste JSON']);
   await select('Online directory');
-  assert.match(frames.at(-1).search.detail,/Unavailable · registry/);
+  assert.match(frames.at(-1).search.detail,/Unavailable · MCP Registry/);
   assert.deepEqual(frames.at(-1).search.rows.map(r=>r.label),['Refresh','pkg']);
   cancelMenu();
   await new Promise(resolve=>setImmediate(resolve));
@@ -246,6 +248,7 @@ test('TUI directory verifies compatibility, masks parameters and requires confir
   const variant = await directoryVariant({kind:'npm',spec});
   const app = {ui,agents:[],call:async (op, {runtime}={}) => {
     if (op === 'mcp-access') return {servers:[{name:'notes'}]};
+    if (runtime.action === 'mcp-directory-sources') return {sources:directorySources};
     if (runtime.action === 'mcp-npm-support') return {supported:true};
     if (runtime.action === 'mcp-directory') return {entries:[{
       id:runtime.source === 'registry' ? 'example/notes' : 'notes',title:'Notes',variants:[variant],
@@ -342,6 +345,7 @@ test('online directory debounces both sources, ignores stale pages and cancels p
   const frames = [], calls = [], slow = Promise.withResolvers();
   const ui = new UI(frame => frames.push(frame));
   const app = {ui, call: async (_, {runtime}) => {
+    if (runtime.action === 'mcp-directory-sources') return {sources:directorySources};
     calls.push([runtime.source, runtime.search, runtime.cursor]);
     if (!runtime.search && calls.length <= 2) return slow.promise;
     return {entries: [{id: runtime.source + '-' + runtime.search, variants: [{kind:'npm', label:runtime.source}]}]};
@@ -387,7 +391,8 @@ test('online directory appends by source cursor, hides duplicate packages and re
   const item = (id, label) => ({id, title:id, variants:[
     {kind:'npm', label, supported:true, spec:{identifier:label.slice(0,label.lastIndexOf('@'))}},
   ]});
-  const app = {ui, call:async (_, {runtime:{source, cursor}}) => {
+  const app = {ui, call:async (_, {runtime:{source, cursor, action}}) => {
+    if (action === 'mcp-directory-sources') return {sources:directorySources};
     calls.push([source, cursor]);
     if (source === 'registry') return cursor
       ? {entries:[item('io/a','a@1'), item('io/b','b@1')]}

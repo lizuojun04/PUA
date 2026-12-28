@@ -14,9 +14,20 @@
     }
   },
   "icons": {
-    "agents": { "plugin:local-count": "∑" },
-    "sessions": { "active": "◆", "running": "▶", "idle": "◇" },
-    "code": { "metrics": { "glyph": "∑", "color": "#74D6C1" } }
+    "agents": {
+      "plugin:local-count": "∑"
+    },
+    "sessions": {
+      "active": "◆",
+      "running": "▶",
+      "idle": "◇"
+    },
+    "code": {
+      "metrics": {
+        "glyph": "∑",
+        "color": "#74D6C1"
+      }
+    }
   },
   "markdown": {
     "renderers": {
@@ -27,6 +38,16 @@
         "line": "$1\t$2"
       }
     },
-    "fences": { "metrics": "render:measurements", "tsv": "table", "py3": "code:python" }
-  }
+    "fences": {
+      "metrics": "render:measurements",
+      "tsv": "table",
+      "py3": "code:python"
+    }
+  },
+  "capabilities": [
+    "markdown",
+    "icons",
+    "theme"
+  ],
+  "dependencies": []
 }

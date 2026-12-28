@@ -1,15 +1,5 @@
 import 'json.dart';
 
-enum McpImportSourceKind {
-  codex('codex'),
-  claudeCode('claude-code');
-
-  const McpImportSourceKind(this.wire);
-  final String wire;
-
-  static McpImportSourceKind? parse(Object? value) => values.where((kind) => kind.wire == value).firstOrNull;
-}
-
 class McpImportBlock {
   const McpImportBlock({required this.kind, this.detail, this.problems = const []});
 
@@ -76,7 +66,7 @@ class McpImportSource {
 
   factory McpImportSource.fromJson(Object? value) {
     final map = asMap(value);
-    final kind = McpImportSourceKind.parse(map?['kind']);
+    final kind = asString(map?['kind']);
     if (map case {'path': final String path, 'state': final String state} when kind != null) {
       return McpImportSource(
         kind: kind,
@@ -89,7 +79,7 @@ class McpImportSource {
     throw const FormatException('connectors/scanImports: invalid source');
   }
 
-  final McpImportSourceKind kind;
+  final String kind;
   final String path;
   final String state;
   final String? reason;

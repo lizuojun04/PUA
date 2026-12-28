@@ -39,7 +39,7 @@ class ChannelUsersSection extends StatelessWidget {
         transport: draft.transport,
         models: draft.models,
         modelSlots: draft.slotMap,
-        piProvider: draft.piProvider,
+        modelProvider: draft.modelProvider,
       );
 
   bool _on(String backend) => (channel?.uses ?? staged).contains(backend);

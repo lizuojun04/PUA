@@ -16,7 +16,7 @@ export const help = `PUA
     link keeps Hive connected until Ctrl+C. Use --background to return to the shell.
   pua connect SSH_ALIAS | --host SSH_ALIAS COMMAND ...
   pua plugins list|reload
-  pua native codex|agy|opencode [SESSION]
+  pua native HARNESS [SESSION]
   pua server start|status|stop|autostart on|off`;
 const safe = s => stripVTControlCharacters(String(s)).replace(/[\x00-\x08\x0b-\x1f\x7f]/g,'');
 async function request(message, signal) {

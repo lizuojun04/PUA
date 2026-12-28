@@ -1,15 +1,6 @@
-import 'agent_mark.dart';
+import '../../../plugins/agent_brands.dart';
 
 String mcpAgentName(String address) {
-  return switch (address.split('/').first) {
-    AgentMark.dshId || 'acp:dsh' => 'DSH',
-    'claude' => 'Claude',
-    'codex' => 'Codex',
-    'acp:agy' => 'Antigravity',
-    'acp:opencode' => 'OpenCode',
-    'acp:kimi' => 'Kimi Code',
-    'acp:zcode' => 'ZCode',
-    'acp:pi' => 'Pi',
-    final other => other.startsWith('acp:') ? other.substring(4) : other,
-  };
+  final id = address.split('/').first;
+  return agentBrands[id]?.name ?? (id.startsWith('acp:') ? id.substring(4) : id);
 }

@@ -85,7 +85,7 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
     transport: _draft.transport,
     models: _draft.models,
     modelSlots: _draft.slotMap,
-    piProvider: _draft.piProvider,
+    modelProvider: _draft.modelProvider,
   );
 
   void _edited() => setState(() {
@@ -131,7 +131,7 @@ class _ModelChannelPageState extends ConsumerState<ModelChannelPage> with FieldP
         endpoints: endpoints,
         models: _draft.models,
         key: key.isEmpty ? null : key,
-        piProvider: _draft.piProvider,
+        modelProvider: _draft.modelProvider,
         note: _draft.note.text.trim(),
         modelSlots: _draft.slotMap,
         authHeader: _draft.authHeader,

@@ -104,7 +104,7 @@ class _FakeActions extends ModelChannelActions {
     required Map<String, String> endpoints,
     required List<String> models,
     String? key,
-    String? piProvider,
+    String? modelProvider,
     String note = '',
     Map<String, String> modelSlots = const {},
     String authHeader = 'auto',
@@ -119,7 +119,7 @@ class _FakeActions extends ModelChannelActions {
       'endpoints': endpoints,
       'models': models,
       'key': key,
-      'piProvider': piProvider,
+      'modelProvider': modelProvider,
       'note': note,
       'transport': transport,
       'authHeader': authHeader,
@@ -234,7 +234,7 @@ void main() {
     test('pi through the gateway needs a model named; directly its provider name will do', () {
       const endpoints = {'anthropic': 'https://api.anthropic.com'};
       expect(
-        channelCouldServe(pi, endpoints: endpoints, transport: 'gateway', models: const [], piProvider: 'anthropic'),
+        channelCouldServe(pi, endpoints: endpoints, transport: 'gateway', models: const [], modelProvider: 'anthropic'),
         isFalse,
       );
       expect(
@@ -248,7 +248,7 @@ void main() {
         isTrue,
       );
       expect(
-        channelCouldServe(pi, endpoints: endpoints, transport: 'direct', models: const [], piProvider: 'anthropic'),
+        channelCouldServe(pi, endpoints: endpoints, transport: 'direct', models: const [], modelProvider: 'anthropic'),
         isTrue,
       );
       expect(
@@ -475,7 +475,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('channel-key')), 'sk-test-1234');
       await tester.tap(find.byKey(const ValueKey('channel-save')));
       await _settle(tester);
-      expect(host.saves.single['piProvider'], isNull);
+      expect(host.saves.single['modelProvider'], isNull);
     });
 
     testWidgets('a channel whose key the Host lost asks for it again', (tester) async {

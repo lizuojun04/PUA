@@ -1,3 +1,4 @@
+import { bundledPlugins } from './harness-plugins.js';
 import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 
@@ -38,8 +39,8 @@ async function resume(live, current, receive, restore) {
   try {
     next = await live.reopen({ kind: 'resume', sessionId, cwd });
   } catch (error) {
-    if (live.backendId !== 'codex' || !live.created || live.firstInput || live.submissions.size ||
-        !/no rollout found/i.test(error.message)) throw error;
+    if (!live.created || live.firstInput || live.submissions.size ||
+        !bundledPlugins.get(live.backendId)?.services.canRecreate?.(error)) throw error;
     next = await live.reopen({ kind: 'create', cwd });
     live.branch.rebound = true;
   }

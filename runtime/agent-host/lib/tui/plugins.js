@@ -10,7 +10,7 @@ let packs, skipped;
 export function clientPlugins(refresh = false) {
   if (!cached || refresh) {
     skipped = [];
-    const plugins = pluginManifests(join(homedir(), '.pua', 'plugins'), (dir, reason) => skipped.push({ dir, reason }));
+    const plugins = pluginManifests(join(homedir(), '.pua', 'plugins'), (dir, reason) => skipped.push({ dir, reason }), ['theme','icons','markdown']);
     packs = plugins.flatMap(({ manifest: { id, name, theme, icons, markdown } }) => {
       if (reserved.has(id) || !(theme || icons || markdown)) return [];
       return [{ id, name, theme, icons, markdown }];

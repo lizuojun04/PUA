@@ -31,6 +31,12 @@
       "loginHint": "opencode auth login"
     },
     "entry": "adapter.js",
-    "scanOrder": 6
-  }
+    "scanOrder": 6,
+    "driver": "driver.js",
+    "skills": ".opencode"
+  },
+  "capabilities": [
+    "harness"
+  ],
+  "dependencies": []
 }

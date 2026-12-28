@@ -23,6 +23,13 @@
       "component": true
     },
     "entry": "adapter.js",
-    "scanOrder": 2
-  }
+    "scanOrder": 2,
+    "driver": "driver.js",
+    "skills": ".claude",
+    "shortName": "Claude"
+  },
+  "capabilities": [
+    "harness"
+  ],
+  "dependencies": []
 }

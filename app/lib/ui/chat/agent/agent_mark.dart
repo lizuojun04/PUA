@@ -1,23 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../plugins/agent_brands.dart';
 import '../../theme/theme.dart';
 import '../empty_actions.dart' show quietCardRim, quietChipFill;
 
 ({String asset, bool mono})? agentMarkOf(String id, {String label = ''}) {
-  final name = switch (id) {
-    AgentMark.dshId || 'acp:dsh' => 'dsh',
-    'claude' => 'claude',
-    'codex' => 'codex',
-    'acp:agy' => 'antigravity',
-    'acp:opencode' => 'opencode',
-    'acp:pi' => 'pi',
-    'acp:kimi' => 'kimi',
-    'acp:zcode' => 'zcode',
-    _ when label.trim().toLowerCase() == 'goose' => 'goose',
-    _ => null,
-  };
-  if (name == null) return null;
-  return (asset: 'assets/agents/$name.png', mono: const {'opencode', 'pi', 'goose'}.contains(name));
+  final brand = agentBrands[id] ??
+      (label.trim().toLowerCase() == 'goose' ? const AgentBrand('Goose', 'goose', mono: true) : null);
+  if (brand == null) return null;
+  return (asset: 'assets/agents/${brand.icon}.png', mono: brand.mono);
 }
 
 class AgentMark extends StatelessWidget {

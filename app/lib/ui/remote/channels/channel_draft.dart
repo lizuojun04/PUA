@@ -37,9 +37,9 @@ class ChannelDraft extends ChangeNotifier {
       fill(channelPresets.first);
     } else {
       preset = presetOf(channel);
-      piProvider = channel.piProvider;
+      modelProvider = channel.modelProvider;
       _savedEndpoints = channel.endpoints;
-      _savedPi = channel.piProvider;
+      _savedProvider = channel.modelProvider;
       name.text = channel.name;
       note.text = channel.note;
       endpoints.addAll([for (final entry in channel.endpoints.entries) _endpoint(entry.key, entry.value)]);
@@ -65,9 +65,9 @@ class ChannelDraft extends ChangeNotifier {
 
   ChannelPreset? preset;
 
-  String? piProvider;
+  String? modelProvider;
   Map<String, String>? _savedEndpoints;
-  String? _savedPi;
+  String? _savedProvider;
   var _otherSlots = const <String, String>{};
   final name = TextEditingController();
   final note = TextEditingController();
@@ -88,7 +88,7 @@ class ChannelDraft extends ChangeNotifier {
     final named = name.text.trim();
     if (named.isEmpty || named == this.preset?.name) name.text = preset?.name ?? '';
     this.preset = preset;
-    piProvider = preset?.piProvider;
+    modelProvider = preset?.modelProvider;
     _dropEndpoints();
     endpoints.addAll([
       if (preset == null)
@@ -112,10 +112,10 @@ class ChannelDraft extends ChangeNotifier {
     final match = presetOfEndpoints(map);
     if (_savedEndpoints case final saved? when mapEquals(map, saved)) {
       preset = match;
-      piProvider = _savedPi;
+      modelProvider = _savedProvider;
     } else if (match != preset) {
       preset = match;
-      piProvider = match?.piProvider;
+      modelProvider = match?.modelProvider;
     }
   }
 

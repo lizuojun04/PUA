@@ -1,9 +1,10 @@
 import { join } from 'node:path';
 import { expandTilde, readJsonQuiet, resolveHome, isRecord } from '../../oauth-files.js';
 import { AgentError } from '../../errors.js';
-import { openCodeListener } from '../../native-agent.js';
+import { openCodeListener } from './native.js';
 
 export const policy = {
+  mcpTables: (data, project) => [{ project, table: data.mcp }],
   mcpSources({ add, home, env, channel, projects }) {
     const configs = (folder, project) => {
       for (const name of ['opencode.json', 'opencode.jsonc']) add(join(folder, name), project, 'jsonc');

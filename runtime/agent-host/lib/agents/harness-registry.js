@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { HostExtensions } from './host-extensions.js';
 import { SharedAcp } from './shared-acp.js';
 import { adapterPolicy } from './harness-policy.js';
 import { AgentError } from './errors.js';
@@ -32,13 +33,13 @@ export function presetCommand(spec, options) {
 export async function bundledHarnesses() {
   const module = await import('../vendor/agent-backends/agent-backends.mjs');
   const ACP_PRESETS = [...bundledPlugins.values()].filter(p => p.acp && !p.policy?.peer).map(p => p.acp);
-  return { ...module, ACP_PRESETS };
+  return { ...module, ACP_PRESETS, checkInstalledBeforeInstall: true };
 }
 
-export const vendorReady = module => Boolean(module?.acquireCodexHub);
 export const phoneRuntime = () => Boolean(process.env.DSH_GO_RUNTIME_ROOT?.trim());
 
 export class HarnessRegistry {
+  extensions = new HostExtensions();
   backends = new Map();
   #policies = new Map();
   #pool = new SharedAcp();
@@ -117,7 +118,8 @@ export class HarnessRegistry {
     }
     for (const adapter of entries) this.register(adapter);
     const installs = await loadHostPlugins(root, {
-      module, preset, register: (adapter, policy) => this.register(adapter, policy),
+      module, preset, extensions: this.extensions,
+      register: (adapter, policy, scope) => this.register(scope.protect(adapter), scope.protect(policy)),
       report: report ?? ((dir, reason) => process.emitWarning(dir + ': ' + reason)),
     });
     this.module = installs.size ? Object.create(module, { installs: { value: installs } }) : module;
@@ -125,9 +127,12 @@ export class HarnessRegistry {
   }
   all() { return [...this.backends.values()]; }
   async dispose() {
+    this.extensions.abort();
     await this.#pool.dispose();
     if (this.#inbox) await rm(this.#inbox, { recursive: true, force: true });
-    await Promise.all(this.all().map(adapter => adapter.dispose?.()));
-    for (const policy of this.#policies.values()) await policy.disposeModule?.(this.module);
+    try {
+      await Promise.all(this.all().map(adapter => adapter.dispose?.()));
+      for (const policy of this.#policies.values()) await policy.disposeModule?.(this.module);
+    } finally { await this.extensions.close(); }
   }
 }

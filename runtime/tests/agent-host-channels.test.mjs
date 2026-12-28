@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createAgentCommands, runAgentCommand } from '../agent-host/lib/agents/commands.js';
 import { AgentHub } from '../agent-host/lib/agents/hub.js';
-import { resolveAcpChannelEnv, resolveDshArgs } from '../agent-host/lib/agents/acp-env.js';
+import { resolveDshArgs } from '../agent-host/lib/agents/harnesses/dsh/channel.js';
+import { resolveAcpChannelEnv } from '../agent-host/lib/agents/acp-env.js';
 
 const vendor = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
 const KEY = 'dsh-test-key-0000000000wxyz';
@@ -127,7 +128,7 @@ test('a channel fits the agents its protocols reach; a one-route agent runs on i
 
 test('pi holds a channel as its own provider key or as a custom endpoint, and lets either go', async t => {
   const f = fixture(t);
-  await f.run({ op: 'channel-save', ...DEEPSEEK, piProvider: 'deepseek', key: KEY });
+  await f.run({ op: 'channel-save', ...DEEPSEEK, modelProvider: 'deepseek', key: KEY });
   const on = await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'acp:pi', on: true });
   assert.deepEqual(on.result.channel.uses, ['acp:pi']);
   assert.deepEqual(f.piAuth(), { deepseek: { type: 'api_key', key: KEY } });
@@ -135,7 +136,7 @@ test('pi holds a channel as its own provider key or as a custom endpoint, and le
   await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'acp:pi', on: false });
   assert.deepEqual(f.piAuth(), {});
 
-  await f.run({ op: 'channel-save', name: 'Gateway', endpoints: {}, piProvider: 'gateway', key: OTHER });
+  await f.run({ op: 'channel-save', name: 'Gateway', endpoints: {}, modelProvider: 'gateway', key: OTHER });
   assert.equal((await f.run({ op: 'channel-use', channelId: 'gateway', backend: 'acp:pi', on: true })).error.code, 'channel-unfit');
   assert.deepEqual(f.piAuth(), {});
   assert.deepEqual((await f.run({ op: 'channels' })).result.channels.find(each => each.id === 'gateway').fits, []);
@@ -150,10 +151,10 @@ test('pi holds a channel as its own provider key or as a custom endpoint, and le
 
 test('a changed key reaches every agent that uses the channel', async t => {
   const f = fixture(t);
-  await f.run({ op: 'channel-save', ...DEEPSEEK, piProvider: 'deepseek', key: KEY });
+  await f.run({ op: 'channel-save', ...DEEPSEEK, modelProvider: 'deepseek', key: KEY });
   await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'claude', on: true });
   await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'acp:pi', on: true });
-  const edited = await f.run({ op: 'channel-save', channelId: 'deepseek', ...DEEPSEEK, models: ['deepseek-reasoner'], piProvider: 'deepseek', key: NEW_KEY });
+  const edited = await f.run({ op: 'channel-save', channelId: 'deepseek', ...DEEPSEEK, models: ['deepseek-reasoner'], modelProvider: 'deepseek', key: NEW_KEY });
   assert.deepEqual([edited.result.channel.uses, edited.result.channel.keyTail], [['claude', 'acp:pi'], '$new']);
   const row = f.native('claude').channels[0];
   assert.deepEqual([f.token(row.tokenRef), row.env.ANTHROPIC_MODEL], [NEW_KEY, 'deepseek-reasoner']);

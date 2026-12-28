@@ -1,139 +1,27 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { accessSync, constants, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { stripVTControlCharacters } from 'node:util';
 import { adapterPolicy } from './harness-policy.js';
-import { injectNodeDir, pathKeyOf, splitPathEnv } from './cli-env.js';
+import { injectNodeDir } from './cli-env.js';
 import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 
-const DEVICE_URL = 'https://auth.openai.com/codex/device';
-const LOGIN_TIMEOUT_MS = 15 * 60_000;
-const MAX_OUTPUT = 64 * 1024;
-const STOP_GRACE_MS = 1000;
-const CODEX = { backend: 'codex', method: 'device-code', command: 'codex login --device-auth', login: true };
-const CLAUDE = { backend: 'claude', method: 'paste-code', command: 'claude auth login', login: true };
-const AGY = { backend: 'acp:agy', method: 'paste-code', command: 'agy acp --login', login: true };
-const KIMI = { backend: 'acp:kimi', method: 'device-code', command: 'kimi login', login: true };
-const PI = { backend: 'acp:pi', method: 'providers', command: 'pi auth login', login: true };
-const VIEWS = { codex: CODEX, claude: CLAUDE, 'acp:agy': AGY, 'acp:kimi': KIMI, 'acp:pi': PI };
-const PI_HELPER = fileURLToPath(new URL('./pi-auth.js', import.meta.url));
-const PI_OWNED = 'pua-';
-const PI_LIST_TIMEOUT_MS = 30_000;
-const PI_LINE_MAX = 1 << 20;
-const SIGN_IN_HOSTS = { claude: ['claude.com', 'claude.ai', 'platform.claude.com'], 'acp:agy': ['accounts.google.com'] };
-const outputTail = output => output.split(/\r?\n/).map(cleanAgentDiagnostic)
-  .filter(line => line.trim()).slice(-20);
+import { bundledPlugins } from './harness-plugins.js';
+import { hostCommand, outputTail, stopOnAbort, LOGIN_TIMEOUT_MS, MAX_OUTPUT, unfinished } from './login-process.js';
 
-function stopOnAbort(child, signal, timeoutMs) {
-  let killTimer, closed = false, stopped = false, finish;
-  const done = new Promise(resolve => { finish = resolve; });
-  const terminate = name => {
-    if (!child.pid) return;
-    try {
-      process.kill(-child.pid, name);
-    } catch (error) { if (error.code !== 'ESRCH') child.emit('error', error); }
-  };
-  const groupAlive = () => {
-    try { process.kill(-child.pid, 0); return true; }
-    catch (error) { return error.code !== 'ESRCH'; }
-  };
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    terminate('SIGTERM');
-    killTimer = setTimeout(() => {
-      killTimer = undefined;
-      terminate('SIGKILL');
-      if (closed) finish();
-    }, STOP_GRACE_MS);
-    killTimer.unref?.();
-  };
-  const timeout = setTimeout(stop, timeoutMs);
-  timeout.unref?.();
-  child.once('close', () => {
-    closed = true;
-    clearTimeout(timeout);
-    signal.removeEventListener('abort', stop);
-    if (killTimer && child.pid && groupAlive()) { killTimer.ref?.(); return; }
-    clearTimeout(killTimer);
-    finish();
-  });
-  if (signal.aborted) stop();
-  else signal.addEventListener('abort', stop, { once: true });
-  return { stop, done, get stopped() { return stopped; } };
-}
-
-function launchableFromFile(file) {
-  try {
-    if (!statSync(file).isFile()) return undefined;
-    accessSync(file, constants.X_OK);
-    const target = realpathSync(file);
-    return /\.[cm]?js$/i.test(target) ? [process.execPath, target] : [file];
-  } catch {
-    return undefined;
-  }
-}
-
-function hostCommand(name, label, { overridePath, env, locateExecutable } = {}) {
-  if (overridePath) {
-    const resolved = launchableFromFile(overridePath);
-    if (resolved) return resolved;
-    throw new AgentError('not-installed', `configured ${label} executable was not found: ${overridePath}`);
-  }
-  const effectiveEnv = env ?? process.env;
-  const rawPath = effectiveEnv[pathKeyOf(effectiveEnv)] ?? '';
-  if (rawPath !== '' && typeof locateExecutable === 'function') {
-    try {
-      const found = locateExecutable(name, { env: effectiveEnv });
-      for (const candidate of [found?.shimTarget, found?.executablePath]) {
-        if (!candidate) continue;
-        const resolved = launchableFromFile(candidate);
-        if (resolved) return resolved;
-      }
-    } catch {  }
-  }
-  for (const directory of splitPathEnv(rawPath)) {
-    const resolved = launchableFromFile(join(directory, name));
-    if (resolved) return resolved;
-  }
-  throw new AgentError('not-installed', `install ${label} on this host before signing in`);
-}
-
-function commandOf(backend, bundledClaude, options = {}) {
-  if (backend === 'acp:kimi') return hostCommand('kimi', 'Kimi Code', options);
-  const { loginCommand } = adapterPolicy(backend);
-  if (loginCommand) return hostCommand(...loginCommand, options);
-  if (backend === 'codex') return hostCommand('codex', 'Codex', options);
-  if (backend === 'acp:agy') return hostCommand('agy', 'agy', options);
-  if (backend === 'acp:pi') {
-    if (options.overridePath) {
-      const base = basename(options.overridePath).toLowerCase();
-      if (/^pi-acp(?:\.(?:[cm]?js))?$/.test(base)) {
-        const dir = dirname(options.overridePath);
-        const resolved = launchableFromFile(join(dir, 'pi'));
-        if (resolved) return resolved;
-        return hostCommand('pi', 'pi', { ...options, overridePath: undefined });
-      }
-    }
-    return hostCommand('pi', 'pi', options);
-  }
-  try {
-    return hostCommand('claude', 'Claude Code', options);
-  } catch (error) {
-    if (options.overridePath) throw error;
-    const file = bundledClaude?.();
-    if (file) return [file];
-    throw error;
-  }
+const flows = new Map([...bundledPlugins].flatMap(([id, p]) => p.services.login ? [[id, p.services.login]] : []));
+function commandOf(backend, fallback, options) {
+  const flow = flows.get(backend);
+  if (flow?.resolve) return flow.resolve(options, fallback);
+  const executable = flow?.executable ?? adapterPolicy(backend).loginCommand;
+  if (!executable) throw new AgentError('unsupported', 'No login executable');
+  return hostCommand(...executable, options);
 }
 
 async function checkStatus(backend, [file, ...args], signal, job, env) {
   const effectiveEnv = env ?? process.env;
-  if (backend === 'codex' && ['OPENAI_API_KEY', 'CODEX_API_KEY'].some(name => effectiveEnv[name]?.trim())) return 'ok';
-  const argv = backend === 'codex' ? ['login', 'status'] : backend === 'claude' ? ['auth', 'status'] : ['login', '--status'];
+  const flow = flows.get(backend);
+  if (flow.signedIn?.(effectiveEnv)) return 'ok';
+  const argv = flow.status;
   const spawnEnv = injectNodeDir(effectiveEnv);
   return new Promise(resolve => {
     const child = spawn(file, [...args, ...argv], { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: spawnEnv });
@@ -155,60 +43,12 @@ async function checkStatus(backend, [file, ...args], signal, job, env) {
       let auth = 'unknown';
       if (!failed && !stopping.stopped) {
         if (code === 0) auth = 'ok';
-        else if (backend === 'codex'
-          ? code === 1 && stripVTControlCharacters(`${stdout}${stderr}`).trim() === 'Not logged in'
-          : code === 1) auth = 'missing';
+        else if (code === 1 && (flow.missing?.(stdout + stderr) ?? true)) auth = 'missing';
       }
       resolve(auth);
     });
   });
 }
-
-function deviceChallenge(output) {
-  const text = stripVTControlCharacters(output);
-  const url = /Open this link in your browser[^\n]*\n[ \t]+(\S+)[ \t]*\r?\n/.exec(text)?.[1];
-  const code = /Enter this one-time code[^\n]*\n[ \t]+(\S+)[ \t]*\r?\n/.exec(text)?.[1];
-  if (url === undefined || code === undefined) return undefined;
-  return url === DEVICE_URL && /^[A-Za-z0-9-]{1,128}$/.test(code) ? { url, code } : null;
-}
-
-const linkChallenge = hosts => output => {
-  const url = /(https?:\/\/\S+)[ \t]*\r?\n/.exec(stripVTControlCharacters(output))?.[1];
-  if (url === undefined) return undefined;
-  return url.startsWith('https://') && URL.canParse(url) && hosts.includes(new URL(url).hostname) ? { url, input: 'code' } : null;
-};
-
-function kimiChallenge(output) {
-  const text = stripVTControlCharacters(output);
-  const match = /Kimi device login: (\S+)\s+[^\n]*enter code: ([\w-]+)\r?\n/.exec(text);
-  if (!match) return undefined;
-  const [, url, code] = match;
-  if (!URL.canParse(url) || !url.startsWith('https://') || !/(^|\.)kimi\.(com|ai)$/.test(new URL(url).hostname)) return null;
-  return { url, code };
-}
-
-async function acpLogout([command, ...args], env) {
-  const { withAcpAgent } = await import('../vendor/agent-backends/agent-backends.mjs');
-  try {
-    await withAcpAgent({ command, args: [...args, 'acp'], env: injectNodeDir(env) }, { debug() {} },
-      async (connection, init, signal) => {
-        if (!init.agentCapabilities?.auth?.logout)
-          throw new AgentError('unsupported', 'This version does not advertise ACP logout.');
-        await connection.request('logout', {}, undefined, undefined, signal);
-      });
-    return { code: 0 };
-  } catch (error) {
-    if (error instanceof AgentError) throw error;
-    throw new AgentError('auth-command-failed', 'ACP sign-out failed on this host.');
-  }
-}
-
-const FLOWS = {
-  'acp:kimi': { args: ['login'], stdin: 'ignore', challenge: kimiChallenge },
-  codex: { args: ['login', '--device-auth'], stdin: 'ignore', challenge: deviceChallenge },
-  claude: { args: ['auth', 'login'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS.claude) },
-  'acp:agy': { args: ['acp', '--login'], stdin: 'pipe', challenge: linkChallenge(SIGN_IN_HOSTS['acp:agy']) },
-};
 
 function pastedCode(value) {
   const code = typeof value === 'string' ? value.trim() : '';
@@ -218,75 +58,31 @@ function pastedCode(value) {
   return code;
 }
 
-function readLines(stream, read) {
-  let rest = '';
-  stream.setEncoding('utf8').on('data', text => {
-    const lines = (rest + text).split('\n');
-    rest = lines.pop().slice(-PI_LINE_MAX);
-    for (const line of lines) {
-      try { read(JSON.parse(line)); } catch {  }
-    }
-  });
-}
-
-function piProviders(line) {
-  const rows = Array.isArray(line?.providers) && line.providers.every(row => typeof row?.id === 'string') ? line.providers : undefined;
-  if (rows === undefined) return { auth: 'unknown', providers: [] };
-  return { auth: rows.some(row => row.state === 'ready') ? 'ready' : 'missing', providers: rows.filter(row => !row.id.startsWith(PI_OWNED)) };
-}
-
-const httpsUrl = url => (typeof url === 'string' && url.startsWith('https://') && URL.canParse(url) ? url : undefined);
-const plain = text => (typeof text === 'string' ? stripVTControlCharacters(text) : undefined);
-
-const piPrompt = ({ type, message, placeholder, options }) => ({
-  type: type === 'manual_code' ? 'code' : type, message: plain(message),
-  ...(placeholder ? { placeholder: plain(placeholder) } : {}),
-  ...(type === 'select' ? { options: options.map(({ id, label, description }) => ({ id, label: plain(label), ...(description ? { description: plain(description) } : {}) })) } : {}),
-});
-
-function piEvent(job, event) {
-  if (event.type === 'auth_url' || event.type === 'device_code') {
-    const url = httpsUrl(event.type === 'auth_url' ? event.url : event.verificationUri);
-    job.challenge = { ...(url ? { url } : {}), ...(event.type === 'device_code' ? { code: plain(event.userCode) } : {}) };
-    if (job.challenge.code) job.secrets.push(job.challenge.code);
-    job.message = plain(event.instructions);
-  } else job.message = plain(event.message);
-}
-
-const redact = (job, text) => job.secrets.reduce((result, secret) => result.replaceAll(secret, '[redacted]'), text);
-
-const piView = (list, job) => ({
-  ...PI, ...list,
-  ...(job ? {
-    loginId: job.id, provider: job.provider, state: job.state, ...job.challenge,
-    ...(job.message ? { message: job.message } : {}),
-    ...(job.prompt ? { prompt: piPrompt(job.prompt) } : {}),
-    ...(job.error ? { error: job.error } : {}),
-  } : {}),
-});
-
-const view = job => ({ ...VIEWS[job.backend], loginId: job.id, state: job.state, ...job.challenge,
+const view = job => ({ ...flows.get(job.backend).view, loginId: job.id, state: job.state, ...job.challenge,
   ...(job.error ? { error: job.error } : {}), ...(job.tail ? { tail: job.tail } : {}) });
-const unfinished = job => job?.state === 'starting' || job?.state === 'waiting';
-
 export class AgentLogin {
   #jobs = new Map();
   #checks = new Set();
-  #piList;
-  #piAsksMore = new Set();
+  #accounts = new Map();
   #onComplete;
-  #bundledClaude;
+  #fallbacks;
   #resolveOverride;
   #resolveEnv;
   #locateExecutable;
   #stop = new AbortController();
 
-  constructor({ onComplete, bundledClaude, resolveOverride, resolveEnv, locateExecutable } = {}) {
+  constructor({ onComplete, fallbacks = {}, resolveOverride, resolveEnv, locateExecutable } = {}) {
     this.#onComplete = onComplete;
-    this.#bundledClaude = bundledClaude;
+    this.#fallbacks = fallbacks;
     this.#resolveOverride = resolveOverride;
     this.#resolveEnv = resolveEnv;
     this.#locateExecutable = locateExecutable;
+    for (const [id, flow] of flows) {
+      if (flow.create) this.#accounts.set(id, flow.create({
+        _jobs: this.#jobs, _checks: this.#checks, _stop: this.#stop, _onComplete: onComplete,
+        _options: backend => this.#options(backend),
+      }));
+    }
   }
 
   #options(backend) {
@@ -298,9 +94,9 @@ export class AgentLogin {
     };
   }
 
-  codexFile() {
-    return commandOf('codex', this.#bundledClaude, this.#options('codex'))[0];
-  }
+  executable(backend) { return commandOf(backend, this.#fallbacks[backend], this.#options(backend))[0]; }
+
+  providers(backend) { return this.#accounts.get(backend); }
 
   finished(backend) { return this.#jobs.get(backend)?.done; }
 
@@ -323,18 +119,18 @@ export class AgentLogin {
   }
 
   installed(backend) {
-    try { return Boolean(commandOf(backend, this.#bundledClaude, this.#options(backend))); } catch { return false; }
+    try { return Boolean(commandOf(backend, this.#fallbacks[backend], this.#options(backend))); } catch { return false; }
   }
 
   async auth(backend, action, loginId, force = false, code = undefined, provider = undefined, type = undefined) {
     const { account } = adapterPolicy(backend);
     if (account) return account({ backend, action, provider, env: this.#options(backend).env,
       signOut: args => this.#signOut(backend, args) });
-    if (!Object.hasOwn(VIEWS, backend)) throw new AgentError('unsupported', 'this backend has no host login');
-    if (backend === 'acp:pi') return this.#pi(action, loginId, code, provider, type);
+    if (!flows.has(backend)) throw new AgentError('unsupported', 'this backend has no host login');
+    if (this.#accounts.has(backend)) return this.#accounts.get(backend).auth(action, loginId, code, provider, type);
     if (action === 'logout') {
-      await this.#signOut(backend, backend === 'claude' ? ['auth', 'logout'] : ['logout']);
-      return { ...VIEWS[backend], state: 'completed', auth: 'missing' };
+      await this.#signOut(backend, flows.get(backend).logout ?? ['logout']);
+      return { ...flows.get(backend).view, state: 'completed', auth: 'missing' };
     }
     if (loginId !== undefined || action === 'cancel' || action === 'submit') {
       const job = this.#jobs.get(backend);
@@ -351,22 +147,22 @@ export class AgentLogin {
     const current = this.#jobs.get(backend);
     const options = this.#options(backend);
     if (action === 'status') {
-      if (backend === 'acp:kimi') return unfinished(current) ? view(current) : { ...KIMI, auth: 'unknown' };
+      if (!flows.get(backend).status) return unfinished(current) ? view(current) : { ...flows.get(backend).view, auth: 'unknown' };
       let auth = 'unknown';
       if (!unfinished(current)) {
-        const check = checkStatus(backend, commandOf(backend, this.#bundledClaude, options), this.#stop.signal, undefined, options.env);
+        const check = checkStatus(backend, commandOf(backend, this.#fallbacks[backend], options), this.#stop.signal, undefined, options.env);
         this.#checks.add(check);
         auth = await check;
         this.#checks.delete(check);
       }
       const active = this.#jobs.get(backend);
-      return unfinished(active) ? { ...view(active), auth: 'unknown' } : { ...VIEWS[backend], auth };
+      return unfinished(active) ? { ...view(active), auth: 'unknown' } : { ...flows.get(backend).view, auth };
     }
-    const command = commandOf(backend, this.#bundledClaude, options);
+    const command = commandOf(backend, this.#fallbacks[backend], options);
     if (unfinished(current)) throw new AgentError('auth-busy', `${backend} is already signing in`);
     const job = { id: randomUUID(), backend, state: 'starting', env: options.env };
     this.#jobs.set(backend, job);
-    if (backend !== 'codex') {
+    if (!flows.get(backend).checkBeforeLogin) {
       this.#start(job, command);
       await Promise.race([job.prompted, job.done]);
       return view(job);
@@ -378,7 +174,7 @@ export class AgentLogin {
     if (auth === 'ok') {
       if (!force) {
         this.#jobs.delete(backend);
-        throw new AgentError('auth-already-signed-in', 'Codex is already signed in on this host');
+        throw new AgentError('auth-already-signed-in', flows.get(backend).executable[1] + ' is already signed in on this host');
       }
       job.checking = this.#logout(job, command);
       const result = await job.checking;
@@ -397,7 +193,7 @@ export class AgentLogin {
   }
 
   async #submit(job, value) {
-    if (FLOWS[job.backend].stdin !== 'pipe') throw new AgentError('unsupported', 'this login takes no code');
+    if (flows.get(job.backend).stdin !== 'pipe') throw new AgentError('unsupported', 'this login takes no code');
     const code = pastedCode(value);
     if (job.state !== 'waiting') return view(job);
     if (!job.submitted) {
@@ -414,11 +210,11 @@ export class AgentLogin {
   async #signOut(backend, args) {
     if (this.signingIn(backend)) throw new AgentError('auth-busy', 'Sign-in is in progress.');
     const options = this.#options(backend);
-    const command = commandOf(backend, this.#bundledClaude, options);
+    const command = commandOf(backend, this.#fallbacks[backend], options);
     const job = { backend, state: 'starting', env: options.env };
     this.#jobs.set(backend, job);
     try {
-      job.done = backend === 'acp:kimi' ? acpLogout(command, options.env ?? process.env) : this.#logout(job, command, args);
+      job.done = flows.get(backend)?.signOut ? flows.get(backend).signOut(command, options.env ?? process.env) : this.#logout(job, command, args);
       const result = await job.done;
       if (result.code !== 0) throw new AgentError('auth-command-failed', 'Sign-out failed on this host.');
       this.#onComplete?.(backend);
@@ -447,7 +243,7 @@ export class AgentLogin {
   }
 
   #start(job, [file, ...args]) {
-    const flow = FLOWS[job.backend];
+    const flow = flows.get(job.backend);
     const child = spawn(file, [...args, ...flow.args], { detached: true, stdio: [flow.stdin, 'pipe', 'pipe'], env: injectNodeDir(job.env ?? process.env) });
     job.child = child;
     const stopping = stopOnAbort(child, this.#stop.signal, LOGIN_TIMEOUT_MS);
@@ -492,155 +288,6 @@ export class AgentLogin {
         resolve();
       });
     });
-  }
-
-  async #pi(action, loginId, code, provider, type) {
-    const entry = commandOf('acp:pi', undefined, this.#options('acp:pi')).at(-1);
-    if (loginId !== undefined || action === 'submit' || action === 'cancel') {
-      const job = this.#jobs.get('acp:pi');
-      if (job === undefined || job.id !== loginId) throw new AgentError('auth-flow-not-found', 'this login is no longer current');
-      if (action === 'submit') await this.#piAnswer(job, code);
-      if (action === 'cancel' && job.state === 'waiting') await this.#piCancel(job);
-      return piView(this.#piList ??= await this.#piListing(entry), job);
-    }
-    if (action === 'status') {
-      this.#piList = await this.#piListing(entry);
-      const running = this.#jobs.get('acp:pi');
-      return piView(this.#piList, unfinished(running) ? running : undefined);
-    }
-    if (!provider) throw new AgentError('bad-request', 'provider is required');
-    if (action === 'logout') {
-      const line = await this.#piRun(entry, ['logout', provider]);
-      this.#piList = await this.#piListing(entry);
-      if (!line.done) throw new AgentError('auth-command-failed', cleanAgentDiagnostic(String(line.error ?? 'pi did not sign out')));
-      this.#onComplete?.('acp:pi');
-      return piView(this.#piList);
-    }
-    if (unfinished(this.#jobs.get('acp:pi'))) throw new AgentError('auth-busy', 'acp:pi is already signing in');
-    this.#piList = await this.#piListing(entry);
-    if (this.#piList.auth === 'unknown') throw new AgentError('auth-command-failed', 'pi\'s SDK could not be loaded on this host');
-    const offered = this.#piList.providers.find(row => row.id === provider);
-    if (offered === undefined) throw new AgentError('unknown-provider', `pi has no sign-in for ${provider}`);
-    const method = type ?? (offered.signIn ? 'oauth' : 'api_key');
-    if (!(method === 'oauth' ? offered.signIn : offered.apiKey)) throw new AgentError('bad-request', `${provider} has no ${method} login`);
-    if (unfinished(this.#jobs.get('acp:pi'))) throw new AgentError('auth-busy', 'acp:pi is already signing in');
-    const job = this.#piStart(entry, provider, method);
-    await Promise.race([job.step, job.done]);
-    return piView(this.#piList, job);
-  }
-
-  async #piCancel(job) {
-    job.cancelled = true;
-    job.child.stdin.end();
-    const deaf = setTimeout(job.stop, STOP_GRACE_MS * 5);
-    await job.done;
-    clearTimeout(deaf);
-  }
-
-  async piKeyProviders() {
-    let entry;
-    try { entry = commandOf('acp:pi', undefined, this.#options('acp:pi')).at(-1); } catch { return undefined; }
-    this.#piList ??= await this.#piListing(entry);
-    if (this.#piList.auth === 'unknown') return undefined;
-    return new Set(this.#piList.providers.filter(row => row.apiKey && !this.#piAsksMore.has(row.id)).map(row => row.id));
-  }
-
-  async piApiKey(provider, key) {
-    const entry = commandOf('acp:pi', undefined, this.#options('acp:pi')).at(-1);
-    if (unfinished(this.#jobs.get('acp:pi'))) throw new AgentError('auth-busy', 'acp:pi is already signing in');
-    const job = this.#piStart(entry, provider, 'api_key');
-    await Promise.race([job.step, job.done]);
-    if (job.prompt?.type === 'secret') await this.#piAnswer(job, key);
-    if (job.state === 'waiting') {
-      await this.#piCancel(job);
-      this.#piAsksMore.add(provider);
-      return false;
-    }
-    if (job.state === 'failed') throw new AgentError('auth-command-failed', job.error);
-    return true;
-  }
-
-  async #piAnswer(job, value) {
-    if (job.state !== 'waiting') return;
-    if (typeof value !== 'string' || value.length > 16 * 1024) throw new AgentError('bad-request', 'code must be a string under 16 KB');
-    const prompt = job.prompt;
-    if (prompt === undefined) throw new AgentError('bad-request', 'this login is not asking for anything now');
-    if (prompt.type === 'select') {
-      if (!prompt.options.some(option => option.id === value)) throw new AgentError('bad-request', 'code must be one of the prompt\'s option ids');
-    } else if (value) {
-      let param = null;
-      try { param = new URL(value).searchParams.get('code'); } catch {  }
-      job.secrets.push(...[value, value.trim(), param].filter(Boolean));
-    }
-    delete job.prompt;
-    job.next();
-    job.child.stdin.write(`${JSON.stringify({ answer: prompt.id, value })}\n`);
-    await Promise.race([job.step, job.done]);
-  }
-
-  #piStart(entry, provider, type) {
-    const job = { id: randomUUID(), backend: 'acp:pi', provider, state: 'waiting', secrets: [] };
-    this.#jobs.set('acp:pi', job);
-    const child = spawn(process.execPath, [PI_HELPER, entry, 'login', provider, type],
-      { detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
-    job.child = child;
-    const stopping = stopOnAbort(child, this.#stop.signal, LOGIN_TIMEOUT_MS);
-    job.stop = stopping.stop;
-    child.stdin.on('error', () => {});
-    let stepped;
-    job.next = () => { job.step = new Promise(resolve => { stepped = resolve; }); };
-    job.next();
-    let ended, stderr = '';
-    readLines(child.stdout, line => {
-      if (line.prompt) {
-        job.prompt = line.prompt;
-        stepped();
-      } else if (line.step) stepped();
-      else if (line.withdrawn !== undefined && line.withdrawn === job.prompt?.id) delete job.prompt;
-      else if (line.event) piEvent(job, line.event);
-      else if (line.done || line.error) ended = line;
-    });
-    child.stderr.setEncoding('utf8').on('data', text => { stderr = (stderr + text).slice(-MAX_OUTPUT); });
-    child.on('error', error => { stderr += `\n${error.message}`; });
-    job.done = new Promise(resolve => {
-      child.once('close', async () => {
-        await stopping.done;
-        for (const key of ['child', 'stop', 'challenge', 'message', 'prompt']) delete job[key];
-        job.state = job.cancelled ? 'cancelled' : ended?.done ? 'done' : 'failed';
-        if (job.state === 'failed') {
-          const reason = stopping.stopped ? 'the sign-in timed out' : String(ended?.error ?? outputTail(stderr).at(-1) ?? 'pi stopped signing in');
-          job.error = cleanAgentDiagnostic(redact(job, reason));
-        }
-        delete job.secrets;
-        if (job.state === 'done') {
-          this.#piList = await this.#piListing(entry);
-          this.#onComplete?.('acp:pi');
-        }
-        resolve();
-      });
-    });
-    return job;
-  }
-
-  #piRun(entry, args) {
-    const run = new Promise(resolve => {
-      const child = spawn(process.execPath, [PI_HELPER, entry, ...args],
-        { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
-      const stopping = stopOnAbort(child, this.#stop.signal, PI_LIST_TIMEOUT_MS);
-      let last = {};
-      readLines(child.stdout, line => { last = line; });
-      child.on('error', () => {});
-      child.once('close', async () => {
-        await stopping.done;
-        resolve(last);
-      });
-    });
-    this.#checks.add(run);
-    return run.finally(() => this.#checks.delete(run));
-  }
-
-  async #piListing(entry) {
-    return piProviders(await this.#piRun(entry, ['list']));
   }
 
   async dispose() {

@@ -21,7 +21,8 @@ export async function plugins(action = 'list') {
   const installed = pluginManifests(root, (dir, reason) => console.error(stripVTControlCharacters(dir + ' · ' + reason)));
   for (const id of bundledPlugins.keys()) console.log('Bundled   ' + id);
   for (const { manifest } of installed) {
-    if (manifest.harness) console.log('Host      ' + manifest.id + '  ' + manifest.name);
+    if (manifest.harness || manifest.provider || manifest.panels)
+      console.log('Host      ' + manifest.id + '  ' + manifest.name + '  ' + manifest.capabilities.join(', '));
   }
   for (const p of clientPlugins()) console.log('Client    ' + p.id + '  ' + p.name);
 }

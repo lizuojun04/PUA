@@ -1,3 +1,4 @@
+import { bundledPlugins } from '../agents/harness-plugins.js';
 import { cleanAgentDiagnostic } from '../agents/diagnostics.js';
 import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
@@ -9,7 +10,10 @@ function workspace(path) {
 
 const operations = { install: 'Installation', version: 'Version install', update: 'Update',
   reload: 'Reload', uninstall: 'Uninstall', login: 'Sign-in' };
-const labels = { codex: 'Codex', claude: 'Claude', 'acp:agy': 'Antigravity', 'acp:dsh': 'DSH', 'acp:kimi': 'Kimi Code' };
+const label = id => {
+  const plugin = bundledPlugins.get(id);
+  return plugin?.shortName ?? plugin?.name ?? id;
+};
 
 export class NotificationEvents {
   sessions = new Map();
@@ -20,7 +24,7 @@ export class NotificationEvents {
   signIn(id, job) {
     if (job.logout) return;
     job.token = randomUUID();
-    this.send({ group: 'auth', event: 'Sign-in required', attention: true, token: job.token, agent: labels[id] || id });
+    this.send({ group: 'auth', event: 'Sign-in required', attention: true, token: job.token, agent: label(id) });
   }
 
   maintenance(backend, job, { ok, durationMs }) {
@@ -32,7 +36,7 @@ export class NotificationEvents {
     const version = job.version || (job.kind === 'update' && info?.latest);
     this.send({ group: job.kind === 'login' ? 'auth' : 'maintenance',
       event: action + (ok ? ' completed' : ' failed'), error: !ok,
-      agent: backend.descriptor?.label || labels[backend.id] || backend.id,
+      agent: backend.descriptor?.label || label(backend.id),
       title: version && [info?.current, version].filter(Boolean).join(' → '),
       duration: durationMs });
   }
@@ -178,7 +182,7 @@ export class NotificationEvents {
           }
           break;
         case 'rate-limit':
-          if (live.backendId === 'acp:agy') break;
+          if (bundledPlugins.get(live.backendId)?.notifications?.externalQuota) break;
           for (const w of e.info.windows)
             this.quota(live.label, live.backendId, w.name, Math.round((1 - w.utilization) * 100), w.resetsAt);
           break;
@@ -194,10 +198,11 @@ export class NotificationEvents {
         case 'error':
           if (!state.issue) issue('failure', 'Agent error', { error: true });
           break;
-        case 'notice':
-          if (e.key === 'codex-hint:auth' || e.key === 'auth-status')
+        case 'notice': {
+          const key = bundledPlugins.get(live.backendId)?.notifications?.notices?.[e.key] ?? e.key;
+          if (key === 'auth-status')
             issue('auth', 'Sign-in required', { attention: true });
-          else if (e.key === 'codex-hint:limit' || (e.key === 'rate-limit' && e.level === 'error'))
+          else if (key === 'exhausted' || (e.key === 'rate-limit' && e.level === 'error'))
             issue('usage', 'Quota exhausted', { attention: true });
           else if (e.key?.startsWith('mcp:') && e.level !== 'info')
             issue('failure', 'MCP server failed', { error: true });
@@ -207,9 +212,9 @@ export class NotificationEvents {
               state.pending.set(e.key, token);
               emit('approval', 'MCP authorization required', { token, attention: true });
             } else settle(e.key);
-          } else if (e.key === 'codex-connection' && e.level === 'error')
+          } else if (key === 'connection' && e.level === 'error')
             issue('failure', 'Agent disconnected', { error: true });
-          else if (e.key?.startsWith('retry:') || e.key === 'codex-connection') {
+          else if (e.key?.startsWith('retry:') || key === 'connection') {
             if (e.level === 'info') { stop(); arm(); }
             else {
               clearTimeout(state.stall);
@@ -217,6 +222,7 @@ export class NotificationEvents {
             }
           }
           break;
+        }
         case 'assistant.delta':
         case 'assistant.message':
         case 'tool.call':

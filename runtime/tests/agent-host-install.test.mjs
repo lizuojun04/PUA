@@ -79,7 +79,7 @@ async function fixture(body, options = {}) {
       const {AgentHub} = await import(${JSON.stringify(options.bridge ? bridgeHubUrl : hubUrl)});
       const {createDiagnosticLog} = await import(${JSON.stringify(diagnosticLogUrl)});
       const root = ${JSON.stringify(root)}, bin = ${JSON.stringify(bin)}, agyDir = join(root,'install');
-      ${options.agy ? `const {agyRelease} = await import(${JSON.stringify(new URL('agent-install.js', options.bridge ? bridgeHubUrl : hubUrl).href)});
+      ${options.agy ? `const {agyRelease} = await import(${JSON.stringify(new URL('harnesses/agy/driver.js', options.bridge ? bridgeHubUrl : hubUrl).href)});
         Object.assign(agyRelease,{manifests:${JSON.stringify(`${options.agy}/manifests`)},platform:'test',dir:agyDir});` : ''}
       const command = name => join(bin, name + (process.platform === 'win32' ? '.cmd' : ''));
       let releaseOld, enteredOld;

@@ -1,0 +1,13 @@
+{
+  "id": "npm",
+  "name": "npm",
+  "apiVersion": 1,
+  "capabilities": [
+    "directory"
+  ],
+  "dependencies": [],
+  "directory": {
+    "entry": "source.js",
+    "packageKind": "npm"
+  }
+}

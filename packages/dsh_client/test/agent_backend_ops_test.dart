@@ -749,7 +749,7 @@ void main() {
       'endpoints': {'anthropic': 'https://api.deepseek.com/anthropic'},
       'models': ['deepseek-chat'],
       'keyTail': 'wxyz',
-      'piProvider': 'deepseek',
+      'modelProvider': 'deepseek',
       'route': 'custom-deepseek',
       'fits': ['claude', 'acp:pi'],
       'uses': ['claude'],
@@ -763,7 +763,7 @@ void main() {
     };
     final all = await channel.modelChannels();
     final one = all.channels.single;
-    expect((one.keyTail, one.piProvider, one.route), ('wxyz', 'deepseek', 'custom-deepseek'));
+    expect((one.keyTail, one.modelProvider, one.route), ('wxyz', 'deepseek', 'custom-deepseek'));
     expect(
       [one.fits, one.uses],
       [

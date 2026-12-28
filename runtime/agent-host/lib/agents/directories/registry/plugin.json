@@ -1,0 +1,12 @@
+{
+  "id": "registry",
+  "name": "MCP Registry",
+  "apiVersion": 1,
+  "capabilities": [
+    "directory"
+  ],
+  "dependencies": [],
+  "directory": {
+    "entry": "source.js"
+  }
+}

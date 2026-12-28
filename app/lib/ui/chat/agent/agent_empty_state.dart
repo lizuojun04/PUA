@@ -13,6 +13,7 @@ import '../../../state/hosts_state.dart';
 import '../../../state/workspaces_state.dart' show selectedWorkspaceProvider, workspaceTitle;
 import '../../remote/agent_engine_bar.dart' show showAgentEngineSheet;
 import '../../theme/app_icons.dart';
+import '../../../plugins/agent_brands.dart';
 import '../../theme/theme.dart';
 import '../../workspace/agent_folder.dart';
 import '../empty_actions.dart';
@@ -20,13 +21,7 @@ import '../empty_state.dart';
 import 'agent_mark.dart';
 import 'agent_mode_sheet.dart' show showAgentModeSheet;
 
-String? agentIntro(L10n l10n, String backendId) => switch (backendId) {
-  'claude' => l10n.agentIntroClaude,
-  'codex' => l10n.agentIntroCodex,
-  'acp:agy' => l10n.agentIntroAgy,
-  'acp:pi' => l10n.agentIntroPi,
-  _ => null,
-};
+String? agentIntro(L10n l10n, String backendId) => agentBrands[backendId]?.intro?.call(l10n);
 
 class AgentEmptyState extends ConsumerWidget {
   const AgentEmptyState({

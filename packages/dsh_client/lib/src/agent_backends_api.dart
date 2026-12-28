@@ -18,6 +18,7 @@ import 'session_api.dart';
 part 'agent_backends_channels_api.dart';
 part 'agent_backends_feeds.dart';
 part 'agent_review.dart';
+part 'agent_panel.dart';
 part 'agent_backends_remote.dart';
 part 'agent_session_catalog.dart';
 part 'agent_host_ops.dart';
@@ -783,6 +784,7 @@ class AgentSubmitReceipt {
     this.dropped = false,
     this.command = false,
     this.review,
+    this.panel,
     this.code,
   });
 
@@ -794,6 +796,7 @@ class AgentSubmitReceipt {
       dropped: asBool(map['dropped']) ?? false,
       command: asBool(map['command']) ?? false,
       review: asMap(map['review']),
+      panel: asMap(map['panel']),
       code: asString(map['code']),
     );
   }
@@ -803,6 +806,7 @@ class AgentSubmitReceipt {
   final bool dropped;
   final bool command;
   final JsonMap? review;
+  final JsonMap? panel;
   final String? code;
 }
 

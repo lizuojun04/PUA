@@ -5,7 +5,7 @@ typedef ChannelPreset = ({
   String name,
   Map<String, String> endpoints,
   List<String> models,
-  String? piProvider,
+  String? modelProvider,
 });
 
 const channelPresets = <ChannelPreset>[
@@ -14,50 +14,50 @@ const channelPresets = <ChannelPreset>[
     name: 'DeepSeek',
     endpoints: {'anthropic': 'https://api.deepseek.com/anthropic', 'openai': 'https://api.deepseek.com'},
     models: ['deepseek-flash[1m]'],
-    piProvider: 'deepseek',
+    modelProvider: 'deepseek',
   ),
   (
     id: 'anthropic',
     name: 'Anthropic',
     endpoints: {'anthropic': 'https://api.anthropic.com'},
     models: [],
-    piProvider: 'anthropic',
+    modelProvider: 'anthropic',
   ),
   (
     id: 'openai',
     name: 'OpenAI',
     endpoints: {'responses': 'https://api.openai.com/v1', 'openai': 'https://api.openai.com/v1'},
     models: [],
-    piProvider: 'openai',
+    modelProvider: 'openai',
   ),
-  (id: 'gemini', name: 'Gemini', endpoints: {'gemini': ''}, models: [], piProvider: 'google'),
+  (id: 'gemini', name: 'Gemini', endpoints: {'gemini': ''}, models: [], modelProvider: 'google'),
   (
     id: 'openrouter',
     name: 'OpenRouter',
     endpoints: {'openai': 'https://openrouter.ai/api/v1'},
     models: [],
-    piProvider: 'openrouter',
+    modelProvider: 'openrouter',
   ),
   (
     id: 'kimi',
     name: 'Kimi',
     endpoints: {'anthropic': 'https://api.moonshot.cn/anthropic', 'openai': 'https://api.moonshot.cn/v1'},
     models: ['kimi-k3[1m]'],
-    piProvider: 'moonshotai-cn',
+    modelProvider: 'moonshotai-cn',
   ),
   (
     id: 'zhipu',
     name: '智谱 GLM',
     endpoints: {'anthropic': 'https://open.bigmodel.cn/api/anthropic'},
     models: ['glm-5.4[1m]'],
-    piProvider: 'zai-coding-cn',
+    modelProvider: 'zai-coding-cn',
   ),
   (
     id: 'siliconflow',
     name: '硅基流动',
     endpoints: {'openai': 'https://api.siliconflow.cn/v1'},
     models: [],
-    piProvider: null,
+    modelProvider: null,
   ),
 ];
 
@@ -89,13 +89,13 @@ bool channelCouldServe(
   required String transport,
   required List<String> models,
   Map<String, String> modelSlots = const {},
-  String? piProvider,
+  String? modelProvider,
 }) {
   if (!endpoints.entries.any((entry) => _answers(entry.key, entry.value))) return false;
   final named = models.isNotEmpty || (modelSlots['default']?.isNotEmpty ?? false);
   if (target.requiresModel && !named) return false;
   if (target.many) {
-    return transport == 'gateway' ? named : piProvider != null || named;
+    return transport == 'gateway' ? named : modelProvider != null || named;
   }
   if (transport == 'gateway' || target.anyEndpoint || target.nativeProtocol == 'multi') return true;
   final url = endpoints[target.nativeProtocol];

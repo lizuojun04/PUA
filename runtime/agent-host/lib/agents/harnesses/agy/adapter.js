@@ -1,12 +1,13 @@
 import { join } from 'node:path';
 import { agyCommands, agyImageRoot } from '../../agy-artifacts.js';
-import { inspectAgy } from '../../native-agent.js';
+import { inspectAgy } from './native.js';
 import { agyHistory } from '../../agy-history.js';
 import { agyUsage, invalidateAgyUsage } from '../../agy-usage.js';
-import { agyApiKeyEnv } from '../../api-keys.js';
+import { apiKeyEnv } from '../../api-keys.js';
 import { resolveAcpChannelEnv } from '../../acp-env.js';
 
 export const policy = {
+  mcpUrlField: 'serverUrl',
   mcpSources({ add, home, workspaces }) {
     for (const folder of ['config', 'antigravity', 'antigravity-cli'])
       add(join(home, '.gemini', folder, 'mcp_config.json'));
@@ -18,7 +19,7 @@ export const policy = {
   },
   pool: { excludes: ['GEMINI_API_KEY', 'GOOGLE_GEMINI_BASE_URL'] },
   presetEnv(base, { module, dataDir, debug, channels, gateway, root, backendId }) {
-    const keys = agyApiKeyEnv(module, dataDir(), debug);
+    const keys = apiKeyEnv(module, backendId, dataDir(), debug);
     if (!Object.hasOwn(keys, 'GEMINI_API_KEY')) return base;
     const resolved = channels().resolveForBackend(backendId);
     if (!resolved) return { ...base, ...keys };

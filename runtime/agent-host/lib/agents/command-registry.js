@@ -1,3 +1,4 @@
+import { InteractionPanels } from './interaction-panels.js';
 import { isDeepStrictEqual } from 'node:util';
 import { sideConversation } from './side-conversation.js';
 import { ArtifactReview } from './artifact-review.js';
@@ -20,17 +21,22 @@ export class CommandRegistry {
   #pending = new Map();
   #side;
   #reviews;
+  #panels;
+  #extensions;
 
-  constructor(live, policy, publish, library, submit) {
+  constructor(live, policy, publish, library, submit, extensions) {
+    this.#panels = new InteractionPanels(live);
+    this.#extensions = extensions;
     this.#live = live;
     this.#policy = policy;
     this.#publish = publish;
     this.#reviews = new ArtifactReview(live, library, submit, publish);
   }
 
-  get busy() { return this.#pending.size > 0 || this.#reviews.busy; }
+  get busy() { return this.#pending.size > 0 || this.#reviews.busy || this.#panels.busy; }
 
   close() {
+    this.#panels.close();
     ++this.#revision;
     for (const controller of this.#pending.values()) controller.abort();
     this.#pending.clear();
@@ -47,15 +53,16 @@ export class CommandRegistry {
     const entries = new Map();
     const add = (row, name, aliasOf) => {
       if (!name || /[\s/]/u.test(name) || entries.has(name)) return;
-      const { description, argumentHint, active, enabled, disabledReason, execute, review } = row;
+      const { description, argumentHint, active, enabled, disabledReason, execute, review, panel } = row;
       const spelling = invocation(name);
       const info = { name, ...(name !== spelling && { invocation: spelling }), ...(aliasOf && { aliasOf }),
         ...(description && { description }), ...(argumentHint && { argumentHint }),
         ...(active !== undefined && { active }), ...(enabled === false && { enabled, disabledReason }),
-        ...((execute || review) && { execution: 'host' }), ...(review && { panel: 'review' }) };
-      entries.set(name, { info, execute, review });
+        ...((execute || review || panel) && { execution: 'host' }), ...(review && { panel: 'review' }), ...(panel && { panel: 'form' }) };
+      entries.set(name, { info, execute, review, panel });
     };
     const extensions = [...(this.#policy.commands?.(session) ?? [])];
+    if (this.#extensions) extensions.push(...this.#extensions.panels.values());
     if (capabilities.sideQuery?.ask) extensions.push(this.#side ??= sideConversation(capabilities.sideQuery));
     // The protocol takes precedence over extensions, including future native aliases.
     for (const rows of [commands, extensions]) {
@@ -112,7 +119,12 @@ export class CommandRegistry {
 
   accepts(name) {
     const row = this.#entries.get(name);
-    return row && !row.execute && !row.review && !row.info.aliasOf && row.info.enabled !== false;
+    return row && !row.execute && !row.review && !row.panel && !row.info.aliasOf && row.info.enabled !== false;
+  }
+
+  panel(message) {
+    const entry = this.#entries.get(message.command);
+    return this.#panels.request(message, entry?.info.enabled !== false && entry?.panel);
   }
 
   async review(message) {
@@ -136,6 +148,10 @@ export class CommandRegistry {
     if (info.enabled === false) return rejected('command-disabled', info.disabledReason || 'This command is not available.');
     const command = info.aliasOf ?? name;
     const args = match[2] ?? '';
+    if (entry.panel) {
+      if (input.images?.length) return rejected('command-input', 'This command does not accept attachments.');
+      return { accepted: true, command: true, panel: this.#panels.open(name, entry.panel, args) };
+    }
     if (entry.review) {
       if (input.images?.length || (args && !/^[1-9]\d*$/.test(args))) return rejected('command-input', 'Choose an artifact by number.');
       return { accepted: true, command: true, review: { command: name, instanceId: this.#live.instanceId,

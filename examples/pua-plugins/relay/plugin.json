@@ -1,0 +1,14 @@
+{
+  "apiVersion": 1,
+  "id": "relay",
+  "name": "Example inference relay",
+  "dependencies": [],
+  "capabilities": [
+    "provider"
+  ],
+  "entry": "plugin.mjs",
+  "provider": {
+    "protocol": "openai",
+    "baseUrl": "https://relay.example/v1"
+  }
+}

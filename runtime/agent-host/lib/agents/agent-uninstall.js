@@ -1,9 +1,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { rm, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { managedPrefix } from './managed-prefix.js';
-import { installationOf } from './agent-install.js';
-import { claudeSdkDir } from './claude-sdk.js';
+import { distributionOf, installationOf } from './agent-install.js';
 import { AgentError } from './errors.js';
 import { managerCommand, runManager } from './package-install.js';
 
@@ -23,21 +21,9 @@ function localPackage(prefix, name) {
 }
 
 export function uninstallPlan(id, dataRoot, prefix = managedPrefix ?? phonePrefix, module) {
-  if (id === 'claude') {
-    const dir = claudeSdkDir(dataRoot);
-    if (lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
-      return { target: 'Claude Agent SDK', remove: () => rm(dir, { recursive: true }) };
-    }
-    return;
-  }
+  const driver = distributionOf(id);
+  if (driver?.uninstall) return driver.uninstall({prefix, dataRoot});
   if (!prefix) return;
-  if (id === 'acp:agy') {
-    const file = join(prefix, 'bin/agy');
-    if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
-      return { target: managedPrefix ? file : '/usr/local/bin/agy', remove: () => unlink(file) };
-    }
-    return;
-  }
   const spec = installationOf(id, module);
   if (spec?.kind !== 'npm-global') return;
   const names = spec.packages.map(pkg => pkg.name).filter(name => localPackage(prefix, name));

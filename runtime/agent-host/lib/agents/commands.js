@@ -134,12 +134,12 @@ export function createAgentCommands(hub, {
     },
     async 'channel-save'(message) {
       const {
-        name, endpoints, models, key, piProvider,
+        name, endpoints, models, key, modelProvider,
         note, modelSlots, authHeader, headers, extraEnv, transport, fallbackIds, channelEfforts,
       } = message;
       return hub.saveChannel({
         channelId: channelIdOf(message, true),
-        name, endpoints, models, key, piProvider,
+        name, endpoints, models, key, modelProvider,
         note, modelSlots, authHeader, headers, extraEnv, transport, fallbackIds, channelEfforts,
       });
     },
@@ -435,6 +435,10 @@ export function createAgentCommands(hub, {
     },
     async account(message) {
       return hub.account(str(message.key, 1024) ?? '');
+    },
+    async panel(message) {
+      const result = await hub.panel(str(message.key, 1024) ?? '', message);
+      return fitting(message, result, 'panel-too-large', 'panel');
     },
     async review(message) {
       if (message.comment !== undefined && str(message.comment, 100_000) === undefined) throw bad('Invalid review comment.');

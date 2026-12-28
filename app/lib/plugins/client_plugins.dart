@@ -27,6 +27,7 @@ final clientPluginsProvider = Provider<ClientPlugins>(
 class ClientPlugins {
   const ClientPlugins({
     this.installed = const {},
+    this.pending = const {},
     this.removable = const {},
     this.disabledFences = const {},
     this.fences = const {},
@@ -34,6 +35,7 @@ class ClientPlugins {
   });
 
   final Map<String, ClientPlugin> installed;
+  final Map<String, ClientPlugin> pending;
   final Set<String> removable;
   final Set<String> disabledFences;
   final Map<String, String> fences;
@@ -46,6 +48,7 @@ class ClientPlugin {
   const ClientPlugin._(
     this.id,
     this.name,
+    this.dependencies,
     this.base,
     this.colors,
     this.code,
@@ -57,6 +60,7 @@ class ClientPlugin {
 
   final String id;
   final String name;
+  final List<String> dependencies;
   final String base;
   final Map<String, Color> colors;
   final Map<String, CodeIcon> code;
@@ -140,6 +144,18 @@ class ClientPlugin {
         _bases.contains(id)) {
       return null;
     }
+    final deps = json['dependencies'] ?? const [];
+    const kinds = ['theme', 'icons', 'markdown', 'harness', 'provider', 'panels', 'directory'];
+    final declared = kinds.where(json.containsKey).toSet();
+    final caps = json['capabilities'] ?? declared.toList();
+    if (deps is! List ||
+        deps.any((v) => v is! String || !_id.hasMatch(v)) ||
+        deps.toSet().length != deps.length ||
+        caps is! List ||
+        caps.length != declared.length ||
+        !caps.toSet().containsAll(declared)) {
+      return null;
+    }
     final theme = _map(json['theme']);
     final colors = <String, Color>{
       for (final e in _map(theme['colors']).entries)
@@ -179,6 +195,7 @@ class ClientPlugin {
     return ClientPlugin._(
       id,
       name.trim(),
+      deps.cast<String>(),
       _bases.contains(theme['base']) ? theme['base'] : 'tide',
       colors,
       code,
@@ -196,6 +213,8 @@ class ClientPlugin {
       'apiVersion': 1,
       'id': id,
       'name': name,
+      'dependencies': dependencies,
+      'capabilities': [if (colors.isNotEmpty) 'theme', if (hasIcons) 'icons', if (hasMarkdown) 'markdown'],
       if (colors.isNotEmpty)
         'theme': {
           'base': base,
@@ -278,12 +297,23 @@ class ClientPluginStore {
     final prefs = await SharedPreferences.getInstance();
     final byId = await _scan(await _root(), prefs);
     final ids = byId.keys.toList()..sort();
-    final installed = {for (final id in ids) id: ?byId[id]?.plugin};
+    final installed = <String, ClientPlugin>{};
+    final pending = {for (final id in ids) id: ?byId[id]?.plugin};
+    while (pending.isNotEmpty) {
+      final count = pending.length;
+      pending.removeWhere((id, plugin) {
+        if (!plugin.dependencies.every(installed.containsKey)) return false;
+        installed[id] = plugin;
+        return true;
+      });
+      if (count == pending.length) break;
+    }
     final disabled = prefs.getStringList(_disabledKey)?.toSet() ?? <String>{};
     final enabled = installed.values.where((p) => !disabled.contains(p.id));
     final renderers = {for (final plugin in enabled) ...plugin.renderers};
     return ClientPlugins(
       installed: installed,
+      pending: pending,
       removable: {
         for (final id in ids)
           if (byId[id]?.imported == true) id,

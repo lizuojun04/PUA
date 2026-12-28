@@ -1,15 +1,9 @@
 import { bundledPlugins, customChannel } from './harness-plugins.js';
 import { createHash } from 'node:crypto';
-import { mkdirSync, rmSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { writeJson } from './api-keys.js';
 
-const GOOGLE_GEMINI_DEFAULT = 'https://generativelanguage.googleapis.com/v1beta';
-const OPENAI_DEFAULT = 'https://api.openai.com/v1';
-const ANTHROPIC_DEFAULT = 'https://api.anthropic.com';
-export const PI_APIS = { openai: 'openai-completions', anthropic: 'anthropic-messages', responses: 'openai-responses', gemini: 'google-generative-ai' };
-const OPENCODE_PROTOCOLS = ['openai', 'anthropic', 'gemini', 'responses'];
+import { OPENAI_DEFAULT, ANTHROPIC_DEFAULT, primaryModelOf } from './channel-files.js';
 
 const BUILTIN_SLUGS = Object.fromEntries([...bundledPlugins].map(([id, plugin]) => [id, plugin.slug]));
 
@@ -77,111 +71,10 @@ export function cleanChannelHome(dataRoot, backendId) {
   } catch {  }
 }
 
-function primaryModelOf(channel) {
-  return channel.modelSlots?.default || channel.models?.[0];
-}
-
-function opencodeDirectTarget(channel) {
-  const protocol = OPENCODE_PROTOCOLS.find(each => channel.endpoints?.[each] !== undefined);
-  if (protocol === undefined) return undefined;
-  const rawUrl = channel.endpoints[protocol];
-  if (protocol === 'anthropic') {
-    const base = rawUrl || ANTHROPIC_DEFAULT;
-    return { npm: '@ai-sdk/anthropic', baseURL: base.endsWith('/v1') ? base : `${base}/v1` };
-  }
-  if (protocol === 'gemini') {
-    return { npm: '@ai-sdk/google', baseURL: rawUrl || GOOGLE_GEMINI_DEFAULT };
-  }
-  return { npm: '@ai-sdk/openai-compatible', baseURL: rawUrl || OPENAI_DEFAULT };
-}
-
-function ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint) {
-  const dir = channelHomeDir(dataRoot, 'acp:opencode');
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const providerId = `pua-${channel.id}`;
-  const isGateway = Boolean(gatewayEndpoint);
-  const target = isGateway
-    ? { npm: '@ai-sdk/openai-compatible', baseURL: gatewayEndpoint.v1Url }
-    : opencodeDirectTarget(channel);
-  if (!target) return undefined;
-  const primaryModel = primaryModelOf(channel);
-  const modelList = channel.models?.length ? channel.models : (primaryModel ? [primaryModel] : []);
-  const models = Object.fromEntries(modelList.map(id => [id, { name: id }]));
-  const options = {
-    baseURL: target.baseURL,
-    apiKey: '{env:PUA_OPENCODE_API_KEY}',
-    ...(!isGateway && channel.headers && Object.keys(channel.headers).length > 0 ? { headers: channel.headers } : {}),
-  };
-  const config = {
-    $schema: 'https://opencode.ai/config.json',
-    enabled_providers: [providerId],
-    provider: {
-      [providerId]: {
-        npm: target.npm,
-        name: channel.name,
-        options,
-        models,
-      },
-    },
-    ...(primaryModel ? { model: `${providerId}/${primaryModel}` } : {}),
-  };
-  const file = join(dir, 'opencode.json');
-  writeJson(file, config);
-  return file;
-}
-
 export function syncAcpChannelFiles(dataRoot, backendId, channel, { gatewayEndpoint } = {}) {
-  if (backendId === 'acp:zcode') {
-    rmSync(join(channelHomeDir(dataRoot, backendId), '.zcode', 'v2', 'provider_config.json'), { force: true });
-    return;
-  }
-  if (!channel) {
-    if (backendId === 'acp:opencode' || backendId === 'acp:dsh') cleanChannelHome(dataRoot, backendId);
-    return;
-  }
-  if (channel.transport === 'gateway' && !gatewayEndpoint) return;
-  if (backendId === 'acp:opencode') ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint);
-}
-
-export function resolveDshArgs(baseArgs, dataRoot, channel, gatewayEndpoint, dir) {
-  if (channel?.transport === 'gateway' && !gatewayEndpoint) return [...baseArgs];
-  const args = [...baseArgs];
-  if (dir) {
-    const control = join(dir, 'steer.yml');
-    writeJson(control, [{ insert: [{ id: 'pua-steer', name: fileURLToPath(new URL('./dsh-steer.js', import.meta.url)), config: { dir } }] }]);
-    args.push('--patch', control);
-  }
-  if (!channel) return args;
-  const { provider, model } = dshChannelProfile(channel, gatewayEndpoint);
-  const file = join(channelHomeDir(dataRoot, 'acp:dsh'), 'channel.yml');
-  writeJson(file, [
-    { id: 'llm-pi-ai', config: { providers: { pua: provider } } },
-    { id: 'acp', config: { provider: 'pua', model } },
-    { id: 'agent-default-model', config: { provider: 'pua', model } },
-  ]);
-  return [...args, '--patch', file];
-}
-
-export function dshChannelProfile(channel, gatewayEndpoint) {
-  const idOf = name => name.replace(/\[1m\]$/i, '');
-  const model = idOf(primaryModelOf(channel));
-  const protocol = gatewayEndpoint ? 'openai' : Object.keys(PI_APIS).find(p => channel.endpoints[p] !== undefined);
-  const defaults = { anthropic: ANTHROPIC_DEFAULT, gemini: GOOGLE_GEMINI_DEFAULT };
-  const baseURL = gatewayEndpoint?.v1Url || channel.endpoints[protocol] || defaults[protocol] || OPENAI_DEFAULT;
-  const provider = {
-    displayName: channel.name,
-    defaultInput: ['text', 'image'],
-    apiKeyEnv: 'PUA_DSH_API_KEY',
-    api: PI_APIS[protocol],
-    baseURL,
-    models: [...new Set([model, ...channel.models.map(idOf)])].map(id => {
-      const levels = channel.channelEfforts?.[id];
-      if (!Array.isArray(levels)) return { id };
-      return { id, reasoningEfforts: Object.fromEntries(levels.map(level => [level, level])),
-        ...(protocol === 'openai' ? { compat: { supportsReasoningEffort: true } } : {}) };
-    }),
-  };
-  return { provider, model };
+  bundledPlugins.get(backendId)?.services.sync?.({
+    dataRoot, backendId, channel, gatewayEndpoint, channelHomeDir, cleanChannelHome,
+  });
 }
 
 export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewayEndpoint }) {
@@ -193,59 +86,8 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
   const primaryModel = primaryModelOf(channel);
   const extra = channel.extraEnv ?? {};
 
-  if (backendId === 'acp:dsh') return { ...extra, PUA_DSH_API_KEY: effectiveKey };
-
-  if (backendId === 'acp:agy') {
-    const baseUrl = isGateway ? gatewayEndpoint.rootUrl : (channel.endpoints?.gemini || undefined);
-    return {
-      ...extra,
-      GEMINI_API_KEY: effectiveKey,
-      ...(baseUrl ? { GOOGLE_GEMINI_BASE_URL: baseUrl } : {}),
-    };
-  }
-
-  if (backendId === 'acp:opencode') {
-    const configFile = ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint);
-    if (!configFile) return {};
-    const home = join(dataRoot, 'backends', 'acp-opencode', 'custom');
-    return {
-      ...extra,
-      XDG_DATA_HOME: join(home, 'data'),
-      XDG_CONFIG_HOME: join(home, 'config'),
-      XDG_STATE_HOME: join(home, 'state'),
-      XDG_CACHE_HOME: join(home, 'cache'),
-      OPENCODE_CONFIG_DIR: undefined,
-      OPENCODE_CONFIG_CONTENT: undefined,
-      OPENCODE_AUTH_CONTENT: undefined,
-      OPENCODE_SERVER_PASSWORD: undefined,
-      OPENCODE_SERVER_USERNAME: undefined,
-      OPENCODE_CONFIG: configFile,
-      PUA_OPENCODE_API_KEY: effectiveKey,
-    };
-  }
-
-  if (backendId === 'acp:kimi' || backendId === 'acp:zcode') {
-    const baseUrl = isGateway ? gatewayEndpoint.v1Url : channel.endpoints.openai;
-    if (!primaryModel || !baseUrl) return {};
-    if (backendId === 'acp:kimi') {
-      return { ...extra, KIMI_MODEL_PROVIDER_TYPE: 'openai', KIMI_MODEL_NAME: primaryModel,
-        KIMI_MODEL_BASE_URL: baseUrl, KIMI_MODEL_API_KEY: effectiveKey };
-    }
-    const home = join(channelHomeDir(dataRoot, backendId), '.zcode');
-    const providerId = 'pua';
-    const config = {
-      group: 'standard-personal',
-      access: { type: 'api-key', apiKey: effectiveKey },
-      api: { type: 'openai-chat-completions', baseUrl },
-      personalModelIds: [...new Set([primaryModel, ...channel.models])],
-    };
-    writeJson(join(home, 'v2', 'provider_config.json'), { schemaVersion: 1, config: {
-      providerConfigRules: { providerRules: [{ providerId, providerName: channel.name, config }] },
-      modelConfigRules: { providerModelRules: [], manualProviderModelRules: [] },
-      defaultModelSelection: { providerId, modelId: primaryModel },
-    } });
-    return { ...extra, ZCODE_HOME: home };
-  }
+  const env = bundledPlugins.get(backendId)?.services.environment;
+  if (env) return env({ backendId, dataRoot, channel, gatewayEndpoint, channelHomeDir, primaryModel, effectiveKey, extra, isGateway });
 
   if (customChannel(backendId)) {
     if (isGateway) {

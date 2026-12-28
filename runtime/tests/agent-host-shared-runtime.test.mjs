@@ -8,7 +8,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { daemonOptions, sharedCodex } from '../agent-host/lib/agents/codex-runtime.js';
-import { inspectAgy, openCodeListener } from '../agent-host/lib/agents/native-agent.js';
+import { inspectAgy } from '../agent-host/lib/agents/harnesses/agy/native.js';
+import { openCodeListener } from '../agent-host/lib/agents/harnesses/opencode/native.js';
 import { multiplex, SharedAcp } from '../agent-host/lib/agents/shared-acp.js';
 import { resolveAcpChannelEnv, syncAcpChannelFiles } from '../agent-host/lib/agents/acp-env.js';
 import { launchOptions } from '../agent-host/lib/agents/launch-args.js';

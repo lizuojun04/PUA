@@ -18,14 +18,14 @@ async function store(file, rows) {
 }
 
 function entry(name, settings, source = 'mobile') {
-  return { name, source, settings, available: true, dsh: false,
+  return { name, source, settings, available: true,
     revision: createHash('sha256').update(JSON.stringify([source, settings])).digest('hex') };
 }
 
 export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const services = new LocalMcpServices();
-  const cache = join(dir, 'dsh-mcp.json'), file = join(dir, 'mobile-mcp.json');
+  const cache = join(dir, 'adapter-mcp.json'), file = join(dir, 'mobile-mcp.json');
   let mirror = (await load(cache)).filter(row => row.source !== 'official'), own = await load(file);
   let tail = Promise.resolve();
   const serialize = fn => {
@@ -41,7 +41,7 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
     }
   }
   async function entries() {
-    const all = new Map(mirror.map(row => [row.name, { ...row, excludedAgents: ['dsh'] }]));
+    const all = new Map(mirror.map(row => [row.name, row]));
     for (const row of own) {
       const pkg = packageOf(row.settings);
       const info = {

@@ -47,7 +47,7 @@ export async function editChannel(app, all, c = {}, configureModel) {
     models: available.join(', '),
     auth: c.authHeader || 'auto',
     ...c.modelSlots,
-    pi: c.piProvider || '',
+    provider: c.modelProvider || '',
     headers: c.headers ? JSON.stringify(c.headers) : '',
     env: c.extraEnv ? JSON.stringify(c.extraEnv) : '',
   };
@@ -123,7 +123,7 @@ export async function editChannel(app, all, c = {}, configureModel) {
       ...(v.advanced
         ? [
             choice('auth', 'Auth header', labels(['auto', 'bearer', 'x-api-key', 'x-goog-api-key'])),
-            field('pi', 'Pi provider', 'Optional'),
+            field('provider', 'Model provider', 'Optional'),
             secret('headers', 'Headers · JSON', 'Optional'),
             secret('env', 'Extra env · JSON', 'Optional'),
             ...effortFields(v),
@@ -151,9 +151,9 @@ export async function editChannel(app, all, c = {}, configureModel) {
     if (name === 'preset') {
       if (!v.name.trim() || v.name === preset) v.name = v.preset === 'Custom' ? '' : v.preset;
       preset = v.preset;
-      const [endpoints, models = '', pi = ''] = presets[preset];
+      const [endpoints, models = '', provider = ''] = presets[preset];
       for (const p of Object.keys(protocols)) v[p] = endpoints[p] || '';
-      Object.assign(v, { models, pi, google: endpoints.gemini === '', choose: false });
+      Object.assign(v, { models, provider, google: endpoints.gemini === '', choose: false });
       available = csv(models);
     } else if (name === 'fetch') {
       const { models } = await app.call('channel-models', source(v));
@@ -215,7 +215,7 @@ export async function editChannel(app, all, c = {}, configureModel) {
         transport: v.transport,
         models: csv(v.models),
         modelSlots,
-        piProvider: v.pi.trim() || undefined,
+        modelProvider: v.provider.trim() || undefined,
         extraEnv: jsonField(v.env || '{}', 'Extra env'),
         fallbackIds: order.filter((id) => v['fallback:' + id]),
       });

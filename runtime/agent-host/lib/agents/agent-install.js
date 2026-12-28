@@ -1,105 +1,16 @@
-import { updateStandalone } from './codex-standalone.js';
 import { managedPrefix } from './managed-prefix.js';
-import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import { installClaudeSdk } from './claude-sdk.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
-import { installPackages, runManager } from './package-install.js';
+import { installPackages } from './package-install.js';
 import { bundledPlugins } from './harness-plugins.js';
 
-const MB = 1 << 20;
-
-function agyPlatform() {
-  const arch = { x64: 'amd64', arm64: 'arm64' }[process.arch];
-  if (process.platform !== 'linux' || !arch) return undefined;
-  const musl = ['libc.musl-x86_64.so.1', 'libc.musl-aarch64.so.1', 'ld-musl-x86_64.so.1', 'ld-musl-aarch64.so.1']
-    .some(name => existsSync(`/lib/${name}`));
-  return `linux_${arch}${musl ? '_musl' : ''}`;
-}
-
-export const agyRelease = {
-  manifests: 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests',
-  platform: agyPlatform(),
-  dir: managedPrefix ? join(managedPrefix, 'bin') : '/usr/local/bin',
-};
-
+export const distributionOf = id => bundledPlugins.get(id)?.services.distribution;
 export function installationOf(id, module) {
   const spec = bundledPlugins.get(id)?.install ?? module?.installs?.get(id);
   if (!spec || (spec.managedOnly && !managedPrefix)) return;
-  const { kind, packages } = spec;
-  if (kind === 'claude-sdk') return { kind, version: module.CLAUDE_SDK_VERSION };
-  if (kind === 'agy-release') return agyRelease.platform ? { kind, version: 'latest' } : undefined;
-  return { kind, version: packages[0].version, packages };
-}
-
-async function download(url, signal) {
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(`Download failed: HTTP ${response.status} from ${new URL(url).host}`);
-  return response;
-}
-
-async function installAgy({ signal, onProgress, destination = agyRelease.dir, expected }) {
-  const tail = [];
-  const line = (text, bytes) => {
-    tail.push(text);
-    onProgress?.({ stage: 'output', manager: 'agy', text, ...bytes });
-  };
-  onProgress?.({ stage: 'starting', manager: 'agy' });
-  const dir = mkdtempSync(join(tmpdir(), 'dsh-agent-install-'));
-  try {
-    const { version = 'latest', url, sha512 } = await (await download(`${agyRelease.manifests}/${agyRelease.platform}.json`, signal)).json();
-    if (expected && version !== expected) throw new Error('The agy release changed. Check for updates again.');
-    if (typeof url !== 'string' || !/^[0-9a-f]{128}$/i.test(sha512)) throw new Error('The agy release manifest has no download URL or SHA-512.');
-    const response = await download(url, signal);
-    const total = Number(response.headers.get('content-length')) || 0;
-    const size = received => `${Math.round(received / MB)}${total ? `/${Math.round(total / MB)}` : ''} MB`;
-    line(`Downloading agy ${version} (${size(0)})`, { received: 0, total });
-    const payload = join(dir, 'payload');
-    const hash = createHash('sha512');
-    let received = 0, reported = 0;
-    await pipeline(Readable.fromWeb(response.body), async function* (chunks) {
-      for await (const chunk of chunks) {
-        hash.update(chunk);
-        received += chunk.length;
-        if (received - reported >= 8 * MB || received === total) {
-          reported = received;
-          line(`Downloaded ${size(received)}`, { received, total });
-        }
-        yield chunk;
-      }
-    }, createWriteStream(payload), { signal });
-    if (hash.digest('hex') !== sha512.toLowerCase()) {
-      line('The download does not match the release checksum; nothing was installed.');
-      return { code: 1, tail };
-    }
-    let binary = payload;
-    if (url.includes('.tar.gz')) {
-      const extracted = await runManager({ file: 'tar', args: [] }, ['-xzf', 'payload', 'antigravity'], { cwd: dir, signal, onLine: line });
-      if (extracted.code !== 0) return { code: extracted.code, tail };
-      binary = join(dir, 'antigravity');
-    }
-    signal?.throwIfAborted();
-    mkdirSync(destination, { recursive: true });
-    const staged = join(destination, `.agy-${process.pid}`);
-    try {
-      copyFileSync(binary, staged);
-      chmodSync(staged, 0o755);
-      renameSync(staged, join(destination, 'agy'));
-    } finally {
-      rmSync(staged, { force: true });
-    }
-    line(`Installed agy ${version}.`);
-    return { code: 0, tail };
-  } catch (error) {
-    if (!signal?.aborted) line(cleanAgentDiagnostic([error.message, error.cause?.message].filter(Boolean).join(': ')));
-    return { code: null, tail };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const driver = distributionOf(id);
+  if (driver?.spec) return driver.spec(spec,module);
+  const {kind, packages} = spec;
+  return {kind, version: packages[0].version, packages};
 }
 
 async function verifyUntilStopped(verify, signal) {
@@ -115,26 +26,13 @@ export async function installAgent(id, module, dataRoot, { signal: shutdown, ins
   const deadline = AbortSignal.timeout(installTimeoutMs);
   const signal = shutdown ? AbortSignal.any([shutdown, deadline]) : deadline;
   const spec = update?.spec ?? installationOf(id, module);
-  if (spec.kind === 'claude-sdk') {
-    const result = await installClaudeSdk(dataRoot, spec.version, { signal, onProgress });
-    if (signal.reason?.name === 'TimeoutError' && !result.ok && Array.isArray(result.tail) && result.tail.length > 0) {
-      result.tail[result.tail.length - 1] = 'SDK installation timed out.';
-    }
-    return result;
-  }
-  if (update?.standalone) {
-    const manager = 'codex';
-    onProgress?.({ stage: 'starting', manager, text: 'Updating standalone Codex' });
-    try { await updateStandalone(update, signal, onProgress); }
-    catch (error) { return { ok: false, tail: [cleanAgentDiagnostic(error.message)] }; }
-    const detected = await verifyUntilStopped(verify, signal);
-    return detected.installed && detected.version === spec.version ? { ok: true }
-      : { ok: false, tail: ['Codex did not switch to ' + spec.version] };
-  }
-  const manager = spec.kind === 'agy-release' ? 'agy' : 'npm';
+  const driver = distributionOf(id);
+  const run = update?.standalone ? driver?.standalone : driver?.run;
+  const context = { signal, onProgress, spec, update, dataRoot, verify: () => verifyUntilStopped(verify, signal) };
+  if (run) return run(context);
+  const manager = driver?.manager ?? 'npm';
   try {
-    const result = spec.kind === 'agy-release'
-      ? await installAgy({ signal, onProgress, destination: update?.destination, expected: update?.spec.version })
+    const result = driver?.install ? await driver.install(context)
       : await installPackages(spec.packages, { global: true, prefix: update?.prefix ?? managedPrefix, signal, onProgress });
     let ok = result.code === 0 && !signal.aborted;
     if (ok) {

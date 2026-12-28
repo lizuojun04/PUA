@@ -39,6 +39,18 @@ class AndroidRecipe(unittest.TestCase):
     def inputs(self):
         return recipe.recipe_inputs(self.runtime, VERSION)
 
+    def test_shared_host_plugins_participate_in_android_identity(self):
+        source = self.runtime / 'agent-host/lib/agents/harnesses'
+        source.mkdir(parents=True)
+        plugin = source / 'driver.js'
+        plugin.write_text('export const a = 1;')
+        bridge = self.runtime / 'bridge/pua-bridge/lib/agents'
+        bridge.mkdir(parents=True)
+        (bridge / 'harnesses').symlink_to(source)
+        before = self.inputs()
+        plugin.write_text('export const a = 2;')
+        self.assertNotEqual(before, self.inputs())
+
     def test_stale_metadata_do_not_rebuild_android(self):
         original = self.inputs()
         self.pins["patches"]["common.diff"]["0.2.2-rc.1"] = {"old": "unrelated"}

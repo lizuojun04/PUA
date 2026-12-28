@@ -13,10 +13,9 @@ import { branchInput, forkMessages, replyBoundary } from './fork.js';
 import { SessionLibrary, titleEvent } from './session-library.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, accessSync, constants, existsSync, mkdirSync, statSync } from 'node:fs';
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import { HarnessRegistry, phoneRuntime, vendorReady, bundledHarnesses, loginOptions, multiProviderRoute } from './harness-registry.js';
+import { HarnessRegistry, phoneRuntime, bundledHarnesses, loginOptions, multiProviderRoute } from './harness-registry.js';
 import { CliEnvironmentManager, fallbackLocateExecutable, normalizeEnv, pathKeyOf, splitPathEnv } from './cli-env.js';
 import { launchOptions, normalizeArgs } from './launch-args.js';
 import { SandboxLinks } from './sandbox-links.js';
@@ -895,6 +894,7 @@ export class AgentHub {
     if (!this.#gateway) {
       const slugOf = gwModule.backendSlugFor ?? channelHomeSlug;
       this.#gateway = gwModule.createChannelGateway({
+        extensions: this.#registry.extensions,
         resolveRoute: slug => this.#gatewaySessions.resolve(slug, base => this.#resolveGatewayRoute(base, slugOf)),
         log: this.#debug,
       });
@@ -1059,13 +1059,14 @@ export class AgentHub {
   }
 
   async channelModels(raw) {
-    return { models: await listChannelModels(await this.#channelOp(channels => channels.modelSource(raw))) };
+    return { models: await listChannelModels(await this.#channelOp(channels => channels.modelSource(raw)), { extensions: this.#registry.extensions }) };
   }
 
   async testChannel(raw) {
     const source = await this.#channelOp(channels => channels.testSource(raw));
     const gwModule = await this.#loadGatewayModule();
-    return gwModule.probeChannel(source);
+    const provider = this.#registry.extensions.provider(source.protocol, source.baseUrl);
+    return gwModule.probeChannel(provider ? { ...source, provider } : source);
   }
 
   #channelOp(run) {
@@ -1228,7 +1229,7 @@ export class AgentHub {
     };
     let row, update, sync;
     const policy = this.#registry.policy(id);
-    if (!network && !login && (job.kind === 'version' || job.kind === 'update' || reload || vendorReady(module) || existsSync(this.#disabledFile(id)))) {
+    if (!network && !login && (job.kind === 'version' || job.kind === 'update' || reload || module.checkInstalledBeforeInstall || existsSync(this.#disabledFile(id)))) {
       const rows = await this.list({ only: [id], refresh: true });
       row = rows.find(item => item.id === id);
       if (row?.enabled === false && !(row.install && (job.kind === 'install' || job.kind === 'version'))) this.#checkEnabled(id);
@@ -1392,9 +1393,9 @@ export class AgentHub {
         await this.start({ backendId, target: { kind: 'resume', sessionId, cwd } });
       }
       const live = this.#require(key);
-      const { user, reply, events } = replyBoundary(logOf(live), through);
+      const { forkAnchor, matchesReply } = this.#registry.policy(backendId);
+      const { user, reply, events } = replyBoundary(logOf(live), through, matchesReply);
       const native = live.session.capabilities.fork;
-      const { forkAnchor } = this.#registry.policy(backendId);
       const anchor = forkAnchor ? forkAnchor(user, reply) : reply.anchor;
       const cwd = live.session.cwd;
       let fork;
@@ -1702,7 +1703,7 @@ export class AgentHub {
       if (live.activeTurn || live.session.status !== 'idle' || live.queue.length)
         throw new AgentError('review-busy', 'Wait for the current turn to finish before sending feedback.');
       return this.submit(key, input);
-    });
+    }, this.#registry.extensions);
     let buffered = [];
     let history;
     try {
@@ -2370,6 +2371,12 @@ export class AgentHub {
 
   async account(key) {
     return this.#capability(key, 'account', 'does not report its account').info();
+  }
+
+  panel(key, message) {
+    const live = this.#require(key);
+    live.lastActive = Date.now();
+    return live.commands.panel(message);
   }
 
   review(key, message) {

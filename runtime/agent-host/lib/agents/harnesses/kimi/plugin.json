@@ -7,7 +7,8 @@
     "channel": {
       "storage": "binding",
       "protocol": "openai",
-      "requiresModel": true
+      "requiresModel": true,
+      "sessionModel": true
     },
     "acp": {
       "command": "kimi",
@@ -29,6 +30,12 @@
       "logout": "account"
     },
     "entry": "adapter.js",
-    "scanOrder": 4
-  }
+    "scanOrder": 4,
+    "driver": "driver.js",
+    "skills": ".kimi"
+  },
+  "capabilities": [
+    "harness"
+  ],
+  "dependencies": []
 }

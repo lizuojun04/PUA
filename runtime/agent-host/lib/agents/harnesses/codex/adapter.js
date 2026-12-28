@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { join } from 'node:path';
 import { expandTilde, readJsonQuiet, isRecord, readTextQuiet } from '../../oauth-files.js';
 import { sharedCodex, daemonEnv } from '../../codex-runtime.js';
@@ -5,6 +6,8 @@ import { inspectCodex } from '../../codex-maintenance.js';
 import { codexImage, codexPreview } from '../../codex-preview.js';
 
 export const policy = {
+  mcpTables: (data, project) => [{ project, table: data.mcp_servers }],
+  mcpRemove: withoutTomlServer,
   mcpSources({ add, home, env, projects }) {
     add(join(env.CODEX_HOME || join(home, '.codex'), 'config.toml'), null, 'toml');
     for (const folder of projects) add(join(folder, '.codex/config.toml'), folder, 'toml');
@@ -32,11 +35,12 @@ export const policy = {
   defaultModes: ['read-only', 'auto', 'full-access'],
   launch: () => ({ sharedCodex }),
   inspect: ({ login, row, env, args, module, signal }) => (login || row?.installed)
-    ? inspectCodex(login ? login.codexFile() : row.executablePath, daemonEnv(env, args), module, signal)
+    ? inspectCodex(login ? login.executable('codex') : row.executablePath, daemonEnv(env, args), module, signal)
     : undefined,
   stop: module => module?.closeAllCodexHubs?.(),
   image: (session, id) => /#\d+$/.test(id) ? codexImage(session, id) : undefined,
   preview: codexPreview, previewBeforeWake: true,
+  matchesReply: (through, reply) => through.startsWith('codex-turn:') && reply.attemptId?.startsWith(through.slice(11) + '#'),
   forkAnchor: (user) => user?.anchor,
 };
 
@@ -51,4 +55,20 @@ function detectCodex(env, home) {
     return { status: 'unknown', detail: 'keyring' };
   }
   return { status: 'missing' };
+}
+
+function withoutTomlServer({ parse }, raw, name) {
+  let remove = false;
+  const next = raw.split(/(?<=\n)/).filter(line => {
+    if (/^\s*\[/.test(line)) {
+      const header = line.match(/^\s*\[\s*mcp_servers\s*\.\s*["']?([\w-]+)["']?\s*[.\]]/);
+      remove = header?.[1] === name;
+    }
+    return !remove;
+  }).join('');
+  const expected = parse(raw);
+  delete expected.mcp_servers[name];
+  const actual = parse(next);
+  actual.mcp_servers ??= Object.create(null);
+  if (isDeepStrictEqual(expected, actual)) return next;
 }

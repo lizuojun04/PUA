@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../desktop/platform.dart';
+import '../plugins/agent_brands.dart';
 
 import 'connection_state.dart';
 import 'host_projection.dart';
@@ -99,11 +100,6 @@ class HiveModel {
   int get waiting => cells.values.where((cell) => cell.waiting).length;
 }
 
-String hiveAgentName(String id, String label) => switch (id) {
-  'dsh' || 'acp:dsh' => 'DSH',
-  'claude' => 'Claude',
-  'codex' => 'Codex',
-  _ => label,
-};
+String hiveAgentName(String id, String label) => agentBrands[id]?.name ?? label;
 
 final hiveProvider = Provider.autoDispose<HiveModel>((ref) => HiveModel.of(ref.watch(hiveSourcesProvider)));

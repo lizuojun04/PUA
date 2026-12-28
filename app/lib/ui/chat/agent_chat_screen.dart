@@ -51,6 +51,7 @@ import '../theme/theme.dart';
 import '../share/share_entry.dart' show AgentShareScope;
 import 'agent/agent_commands.dart';
 import 'agent/artifact_review.dart';
+import 'agent/interaction_panel.dart';
 import 'agent/agent_docks.dart';
 import 'agent/agent_empty_state.dart';
 import 'agent/agent_history_sheet.dart';
@@ -105,6 +106,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
   final _input = TextEditingController();
   final _focus = FocusNode();
   StreamSubscription<String>? _toasts;
+  StreamSubscription<AgentPanelSession>? _panels;
   StreamSubscription<AgentReviewSession>? _reviews;
   String? _dismissedSlash;
   double? _keyboardInset;
@@ -138,6 +140,13 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (isDesktop) HardwareKeyboard.instance.addHandler(_questionShortcut);
+    _panels = ref.read(agentChatProvider.notifier).panels.listen((panel) async {
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return panel.close();
+      final notice = await Navigator.of(context).push<String>(
+        MaterialPageRoute(builder: (_) => InteractionPanel(session: panel), fullscreenDialog: true),
+      );
+      if (notice != null && notice.isNotEmpty && mounted) showBriefNotice(context, notice);
+    });
     _reviews = ref.read(agentChatProvider.notifier).reviews.listen((review) async {
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
       final sent = await Navigator.of(context)
@@ -207,6 +216,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     WidgetsBinding.instance.removeObserver(this);
     if (isDesktop) HardwareKeyboard.instance.removeHandler(_questionShortcut);
     unawaited(_toasts?.cancel());
+    unawaited(_panels?.cancel());
     unawaited(_reviews?.cancel());
     _voice.removeListener(_reportVoice);
     _voice.dispose();

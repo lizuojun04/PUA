@@ -173,7 +173,7 @@ function fixture(t, { url, holdStatus = false, holdFirstStatus = false, impl, bu
       },
       load: impl.load ?? (async () => { throw new Error('host login must not load an agent'); }),
     })
-    : new AgentLogin({ onComplete: id => completed.push(id), bundledClaude });
+    : new AgentLogin({ onComplete: id => completed.push(id), fallbacks: { claude: bundledClaude } });
   t.after(async () => {
     await login.dispose();
     for (const [name, value] of Object.entries(saved)) {

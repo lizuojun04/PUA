@@ -72,6 +72,31 @@ void main() {
     });
     tearDown(() => sandbox.delete(recursive: true));
 
+    test('only active dependencies contribute and capabilities must match the manifest', () async {
+      String pack(String id, List<String> dependencies) =>
+          jsonEncode({...manifest, 'id': id, 'dependencies': dependencies});
+      await store.install(pack('child', ['root']));
+      await store.install(pack('a', ['b']));
+      await store.install(pack('b', ['a']));
+      expect((await store.load()).installed, isEmpty);
+      await store.install(pack('root', []));
+      final plugins = await store.load();
+      expect(plugins.installed.keys, ['root', 'child']);
+      expect(plugins.pending.keys, ['a', 'b']);
+      expect(plugins.removable, containsAll(plugins.pending.keys));
+      await store.remove(plugins.pending['b']!);
+      expect((await store.load()).pending.keys, ['a']);
+      expect(
+        ClientPlugin.parse({
+          ...manifest,
+          'capabilities': ['icons'],
+        }),
+        isNull,
+      );
+      await store.remove(plugins.installed['root']!);
+      expect((await store.load()).installed, isEmpty);
+    });
+
     Future<File> write(String folder, String source) async {
       final file = File('${parent.path}/plugins/$folder/plugin.json');
       await file.create(recursive: true);

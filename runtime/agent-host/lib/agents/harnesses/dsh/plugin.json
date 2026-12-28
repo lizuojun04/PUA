@@ -39,6 +39,11 @@
       ]
     },
     "entry": "adapter.js",
-    "scanOrder": 8
-  }
+    "scanOrder": 8,
+    "driver": "driver.js"
+  },
+  "capabilities": [
+    "harness"
+  ],
+  "dependencies": []
 }

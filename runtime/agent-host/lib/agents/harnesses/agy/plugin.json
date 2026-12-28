@@ -7,7 +7,8 @@
     "channel": {
       "storage": "key",
       "protocol": "gemini",
-      "implicitEndpoint": true
+      "implicitEndpoint": true,
+      "sessionModel": true
     },
     "acp": {
       "command": "agy",
@@ -28,6 +29,15 @@
       "cacheLogin": true
     },
     "entry": "adapter.js",
-    "scanOrder": 3
-  }
+    "scanOrder": 3,
+    "driver": "driver.js",
+    "skills": ".gemini",
+    "notifications": {
+      "externalQuota": true
+    }
+  },
+  "capabilities": [
+    "harness"
+  ],
+  "dependencies": []
 }

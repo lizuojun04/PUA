@@ -23,7 +23,7 @@
     "lib/companion/*.js",
     "lib/native/*.js",
     "lib/exec-hosts/*.js",
-    "lib/agents/*.js",
+    "lib/agents",
     "lib/mobile/*.js",
     "lib/mobile/pypi_mcp.py",
     "lib/hive/*.js",

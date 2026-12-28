@@ -1,9 +1,8 @@
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
-import { homedir } from 'node:os';
-import { agyRelease, installationOf } from './agent-install.js';
+import { readFileSync, realpathSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { distributionOf, installationOf } from './agent-install.js';
 import { installPrefix, uninstallPlan } from './agent-uninstall.js';
-import { claudeSdkInstalledVersion } from './claude-sdk.js';
+import { bundledPlugins } from './harness-plugins.js';
 import { AgentError } from './errors.js';
 
 const versionPattern = /^\d+\.\d+\.\d+(?:-[\da-zA-Z-]+(?:\.[\da-zA-Z-]+)*)?$/;
@@ -37,34 +36,26 @@ function targetOf(row, module, root, env) {
   const { id, executablePath: file } = row;
   const spec = installationOf(id, module);
   if (!row.installed) return;
-  if (id === 'claude') {
-    const current = claudeSdkInstalledVersion(root);
-    if (current) return { current, spec, managed: true, packages: ['@anthropic-ai/claude-agent-sdk'] };
-    return;
-  }
+  const driver = distributionOf(id);
+  if (driver?.installed) return driver.installed({root,spec});
   if (!file) return;
   const managed = Boolean(!row.overridePath && installPrefix && uninstallPlan(id, root, installPrefix, module) &&
     sameFile(file, join(installPrefix, 'bin', basename(file))));
   const current = (managed && spec?.packages && installedPackage(installPrefix, spec.packages[0].name)) || row.version;
   const base = { spec, current, file, managed };
-  if (id === 'acp:agy' && spec) {
-    const local = join(homedir(), '.local/bin/agy');
-    const standalone = !row.overridePath && file === local && lstatSync(file, { throwIfNoEntry: false })?.isFile();
-    return { ...base, destination: managed ? agyRelease.dir : standalone ? dirname(file) : undefined };
-  }
-  if (!row.overridePath && id === 'codex' && sameFile(file, join(env.CODEX_HOME || join(homedir(), '.codex'), 'packages/standalone/current/bin/codex')))
-    return { ...base, standalone: true, packages: ['@openai/codex'] };
-  const packages = spec?.packages?.map(p => p.name) ?? (id === 'acp:dsh' ? ['@deepseek-ai/dsh'] : undefined);
+  const target = driver?.target?.({ row, file, managed, env, base, sameFile });
+  if (target) return target;
+  const packages = (spec ?? bundledPlugins.get(id)?.install)?.packages?.map(p => p.name);
   if (packages) return { ...base, packages, prefix: managed ? installPrefix : undefined };
 }
 
 export function versionTarget(row, module, root, env) {
   if (!row || row.overridePath || row.unknown) return;
   const spec = installationOf(row.id, module);
-  if (!spec || spec.kind === 'agy-release') return;
+  if (!spec || distributionOf(row.id)?.release) return;
   if (!row.installed) {
     if (!row.install || row.install.kind === 'bundled') return;
-    return { spec, managed: true, packages: spec.packages?.map(p => p.name) ?? ['@anthropic-ai/claude-agent-sdk'] };
+    return { spec, managed: true, packages: spec.packages?.map(p => p.name) ?? distributionOf(row.id).packages };
   }
   const target = targetOf(row, module, root, env);
   if (target?.managed || target?.standalone) return target;
@@ -113,7 +104,7 @@ export class HarnessUpdates {
   async #latest(key, refresh) {
     const previous = this.#cache.get(key);
     if (previous && (previous.pending || (!refresh && previous.until > Date.now()))) return previous.value;
-    const url = key === 'agy' ? agyRelease.manifests + '/' + agyRelease.platform + '.json'
+    const url = key.startsWith('https://') || key.startsWith('http://') ? key
       : 'https://registry.npmjs.org/' + key.replace('/', '%2F') + '/latest';
     const item = { pending: true };
     item.value = (async () => {
@@ -140,7 +131,7 @@ export class HarnessUpdates {
     const { current, managed, packages, spec } = target;
     const info = { backend: row.id, current, source: managed ? 'managed' : 'external' };
     let versions;
-    try { versions = await Promise.all((packages ?? ['agy']).map(key => this.#latest(key, refresh))); }
+    try { versions = await Promise.all((packages ?? [target.releaseURL]).map(key => this.#latest(key, refresh))); }
     catch { return { info: { ...info, error: 'update-check-failed' } }; }
     const latest = versions[0];
     const available = Boolean(current && versionPattern.test(current) && compareVersions(latest, current) > 0);

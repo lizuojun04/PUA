@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { expandTilde, readJsonQuiet, isRecord, readTextQuiet } from '../../oauth-files.js';
 
 export function multiProviderRoute(channels, slug, slugOf) {
-  const route = channels.resolvePiBySlug(slug, slugOf);
+  const route = channels.resolveProviderBySlug('acp:pi', slug, slugOf);
   if (!route) return null;
   const { channel, token, fallbacks } = route;
   return { backendId:'acp:pi', channel, token, fallbacks, nativeProtocol:'multi' };

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { dshChannelProfile } from '../agents/acp-env.js';
+import { dshChannelProfile } from '../agents/harnesses/dsh/channel.js';
 
 export class DshBackend {
   id = 'dsh';

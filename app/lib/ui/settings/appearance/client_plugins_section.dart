@@ -101,7 +101,7 @@ class _ClientPluginsSectionState extends ConsumerState<ClientPluginsSection> {
             onPressed: _busy ? null : () => ref.invalidate(clientPluginCatalogProvider),
           ),
         ),
-        for (final plugin in plugins.installed.values)
+        for (final plugin in [...plugins.installed.values, ...plugins.pending.values])
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Column(
@@ -127,37 +127,48 @@ class _ClientPluginsSectionState extends ConsumerState<ClientPluginsSection> {
                       ),
                   ],
                 ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    if (plugin.colors.isNotEmpty)
-                      FilterChip(
-                        key: ValueKey('client-theme-${plugin.id}'),
-                        label: Text(l.pluginsTheme),
-                        selected: appearance.themePackId == plugin.themeId,
-                        onSelected: (on) =>
-                            ThemeRevealHost.run(context, () => controller.selectThemePack(on ? plugin.themeId : null)),
-                      ),
-                    if (plugin.hasIcons)
-                      FilterChip(
-                        key: ValueKey('client-icons-${plugin.id}'),
-                        label: Text(l.clientPluginsIcons),
-                        selected: appearance.iconPluginId == plugin.id,
-                        onSelected: (on) => controller.selectIconPlugin(on ? plugin.id : null),
-                      ),
-                    if (plugin.hasMarkdown)
-                      FilterChip(
-                        key: ValueKey('client-markdown-${plugin.id}'),
-                        label: const Text('Markdown'),
-                        tooltip: [
-                          for (final e in plugin.fences.entries) '${e.key} → ${e.value}',
-                          for (final e in plugin.renderers.entries) '${e.key} → ${e.value['target']}',
-                        ].join('\n'),
-                        selected: !plugins.disabledFences.contains(plugin.id),
-                        onSelected: _busy ? null : (on) => _update((store) => store.setFencesEnabled(plugin.id, on)),
-                      ),
-                  ],
-                ),
+                if (plugins.pending.containsKey(plugin.id))
+                  Text(
+                    [
+                      l.botsWaitingDependencies,
+                      ...plugin.dependencies.where((id) => !plugins.installed.containsKey(id)),
+                    ].join(' · '),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      if (plugin.colors.isNotEmpty)
+                        FilterChip(
+                          key: ValueKey('client-theme-${plugin.id}'),
+                          label: Text(l.pluginsTheme),
+                          selected: appearance.themePackId == plugin.themeId,
+                          onSelected: (on) => ThemeRevealHost.run(
+                            context,
+                            () => controller.selectThemePack(on ? plugin.themeId : null),
+                          ),
+                        ),
+                      if (plugin.hasIcons)
+                        FilterChip(
+                          key: ValueKey('client-icons-${plugin.id}'),
+                          label: Text(l.clientPluginsIcons),
+                          selected: appearance.iconPluginId == plugin.id,
+                          onSelected: (on) => controller.selectIconPlugin(on ? plugin.id : null),
+                        ),
+                      if (plugin.hasMarkdown)
+                        FilterChip(
+                          key: ValueKey('client-markdown-${plugin.id}'),
+                          label: const Text('Markdown'),
+                          tooltip: [
+                            for (final e in plugin.fences.entries) '${e.key} → ${e.value}',
+                            for (final e in plugin.renderers.entries) '${e.key} → ${e.value['target']}',
+                          ].join('\n'),
+                          selected: !plugins.disabledFences.contains(plugin.id),
+                          onSelected: _busy ? null : (on) => _update((store) => store.setFencesEnabled(plugin.id, on)),
+                        ),
+                    ],
+                  ),
               ],
             ),
           ),

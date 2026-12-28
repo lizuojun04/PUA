@@ -1,3 +1,4 @@
+import { bundledPlugins } from '../agents/harness-plugins.js';
 import { readAgentImage } from '../agents/image-bytes.js';
 import { homedir } from 'node:os';
 import { readFile, readdir, stat, lstat, writeFile } from 'node:fs/promises';
@@ -63,7 +64,7 @@ export function ownerActions(hub, tools, gateway, view) {
       case 'skill-files': {
         skills.clear();
         for (const root of new Set([cwd, home])) {
-          for (const agent of ['.agents', '.codex', '.claude', '.kimi', '.gemini', '.opencode']) {
+          for (const agent of new Set(['.agents', ...[...bundledPlugins.values()].map(p => p.skills).filter(Boolean)])) {
             const dir = join(root, agent, 'skills');
             const entries = await readdir(dir, { withFileTypes: true }).catch((e) => {
               if (e.code === 'ENOENT') return [];

@@ -2,5 +2,11 @@
   "apiVersion": 1,
   "id": "local-count",
   "name": "Local Count",
-  "harness": { "entry": "adapter.mjs" }
+  "harness": {
+    "entry": "adapter.mjs"
+  },
+  "capabilities": [
+    "harness"
+  ],
+  "dependencies": []
 }

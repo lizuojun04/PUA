@@ -34,6 +34,11 @@
       "skipVersionProbe": true
     },
     "entry": "adapter.js",
-    "scanOrder": 5
-  }
+    "scanOrder": 5,
+    "driver": "driver.js"
+  },
+  "capabilities": [
+    "harness"
+  ],
+  "dependencies": []
 }

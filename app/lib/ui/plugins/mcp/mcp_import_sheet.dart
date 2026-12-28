@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
+import '../../../plugins/agent_brands.dart';
 import '../../../state/custom_mcp_state.dart';
 import '../../common/app_sheet.dart';
 import '../../common/brief_notice.dart';
@@ -28,7 +29,7 @@ class McpImportSheet extends ConsumerStatefulWidget {
 class _McpImportSheetState extends ConsumerState<McpImportSheet> {
   List<McpImportSource>? _sources;
   Object? _scanError;
-  McpImportSourceKind _shown = McpImportSourceKind.codex;
+  McpImportSource? _shown;
   final _picked = <String>{};
   Map<String, McpImportResult>? _results;
   bool _importing = false;
@@ -51,7 +52,7 @@ class _McpImportSheetState extends ConsumerState<McpImportSheet> {
       if (!mounted) return;
       setState(() {
         _sources = sources;
-        _shown = sources.where((s) => s.servers.isNotEmpty).firstOrNull?.kind ?? sources.first.kind;
+        _shown = sources.where((s) => s.servers.isNotEmpty).firstOrNull ?? sources.firstOrNull;
         _picked.clear();
         final folded = <String>{};
         for (final item in _all) {
@@ -110,7 +111,7 @@ class _McpImportSheetState extends ConsumerState<McpImportSheet> {
     final colors = DshColors.of(context);
     final sources = _sources;
     final results = _results;
-    final source = sources?.where((s) => s.kind == _shown).firstOrNull;
+    final source = _shown;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -122,15 +123,14 @@ class _McpImportSheetState extends ConsumerState<McpImportSheet> {
           padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
           child: Text(l10n.mcpImportNote, style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary)),
         ),
-        if (sources != null && results == null)
+        if (sources != null && sources.length > 1 && results == null && source != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: SegmentedPill<McpImportSourceKind>(
-              segments: const [
-                PillSegment(McpImportSourceKind.codex, 'Codex'),
-                PillSegment(McpImportSourceKind.claudeCode, 'Claude Code'),
+            child: SegmentedPill<McpImportSource>(
+              segments: [
+                for (final item in sources) PillSegment(item, agentBrands[item.kind]?.name ?? item.kind),
               ],
-              selected: _shown,
+              selected: source,
               onChanged: (kind) => setState(() => _shown = kind),
             ),
           ),
@@ -151,7 +151,7 @@ class _McpImportSheetState extends ConsumerState<McpImportSheet> {
               ],
             ),
             _ => switch (source) {
-              null => const SizedBox.shrink(),
+              null => _Message(text: l10n.mcpImportEmpty),
               McpImportSource(state: 'missing', :final path) => _Message(text: l10n.mcpImportMissing(path)),
               McpImportSource(state: 'unreadable', :final path) => _Message(text: l10n.mcpImportUnreadable(path)),
               McpImportSource(:final servers) when servers.isEmpty => _Message(text: l10n.mcpImportEmpty),

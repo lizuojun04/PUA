@@ -1,3 +1,4 @@
+import { interactionPanel } from './interaction-panel.js';
 import { reviewArtifacts } from './artifact-review.js';
 import { playback } from './playback.js';
 import { syncNotifications } from './notifications.js';
@@ -740,10 +741,10 @@ export class App extends SessionContext {
       const result = await this.call('submit', { placement, input: { clientMessageId, text, images } });
       if (!result.accepted) throw Error(result.reason || 'Input was declined');
       // The receipt can arrive before command.started on a remote connection.
-      if (result.review) {
+      if (result.review || result.panel) {
         outbox.delete(clientMessageId);
         this.header();
-        return result.review;
+        return result.panel ? { panel: result.panel } : result.review;
       }
       if (result.command) placement = 'command';
     } catch (e) {
@@ -899,7 +900,10 @@ export class App extends SessionContext {
         const review = await this.send(text, queue, imageIds);
         this.ui.send({ accepted: event.ticket });
         if (review) {
-          try { await reviewArtifacts(this, review); }
+          try {
+            if (review.panel) await interactionPanel(this, review.panel);
+            else await reviewArtifacts(this, review);
+          }
           catch (e) { if (e !== cancel) this.ui.notice(e.message); }
         }
       } else {

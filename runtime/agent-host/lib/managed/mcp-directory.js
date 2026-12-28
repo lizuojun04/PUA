@@ -1,3 +1,4 @@
+import { directories } from '../agents/directory-plugins.js';
 import { packageSettings, valid } from './mcp-packages.js';
 
 const terms = new Map(Object.entries({
@@ -105,20 +106,9 @@ export async function npmSupport({identifier: name, version}) {
 
 export async function directoryPage({source, search = '', cursor}, signal, limit = 30) {
   const term = searchTerm(search);
-  const npm = source === 'npm';
-  if (!npm && source !== 'registry') throw Error('mcp-invalid');
-  const url = new URL(npm ? 'https://registry.npmjs.org/-/v1/search' : 'https://registry.modelcontextprotocol.io/v0.1/servers');
-  const from = Number(cursor ?? 0);
-  url.search = new URLSearchParams(npm
-    ? { text: term ? term + ' mcp' : 'keywords:mcp', size: limit, from }
-    : { limit, version: 'latest', ...(term && { search: term }), ...(cursor && { cursor }) });
-  const data = await get(url, signal);
-  if (!data) throw Error('mcp-directory-unavailable');
-  const objects = rows(data.objects);
-  const items = npm ? objects.map(({package: p}) => p && ({
-    name: p.name, description: p.description, websiteUrl: p.links?.homepage, repository: { url: p.links?.repository },
-    title: p.name, packages: [{registryType:'npm', identifier:p.name, version:p.version}],
-  })) : rows(data.servers).map(r => r.server);
+  const plugin = directories.get(source);
+  if (!plugin) throw Error('mcp-invalid');
+  const { items, next } = await plugin.page({ term, cursor, limit, signal, get });
   const entries = await Promise.all(items.filter(s => text(s?.name)).map(async s => ({
     id: s.name, title: text(s.title) || s.name.split('/').at(-1), description: text(s.description),
     homepage: text(s.websiteUrl), repository: text(s.repository?.url), icons: rows(s.icons),
@@ -127,7 +117,5 @@ export async function directoryPage({source, search = '', cursor}, signal, limit
       ...rows(s.packages).map(spec => directoryVariant({kind: text(spec.registryType), spec})),
     ]),
   })));
-  const next = npm ? objects.length && from + objects.length < data.total && String(from + objects.length)
-    : text(data.metadata?.nextCursor);
-  return { entries, next: next && next !== cursor ? next : null };
+  return { entries, next: text(next) && text(next) !== cursor ? text(next) : null };
 }

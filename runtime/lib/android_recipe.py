@@ -39,6 +39,12 @@ def recipe_inputs(runtime, version):
                      if path.is_file() and not path.is_symlink()
                      and (directory != 'bridge' or 'node_modules' not in path.relative_to(root).parts))
 
+    for path in (runtime / 'bridge/pua-bridge/lib').rglob('*'):
+        if path.is_symlink():
+            target = path.resolve(strict=True)
+            for source in target.rglob('*') if target.is_dir() else [target]:
+                if source.is_file():
+                    paths.add(source.relative_to(runtime.resolve()).as_posix())
     paths.add("lib/android_recipe.py")
     for name in sorted(paths, key=os.fsencode):
         if name == "patches/pins.json":

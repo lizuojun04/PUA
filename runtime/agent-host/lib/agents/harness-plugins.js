@@ -3,16 +3,28 @@ import { join } from 'node:path';
 import { pluginManifests } from './plugin-manifests.js';
 
 const root = fileURLToPath(new URL('./harnesses/', import.meta.url));
-const builtins = pluginManifests(root, (dir, reason) => process.emitWarning(dir + ': ' + reason))
-  .map(({ dir, manifest: { id, name, harness } }) => ({
-    ...harness, dir, id: harness.acp ? 'acp:' + id : id, slug: id,
-    ...(harness.acp && { acp: { key: id, label: name, ...harness.acp } }),
-  })).sort((a, b) => a.order - b.order);
-
-export const bundledPlugins = new Map(builtins.map(plugin => [plugin.id, plugin]));
+export const bundledPlugins = new Map();
+const warn = (dir, reason) => process.emitWarning(dir + ': ' + reason);
+const active = new Set();
+for (const { dir, manifest } of pluginManifests(root, warn, ['harness'])) {
+  const { id, name, harness, dependencies } = manifest;
+  try {
+    if (!dependencies.every(dep => active.has(dep)) || !harness || !(harness.acp || harness.native)) throw Error();
+    const services = harness.driver ? await loadEntry(dir, harness.driver) : {};
+    const backend = harness.acp ? 'acp:' + id : id;
+    bundledPlugins.set(backend, {
+      ...harness, name, dir, id: backend, slug: id, services, dependencies,
+      ...(harness.acp && { acp: { key: id, label: name, ...harness.acp } }),
+    });
+    active.add(id);
+  } catch { warn(dir, 'invalid bundled harness or driver failed'); }
+}
+const ordered = [...bundledPlugins].sort(([, a], [, b]) => a.order - b.order);
+bundledPlugins.clear();
+for (const [id, plugin] of ordered) bundledPlugins.set(id, plugin);
 export const customChannel = id => id.startsWith('acp:custom-') || id.startsWith('acp:plugin-');
 
-export const loadEntry = (dir, file) => import(pathToFileURL(join(dir, file)).href);
+export function loadEntry(dir, file) { return import(pathToFileURL(join(dir, file)).href); }
 
 const strings = values => Array.isArray(values) && values.every(s => typeof s === 'string' && !s.includes('\0'));
 function distribution(install) {
@@ -26,40 +38,60 @@ function distribution(install) {
   return { kind: 'npm-global', packages: packages.map(({ name, version }) => ({ name, version })) };
 }
 
-// This directory belongs to the local Host operator. It is separate from UI packs,
-// workspace files and all remotely writable plugin settings.
-export async function loadHostPlugins(root, { module, preset, register, report }) {
+// Only the Host operator can install code. Never evaluate a workspace or UI pack.
+function harnessEntry({ module, preset }, context, harness, hooks) {
+  const { acp, entry, defaultModes, loginHint } = harness;
+  const { id: backend, name } = context;
+  const install = distribution(harness.install);
+  if ((entry !== undefined && entry !== 'adapter.mjs') ||
+      (defaultModes !== undefined && !strings(defaultModes)) ||
+      (loginHint !== undefined && typeof loginHint !== 'string')) throw Error();
+  if (acp && (typeof acp.command !== 'string' || !acp.command.trim() || acp.command.includes('\0') ||
+      !strings(acp.args ?? []) || !strings(acp.versionArgs ?? []))) throw Error();
+  return async () => {
+    const adapter = acp ? module.createAcpBackend(preset({
+      key: backend.slice(4), label: name, command: acp.command, args: acp.args ?? [],
+      ...(acp.versionArgs && { versionArgs: acp.versionArgs }),
+    })) : await hooks.create(context);
+    if (adapter.id !== backend || !adapter.descriptor?.label || typeof adapter.open !== 'function' ||
+        typeof adapter.detect !== 'function') throw Error();
+    const policy = { defaultModes, loginHint, ...adapter.policy, ...hooks.policy };
+    if (hooks.auth) {
+      policy.authenticate = request => hooks.auth({ ...context, ...request });
+      policy.managedLogin = true;
+    }
+    return { adapter, policy, install };
+  };
+}
+
+export async function loadHostPlugins(root, options) {
+  const { report, register, extensions } = options;
   const installs = new Map();
-  for (const { dir, manifest } of pluginManifests(join(root, 'plugins'), report)) {
-    const { id, name, harness } = manifest;
+  for (const { dir, manifest } of pluginManifests(join(root, 'plugins'), report, ['harness','provider','panels'])) {
+    const { id, name, harness, dependencies, capabilities } = manifest;
+    const scope = extensions.scope(id, dir, report);
     try {
-      const { acp, entry, defaultModes, loginHint } = harness;
-      const key = 'plugin-' + id;
-      const backend = acp ? 'acp:' + key : 'plugin:' + id;
-      const install = distribution(harness.install);
-      if ((entry !== undefined && entry !== 'adapter.mjs') ||
-          (defaultModes !== undefined && !strings(defaultModes)) ||
-          (loginHint !== undefined && typeof loginHint !== 'string')) throw new Error('invalid harness');
-      if (acp && (typeof acp.command !== 'string' || !acp.command.trim() || acp.command.includes('\0') ||
-          !strings(acp.args ?? []) || !strings(acp.versionArgs ?? []))) throw new Error('invalid ACP command');
+      if (!dependencies.every(dep => extensions.active.has(dep))) throw Error();
+      const backend = harness ? (harness.acp ? 'acp:plugin-' : 'plugin:') + id : id;
+      const context = Object.freeze({ id: backend, name, root, pluginId: id, apiVersion: 1,
+        capabilities: Object.freeze(capabilities), dependencies: Object.freeze(dependencies), signal: scope.signal });
+      const entry = manifest.entry ?? harness?.entry;
+      if (entry !== undefined && !['adapter.mjs','plugin.mjs'].includes(entry)) throw Error();
       const hooks = entry ? await loadEntry(dir, entry) : {};
-      const context = { id: backend, name, root };
-      const adapter = acp ? module.createAcpBackend(preset({
-        key, label: name, command: acp.command, args: acp.args ?? [],
-        ...(acp.versionArgs && { versionArgs: acp.versionArgs }),
-      })) : await hooks.create(context);
-      if (adapter.id !== backend || !adapter.descriptor?.label || typeof adapter.open !== 'function' ||
-          typeof adapter.detect !== 'function') throw new Error('invalid adapter');
-      const policy = { defaultModes, loginHint, ...adapter.policy, ...hooks.policy };
-      if (hooks.auth) {
-        policy.authenticate = request => hooks.auth({ ...context, ...request });
-        policy.managedLogin = true;
+      const create = harness && harnessEntry(options, context, harness, hooks);
+      const commit = extensions.prepare(manifest, hooks);
+      scope.deactivate = () => hooks.deactivate?.(context);
+      scope.cleanup = await hooks.activate?.(context);
+      if (scope.cleanup != null && typeof scope.cleanup !== 'function') throw Error();
+      if (create) {
+        const { adapter, policy, install } = await create();
+        register(adapter, policy, scope);
+        if (install) installs.set(backend, install);
       }
-      register(adapter, policy);
-      if (install) installs.set(backend, install);
+      commit(scope);
     } catch {
-      // Errors from third-party code may include credentials or terminal control characters.
-      report(dir, 'invalid harness plugin or entry failed');
+      await scope.close();
+      report(dir, 'invalid plugin, unavailable dependency or activation failed');
     }
   }
   return installs;

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createAgentCommands, runAgentCommand } from '../agent-host/lib/agents/commands.js';
-import { piOAuthBackupRef } from '../agent-host/lib/agents/api-keys.js';
+import { piOAuthBackupRef } from '../agent-host/lib/agents/harnesses/pi/channel.js';
 import { AgentHub } from '../agent-host/lib/agents/hub.js';
 import { detectOAuth } from '../agent-host/lib/agents/oauth-detect.js';
 import { channelHomeSlug } from '../agent-host/lib/agents/acp-env.js';
@@ -264,6 +264,7 @@ test('oauth-detect probes local OAuth independently and is never masked by activ
   mkdirSync(join(f.home, '.claude'), { recursive: true });
   writeFileSync(join(f.home, '.claude', '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'tok' } }));
   writeFileSync(join(f.codexHome, 'auth.json'), JSON.stringify({ tokens: { access_token: 'tok' } }));
+  assert.equal(detectOAuth('codex', { home: f.codexHome, env: { CODEX_HOME: '~/.' } }).status, 'ok');
   writeFileSync(join(f.piDir, 'auth.json'), JSON.stringify({ anthropic: { type: 'oauth', access: 'tok' } }));
   mkdirSync(join(f.xdgData, 'opencode'), { recursive: true });
   writeFileSync(join(f.xdgData, 'opencode', 'auth.json'), JSON.stringify({ openai: { type: 'oauth', refresh: 'tok' } }));
@@ -368,7 +369,7 @@ test('acp:agy injects custom GOOGLE_GEMINI_BASE_URL, cleans agy-auth.json on unb
   await f.hub.close(key2);
 });
 
-test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/restores OAuth for piProvider-only channels', async t => {
+test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/restores OAuth for modelProvider-only channels', async t => {
   const f = fixture(t);
   writeFileSync(join(f.piDir, 'auth.json'), JSON.stringify({ anthropic: { type: 'oauth', access: 'oauth-secret-token' } }));
   writeFileSync(join(f.piDir, 'models.json'), JSON.stringify({
@@ -380,7 +381,7 @@ test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/
     name: 'Pi Gateway',
     endpoints: { openai: 'https://relay.example.com/v1' },
     models: ['gpt-5'],
-    piProvider: 'anthropic',
+    modelProvider: 'anthropic',
     transport: 'gateway',
     key: KEY_A,
   });
@@ -405,7 +406,7 @@ test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/
     op: 'channel-save',
     name: 'Pi Anthropic Direct',
     endpoints: {},
-    piProvider: 'anthropic',
+    modelProvider: 'anthropic',
     key: KEY_B,
   });
   assert.equal((await f.run({ op: 'channel-use', channelId: 'pi-anthropic-direct', backend: 'acp:pi', on: true })).ok, true);
@@ -424,7 +425,7 @@ test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/
     op: 'channel-save',
     name: 'Pi DeepSeek Direct',
     endpoints: {},
-    piProvider: 'deepseek',
+    modelProvider: 'deepseek',
     key: KEY_B,
   });
   assert.equal((await f.run({ op: 'channel-use', channelId: 'pi-deepseek-direct', backend: 'acp:pi', on: true })).ok, true);

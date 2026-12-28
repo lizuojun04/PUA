@@ -129,28 +129,30 @@ async function install(app, entry) {
   }, entry.description);
 }
 
-function searchResults(query) {
+function searchResults(query, sources) {
   return {
-    query, next: new Map([['registry', null], ['npm', null]]), seen: new Set(),
+    query, sources, next: new Map(sources.map(s => [s.id, null])), seen: new Set(),
     entries: new Map(), packages: new Map(), failed: [], loading: false,
   };
 }
 
 function mergePage(results, source, page) {
+  const info = results.sources.find(s => s.id === source);
   if (page.next && !results.seen.has(source + ':' + page.next)) results.next.set(source, page.next);
   for (const item of page.entries) {
     const value = source + ':' + item.id;
     if (results.entries.has(value)) continue;
     const supported = item.variants.filter(v => v.supported);
-    if (source === 'registry') {
+    if (!info.packageKind) {
       for (const v of supported) {
-        if (v.kind !== 'npm') continue;
-        const pkg = 'npm:' + v.spec.identifier;
+        const match = results.sources.find(s => s.packageKind === v.kind);
+        if (!match || !v.spec.identifier) continue;
+        const pkg = match.id + ':' + v.spec.identifier;
         if (!results.packages.has(pkg)) results.packages.set(pkg, value);
       }
     }
     const kinds = [...new Set(supported.map(v => v.kind))].join(' / ');
-    const detail = source === 'npm' && kinds ? 'npm' : source + ' · ' + (kinds || 'Unsupported');
+    const detail = info.packageKind && kinds ? info.name : info.name + ' · ' + (kinds || 'Unsupported');
     results.entries.set(value, {item, detail});
   }
 }
@@ -162,12 +164,12 @@ function directoryItem({entries, packages}, value) {
   for (const [pkg, server] of packages) {
     if (server !== key || !entries.has(pkg)) continue;
     const [release] = entries.get(pkg).item.variants;
-    if (!variants.some(v => v.kind === 'npm' && v.label === release.label)) variants.push(release);
+    if (!variants.some(v => v.kind === release.kind && v.label === release.label)) variants.push(release);
   }
   return {...item, variants};
 }
 
-function directoryView({query, entries, packages, next, failed, loading}, selected) {
+function directoryView({query, sources, entries, packages, next, failed, loading}, selected) {
   const rows = [], shown = new Set();
   // Keep the first row's position and selection even when Registry metadata arrives later.
   for (const value of entries.keys()) {
@@ -178,7 +180,7 @@ function directoryView({query, entries, packages, next, failed, loading}, select
     rows.push({label: item.id, value, detail, group: 1});
   }
   const detail = [
-    !loading && !rows.length && failed.length < 2 && 'No results',
+    !loading && !rows.length && failed.length < sources.length && 'No results',
     failed.length && 'Unavailable · ' + failed.join(', '),
   ].filter(Boolean).join(' · ');
   if (rows.length || !loading) rows.unshift(option('Refresh', ':refresh'));
@@ -188,7 +190,9 @@ function directoryView({query, entries, packages, next, failed, loading}, select
 
 async function directory(app) {
   const {ui} = app;
-  let results = searchResults(''), selected, menu, timer;
+  const {sources: available} = await request(app, 'mcp-directory-sources');
+  if (!available.length) return ui.notice('Online directory unavailable');
+  let results = searchResults('', available), selected, menu, timer;
   async function load() {
     const batch = results;
     if (batch.loading || !batch.next.size) return;
@@ -208,7 +212,7 @@ async function directory(app) {
           const page = await request(app, 'mcp-directory', {source, cursor, search: batch.query});
           mergePage(batch, source, page);
         } catch {
-          batch.failed.push(source);
+          batch.failed.push(available.find(s => s.id === source).name);
         }
         if (--pending) redraw();
       }));
@@ -223,7 +227,7 @@ async function directory(app) {
       return;
     }
     clearTimeout(timer);
-    results = searchResults(query);
+    results = searchResults(query, available);
     if (query) timer = setTimeout(load, 400);
     else void load();
   }
@@ -239,7 +243,7 @@ async function directory(app) {
     try { ({value: selected} = await choice); }
     finally { clearTimeout(timer); }
     if (selected === ':refresh') {
-      results = searchResults(results.query);
+      results = searchResults(results.query, available);
       continue;
     }
     const item = directoryItem(results, selected);

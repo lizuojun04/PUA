@@ -1,3 +1,4 @@
+import { directorySources } from '../agents/directory-plugins.js';
 import { randomBytes } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
@@ -35,6 +36,7 @@ export async function applicationTools({ dir, anchor, origin, phone, web = {} })
           return importServers({ dir, anchor, access, workspaces: roots }, request.pick, request.grant);
         }
         case 'mcp-json': return parseMcpJson(request.data);
+        case 'mcp-directory-sources': return { sources: directorySources };
         case 'mcp-directory': return directoryPage(request);
         case 'mcp-variant': return directoryVariant(request.variant);
         case 'mcp-npm-support': return npmSupport(request);

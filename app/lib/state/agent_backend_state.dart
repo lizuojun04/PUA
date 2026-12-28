@@ -319,6 +319,8 @@ class AgentChatController extends Notifier<AgentChatView> {
 
   final _transcript = AgentTranscript(language: () => _lang);
   final _toasts = StreamController<String>.broadcast();
+  final _panels = StreamController<AgentPanelSession>.broadcast();
+  Stream<AgentPanelSession> get panels => _panels.stream;
   final _reviews = StreamController<AgentReviewSession>.broadcast();
   Stream<AgentReviewSession> get reviews => _reviews.stream;
 
@@ -1048,6 +1050,9 @@ class AgentChatController extends Notifier<AgentChatView> {
         _pending = null;
         state = _view(error: receipt.reason ?? appL10n.agentBackendBusy);
         return false;
+      }
+      if (receipt.panel case final target? when ref.mounted && generation == _generation && state.session != null) {
+        _panels.add(AgentPanelSession(channel, state.session!.key, target));
       }
       if (receipt.review case final target? when ref.mounted && generation == _generation && state.session != null) {
         _reviews.add(AgentReviewSession(channel, state.session!.key, target));

@@ -429,6 +429,7 @@ async function readBodyBuffer(req, maxBytes) {
 }
 
 export function createChannelGateway({
+  extensions,
   resolveRoute,
   log,
   fetchImpl = globalThis.fetch,
@@ -596,9 +597,11 @@ export function createChannelGateway({
       const { cand, key } = candidates[i];
       const chosen = selectUpstreamProtocol(parsed.protocol, cand.channel);
       if (!chosen) continue;
-      const url = upstreamModelsUrl(chosen.protocol, chosen.baseUrl);
+      const provider = extensions?.provider(chosen.protocol, chosen.baseUrl);
+      const url = provider?.modelsUrl?.(chosen.baseUrl) ?? upstreamModelsUrl(chosen.protocol, chosen.baseUrl);
       if (!url) continue;
-      const headers = buildUpstreamHeaders(chosen.protocol, cand.token, cand.channel, req.headers, chosen.translated, false);
+      const defaults = buildUpstreamHeaders(chosen.protocol, cand.token, cand.channel, req.headers, chosen.translated, false);
+      const headers = provider?.headers?.(defaults, cand.token) ?? defaults;
       const t0 = performance.now();
       const { promise, clearTtfb } = fetchWithTtfb(url, { method: 'GET', headers }, downstreamSignal);
       try {
@@ -612,12 +615,12 @@ export function createChannelGateway({
           let json;
           try { json = JSON.parse(text); } catch { json = null; }
           if (json !== null) {
-            if (!chosen.translated && parsed.protocol === chosen.protocol) {
+            if (!provider?.modelIds && !chosen.translated && parsed.protocol === chosen.protocol) {
               res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
               res.end(text);
               return;
             }
-            const ids = parseModelIds(json);
+            const ids = provider?.modelIds?.(json) ?? parseModelIds(json);
             sendJson(res, 200, formatModelList(parsed.protocol, ids, cand.channel?.name));
             return;
           }
@@ -670,14 +673,16 @@ export function createChannelGateway({
         return sendJson(res, 200, { input_tokens: estimateAnthropicInputTokens(body) });
       }
 
-      const url = upstreamCountTokensUrl(chosen.baseUrl);
+      const provider = extensions?.provider(chosen.protocol, chosen.baseUrl);
+      const url = provider?.countTokensUrl?.(chosen.baseUrl) ?? upstreamCountTokensUrl(chosen.baseUrl);
       if (!url) return sendJson(res, 200, { input_tokens: estimateAnthropicInputTokens(body) });
 
       const { routeChanged } = routeChangeState(backendKey, cand, route, i, body.model);
       const targetModel = cand.channel === route.channel && route.sessionModel
         ? route.sessionModel : resolveTargetModel(body.model, cand.channel, false, { routeChanged });
       const outBody = targetModel && targetModel !== body.model ? JSON.stringify({ ...body, model: targetModel }) : rawBody;
-      const headers = buildUpstreamHeaders('anthropic', cand.token, cand.channel, req.headers, false, true);
+      const defaults = buildUpstreamHeaders('anthropic', cand.token, cand.channel, req.headers, false, true);
+      const headers = provider?.headers?.(defaults, cand.token) ?? defaults;
       const t0 = performance.now();
       const { promise, clearTtfb } = fetchWithTtfb(url, { method: 'POST', headers, body: outBody }, downstreamSignal);
 
@@ -757,13 +762,16 @@ export function createChannelGateway({
       const chosen = selectUpstreamProtocol(inboundProtocol, cand.channel);
       if (!chosen) continue;
 
-      const { protocol: upstreamProtocol, baseUrl, translated } = chosen;
+      const { protocol: upstreamProtocol, baseUrl } = chosen;
+      const provider = extensions?.provider(upstreamProtocol, baseUrl);
+      const translated = chosen.translated || Boolean(provider?.encodeRequest || provider?.decodeResponse || provider?.createUpstreamStreamDecoder);
       const { isFailover, routeChanged } = routeChangeState(backendKey, cand, route, i, requestedModel);
       const targetModel = cand.channel === route.channel && route.sessionModel
         ? route.sessionModel : resolveTargetModel(requestedModel, cand.channel, translated, { routeChanged });
       statFor(backendKey, cand.channel, upstreamProtocol, translated);
 
-      const url = upstreamInferenceUrl(upstreamProtocol, baseUrl, targetModel, isStream);
+      const url = provider?.inferenceUrl?.(baseUrl, targetModel, isStream)
+        ?? upstreamInferenceUrl(upstreamProtocol, baseUrl, targetModel, isStream);
       if (!url) continue;
 
       let omitStreamOptions = false;
@@ -783,6 +791,7 @@ export function createChannelGateway({
         } else {
           try {
             const resObj = translateRequest(inboundProtocol, upstreamProtocol, parsedJson, {
+              provider,
               model: targetModel,
               stream: isStream,
               responseStore,
@@ -802,7 +811,8 @@ export function createChannelGateway({
           }
         }
 
-        const headers = buildUpstreamHeaders(upstreamProtocol, cand.token, cand.channel, req.headers, translated, true);
+        const defaults = buildUpstreamHeaders(upstreamProtocol, cand.token, cand.channel, req.headers, translated, true);
+        const headers = provider?.headers?.(defaults, cand.token) ?? defaults;
         const t0 = performance.now();
         const { promise, clearTtfb, didTimeout } = fetchWithTtfb(url, { method: 'POST', headers, body: outgoingBody }, downstreamSignal);
 
@@ -904,6 +914,7 @@ export function createChannelGateway({
             return sendJson(res, 502, formatProtocolError(inboundProtocol, 502, 'invalid_upstream_json', 'upstream returned non-JSON response'));
           }
           const translatedResp = translateResponse(upstreamProtocol, inboundProtocol, upJson, {
+            provider,
             model: requestedModel || targetModel,
             thoughtSignatureStore,
             onResponsesCompleted,
@@ -926,6 +937,7 @@ export function createChannelGateway({
         const streamRedactor = translated ? null : createStreamSecretRedactor(secrets);
         const translator = translated
           ? createStreamTranslator(upstreamProtocol, inboundProtocol, {
+              provider,
               model: requestedModel || targetModel,
               thoughtSignatureStore,
               onResponsesCompleted,
@@ -1282,6 +1294,7 @@ function summarizeErrorText(rawText, status) {
 }
 
 export async function probeChannel({
+  provider,
   protocol = 'openai',
   baseUrl = '',
   apiKey = '',
@@ -1308,11 +1321,11 @@ export async function probeChannel({
         if (!HOP_BY_HOP_HEADERS.has(lower)) out[lower] = v;
       }
     }
-    return out;
+    return provider?.headers?.(out, apiKey) ?? out;
   };
 
   const runModelsProbe = async () => {
-    const url = upstreamModelsUrl(protocol, baseUrl);
+    const url = provider?.modelsUrl?.(baseUrl) ?? upstreamModelsUrl(protocol, baseUrl);
     if (!url) {
       return {
         ok: false, status: 0, latencyMs: elapsed(), method: 'models', protocol,
@@ -1337,7 +1350,7 @@ export async function probeChannel({
         if (res.ok) {
           let json;
           try { json = JSON.parse(text); } catch { json = null; }
-          const models = json ? parseModelIds(json).slice(0, 1000) : [];
+          const models = json ? (provider?.modelIds?.(json) ?? parseModelIds(json)).slice(0, 1000) : [];
           return {
             ok: true, status: res.status, latencyMs: elapsed(), method: 'models', protocol,
             modelCount: models.length, models, error: null, hint: null,
@@ -1373,7 +1386,7 @@ export async function probeChannel({
         hint: 'Provide a model id to run a lightweight inference probe.',
       };
     }
-    const url = upstreamInferenceUrl(protocol, baseUrl, targetModel, false);
+    const url = provider?.inferenceUrl?.(baseUrl, targetModel, false) ?? upstreamInferenceUrl(protocol, baseUrl, targetModel, false);
     if (!url) {
       return {
         ok: false, status: 0, latencyMs: elapsed(), method: 'chat', protocol,
@@ -1386,7 +1399,9 @@ export async function probeChannel({
 
     let lastStatus = 0;
     let lastError = 'chat probe failed';
-    const body = JSON.stringify(buildProbeChatPayload(protocol, targetModel));
+    const probe = buildProbeChatPayload(protocol, targetModel);
+    const body = JSON.stringify(provider?.encodeRequest
+      ? translateRequest(protocol, protocol, probe, { provider, model: targetModel, stream: false }).body : probe);
     for (const mode of authModes) {
       try {
         const res = await fetchImpl(url, {

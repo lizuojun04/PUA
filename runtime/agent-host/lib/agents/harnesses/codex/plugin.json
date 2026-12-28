@@ -26,6 +26,19 @@
       "logout": "account"
     },
     "entry": "adapter.js",
-    "scanOrder": 1
-  }
+    "scanOrder": 1,
+    "driver": "driver.js",
+    "skills": ".codex",
+    "notifications": {
+      "notices": {
+        "codex-hint:auth": "auth-status",
+        "codex-hint:limit": "exhausted",
+        "codex-connection": "connection"
+      }
+    }
+  },
+  "capabilities": [
+    "harness"
+  ],
+  "dependencies": []
 }
