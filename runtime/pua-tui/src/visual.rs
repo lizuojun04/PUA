@@ -2,6 +2,7 @@ pub(crate) mod cache;
 mod math;
 mod mermaid;
 mod picture;
+mod player;
 mod preview;
 mod table;
 #[cfg(test)]
@@ -72,6 +73,7 @@ pub struct Diagram {
     kind: Kind,
     src: Arc<str>,
     art: Option<Art>,
+    duration: u64,
     fingerprint: Option<u64>,
     request: Option<u64>,
     cell: Option<table::Cell>,
@@ -86,6 +88,7 @@ impl Diagram {
             kind,
             src: src.into(),
             art: None,
+            duration: 0,
             fingerprint: None,
             request: None,
             cell: None,
@@ -108,7 +111,12 @@ impl Diagram {
         let available = width.saturating_sub(4);
         let picture = self.kind == Kind::Picture;
         let (name, title) = if picture {
-            (" image", palette::IMAGE_TITLE)
+            let name = match player::motion(&self.src) {
+                Some(player::Motion::Gif) => " GIF",
+                Some(player::Motion::Video) => " video",
+                None => " image",
+            };
+            (name, palette::IMAGE_TITLE)
         } else {
             ("mermaid", palette::AQUA)
         };
@@ -116,6 +124,16 @@ impl Diagram {
             " · F1 m preview"
         } else {
             ""
+        };
+        let duration;
+        let hint = if picture
+            && self.duration > 0
+            && player::motion(&self.src) == Some(player::Motion::Video)
+        {
+            duration = format!(" · {}{hint}", player::time(self.duration));
+            &duration
+        } else {
+            hint
         };
         let (lines, cols) = match &self.art {
             Some(Art::Image(_, w, h)) if width >= 7 => {
@@ -292,7 +310,7 @@ struct Job {
     // Preview-only results live outside the transcript and never trigger reflow.
     row: Option<usize>,
     sources: Vec<(Arc<str>, cache::Key)>,
-    task: JoinHandle<Vec<(Output, Option<u64>)>>,
+    task: JoinHandle<Vec<(Output, Option<u64>, u64)>>,
 }
 #[derive(Default)]
 pub struct Session {
@@ -300,6 +318,7 @@ pub struct Session {
     pub cache: cache::Cache,
     job: Option<Job>,
     next_image: u64,
+    playing: Option<u64>,
     window: window::Window,
     pub preview: Option<preview::Preview>,
 }
@@ -307,7 +326,7 @@ impl Session {
     fn start_job(
         &mut self,
         row: Option<usize>,
-        batch: Vec<(Kind, Arc<str>, Option<String>, bool)>,
+        batch: Vec<(Kind, Arc<str>, Option<cache::Download>, bool)>,
     ) {
         let graphics = self.mode != Mode::Blocks;
         self.job = Some(Job {
@@ -321,14 +340,24 @@ impl Session {
                     .into_iter()
                     .map(|(kind, src, data, table)| {
                         use std::hash::{DefaultHasher, Hash, Hasher};
+                        let duration = data.as_ref().map_or(0, |d| d.duration);
+                        let data = data.map(|d| d.data);
                         let fingerprint = data.as_ref().map(|bytes| {
                             let mut hash = DefaultHasher::new();
                             bytes.hash(&mut hash);
                             hash.finish()
                         });
                         (
-                            kind.render(data.as_deref().unwrap_or(&src), graphics, table),
+                            if kind == Kind::Picture
+                                && player::motion(&src) == Some(player::Motion::Video)
+                            {
+                                picture::poster(data.as_deref().unwrap_or_default(), graphics)
+                                    .unwrap_or(Output::Source)
+                            } else {
+                                kind.render(data.as_deref().unwrap_or(&src), graphics, table)
+                            },
                             fingerprint,
+                            duration,
                         )
                     })
                     .collect()
@@ -364,6 +393,7 @@ impl State {
         let Some(request) = result["request"].as_u64() else {
             return;
         };
+        let duration = result["durationMs"].as_u64().unwrap_or(0);
         if let Some(source) = self.visual.window.complete(request) {
             // A stale response must not repopulate an invalidated path.
             if let Some(data) = result["base64"].as_str()
@@ -373,7 +403,7 @@ impl State {
                     .flat_map(|r| &r.diagrams)
                     .any(|d| Arc::ptr_eq(&source, &d.src))
             {
-                self.visual.cache.download(&source, data);
+                self.visual.cache.download(&source, data, duration);
             } else if let Some(slot) = self.visual.window.art_slot(&source) {
                 *slot = Some(picture::failure(&result["error"]));
             }
@@ -383,7 +413,7 @@ impl State {
             if let Some(d) = row.diagrams.iter_mut().find(|d| d.request == Some(request)) {
                 d.request = None;
                 if let Some(data) = result["base64"].as_str() {
-                    self.visual.cache.download(&d.src, data);
+                    self.visual.cache.download(&d.src, data, duration);
                 } else {
                     d.art = Some(picture::failure(&result["error"]));
                     row.invalidate_text();
@@ -414,7 +444,8 @@ impl State {
         let job = self.visual.job.take().unwrap();
         let mut answers = job.task.join().unwrap_or_default().into_iter();
         for (source, key) in job.sources {
-            let (result, fingerprint) = answers.next().unwrap_or((Output::Source, None));
+            let (result, fingerprint, duration) =
+                answers.next().unwrap_or((Output::Source, None, 0));
             // A preview may close while decoding. Keep the result if its
             // source still belongs to this transcript and has not changed.
             let window = &mut self.visual.window;
@@ -435,6 +466,7 @@ impl State {
                     .and_then(|r| r.diagrams.iter_mut().find(|d| Arc::ptr_eq(&source, &d.src)))
                     .map(|d| {
                         d.fingerprint = fingerprint;
+                        d.duration = duration;
                         &mut d.art
                     }),
                 None => window.art_slot(&source),
@@ -452,7 +484,9 @@ impl State {
                 Output::Source if fingerprint.is_some() => Art::Failed("[Image decode failed]"),
                 Output::Source => Art::Source,
             };
-            self.visual.cache.store_art(key, &art, fingerprint);
+            self.visual
+                .cache
+                .store_art(key, &art, fingerprint, duration);
             if let Some(slot) = target {
                 *slot = Some(art);
             }
@@ -476,11 +510,12 @@ impl State {
                     continue;
                 }
                 let key = cache.diagram_key(d);
-                if let Some((art, fingerprint)) = cache.rendered(&key)
+                if let Some((art, fingerprint, duration)) = cache.rendered(&key)
                     && d.art.is_none()
                 {
                     d.art = Some(art.clone());
-                    d.fingerprint = *fingerprint;
+                    d.fingerprint = fingerprint;
+                    d.duration = duration;
                     d.request = None;
                     restored = true;
                 }

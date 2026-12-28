@@ -34,7 +34,20 @@ pub(super) fn picture(url: &str) -> bool {
     path.rsplit_once('.').is_some_and(|(_, ext)| {
         matches!(
             ext.to_ascii_lowercase().as_str(),
-            "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico"
+            "png"
+                | "jpg"
+                | "jpeg"
+                | "gif"
+                | "webp"
+                | "bmp"
+                | "ico"
+                | "mp4"
+                | "m4v"
+                | "mov"
+                | "webm"
+                | "mkv"
+                | "avi"
+                | "3gp"
         )
     })
 }

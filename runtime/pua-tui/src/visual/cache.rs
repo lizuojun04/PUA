@@ -19,9 +19,14 @@ pub(super) struct Key {
     resource: Resource,
 }
 
+pub(super) struct Download {
+    pub data: String,
+    pub duration: u64,
+}
+
 enum Asset {
-    Download(String),
-    Rendered((Art, Option<u64>)),
+    Download(Download),
+    Rendered(Art, Option<u64>, u64),
     Thumbnail(Rc<Preview>),
     Gallery(Viewer),
 }
@@ -101,14 +106,21 @@ impl Cache {
 
     // A reply can arrive after scrolling away, or while the decoder is busy.
     // Account for it in the same budget until a visible item consumes it.
-    pub(super) fn download(&mut self, src: &Arc<str>, data: &str) {
+    pub(super) fn download(&mut self, src: &Arc<str>, data: &str, duration: u64) {
         let key = self.source_key(Kind::Picture, src, false);
         if !self.contains(&key) {
-            self.insert(key, Asset::Download(data.to_owned()), data.len());
+            self.insert(
+                key,
+                Asset::Download(Download {
+                    data: data.to_owned(),
+                    duration,
+                }),
+                data.len(),
+            );
         }
     }
 
-    pub(super) fn take_download(&mut self, key: &Key) -> Option<String> {
+    pub(super) fn take_download(&mut self, key: &Key) -> Option<Download> {
         if !matches!(self.entries.peek(key), Some((Asset::Download(_), _))) {
             return None;
         }
@@ -119,9 +131,9 @@ impl Cache {
         Some(data)
     }
 
-    pub(super) fn rendered(&mut self, key: &Key) -> Option<&(Art, Option<u64>)> {
+    pub(super) fn rendered(&mut self, key: &Key) -> Option<(&Art, Option<u64>, u64)> {
         match self.entries.get(key)? {
-            (Asset::Rendered(art), _) => Some(art),
+            (Asset::Rendered(art, hash, duration), _) => Some((art, *hash, *duration)),
             _ => None,
         }
     }
@@ -130,7 +142,13 @@ impl Cache {
         self.entries.contains(key)
     }
 
-    pub(super) fn store_art(&mut self, key: Key, art: &Art, fingerprint: Option<u64>) {
+    pub(super) fn store_art(
+        &mut self,
+        key: Key,
+        art: &Art,
+        fingerprint: Option<u64>,
+        duration: u64,
+    ) {
         let bytes = match art {
             Art::Image(t, ..) => t.bytes(),
             Art::Text(lines) => {
@@ -145,7 +163,11 @@ impl Cache {
             }
             Art::Source | Art::Failed(_) => return,
         };
-        self.insert(key, Asset::Rendered((art.clone(), fingerprint)), bytes);
+        self.insert(
+            key,
+            Asset::Rendered(art.clone(), fingerprint, duration),
+            bytes,
+        );
     }
 
     pub fn thumbnail(&mut self, id: &str) -> Option<Rc<Preview>> {
@@ -236,26 +258,35 @@ fn changed(cwd: &str, url: &str, paths: &serde_json::Value) -> bool {
 
 impl super::State {
     pub fn invalidate_media(&mut self, changes: &serde_json::Value) {
-        let Some(draft) = changes["draft"].as_str() else {
-            return;
-        };
+        let draft = changes["draft"].as_str();
+        let web = changes["web"] == true;
         let paths = &changes["paths"];
         let ids = &changes["images"];
+        let affected = |cwd: &str, src: &str| {
+            if web {
+                super::picture::web(src)
+            } else {
+                changed(cwd, src, paths)
+            }
+        };
+        // The viewer's route applies across drafts. File changes belong to one session.
         self.visual.cache.remove_if(|key| {
-            &*key.draft == draft
-                && match &key.resource {
-                    Resource::Diagram(Kind::Picture, src, _) => changed(&key.cwd, src, paths),
-                    Resource::Thumbnail(id) => {
-                        ids.as_array().is_some_and(|v| v.iter().any(|i| i == id))
-                    }
-                    Resource::Gallery(id) => {
-                        ids.as_array().is_some_and(|v| v.iter().any(|i| i == id))
-                    }
-                    _ => false,
+            if !web && Some(&*key.draft) != draft {
+                return false;
+            }
+            match &key.resource {
+                Resource::Diagram(Kind::Picture, src, _) => affected(&key.cwd, src),
+                Resource::Thumbnail(id) | Resource::Gallery(id) => {
+                    ids.as_array().is_some_and(|v| v.iter().any(|i| i == id))
                 }
+                _ => false,
+            }
         });
-        if self.head["id"] != draft {
+        if !web && (draft.is_none() || self.head["id"].as_str() != draft) {
             return;
+        }
+        if web {
+            self.visual.window.forget_web();
         }
         for id in ids
             .as_array()
@@ -270,13 +301,14 @@ impl super::State {
         for row in &mut self.rows {
             let mut dirty = false;
             for d in &mut row.diagrams {
-                if d.kind != Kind::Picture || !changed(cwd, &d.src, paths) {
+                if d.kind != Kind::Picture || !affected(cwd, &d.src) {
                     continue;
                 }
                 // New identity rejects results from an earlier in-flight render.
                 d.src = Arc::from(&*d.src);
                 d.art = None;
                 d.fingerprint = None;
+                d.duration = 0;
                 d.request = None;
                 if let Some(cell) = &mut d.cell {
                     cell.fitted = None;
@@ -306,11 +338,11 @@ mod tests {
         let art = Art::Image(Texture::from_png(Mode::Kitty, "x".repeat(1024)), 1, 1);
         let [a, b, c] =
             ["a", "b", "c"].map(|name| cache.source_key(Kind::Picture, &name.into(), false));
-        cache.store_art(a.clone(), &art, None);
+        cache.store_art(a.clone(), &art, None, 0);
         cache.limit = 2 * cache.bytes;
-        cache.store_art(b.clone(), &art, None);
+        cache.store_art(b.clone(), &art, None, 0);
         assert!(cache.rendered(&a).is_some());
-        cache.store_art(c.clone(), &art, None);
+        cache.store_art(c.clone(), &art, None, 0);
         assert_eq!(cache.bytes, cache.limit);
         assert!(cache.contains(&a) && !cache.contains(&b) && cache.contains(&c));
         let huge = Art::Image(
@@ -318,7 +350,7 @@ mod tests {
             1,
             1,
         );
-        cache.store_art(b.clone(), &huge, None);
+        cache.store_art(b.clone(), &huge, None, 0);
         assert!(cache.contains(&a) && !cache.contains(&b) && cache.contains(&c));
         cache.forget("");
         assert_eq!(cache.bytes, 0);

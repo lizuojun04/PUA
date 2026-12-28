@@ -205,6 +205,9 @@ impl State {
         if let Some(msg) = v["notice"].as_str() {
             self.notice = rich::clean(msg).replace('\n', " ");
         }
+        if v.get("playback").is_some() {
+            self.playback_frame(v["playback"].take());
+        }
         if let Some(data) = v.get("markdownImage") {
             self.markdown_image(data);
         }

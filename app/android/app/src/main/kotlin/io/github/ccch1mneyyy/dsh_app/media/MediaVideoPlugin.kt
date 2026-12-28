@@ -110,7 +110,7 @@ class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
     private fun durationOf(player: ExoPlayer): Long = player.duration.let { if (it == C.TIME_UNSET || it < 0) 0L else it }
 
     private fun open(path: String?, audio: Boolean, result: MethodChannel.Result) {
-        if (!MediaVideos.localFile(path)) { result.error("invalid", "a local video file is required", null); return }
+        if (!MediaVideos.localFile(path) && !MediaVideos.stream(path)) { result.error("invalid", "a local video file is required", null); return }
         closeAll()
         var producer: TextureRegistry.SurfaceProducer? = null
         var player: ExoPlayer? = null
@@ -160,7 +160,7 @@ class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
                     if (clips[id] === clip) close(id, if (clip.prepared) "playback" else "unsupported")
                 }
             })
-            p.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path!!))))
+            p.setMediaItem(MediaItem.fromUri(if (MediaVideos.stream(path)) Uri.parse(path!!) else Uri.fromFile(File(path!!))))
             if (!audio) p.setVideoSurface(surface.surface)
             p.prepare()
         } catch (_: Exception) {
@@ -198,7 +198,7 @@ class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
     }
 
     private fun poster(path: String?, result: MethodChannel.Result) {
-        if (!MediaVideos.localFile(path)) { result.error("invalid", "a local video file is required", null); return }
+        if (!MediaVideos.localFile(path) && !MediaVideos.stream(path)) { result.error("invalid", "a local video file is required", null); return }
         if (!probing.compareAndSet(false, true)) { result.success(null); return }
         var answered = false
         val timeout = Runnable { if (!answered) { answered = true; result.error("timeout", "poster extraction timed out", null) } }
@@ -207,7 +207,9 @@ class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
             val bytes = runCatching {
                 val retriever = MediaMetadataRetriever()
                 try {
-                    FileInputStream(path!!).use { retriever.setDataSource(it.fd) }
+                    if (MediaVideos.stream(path)) retriever.setDataSource(path!!, emptyMap())
+                    else FileInputStream(path!!).use { retriever.setDataSource(it.fd) }
+                    val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                     val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
                     val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
                     if (w <= 0 || h <= 0) return@runCatching null
@@ -218,7 +220,9 @@ class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
                     try {
                         val (sw, sh) = MediaVideos.posterSize(frame.width, frame.height)
                         val scaled = if (sw == frame.width && sh == frame.height) frame else Bitmap.createScaledBitmap(frame, sw, sh, true)
-                        try { ByteArrayOutputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 80, it); it.toByteArray() } }
+                        try { ByteArrayOutputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 80, it)
+                            if (MediaVideos.stream(path)) mapOf("bytes" to it.toByteArray(), "durationMs" to duration)
+                            else it.toByteArray() } }
                         finally { if (scaled !== frame) scaled.recycle() }
                     } finally { frame.recycle() }
                 } finally { runCatching { retriever.release() } }
@@ -233,6 +237,7 @@ class MediaVideoPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallH
 }
 
 internal object MediaVideos {
+    fun stream(path: String?): Boolean = path != null && Regex("http://127[.]0[.]0[.]1:[0-9]+/pua-media/[A-Za-z0-9_-]{32}").matches(path)
     fun localFile(path: String?): Boolean = path != null && File(path).isAbsolute && File(path).isFile
     fun seek(position: Long, duration: Long): Long = position.coerceIn(0L, maxOf(0L, duration))
     fun speed(value: Double?): Float = (value ?: 1.0).let { if (it.isFinite()) it else 1.0 }.coerceIn(0.25, 4.0).toFloat()

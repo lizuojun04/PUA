@@ -47,6 +47,30 @@ impl Viewer {
         })
     }
 
+    pub fn frame(data: String, mode: Mode, max_side: Option<u32>) -> Option<Self> {
+        // Only the local decoder feeds this channel. Read PNG dimensions
+        // without decoding each frame again before uploading it to Kitty.
+        let head = STANDARD.decode(data.get(..32)?).ok()?;
+        let w = u32::from_be_bytes(head[16..20].try_into().ok()?);
+        let h = u32::from_be_bytes(head[20..24].try_into().ok()?);
+        if mode == Mode::Blocks || max_side.is_some_and(|limit| w.max(h) > limit) {
+            let bytes = STANDARD.decode(&data).ok()?;
+            let image = image::load_from_memory_with_format(&bytes, ImageFormat::Png).ok()?;
+            if mode == Mode::Blocks {
+                return Some(Self::from_picture(Picture::Blocks(image.into()), w, h));
+            }
+            let limit = max_side?;
+            let scaled = image.thumbnail(limit, limit);
+            let texture = Texture::new(mode, &scaled, None)?.playback();
+            return Some(Self::graphic(texture, scaled.width(), scaled.height()));
+        }
+        Some(Self::graphic(
+            Texture::from_png(mode, data).playback(),
+            w,
+            h,
+        ))
+    }
+
     pub fn graphic(texture: Texture, w: u32, h: u32) -> Self {
         Self::from_picture(Picture::Graphic(texture), w, h)
     }
@@ -195,5 +219,28 @@ impl Viewer {
         } else {
             format!("{:.0}%", self.scale * 100.)
         }
+    }
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn playback_downscales_only_when_needed_and_preserves_geometry() {
+        let mut png = Cursor::new(Vec::new());
+        DynamicImage::new_rgb8(720, 540)
+            .write_to(&mut png, ImageFormat::Png)
+            .unwrap();
+        let data = STANDARD.encode(png.get_ref());
+        let frame = |bound| Viewer::frame(data.clone(), Mode::Tmux, bound).unwrap();
+        assert_eq!(frame(None).size, (720., 540.));
+        assert_eq!(frame(Some(800)).size, (720., 540.));
+        assert_eq!(frame(Some(320)).size, (320., 240.));
+        assert!(matches!(
+            Viewer::frame(data, Mode::Blocks, None).unwrap().picture,
+            Picture::Blocks(_)
+        ));
     }
 }

@@ -110,6 +110,7 @@ test('Markdown images use the viewer proxy and re-check redirect destinations', 
   const seen = [];
   const proxy = await listen(t, (req, res) => {
     seen.push(req.url);
+    if (!req.headers['user-agent']?.startsWith('PUA ')) return res.writeHead(403).end();
     if (req.url.endsWith('/blocked')) res.writeHead(302, { location: 'http://127.0.0.1/private' });
     else if (req.url.endsWith('/missing')) res.writeHead(404);
     else if (req.url.endsWith('/denied')) res.writeHead(403);
@@ -135,4 +136,34 @@ test('Markdown images use the viewer proxy and re-check redirect destinations', 
   }
   await assert.rejects(webImage(new URL(origin + 'hang'), AbortSignal.timeout(100), routedEnv(settings, {})),
     { code: 'ABORT_ERR' });
+});
+
+test('only local network changes restart TUI downloads during a remote chat', async t => {
+  const { markdownImage, syncImageRoute } = await import('../agent-host/lib/tui/markdown-image.js');
+  const started = Promise.withResolvers();
+  const old = await listen(t, () => started.resolve());
+  const next = await listen(t, (_, res) => res.writeHead(200, { 'content-type': 'image/png' }).end('new'));
+  let proxy = old;
+  const local = { call: async () => ({ settings: networkSettings({ mode: 'manual', httpProxy: 'http://127.0.0.1:' + proxy.address().port }) }) };
+  const remote = { alias: 'peer', call: () => assert.fail('session host must not receive web requests') };
+  const frames = [];
+  const app = { id: 1, links: new Map([['', local], ['peer', remote]]), link: remote, ui: { send: msg => frames.push(msg) } };
+  const load = request => markdownImage(app, { draft: 1, request, url: 'http://192.0.2.1/preview' });
+  syncImageRoute(app, local, { revision: 1 });
+  frames.length = 0;
+  const pending = load(1);
+  await started.promise;
+  syncImageRoute(app, remote, { revision: 2 });
+  syncImageRoute(app, local, { revision: 1 });
+  assert.deepEqual(frames, []);
+  proxy = next;
+  syncImageRoute(app, local, { revision: 2 });
+  assert.deepEqual(frames, [{ mediaChanges: { web: true } }]);
+  await pending;
+  assert.equal(frames.at(-1).markdownImage.base64, undefined);
+  await load(2);
+  assert.equal(frames.at(-1).markdownImage.base64, Buffer.from('new').toString('base64'));
+  local.closed = true;
+  await load(3);
+  assert.equal(frames.at(-1).markdownImage.error, 'network');
 });

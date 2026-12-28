@@ -9,6 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../desktop/platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../../media/gallery.dart';
+import '../../../media/clip_source.dart';
+import '../../../state/agent_workspace.dart';
+import '../../../state/viewer_network.dart';
 import '../../../media/video.dart';
 import '../../../state/artifact_files.dart';
 import '../../../state/artifacts.dart';
@@ -34,7 +37,7 @@ Future<void> openMediaVideoViewer(
   );
 }
 
-class MediaVideoViewerPage extends StatefulWidget {
+class MediaVideoViewerPage extends ConsumerStatefulWidget {
   const MediaVideoViewerPage({
     super.key,
     required this.sessionId,
@@ -55,13 +58,16 @@ class MediaVideoViewerPage extends StatefulWidget {
   final List<Widget> actions;
 
   @override
-  State<MediaVideoViewerPage> createState() => _MediaVideoViewerPageState();
+  ConsumerState<MediaVideoViewerPage> createState() => _MediaVideoViewerPageState();
 }
 
-class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with WidgetsBindingObserver {
+class _MediaVideoViewerPageState extends ConsumerState<MediaVideoViewerPage> with WidgetsBindingObserver {
   MediaVideoHandle? _handle;
   final _playback = ValueNotifier((positionMs: 0, durationMs: 0, playing: false));
   File? _file;
+  ClipSource? _stream;
+  bool get _web => RegExp(r'^https?://', caseSensitive: false).hasMatch(widget.item.path);
+  bool get _remote => widget.sessionId.startsWith(agentWorkspacePrefix) && !widget.files.isLocal;
   Object? _error;
   Timer? _poller;
   double? _progress;
@@ -89,8 +95,7 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
     if (handle != null) {
       try {
         await widget.video.close(handle.texture);
-      } catch (_) {
-      }
+      } catch (_) {}
     }
   }
 
@@ -107,21 +112,37 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
     await _close(previous);
     if (!mounted || generation != _generation) return;
     try {
-      final file =
-          _file ??
-          await widget.files.materialize(
-            widget.sessionId,
-            _artifact,
-            onProgress: (value) {
-              if (mounted && generation == _generation) setState(() => _progress = value);
-            },
-          );
-      if (!mounted || generation != _generation) return;
-      _file = file;
-      unawaited(
-        cacheMediaVideoThumbnail(widget.files, widget.video, widget.sessionId, widget.item, materialized: file),
-      );
-      final handle = await widget.video.open(file.path);
+      _stream?.close();
+      _stream = null;
+      final String path;
+      if (_web || _remote) {
+        final source = _web
+            ? await ClipSource.web(await ref.read(viewerNetworkProvider.future), Uri.parse(widget.item.path))
+            : await ClipSource.workspace(widget.files, widget.sessionId, widget.item.path);
+        if (!mounted || generation != _generation) {
+          source.close();
+          return;
+        }
+        _stream = source;
+        path = source.url;
+      } else {
+        final file =
+            _file ??
+            await widget.files.materialize(
+              widget.sessionId,
+              _artifact,
+              onProgress: (value) {
+                if (mounted && generation == _generation) setState(() => _progress = value);
+              },
+            );
+        if (!mounted || generation != _generation) return;
+        _file = file;
+        unawaited(
+          cacheMediaVideoThumbnail(widget.files, widget.video, widget.sessionId, widget.item, materialized: file),
+        );
+        path = file.path;
+      }
+      final handle = await widget.video.open(path);
       if (!mounted || generation != _generation) {
         await _close(handle);
         return;
@@ -143,6 +164,8 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
   }
 
   void _fail(Object error) {
+    _stream?.close();
+    _stream = null;
     _poller?.cancel();
     final handle = _handle;
     setState(() {
@@ -211,8 +234,7 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
       if (_handle case final handle?) {
         try {
           await widget.video.pause(handle.texture);
-        } catch (_) {
-        }
+        } catch (_) {}
       }
       await widget.files.open(widget.sessionId, _artifact);
     } catch (error) {
@@ -223,12 +245,12 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
   }
 
   Future<void> _save() async {
-    final file = _file;
-    if (file == null || _saving) return;
+    if (_saving) return;
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     try {
+      final file = _file ?? await widget.files.materialize(widget.sessionId, _artifact);
       await widget.gallery.saveVideoFile(file.path, name: widget.item.name);
       if (mounted) messenger.showBriefNotice(l10n.chatImageSavedToPhotos);
     } catch (error) {
@@ -272,29 +294,40 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
         builder: (context, setPosition) {
           final position = (_seeking ?? state.positionMs.toDouble()).clamp(0.0, duration);
           return LayoutBuilder(
-            builder: (_, bounds) => Row(
-              children: [
-                transport,
-                Text(mediaVideoTime(position.toInt())),
-                Expanded(
-                  child: Slider(
-                    value: position,
-                    max: duration > 0 ? duration : 1,
-                    onChanged: _commanding ? null : (value) => setPosition(() => _seeking = value),
-                    onChangeEnd: (value) {
-                      setPosition(() => _seeking = null);
-                      unawaited(_command((texture) => widget.video.seek(texture, value.toInt())));
-                    },
+            builder: (_, bounds) => SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                activeTrackColor: const Color(0xff7da6cb),
+                inactiveTrackColor: const Color(0xff47667b),
+                thumbColor: const Color(0xff7da6cb),
+                trackHeight: 3,
+                thumbShape: const _RingThumb(),
+              ),
+              child: Row(
+                children: [
+                  transport,
+                  Text(mediaVideoTime(position.toInt())),
+                  Expanded(
+                    child: Slider(
+                      value: position,
+                      max: duration > 0 ? duration : 1,
+                      onChanged: _commanding ? null : (value) => setPosition(() => _seeking = value),
+                      onChangeEnd: (value) {
+                        setPosition(() => _seeking = null);
+                        unawaited(_command((texture) => widget.video.seek(texture, value.toInt())));
+                      },
+                    ),
                   ),
-                ),
-                total,
-                if (_canSpeed && (!widget.embedded || bounds.maxWidth >= 340))
-                  TextButton(
-                    key: const ValueKey('media-speed'),
-                    onPressed: _commanding ? null : _nextSpeed,
-                    child: Text(mediaSpeedLabel(_speed)),
-                  ),
-              ],
+                  if (bounds.maxWidth > 455 && duration > 0)
+                    Text('${(position * 100 / duration).floor()}%  ', style: const TextStyle(color: Color(0xff60cee1))),
+                  total,
+                  if (_canSpeed && (!widget.embedded || bounds.maxWidth >= 340))
+                    TextButton(
+                      key: const ValueKey('media-speed'),
+                      onPressed: _commanding ? null : _nextSpeed,
+                      child: Text(mediaSpeedLabel(_speed)),
+                    ),
+                ],
+              ),
             ),
           );
         },
@@ -325,6 +358,7 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
     _poller?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_close(_handle));
+    _stream?.close();
     _playback.dispose();
     super.dispose();
   }
@@ -345,13 +379,14 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
                 foregroundColor: Colors.white,
                 title: Text(widget.item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 actions: [
-                  IconButton(
-                    tooltip: l10n.chatSaveToPhotos,
-                    onPressed: _file == null || _saving ? null : _save,
-                    icon: _saving
-                        ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(AppIcons.save),
-                  ),
+                  if (!_web)
+                    IconButton(
+                      tooltip: l10n.chatSaveToPhotos,
+                      onPressed: (_file == null && _stream == null) || _saving ? null : _save,
+                      icon: _saving
+                          ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(AppIcons.save),
+                    ),
                   ...widget.actions,
                 ],
               ),
@@ -403,12 +438,42 @@ class _MediaVideoViewerPageState extends State<MediaVideoViewerPage> with Widget
               ),
               if (handle != null)
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _playbackControls()),
-              TextButton(onPressed: _external || _loading ? null : _openExternal, child: Text(l10n.mediaOpenElsewhere)),
+              if (!_web)
+                TextButton(
+                  onPressed: _external || _loading ? null : _openExternal,
+                  child: Text(l10n.mediaOpenElsewhere),
+                ),
               const SizedBox(height: 12),
             ],
           ),
         ),
       ),
     );
+  }
+}
+
+class _RingThumb extends SliderComponentShape {
+  const _RingThumb();
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size.square(16);
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final paint = Paint()..color = sliderTheme.thumbColor!;
+    context.canvas.drawCircle(center, 7, paint);
+    context.canvas.drawCircle(center, 5, Paint()..color = Colors.black);
+    context.canvas.drawCircle(center, 2, paint);
   }
 }

@@ -1548,6 +1548,7 @@ test('Markdown previews read images on the selected host and discard stale repli
   const frames = [], calls = [];
   const app = new App(frame => frames.push(frame));
   app.cwd = '/workspace';
+  app.links.set('', { call: async () => ({ settings: { mode: 'direct' } }) });
   const key = app.key = 'peer/sample';
   app.link = { alias: 'lab', call: async task => {
     calls.push(task);

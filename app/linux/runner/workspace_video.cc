@@ -152,7 +152,8 @@ struct Player {
 
   void start(const char* path) {
     if (!pipeline) return failed();
-    g_autofree gchar* uri = g_filename_to_uri(path, nullptr, nullptr);
+    g_autofree gchar* uri = g_str_has_prefix(path, "http://127.0.0.1:")
+        ? g_strdup(path) : g_filename_to_uri(path, nullptr, nullptr);
     if (!uri) return failed();
     auto* sink = gst_element_factory_make("appsink", nullptr);
     if (!sink) return failed();

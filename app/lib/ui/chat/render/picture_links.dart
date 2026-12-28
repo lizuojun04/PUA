@@ -3,7 +3,7 @@ import 'package:gpt_markdown/plusparse/plusparse.dart';
 
 import 'markdown_image.dart';
 
-final _picture = RegExp(r'\.(?:png|jpe?g|gif|webp|bmp|ico|svg)$', caseSensitive: false);
+final _picture = RegExp(r'\.(?:png|jpe?g|gif|webp|bmp|ico|svg|mp4|m4v|mov|webm|mkv|avi|3gp)$', caseSensitive: false);
 
 bool pictureLink(String url) {
   final path = Uri.tryParse(url)?.pathSegments.lastOrNull;
@@ -117,7 +117,10 @@ class PictureLinks {
   }
 
   static final _words = RegExp(r'[\p{L}\p{N}]', unicode: true);
-  static final _possible = RegExp(r'\.(?:png|jpe?g|webp|bmp|ico|gif|svg)\b', caseSensitive: false);
+  static final _possible = RegExp(
+    r'\.(?:png|jpe?g|webp|bmp|ico|gif|svg|mp4|m4v|mov|webm|mkv|avi|3gp)\b',
+    caseSensitive: false,
+  );
   static final _start = RegExp(r'\]\([ \t]*<?');
   String source;
   final deferred = <String>{};

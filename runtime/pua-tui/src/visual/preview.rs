@@ -1,7 +1,11 @@
-use super::{Art, Kind, State};
+use super::{
+    Art, Kind, State,
+    player::{Motion, Player, motion},
+};
 use crate::{graphics::Placement, palette, rich::Lines, viewer::Viewer};
 use crossterm::event::{Event, KeyCode::*, KeyEventKind, MouseEventKind};
 use ratatui::{prelude::*, widgets::Paragraph};
+use serde_json::{Value, json};
 use std::sync::Arc;
 
 pub struct Preview {
@@ -11,6 +15,7 @@ pub struct Preview {
     source: Arc<str>,
     show_source: bool,
     image: Option<Viewer>,
+    player: Option<Player>,
     text: Lines,
     scroll: (u16, u16),
 }
@@ -50,16 +55,60 @@ impl State {
             source: d.src.clone(),
             show_source: false,
             image: None,
+            player: if d.kind == Kind::Picture {
+                motion(&d.src).map(|kind| Player::new(kind, d.duration))
+            } else {
+                None
+            },
             text: vec![],
             scroll: (0, 0),
         });
     }
 
+    pub fn playback_frame(&mut self, data: Value) {
+        if let Some(player) = self.visual.preview.as_mut().and_then(|p| p.player.as_mut()) {
+            player.receive(data, self.visual.mode, &mut self.out);
+        }
+    }
+    pub fn sync_playback(&mut self) {
+        let active = self
+            .visual
+            .preview
+            .as_ref()
+            .and_then(|p| p.player.as_ref())
+            .map(|p| p.request);
+        if let Some(id) = self.visual.playing
+            && active != Some(id)
+        {
+            self.out
+                .push(json!({"action":"playback","op":"stop","request":id}));
+            self.visual.playing = None;
+        }
+    }
     pub fn draw_preview(&mut self, f: &mut Frame) {
         let p = self.visual.preview.as_ref().unwrap();
         let (i, n) = (p.index, p.count);
         self.prepare_window(i, n);
         let p = self.visual.preview.as_mut().unwrap();
+        if let Some(player) = &mut p.player {
+            if player.request == 0 {
+                self.visual.next_image += 1;
+                self.out.push(player.start(
+                    self.visual.next_image,
+                    &p.source,
+                    &self.head["id"],
+                    self.visual.mode,
+                ));
+                self.visual.playing = Some(player.request);
+            }
+            let page = if n > 1 {
+                format!(" {}/{}", i + 1, n)
+            } else {
+                String::new()
+            };
+            player.draw(f, &mut self.placements, &page, n > 1);
+            return;
+        }
         let m = &self.transcript.media[i];
         if p.image.is_none() && p.text.is_empty() {
             let art = self.rows[m.row]
@@ -107,6 +156,10 @@ impl State {
             Esc | Char('q' | 'm') | F(1) => {
                 self.visual.preview = None;
                 self.visual.window.clear();
+            }
+            Char(' ') if p.player.is_some() => p.player.as_mut().unwrap().toggle(&mut self.out),
+            Char('h' | 'l') if p.player.as_ref().is_some_and(|m| m.kind == Motion::Video) => {
+                p.player.as_mut().unwrap().seek(key == Char('l'))
             }
             Char('c') if matches!(p.kind, Kind::Inline | Kind::Display) => {
                 self.out.push(serde_json::json!({

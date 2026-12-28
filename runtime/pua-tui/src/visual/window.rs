@@ -15,6 +15,11 @@ pub(super) struct Window {
 }
 
 impl Window {
+    pub(super) fn forget_web(&mut self) {
+        self.slots.retain(|slot| !super::picture::web(&slot.source));
+        self.pending.retain(|(_, src)| !super::picture::web(src));
+    }
+
     pub(super) fn clear(&mut self) {
         self.slots.clear();
     }
@@ -68,6 +73,9 @@ impl State {
             let Some(d) = self.rows[m.row].diagrams.get_mut(m.slot) else {
                 continue;
             };
+            if k == index && d.kind == Kind::Picture && super::player::motion(&d.src).is_some() {
+                continue;
+            }
             self.visual.prepare_item(d, &mut self.out, &self.head["id"]);
         }
     }
@@ -76,7 +84,7 @@ impl State {
 impl Session {
     fn prepare_item(&mut self, d: &Diagram, out: &mut Vec<Value>, draft: &Value) {
         let key = self.cache.diagram_key(d);
-        let cached = self.cache.rendered(&key).map(|(art, _)| art.clone());
+        let cached = self.cache.rendered(&key).map(|(art, ..)| art.clone());
         if d.art.is_some() || d.request.is_some() {
             return;
         }

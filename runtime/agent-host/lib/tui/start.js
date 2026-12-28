@@ -73,6 +73,7 @@ export async function terminal(bin, opts, version) {
     process.off('SIGHUP', end);
     const title = app.windowTitle;
     app.windowTitle = undefined;
+    app.playing?.controller.abort();
     for (const link of app.links.values()) link.close();
     await title?.clear();
     if (pane) forget(paneFile(pane));

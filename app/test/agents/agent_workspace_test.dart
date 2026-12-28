@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dsh_app/media/clip_source.dart';
 import 'package:dsh_app/state/agent_backend_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/agent_workspace.dart';
@@ -18,6 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/harness.dart';
+
+class _Loopback extends HttpOverrides {}
 
 class _Host extends ActiveHostController {
   @override
@@ -66,6 +69,7 @@ class _Socket extends StreamView<dynamic> implements WebSocket {
         ],
       },
       'read' => {'text': 'hello', 'lines': 1, 'eof': true, 'offset': 1},
+      'poster' => {'data': base64Encode(image), 'durationMs': 79500},
       'stat' => {'absolutePath': request['path'], 'version': version, 'bytes': image.length},
       'bytes' => {
         'data': base64Encode(request['offset'] == 0 ? image.sublist(0, 32) : image.sublist(32)),
@@ -87,6 +91,38 @@ class _Socket extends StreamView<dynamic> implements WebSocket {
 
 void main() {
   setUpAll(loadTestFonts);
+  test('remote media requests only a poster until opened, then serves the selected byte range', () async {
+    final conn = _Connection();
+    final host = HostConnection(client: DshClient(conn), isLocal: false, hasDsh: false);
+    addTearDown(host.client.close);
+    final files = ArtifactFiles(
+      connection: host,
+      channel: const FilesChannel(),
+      cacheRoot: () => throw StateError('a stream must not be materialized'),
+      agentKey: (session) => 'agent/s1',
+    );
+    const path = '/root/workspace/demo.mp4';
+    final poster = await workspacePoster(files, 'session', path);
+    expect(poster.durationMs, 79500);
+    expect(poster.bytes, _images['feishu']);
+    expect(conn.calls.single['action'], 'poster');
+    final source = await ClipSource.workspace(files, 'session', path);
+    addTearDown(source.close);
+    final client = _Loopback().createHttpClient(null)..findProxy = (_) => 'DIRECT';
+    addTearDown(() => client.close(force: true));
+    final request = await client.getUrl(Uri.parse(source.url));
+    request.headers.set('range', 'bytes=0-31');
+    final response = await request.close();
+    expect(response.statusCode, 206);
+    expect(response.contentLength, 32);
+    expect(await response.expand((bytes) => bytes).toList(), _images['feishu']!.take(32));
+    expect(conn.calls.map((m) => m['action']), ['poster', 'stat', 'bytes']);
+    expect(conn.calls.last['length'], 32);
+    expect(conn.calls.last['path'], path);
+    final wrong = await client.getUrl(Uri.parse('${source.url}/other'));
+    expect((await wrong.close()).statusCode, 404);
+  });
+
   test('an image link reads versioned windows without DSH and refuses a different session', () async {
     final conn = _Connection();
     final host = HostConnection(client: DshClient(conn), isLocal: true, hasDsh: false);

@@ -10,6 +10,7 @@ import 'package:dsh_app/state/attachments.dart';
 import 'package:dsh_app/ui/chat/artifact_preview.dart';
 import 'package:dsh_app/ui/chat/render/markdown_body.dart';
 import 'package:dsh_app/ui/chat/render/markdown_image.dart';
+import 'package:dsh_app/ui/chat/render/picture_companion.dart';
 import 'package:dsh_app/ui/chat/tool_view.dart';
 import 'package:dsh_app/ui/chat/widgets/image_actions.dart';
 import 'package:dsh_app/ui/chat/widgets/image_gallery.dart';
@@ -261,12 +262,6 @@ void main() {
     const webUrl = 'https://example.com/gallery-web.png';
     final engine = _RecordingImages();
     final workspace = _RecordingImages();
-    final network = inlineImageProvider(const NetworkImage(webUrl), 2, null);
-    final key = await network.obtainKey(ImageConfiguration.empty);
-    final stream = MemoryImage(tinyPng).resolve(ImageConfiguration.empty);
-    PaintingBinding.instance.imageCache.putIfAbsent(key, () => stream.completer!);
-    addTearDown(() => network.evict());
-
     await tester.pumpWidget(
       testApp(
         const Scaffold(
@@ -281,6 +276,7 @@ void main() {
           ),
         ),
         overrides: [
+          pictureDownloadProvider(webUrl).overrideWith((ref) async => tinyPng),
           artifactFilesProvider.overrideWithValue(ArtifactFiles(connection: fakeConnection, channel: const FilesChannel())),
           engineImageReaderProvider.overrideWithValue(CachedImageReader(engine)),
           workspaceImageReaderProvider.overrideWithValue(CachedImageReader(workspace)),

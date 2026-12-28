@@ -29,6 +29,34 @@ pub(super) fn render(data: &str, graphics: bool) -> Option<Output> {
     limits.max_alloc = Some(128 * 1024 * 1024);
     reader.limits(limits);
     let img = reader.decode().ok()?;
+    output(img, graphics)
+}
+
+pub(super) fn poster(data: &str, graphics: bool) -> Option<Output> {
+    let mut img = image::load_from_memory(&STANDARD.decode(data).ok()?)
+        .ok()?
+        .to_rgba8();
+    let (w, h) = (img.width() as i32, img.height() as i32);
+    let r = w.min(h) / 9;
+    for y in -r..=r {
+        for x in -r..=r {
+            if x * x + y * y > r * r {
+                continue;
+            }
+            let px = img.get_pixel_mut((w / 2 + x) as u32, (h / 2 + y) as u32);
+            if x >= -r / 3 && x + 2 * y.abs() <= 2 * r / 3 {
+                *px = image::Rgba([255; 4]);
+            } else {
+                for c in &mut px.0[..3] {
+                    *c /= 3;
+                }
+            }
+        }
+    }
+    output(DynamicImage::ImageRgba8(img), graphics)
+}
+
+fn output(img: DynamicImage, graphics: bool) -> Option<Output> {
     if !graphics {
         return Some(Output::Text(blocks(&img)));
     }
@@ -39,6 +67,7 @@ pub(super) fn render(data: &str, graphics: bool) -> Option<Output> {
 
 pub(super) fn failure(error: &serde_json::Value) -> Art {
     Art::Failed(match error.as_str() {
+        Some("decoder-unavailable") => "[FFmpeg unavailable]",
         Some("denied") => "[Image access denied]",
         Some("network") => "[Image download failed]",
         Some("timeout") => "[Image download timed out]",
@@ -50,8 +79,10 @@ pub(super) fn failure(error: &serde_json::Value) -> Art {
     })
 }
 
-fn web(src: &str) -> bool {
-    src.starts_with("https://") || src.starts_with("http://")
+pub(super) fn web(src: &str) -> bool {
+    src.split_once("://").is_some_and(|(scheme, _)| {
+        scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http")
+    })
 }
 
 impl Layout<'_> {

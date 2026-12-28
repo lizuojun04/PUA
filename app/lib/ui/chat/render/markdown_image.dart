@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gpt_markdown/custom_widgets/svg_image.dart' show NetworkSvg, isSvgUrl, memorySvg;
+import 'package:gpt_markdown/custom_widgets/svg_image.dart' show isSvgUrl, memorySvg;
 
 import '../../../l10n/l10n.dart';
 import '../../../state/artifact_files.dart';
@@ -24,6 +24,7 @@ import '../media/media_paths.dart';
 import '../widgets/image_actions.dart';
 import '../widgets/image_gallery.dart' show ViewerImage;
 import 'picture_companion.dart';
+import 'motion_preview.dart';
 
 const maxMarkdownImageBytes = 20 * 1024 * 1024;
 
@@ -358,10 +359,9 @@ bool _inlineEmoji(String url) {
 }
 
 class MarkdownImage extends ConsumerStatefulWidget {
-  const MarkdownImage({super.key, required this.url, this.width, this.height, this.companion, this.webBytes});
+  const MarkdownImage({super.key, required this.url, this.width, this.height, this.companion});
 
   final String? companion;
-  final Uint8List? webBytes;
 
   final String url;
   final double? width;
@@ -406,6 +406,9 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
     }
   }
 
+  bool get _motion =>
+      RegExp(r'\.(gif|mp4|m4v|mov|webm|mkv|avi|3gp)$', caseSensitive: false).hasMatch(imageDisplayName(widget.url));
+
   void _resolve() {
     final source = _source;
     final url = source is WebImageSource ? source.url : widget.url.trim();
@@ -449,7 +452,7 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
     _sessionId = sessionId;
     _path = path;
     _turn = turn;
-    _load();
+    if (!_motion) _load();
   }
 
   String? _cwdOf(String sessionId) {
@@ -500,8 +503,7 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
         _workspaceReader.forget(_sessionId!, _path!);
         _load();
       } else if (source is WebImageSource) {
-        PaintingBinding.instance.imageCache.evict(NetworkImage(source.url));
-        _resolve();
+        retryPictureDownload(ref, source.url);
       }
     });
   }
@@ -601,6 +603,22 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
       if (shownInMediaCard(shown, _path!)) return const SizedBox.shrink();
     }
     final name = imageDisplayName(widget.url);
+    if (_motion &&
+        _engineUrl == null &&
+        (_source is WebImageSource || (_source is WorkspaceImageSource && _path != null))) {
+      final web = _source is WebImageSource;
+      return MotionPreview(
+        clip: (
+          session: web ? '' : _sessionId!,
+          path: web ? (_source as WebImageSource).url : _path!,
+          gif: name.toLowerCase().endsWith('.gif'),
+          web: web,
+        ),
+        width: widget.width,
+        height: widget.height,
+        companion: widget.companion,
+      );
+    }
     Widget placeholder() => _emojiSide == null
         ? _ImagePlaceholder(size: _knownSizes[_sizeKey], hint: _hint)
         : SizedBox.square(
@@ -609,6 +627,9 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
           );
     Widget failed(Object? error) {
       if (widget.companion case final url? when _loaded == null) {
+        if (client?.isEngineUrl(url) == true) {
+          return MarkdownImage(url: url, width: widget.width, height: widget.height);
+        }
         return Consumer(
           builder: (context, ref, _) {
             final download = ref.watch(pictureDownloadProvider(url));
@@ -619,20 +640,18 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
                 message: message,
                 action: l10n.chatImageTapToRetry,
                 onTap: () {
-                  ref.invalidate(pictureDownloadProvider(url));
+                  retryPictureDownload(ref, url);
                   _retry();
                 },
               );
             }
             final bytes = download.value;
-            return bytes == null
-                ? placeholder()
-                : MarkdownImage(url: url, webBytes: bytes, width: widget.width, height: widget.height);
+            return bytes == null ? placeholder() : MarkdownImage(url: url, width: widget.width, height: widget.height);
           },
         );
       }
       final message = error == null ? l10n.chatImageDecodeFailed : imageErrorText(error);
-      if (error is ImageTooLarge) {
+      if (error is ImageTooLarge && _source is WorkspaceImageSource) {
         return _ImageError(name: name, message: message, action: l10n.chatImageTapToView, onTap: () => _open(null));
       }
       return _ImageError(name: name, message: message, action: l10n.chatImageTapToRetry, onTap: _retry);
@@ -658,24 +677,17 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
         child = _ImageError(name: name, message: l10n.chatImageUnsupportedAddress);
       case WebImageSource() when _engineUrl != null:
         child = read();
-      case WebImageSource(:final url) when widget.webBytes != null:
-        final bytes = widget.webBytes!;
-        child = isSvgUrl(url)
-            ? _framed(memorySvg(bytes, fit: BoxFit.contain, error: (_) => failed(null)), onTap: null)
-            : _raster(MemoryImage(bytes), placeholder: placeholder, failed: failed);
-      case WebImageSource(:final url) when isSvgUrl(url):
-        child = _framed(
-          NetworkSvg(
-            url,
-            key: ValueKey(_attempt),
-            fit: BoxFit.contain,
-            loading: (_) => placeholder(),
-            error: (_) => failed(null),
-          ),
-          onTap: null,
-        );
       case WebImageSource(:final url):
-        child = _raster(NetworkImage(url), placeholder: placeholder, failed: failed);
+        final download = ref.watch(pictureDownloadProvider(url));
+        child = switch (download) {
+          AsyncError(:final error) => failed(error),
+          AsyncData(:final value) when isSvgUrl(url) => _framed(
+            memorySvg(value, fit: BoxFit.contain, error: (_) => failed(null)),
+            onTap: null,
+          ),
+          AsyncData(:final value) => _raster(MemoryImage(value), placeholder: placeholder, failed: failed),
+          _ => placeholder(),
+        };
       case DataImageSource(:final url):
         final bytes = _dataBytes(url);
         if (bytes == null) {
@@ -703,7 +715,7 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             primary,
-            MarkdownImage(url: url, webBytes: bytes, width: widget.width, height: widget.height),
+            MarkdownImage(url: url, width: widget.width, height: widget.height),
           ],
         );
       }

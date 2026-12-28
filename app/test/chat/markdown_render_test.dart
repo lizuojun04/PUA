@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dsh_app/desktop/platform.dart';
@@ -5,13 +7,17 @@ import 'package:dsh_app/state/artifact_files.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
+import 'package:dsh_app/ui/chat/artifact_preview.dart' show ImageViewerPage;
 import 'package:dsh_app/ui/chat/render/code_block.dart';
 import 'package:dsh_app/ui/chat/render/markdown_blocks.dart';
 import 'package:dsh_app/ui/chat/render/markdown_body.dart';
 import 'package:dsh_app/ui/chat/render/markdown_image.dart';
 import 'package:dsh_app/ui/chat/render/markdown_math.dart';
+import 'package:dsh_app/ui/chat/render/motion_preview.dart';
 import 'package:dsh_app/ui/chat/render/picture_companion.dart';
 import 'package:dsh_app/ui/common/streaming_cursor.dart';
+import 'package:dsh_app/ui/share/share_content.dart';
+import 'package:dsh_app/ui/share/share_gallery.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -385,6 +391,41 @@ $$
   });
 
   group('workspace images', () {
+    testWidgets('Markdown and share images reuse the same viewer download for PNG and SVG', (tester) async {
+      const png = 'https://example.org/image.png';
+      const svg = 'https://example.org/image.svg';
+      final requests = <String>[];
+      await tester.pumpWidget(
+        testApp(
+          const Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  MarkdownImage(url: png),
+                  MarkdownImage(url: svg),
+                  ShareGallery(images: [ShareUrlImage(png), ShareUrlImage(svg)], width: 300),
+                ],
+              ),
+            ),
+          ),
+          overrides: [
+            ..._imageOverrides(_FakeReader()),
+            pictureDownloadProvider.overrideWith((ref, url) async {
+              requests.add(url);
+              return url == png
+                  ? tinyPng
+                  : utf8.encode('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle r="6"/></svg>');
+            }),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(requests, unorderedEquals([png, svg]));
+      expect(find.byWidgetPredicate((w) => w is Image && w.image is NetworkImage), findsNothing);
+      expect(find.byIcon(AppIcons.imageBroken), findsNothing);
+    });
+
     testWidgets('a relative image is read through the workspace reader, once', (tester) async {
       final provider = MemoryImage(tinyPng);
       final reader = _FakeReader(image: RasterImage(provider));
@@ -460,6 +501,45 @@ $$
         expect(find.byType(Image), offline ? findsNothing : findsOneWidget);
         await tester.pumpWidget(const SizedBox());
       }
+    });
+
+    testWidgets('a GIF has a static PNG cover and opens the animated original only on tap', (tester) async {
+      final gif = File('test/wallpaper/fixtures/two_frames.gif').readAsBytesSync();
+      await tester.pumpWidget(
+        testApp(
+          _reply('![gif](https://example.com/roll.GIF?raw=1)'),
+          overrides: [..._imageOverrides(_FakeReader()), pictureDownloadProvider.overrideWith((ref, url) async => gif)],
+        ),
+      );
+      for (
+        var n = 0;
+        n < 60 && (find.byType(Image).evaluate().isEmpty || tester.getSize(find.byType(MotionPreview)).width < 1);
+        n++
+      ) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump();
+      }
+      expect(find.text('GIF'), findsOneWidget);
+      final cover = tester.widget<Image>(find.descendant(of: find.byType(MotionPreview), matching: find.byType(Image)));
+      expect((cover.image as MemoryImage).bytes.take(4), [137, 80, 78, 71]);
+      await tester.tap(find.byType(MotionPreview));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.widget<ImageViewerPage>(find.byType(ImageViewerPage)).image, MemoryImage(gif));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a video link and image syntax both show covers while code is literal', (tester) async {
+      await tester.pumpWidget(
+        testApp(
+          _reply('[video](film.mp4)\n\n![clip](clip.WEBM)\n\n`[text](skip.avi)`'),
+          overrides: _imageOverrides(_FakeReader()),
+        ),
+      );
+      await tester.pump();
+      final covers = tester.widgetList<MotionPreview>(find.byType(MotionPreview));
+      expect(covers.map((w) => w.clip.path.split('/').last), ['film.mp4', 'clip.WEBM']);
+      expect(covers.every((w) => !w.clip.gif && !w.clip.web), isTrue);
     });
 
     testWidgets('multiple originals match their own previews and never cross paragraph boundaries', (tester) async {

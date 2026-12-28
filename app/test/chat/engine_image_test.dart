@@ -2,6 +2,9 @@ import 'package:dsh_app/state/artifact_files.dart';
 import 'package:dsh_app/state/artifacts.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/ui/chat/render/markdown_image.dart';
+import 'package:dsh_app/ui/chat/render/picture_companion.dart';
+import 'package:dsh_app/ui/share/share_content.dart';
+import 'package:dsh_app/ui/share/share_gallery.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -57,6 +60,32 @@ void main() {
   );
 
   setUp(() => reader = _Reader());
+
+  testWidgets('shared and paired engine images stay on the session reader', (tester) async {
+    const relative = '/api/asset.png';
+    final public = <String>[];
+    await tester.pumpWidget(
+      testApp(
+        const Scaffold(body: ShareGallery(images: [ShareUrlImage(_emoji), ShareUrlImage(relative)], width: 280)),
+        overrides: [
+          artifactFilesProvider.overrideWith((ref) => ref.watch(_files)),
+          engineImageReaderProvider.overrideWithValue(CachedImageReader(reader)),
+          pictureDownloadProvider.overrideWith((ref, url) async {
+            public.add(url);
+            return tinyPng;
+          }),
+        ],
+      ),
+    );
+    final scope = ProviderScope.containerOf(tester.element(find.byType(ShareGallery)));
+    final pair = pictureCompanionProvider((RasterImage(MemoryImage(tinyPng)), _emoji));
+    final sub = scope.listen(pair.future, (_, _) {});
+    await sub.read();
+    sub.close();
+    await tester.pump();
+    expect(reader.reads, [_emoji, relative]);
+    expect(public, isEmpty);
+  });
 
   testWidgets('an image on the engine address is read through the session', (tester) async {
     await tester.pumpWidget(scene(_emoji));

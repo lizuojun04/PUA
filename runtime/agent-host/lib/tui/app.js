@@ -1,3 +1,4 @@
+import { playback } from './playback.js';
 import { syncNotifications } from './notifications.js';
 import { nativeCommandHint } from './labels.js';
 import { cycleHiveLayout } from './hive.js';
@@ -6,7 +7,7 @@ import { checkUpdates } from './harness-updates.js';
 import { randomUUID } from 'node:crypto';
 import { basename, resolve } from 'node:path';
 import { dimensions } from '../agents/image-input.js';
-import { markdownImage } from './markdown-image.js';
+import { markdownImage, syncImageRoute } from './markdown-image.js';
 import { prepareImages, historyImage, mediaChanges } from './images.js';
 import { promptAction, promptMime, pastePrompt } from './prompt-actions.js';
 import { copyReply, copyText } from './clipboard.js';
@@ -143,6 +144,7 @@ export class App extends SessionContext {
       if (this.links.has(alias)) forgetDeleted(link.snapshot?.library);
       else previousLibrary = link.snapshot?.library;
       link.receiveState = ({ live, library, network }) => {
+        syncImageRoute(this, link, network);
         forgetDeleted(library);
         if (this.link === link && network?.error !== proxyError) {
           this.ui.notice(network?.error ? 'Host proxy unavailable · ' + network.error : 'Host proxy reconnected');
@@ -166,6 +168,7 @@ export class App extends SessionContext {
       };
       Object.assign(link, { lastChats, lastAgent });
       this.links.set(alias, link);
+      syncImageRoute(this, link, link.snapshot?.network);
     }
     return link;
   }
@@ -807,6 +810,7 @@ export class App extends SessionContext {
       }
       return;
     }
+    if (event.action === 'playback') return playback(this, event);
     if (event.action === 'markdownImage') return markdownImage(this, event);
     if (event.action === 'historyImage') return historyImage(this, event);
     if (event.action === 'removeImages') return this.removeImages(event.draft, event.ids);

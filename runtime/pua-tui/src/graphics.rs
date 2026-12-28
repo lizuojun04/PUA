@@ -29,22 +29,13 @@ impl Mode {
                 Self::Blocks
             };
         }
-        let mut cmd = Command::new("tmux");
-        cmd.args(["display-message", "-p"]);
-        if let Some(pane) = env::var_os("TMUX_PANE") {
-            cmd.arg("-t").arg(pane);
-        }
-        match cmd
-            .arg("#{client_termname} #{allow-passthrough} #{version}")
-            .output()
-        {
-            Ok(result) if result.status.success() => {
-                Self::tmux(&String::from_utf8_lossy(&result.stdout))
-            }
-            _ => Self::Blocks,
-        }
+        tmux_value("#{client_termname} #{allow-passthrough} #{version}")
+            .map_or(Self::Blocks, |reply| Self::tmux(&reply))
     }
 
+    pub fn tmux_discarded() -> Option<u64> {
+        tmux_value("#{client_discarded}")?.trim().parse().ok()
+    }
     // https://github.com/tmux/tmux/blob/3.3/CHANGES
     fn tmux(reply: &str) -> Self {
         let mut parts = reply.trim_end().split(' ');
@@ -61,6 +52,19 @@ impl Mode {
             _ => Self::Blocks,
         }
     }
+}
+
+fn tmux_value(format: &str) -> Option<String> {
+    let mut cmd = Command::new("tmux");
+    cmd.args(["display-message", "-p"]);
+    if let Some(pane) = env::var_os("TMUX_PANE") {
+        cmd.arg("-t").arg(pane);
+    }
+    let result = cmd.arg(format).output().ok()?;
+    result
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&result.stdout).into_owned())
 }
 
 pub fn cell_size() -> (f32, f32) {
@@ -80,6 +84,7 @@ pub struct Texture {
     id: u32,
     png: Rc<String>,
     tmux: bool,
+    playback: bool,
     pixels: usize,
 }
 
@@ -153,12 +158,25 @@ impl Texture {
             pixels,
             png: Rc::new(png),
             tmux,
+            playback: false,
         }
+    }
+
+    pub fn playback(mut self) -> Self {
+        self.playback = true;
+        self
     }
 
     // https://sw.kovidgoyal.net/kitty/graphics-protocol/#relative-placements
     fn anchor(&self) -> u8 {
-        (16 + self.id % 240) as u8
+        // Full-screen playback has a single placement. Changing its placeholder
+        // color would detach the previous frame before the next upload starts.
+        let seed = if self.playback {
+            std::process::id()
+        } else {
+            self.id
+        };
+        (16 + seed % 240) as u8
     }
     pub fn place(
         &self,
@@ -324,6 +342,19 @@ impl Graphics {
             self.clear(out)?;
             self.viewport = viewport;
         }
+        if let ([old], [next]) = (self.placements.as_slice(), images)
+            && old.texture.playback
+            && next.texture.playback
+            && !old.same_image(next)
+        {
+            // Upload into a new image ID while the visible frame stays in place.
+            // Only the two small placement commands belong to the swap.
+            next.upload(out)?;
+            next.display(out)?;
+            old.command(out, &format!("a=d,d=I,i={},q=2", old.texture.id))?;
+            self.placements[0] = next.clone();
+            return out.flush();
+        }
         for old in &self.placements {
             if images.iter().any(|p| old.unchanged(p)) {
                 continue;
@@ -488,6 +519,59 @@ mod tests {
             g.clear(&mut out).unwrap();
             assert!(String::from_utf8(out).unwrap().contains(&delete));
             assert!(g.hidden.is_empty() && g.placements.is_empty() && g.bytes == 0);
+        }
+    }
+
+    #[test]
+    fn playback_keeps_the_old_frame_visible_until_the_new_frame_is_placed() {
+        for mode in [Mode::Kitty, Mode::Tmux] {
+            let mut graphics = Graphics::default();
+            let view = Rect::new(0, 0, 80, 24);
+            let frame = || {
+                let texture = Texture::from_png(mode, "A".repeat(8196)).playback();
+                Placement {
+                    anchor: texture.anchor(),
+                    texture,
+                    area: Rect::new(2, 0, 76, 21),
+                    crop: None,
+                }
+            };
+            let draw = |g: &mut Graphics, p: &Placement| {
+                let mut bytes = Vec::new();
+                g.sync(&mut bytes, view, std::slice::from_ref(p)).unwrap();
+                String::from_utf8(bytes).unwrap()
+            };
+            let mut visible = frame();
+            let first = draw(&mut graphics, &visible);
+            assert_eq!(first.contains("U=1"), mode == Mode::Tmux);
+            for _ in 0..3 {
+                let next = frame();
+                assert_eq!(next.anchor, visible.anchor);
+                assert_ne!(next.texture.id, visible.texture.id);
+                let swap = draw(&mut graphics, &next);
+                let uploaded = swap.find("m=0;AAAA").unwrap();
+                let placed = swap.find(&format!("a=p,i={},", next.texture.id)).unwrap();
+                let deleted = swap.find("a=d,").unwrap();
+                assert!(uploaded < placed && placed < deleted);
+                assert_eq!(swap.matches("a=d,").count(), 1);
+                assert!(swap.contains(&format!("d=I,i={},", visible.texture.id)));
+                assert!(!swap.contains("U=1"));
+                assert_eq!(
+                    swap.contains(&format!("P={},Q=1", next.anchor)),
+                    mode == Mode::Tmux
+                );
+                assert!(graphics.hidden.is_empty());
+                assert!(draw(&mut graphics, &next).is_empty());
+                visible = next;
+            }
+            let mut close = Vec::new();
+            graphics.clear(&mut close).unwrap();
+            let close = String::from_utf8(close).unwrap();
+            assert!(close.contains(&format!("d=I,i={},", visible.texture.id)));
+            assert_eq!(
+                close.contains(&format!("d=I,i={},", visible.anchor)),
+                mode == Mode::Tmux
+            );
         }
     }
 

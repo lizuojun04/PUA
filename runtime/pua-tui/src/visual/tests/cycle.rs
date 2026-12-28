@@ -33,7 +33,7 @@ fn answer(s: &mut State, request: u64) {
     image::RgbImage::from_pixel(16, 8, image::Rgb([40, 128, 255]))
         .write_to(&mut bytes, image::ImageFormat::Png)
         .unwrap();
-    s.receive(json!({"markdownImage":{"draft":"one","request":request,"base64":STANDARD.encode(bytes.into_inner())}})).unwrap();
+    s.receive(json!({"markdownImage":{"draft":"one","request":request,"durationMs":20000,"base64":STANDARD.encode(bytes.into_inner())}})).unwrap();
 }
 
 #[test]
@@ -292,4 +292,103 @@ fn markdown_image_errors_are_distinct_in_prose_and_tables() {
         let frame = rendered(&mut s, 80);
         assert_eq!(frame.matches(label).count(), 2, "{frame}");
     }
+}
+
+#[test]
+fn viewer_route_change_retries_web_images_without_reloading_workspace_files() {
+    let mut s = chat(
+        "![local](local.png)\n\n![remote](https://images.example/1.png)\n\n![pending](https://images.example/2.png)",
+    );
+    s.visual.mode = Mode::Kitty;
+    rendered(&mut s, 90);
+    let reads = requests(&mut s);
+    assert_eq!(reads.len(), 3);
+    answer(&mut s, reads[0].1);
+    s.receive(json!({"markdownImage":{"draft":"one","request":reads[1].1,"error":"network"}}))
+        .unwrap();
+    assert!(rendered(&mut s, 90).contains("download failed"));
+    s.receive(json!({"mediaChanges":{"web":true}})).unwrap();
+    answer(&mut s, reads[2].1);
+    let frame = rendered(&mut s, 90);
+    assert!(!frame.contains("download failed"));
+    let retry = requests(&mut s);
+    assert_eq!(
+        retry.iter().map(|(url, _)| url).collect::<Vec<_>>(),
+        [&reads[1].0, &reads[2].0]
+    );
+    for (_, id) in retry {
+        answer(&mut s, id);
+    }
+    assert_eq!(rendered(&mut s, 90).matches(" image").count(), 3);
+    s.receive(json!({"mediaChanges":{"web":true}})).unwrap();
+    rendered(&mut s, 90);
+    assert_eq!(requests(&mut s).len(), 2);
+}
+
+#[test]
+fn movie_controls_follow_the_current_item_and_drop_late_frames() {
+    let mut s = chat("[movie](clip.MP4?token=test)\n\n![loop](loop.gif)\n\n![still](still.png)");
+    s.visual.mode = Mode::Kitty;
+    rendered(&mut s, 94);
+    let reads = requests(&mut s);
+    assert_eq!(reads.len(), 3);
+    for (_, id) in &reads {
+        answer(&mut s, *id);
+    }
+    let body = rendered(&mut s, 94);
+    assert!(
+        body.contains("video · 00:20") && body.contains("GIF"),
+        "{body}"
+    );
+    s.receive(json!({"rows":[{"kind":"assistant","text":"[movie](clip.MP4?token=test)\n\n![loop](loop.gif)\n\n![still](still.png)"}]})).unwrap();
+    assert!(rendered(&mut s, 94).contains("video · 00:20"));
+    assert!(requests(&mut s).is_empty());
+    press(&mut s, F(1));
+    press(&mut s, Home);
+    press(&mut s, Char('m'));
+    let first = rows(&screen(&mut s, 94, 45));
+    assert!(first.contains("Video 1/3"), "{first}");
+    let play = s.out.iter().find(|m| m["op"] == "play").unwrap().clone();
+    let id = play["request"].as_u64().unwrap();
+    s.receive(json!({"playback":{"request":id,"duration":20000,"position":6000,"png":"bad"}}))
+        .unwrap();
+    let bar = rows(&screen(&mut s, 94, 45));
+    assert!(
+        bar.contains("30% 00:06/00:20") && bar.contains(""),
+        "{bar}"
+    );
+    press(&mut s, Char(' '));
+    press(&mut s, Char('l'));
+    screen(&mut s, 94, 45);
+    assert!(
+        s.out
+            .iter()
+            .any(|m| m["op"] == "play" && m["offset"] == 11000 && m["paused"] == true)
+    );
+    press(&mut s, Char('h'));
+    screen(&mut s, 94, 45);
+    assert!(
+        s.out
+            .iter()
+            .any(|m| m["op"] == "play" && m["offset"] == 6000)
+    );
+    press(&mut s, Char('n'));
+    screen(&mut s, 94, 45);
+    s.receive(json!({"playback":{"request":id,"error":"outdated"}}))
+        .unwrap();
+    let second = rows(&screen(&mut s, 94, 45));
+    assert!(
+        second.contains("GIF 2/3") && !second.contains("outdated"),
+        "{second}"
+    );
+    press(&mut s, Char('n'));
+    screen(&mut s, 94, 45);
+    s.sync_playback();
+    assert!(s.out.iter().any(|m| m["op"] == "stop"));
+    press(&mut s, Char('p'));
+    screen(&mut s, 94, 45);
+    press(&mut s, Char('m'));
+    s.sync_playback();
+    assert!(s.visual.preview.is_none());
+    assert_eq!(s.out.iter().filter(|m| m["op"] == "stop").count(), 2);
 }

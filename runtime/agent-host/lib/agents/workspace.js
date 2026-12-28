@@ -2,6 +2,7 @@ import { constants } from 'node:fs';
 import { open, opendir, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { sandboxPath, sandboxRoot } from './sandbox-links.js';
+import { mediaPoster, mediaType } from './media.js';
 import { AgentError } from './errors.js';
 
 const windowBytes = 2 * 1024 * 1024;
@@ -87,14 +88,14 @@ export async function workspaceFiles(cwd, { action, path = '', query, offset, le
     const sandbox = /^sandbox:/i.test(path);
     const target = sandbox ? sandboxPath(path) : resolve(cwd, path);
     const linked = sandbox || sandboxFiles?.has(path);
-    if (linked && (!sandboxFiles?.has(target) || !['stat', 'read', 'bytes'].includes(action))) {
+    if (linked && (!sandboxFiles?.has(target) || !['stat', 'read', 'bytes', 'poster'].includes(action))) {
       throw failure('outside-workspace');
     }
     // Adapter directories are not extra workspaces. Grant only image reads,
     // and never follow a link in the path to another session or account.
     const external = !linked && !inside(cwd, target);
-    if (external && !(imageRoot && inside(imageRoot, target) && ['stat', 'bytes'].includes(action)
-        && /\.(png|jpe?g|webp|bmp|ico|gif|svg)$/i.test(target))) throw failure('outside-workspace');
+    if (external && !(imageRoot && inside(imageRoot, target) && ['stat', 'bytes', 'poster'].includes(action)
+        && (mediaType(target) || /\.(png|jpe?g|webp|bmp|ico|svg)$/i.test(target)))) throw failure('outside-workspace');
     const root = await realpath(linked ? sandboxRoot : external ? imageRoot : cwd);
     if (action === 'search') {
       if (typeof query !== 'string' || !query.trim()) throw failure('bad-request');
@@ -110,6 +111,10 @@ export async function workspaceFiles(cwd, { action, path = '', query, offset, le
     const file = await open(canonical, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
       const meta = metadata(target, await file.stat({ bigint: true }));
+      if (action === 'poster') {
+        if (!mediaType(target)) throw failure('not-allowed');
+        return { ...meta, ...await mediaPoster(file.fd) };
+      }
       if (action === 'read') return { ...meta, ...await textPage(file, offset, limit), offset };
       if (action !== 'bytes' || !Number.isSafeInteger(offset) || offset < 0 ||
           !Number.isSafeInteger(length) || length <= 0 || length > windowBytes) throw failure('bad-request');

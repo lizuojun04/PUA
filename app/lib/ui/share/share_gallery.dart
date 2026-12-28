@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:dsh_client/dsh_client.dart' show DshFilesApi;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/custom_widgets/svg_image.dart' show isSvgUrl, memorySvg;
@@ -12,6 +13,7 @@ import '../../state/attachments.dart' show sessionImageProvider;
 import '../../state/chat_state.dart' show chatProvider;
 import '../../state/sessions_state.dart' show currentSessionProvider, sessionsProvider;
 import '../chat/render/markdown_image.dart';
+import '../chat/render/picture_companion.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'share_content.dart';
@@ -299,11 +301,23 @@ class _ShareImageCellState extends ConsumerState<_ShareImageCell> {
   }
 
   void _fromUrl(String url, {int? turn}) {
-    switch (imageSourceOf(url)) {
-      case WebImageSource(:final url) when isSvgUrl(url):
-        _fail();
+    final source = imageSourceOf(url);
+    final target = source is WebImageSource ? source.url : url.trim();
+    if ((source is WebImageSource || source is WorkspaceImageSource) &&
+        ref.read(artifactFilesProvider).connection?.client.isEngineUrl(target) == true) {
+      return _fromReader(ref.read(engineImageReaderProvider).read('', target));
+    }
+    switch (source) {
       case WebImageSource(:final url):
-        _decode(NetworkImage(url));
+        _subscription = ref.listenManual(pictureDownloadProvider(url), (_, next) {
+          switch (next) {
+            case AsyncData(:final value):
+              isSvgUrl(url) ? _useSvg(value) : _decode(MemoryImage(value));
+            case AsyncError():
+              _fail();
+            default:
+          }
+        }, fireImmediately: true);
       case DataImageSource(:final url):
         Uint8List bytes;
         try {
@@ -320,27 +334,29 @@ class _ShareImageCellState extends ConsumerState<_ShareImageCell> {
           cwd: path.startsWith('/') ? null : _cwdOf(sessionId),
           local: ref.read(artifactFilesProvider).isLocal,
         );
-        final source = widget.image;
-        ref
-            .read(turn == null ? workspaceImageReaderProvider : turnWorkspaceImageReaderProvider(turn))
-            .read(sessionId, resolved)
-            .then(
-              (image) {
-                if (!mounted || !identical(source, widget.image)) return;
-                switch (image) {
-                  case RasterImage(:final provider):
-                    _decode(provider);
-                  case SvgImageBytes(:final bytes):
-                    _useSvg(bytes);
-                }
-              },
-              onError: (Object _) {
-                if (mounted && identical(source, widget.image)) _fail();
-              },
-            );
+        final reader = ref.read(turn == null ? workspaceImageReaderProvider : turnWorkspaceImageReaderProvider(turn));
+        _fromReader(reader.read(sessionId, resolved));
       case UnsupportedImageSource():
         _fail();
     }
+  }
+
+  void _fromReader(Future<LoadedImage> pending) {
+    final source = widget.image;
+    pending.then(
+      (image) {
+        if (!mounted || !identical(source, widget.image)) return;
+        switch (image) {
+          case RasterImage(:final provider):
+            _decode(provider);
+          case SvgImageBytes(:final bytes):
+            _useSvg(bytes);
+        }
+      },
+      onError: (Object _) {
+        if (mounted && identical(source, widget.image)) _fail();
+      },
+    );
   }
 
   String? _cwdOf(String sessionId) {

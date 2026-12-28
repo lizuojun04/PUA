@@ -1,49 +1,14 @@
-import { lookup as systemLookup } from 'node:dns';
-import { lookup } from 'node:dns/promises';
-import * as http from 'node:http';
-import * as https from 'node:https';
-import { BlockList } from 'node:net';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { routedEnv } from '../agents/network.js';
+import { mediaPoster, mediaType } from '../agents/media.js';
+import { imageResponse, mediaStream, viewerRoute, workspacePath } from './media-source.js';
 
 const limit = 8 * 1024 * 1024;
-// Auto-loading a model-supplied image must not probe the client's private network.
-const privateNet = new BlockList();
-for (const range of ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16',
-  '172.16.0.0/12', '192.0.0.0/24', '192.168.0.0/16', '198.18.0.0/15', '224.0.0.0/3']) {
-  const [ip, bits] = range.split('/');
-  privateNet.addSubnet(ip, Number(bits));
-}
-
 function fail(code) {
   throw Object.assign(Error(code), { code });
 }
 
-export async function webImage(url, signal, proxyEnv, redirects = 0) {
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || redirects > 4) fail('denied');
-  const host = url.hostname.replace(/^\[|\]$/g, '');
-  const addresses = await lookup(host, { all: true, order: 'ipv4first' });
-  if (addresses.some(({ address, family }) => family === 6 ? !/^[23]/.test(address) : privateNet.check(address))) fail('denied');
-  const client = url.protocol === 'https:' ? https : http;
-  const response = await new Promise((accept, reject) => {
-    client.get(url, {
-      agent: new client.Agent({ proxyEnv }), signal, headers: { Accept: 'image/*' },
-      // Pin the checked answers, keeping both families for Node's connection race.
-      autoSelectFamily: true,
-      lookup: (name, options, done) => {
-        if (name !== host) return systemLookup(name, options, done);
-        if (options.all) done(null, addresses);
-        else done(null, addresses[0].address, addresses[0].family);
-      },
-    }, accept).on('error', reject);
-  });
+export async function webImage(url, signal, proxyEnv) {
+  const response = await imageResponse(url, signal, proxyEnv);
   try {
-    if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
-      return webImage(new URL(response.headers.location, url), signal, proxyEnv, redirects + 1);
-    }
-    if ([401, 403].includes(response.statusCode)) fail('denied');
-    if ([404, 410].includes(response.statusCode)) fail('missing');
     if (response.statusCode !== 200) fail('network');
     if (!response.headers['content-type']?.startsWith('image/')) fail('decode');
     const chunks = [];
@@ -78,14 +43,19 @@ async function workspaceImage(app, path) {
   fail('too-large');
 }
 
+export function syncImageRoute(app, link, network) {
+  if (link !== app.links.get('') || !network) return;
+  const previous = app.imageRoute;
+  if (previous?.link === link && previous.revision === network.revision) return;
+  previous?.controller.abort();
+  app.imageRoute = { link, revision: network.revision, controller: new AbortController() };
+  if (previous || app.link?.alias) app.ui.send({ mediaChanges: { web: true } });
+}
+
 async function load(app, url) {
-  if (/^sandbox:/i.test(url)) return workspaceImage(app, url);
   if (/^https?:/i.test(url)) {
-    // Web previews run on the viewer's machine, even for a remote session.
-    const local = app.links.get('');
-    const settings = local && !local.closed ? (await local.call({ op: 'network' })).settings : { mode: 'auto' };
-    const env = routedEnv(settings, process.env);
-    return webImage(new URL(url), AbortSignal.timeout(15000), env);
+    const route = await viewerRoute(app, AbortSignal.timeout(15000));
+    return webImage(new URL(url), route.signal, route.env);
   }
   if (/^data:image\//i.test(url)) {
     const comma = url.indexOf(',');
@@ -95,10 +65,21 @@ async function load(app, url) {
     if (bytes.length > limit) fail('too-large');
     return bytes.toString('base64');
   }
-  if (/^file:\/\//i.test(url)) return workspaceImage(app, fileURLToPath(url));
-  if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(url)) fail('denied');
-  const name = decodeURIComponent(url.split(/[?#]/)[0]);
-  return workspaceImage(app, name.startsWith('~/') ? resolve(app.link.info.home, name.slice(2)) : resolve(app.cwd, name));
+  return workspaceImage(app, workspacePath(app, url));
+}
+
+async function poster(app, url, type) {
+  let result;
+  if (/^https?:/i.test(url)) {
+    const controller = new AbortController();
+    try {
+      const source = await mediaStream(app, url, controller.signal);
+      result = await mediaPoster(source.url, source.signal);
+    } finally { controller.abort(); }
+  } else {
+    result = await app.call('workspace', { key: app.key, action: 'poster', path: workspacePath(app, url) });
+  }
+  return { base64: result.data, durationMs: result.durationMs, type };
 }
 
 function reason(code, web) {
@@ -107,6 +88,9 @@ function reason(code, web) {
     case 'workspace-file/not-allowed': case 'workspace-file/outside-workspace': case 'denied': return 'denied';
     case 'ABORT_ERR': case 'ETIMEDOUT': return 'timeout';
     case 'workspace-file/too-large': case 'too-large': return 'too-large';
+    case 'workspace-file/decoder-unavailable': return 'decoder-unavailable';
+    case 'workspace-file/timeout': return 'timeout';
+    case 'workspace-file/decode': return 'decode';
     case 'decode': case 'changed': return code;
     default: return web ? 'network' : 'read';
   }
@@ -116,7 +100,8 @@ export async function markdownImage(app, { draft, request, url }) {
   if (draft !== app.id) return;
   let result;
   try {
-    result = { base64: await load(app, url) };
+    const type = !/^data:/i.test(url) && mediaType(decodeURIComponent(url.split(/[?#]/)[0]));
+    result = type ? await poster(app, url, type) : { base64: await load(app, url) };
   } catch (e) {
     result = { error: reason(e.code, /^https?:/i.test(url)) };
   }

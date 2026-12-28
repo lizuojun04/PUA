@@ -221,6 +221,7 @@ fn main() -> Result<()> {
             dirty = false;
         }
 
+        state.sync_playback();
         for msg in state.out.drain(..) {
             writeln!(socket, "{msg}")?;
         }
