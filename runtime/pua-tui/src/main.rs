@@ -4,7 +4,8 @@ mod details;
 mod editor;
 mod form;
 mod form_draw;
-mod graphics;
+mod media_clipboard;
+use pt_markdown::graphics;
 mod grid;
 mod history;
 mod hive;
@@ -107,6 +108,9 @@ fn edit(text: &str) -> io::Result<String> {
 const FRAME: Duration = Duration::from_millis(50);
 
 fn main() -> Result<()> {
+    if env::args().nth(1).as_deref() == Some("--media-clipboard") {
+        return media_clipboard::run();
+    }
     if env::args().nth(1).as_deref() == Some("--licenses") {
         print!(
             "latex-rust\n{}\nSTIX Two Math\n{}\nnvim-web-devicons\n{}",
@@ -138,7 +142,13 @@ fn main() -> Result<()> {
     let mut state = State::default();
     state.transcript.tmux = env::var_os("TMUX_PANE").is_some();
     state.visual.mode = graphics::Mode::detect();
-    let kitty = state.visual.mode != graphics::Mode::Blocks;
+    state.visual.cell = graphics::CellSize::detect();
+    let rendered = state.visual.completion_fd()?;
+    let transport = match state.visual.mode {
+        graphics::Mode::Mono => graphics::Mode::detect_transport(),
+        mode => mode,
+    };
+    let kitty = transport.graphics();
     state
         .out
         .push(json!({"action":"notificationView","view":{"focused":true,"terminal":kitty}}));
@@ -146,7 +156,6 @@ fn main() -> Result<()> {
     let mut title = title::Title::default();
     let mut dirty = true;
     let mut last_draw = Instant::now();
-    let no_color = env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
     let mut mouse = false;
     let mut overlay = false;
     let mut transfer: Option<clipboard::Transfer> = None;
@@ -176,6 +185,7 @@ fn main() -> Result<()> {
         }
         title.tick(terminal.backend_mut())?;
         dirty |= state.finish_diagram();
+        dirty |= state.finish_media_copy();
         let animating = state.pasting.is_some()
             || state.resuming.is_some()
             || state.animating_recent()
@@ -201,22 +211,7 @@ fn main() -> Result<()> {
                 overlay = covering;
                 graphics.hide(terminal.backend_mut())?;
             }
-            let image_colors = no_color
-                && state.menu.as_ref().map_or_else(
-                    || {
-                        !state.draft.edit.images.is_empty()
-                            || !state.history.is_empty()
-                            || state.diagram_image()
-                    },
-                    |m| m.picture.is_some(),
-                );
-            if image_colors {
-                crossterm::style::force_color_output(true);
-            }
             let viewport = terminal.draw(|f| state.draw(f))?.area;
-            if image_colors {
-                crossterm::style::force_color_output(false);
-            }
             graphics.sync(terminal.backend_mut(), viewport, &state.placements)?;
             dirty = false;
         }
@@ -236,6 +231,7 @@ fn main() -> Result<()> {
                 },
             ),
             PollFd::new(&socket, PollFlags::IN),
+            PollFd::new(&*rendered, PollFlags::IN),
         ];
         let wait = if keys && event::poll(Duration::ZERO)? {
             0
@@ -267,7 +263,11 @@ fn main() -> Result<()> {
                     let message: serde_json::Value = serde_json::from_slice(&pending)?;
                     if message["menu"]["clipboard"] == true {
                         let id = &message["menu"]["id"];
-                        match clipboard::Transfer::start(id.clone(), &message["menu"]["write"]) {
+                        match clipboard::Transfer::start(
+                            id.clone(),
+                            &message["menu"]["write"],
+                            transport,
+                        ) {
                             Ok(reader) => transfer = Some(reader),
                             Err(error) => writeln!(socket, "{}", json!({"id":id,"error":error}))?,
                         }
@@ -301,6 +301,9 @@ fn main() -> Result<()> {
         let start = Instant::now();
         while state.pasting.is_none() && transfer.is_none() && event::poll(Duration::ZERO)? {
             let event = event::read()?;
+            if matches!(event, event::Event::Resize(..)) {
+                state.visual.cell = graphics::CellSize::detect();
+            }
             if matches!(event, event::Event::FocusGained | event::Event::FocusLost) {
                 let focused = matches!(event, event::Event::FocusGained);
                 state

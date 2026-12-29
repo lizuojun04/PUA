@@ -74,6 +74,7 @@ export async function terminal(bin, opts, version) {
     const title = app.windowTitle;
     app.windowTitle = undefined;
     app.playing?.controller.abort();
+    app.mediaCopy?.abort();
     for (const link of app.links.values()) link.close();
     await title?.clear();
     if (pane) forget(paneFile(pane));

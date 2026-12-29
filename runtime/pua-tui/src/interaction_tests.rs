@@ -558,7 +558,7 @@ fn sidebar_reflow_keeps_reading_anchor() {
     screen(&mut s, 150, 30);
     let anchor = s.rows[..10]
         .iter_mut()
-        .map(|r| r.lines(150 - 4, false, "").len())
+        .map(|r| r.lines(150 - 4, false).len())
         .sum();
     s.draft.scroll = Some(anchor);
     assert!(rows(&screen(&mut s, 150, 30)).contains("turn-10 "));
@@ -763,7 +763,9 @@ fn user_and_code_frames_have_distinct_foregrounds_and_no_background() {
     )
     .unwrap();
     for theme in ["terminal", "night", "plain"] {
-        s.head["theme"] = json!(theme);
+        let mut head = s.head.clone();
+        head["theme"] = json!(theme);
+        s.receive(json!({"head":head,"commands":[]})).unwrap();
         let buf = screen(&mut s, 96, 24);
         let borders: Vec<_> = buf
             .content
@@ -1245,7 +1247,7 @@ fn tmux_emoji_width_is_stable_without_rewriting_the_original_message() {
     let text = "⚠️ 中文 /dir/example/";
     s.receive(json!({"head":{"id":"test","session":true},"commands":[],"rows":[{"kind":"assistant","text":text}]})).unwrap();
     let page = screen(&mut s, 80, 24);
-    assert_eq!(s.rows[0].text, text);
+    assert_eq!(s.rows[0].doc.as_ref().unwrap().source(), text);
     assert_eq!(page[(2, 1)].symbol(), "⚠ ");
     assert_eq!(page[(5, 1)].symbol(), "中");
     assert!(!rows(&page).contains('\u{fe0f}'));
@@ -2668,7 +2670,10 @@ fn streamed_file_references_use_the_active_workspace_without_editing_the_reply()
         .unwrap();
     let changed = rows(&screen(&mut state, 100, 18));
     assert!(changed.contains("main.rs (app/src/main.rs:12-14)"));
-    assert_eq!(state.rows[0].text, format!("{start}#L12-L14)"));
+    assert_eq!(
+        state.rows[0].doc.as_ref().unwrap().source(),
+        format!("{start}#L12-L14)")
+    );
 }
 
 #[test]
@@ -2995,8 +3000,58 @@ fn goals_fit_narrow_terminals_without_losing_the_objective() {
         serde_json::from_value(json!({"kind":"goal","progress":"active","text":"试验 goal"}))
             .unwrap();
     for width in 7..42 {
-        let lines = row.lines(width, false, "");
+        let lines = row.lines(width, false);
         assert!(lines.iter().all(|l| l.width() <= width));
         assert!(lines.iter().any(|l| l.to_string().contains("试")));
+    }
+}
+
+#[test]
+#[ignore = "release timing, run with --ignored --nocapture --test-threads=1"]
+fn markdown_frame_costs() {
+    fn sample(label: &str, mut draw: impl FnMut(usize)) {
+        let mut samples = vec![];
+        for i in 0..65 {
+            let start = std::time::Instant::now();
+            draw(i);
+            if i >= 4 {
+                samples.push(start.elapsed().as_nanos());
+            }
+        }
+        samples.sort_unstable();
+        eprintln!("{label}: median {} ns, p95 {} ns", samples[30], samples[57]);
+    }
+    let mut screen = Terminal::new(TestBackend::new(116, 36)).unwrap();
+    for (history, code) in [(0, 0), (4000, 0), (0, 150)] {
+        let mut chat = State::default();
+        let mut items: Vec<_> = (0..history)
+            .map(|i| json!({"kind":"assistant","text":format!("## Heading {i}\n\n**数据** `a` [link](https://example.org)\n\n- x\n- y")}))
+            .collect();
+        let mut reply = "A new reply.\n\n".to_owned();
+        if code > 0 {
+            reply += &format!(
+                "~~~rust\n{}~~~\n\n",
+                "let total = samples.iter().sum::<i32>();\n".repeat(code)
+            );
+        }
+        items.push(json!({"kind":"assistant", "text":reply}));
+        chat.receive(
+            json!({"head":{"id":"b","session":true,"theme":"tide"},"commands":[],"rows":items}),
+        )
+        .unwrap();
+        let mut draw = |chat: &mut State| {
+            screen.draw(|f| chat.draw(f)).unwrap();
+        };
+        draw(&mut chat);
+        sample(&format!("stream({history},{code})"), |_| {
+            chat.receive(json!({"edits":[[history,{"append":" word"}]]}))
+                .unwrap();
+            draw(&mut chat);
+        });
+        assert!(rows(screen.backend().buffer()).contains("word"));
+        sample(&format!("scroll({history},{code})"), |i| {
+            chat.draft.scroll = Some(chat.max_scroll.saturating_sub(i % 35));
+            screen.draw(|f| chat.draw(f)).unwrap();
+        });
     }
 }

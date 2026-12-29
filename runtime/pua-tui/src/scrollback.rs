@@ -43,8 +43,10 @@ pub struct Media {
 #[derive(Default)]
 pub struct Transcript {
     width: usize,
-    dirty: bool,
+    dirty: Option<usize>,
+    pub renderer: pt_markdown::Renderer,
     prepended: usize,
+    pin: Option<(usize, pt_markdown::Anchor)>,
     cwd: String,
     expanded: bool,
     working: bool,
@@ -60,6 +62,8 @@ impl Transcript {
     pub fn reset(&mut self) {
         self.lines.clear();
         self.prepended = 0;
+        self.dirty = None;
+        self.pin = None;
         self.width = 0;
         self.prompts.clear();
         self.blocks.clear();
@@ -172,7 +176,10 @@ impl Transcript {
     }
 
     pub fn invalidate(&mut self) {
-        self.dirty = true;
+        self.invalidate_from(0);
+    }
+    pub fn invalidate_from(&mut self, row: usize) {
+        self.dirty = Some(self.dirty.map_or(row, |i| i.min(row)));
     }
 
     fn anchor(&self, index: usize) -> Option<(usize, usize, usize)> {
@@ -181,10 +188,8 @@ impl Transcript {
             Entry::Tools { first, .. } => return Some((first, 0, 2)),
             Entry::ToolGap(last) => return Some((last, 1, 2)),
         };
-        let rest = self.lines[index..]
-            .iter()
-            .take_while(|line| matches!(line, Entry::Text(i,_) if *i==row))
-            .count();
+        let rest =
+            self.lines[index..].partition_point(|line| matches!(line, Entry::Text(i,_) if *i==row));
         Some((row, offset, offset + rest))
     }
 
@@ -197,20 +202,32 @@ impl Transcript {
         working: bool,
         reading: &mut Option<usize>,
     ) -> usize {
+        if self.width == 0 {
+            self.renderer = self.renderer.clone().with_preview_key("F1 m");
+        }
         if self.cwd != cwd {
             self.cwd = cwd.to_owned();
-            self.invalidate();
-            for row in &mut *rows {
-                if row.kind == "assistant" {
-                    row.invalidate_text();
-                }
+            for row in rows.iter_mut().filter(|row| row.kind == "markdown") {
+                row.invalidate_text();
             }
+            self.invalidate();
         }
         let reflow = self.width != width || self.expanded != expanded;
-        if self.dirty || reflow || self.working != working {
-            self.dirty = false;
+        if self.dirty.is_some() || reflow || self.working != working {
+            let mut i = self.dirty.take().unwrap_or(0);
+            if reflow || self.working != working {
+                i = 0;
+            }
+            // An append can change the fold boundary of the preceding activity.
+            while i > 0 && rows[i - 1].is_activity() {
+                i -= 1;
+            }
             self.working = working;
             let added = std::mem::take(&mut self.prepended);
+            let pin = self
+                .pin
+                .take()
+                .filter(|(index, _)| *reading == Some(*index));
             let top = reading
                 .and_then(|i| self.anchor(i))
                 .map(|(row, offset, height)| (row + added, offset, height));
@@ -218,8 +235,13 @@ impl Transcript {
                 reading.is_some_and(|i| matches!(self.lines.get(i), Some(Entry::ToolGap(_))));
             self.width = width;
             self.expanded = expanded;
-            self.lines.clear();
-            self.prompts.clear();
+            let keep = self.lines.partition_point(|entry| match entry {
+                Entry::Text(row, _) | Entry::ToolGap(row) => *row < i,
+                Entry::Tools { first, .. } => *first < i,
+            });
+            self.lines.truncate(keep);
+            self.prompts
+                .truncate(self.prompts.partition_point(|&line| line < keep));
             let focus = self.selected.take().map(|i| {
                 let b = &self.blocks[i];
                 (
@@ -227,9 +249,15 @@ impl Transcript {
                     reading.unwrap_or(0).saturating_sub(b.start),
                 )
             });
-            self.blocks.clear();
-            self.media.clear();
-            let mut i = 0;
+            self.blocks
+                .truncate(self.blocks.partition_point(|b| b.id.0 < i));
+            self.media
+                .truncate(self.media.partition_point(|m| m.row < i));
+            if let Some((id, _)) = focus
+                && id.0 < i
+            {
+                self.selected = Some(self.blocks.partition_point(|b| b.id < id));
+            }
             while i < rows.len() {
                 if !expanded && rows[i].is_activity() {
                     let first = i;
@@ -262,7 +290,7 @@ impl Transcript {
                     }
                     if fold_end < i {
                         for (j, tool) in rows[fold_end..i].iter_mut().enumerate() {
-                            let height = tool.height(width, false, cwd);
+                            let height = tool.height(width, false);
                             if let Some((row, offset, _)) = top
                                 && row == fold_end + j
                                 && !on_gap
@@ -280,12 +308,15 @@ impl Transcript {
                     continue;
                 }
                 let row = &mut rows[i];
-                let height = row.height(width, expanded, cwd);
-                if let Some((row, offset, old)) = top
-                    && row == i
+                row.prepare(&self.renderer, width, cwd);
+                let height = row.height(width, expanded);
+                if let Some((active, offset, old)) = top
+                    && active == i
                 {
                     let anchor = if reflow {
                         (offset * height + old / 2) / old
+                    } else if let (Some((_, pin)), Some(doc)) = (pin, &row.doc) {
+                        row.prefix() + doc.locate(pin)
                     } else {
                         offset
                     };
@@ -294,19 +325,20 @@ impl Transcript {
                 if matches!(row.kind.as_str(), "user" | "goal") {
                     self.prompts.push(self.lines.len());
                 }
-                for (slot, diagram) in row.diagrams.iter().enumerate() {
+                let base = self.lines.len() + row.prefix();
+                for (slot, diagram) in row.diagrams().iter().enumerate() {
                     if let Some(lines) = diagram.lines_in_row() {
                         self.media.push(Media {
                             row: i,
                             slot,
-                            start: self.lines.len() + lines.start,
-                            end: self.lines.len() + lines.end,
+                            start: base + lines.start,
+                            end: base + lines.end,
                         });
                     }
                 }
-                for (n, snippet) in row.snippets.iter().enumerate() {
-                    let start = self.lines.len() + snippet.lines.start;
-                    let end = self.lines.len() + snippet.lines.end;
+                for (n, snippet) in row.snippets().iter().enumerate() {
+                    let start = base + snippet.lines.start;
+                    let end = base + snippet.lines.end;
                     if let Some((id, offset)) = focus
                         && id == (i, n)
                     {
@@ -324,6 +356,16 @@ impl Transcript {
                 i += 1;
             }
         }
+        self.pin = reading.and_then(|index| {
+            let Entry::Text(i, offset) = *self.lines.get(index)? else {
+                return None;
+            };
+            let row = &rows[i];
+            let doc = row.doc.as_ref()?;
+            let relative = offset.checked_sub(row.prefix())?;
+            (!doc.media().is_empty() && relative < doc.height())
+                .then(|| (index, doc.anchor(relative)))
+        });
         self.lines.len()
     }
 
@@ -345,10 +387,22 @@ impl Transcript {
             })
     }
 
+    pub fn paint_line(&self, f: &mut Frame, area: Rect, rows: &mut [Row], index: usize) {
+        if let Entry::Text(i, j) = self.lines[index]
+            && let Some(line) = rows[i].content(j)
+            && self
+                .selected
+                .is_none_or(|n| !self.blocks[n].contains(index))
+        {
+            f.render_widget(line, area);
+        } else {
+            f.render_widget(self.line(rows, index), area);
+        }
+    }
     pub fn line(&self, rows: &mut [Row], index: usize) -> Line<'static> {
         match self.lines[index] {
             Entry::Text(i, j) => {
-                let mut line = rows[i].transcript_line(self.width, self.expanded, j, &self.cwd);
+                let mut line = rows[i].transcript_line(self.width, self.expanded, j);
                 if let Some(n) = self.selected
                     && self.blocks[n].contains(index)
                 {

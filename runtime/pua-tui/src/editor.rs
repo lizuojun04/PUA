@@ -241,7 +241,7 @@ mod tests {
         let mut e = Edit::new("上行\n删除".into());
         let cursor = e.pos;
         e.insert("\n下行");
-        e.attach(1, 1, "");
+        e.attach(1, 1, Default::default());
         e.pos = cursor;
         let ctrl_u = KeyEvent::new(Char('u'), Mod::CONTROL);
         e.key(ctrl_u);
@@ -254,12 +254,12 @@ mod tests {
     #[test]
     fn ctrl_u_preserves_the_suffix_and_attachments_outside_the_cut() {
         let mut e = Edit::new("前".into());
-        e.attach(1, 1, "");
+        e.attach(1, 1, Default::default());
         e.insert("\n删除");
-        e.attach(2, 2, "");
+        e.attach(2, 2, Default::default());
         let cursor = e.pos;
         e.insert("保留");
-        e.attach(3, 3, "");
+        e.attach(3, 3, Default::default());
         e.pos = cursor;
         let ctrl_u = KeyEvent::new(Char('u'), Mod::CONTROL);
         e.key(ctrl_u);
@@ -273,7 +273,7 @@ mod tests {
     #[test]
     fn character_and_word_motion_keep_graphemes_and_attachments_whole() {
         let mut e = Edit::new("中文\n".into());
-        e.attach(1, 1, "");
+        e.attach(1, 1, Default::default());
         let after = e.pos;
         e.insert(" hi_there! e\u{301}");
         e.key(KeyEvent::new(Char('b'), Mod::CONTROL));

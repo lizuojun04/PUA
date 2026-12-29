@@ -33,13 +33,13 @@ pub struct Menu {
     pub vim: bool,
 }
 impl Menu {
-    fn set_view(&mut self, value: Value) -> serde_json::Result<()> {
+    fn set_view(&mut self, value: Value, mode: pt_markdown::Mode) -> serde_json::Result<()> {
         let mut row: Row = serde_json::from_value(value)?;
         if row.kind == "assistant" {
             row.kind = "markdown".into();
         }
         self.picture = if row.kind == "image" {
-            crate::viewer::Viewer::new(std::mem::take(&mut row.text))
+            crate::viewer::Viewer::new(std::mem::take(&mut row.text), mode)
         } else {
             None
         };
@@ -141,6 +141,7 @@ pub struct State {
     pub transcript: crate::scrollback::Transcript,
     pub head: Value,
     pub plugins: Value,
+    pub icons: crate::palette::Icons,
     pub rows: Vec<Row>,
     pub fetching_history: bool,
     pub sending: Vec<Row>,
@@ -213,26 +214,29 @@ impl State {
             self.invalidate_media(changes);
         }
         if let Some(h) = v.get("head") {
-            if h.get("plugins").is_some() || h["theme"] != self.head["theme"] {
+            if h.get("plugins").is_some_and(|packs| packs != &self.plugins)
+                || h["theme"] != self.head["theme"]
+            {
                 if let Some(plugins) = h.get("plugins") {
                     self.plugins = plugins.clone();
                 }
-                let markdown = rich::configure_plugins(&self.plugins);
-                let theme = crate::palette::configure_plugins(
-                    &self.plugins,
-                    h["theme"].as_str().unwrap_or_default(),
-                );
-                if markdown || theme {
+                let selected = h["theme"].as_str().unwrap_or_default();
+                self.icons = crate::palette::Icons::resolve(&self.plugins, selected);
+                let plugins = pt_markdown::Plugins::new(&self.plugins, selected);
+                if self.transcript.renderer.plugins() != &plugins {
+                    self.transcript.renderer =
+                        self.transcript.renderer.clone().with_plugins(plugins);
                     self.transcript.invalidate();
                     for row in &mut self.rows {
-                        row.invalidate_text();
-                        if markdown {
-                            row.diagrams.clear();
-                            row.snippets.clear();
+                        if row.kind == "markdown" {
+                            row.invalidate_text();
                         }
                     }
-                    if markdown {
-                        self.visual.reset();
+                    if let Some(menu) = &mut self.menu {
+                        menu.detail = Default::default();
+                        if let Some(row) = &mut menu.view {
+                            row.invalidate_text();
+                        }
                     }
                 }
             }
@@ -276,8 +280,8 @@ impl State {
         if v.get("playback").is_some() {
             self.playback_frame(v["playback"].take());
         }
-        if let Some(data) = v.get("markdownImage") {
-            self.markdown_image(data);
+        if v.get("markdownImage").is_some() {
+            self.markdown_image(v["markdownImage"].take());
         }
         if let Some(data) = v["historyImage"].as_object() {
             self.receive_history_image(data);
@@ -294,7 +298,11 @@ impl State {
             self.draft.edit.attach(
                 img["id"].as_i64().unwrap(),
                 img["number"].as_u64().unwrap(),
-                img["base64"].as_str().unwrap(),
+                crate::previews::Preview::new(
+                    img["base64"].as_str().unwrap(),
+                    self.visual.mode,
+                    self.visual.cell,
+                ),
             );
             self.selected = None;
         }
@@ -362,12 +370,17 @@ impl State {
             self.recent = rows;
         }
         if let Some(changes) = v["edits"].as_array_mut() {
-            self.transcript.invalidate();
             for item in changes {
                 let (i, change): (usize, Value) = serde_json::from_value(item.take())?;
+                if i > self.rows.len() {
+                    continue;
+                }
+                self.transcript.invalidate_from(i);
                 if let Some(chunk) = change["append"].as_str() {
-                    self.rows[i].text.push_str(chunk);
-                    self.rows[i].invalidate_text();
+                    if let Some(row) = self.rows.get_mut(i) {
+                        row.text.push_str(chunk);
+                        row.invalidate_text();
+                    }
                     continue;
                 }
                 if change["reveal"] == true && !self.reading && self.draft.scroll.is_none() {
@@ -377,9 +390,7 @@ impl State {
                 if i == self.rows.len() {
                     self.rows.push(row);
                 } else if let Some(old) = self.rows.get_mut(i) {
-                    if row.kind == "assistant" && old.kind == "assistant" {
-                        row.diagrams = std::mem::take(&mut old.diagrams);
-                    }
+                    row.retain_document(old);
                     *old = row;
                 }
             }
@@ -422,7 +433,7 @@ impl State {
                         }
                         if view["text"].is_string() {
                             let id = id.to_owned();
-                            menu.set_view(view)?;
+                            menu.set_view(view, self.visual.mode)?;
                             if let Some(image) = &menu.picture {
                                 self.visual.cache.store_gallery(&id, image);
                             }
@@ -434,7 +445,7 @@ impl State {
                             return Ok(());
                         }
                     } else {
-                        menu.set_view(view)?;
+                        menu.set_view(view, self.visual.mode)?;
                     }
                 }
                 menu.filter();
@@ -458,7 +469,7 @@ impl State {
                     }
                     m.data["progress"] = v["progress"].take();
                 } else if v["view"].is_object() {
-                    m.set_view(v["view"].take())?;
+                    m.set_view(v["view"].take(), self.visual.mode)?;
                 } else if v["search"].is_object() {
                     m.update_rows(&mut v["search"]);
                 } else {

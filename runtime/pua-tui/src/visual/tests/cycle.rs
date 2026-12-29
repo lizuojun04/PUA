@@ -85,8 +85,9 @@ fn long_history_previews_only_the_current_prompt_and_wrapping_neighbours() {
     assert!(
         s.rows
             .iter()
-            .flat_map(|r| &r.diagrams)
-            .all(|d| d.art.is_none() && d.request.is_none())
+            .flat_map(|r| r.diagrams())
+            .all(|d| d.status() == Status::Pending
+                && !s.visual.pending.iter().any(|(_, t)| t.id == d.id()))
     );
 }
 
@@ -173,10 +174,11 @@ fn single_and_two_item_sessions_share_pending_transcript_downloads() {
         let mut s = chat(&"![](same.png)\n\n".repeat(count));
         screen(&mut s, 80, 20);
         press(&mut s, F(1));
+        press(&mut s, Home);
         press(&mut s, Char('m'));
         screen(&mut s, 80, 20);
         let reads = requests(&mut s);
-        assert_eq!(reads.len(), count);
+        assert_eq!(reads.len(), 1);
         for (_, id) in reads {
             answer(&mut s, id);
         }
@@ -199,12 +201,12 @@ fn linked_original_keeps_punctuation_and_only_equal_web_previews_collapse() {
                 "* **预览图**（本地原图：[mdcat-preview.png](file:///work/mdcat-preview.png)）：\n  ![mdcat 预览图](https://example.org/side-by-side.png)",
             );
             s.visual.mode = mode;
-            let frame = rendered(&mut s, 96);
+            let frame = render_size(&mut s, 96, 128);
             assert!(
                 frame.replace(' ', "").contains("mdcat-preview.png)）："),
                 "{frame}"
             );
-            assert!(frame.rfind('：').unwrap() < frame.find("Loading image").unwrap());
+            assert!(frame.rfind('：').unwrap() < frame.find("Loading…").unwrap());
             let reads = requests(&mut s);
             assert_eq!(reads.len(), 2);
             if case == "offline" {
@@ -221,7 +223,7 @@ fn linked_original_keeps_punctuation_and_only_equal_web_previews_collapse() {
             } else {
                 answer(&mut s, reads[1].1);
             }
-            rendered(&mut s, 96);
+            render_size(&mut s, 96, 128);
             if case == "missing" {
                 s.receive(
                     json!({"markdownImage":{"draft":"one","request":reads[0].1,"error":"missing"}}),
@@ -231,12 +233,12 @@ fn linked_original_keeps_punctuation_and_only_equal_web_previews_collapse() {
                 answer(&mut s, reads[0].1);
             }
             for width in [96, 58] {
-                let frame = rendered(&mut s, width);
+                let frame = render_size(&mut s, width, 128);
                 let n = if case == "different" { 2 } else { 1 };
                 assert_eq!(s.transcript.media.len(), n, "{case}: {frame}");
                 assert_eq!(frame.matches(" image").count(), n, "{case}: {frame}");
                 assert!(
-                    !frame.contains("[Image") && !frame.contains("Loading image"),
+                    !frame.contains("[Image") && !frame.contains("Loading…"),
                     "{frame}"
                 );
                 assert_eq!(s.transcript.media[0].slot, usize::from(case == "missing"));
@@ -251,7 +253,7 @@ fn web_previews_only_collapse_with_their_own_original() {
     let mut s = chat(
         "[A](a.png)：\n![A](https://example.org/a)\n[B](b.png)：\n![B](https://example.org/b)\n\n[C](c.png) 另一张图 ![D](https://example.org/d)",
     );
-    rendered(&mut s, 100);
+    render_size(&mut s, 100, 128);
     let reads = requests(&mut s);
     assert_eq!(reads.len(), 6);
     for (url, id) in reads.into_iter().rev() {
@@ -263,7 +265,7 @@ fn web_previews_only_collapse_with_their_own_original() {
         }
     }
     for width in [100, 52] {
-        let frame = rendered(&mut s, width);
+        let frame = render_size(&mut s, width, 128);
         let slots: Vec<_> = s.transcript.media.iter().map(|m| m.slot).collect();
         assert_eq!(slots, [0, 3, 4, 5], "{frame}");
         assert!(!frame.contains("[Image not found]"));
@@ -280,7 +282,7 @@ fn markdown_image_errors_are_distinct_in_prose_and_tables() {
         ("decode", "decode failed"),
     ] {
         let mut s = chat("[image](one.png) in full.\n\n|example|\n|---|\n|![](two.png)|");
-        rendered(&mut s, 80);
+        render_size(&mut s, 80, 128);
         for (_, id) in requests(&mut s) {
             let result = if error == "decode" {
                 json!({"draft":"one","request":id,"base64":"YWJj"})
@@ -289,7 +291,7 @@ fn markdown_image_errors_are_distinct_in_prose_and_tables() {
             };
             s.receive(json!({"markdownImage":result})).unwrap();
         }
-        let frame = rendered(&mut s, 80);
+        let frame = render_size(&mut s, 80, 128);
         assert_eq!(frame.matches(label).count(), 2, "{frame}");
     }
 }
@@ -300,16 +302,16 @@ fn viewer_route_change_retries_web_images_without_reloading_workspace_files() {
         "![local](local.png)\n\n![remote](https://images.example/1.png)\n\n![pending](https://images.example/2.png)",
     );
     s.visual.mode = Mode::Kitty;
-    rendered(&mut s, 90);
+    render_size(&mut s, 90, 128);
     let reads = requests(&mut s);
     assert_eq!(reads.len(), 3);
     answer(&mut s, reads[0].1);
     s.receive(json!({"markdownImage":{"draft":"one","request":reads[1].1,"error":"network"}}))
         .unwrap();
-    assert!(rendered(&mut s, 90).contains("download failed"));
+    assert!(render_size(&mut s, 90, 128).contains("download failed"));
     s.receive(json!({"mediaChanges":{"web":true}})).unwrap();
     answer(&mut s, reads[2].1);
-    let frame = rendered(&mut s, 90);
+    let frame = render_size(&mut s, 90, 128);
     assert!(!frame.contains("download failed"));
     let retry = requests(&mut s);
     assert_eq!(
@@ -319,9 +321,9 @@ fn viewer_route_change_retries_web_images_without_reloading_workspace_files() {
     for (_, id) in retry {
         answer(&mut s, id);
     }
-    assert_eq!(rendered(&mut s, 90).matches(" image").count(), 3);
+    assert_eq!(render_size(&mut s, 90, 128).matches(" image").count(), 3);
     s.receive(json!({"mediaChanges":{"web":true}})).unwrap();
-    rendered(&mut s, 90);
+    render_size(&mut s, 90, 128);
     assert_eq!(requests(&mut s).len(), 2);
 }
 
@@ -329,19 +331,19 @@ fn viewer_route_change_retries_web_images_without_reloading_workspace_files() {
 fn movie_controls_follow_the_current_item_and_drop_late_frames() {
     let mut s = chat("[movie](clip.MP4?token=test)\n\n![loop](loop.gif)\n\n![still](still.png)");
     s.visual.mode = Mode::Kitty;
-    rendered(&mut s, 94);
+    render_size(&mut s, 94, 128);
     let reads = requests(&mut s);
     assert_eq!(reads.len(), 3);
     for (_, id) in &reads {
         answer(&mut s, *id);
     }
-    let body = rendered(&mut s, 94);
+    let body = render_size(&mut s, 94, 128);
     assert!(
         body.contains("video · 00:20") && body.contains("GIF"),
         "{body}"
     );
     s.receive(json!({"rows":[{"kind":"assistant","text":"[movie](clip.MP4?token=test)\n\n![loop](loop.gif)\n\n![still](still.png)"}]})).unwrap();
-    assert!(rendered(&mut s, 94).contains("video · 00:20"));
+    assert!(render_size(&mut s, 94, 128).contains("video · 00:20"));
     assert!(requests(&mut s).is_empty());
     press(&mut s, F(1));
     press(&mut s, Home);

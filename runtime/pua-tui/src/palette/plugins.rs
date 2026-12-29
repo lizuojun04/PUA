@@ -1,107 +1,18 @@
-use super::*;
 use serde_json::Value;
-use std::{
-    collections::HashMap,
-    sync::{LazyLock, RwLock},
-};
-
+use std::collections::HashMap;
 #[derive(Default, PartialEq)]
-pub(super) struct Plugins {
-    theme: Option<Theme>,
-    code: HashMap<String, (String, Color)>,
-    sessions: HashMap<String, String>,
+pub struct Icons {
+    pub sessions: HashMap<String, String>,
     agents: HashMap<String, String>,
 }
-
-#[derive(PartialEq)]
-pub(super) struct Theme {
-    id: String,
-    pub base: &'static str,
-    foreground: HashMap<Color, Color>,
-    border: Option<Color>,
-    pub background: Option<Color>,
-}
-
-fn rgb(value: &Value) -> Option<Color> {
-    let hex = value.as_str()?.strip_prefix('#')?;
-    if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
-    u32::from_str_radix(hex, 16).ok().map(Color::from_u32)
-}
-
 fn glyph(value: &Value) -> Option<&str> {
     value
         .as_str()
         .filter(|s| !s.trim().is_empty() && !s.contains(char::is_control))
 }
 
-impl Theme {
-    fn parse(id: &str, theme: &Value) -> Option<Self> {
-        let base = match theme["base"].as_str() {
-            Some("terminal") => "terminal",
-            Some("night") => "night",
-            Some("plain") => "plain",
-            _ => "tide",
-        };
-        let colors = &theme["colors"];
-        let mut foreground = HashMap::new();
-        let slots: &[(&str, &[Color])] = &[
-            ("h1", &[H1]),
-            ("h2", &[H2]),
-            ("h3", &[H3]),
-            ("h4", &[H4]),
-            ("h5", &[H5]),
-            ("h6", &[H6]),
-            ("bold", &[STRONG]),
-            ("code", &[INLINE_CODE]),
-            ("link", &[WEB_LINK]),
-            ("path", &[FILE_LINK]),
-            ("image", &[PICTURE, IMAGE_TITLE]),
-            ("text", &[TEXT, TIDE_SESSION]),
-            ("muted", &[SUBTEXT0, SUBTEXT1, OVERLAY1]),
-            (
-                "accent",
-                &[SKY, NIGHT_ACCENT, SAPPHIRE, AQUA, TEAL, LOADED_SESSION_ICON],
-            ),
-            ("success", &[MINT, GREEN, TASK_SUCCESS, TASK_DONE]),
-            ("error", &[CORAL, TASK_FAILURE]),
-            ("border", &[TABLE_RULE]),
-        ];
-        for &(name, targets) in slots {
-            if let Some(color) = rgb(&colors[name]) {
-                foreground.extend(targets.iter().map(|&target| (target, color)));
-            }
-        }
-        let background = rgb(&colors["background"]);
-        if foreground.is_empty() && background.is_none() {
-            return None;
-        }
-        Some(Self {
-            id: id.to_owned(),
-            base,
-            foreground,
-            border: rgb(&colors["border"]),
-            background,
-        })
-    }
-
-    pub fn color(&self, fg: Color, symbol: &str) -> Option<Color> {
-        if self.border.is_some()
-            && matches!(
-                fg,
-                Color::DarkGray | OVERLAY1 | SAPPHIRE | SKY | NIGHT_ACCENT
-            )
-            && symbol.starts_with(|c| ('\u{2500}'..='\u{257f}').contains(&c))
-        {
-            return self.border;
-        }
-        self.foreground.get(&terminal(fg)).copied()
-    }
-}
-
-impl Plugins {
-    fn resolve(manifests: &Value, selected: &str) -> Self {
+impl Icons {
+    pub fn resolve(manifests: &Value, selected: &str) -> Self {
         let mut plugins = Self::default();
         let mut installed: Vec<_> = manifests
             .as_array()
@@ -109,21 +20,9 @@ impl Plugins {
             .flatten()
             .filter_map(|p| Some((p["id"].as_str()?, p)))
             .collect();
-        plugins.theme = installed
-            .iter()
-            .find(|(id, _)| *id == selected)
-            .and_then(|(id, p)| Theme::parse(id, &p["theme"]));
-        installed.sort_unstable_by_key(|&(id, _)| (plugins.theme(id).is_some(), id));
+        installed.sort_unstable_by_key(|&(id, _)| (id == selected, id));
         for (_, plugin) in installed {
             let icons = &plugin["icons"];
-            for (lang, mark) in icons["code"].as_object().into_iter().flatten() {
-                if let (Some(icon), Some(color)) = (glyph(&mark["glyph"]), rgb(&mark["color"])) {
-                    plugins.code.insert(
-                        lang.to_ascii_lowercase(),
-                        (icon.to_owned(), icon_color(color)),
-                    );
-                }
-            }
             for (key, target) in [
                 ("sessions", &mut plugins.sessions),
                 ("agents", &mut plugins.agents),
@@ -138,64 +37,22 @@ impl Plugins {
         plugins
     }
 
-    pub fn theme(&self, id: &str) -> Option<&Theme> {
-        self.theme.as_ref().filter(|t| t.id == id)
+    pub fn agent_icon(&self, id: &Value) -> Option<String> {
+        self.agents.get(id.as_str()?).cloned()
     }
 }
-
-pub(super) static PLUGINS: LazyLock<RwLock<Plugins>> = LazyLock::new(RwLock::default);
-
-pub fn configure_plugins(manifests: &Value, selected: &str) -> bool {
-    let next = Plugins::resolve(manifests, selected);
-    let mut current = PLUGINS.write().unwrap();
-    if *current == next {
-        return false;
-    }
-    *current = next;
-    true
-}
-
-pub fn base_theme(theme: &Value) -> &str {
-    let id = theme.as_str().unwrap_or_default();
-    PLUGINS.read().unwrap().theme(id).map_or(id, |t| t.base)
-}
-
-pub fn code_icon(language: &str) -> Option<(String, Color)> {
-    PLUGINS.read().unwrap().code.get(language).cloned()
-}
-
-pub fn session_icon(status: &str) -> Option<String> {
-    PLUGINS.read().unwrap().sessions.get(status).cloned()
-}
-
-pub fn agent_icon(id: &Value) -> Option<String> {
-    PLUGINS.read().unwrap().agents.get(id.as_str()?).cloned()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::palette::*;
     use crate::{
         interaction_tests::{rows, screen},
-        rich,
         state::State,
     };
     use serde_json::json;
 
     #[test]
     fn icon_packs_layer_by_id_then_selected_theme() {
-        const ISOLATED: &str = "PUA_TUI_PALETTE_TEST";
-        if std::env::var_os(ISOLATED).is_none() {
-            let status = std::process::Command::new(std::env::current_exe().unwrap())
-                .arg("--exact")
-                .arg(std::thread::current().name().unwrap())
-                .env(ISOLATED, "1")
-                .status()
-                .unwrap();
-            assert!(status.success());
-            return;
-        }
-
         let packs = json!([
             {"id":"z", "icons":{
                 "code":{"Bash":{"glyph":"Z","color":"#12Cc00"}},
@@ -224,12 +81,12 @@ mod tests {
         for label in ["Z BASH", "ζ Test", "★ Live", "▶ Busy", "○ Idle"] {
             assert!(first.contains(label), "{first}");
         }
-        assert!(!configure_plugins(&json!([packs[1], packs[0]]), "terminal"));
+        assert!(state.icons == Icons::resolve(&json!([packs[1], packs[0]]), "terminal"));
 
         head.as_object_mut().unwrap().remove("plugins");
         head["theme"] = json!("a");
         state.receive(json!({"head":head, "commands":[]})).unwrap();
-        assert_eq!(base_theme(&head["theme"]), "night");
+        assert_eq!(state.transcript.renderer.plugins().base_theme(), "night");
         let frame = screen(&mut state, 144, 32);
         let selected = rows(&frame);
         for label in ["λ BASH", "α Test", "● Live", "▶ Busy", "○ Idle"] {
@@ -240,8 +97,9 @@ mod tests {
         assert_eq!(heading.bg, Color::from_u32(0x111111));
         let icon = frame.content.iter().find(|c| c.symbol() == "λ").unwrap();
         assert_eq!(icon.fg, Color::from_u32(0x52bdff));
-        std::thread::spawn(|| {
-            let code = rich::code_block("true", "bash", 80);
+        let renderer = state.transcript.renderer.clone();
+        std::thread::spawn(move || {
+            let code = renderer.code_block("true", "bash", 80);
             assert_eq!(code[0].spans[1].content, "λ bash");
         })
         .join()
@@ -251,7 +109,7 @@ mod tests {
         state.receive(json!({"head":head, "commands":[]})).unwrap();
         let original = rows(&screen(&mut state, 144, 32));
         assert!(original.contains(" BASH") && original.contains("󰸳 Live"));
-        assert!(!configure_plugins(&Value::Null, "a"));
+        assert!(state.icons == Icons::default());
     }
 
     #[test]
@@ -263,23 +121,30 @@ mod tests {
              "theme":{"colors":{"text":"#fff","background":"#102030","border":"#fedcba",
                 "muted":"#111111","h1":"#222222","error":"#333333","success":"#444444"}}}
         ]);
-        let plugins = Plugins::resolve(&packs, "b");
+        let plugins = Icons::resolve(&packs, "b");
         assert_eq!(plugins.sessions["active"], "A");
         assert_eq!(plugins.sessions.len(), 1);
-        assert!(plugins.agents.is_empty() && plugins.code.is_empty());
-        let theme = plugins.theme("b").unwrap();
-        assert_eq!(theme.base, "tide");
-        assert_eq!(theme.background, Some(Color::from_u32(0x102030)));
-        assert_eq!(theme.color(Color::Reset, "x"), None);
+        assert!(plugins.agents.is_empty());
+        let theme = pt_markdown::Plugins::new(&packs, "b");
+        assert_eq!(theme.base_theme(), "tide");
+        assert_eq!(theme.color_override(Color::Reset, "x"), None);
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 1, 1));
+        buffer.content[0].set_fg(TASK_FAILURE);
+        apply(&mut buffer, &theme);
+        assert_eq!(buffer.content[0].bg, Color::from_u32(0x102030));
+        assert_eq!(buffer.content[0].fg, Color::from_u32(0x333333));
         for (slot, symbol, rgb) in [
             (Color::DarkGray, "─", 0xfedcba),
             (TABLE_RULE, "│", 0xfedcba),
             (Color::DarkGray, "x", 0x111111),
             (H1, "x", 0x222222),
-            (TASK_FAILURE, "×", 0x333333),
+            (CORAL, "×", 0x333333),
             (Color::Green, "+", 0x444444),
         ] {
-            assert_eq!(theme.color(slot, symbol), Some(Color::from_u32(rgb)));
+            assert_eq!(
+                theme.color_override(slot, symbol),
+                Some(Color::from_u32(rgb))
+            );
         }
     }
 }

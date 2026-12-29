@@ -45,7 +45,7 @@ export async function connect(alias = '', host = findHost(), changed) {
     if (frame.op === 'host-changed') return changed?.(frame);
     if (frame.op === 'hive') return hive?.(frame);
     if (frame.op === 'session-catalog') return catalogs.get(frame.backend)?.(frame);
-    if (frame.op === 'install-progress') return requests.get(frame.requestId)?.onProgress?.(frame);
+    if (frame.op === 'install-progress' || frame.op === 'media-size') return requests.get(frame.requestId)?.onProgress?.(frame);
     if (frame.op === 'error') return end(Error(frame.message));
     if (!frame.id) {
       if (watch && frame.key === watch.key) {

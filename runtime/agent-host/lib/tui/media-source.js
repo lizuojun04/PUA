@@ -75,6 +75,24 @@ export function workspacePath(app, url) {
   return name.startsWith('~/') ? resolve(app.link.info.home, name.slice(2)) : resolve(app.cwd, name);
 }
 
+export async function* fileChunks(link, key, path, stat, signal, offset = 0, end = stat.bytes) {
+  while (offset < end) {
+    signal.throwIfAborted();
+    const page = await link.call({ op: 'workspace', key, action: 'bytes', path, offset, length: Math.min(512 * 1024, end - offset) });
+    signal.throwIfAborted();
+    if (!page.data || stat.version !== page.version) fail('changed');
+    const chunk = Buffer.from(page.data, 'base64');
+    if (!chunk.length || chunk.length > end - offset) fail('changed');
+    offset += chunk.length;
+    yield chunk;
+  }
+}
+
+export async function videoResponse(app, url, signal) {
+  const route = await viewerRoute(app, signal);
+  return webResponse(new URL(url), route.signal, route.env, {});
+}
+
 export async function mediaStream(app, url, signal) {
   const web = /^https?:/i.test(url);
   const { key, link } = app;
@@ -106,17 +124,12 @@ export async function mediaStream(app, url, signal) {
       return pipeline(incoming, res, { signal: reading });
     }
     const match = range && /^bytes=(\d+)-(\d*)$/.exec(range);
-    let offset = match ? Number(match[1]) : 0;
+    const offset = match ? Number(match[1]) : 0;
     const end = match?.[2] ? Math.min(+match[2] + 1, stat.bytes) : stat.bytes;
     if (offset >= end) return res.writeHead(416).end();
     if (range) res.setHeader('Content-Range', 'bytes ' + offset + '-' + (end - 1) + '/' + stat.bytes);
     res.writeHead(range ? 206 : 200, { 'Content-Length': end - offset, 'Accept-Ranges': 'bytes' });
-    while (offset < end && !reading.aborted) {
-      const page = await link.call({ op: 'workspace', key, action: 'bytes', path, offset, length: Math.min(512 * 1024, end - offset) });
-      if (reading.aborted) return;
-      if (!page.data || stat.version !== page.version) fail('changed');
-      const chunk = Buffer.from(page.data, 'base64');
-      offset += chunk.length;
+    for await (const chunk of fileChunks(link, key, path, stat, reading, offset, end)) {
       if (!res.write(chunk)) await once(res, 'drain', { signal: reading });
     }
     res.end();

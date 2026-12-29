@@ -1,6 +1,7 @@
 import { interactionPanel } from './interaction-panel.js';
 import { reviewArtifacts } from './artifact-review.js';
 import { playback } from './playback.js';
+import { copyMedia } from './media-copy.js';
 import { syncNotifications } from './notifications.js';
 import { availableAgent, nativeCommandHint } from './labels.js';
 import { cycleHiveLayout } from './hive.js';
@@ -308,6 +309,7 @@ export class App extends SessionContext {
     this.recent = [];
   }
   detach() {
+    this.mediaCopy?.abort();
     this.generation++;
     if (this.key) this.call('detach').catch(() => {});
     this.key = this.session = this.git = undefined;
@@ -870,17 +872,16 @@ export class App extends SessionContext {
       return;
     }
     if (event.action === 'playback') return playback(this, event);
+    if (event.action === 'copyMedia') return copyMedia(this, event);
     if (event.action === 'markdownImage') return markdownImage(this, event);
     if (event.action === 'historyImage') return historyImage(this, event);
     if (event.action === 'removeImages') return this.removeImages(event.draft, event.ids);
-    if (event.action === 'copyFormula' || event.action === 'copyBlock') {
+    if (event.action === 'copyFormula' || event.action === 'copyBlock' || event.action === 'copy') {
+      if (event.draft !== this.id) return;
+      this.mediaCopy?.abort();
+      if (event.action === 'copy') return copyReply(this, event.prompt);
       const label = event.action === 'copyBlock' ? 'code block' : 'LaTeX';
-      if (event.draft === this.id) this.ui.notice(await copyText(this.ui, event.text, label));
-      return;
-    }
-    if (event.action === 'copy') {
-      if (event.draft === this.id) await copyReply(this, event.prompt);
-      return;
+      return this.ui.notice(await copyText(this.ui, event.text, label));
     }
     if (event.action === 'stop') return this.stop(event.target).catch((e) => this.ui.notice(e.message));
     if (event.action === 'refreshRecent') {

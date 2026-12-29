@@ -40,7 +40,9 @@ export async function localPlugins({ ui, settings }) {
   if (pack.theme) options.push(option(settings.theme === id ? 'Use Terminal' : 'Use theme', 'theme'));
   if (pack.icons) options.push(option(active.icons ? 'Disable icons' : 'Enable icons', 'disabledIcons'));
   if (pack.markdown) options.push(option(active.markdown ? 'Disable Markdown' : 'Enable Markdown', 'disabledFences'));
-  const key = await ui.choose(pack.name, options, Object.keys(pack.markdown?.fences ?? {}).join(' · '));
+  const markers = Object.keys(pack.markdown?.callouts ?? {}).map(name => `[!${name.toUpperCase()}]`);
+  const key = await ui.choose(pack.name, options, [...Object.keys(pack.markdown?.fences ?? {}), ...markers].join(' · '));
+  if (!key) return;
   if (key === 'theme') settings.theme = settings.theme === id ? 'terminal' : id;
   else {
     const disabled = new Set(settings[key]);

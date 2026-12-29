@@ -57,13 +57,16 @@ test('a remote movie is still until opened, plays, pauses, seeks, and stops on a
   const cwd = await workspace(t);
   execFileSync('ffmpeg', ['-v', 'error', '-stream_loop', '-1', '-i', join(cwd, 'loop.gif'), '-t', '7', '-c:v', 'mpeg4', join(cwd, 'movie.mp4')]);
   const ops = [], events = [];
-  const link = { call: req => { ops.push(req.action); return workspaceFiles(cwd, req); } };
-  const app = { cwd, key: 'test', id: 'draft', link, call: (_, args) => link.call(args), ui: { send: m => events.push(m) } };
+  const link = { call: (req, size) => { ops.push(req.action); return workspaceFiles(cwd, req, undefined, size); } };
+  const app = { cwd, key: 'test', id: 'draft', link, call: (_, args, size) => link.call(args, size), ui: { send: m => events.push(m) } };
   const play = { draft: app.id, request: 4, op: 'play', url: 'movie.mp4', offset: 0 };
   const command = (op, request = 4) => playback(app, { op, request });
   t.after(() => app.playing?.controller.abort());
   await markdownImage(app, play);
   assert.deepEqual(ops, ['poster']);
+  const { width, height } = events.shift().markdownImage;
+  const cover = Buffer.from(events[0].markdownImage.base64, 'base64');
+  assert.deepEqual([width, height], [cover.readUInt32BE(16), cover.readUInt32BE(20)]);
   assert.ok(events.shift().markdownImage.durationMs >= 6900);
   async function frame(request) {
     while (!events.length) await wait(10);

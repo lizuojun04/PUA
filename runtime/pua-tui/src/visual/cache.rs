@@ -1,4 +1,4 @@
-use super::{Art, Diagram, Kind};
+use super::{Diagram, Kind, Update};
 use crate::{previews::Preview, viewer::Viewer};
 use lru::LruCache;
 use std::{rc::Rc, sync::Arc};
@@ -24,7 +24,7 @@ pub(super) struct Download {
 
 enum Asset {
     Download(Download),
-    Rendered(Art, Option<u64>, u64),
+    Rendered(Update),
     Thumbnail(Rc<Preview>),
     Gallery(Viewer),
 }
@@ -91,7 +91,7 @@ impl Cache {
     }
 
     pub(super) fn diagram_key(&self, d: &Diagram) -> Key {
-        self.source_key(d.kind, &d.src, d.cell.is_some())
+        self.source_key(d.kind(), &d.request().shared_source(), d.in_table())
     }
 
     pub(super) fn source_key(&self, kind: Kind, src: &Arc<str>, table: bool) -> Key {
@@ -102,22 +102,17 @@ impl Cache {
         ))
     }
 
-    pub(super) fn download(&mut self, src: &Arc<str>, data: &str, duration: u64) {
-        let key = self.source_key(Kind::Picture, src, false);
-        if !self.contains(&key) {
-            self.insert(
-                key,
-                Asset::Download(Download {
-                    data: data.to_owned(),
-                    duration,
-                }),
-                data.len(),
-            );
-        }
+    pub(super) fn download(&mut self, key: Key, data: String, duration: u64) {
+        let bytes = data.len();
+        self.insert(key, Asset::Download(Download { data, duration }), bytes);
+    }
+
+    pub(super) fn has_download(&self, key: &Key) -> bool {
+        matches!(self.entries.peek(key), Some((Asset::Download(_), _)))
     }
 
     pub(super) fn take_download(&mut self, key: &Key) -> Option<Download> {
-        if !matches!(self.entries.peek(key), Some((Asset::Download(_), _))) {
+        if !self.has_download(key) {
             return None;
         }
         let (Asset::Download(data), bytes) = self.entries.pop(key)? else {
@@ -127,45 +122,21 @@ impl Cache {
         Some(data)
     }
 
-    pub(super) fn rendered(&mut self, key: &Key) -> Option<(&Art, Option<u64>, u64)> {
+    pub(super) fn rendered(&mut self, key: &Key) -> Option<&Update> {
         match self.entries.get(key)? {
-            (Asset::Rendered(art, hash, duration), _) => Some((art, *hash, *duration)),
+            (Asset::Rendered(update), _) => Some(update),
             _ => None,
         }
     }
-
     pub(super) fn contains(&self, key: &Key) -> bool {
         self.entries.contains(key)
     }
 
-    pub(super) fn store_art(
-        &mut self,
-        key: Key,
-        art: &Art,
-        fingerprint: Option<u64>,
-        duration: u64,
-    ) {
-        let bytes = match art {
-            Art::Image(t, ..) => t.bytes(),
-            Art::Text(lines) => {
-                lines.capacity() * size_of::<ratatui::text::Line>()
-                    + lines
-                        .iter()
-                        .map(|l| {
-                            l.spans.capacity() * size_of::<ratatui::text::Span>()
-                                + l.spans.iter().map(|s| s.content.len()).sum::<usize>()
-                        })
-                        .sum::<usize>()
-            }
-            Art::Source | Art::Failed(_) => return,
-        };
-        self.insert(
-            key,
-            Asset::Rendered(art.clone(), fingerprint, duration),
-            bytes,
-        );
+    pub(super) fn store_art(&mut self, key: Key, update: &Update) {
+        if let Some(bytes) = update.cache_bytes() {
+            self.insert(key, Asset::Rendered(update.clone()), bytes);
+        }
     }
-
     pub fn thumbnail(&mut self, id: &str) -> Option<Rc<Preview>> {
         match self
             .entries
@@ -280,9 +251,7 @@ impl super::State {
         if !web && (draft.is_none() || self.head["id"].as_str() != draft) {
             return;
         }
-        if web {
-            self.visual.window.forget_web();
-        }
+
         for id in ids
             .as_array()
             .into_iter()
@@ -293,29 +262,23 @@ impl super::State {
         }
         let cwd = self.head["cwd"].as_str().unwrap_or_default();
         let mut reload = false;
-        for row in &mut self.rows {
-            let mut dirty = false;
-            for d in &mut row.diagrams {
-                if d.kind != Kind::Picture || !affected(cwd, &d.src) {
-                    continue;
-                }
-                d.src = Arc::from(&*d.src);
-                d.art = None;
-                d.fingerprint = None;
-                d.duration = 0;
-                d.request = None;
-                if let Some(cell) = &mut d.cell {
-                    cell.fitted = None;
-                }
-                dirty = true;
-            }
-            if dirty {
-                row.invalidate_text();
+        self.visual.pending.retain(|(_, target)| {
+            !matches!(&target.key.resource, Resource::Diagram(Kind::Picture, src, _) if affected(cwd, src))
+        });
+        for (i, row) in self.rows.iter_mut().enumerate() {
+            let Some(doc) = &mut row.doc else { continue };
+            let ids: Vec<_> = doc
+                .media()
+                .iter()
+                .filter(|d| d.kind() == Kind::Picture && affected(cwd, d.request().source()))
+                .map(Diagram::id)
+                .collect();
+            if doc.invalidate_many(ids) {
+                self.transcript.invalidate_from(i);
                 reload = true;
             }
         }
         if reload {
-            self.transcript.invalidate();
             self.refresh_preview();
         }
     }
@@ -324,27 +287,21 @@ impl super::State {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graphics::{Mode, Texture};
 
     #[test]
     fn budget_evicts_least_recent_and_oversize_never_flushes_other_entries() {
         let mut cache = Cache::default();
-        let art = Art::Image(Texture::from_png(Mode::Kitty, "x".repeat(1024)), 1, 1);
+
         let [a, b, c] =
             ["a", "b", "c"].map(|name| cache.source_key(Kind::Picture, &name.into(), false));
-        cache.store_art(a.clone(), &art, None, 0);
+        cache.download(a.clone(), "x".repeat(1024), 0);
         cache.limit = 2 * cache.bytes;
-        cache.store_art(b.clone(), &art, None, 0);
-        assert!(cache.rendered(&a).is_some());
-        cache.store_art(c.clone(), &art, None, 0);
+        cache.download(b.clone(), "x".repeat(1024), 0);
+        assert!(cache.entries.get(&a).is_some());
+        cache.download(c.clone(), "x".repeat(1024), 0);
         assert_eq!(cache.bytes, cache.limit);
         assert!(cache.contains(&a) && !cache.contains(&b) && cache.contains(&c));
-        let huge = Art::Image(
-            Texture::from_png(Mode::Kitty, "z".repeat(cache.limit + 1)),
-            1,
-            1,
-        );
-        cache.store_art(b.clone(), &huge, None, 0);
+        cache.download(b.clone(), "z".repeat(cache.limit + 1), 0);
         assert!(cache.contains(&a) && !cache.contains(&b) && cache.contains(&c));
         cache.forget("");
         assert_eq!(cache.bytes, 0);

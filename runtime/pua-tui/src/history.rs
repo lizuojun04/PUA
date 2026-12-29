@@ -38,9 +38,6 @@ impl History {
         self.visible.clear();
         self.pending.clear();
     }
-    pub fn is_empty(&self) -> bool {
-        self.visible.is_empty()
-    }
 }
 
 impl State {
@@ -77,7 +74,7 @@ impl State {
             } else {
                 edit.text.len()
             };
-            edit.attach(attachment, number, "");
+            edit.attach(attachment, number, Preview::default());
             extra = edit.text.len() - row.text.len();
             self.out.push(json!({
                 "action":"historyImage", "draft":self.head["id"], "attachment":attachment,
@@ -101,7 +98,7 @@ impl State {
             if let Some(edit) = edit
                 && let Some(mark) = edit.images.iter_mut().find(|m| m.id == id)
             {
-                mark.preview = Rc::new(Preview::new(payload));
+                mark.preview = Rc::new(Preview::new(payload, self.visual.mode, self.visual.cell));
                 if payload.is_empty() {
                     edit.mark_missing(id);
                 }
@@ -118,7 +115,7 @@ impl State {
                 return;
             }
             self.history.pending.remove(id);
-            let preview = Rc::new(Preview::new(payload));
+            let preview = Rc::new(Preview::new(payload, self.visual.mode, self.visual.cell));
             if !payload.is_empty() {
                 self.visual.cache.store_thumbnail(id, preview.clone());
             }

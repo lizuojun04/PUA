@@ -1608,7 +1608,7 @@ test('Markdown previews read images on the selected host and discard stale repli
   await load('images/a%20b.png?ver=3');
   await load('file:///workspace/preview.png');
   await load('data:image/png;base64,YWJj');
-  assert.deepEqual(calls, ['/workspace/images/a b.png', '/workspace/preview.png'].map(path => ({ op: 'workspace', key, path, action: 'bytes', offset: 0, length: 262144 })));
+  assert.deepEqual(calls, ['/workspace/images/a b.png', '/workspace/preview.png'].map(path => ({ op: 'workspace', key, path, action: 'bytes', offset: 0, length: 262144, measure: true })));
   assert.deepEqual(frames.map(f => f.markdownImage.base64), ['YWJj', 'YWJj', 'YWJj']);
   for (const url of ['http://127.0.0.1/img', 'http://[::1]/', 'http://169.254.169.254/img', 'ftp://server/image']) {
     await load(url);
@@ -1630,7 +1630,7 @@ test('sandbox previews read versioned chunks from the session workspace', async 
   } };
   const load = () => app.input({ action: 'markdownImage', request: 11, draft: app.id, url });
   await load();
-  assert.deepEqual(calls, [0, 2].map(offset => ({ op: 'workspace', key, path: url, action: 'bytes', offset, length: 262144 })));
+  assert.deepEqual(calls, [0, 2].map(offset => ({ op: 'workspace', key, path: url, action: 'bytes', offset, length: 262144, ...(!offset && { measure: true }) })));
   assert.equal(frames.at(-1).markdownImage.base64, 'YWJj');
   changed = true;
   await load();

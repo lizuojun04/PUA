@@ -94,7 +94,15 @@ fn reference_row(row: &serde_json::Value, width: usize) -> rich::Lines {
     rich::wrap_indented(Line::from(spans), width, 2)
 }
 
-fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accent: Color) {
+fn choice(
+    icons: &palette::Icons,
+    f: &mut Frame,
+    r: Rect,
+    label: &str,
+    detail: &str,
+    active: bool,
+    accent: Color,
+) {
     let right = if detail.is_empty() {
         0
     } else {
@@ -103,7 +111,7 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
     };
     let left = r.width.saturating_sub(right);
     let mut spans = vec![if active { "› ".into() } else { "  ".into() }];
-    if let Some(session) = sessions::choice_label(label) {
+    if let Some(session) = sessions::choice_label(icons, label) {
         spans.extend(session);
     } else if active {
         spans.push(label.to_owned().into());
@@ -144,8 +152,24 @@ fn choice(f: &mut Frame, r: Rect, label: &str, detail: &str, active: bool, accen
 }
 impl State {
     pub fn draw(&mut self, f: &mut Frame) {
+        if self.transcript.renderer.mode() != self.visual.mode
+            || self.transcript.renderer.cell_size() != self.visual.cell
+        {
+            self.transcript.renderer = self
+                .transcript
+                .renderer
+                .clone()
+                .with_mode(self.visual.mode)
+                .with_cell_size(self.visual.cell);
+            self.transcript.invalidate();
+        }
         self.draw_frame(f);
-        palette::apply_theme(f.buffer_mut(), self.head["theme"].as_str().unwrap_or(""));
+        if self.visual.mode == pt_markdown::Mode::Mono {
+            let area = f.area();
+            crate::graphics::monochrome(f.buffer_mut(), area);
+        } else {
+            palette::apply(f.buffer_mut(), self.transcript.renderer.plugins());
+        }
     }
 
     fn draw_frame(&mut self, f: &mut Frame) {
@@ -156,7 +180,7 @@ impl State {
             line(f, rect, 0, "Resize terminal".into());
             return;
         }
-        let accent = if palette::base_theme(&self.head["theme"]) == "night" {
+        let accent = if self.transcript.renderer.plugins().base_theme() == "night" {
             palette::NIGHT_ACCENT
         } else {
             palette::SKY
@@ -400,12 +424,12 @@ impl State {
             } else {
                 format!("/{name}")
             };
-            choice(f, row, &label, descr, i == sel, accent);
+            choice(&self.icons, f, row, &label, descr, i == sel, accent);
             self.hit.push((row, i));
         }
         if self.draft.scroll.is_none() {
             for row in self.sending.iter_mut().rev() {
-                let lines = row.lines(r.width.into(), false, "");
+                let lines = row.lines(r.width.into(), false);
                 let size = lines.len().saturating_sub(1).min(bottom as usize);
                 bottom -= size as u16;
                 for (i, l) in lines.iter().take(size).enumerate() {
@@ -489,11 +513,11 @@ impl State {
                 }
             }
             for (i, index) in (start..len).take(height).enumerate() {
-                line(
+                self.transcript.paint_line(
                     f,
-                    r,
-                    (fixed + i) as u16,
-                    self.transcript.line(&mut self.rows, index),
+                    Rect::new(r.x, r.y + (fixed + i) as u16, r.width, 1),
+                    &mut self.rows,
+                    index,
                 );
             }
             let viewport = Rect::new(r.x, r.y + fixed as u16, r.width, height as u16);
@@ -667,7 +691,7 @@ impl State {
         if m.detail.0 != width {
             let detail = m.data["detail"].as_str().unwrap_or_default();
             let content = if m.data["detailMarkdown"] == true {
-                rich::clean_markdown(detail)
+                detail.to_owned()
             } else {
                 rich::clean(detail)
             };
@@ -681,7 +705,7 @@ impl State {
                 Vec::new()
             };
             if m.data["detailMarkdown"] == true {
-                lines.extend(rich::markdown(
+                lines.extend(self.transcript.renderer.render_text(
                     &content,
                     width,
                     self.head["cwd"].as_str().unwrap_or_default(),
@@ -731,7 +755,7 @@ impl State {
         let rect = Rect::new((a.width - w) / 2, (a.height - h) / 2, w, h);
 
         let title = string(&m.data["title"]);
-        let border = if palette::base_theme(&self.head["theme"]) == "night" {
+        let border = if self.transcript.renderer.plugins().base_theme() == "night" {
             accent
         } else {
             palette::SAPPHIRE
@@ -762,10 +786,16 @@ impl State {
             .map(|mode| crate::review::hint(mode, r.width));
         if let Some(image) = &mut m.picture {
             if let Some(hint) = review {
-                image.canvas(f, r, &mut self.placements);
+                image.canvas(f, r, &mut self.placements, self.visual.cell);
                 return line(f, r, r.height - 1, palette::hint_line(hint));
             }
-            return image.draw(f, r, m.data["gallery"] == true, &mut self.placements);
+            return image.draw(
+                f,
+                r,
+                m.data["gallery"] == true,
+                &mut self.placements,
+                self.visual.cell,
+            );
         }
         let tip = if let Some(hint) = review {
             hint
@@ -813,9 +843,9 @@ impl State {
         hint.spans.extend(palette::hint_spans(&rich::clean(tip)));
         line(f, r, r.height - 1, hint);
         if let Some(view) = &mut m.view {
-            let lines = view.lines(
+            let lines = view.view(
+                &self.transcript.renderer,
                 r.width as usize,
-                false,
                 self.head["cwd"].as_str().unwrap_or_default(),
             );
             self.max_scroll = lines.len().saturating_sub((r.height - 1).into());
@@ -902,7 +932,7 @@ impl State {
                     area,
                     m.matches.iter().map(|&i| &m.data["rows"][i]),
                     Some(m.select),
-                    self.resuming.as_ref(),
+                    (&self.icons, self.resuming.as_ref()),
                     accent,
                     &mut self.hit,
                 );
@@ -937,6 +967,7 @@ impl State {
                 let row = Rect::new(r.x, y, r.width, 1);
                 y += 1;
                 choice(
+                    &self.icons,
                     f,
                     row,
                     &string(&entry["label"]),

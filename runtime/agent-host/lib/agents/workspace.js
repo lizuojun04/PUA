@@ -2,7 +2,7 @@ import { constants } from 'node:fs';
 import { open, opendir, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { sandboxPath, sandboxRoot } from './sandbox-links.js';
-import { mediaPoster, mediaType } from './media.js';
+import { imageSize, mediaPoster, mediaType } from './media.js';
 import { AgentError } from './errors.js';
 
 const windowBytes = 2 * 1024 * 1024;
@@ -80,7 +80,22 @@ async function textPage(file, offset, limit) {
   return { text: lines.join('\n'), lines: lines.length, eof: true };
 }
 
-export async function workspaceFiles(cwd, { action, path = '', query, offset, length, limit }, sandboxFiles) {
+const measured = new Map();
+function measurement(version, send) {
+  if (!send) return;
+  if (measured.has(version)) {
+    send(measured.get(version));
+    return;
+  }
+  return size => {
+    if (!size?.width || !size.height) return;
+    if (measured.size >= 1024) measured.delete(measured.keys().next().value);
+    measured.set(version, size);
+    send(size);
+  };
+}
+
+export async function workspaceFiles(cwd, { action, path = '', query, offset, length, limit }, sandboxFiles, onSize) {
   if (!cwd || !isAbsolute(cwd)) throw failure('not-found');
   if (typeof path !== 'string' || path.includes('\0')) throw failure('bad-request');
   try {
@@ -111,12 +126,21 @@ export async function workspaceFiles(cwd, { action, path = '', query, offset, le
       const meta = metadata(target, await file.stat({ bigint: true }));
       if (action === 'poster') {
         if (!mediaType(target)) throw failure('not-allowed');
-        return { ...meta, ...await mediaPoster(file.fd) };
+        return { ...meta, ...await mediaPoster(file.fd, undefined, measurement('poster:' + meta.version, onSize)) };
       }
       if (action === 'read') return { ...meta, ...await textPage(file, offset, limit), offset };
       if (action !== 'bytes' || !Number.isSafeInteger(offset) || offset < 0 ||
           !Number.isSafeInteger(length) || length <= 0 || length > windowBytes) throw failure('bad-request');
-      const { bytesRead, buffer } = await file.read(Buffer.allocUnsafe(length), 0, length, offset);
+      const measure = offset === 0 && measurement(meta.version, onSize);
+      const buffer = Buffer.allocUnsafe(length);
+      let bytesRead = 0;
+      if (measure) {
+        bytesRead = (await file.read(buffer, 0, Math.min(length, 65536), 0)).bytesRead;
+        measure(imageSize(buffer.subarray(0, bytesRead)));
+      }
+      if (bytesRead < length && offset + bytesRead < meta.bytes) {
+        bytesRead += (await file.read(buffer, bytesRead, length - bytesRead, offset + bytesRead)).bytesRead;
+      }
       return { ...meta, data: buffer.toString('base64', 0, bytesRead), offset, eof: offset + bytesRead >= meta.bytes };
     } finally { await file.close(); }
   } catch (error) {

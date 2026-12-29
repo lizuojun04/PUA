@@ -27,12 +27,12 @@ impl ImageMark {
 }
 
 impl Edit {
-    pub fn attach(&mut self, id: i64, number: u64, data: &str) {
+    pub fn attach(&mut self, id: i64, number: u64, preview: Preview) {
         let label = label(number);
         let mark = ImageMark {
             id,
             start: self.pos,
-            preview: Rc::new(Preview::new(data)),
+            preview: Rc::new(preview),
             label,
         };
         self.insert(&mark.label);

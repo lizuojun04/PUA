@@ -1,7 +1,35 @@
+mod copy;
 mod cycle;
 mod fences;
 mod reuse;
 use super::*;
+use crate::{palette, rich};
+use pt_markdown::Renderer;
+
+fn pending(s: &State, i: usize) -> Option<u64> {
+    s.visual
+        .pending
+        .iter()
+        .find(|(_, t)| t.id == s.rows[0].diagrams()[i].id())
+        .map(|(n, _)| *n)
+}
+
+fn populate(s: &mut State, mode: Mode, w: u32, h: u32) {
+    s.visual.mode = mode;
+    let row = &mut s.rows[0];
+    row.prepare(&Renderer::new(mode).with_preview_key("F1 m"), 80, "");
+    let doc = row.doc.as_mut().unwrap();
+    let mut buf = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(w, h)
+        .write_to(&mut buf, image::ImageFormat::Png)
+        .unwrap();
+    let updates: Vec<_> = doc
+        .pending(0..doc.height())
+        .map(|r| r.render(buf.get_ref()))
+        .collect();
+    assert!(doc.apply(updates));
+}
+
 use crate::interaction_tests::{press, rows, screen};
 use crossterm::event::KeyCode::*;
 use serde_json::json;
@@ -23,20 +51,20 @@ fn visible(s: &State) -> Vec<(usize, usize)> {
         .media
         .iter()
         .filter(|m| m.start < top + s.page && m.end > top)
-        .filter(|m| {
-            matches!(
-                s.rows[m.row].diagrams[m.slot].art,
-                Some(Art::Image(..) | Art::Text(_))
-            )
-        })
+        .filter(|m| matches!(s.rows[m.row].diagrams()[m.slot].status(), Status::Ready))
         .map(|m| (m.row, m.slot))
         .collect()
 }
 
 fn rendered(s: &mut State, width: u16) -> String {
+    render_size(s, width, 38)
+}
+
+// Multi-image fixtures require a viewport tall enough to admit all reserved frames.
+fn render_size(s: &mut State, width: u16, height: u16) -> String {
     let start = Instant::now();
     loop {
-        let frame = screen(s, width, 38);
+        let frame = screen(s, width, height);
         if s.visual.job.is_none() {
             return rows(&frame);
         }
@@ -51,17 +79,17 @@ fn rendered(s: &mut State, width: u16) -> String {
 fn only_closed_mermaid_fences_are_rendered() {
     let mut s = chat("```rust\nflowchart LR\n```\n\n````Mermaid\nflowchart LR\nA --> B\n");
     assert!(rendered(&mut s, 85).contains("A --> B"));
-    assert!(s.rows[0].diagrams.is_empty());
+    assert!(s.rows[0].diagrams().is_empty());
     s.receive(json!({"edits":[[0,{"append":"````\n"}]]}))
         .unwrap();
     let frame = rendered(&mut s, 85);
     assert!(!frame.contains("A --> B"));
     assert_eq!(frame.matches("flowchart LR").count(), 1);
-    let id = s.rows[0].diagrams[0].src.clone();
+    let id = s.rows[0].diagrams()[0].id();
     s.receive(json!({"edits":[[0,{"append":"\ncontinued"}]]}))
         .unwrap();
     assert!(rows(&screen(&mut s, 74, 28)).contains("continued"));
-    assert!(Arc::ptr_eq(&id, &s.rows[0].diagrams[0].src));
+    assert_eq!(id, s.rows[0].diagrams()[0].id());
     assert!(s.visual.job.is_none());
 }
 
@@ -107,7 +135,7 @@ fn invalid_or_unsupported_diagram_keeps_readable_source() {
     let mut s = chat("```mermaid\nunknownDiagram\nraw text\n```");
     assert!(rendered(&mut s, 72).contains("raw text"));
     assert!(visible(&s).is_empty());
-    assert!(matches!(s.rows[0].diagrams[0].art, Some(Art::Source)));
+    assert!(matches!(s.rows[0].diagrams()[0].status(), Status::Source));
 }
 
 #[test]
@@ -125,15 +153,8 @@ fn late_render_cannot_land_in_a_different_session() {
 
 #[test]
 fn graphic_is_clipped_to_the_viewport_and_reused_for_zoom() {
-    let mut s = chat(GRAPH);
-    s.rows[0].lines(75, false, "");
-    let d = &mut s.rows[0].diagrams[0];
-    d.art = Some(Art::Image(
-        Texture::from_png(Mode::Kitty, String::new()),
-        1200,
-        1600,
-    ));
-    s.rows[0].invalidate_text();
+    let mut s = chat("~~~mermaid\nflowchart TD\nA-->B-->C-->D-->E-->F-->G-->H\n~~~");
+    populate(&mut s, Mode::Kitty, 1, 1);
     screen(&mut s, 80, 18);
     let rect = s.placements[0].area;
     assert!(rect.bottom() < 18 && rect.height > 0);
@@ -143,7 +164,7 @@ fn graphic_is_clipped_to_the_viewport_and_reused_for_zoom() {
     press(&mut s, Char('+'));
     assert!(rows(&screen(&mut s, 80, 18)).contains('%'));
     press(&mut s, Char('s'));
-    assert!(rows(&screen(&mut s, 80, 18)).contains("flowchart LR"));
+    assert!(rows(&screen(&mut s, 80, 18)).contains("flowchart TD"));
     assert!(s.placements.is_empty());
 }
 
@@ -331,18 +352,11 @@ fn adjacent_blocks_share_one_gap_and_do_not_touch_prose() {
     let mut s = chat(
         "当 $$x=2$$ 时\n\n~~~python\nx = 2\n~~~\n![](a.png)\n~~~mermaid\nflowchart LR\n A --> B\n~~~\n\n![](b.png) after",
     );
-    let row = &mut s.rows[0];
-    row.lines(80, false, "");
-    for d in &mut row.diagrams {
-        d.art = Some(Art::Image(
-            Texture::from_png(Mode::Kitty, String::new()),
-            128,
-            64,
-        ));
-    }
-    row.invalidate_text();
+    populate(&mut s, Mode::Kitty, 128, 64);
+    let doc = s.rows[0].doc.as_mut().unwrap();
     for width in [80, 28] {
-        let lines = row.lines(width, false, "");
+        doc.resize(width);
+        let lines = doc.lines();
         let mut blocks = vec![];
         for (i, line) in lines.iter().enumerate() {
             let text = line.to_string();
@@ -358,7 +372,7 @@ fn adjacent_blocks_share_one_gap_and_do_not_touch_prose() {
         assert_eq!(blocks.len(), 5);
         assert_eq!(lines[0].to_string().trim(), "当");
         assert_eq!(lines[blocks[1] - 2].to_string(), "时");
-        assert_eq!(lines[lines.len() - 2].to_string(), "after");
+        assert_eq!(lines.last().unwrap().to_string(), "after");
     }
 }
 
@@ -371,12 +385,16 @@ fn centered_frame_follows_the_widest_formula_even_below_56_columns() {
             rendered(&mut s, width);
             let row = &mut s.rows[0];
             let available = usize::from(width - 4);
-            let top = row.lines(available, false, "")[0].to_string();
+            let top = row.doc.as_ref().unwrap().lines()[0].to_string();
             let frame = top.trim().chars().count();
-            let widest = row.diagrams.iter().max_by_key(|d| d.width).unwrap();
-            assert_eq!(frame, widest.width + 8);
+            let widest = row
+                .diagrams()
+                .iter()
+                .max_by_key(|d| d.columns_in_row().len())
+                .unwrap();
+            assert_eq!(frame, widest.columns_in_row().len() + 8);
             assert_eq!(top.find('╭'), Some((available - frame) / 2));
-            assert_eq!(widest.left, (available - frame) / 2 + 4);
+            assert_eq!(widest.columns_in_row().start, (available - frame) / 2 + 4);
         }
     }
 }
@@ -386,14 +404,11 @@ fn picture_frames_have_one_gap_after_content_and_none_at_the_start() {
     let mut s = chat(
         "![](first.png)![](second.png)\n\nCaption\n\n![](third.png)\n\n![Alt](alt.png)\n\n[![Link](link.png)](page.md)\n\n|Images|\n|---|\n|![](a.png)![](b.png)|",
     );
-    let row = &mut s.rows[0];
-    row.lines(80, false, "");
-    for d in &mut row.diagrams {
-        d.art = Some(Art::Text(vec!["pixels".into()].into()));
-    }
-    row.invalidate_text();
+    populate(&mut s, Mode::Blocks, 4, 2);
+    let doc = s.rows[0].doc.as_mut().unwrap();
     for width in [80, 26] {
-        let lines = row.lines(width, false, "");
+        doc.resize(width);
+        let lines = doc.lines();
         let frames: Vec<_> = lines
             .iter()
             .enumerate()
@@ -405,13 +420,12 @@ fn picture_frames_have_one_gap_after_content_and_none_at_the_start() {
             .iter()
             .position(|l| l.to_string().contains("Images"))
             .unwrap();
-        assert_eq!(
-            lines[table..]
-                .iter()
-                .filter(|l| l.to_string().contains("pixels"))
-                .count(),
-            2
-        );
+        let pictures: Vec<_> = doc.media().iter().filter(|d| d.in_table()).collect();
+        assert_eq!(pictures.len(), 2);
+        for picture in pictures {
+            let band = picture.lines_in_row().unwrap();
+            assert!(band.start > table && lines[band].iter().all(|l| l.to_string().contains('▀')));
+        }
         assert_eq!(frames[0], 0);
         for &i in &frames[1..] {
             assert_eq!(lines[i - 1].width(), 0, "missing gap at {i}");
@@ -425,7 +439,7 @@ fn image_file_links_keep_their_label_and_request_one_preview() {
     let mut s = chat(
         "[chart](file:///work/chart%201.PNG)\n\n[![thumb](small.png)](large.png)\n\n[doc](out.md) [not an image](out.png.txt)\n\n|image|\n|---|\n|[table](img/b.jpeg)|",
     );
-    let frame = rendered(&mut s, 88);
+    let frame = render_size(&mut s, 88, 80);
     assert!(frame.contains("chart") && frame.contains("chart 1.PNG") && frame.contains("table"));
     let urls: Vec<_> = s
         .out
@@ -442,8 +456,8 @@ fn image_file_links_keep_their_label_and_request_one_preview() {
 #[test]
 fn markdown_images_load_once_and_ignore_stale_frames() {
     let mut s = chat("before ![Photo](a.png) after\n\n|Image|\n|---|\n|![](missing.jpg)|");
-    let frame = rendered(&mut s, 80);
-    assert!(frame.contains("Photo") && frame.contains("after") && frame.contains("Loading image"));
+    let frame = render_size(&mut s, 80, 56);
+    assert!(frame.contains("Photo") && frame.contains("after") && frame.contains("Loading…"));
     rendered(&mut s, 60);
     let requests: Vec<_> = s
         .out
@@ -461,10 +475,12 @@ fn markdown_images_load_once_and_ignore_stale_frames() {
         .write_to(&mut bytes, image::ImageFormat::Png)
         .unwrap();
     let data = STANDARD.encode(bytes.into_inner());
-    assert!(matches!(
-        picture::render(&data, true),
-        Some(Output::Png(_, 16, 8))
-    ));
+    assert_eq!(
+        pt_markdown::preview::Viewer::image_base64(data.clone(), Mode::Kitty)
+            .unwrap()
+            .dimensions(),
+        (16, 8)
+    );
     s.receive(json!({"markdownImage":{"draft":"one","request":request,"base64":data}}))
         .unwrap();
     s.receive(json!({"markdownImage":{"draft":"one","request":requests[1]["request"]}}))
@@ -491,12 +507,12 @@ fn streamed_and_final_replies_keep_pending_and_rendered_pictures() {
         let text = "![Todo](sandbox:/mnt/data/todo.png)\n\nAfter";
         let mut s = chat(text);
         s.visual.mode = mode;
-        assert!(rendered(&mut s, 80).contains("Loading image"));
-        let request = s.rows[0].diagrams[0].request.unwrap();
+        assert!(rendered(&mut s, 80).contains("Loading…"));
+        let request = pending(&s, 0).unwrap();
         s.receive(json!({"edits":[[0,{"kind":"assistant","text":format!("{text} A")}]]}))
             .unwrap();
         screen(&mut s, 80, 38);
-        assert_eq!(s.rows[0].diagrams[0].request, Some(request));
+        assert_eq!(pending(&s, 0), Some(request));
         s.receive(json!({"markdownImage":{"draft":"one","request":request,"base64":data}}))
             .unwrap();
         let before = rendered(&mut s, 80);
@@ -506,7 +522,7 @@ fn streamed_and_final_replies_keep_pending_and_rendered_pictures() {
                 .position(|line| line.contains("After"))
                 .unwrap()
         };
-        let src = s.rows[0].diagrams[0].src.clone();
+        let src = s.rows[0].diagrams()[0].id();
         let mut gfx = crate::graphics::Graphics::default();
         let view = Rect::new(0, 0, 80, 38);
         gfx.sync(&mut vec![], view, &s.placements).unwrap();
@@ -517,8 +533,8 @@ fn streamed_and_final_replies_keep_pending_and_rendered_pictures() {
             s.receive(json!({"edits":[[0,change]]})).unwrap();
             let frame = rows(&screen(&mut s, 80, 38));
             assert_eq!(y(&frame), y(&before));
-            assert!(!frame.contains("Loading image"));
-            assert!(Arc::ptr_eq(&src, &s.rows[0].diagrams[0].src));
+            assert!(!frame.contains("Loading…"));
+            assert_eq!(src, s.rows[0].diagrams()[0].id());
             assert!(s.visual.job.is_none());
             let mut commands = vec![];
             gfx.sync(&mut commands, view, &s.placements).unwrap();
@@ -534,11 +550,11 @@ fn streamed_and_final_replies_keep_pending_and_rendered_pictures() {
         );
         s.receive(json!({"edits":[[0,{"kind":"assistant","text":"![](other.png)"}]]}))
             .unwrap();
-        assert!(rendered(&mut s, 80).contains("Loading image"));
-        assert_ne!(s.rows[0].diagrams[0].request, Some(request));
+        assert!(rendered(&mut s, 80).contains("Loading…"));
+        assert_ne!(pending(&s, 0), Some(request));
         s.receive(json!({"markdownImage":{"draft":"one","request":request,"base64":data}}))
             .unwrap();
-        assert!(rendered(&mut s, 80).contains("Loading image"));
+        assert!(rendered(&mut s, 80).contains("Loading…"));
     }
 }
 
@@ -546,7 +562,7 @@ fn streamed_and_final_replies_keep_pending_and_rendered_pictures() {
 fn reordered_visuals_keep_independent_slots_in_the_final_reply() {
     let mut s = chat(&format!("$x$\n\n{GRAPH}\n\n$$y$$\n\n$x$"));
     rendered(&mut s, 100);
-    let ids: Vec<_> = s.rows[0].diagrams.iter().map(|d| d.src.clone()).collect();
+    let ids: Vec<_> = s.rows[0].diagrams().iter().map(|d| d.id()).collect();
     assert_eq!(ids.len(), 4);
     let text = format!("{GRAPH}\n\n$x$\n\n$x$\n\n$$y$$");
     s.receive(json!({"edits":[[0,{"kind":"assistant","text":text}]]}))
@@ -554,7 +570,7 @@ fn reordered_visuals_keep_independent_slots_in_the_final_reply() {
     screen(&mut s, 100, 38);
     assert!(s.visual.job.is_none());
     for (idx, old) in [1, 0, 3, 2].into_iter().enumerate() {
-        assert!(Arc::ptr_eq(&ids[old], &s.rows[0].diagrams[idx].src));
+        assert_eq!(ids[old], s.rows[0].diagrams()[idx].id());
     }
 }
 
@@ -591,12 +607,12 @@ fn streaming_wider_formula_expands_the_whole_frame_and_preserves_the_first_image
     let mut s = chat("$$a$$");
     s.visual.mode = Mode::Kitty;
     rendered(&mut s, 112);
-    let first = s.rows[0].diagrams[0].src.clone();
+    let first = s.rows[0].diagrams()[0].id();
     s.receive(json!({"edits":[[0,{"append":"\n\n$$a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r$$"}]]}))
         .unwrap();
     rendered(&mut s, 112);
-    assert!(Arc::ptr_eq(&first, &s.rows[0].diagrams[0].src));
-    let lines = s.rows[0].lines(108, false, "");
+    assert_eq!(first, s.rows[0].diagrams()[0].id());
+    let lines = s.rows[0].doc.as_ref().unwrap().lines();
     let borders: Vec<_> = lines.iter().filter(|line| line.width() != 0).collect();
     let size = borders[0].width();
     assert!(size > 56 && size <= 108);
@@ -630,15 +646,7 @@ fn content_frames_use_muted_edges_and_hints_with_bright_titles() {
     let mut s = chat(
         "~~~python\nx = 1\n~~~\n\n![test](plot.png)\n\n~~~mermaid\nflowchart LR\n A --> B\n~~~",
     );
-    s.rows[0].lines(80, false, "");
-    for d in &mut s.rows[0].diagrams {
-        d.art = Some(Art::Image(
-            Texture::from_png(Mode::Kitty, String::new()),
-            120,
-            60,
-        ));
-    }
-    s.rows[0].invalidate_text();
+    populate(&mut s, Mode::Kitty, 120, 60);
     let buf = screen(&mut s, 84, 38);
     let mut titles = vec![];
     for cells in buf.content.chunks(84) {
@@ -713,18 +721,18 @@ outside $$x=2$$ end",
         s.visual.mode = mode;
         for width in [82, 38, 69] {
             let text = rendered(&mut s, width);
-            let items = &s.rows[0].diagrams;
+            let items = &s.rows[0].diagrams();
             assert_eq!(
-                items.iter().map(|d| d.src.as_ref()).collect::<Vec<_>>(),
+                items.iter().map(|d| d.source()).collect::<Vec<_>>(),
                 ["|x|", "|x|", r"\|x\|", "P(A|B)", "x=2", "x=2", "x=2"],
                 "{text}"
             );
-            assert!(items[..6].iter().all(|d| d.cell.is_some()));
-            assert!(items[6].cell.is_none());
+            assert!(items[..6].iter().all(|d| d.in_table()));
+            assert!(!items[6].in_table());
             let before = text.lines().position(|l| l.contains("before")).unwrap();
             let after = text.lines().position(|l| l.contains("after")).unwrap();
             assert!(after >= before + 2, "{text}");
-            assert!(items[1].left > items[0].left);
+            assert!(items[1].columns_in_row().start > items[0].columns_in_row().start);
             assert_eq!(visible(&s).len(), 7);
         }
     }
@@ -744,7 +752,7 @@ fn table_pictures_stay_side_by_side_and_preview_in_source_order() {
         s.visual.mode = mode;
         rendered(&mut s, 80);
         for i in [2, 0, 1] {
-            let request = s.rows[0].diagrams[i].request.unwrap();
+            let request = pending(&s, i).unwrap();
             s.receive(json!({"markdownImage":{"draft":"one","request":request,"base64":data}}))
                 .unwrap();
             rendered(&mut s, 80);
@@ -760,10 +768,13 @@ fn table_pictures_stay_side_by_side_and_preview_in_source_order() {
                 "{text}"
             );
             assert_eq!(visible(&s).len(), 3);
-            let d = &s.rows[0].diagrams;
+            let d = &s.rows[0].diagrams();
             for cells in d.windows(2) {
-                assert_eq!(cells[0].top, cells[1].top);
-                assert!(cells[0].left + cells[0].width < cells[1].left);
+                assert_eq!(
+                    cells[0].lines_in_row().unwrap().start,
+                    cells[1].lines_in_row().unwrap().start
+                );
+                assert!(cells[0].columns_in_row().end < cells[1].columns_in_row().start);
             }
             if mode == Mode::Blocks {
                 assert!(text.contains('▀'));
@@ -793,13 +804,7 @@ fn code_navigation_uses_final_positions_after_lists_and_diagrams_expand() {
     let mut s = chat(
         "1. nested\n   - item\n2. more\n\n![demo](shot.png)\n\n> ~~~rust\n> let x = 1;\n> ~~~\n\n~~~\ntext\n~~~",
     );
-    s.rows[0].lines(86, false, "");
-    s.rows[0].diagrams[0].art = Some(Art::Image(
-        Texture::from_png(Mode::Kitty, String::new()),
-        650,
-        510,
-    ));
-    s.rows[0].invalidate_text();
+    populate(&mut s, Mode::Kitty, 650, 510);
     screen(&mut s, 90, 30);
     press(&mut s, F(1));
     press(&mut s, Char('g'));

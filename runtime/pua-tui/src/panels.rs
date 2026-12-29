@@ -333,7 +333,9 @@ impl State {
         if let Some(action) = item["value"]["action"].as_str() {
             let (icon, row_color) = match action {
                 "agent" => {
-                    let icon = palette::agent_icon(&item["value"]["agent"])
+                    let icon = self
+                        .icons
+                        .agent_icon(&item["value"]["agent"])
                         .map_or_else(|| Span::raw(if current { "" } else { "" }), Span::raw);
                     (
                         Some(icon.fg(if current { accent } else { palette::MINT })),
@@ -367,11 +369,12 @@ impl State {
         } else {
             item["status"].as_str().unwrap_or("idle")
         };
-        let (mut icon, title, color) = crate::sessions::title(item, status, self.resuming.as_ref());
+        let (mut icon, title, color) =
+            crate::sessions::title(&self.icons, item, status, self.resuming.as_ref());
         icon.style.fg.get_or_insert(color);
         let path = string(&item["path"]);
         let folder = path.trim_end_matches('/').rsplit('/').next().unwrap_or("");
-        let agent = agent_label(&item["agent"], &item["value"]["agent"]);
+        let agent = agent_label(&self.icons, &item["agent"], &item["value"]["agent"]);
         let detail = if folder.is_empty() {
             agent
         } else {
@@ -382,7 +385,7 @@ impl State {
 
     pub fn draw_panels(&mut self, f: &mut Frame, accent: Color) -> Rect {
         let chat = self.panels.layout(f.area());
-        let tide = palette::base_theme(&self.head["theme"]) == "tide";
+        let tide = self.transcript.renderer.plugins().base_theme() == "tide";
         for side in [Sessions, Details] {
             let focused = self.panels.focus == Some(side);
             let n = self.panel_len(side);

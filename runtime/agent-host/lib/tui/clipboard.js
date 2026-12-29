@@ -35,9 +35,9 @@ export async function copyText(ui, text, label) {
   return 'Sent ' + label + ' to terminal clipboard';
 }
 
-export async function writeFormats(app, formats, label) {
+export async function writeFormats(app, formats, label, desktopOnly = false) {
   const { ui } = app;
-  if (app.notificationView?.terminal) {
+  if (!desktopOnly && app.notificationView?.terminal) {
     const data = Object.fromEntries(Object.entries(formats).map(([mime, content]) => [mime, Buffer.from(content).toString('base64')]));
     const { error } = await ui.ask({ clipboard: true, write: data });
     if (error) throw Error(error);

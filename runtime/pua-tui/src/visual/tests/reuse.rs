@@ -133,3 +133,74 @@ fn gallery_asks_for_original_only_on_miss_and_discards_deleted_session() {
     s.receive(json!({"forgetMedia":["one"]})).unwrap();
     assert!(s.menu.is_none() && s.visual.cache.gallery("img").is_none());
 }
+
+#[test]
+fn delayed_picture_above_the_reader_preserves_the_visible_sentence() {
+    let mut s = chat(&format!(
+        "before\n\n![](image.png)\n\nVisible sentence\n\n{}",
+        "tail\n".repeat(80)
+    ));
+    s.visual.mode = Mode::Kitty;
+    s.draft.scroll = Some(0);
+    let initial = rows(&screen(&mut s, 100, 38));
+    let line = initial
+        .lines()
+        .position(|l| l.contains("Visible sentence"))
+        .unwrap()
+        - 1;
+    press(&mut s, F(1));
+    s.draft.scroll = Some(line);
+    assert!(
+        rows(&screen(&mut s, 100, 38))
+            .lines()
+            .nth(1)
+            .unwrap()
+            .contains("Visible sentence")
+    );
+    reply(&mut s, 1);
+    s.draft.scroll = Some(0);
+    screen(&mut s, 100, 38);
+    s.draft.scroll = Some(line);
+    screen(&mut s, 100, 38);
+    assert!(s.visual.job.is_some());
+    let frame = rendered(&mut s, 100);
+    assert!(
+        frame.lines().nth(1).unwrap().contains("Visible sentence"),
+        "{frame}"
+    );
+    assert!(s.draft.scroll.unwrap() < line);
+}
+
+#[test]
+fn workspace_switch_with_same_draft_and_path_rejects_old_data() {
+    let mut s = chat("![](a.png)");
+    screen(&mut s, 80, 30);
+    let old = s.out.pop().unwrap();
+    s.receive(json!({"head":{"id":"one","cwd":"/other","session":true},"commands":[]}))
+        .unwrap();
+    screen(&mut s, 80, 30);
+    let current = s.out.pop().unwrap();
+    assert_ne!(old["request"], current["request"]);
+    s.receive(json!({"markdownImage":{"draft":"one","request":old["request"],"base64":PNG}}))
+        .unwrap();
+    assert!(rendered(&mut s, 80).contains("Loading…"));
+    s.receive(json!({"markdownImage":{"draft":"one","request":current["request"],"base64":PNG}}))
+        .unwrap();
+    assert!(!rendered(&mut s, 80).contains("Loading…"));
+}
+
+#[test]
+fn background_render_wakes_an_idle_terminal_and_clears_the_signal() {
+    use rustix::event::{PollFd, PollFlags, poll};
+    let mut s = chat("$$x=2$$");
+    s.visual.mode = Mode::Kitty;
+    let signal = s.visual.completion_fd().unwrap();
+    let mut fds = [PollFd::new(&*signal, PollFlags::IN)];
+    assert_eq!(poll(&mut fds, 0).unwrap(), 0);
+    screen(&mut s, 90, 24);
+    assert!(s.visual.job.is_some());
+    assert_eq!(poll(&mut fds, 10_000).unwrap(), 1);
+    rendered(&mut s, 90);
+    assert_eq!(visible(&s), vec![(0, 0)]);
+    assert_eq!(poll(&mut fds, 0).unwrap(), 0);
+}

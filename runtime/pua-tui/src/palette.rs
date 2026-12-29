@@ -1,107 +1,21 @@
 use ratatui::prelude::*;
-
 mod plugins;
-pub use plugins::{agent_icon, base_theme, code_icon, configure_plugins, session_icon};
-
-pub const NIGHT_ACCENT: Color = Color::Rgb(122, 162, 247);
-pub const SAPPHIRE: Color = Color::from_u32(0x52bdff);
-pub const SKY: Color = Color::from_u32(0x00e5ff);
-pub const IMAGE_TITLE: Color = Color::from_u32(0x00bcd4);
-pub const AQUA: Color = Color::from_u32(0x24dcd4);
-pub const TEAL: Color = Color::from_u32(0x45e3d8);
-pub const MINT: Color = Color::from_u32(0x37ddb1);
-pub const GREEN: Color = Color::from_u32(0x1ac79c);
-
-pub const PEACH: Color = Color::from_u32(0xff9452);
-pub const CORAL: Color = Color::from_u32(0xff646a);
-
-pub const TEXT: Color = Color::from_u32(0xf5f9fc);
-pub const SUBTEXT1: Color = Color::from_u32(0xc4d6e2);
-pub const SUBTEXT0: Color = Color::from_u32(0x8ca6b8);
-pub const OVERLAY1: Color = Color::from_u32(0x60859c);
-pub const TABLE_RULE: Color = Color::from_u32(0x47667b);
-
+pub use plugins::Icons;
+pub use pt_markdown::theme::*;
 pub const SELECT_BG: Color = Color::from_u32(0x112533);
 
-pub const H1: Color = Color::Indexed(0);
-pub const H2: Color = Color::Indexed(1);
-pub const H3: Color = Color::Indexed(2);
-pub const H4: Color = Color::Indexed(3);
-pub const H5: Color = Color::Indexed(4);
-pub const H6: Color = Color::Indexed(5);
-pub const STRONG: Color = Color::Indexed(6);
-pub const INLINE_CODE: Color = Color::Indexed(7);
-pub const WEB_LINK: Color = Color::Indexed(8);
-pub const FILE_LINK: Color = Color::Indexed(9);
-pub const PICTURE: Color = Color::Indexed(10);
-pub const LIST_MARKER: Color = Color::Indexed(11);
-pub const READING_HINT: Color = Color::Indexed(12);
-pub const LOW_CONTEXT: Color = Color::Indexed(13);
-pub const TASK_SUCCESS: Color = Color::Indexed(14);
-pub const TASK_FAILURE: Color = Color::Indexed(15);
-pub const TASK_DONE: Color = Color::Indexed(16);
-
+pub const READING_HINT: Color = Color::Indexed(240);
+pub const LOW_CONTEXT: Color = Color::Indexed(241);
+pub const TASK_SUCCESS: Color = Color::Indexed(242);
+pub const TASK_FAILURE: Color = Color::Indexed(243);
 pub const TIDE_SESSION: Color = Color::from_u32(0xe0efff);
 pub const LOADED_SESSION_ICON: Color = Color::from_u32(0x14e4ff);
-
-const ICON_BASE: u8 = 17;
-const ICON_RGB: &[Color] = &[
-    TEXT,
-    SUBTEXT1,
-    SUBTEXT0,
-    OVERLAY1,
-    TABLE_RULE,
-    SAPPHIRE,
-    SKY,
-    IMAGE_TITLE,
-    AQUA,
-    TEAL,
-    MINT,
-    GREEN,
-    PEACH,
-    CORAL,
-    NIGHT_ACCENT,
-    TIDE_SESSION,
-    LOADED_SESSION_ICON,
-];
-
-fn icon_color(color: Color) -> Color {
-    match ICON_RGB.iter().position(|&rgb| color == rgb) {
-        Some(i) => Color::Indexed(ICON_BASE + i as u8),
-        None => color,
-    }
-}
 
 pub fn open_badge() -> Span<'static> {
     " OPEN "
         .fg(Color::from_u32(0x74d6c1))
         .bg(Color::from_u32(0x163830))
         .bold()
-}
-
-fn foreground(color: Color, is_tide: bool) -> Color {
-    let (base, rgb) = match color {
-        H1 => (SKY, 0xc0d9ff),
-        H2 => (SKY, 0x95bffa),
-        H3 => (SAPPHIRE, 0xe08ba0),
-        H4 => (TEAL, 0xa8c8df),
-        H5 => (SUBTEXT1, 0x94adca),
-        H6 => (SUBTEXT0, 0x8ea7b8),
-        STRONG => (Color::Reset, 0x74d6c1),
-        INLINE_CODE => (AQUA, 0x22b0bf),
-        WEB_LINK => (SAPPHIRE, 0x99c7fc),
-        FILE_LINK => (SAPPHIRE, 0x85d6d0),
-        PICTURE => (SAPPHIRE, 0xc6b6ef),
-        LIST_MARKER => (AQUA, 0x84deaf),
-        READING_HINT if !is_tide => return Color::Yellow,
-        READING_HINT | LOW_CONTEXT => return PEACH,
-        TASK_SUCCESS => return if is_tide { GREEN } else { Color::Green },
-        TASK_FAILURE => return if is_tide { CORAL } else { Color::Red },
-        TASK_DONE => return MINT,
-        _ if is_tide => return tide(terminal(color)),
-        _ => return color,
-    };
-    if is_tide { Color::from_u32(rgb) } else { base }
 }
 
 pub fn task_mark(done: bool, failed: bool) -> Span<'static> {
@@ -114,78 +28,39 @@ pub fn task_mark(done: bool, failed: bool) -> Span<'static> {
     }
 }
 
-fn terminal(color: Color) -> Color {
-    match color {
-        Color::Reset => TEXT,
-        Color::DarkGray => OVERLAY1,
-        Color::Gray => SUBTEXT0,
-        Color::Cyan => AQUA,
-        Color::LightBlue | Color::Blue => SAPPHIRE,
-        Color::LightGreen => MINT,
-        Color::Green => GREEN,
-        Color::LightYellow | Color::Yellow => PEACH,
-        Color::LightRed | Color::Red => CORAL,
-        other => other,
-    }
+pub fn apply(buffer: &mut Buffer, plugins: &pt_markdown::Plugins) {
+    let base = plugins.base_theme();
+    plugins.apply_cells_with(&mut buffer.content, |fg| {
+        let (role, default) = match fg {
+            TIDE_SESSION => (TEXT, fg),
+            LOADED_SESSION_ICON => (SKY, fg),
+            READING_HINT | LOW_CONTEXT => (
+                PEACH,
+                if fg == READING_HINT && base == "night" {
+                    Color::Yellow
+                } else {
+                    PEACH
+                },
+            ),
+            TASK_SUCCESS => (GREEN, if base == "night" { Color::Green } else { GREEN }),
+            TASK_FAILURE => (CORAL, if base == "night" { Color::Red } else { CORAL }),
+            _ => return None,
+        };
+        Some(
+            plugins
+                .color_override(role, "")
+                .unwrap_or(if base == "plain" {
+                    Color::Reset
+                } else {
+                    default
+                }),
+        )
+    });
 }
 
-fn tide(color: Color) -> Color {
-    Color::from_u32(match color {
-        TEXT => 0xcddae4,
-        SUBTEXT1 => 0xb8ccdc,
-        SUBTEXT0 => 0x89a1b6,
-        OVERLAY1 => 0x607d92,
-        TABLE_RULE => 0x415f73,
-        SAPPHIRE => 0x83b5eb,
-        SKY => 0x66d8ea,
-        IMAGE_TITLE => 0xc7b4f5,
-        AQUA => 0x7adbc6,
-        TEAL => 0x82cfca,
-        MINT => 0x84deaf,
-        GREEN => 0x72d5ac,
-        PEACH => 0xf2bd84,
-        CORAL => 0xf08c93,
-        _ => return color,
-    })
-}
-
-pub fn apply_theme(buffer: &mut Buffer, theme: &str) {
-    let plugins = plugins::PLUGINS.read().unwrap();
-    let plugin = plugins.theme(theme);
-    let theme = plugin.map_or(theme, |t| t.base);
-    let background = plugin.and_then(|t| t.background).unwrap_or(Color::Reset);
-    for cell in &mut buffer.content {
-        if cell.symbol() == crate::graphics::ANCHOR
-            || (cell.bg != Color::Reset && cell.symbol() == "▀")
-        {
-            continue;
-        }
-        if cell.bg == Color::Reset || theme == "plain" {
-            cell.bg = background;
-        }
-        if let Color::Indexed(index @ ICON_BASE..) = cell.fg
-            && let Some(&color) = ICON_RGB.get(usize::from(index - ICON_BASE))
-            && theme != "plain"
-        {
-            cell.fg = color;
-            continue;
-        }
-        if let Some(color) = plugin.and_then(|t| t.color(cell.fg, cell.symbol())) {
-            cell.fg = color;
-            continue;
-        }
-        let fg = foreground(cell.fg, theme == "tide");
-        cell.fg = match theme {
-            "tide" => fg,
-            "night" => match fg {
-                Color::Reset => Color::Rgb(192, 202, 245),
-                Color::DarkGray => Color::Rgb(113, 124, 160),
-                other => other,
-            },
-            "plain" => Color::Reset,
-            _ => terminal(fg),
-        }
-    }
+#[cfg(test)]
+pub fn apply_theme(buffer: &mut Buffer, name: &str) {
+    apply(buffer, &pt_markdown::Plugins::theme(name));
 }
 
 pub fn select_row(f: &mut Frame, area: Rect) {
@@ -371,7 +246,9 @@ mod tests {
             }))
             .unwrap();
         for theme in ["terminal", "tide"] {
-            state.head["theme"] = json!(theme);
+            let mut head = state.head.clone();
+            head["theme"] = json!(theme);
+            state.receive(json!({"head":head,"commands":[]})).unwrap();
             state.draft.scroll = Some(0);
             let buf = screen(&mut state, 120, 20);
             assert_eq!(cell(&buf, "↑").fg, PEACH);
@@ -398,7 +275,9 @@ mod tests {
         for expanded in [false, true] {
             state.expanded = expanded;
             for theme in ["terminal", "tide"] {
-                state.head["theme"] = json!(theme);
+                let mut head = state.head.clone();
+                head["theme"] = json!(theme);
+                state.receive(json!({"head":head,"commands":[]})).unwrap();
                 let buf = screen(&mut state, 100, 24);
                 let checks: Vec<_> = buf
                     .content

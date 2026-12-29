@@ -88,7 +88,7 @@ fn shell_groups_keep_one_branch_each_across_resizes() {
         ..Default::default()
     };
     for width in [30, 15, 6, 30] {
-        let lines = row.lines(width, false, "");
+        let lines = row.lines(width, false);
         assert_eq!(lines.len(), 6);
         assert!(lines[1..].iter().all(|line| line.width() <= width));
         match width {

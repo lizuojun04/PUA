@@ -241,11 +241,11 @@ mod tests {
                 ..Default::default()
             };
             for width in [80, 17, 42, 16, 19, 80] {
-                let count = tool.height(width, true, "");
-                let expected = tool.lines(width, true, "").clone();
+                let count = tool.height(width, true);
+                let expected = tool.lines(width, true).clone();
                 assert_eq!(count, expected.len());
                 for (i, line) in expected.into_iter().enumerate().rev() {
-                    assert_eq!(tool.transcript_line(width, true, i, ""), line);
+                    assert_eq!(tool.transcript_line(width, true, i), line);
                 }
             }
         }

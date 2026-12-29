@@ -41,24 +41,7 @@ impl FrameBudget {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub(super) enum Motion {
-    Gif,
-    Video,
-}
-
-pub(super) fn motion(src: &str) -> Option<Motion> {
-    let path = src.split(['?', '#']).next()?;
-    let decoded = percent_encoding::percent_decode_str(path)
-        .decode_utf8()
-        .ok()?;
-    match decoded.rsplit_once('.')?.1.to_ascii_lowercase().as_str() {
-        "gif" => Some(Motion::Gif),
-        "mp4" | "m4v" | "mov" | "webm" | "mkv" | "avi" | "3gp" => Some(Motion::Video),
-        _ => None,
-    }
-}
-
+pub(super) use pt_markdown::{Motion, motion};
 pub(super) fn time(ms: u64) -> String {
     let s = ms / 1000;
     format!("{:02}:{:02}", s / 60, s % 60)
@@ -71,7 +54,7 @@ pub(super) struct Player {
     ended: bool,
     position: u64,
     duration: u64,
-    image: Option<Viewer>,
+    pub(super) image: Option<Viewer>,
     budget: FrameBudget,
     error: Option<String>,
 }
@@ -95,7 +78,7 @@ impl Player {
         self.error = None;
         self.ended = false;
         json!({"action":"playback","op":"play","request":id,"draft":draft,"url":src,
-            "offset":self.position,"gif":self.kind==Motion::Gif,"blocks":mode==Mode::Blocks,"paused":self.paused})
+            "offset":self.position,"gif":self.kind==Motion::Gif,"blocks":!mode.graphics(),"paused":self.paused})
     }
     pub fn receive(&mut self, mut data: Value, mode: Mode, out: &mut Vec<Value>) {
         if data["request"] != self.request {
@@ -143,7 +126,15 @@ impl Player {
         };
         self.request = 0;
     }
-    pub fn draw(&mut self, f: &mut Frame, images: &mut Vec<Placement>, page: &str, switch: bool) {
+    pub fn draw(
+        &mut self,
+        f: &mut Frame,
+        images: &mut Vec<Placement>,
+        page: &str,
+        switch: bool,
+        notice: &str,
+        cell: pt_markdown::CellSize,
+    ) {
         let r = f.area();
         if r.height < 5 || r.width < 4 {
             return;
@@ -151,7 +142,7 @@ impl Player {
         let w = r.width as usize;
         let y = r.bottom() - 3;
         if let Some(image) = &mut self.image {
-            image.canvas(f, Rect::new(0, 0, r.width, r.height - 2), images);
+            image.canvas(f, Rect::new(0, 0, r.width, r.height - 2), images, cell);
         } else if self.error.is_none() {
             f.render_widget(
                 Line::from("Loading…".fg(palette::SUBTEXT0)).centered(),
@@ -206,16 +197,21 @@ impl Player {
         };
         let seek = if video { "h/l ±5s  " } else { "" };
         let cycle = if switch { "p/n switch  " } else { "" };
-        let mut keys = format!("Space {toggle}  {seek}{cycle}q/m back");
+        let mut keys =
+            format!("Space {toggle}  {seek}y original  c path  Y frame  {cycle}q/m back");
         if keys.chars().count() > w {
             keys = format!(
-                "Space  {}{}q/m",
+                "Space  {}y/c/Y  {}q/m",
                 if video { "h/l  " } else { "" },
                 if switch { "p/n  " } else { "" }
             );
         }
         f.render_widget(
-            Line::from(palette::hint_spans(&keys)),
+            if notice.is_empty() {
+                Line::from(palette::hint_spans(&keys))
+            } else {
+                Line::from(notice.fg(palette::AQUA))
+            },
             Rect::new(0, y + 2, r.width, 1),
         );
     }

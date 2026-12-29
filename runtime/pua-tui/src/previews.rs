@@ -1,4 +1,4 @@
-use crate::graphics::{Crop, Mode, Placement, Texture, cell_size};
+use crate::graphics::{Crop, Mode, Placement, Texture};
 use crate::{editor::Edit, palette, rich};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use image::DynamicImage;
@@ -6,6 +6,7 @@ use ratatui::{
     prelude::*,
     widgets::{Block, Paragraph},
 };
+#[derive(Default)]
 pub struct Preview {
     pixels: DynamicImage,
     texture: Option<Texture>,
@@ -25,8 +26,8 @@ impl Preview {
         self.cell_ratio * self.pixels.width() as f32 / self.pixels.height().max(1) as f32
     }
 
-    pub fn new(data: &str) -> Self {
-        let (cw, ch) = cell_size();
+    pub fn new(data: &str, mode: Mode, cell: pt_markdown::CellSize) -> Self {
+        let (cw, ch) = cell.pixels();
         let cell_ratio = ch / cw;
         let decoded = STANDARD
             .decode(data)
@@ -40,15 +41,14 @@ impl Preview {
                 cell_ratio,
             };
         };
-        let mode = Mode::detect();
-        let thumb = if mode == Mode::Blocks {
+        let thumb = if !mode.graphics() {
             None
         } else {
             Some(image.thumbnail(640, 384))
         };
         let texture = thumb
             .as_ref()
-            .and_then(|thumb| Texture::new(mode, thumb, None));
+            .and_then(|thumb| Texture::from_image(mode, thumb));
         Self {
             pixels: image.thumbnail(48, 24),
             texture,

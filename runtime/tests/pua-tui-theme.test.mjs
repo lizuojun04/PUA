@@ -59,11 +59,18 @@ test('local pack switches retain the other contributions and never enable Host c
   const dir = join(home, '.pua/plugins/test');
   await mkdir(dir, { recursive: true });
   const manifest = { apiVersion: 1, name: 'Test', id: 'lab', theme: { colors: { h3: '#224466' } },
-    icons: { sessions: { running: '▶' } }, markdown: { fences: { plot: 'table' } }, harness: { entry: 'adapter.mjs' } };
+    icons: { sessions: { running: '▶' } }, markdown: { fences: { plot: 'table' }, callouts: { sample: { title: 'Sample' } } },
+    harness: { entry: 'adapter.mjs' } };
   await writeFile(join(dir, 'plugin.json'), JSON.stringify(manifest));
   const { clientPlugins, localPlugins } = await import('../agent-host/lib/tui/plugins.js');
   const settings = {};
-  const toggle = key => localPlugins({ settings, ui: { choose: title => title === 'Local plugins' ? 'lab' : key } });
+  const toggle = key => localPlugins({ settings, ui: { choose(title, options, detail) {
+    if (title === 'Local plugins') return 'lab';
+    assert.equal(detail, 'plot · [!SAMPLE]');
+    return key;
+  } } });
+  await toggle(null);
+  assert.deepEqual(settings, {});
   await toggle('disabledIcons');
   assert.equal(clientPlugins()[0].icons, undefined);
   assert.equal(clientPlugins()[0].harness, undefined);

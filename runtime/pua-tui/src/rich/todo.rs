@@ -88,12 +88,12 @@ mod tests {
             {"status":"pending","content":"Check the literal ○\n继续测试"}
         ]}))
         .unwrap();
-        let lines = row.lines(24, false, "");
+        let lines = row.lines(24, false);
         assert_eq!(lines[0].to_string(), "╷ Todo · 1/3");
         assert_eq!(lines[1].to_string(), "│  ✓ Fetched");
         assert_eq!(lines[3].to_string(), "│   Check the literal ○");
         assert_eq!(lines[4].to_string(), "╰─   继续测试");
-        let active = row.transcript_line(24, false, 2, "");
+        let active = row.transcript_line(24, false, 2);
         assert!(
             active
                 .to_string()
@@ -101,11 +101,8 @@ mod tests {
         );
         assert_eq!(active.spans[1].style.fg, Some(super::palette::SKY));
         row.done = true;
-        assert_eq!(
-            row.transcript_line(24, false, 2, "").to_string(),
-            "│  › Review"
-        );
-        let narrow = row.lines(16, false, "");
+        assert_eq!(row.transcript_line(24, false, 2).to_string(), "│  › Review");
+        let narrow = row.lines(16, false);
         assert!(narrow.iter().all(|l| l.width() <= 16));
         assert!(narrow[4].to_string().starts_with("│    "));
     }
@@ -117,13 +114,13 @@ mod tests {
         ]}))
         .unwrap();
         assert_eq!(
-            row.lines(60, false, "")[0].to_string(),
+            row.lines(60, false)[0].to_string(),
             "✓ Todo · 1/1  ·  Ctrl+T expand"
         );
-        assert_eq!(row.lines(60, true, "")[1].to_string(), "╰─ ✓ Merged");
-        assert_eq!(row.lines(60, false, "").len(), 2);
+        assert_eq!(row.lines(60, true)[1].to_string(), "╰─ ✓ Merged");
+        assert_eq!(row.lines(60, false).len(), 2);
         row.items.clear();
         row.invalidate_text();
-        assert!(row.lines(60, false, "").is_empty());
+        assert!(row.lines(60, false).is_empty());
     }
 }

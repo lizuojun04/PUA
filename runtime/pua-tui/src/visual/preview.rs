@@ -1,5 +1,5 @@
 use super::{
-    Art, Kind, State,
+    Kind, MediaId, State, Status,
     player::{Motion, Player, motion},
 };
 use crate::{graphics::Placement, palette, rich::Lines, viewer::Viewer};
@@ -7,8 +7,10 @@ use crossterm::event::{Event, KeyCode::*, KeyEventKind, MouseEventKind};
 use ratatui::{prelude::*, widgets::Paragraph};
 use serde_json::{Value, json};
 use std::sync::Arc;
+mod copy;
 
 pub struct Preview {
+    id: MediaId,
     index: usize,
     count: usize,
     kind: Kind,
@@ -17,7 +19,8 @@ pub struct Preview {
     show_source: bool,
     image: Option<Viewer>,
     player: Option<Player>,
-    text: Lines,
+    text: Option<Page>,
+    source_page: Option<Page>,
     scroll: (u16, u16),
 }
 
@@ -34,9 +37,9 @@ impl State {
         if let Some(p) = &self.visual.preview {
             let m = &self.transcript.media[p.index];
             if self.rows[m.row]
-                .diagrams
+                .diagrams()
                 .get(m.slot)
-                .is_some_and(|d| !Arc::ptr_eq(&p.source, &d.src))
+                .is_some_and(|d| p.id != d.id())
             {
                 self.select_diagram(p.index);
             }
@@ -45,24 +48,27 @@ impl State {
 
     fn select_diagram(&mut self, index: usize) {
         let item = &self.transcript.media[index];
-        let Some(d) = self.rows[item.row].diagrams.get(item.slot) else {
+        let Some(d) = self.rows[item.row].diagrams().get(item.slot) else {
             self.visual.reset();
             return;
         };
         self.visual.preview = Some(Preview {
+            id: d.id(),
             index,
             count: self.transcript.media.len(),
-            kind: d.kind,
-            source: d.src.clone(),
-            block_source: d.block_source.clone(),
+            kind: d.kind(),
+            source: d.request().shared_source(),
+            block_source: d.snippet().map(|s| s.source),
             show_source: false,
             image: None,
-            player: if d.kind == Kind::Picture {
-                motion(&d.src).map(|kind| Player::new(kind, d.duration))
+            player: if d.kind() == Kind::Picture {
+                motion(d.request().source())
+                    .map(|kind| Player::new(kind, d.duration_ms().unwrap_or(0)))
             } else {
                 None
             },
-            text: vec![],
+            text: None,
+            source_page: None,
             scroll: (0, 0),
         });
     }
@@ -108,27 +114,38 @@ impl State {
             } else {
                 String::new()
             };
-            player.draw(f, &mut self.placements, &page, n > 1);
+            player.draw(
+                f,
+                &mut self.placements,
+                &page,
+                n > 1,
+                &self.notice,
+                self.visual.cell,
+            );
             return;
         }
-        let m = &self.transcript.media[i];
-        if p.image.is_none() && p.text.is_empty() {
-            let art = self.rows[m.row]
-                .diagrams
-                .get(m.slot)
-                .and_then(|d| d.art.as_ref())
-                .or_else(|| self.visual.window.art(&p.source));
-            match art {
-                Some(Art::Image(t, w, h)) => p.image = Some(Viewer::graphic(t.clone(), *w, *h)),
-                Some(Art::Text(lines)) => p.text = lines.as_ref().clone(),
-                Some(Art::Failed(message)) => {
-                    p.text = vec![Line::from((*message).fg(palette::CORAL))]
+        if p.image.is_none()
+            && p.text.is_none()
+            && let Some(slot) = self.visual.window.iter().find(|s| s.id() == p.id)
+        {
+            match slot.status() {
+                Status::Ready if p.kind == Kind::Table => {
+                    p.text = Some(Page::new(pt_markdown::markdown::tsv(&p.source, usize::MAX)))
                 }
-                Some(Art::Source) => p.show_source = true,
-                None => {}
+                Status::Ready => {
+                    p.image = slot.viewer().map(Viewer);
+                    if let Some(lines) = slot.text() {
+                        p.text = Some(Page::new(lines.clone()));
+                    }
+                }
+                Status::Failed(message) => {
+                    p.text = Some(Page::new(vec![Line::from(message.fg(palette::CORAL))]))
+                }
+                Status::Source => p.show_source = true,
+                Status::Pending => {}
             }
         }
-        p.draw(f, &mut self.placements, &self.notice);
+        p.draw(f, &mut self.placements, &self.notice, self.visual.cell);
     }
 
     pub fn diagram_event(&mut self, event: &Event) -> bool {
@@ -163,17 +180,7 @@ impl State {
             Char('h' | 'l') if p.player.as_ref().is_some_and(|m| m.kind == Motion::Video) => {
                 p.player.as_mut().unwrap().seek(key == Char('l'))
             }
-            Char('c') => {
-                if let Some(source) = &p.block_source {
-                    self.out.push(json!({
-                        "action":"copyBlock", "draft":self.head["id"], "text":&**source
-                    }));
-                } else if matches!(p.kind, Kind::Inline | Kind::Display) {
-                    self.out.push(json!({
-                        "action":"copyFormula", "draft":self.head["id"], "text":p.source.trim()
-                    }));
-                }
-            }
+            Char(action @ ('c' | 'y' | 'Y')) => self.copy_preview(action),
             Char('s') if p.kind != Kind::Picture => {
                 p.show_source = !p.show_source;
                 p.scroll = (0, 0);
@@ -193,11 +200,48 @@ impl State {
     }
 }
 
+struct Page {
+    lines: Lines,
+    width: usize,
+}
+
+impl Page {
+    fn new(lines: Lines) -> Self {
+        let width = lines.iter().map(Line::width).max().unwrap_or(0);
+        Self { lines, width }
+    }
+
+    fn paint(&self, f: &mut Frame, area: Rect, scroll: &mut (u16, u16)) {
+        let w = self.width.min(u16::MAX as usize) as u16;
+        let h = self.lines.len().min(u16::MAX as usize) as u16;
+        scroll.0 = scroll.0.min(h.saturating_sub(area.height));
+        scroll.1 = scroll.1.min(w.saturating_sub(area.width));
+        let area = area.inner(Margin::new(
+            area.width.saturating_sub(w) / 2,
+            area.height.saturating_sub(h) / 2,
+        ));
+        let visible = self.lines.iter().skip(scroll.0.into());
+        for (row, line) in area.rows().zip(visible) {
+            if scroll.1 == 0 {
+                f.render_widget(line, row);
+            } else {
+                f.render_widget(Paragraph::new(line.clone()).scroll((0, scroll.1)), row);
+            }
+        }
+    }
+}
+
 impl Preview {
     fn graphic(&self) -> bool {
         !self.show_source && self.image.is_some()
     }
-    pub fn draw(&mut self, f: &mut Frame, placements: &mut Vec<Placement>, notice: &str) {
+    pub fn draw(
+        &mut self,
+        f: &mut Frame,
+        placements: &mut Vec<Placement>,
+        notice: &str,
+        cell: pt_markdown::CellSize,
+    ) {
         let r = f.area();
         let page = if self.count > 1 {
             format!(" {}/{}", self.index + 1, self.count)
@@ -218,54 +262,50 @@ impl Preview {
         } else {
             "s source  "
         });
-        let copy = self.block_source.is_some() || matches!(self.kind, Kind::Inline | Kind::Display);
-        if copy {
-            hints.push_str("c copy  ");
-        }
+        hints.push_str(match self.kind {
+            Kind::Picture => "y original  c path  Y frame  ",
+            Kind::Table => "c copy  ",
+            _ => "y/Y PNG  c source  ",
+        });
         if self.count > 1 {
             hints.push_str("p/n switch  ")
         }
         if !self.show_source
             && let Some(image) = &mut self.image
         {
-            let size = image.canvas(f, r, placements);
+            let size = image.canvas(f, r, placements, cell);
             label.push_span(format!(" · {size}").fg(palette::SAPPHIRE));
             hints.push_str("+/- zoom  0 fit  1 actual  ");
         } else {
-            let lines = if self.show_source {
-                self.block_source
-                    .as_ref()
-                    .unwrap_or(&self.source)
-                    .lines()
-                    .map(|s| {
-                        Line::from(if self.block_source.is_some() {
-                            s.replace('\t', "    ")
-                        } else {
-                            s.to_owned()
-                        })
-                    })
-                    .collect()
-            } else if self.text.is_empty() {
-                vec![Line::from("Loading…".fg(palette::SUBTEXT0))]
-            } else {
-                self.text.clone()
-            };
-            let w = lines.iter().map(Line::width).max().unwrap_or(0);
-            let h = lines.len();
             let area = Rect::new(0, 0, r.width, r.height - 1);
-            self.scroll.0 = self
-                .scroll
-                .0
-                .min(h.saturating_sub(area.height as usize) as u16);
-            self.scroll.1 = self
-                .scroll
-                .1
-                .min(w.saturating_sub(area.width as usize) as u16);
-            let area = area.inner(Margin::new(
-                (area.width.saturating_sub(w as u16)) / 2,
-                (area.height.saturating_sub(h as u16)) / 2,
-            ));
-            f.render_widget(Paragraph::new(lines).scroll(self.scroll), area);
+            if self.show_source {
+                let page = self.source_page.get_or_insert_with(|| {
+                    let source = self.block_source.as_ref().unwrap_or(&self.source);
+                    Page::new(
+                        source
+                            .lines()
+                            .map(|line| {
+                                Line::from(if self.block_source.is_some() {
+                                    line.replace('\t', "    ")
+                                } else {
+                                    line.to_owned()
+                                })
+                            })
+                            .collect(),
+                    )
+                });
+                page.paint(f, area, &mut self.scroll);
+            } else if let Some(page) = &self.text {
+                page.paint(f, area, &mut self.scroll);
+            } else {
+                let mut line = area;
+                line.y += line.height / 2;
+                line.height = 1;
+                f.render_widget(
+                    Line::from("Loading…".fg(palette::SUBTEXT0)).centered(),
+                    line,
+                );
+            }
         }
         hints.push_str("hjkl pan  q/m back");
         let width = usize::from(r.width);
@@ -281,9 +321,11 @@ impl Preview {
             } else {
                 "s  ".into()
             };
-            if copy {
-                hints.push_str("c  ");
-            }
+            hints.push_str(if self.kind == Kind::Table {
+                "c  "
+            } else {
+                "y/c/Y  "
+            });
             if self.count > 1 {
                 hints.push_str("p/n  ");
             }

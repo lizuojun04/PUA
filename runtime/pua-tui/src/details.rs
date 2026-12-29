@@ -111,7 +111,7 @@ impl State {
         let mut label = Line::default();
         let mut effort = h("effort");
         let mut model = h("model");
-        let agent = agent_label(&self.head["agent"], &self.head["agentId"]);
+        let agent = agent_label(&self.icons, &self.head["agent"], &self.head["agentId"]);
         let channel = h("channel");
         let active = self
             .command_states()
@@ -275,7 +275,7 @@ impl State {
         };
         let title = string(&head["title"]);
         let title = if title.is_empty() {
-            agent_label(&head["agent"], &head["agentId"])
+            agent_label(&self.icons, &head["agent"], &head["agentId"])
         } else {
             title
         };

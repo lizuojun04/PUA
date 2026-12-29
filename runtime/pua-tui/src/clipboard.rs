@@ -40,7 +40,7 @@ fn wrap(mode: Mode, query: String) -> Result<String, &'static str> {
             "\x1bPtmux;{}\x1b\\",
             query.replace('\x1b', "\x1b\x1b")
         )),
-        Mode::Blocks => {
+        Mode::Blocks | Mode::Mono => {
             Err("Remote paste requires Kitty and tmux passthrough. Use /images to select a file.")
         }
     }
@@ -144,8 +144,7 @@ pub struct Transfer {
 }
 
 impl Transfer {
-    pub fn start(id: Value, formats: &Value) -> Result<Self, &'static str> {
-        let mode = Mode::detect();
+    pub fn start(id: Value, formats: &Value, mode: Mode) -> Result<Self, &'static str> {
         let writing = formats.is_object();
         let mut stdout = std::io::BufWriter::new(std::io::stdout().lock());
         if writing {

@@ -68,9 +68,9 @@ impl Resume {
     }
 }
 
-pub fn agent_label(label: &Value, id: &Value) -> String {
+pub fn agent_label(icons: &palette::Icons, label: &Value, id: &Value) -> String {
     let name = string(label);
-    match palette::agent_icon(id) {
+    match icons.agent_icon(id) {
         Some(icon) => format!("{icon} {name}"),
         None => name,
     }
@@ -83,8 +83,12 @@ const STATUS: &[(&str, &str, Color)] = &[
     ("waiting", "󰏤", Color::LightYellow),
 ];
 
-fn badge(status: &str, fallback: &'static str) -> Span<'static> {
-    let icon = palette::session_icon(status).map_or_else(|| Span::raw(fallback), Span::raw);
+fn badge(icons: &palette::Icons, status: &str, fallback: &'static str) -> Span<'static> {
+    let icon = icons
+        .sessions
+        .get(status)
+        .cloned()
+        .map_or_else(|| Span::raw(fallback), Span::raw);
     if status == "active" {
         icon.fg(palette::LOADED_SESSION_ICON)
     } else {
@@ -92,13 +96,14 @@ fn badge(status: &str, fallback: &'static str) -> Span<'static> {
     }
 }
 
-pub fn choice_label(label: &str) -> Option<Vec<Span<'static>>> {
+pub fn choice_label(icons: &palette::Icons, label: &str) -> Option<Vec<Span<'static>>> {
     let (prefix, rest) = label.split_once(' ')?;
     let &(status, glyph, _) = STATUS.iter().find(|&&(_, glyph, _)| glyph == prefix)?;
-    Some(vec![badge(status, glyph), format!(" {rest}").into()])
+    Some(vec![badge(icons, status, glyph), format!(" {rest}").into()])
 }
 
 pub fn title(
+    icons: &palette::Icons,
     item: &Value,
     status: &str,
     resuming: Option<&Resume>,
@@ -110,7 +115,7 @@ pub fn title(
             .iter()
             .find(|&&(name, _, _)| name == status)
             .unwrap_or(&STATUS[0]);
-        (badge(name, glyph), color)
+        (badge(icons, name, glyph), color)
     };
     let pin = if item["pinned"] == true { "󰐃 " } else { "" };
     (icon, format!("{pin}{}", string(&item["title"])), color)
@@ -121,7 +126,7 @@ pub fn draw<'a>(
     area: Rect,
     rows: impl Iterator<Item = &'a Value>,
     selected: Option<usize>,
-    resuming: Option<&Resume>,
+    (icons, resuming): (&palette::Icons, Option<&Resume>),
     accent: Color,
     hits: &mut Vec<(Rect, usize)>,
 ) {
@@ -186,13 +191,14 @@ pub fn draw<'a>(
         None,
     );
     for (i, s) in rows.enumerate().skip(offset).take(count) {
-        let mut agent = agent_label(&s["agent"], &s["value"]["agent"]);
+        let mut agent = agent_label(icons, &s["agent"], &s["value"]["agent"]);
         let host = string(&s["host"]);
         if !host.is_empty() {
             agent.push('@');
             agent.push_str(&host);
         }
-        let (icon, label, color) = title(s, s["status"].as_str().unwrap_or("idle"), resuming);
+        let (icon, label, color) =
+            title(icons, s, s["status"].as_str().unwrap_or("idle"), resuming);
         let rect = draw_row(
             f,
             area.y + 1 + (i - offset) as u16,
