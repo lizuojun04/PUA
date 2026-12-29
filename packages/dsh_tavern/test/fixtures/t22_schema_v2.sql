@@ -1,5 +1,3 @@
--- Frozen v1 + v2 SQL from T20-r3 tree a478eeab87cdc077ca301c0a12ba2ae2da641a6f.
-
 CREATE TABLE chats (
   id TEXT PRIMARY KEY NOT NULL,
   character_id TEXT NOT NULL,

@@ -33,7 +33,6 @@ async function published(dir, select) {
     if (e.code === 'ENOENT') return [];
     throw e;
   }
-  // Never resolve a client-provided path. Only AGY's published, user-facing files qualify.
   const files = new Set(entries.filter(e => e.isFile()).map(e => e.name));
   const items = [];
   for (const id of [...files].sort()) {
@@ -72,8 +71,6 @@ export function agyCommands(session, home) {
         if (!item) throw changed();
         return item;
       },
-      // AGY ACP finishes the plan turn without a pending permission. Feedback goes to
-      // that same conversation, never to an unrelated tool authorization or a sidecar.
       feedback(item, action, comment) {
         const intent = {
           approve: 'I approve this artifact. This does not grant any tool permissions.',

@@ -1,6 +1,6 @@
 part of 'phone_operator_legacy.dart';
 
-// l10n:keep-begin native ScreenFormat fields and model result reasons
+// l10n:keep-begin
 final _header = RegExp(r'^屏幕 ([sb]\d+)( · |·)(?:.*\2)?(?:横屏|竖屏)\2(?:键盘弹出|键盘收起|键盘状态未知)\2共 (\d+) 项(（歧义原文加引号）)?$');
 final _headerStart = RegExp(r'^屏幕 [sb]\d+(?: · |·)');
 final _backgroundHeaderTail = RegExp(r' · (?:横屏|竖屏) · (?:键盘弹出|键盘收起|键盘状态未知) · 共 \d+ 项(?:（歧义原文加引号）)?$');

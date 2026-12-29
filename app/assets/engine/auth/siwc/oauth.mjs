@@ -22,7 +22,6 @@ const UNUSABLE_REFRESH = new Set([
   'refresh_token_invalidated', 'refresh_token_reused',
 ])
 
-// Do not attach causes or copy upstream messages, URL parameters, or body fields.
 const error = (code, message) => Object.assign(new Error(message), { code: 'siwc_' + code })
 const cancelled = () => error('cancelled', 'OpenAI authorization request was cancelled.')
 const timeout = () => error('timeout', 'OpenAI authorization timed out. Try signing in again.')
@@ -83,7 +82,6 @@ async function browserCode({ hostId, selected, state, nonce, verifier, notify, s
   const attempt = AbortSignal.any([signal, deadline])
   const failure = () => signal.aborted ? cancelled() : timeout()
   const { promise: callback, resolve: received, reject: failed } = Promise.withResolvers()
-  // The listener can fail before the browser has been notified.
   callback.catch(() => {})
   let redirect, consumed = false
   const server = createServer((req, res) => {
@@ -94,7 +92,6 @@ async function browserCode({ hostId, selected, state, nonce, verifier, notify, s
     }
     const params = new URL(req.url, redirect).searchParams
     if (attempt.aborted || consumed || params.getAll('state').length !== 1 || !sameString(params.get('state'), state)) {
-      // Unrelated requests cannot consume the pending browser attempt.
       reply(res, 400, 'Invalid authorization callback.')
       return
     }
@@ -151,7 +148,6 @@ async function browserCode({ hostId, selected, state, nonce, verifier, notify, s
     }).toString()
     if (!selected) url.searchParams.set('agent_name_hint', 'PUA')
     if (reconsent) url.searchParams.set('prompt', 'consent')
-    // Keep tokens out of the browser URL; returning users select their account.
     const notified = (async () => {
       try { await notify(url.href) } catch {
         throw error('notification_failed', 'The OpenAI sign-in URL could not be delivered.')
@@ -178,7 +174,6 @@ function parseTokenSet(body, previous) {
   const scopes = typeof body.scope === 'string'
     ? [...new Set(body.scope.split(' ').filter(Boolean))]
     : body.scope === undefined ? previous?.scopes : undefined
-  // This endpoint rotates every successful refresh; the prior token cannot be reused.
   if (!scopes || (previous && (!body.refresh_token || body.refresh_token === previous.refreshToken)) ||
       (scopes.includes('offline_access') && !body.refresh_token) || (!previous && !body.id_token)) throw invalidResponse()
   const expiresAt = Date.now() + body.expires_in * 1000
@@ -198,8 +193,6 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
   let pendingSignOut, jwks, jwksExpiresAt = 0
   let rejectedAccess, consentRetry = false
 
-  // Refresh, authorization and sign-out share one writer. In-flight refresh is
-  // allowed to finish rotation so sign-out can revoke the replacement token.
   function serialize(operation) {
     const result = tail.then(operation)
     tail = result.then(() => {}, () => {})
@@ -321,8 +314,6 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
     if (typeof hostId !== 'string' || !/^(urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|urn:ietf:params:oauth:jwk-thumbprint:[a-z0-9-]+:[A-Za-z0-9_-]+|did:key:[A-Za-z0-9]+)$/i.test(hostId)) {
       throw error('invalid_host_id', 'The OpenAI host identifier is not configured correctly.')
     }
-    // Reconnect keeps the issued client and its usage settings. Replace the
-    // saved binding only after an explicit switch has verified the new grant.
     let selected = newAccount ? undefined : registration
     const reconnecting = Boolean(selected)
     const reconsent = reconnecting && (consentRetry || (grant !== null && !hasPlanPermission(grant.scopes)))
@@ -331,7 +322,6 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
       const { code, clientId, redirectUri } = await browserCode({
         hostId, selected, state, nonce, verifier, notify, signal, reconsent,
       }).catch((cause) => {
-        // Only a later user-initiated retry for the verified binding asks again.
         if (reconnecting && cause.code === 'siwc_access_denied') consentRetry = true
         throw cause
       })
@@ -342,7 +332,6 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
         }, signal)
       } catch (cause) {
         if (cause.code !== 'siwc_invalid_grant' || attempt !== 0) throw cause
-        // Discard the code, not the newly issued client ID. No identity is saved yet.
         selected ??= { clientId }
         continue
       }
@@ -350,8 +339,6 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
       const verified = await identity(body.id_token, { clientId, nonce, previous: selected, accessToken: tokens.accessToken, signal })
       const next = { ...tokens, ...verified, clientId, idToken: body.id_token, nonce }
       checkSignal(signal)
-      // Atomic save is the commit point. A concurrent sign-out is queued after
-      // it and immediately hides the account, even while this write is pending.
       await storage(() => store.save(next))
       grant = next
       if (rejectedAccess !== next.accessToken) rejectedAccess = undefined
@@ -365,8 +352,6 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
   async function saveRotation() {
     await storage(() => store.save(grant))
     pendingSave = false
-    // A saved JWKS-pending rotation has already lost these scopes. Finishing
-    // its identity check later must not announce the same loss again.
     const lost = pendingPlanLoss
     pendingPlanLoss = false
     if (lost && !signingOut) onGrantLost()
@@ -380,8 +365,6 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
       } catch (cause) {
         if (!signingOut) {
           if (cause.code === 'siwc_network' || cause.code === 'siwc_unavailable') {
-            // Preserve the replacement in protected storage, never use it
-            // until verification succeeds, and never replay the consumed token.
             if (pendingSave) await saveRotation()
           } else {
             await clear()
@@ -405,16 +388,14 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
     try {
       if (registration) {
         try {
-          // Atomically drop every token but preserve the verified client binding.
           await storage(() => store.save({ ...registration, scopes: [] }))
           return
         } catch {
-          // Losing the reconnect metadata is preferable to retaining credentials.
         }
       }
       await storage(() => store.clear())
     } catch (cause) {
-      if (signedOut) throw cause // signOut retains any unconfirmed revocation.
+      if (signedOut) throw cause
       pendingSignOut = {}
       throw signOutIncomplete()
     } finally {
@@ -451,8 +432,6 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
       pendingSave = true
       pendingPlanLoss = !hasPlanPermission(next.scopes)
     } catch (cause) {
-      // A successful HTTP refresh may already have consumed the old token.
-      // Do not retry it if the replacement fails validation.
       await clear()
       throw cause
     }
@@ -516,7 +495,6 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
       return sha256(JSON.stringify([grant.clientId, grant.subject])).toString('base64url')
     },
     rejectAccess(token) {
-      // A response to an older request must not discredit a replacement token.
       if (grant && token === grant.accessToken) rejectedAccess = token
     },
     async status() {
@@ -545,9 +523,7 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
           try {
             await clear({ signedOut: true })
           } catch {
-            // Keep only an unconfirmed revocation for retry, never a grant
-            // capable of inference. Suspend sign-ins until local cleanup works.
-            if (unreadable) grant = undefined // Retry reading once the vault recovers.
+            if (unreadable) grant = undefined
             pendingSignOut = { revocation }
             throw signOutIncomplete()
           }

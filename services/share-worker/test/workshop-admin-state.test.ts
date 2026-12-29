@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { encoder } from '../src/workshop-common';
 import { approve, commitState, editState, loadState, resolveReport, STATE_CAP, STATE_KEY, withdrawSubmission, type Report, type State } from '../src/workshop-state';
@@ -60,4 +64,30 @@ it('reads the previous open-report shape but rejects malformed persisted resolut
   const invalid = JSON.parse(JSON.stringify(state)); invalid.reports[0].resolution = { at: now, decision: 'handled', reason: 'Resolution', actor: 'a named key holder was not authenticated' };
   await f.bucket.put(STATE_KEY, encoder.encode(JSON.stringify(invalid)), {});
   await expect(loadState(f.env)).rejects.toMatchObject({ code: 'state_invalid', status: 503 });
+});
+
+it('offline retirement keeps published pets and their review and report history intact', async () => {
+  const f = context(), state = editState(await loadState(f.env));
+  published(state);
+  state.reports.push(report(1));
+  resolveReport(state, state.reports[0]!, now, 'handled', 'Reviewed');
+  const submissionId = 'b'.repeat(32), reportId = 'c'.repeat(32);
+  const previous = JSON.parse(JSON.stringify(state));
+  previous.submissions.push({ submissionId, metadata: { kind: 'retired' } });
+  previous.current.push(submissionId);
+  previous.releases.push({ ...state.releases[0], kind: 'retired' });
+  previous.withdrawn.push({ kind: 'retired' });
+  previous.reports.push({ ...report(2), reportId, kind: 'retired' });
+  previous.audit.push({ submissionId }, { reportId }, { releaseId: 'retired/sample/1.0.0' });
+  const dir = mkdtempSync(join(tmpdir(), 'workshop-test-'));
+  try {
+    const source = join(dir, 'original.json'), output = join(dir, 'filtered.json');
+    writeFileSync(source, JSON.stringify(previous));
+    execFileSync(process.execPath, ['scripts/workshop-retire-kind.mjs', source, output, 'retired']);
+    expect(JSON.parse(readFileSync(source, 'utf8'))).toEqual(previous);
+    await f.bucket.put(STATE_KEY, encoder.encode(readFileSync(output, 'utf8')), {});
+    expect((await loadState(f.env)).state).toEqual(state);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

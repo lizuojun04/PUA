@@ -134,9 +134,8 @@ void main() {
 
   test('kind and name or author filtering share the unfiltered detail state', () async {
     final packages = StatePackages();
-    final client = StateClient()..network = stateSnapshot(companion: false, entries: [
+    final client = StateClient()..network = stateSnapshot(entries: [
       stateEntry(author: 'Alice', en: 'Golden Cat'),
-      stateEntry(kind: 'companion', id: 'model', zh: '角色', en: 'Model', author: 'Bob'),
       stateEntry(id: 'new-app', minApp: '9.0.0'),
       stateEntry(kind: 'future', id: 'unknown'),
       stateEntry(id: 'withdrawn', blocked: ['2.0.0']),
@@ -158,7 +157,6 @@ void main() {
       controller.setQuery('');
       expect(container.read(workshopCatalogProvider).visibleItems, isEmpty);
       expect(container.read(workshopItemProvider('pet/cat')), same(original));
-      expect(container.read(workshopItemProvider('companion/model')), isNull);
       expect(container.read(workshopItemProvider('pet/new-app'))!.unavailable, 'workshop_min_app');
       expect(container.read(workshopItemProvider('future/unknown'))!.unavailable, 'workshop_unsupported_kind');
       expect(container.read(workshopItemProvider('pet/withdrawn'))!.unavailable, 'workshop_version_withdrawn');
@@ -296,19 +294,9 @@ void main() {
       description: 'Paper ink serif layout for long reading',
       tags: ['纸墨', '衬线'],
     );
-    final companion = richEntry(
-      kind: 'companion',
-      id: 'starlight-live2d',
-      zh: '星野',
-      en: 'Starlight',
-      author: 'Carol',
-      category: 'fandom',
-      description: '星际旅行伙伴',
-      tags: ['治愈', 'Live2D'],
-    );
 
     final packages = StatePackages();
-    final client = StateClient()..network = stateSnapshot(entries: [cat, theme, companion]);
+    final client = StateClient()..network = stateSnapshot(entries: [cat, theme]);
     final container = stateContainer(packages: packages, sources: [StateSource(client, StateRepository(client, packages))]);
     try {
       final controller = container.read(workshopCatalogProvider.notifier);
@@ -318,8 +306,6 @@ void main() {
       expect(container.read(workshopCatalogProvider).visibleItems.map((e) => e.entry.metadata.id), ['cobalt-codex']);
       controller.setQuery('打呼噜');
       expect(container.read(workshopCatalogProvider).visibleItems.map((e) => e.entry.metadata.id), ['pixel-neko']);
-      controller.setQuery('starlight-live2d');
-      expect(container.read(workshopCatalogProvider).visibleItems.map((e) => e.entry.metadata.id), isEmpty);
       controller.setQuery('极简');
       expect(container.read(workshopCatalogProvider).visibleItems.map((e) => e.entry.metadata.id), ['cobalt-codex']);
       controller.setQuery('Animals');
@@ -375,7 +361,7 @@ void main() {
     final catalogJson = {
       'schema': 1,
       'generatedAt': '2026-12-10T00:00:00.000Z',
-      'features': {'uploads': true, 'companion': true},
+      'features': {'uploads': true},
       'entries': [
         makeJson(kind: 'pet', id: 'small-alpha', size: 1024, publishedAt: '2026-12-01T00:00:00.000Z'),
         makeJson(kind: 'theme', id: 'small-beta', size: 2048, publishedAt: '2026-12-05T00:00:00.000Z'),

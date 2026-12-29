@@ -161,7 +161,7 @@ void main() {
       await seed();
       final invalid = receipt('cat').toJson();
       if (defect == 'identity') invalid['id'] = 'other';
-      if (defect == 'kind') invalid['kind'] = 'companion';
+      if (defect == 'kind') invalid['kind'] = 'theme';
       receiptFile('cat').writeAsStringSync(defect == 'json' ? '{' : jsonEncode(invalid));
       final rows = await checkQueries('workshop_install_record', trusted: false);
       await checkUntrustedRemoval(rows.cat, rows.dog);

@@ -14,7 +14,7 @@ class SheetNavigator extends StatefulWidget {
 
   static SheetNavigatorState of(BuildContext context) {
     final state = context.findAncestorStateOfType<SheetNavigatorState>();
-    // l10n:keep developer-only assertion
+    // l10n:keep
     assert(state != null, '这个 widget 不在 SheetNavigator 里');
     return state!;
   }

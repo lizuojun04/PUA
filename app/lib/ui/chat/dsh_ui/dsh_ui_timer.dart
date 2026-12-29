@@ -589,7 +589,7 @@ class _DshUiTimerViewState extends State<DshUiTimerView> {
     final (:passed, :days, rest: span) = _left(clock.now());
     final rest = dshUiClockText(span);
     final local = until.toLocal();
-    final when = '${local.year}-${_two(local.month)}-${_two(local.day)} ${_two(local.hour)}:${_two(local.minute)}'; // l10n:keep date
+    final when = '${local.year}-${_two(local.month)}-${_two(local.day)} ${_two(local.hour)}:${_two(local.minute)}'; // l10n:keep
     final title = node.label ?? (passed ? l10n.viewUiTimerSinceTitle : l10n.viewUiTimerLeftTitle);
     final unit = l10n.viewUiTimerDays(days);
     final base = DefaultTextStyle.of(context).style;

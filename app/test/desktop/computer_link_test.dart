@@ -177,7 +177,6 @@ void main() {
   test('a host that stops answering is noticed and reconnected', () async {
     final l = link();
     await l.open();
-    // A reconnect can last less than a polling interval.
     final reconnecting = l.statuses.firstWhere((s) => s.phase == HostLinkPhase.reconnecting);
     host.hostAnswers = 500;
     await reconnecting.timeout(const Duration(seconds: 10));

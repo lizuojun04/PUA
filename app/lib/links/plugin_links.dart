@@ -1,5 +1,3 @@
-// A plugin's page in the official market: `https://go.chimneys.ai/p/<name>`
-
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart' show MarketIndexException;

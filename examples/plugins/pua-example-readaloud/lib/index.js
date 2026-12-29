@@ -1,4 +1,3 @@
-// read-aloud plugin calls its TTS engine in media() — on the Host, e.g. http://127.0.0.1:8765 —
 import { createReadings } from './reading.js'
 
 export const name = 'pua-example-readaloud'

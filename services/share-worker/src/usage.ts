@@ -5,8 +5,8 @@ import { addDays, hmacHex, statsDay, writeStat } from './stats';
 
 export const MAX_BODY = 2048;
 
-export const COUNT_LIMITS = { turns: 5000, voice: 2000, phone: 2000, share: 1000, gen: 1000, plugins: 500 } as const;
-export const COUNT_LIMITS_V3 = { tavern: 5000, room: 1000, call: 500, tok_in: 2_000_000_000, tok_out: 200_000_000 } as const;
+export const COUNT_LIMITS = { turns: 5000, voice: 2000, phone: 2000, share: 1000, plugins: 500 } as const;
+export const COUNT_LIMITS_V3 = { tavern: 5000, call: 500, tok_in: 2_000_000_000, tok_out: 200_000_000 } as const;
 const ALL_LIMITS = { ...COUNT_LIMITS, ...COUNT_LIMITS_V3 };
 type CountKey = keyof typeof ALL_LIMITS;
 const COUNT_KEYS = Object.keys(COUNT_LIMITS) as CountKey[];
@@ -122,8 +122,8 @@ export async function usage(request: Request, env: Env, now = Date.now()): Promi
     indexes: [device],
     blobs: [report.day, device, report.app, report.abi, report.maker, report.lang, report.engine, report.model, report.rom],
     doubles: [
-      report.build, report.sdk, c.turns, c.voice, c.phone, c.share, c.gen, c.plugins,
-      report.v, c.tavern, c.room, c.call, c.tok_in, c.tok_out,
+      report.build, report.sdk, c.turns, c.voice, c.phone, c.share, 0, c.plugins,
+      report.v, c.tavern, 0, c.call, c.tok_in, c.tok_out,
     ],
   });
   return noContent();

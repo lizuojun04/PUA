@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../packages/dsh_client/test/support/companion_signal_host.dart';
+import 'session_test_host.dart';
 import 'package:dsh_app/runtime/phone_session_lifecycle.dart';
 
 void main() {
   test('reports current local turn starts and authoritative removals, including text-only turns', () async {
-    final host = await CompanionSignalTestHost.start();
+    final host = await SessionTestHost.start();
     addTearDown(host.close);
     final client = await host.connect();
     final signals = <(int, String, bool)>[];
@@ -33,7 +33,7 @@ void main() {
 
   for (final dropMux in [false, true]) {
     test('drops an earlier removal while the native generation is pending (dropMux=$dropMux)', () async {
-      final host = await CompanionSignalTestHost.start();
+      final host = await SessionTestHost.start();
       addTearDown(host.close);
       final client = await host.connect();
       final launch = Completer<int?>();

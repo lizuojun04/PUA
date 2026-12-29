@@ -128,13 +128,6 @@ void main() {
     expect(state.items, hasLength(4));
     expect(state.visibleItems, isEmpty);
   });
-  _sample('browseCompanionDisabled', browseCompanionDisabled, (state) {
-    _catalog(state);
-    expect(state.snapshot!.stale, isFalse);
-    expect(state.snapshot!.catalog.features.companion, isFalse);
-    expect(state.items.every((item) => item.entry.metadata.kind == 'pet'), isTrue);
-    expect(state.visibleItems, isEmpty);
-  });
   _sample('browseRefreshErrorKeepsContent', browseRefreshErrorKeepsContent, (state) {
     _catalog(state);
     expect(state.refreshError, 'workshop_timeout');
@@ -210,11 +203,6 @@ void main() {
     expect(sample.catalog.items, isEmpty);
     expect(sample.catalog.snapshot!.catalog.blocked('pet', 'moon-cat', '2.0.0'), isTrue);
   });
-  _sample('detailCompanionDisabledAbsent', detailCompanionDisabledAbsent, (sample) {
-    expect(sample.item, isNull);
-    expect(sample.catalog.items, isEmpty);
-    expect(sample.catalog.snapshot!.catalog.features.companion, isFalse);
-  });
 
   final installPhases = <(String, Future<WorkshopInstallSample> Function(), WorkshopInstallPhase, int, int?)>[
     ('installIdle', installIdle, WorkshopInstallPhase.idle, 0, null),
@@ -247,7 +235,6 @@ void main() {
     ('installNetworkFailed', installNetworkFailed, 'workshop_network'),
     ('installChecksumFailed', installChecksumFailed, 'workshop_sha_mismatch'),
     ('installWithdrawnAfterSelection', installWithdrawnAfterSelection, 'workshop_version_withdrawn'),
-    ('installCompanionDisabledAfterSelection', installCompanionDisabledAfterSelection, 'workshop_unsupported_kind'),
   ];
   for (final (name, factory, code) in installFailures) {
     _sample(name, factory, (sample) {
@@ -273,9 +260,7 @@ void main() {
     ('installedTrustedHealthy', installedTrustedHealthy, null, null),
     ('installedTrustedLocalIssue', installedTrustedLocalIssue, 'workshop_pet_not_a_pack', null),
     ('installedUntrustedReceiptIssue', installedUntrustedReceiptIssue, 'workshop_install_record', null),
-    ('installedUntrustedCompanionRecoveryIssue', installedUntrustedCompanionRecoveryIssue, 'workshop_readers_busy', null),
     ('installedRemoteWithdrawn', installedRemoteWithdrawn, null, 'workshop_version_withdrawn'),
-    ('installedCompanionDisabled', installedCompanionDisabled, null, 'workshop_companion_disabled'),
     ('installedOtherOrigin', installedOtherOrigin, null, 'workshop_other_origin'),
     ('installedRestrictedNewVersion', installedRestrictedNewVersion, null, 'workshop_min_app'),
     ('installedWithdrawnOldVersionHasUpdate', installedWithdrawnOldVersionHasUpdate, 'workshop_pet_not_a_pack', null),

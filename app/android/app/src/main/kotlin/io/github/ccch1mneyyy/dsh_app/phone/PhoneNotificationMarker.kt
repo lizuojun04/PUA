@@ -1,7 +1,7 @@
 package io.github.ccch1mneyyy.dsh_app.phone
 
 internal object PhoneNotificationMarker {
-    private const val PREFIX = "[DSH]" // l10n:keep accessibility ownership marker
+    private const val PREFIX = "[DSH]" // l10n:keep
 
     fun label(text: CharSequence): String = "$PREFIX $text"
 

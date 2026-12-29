@@ -42,7 +42,6 @@ export class HostDirectory {
 
   name(alias) { return this.names.get(alias)?.name; }
 
-  // Index only authenticated routes. Display names never select an SSH target.
   remember(alias, { hostId: id, hostName: name }) {
     if (!id || !name) return;
     const old = this.names.get(alias);

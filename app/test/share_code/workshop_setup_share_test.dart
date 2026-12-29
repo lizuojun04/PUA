@@ -162,7 +162,7 @@ void main() {
     test('plans and installs workshop items when no engine host is connected (target == null)', () async {
       final petEntry = _catalogEntry(kind: 'pet', id: 'dafeiyu', version: '1.0.6', zh: '大肥鱼');
       final themeEntry = _catalogEntry(kind: 'theme', id: 'claude-paper', version: '1.0.0', zh: '陶土书页');
-      final compEntry = _catalogEntry(kind: 'companion', id: 'chtholly', version: '1.0.1', zh: '珂朵莉');
+      final updatedTheme = _catalogEntry(kind: 'theme', id: 'chtholly', version: '1.0.1', zh: '珂朵莉');
 
       const share = ProfileShare(
         name: '我的桌搭',
@@ -170,7 +170,7 @@ void main() {
         workshop: [
           SharedWorkshopItem(kind: 'pet', id: 'dafeiyu', title: '大肥鱼'),
           SharedWorkshopItem(kind: 'theme', id: 'claude-paper', title: '陶土书页'),
-          SharedWorkshopItem(kind: 'companion', id: 'chtholly', title: '珂朵莉'),
+          SharedWorkshopItem(kind: 'theme', id: 'chtholly', title: '珂朵莉'),
           SharedWorkshopItem(kind: 'pet', id: 'missing-pet', title: '已下架宠物'),
         ],
       );
@@ -182,8 +182,8 @@ void main() {
           installedVersion: '1.0.0',
           installedSameOrNewer: true,
         ),
-        'companion/chtholly': WorkshopImportItemState(
-          entry: compEntry,
+        'theme/chtholly': WorkshopImportItemState(
+          entry: updatedTheme,
           installedVersion: '1.0.0',
         ),
       });
@@ -196,21 +196,21 @@ void main() {
       final workshopRows = {for (final c in plan.section(ImportSection.workshop)) c.id: c};
       expect(workshopRows['workshop:pet/dafeiyu']!.kind, ChangeKind.install);
       expect(workshopRows['workshop:theme/claude-paper']!.kind, ChangeKind.unchanged);
-      expect(workshopRows['workshop:companion/chtholly']!.kind, ChangeKind.upgrade);
+      expect(workshopRows['workshop:theme/chtholly']!.kind, ChangeKind.upgrade);
       expect(workshopRows['workshop:pet/missing-pet']!.kind, ChangeKind.unavailable);
 
-      expect(plan.defaultSelection, {'workshop:pet/dafeiyu', 'workshop:companion/chtholly'});
+      expect(plan.defaultSelection, {'workshop:pet/dafeiyu', 'workshop:theme/chtholly'});
 
       final result = await applyImport(plan, plan.defaultSelection, workshopRunner: workshopRunner);
       expect(result.failed, 0);
       expect(result.done, 2);
       expect(result.restorePoint, isFalse);
-      expect(workshopRunner.installed.map((e) => e.metadata.identity), ['pet/dafeiyu', 'companion/chtholly']);
+      expect(workshopRunner.installed.map((e) => e.metadata.identity), ['pet/dafeiyu', 'theme/chtholly']);
 
       final failingRunner = _FakeWorkshopRunner(
         {
           'pet/dafeiyu': WorkshopImportItemState(entry: petEntry),
-          'companion/chtholly': WorkshopImportItemState(entry: compEntry),
+          'theme/chtholly': WorkshopImportItemState(entry: updatedTheme),
         },
         failIds: const {'pet/dafeiyu'},
       );
@@ -219,7 +219,7 @@ void main() {
       expect(res2.failed, 1);
       expect(res2.done, 1);
       expect(res2.statuses['workshop:pet/dafeiyu']?.state, ImportStepState.failed);
-      expect(res2.statuses['workshop:companion/chtholly']?.state, ImportStepState.done);
+      expect(res2.statuses['workshop:theme/chtholly']?.state, ImportStepState.done);
     });
 
     test('DefaultWorkshopRunner.install triggers workshopPackageChangedProvider and reports install telemetry', () async {

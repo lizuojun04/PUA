@@ -307,13 +307,13 @@ class SystemActions(private val app: Context) : SystemApi {
 
     override fun notify(title: String, text: String): SysResult {
         if (!nm.areNotificationsEnabled()) {
-            // l10n:keep agent tool result
+            // l10n:keep
             return SysResult(false, "DSH 没有通知权限，通知发不出去。请用户在系统设置里允许 DSH 发通知。")
         }
         ensureChannel(CHANNEL_NOTIFY, AppStrings.get(app, R.string.phone_reminder_channel), NotificationManager.IMPORTANCE_DEFAULT)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             nm.getNotificationChannel(CHANNEL_NOTIFY)?.importance == NotificationManager.IMPORTANCE_NONE) {
-            // l10n:keep agent tool result
+            // l10n:keep
             return SysResult(false, "DSH 的「${AppStrings.get(app, R.string.phone_reminder_channel)}」通知渠道已关闭。请用户在系统设置中开启该渠道后再试。")
         }
         val open = PendingIntent.getActivity(
@@ -328,19 +328,19 @@ class SystemActions(private val app: Context) : SystemApi {
             .setAutoCancel(true)
             .build()
         nm.notify(TAG, ids.incrementAndGet(), n)
-        // l10n:keep agent tool result
+        // l10n:keep
         return SysResult(true, "已发通知「${SafetyRules.quoteText(title, 30)}」。")
     }
 
     override fun clipboardSet(text: String): SysResult {
-        // l10n:keep agent tool result
+        // l10n:keep
         if (text.length > 100_000) return SysResult(false, "内容太长（超过 10 万字）。")
         val ok = onMain {
             val cm = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("DSH", text))
             true
         } == true
-        // l10n:keep agent tool result
+        // l10n:keep
         return if (ok) SysResult(true, "已写入剪贴板（${text.length} 字）。") else SysResult(false, "写剪贴板失败。")
     }
 
@@ -352,18 +352,18 @@ class SystemActions(private val app: Context) : SystemApi {
         }
         if (text.isNullOrEmpty()) {
             return if (visible || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                // l10n:keep agent tool result
+                // l10n:keep
                 SysResult(true, "剪贴板是空的。")
             } else {
-                // l10n:keep agent tool result
+                // l10n:keep
                 SysResult(false, "读不到剪贴板：系统只允许前台应用读，DSH 不在前台。请用户切回 DSH 再说，或直接把内容发给你。")
             }
         }
         val limit = 20_000
         val end = if (text.length > limit && text[limit - 1].isHighSurrogate() && text[limit].isLowSurrogate()) limit - 1 else limit
-        // l10n:keep agent tool result
+        // l10n:keep
         val shown = if (text.length > limit) text.take(end) + "\n…（后面还有 ${text.length - end} 字）" else text
-        // l10n:keep agent tool result
+        // l10n:keep
         return SysResult(true, "剪贴板内容：\n$shown")
     }
 

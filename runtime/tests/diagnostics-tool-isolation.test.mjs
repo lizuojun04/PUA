@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createFixture, requestSystemText } from './fixtures/companion-recall-engine.mjs';
+import { createFixture, requestSystemText } from './fixtures/diagnostics-engine.mjs';
 
 const source = await readFile(new URL('../../app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneGuest.kt', import.meta.url), 'utf8');
 function constant(name) {
@@ -19,7 +19,7 @@ function constant(name) {
 for (const rootExecutor of ['native', 'ptc']) test('automatic diagnostics excludes root MCP, future tools and ' + rootExecutor + ' transport', {
   skip: !process.env.DSH_PREFIX, timeout: 20000, concurrency: false,
 }, async t => {
-  const f = await createFixture({ rootExecutor, withRecall: false });
+  const f = await createFixture({ rootExecutor });
   t.after(() => f.dispose());
   const require = createRequire(join(f.engine.prefix, 'package.json'));
   const yaml = require('js-yaml');

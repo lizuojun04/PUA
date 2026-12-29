@@ -41,21 +41,6 @@ Under each reply there is a **Read aloud** key: tap to hear the reply, tap again
 
 **Voice call** in the plus panel opens a call: speak and pause to send, and answers are read as they stream. Speaking while the AI talks interrupts it to listen (turn off **Interrupt by speaking** in Settings); tap the center orb to skip a reply. Controls at the bottom are **Mute**, **Hang up** and **Speaker** / **Earpiece**, and approval or question cards appear right on the call screen. The top-right button changes **Call background** (**Deep sea**, **My picture**). **Keep call in background** is on by default so calls stay live when switching apps or locking the screen (Android shows an ongoing call notification with mute and hang-up); turn it off in Settings or Call settings to end calls in the background.
 
-## Create images and video
-
-When the current host has the image and video plugin, the plus panel adds a **Create** tile. Tap it to enter create mode: a capsule above the composer shows settings such as "Image · 3:4 · 2 images". Tap the capsule to switch type, model, aspect, count and quality (plus duration and sound for video), or tap × to leave create mode while keeping your text. You can also just ask the AI, "draw a cat napping on the windowsill".
-
-Add reference images from the plus panel as usual; for video, the first image is the **First** frame and the second is the **Last** frame.
-
-- Results show **AI-generated**, the model, aspect and an estimated cost when available; tap any image to swipe through the batch full screen.
-- Under images you can save, share or **Regenerate**; More has **Edit**, **Copy prompt** and **Details**. If a prompt fails moderation, tap **Revise** to edit it in the composer; if an image fails to load, **Reload image** re-reads the file without generating again or charging again.
-- Tap a video for in-app playback, pause and seeking (or open in another app if playback fails). Local videos extract a first-frame poster automatically; remote videos download only when you open them.
-
-If the host lacks the plugin, **Create** offers **Install on this host**. Configure providers and API keys in [Settings](10-settings.md):
-
-<!-- nav: commonSettings,mediaSettingsTitle -->
-`Settings › Images and video` · [Open](pua://open/media)
-
 ## Commands
 
 Type `/` in the composer for commands, or `@` to reference a file or another chat. Common commands:

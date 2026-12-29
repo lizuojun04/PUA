@@ -224,10 +224,6 @@ class WorkshopRepository {
       if (!receipt.matchesOrigin(client.origin)) return WorkshopInstalledState(installed: item, unavailable: 'workshop_other_origin');
       final entry = catalog.find(receipt.kind, receipt.id);
       final withdrawn = catalog.blocked(receipt.kind, receipt.id, receipt.version);
-      if (receipt.kind == 'companion' && !catalog.features.companion) {
-        return WorkshopInstalledState(installed: item, entry: entry, installedWithdrawn: withdrawn,
-          unavailable: 'workshop_companion_disabled');
-      }
       if (entry == null) {
         return WorkshopInstalledState(installed: item, installedWithdrawn: withdrawn,
           unavailable: withdrawn ? 'workshop_version_withdrawn' : 'workshop_not_found');
@@ -256,7 +252,6 @@ class WorkshopRepository {
     final catalog = (await client.catalog(requireFresh: true)).catalog;
     final m = requested.metadata;
     if (!m.supported) workshopInvalid('workshop_unsupported_kind');
-    if (m.kind == 'companion' && !catalog.features.companion) workshopInvalid('workshop_companion_disabled');
     if (catalog.blocked(m.kind, m.id, m.version)) workshopInvalid('workshop_version_withdrawn');
     final now = catalog.find(m.kind, m.id);
     if (now == null) workshopInvalid('workshop_not_found');
@@ -529,29 +524,6 @@ const Set<String> workshopPackageValidationCodes = {
   'workshop_theme_missing_asset',
   'workshop_theme_bad_asset',
   'workshop_theme_too_large',
-  'workshop_companion_bad_index',
-  'workshop_companion_bad_json',
-  'workshop_companion_bad_metadata',
-  'workshop_companion_bad_moc',
-  'workshop_companion_bad_model',
-  'workshop_companion_bad_png',
-  'workshop_companion_bad_reference',
-  'workshop_companion_changed',
-  'workshop_companion_empty_file',
-  'workshop_companion_forbidden_file',
-  'workshop_companion_legacy_model',
-  'workshop_companion_missing_file',
-  'workshop_companion_missing_index',
-  'workshop_companion_missing_model',
-  'workshop_companion_missing_reference',
-  'workshop_companion_missing_texture',
-  'workshop_companion_moc_version',
-  'workshop_companion_no_model',
-  'workshop_companion_not_a_pack',
-  'workshop_companion_runtime_incomplete',
-  'workshop_companion_runtime_mismatch',
-  'workshop_companion_too_large',
-  'workshop_companion_unsafe_path',
 };
 
 WorkshopException workshopLocalError(Object error) {

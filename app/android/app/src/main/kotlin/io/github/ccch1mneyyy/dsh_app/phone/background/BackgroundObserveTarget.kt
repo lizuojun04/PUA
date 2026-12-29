@@ -98,7 +98,7 @@ internal object BackgroundObserveTarget {
         is Result.Ambiguous -> DispatchTargetMatch.refusal(
             DispatchTargetMatch.Result.Ambiguous(result.count, previousCount = result.previousCount, incomplete = result.incomplete), label)
         is Result.Replaced -> DispatchTargetMatch.refusal(DispatchTargetMatch.Result.Replaced(result.label), label)
-        is Result.Omitted -> "目标在本次屏幕输出范围之外，没有收集；请按新屏幕重新选择。" // l10n:keep agent collect result
+        is Result.Omitted -> "目标在本次屏幕输出范围之外，没有收集；请按新屏幕重新选择。" // l10n:keep
         is Result.Found -> error("A matched visible target has no refusal")
     }
 }

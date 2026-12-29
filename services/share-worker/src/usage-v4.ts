@@ -77,13 +77,11 @@ function parse(value: unknown, now: number): Report | undefined {
   if (hasExtra) {
     const extra = object(obj.extra);
     if (!extra || Object.keys(extra).some((key) =>
-      key !== 'tavern' && key !== 'companion' && key !== 'engine' && !operations.some((kind) => key === kind))) return undefined;
-    for (const source of ['tavern', 'companion']) {
-      const pair = tokenRows(extra[source], source);
-      if (!pair) return undefined;
-      rows.push(...pair);
-    }
-    mask = 63;
+      key !== 'tavern' && key !== 'engine' && !operations.some((kind) => key === kind))) return undefined;
+    const tavern = tokenRows(extra.tavern, 'tavern');
+    if (!tavern) return undefined;
+    rows.push(...tavern);
+    mask = 15;
     if (Object.hasOwn(extra, 'engine')) {
       const pair = tokenRows(extra.engine, 'engine');
       if (!pair) return undefined;

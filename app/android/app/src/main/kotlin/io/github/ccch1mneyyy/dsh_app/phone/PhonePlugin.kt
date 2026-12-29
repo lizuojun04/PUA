@@ -518,7 +518,7 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             "getPolicies" -> async(result) { control.policiesMap() }
             "setPolicies" -> async(result) { control.setPolicies(call.arguments as? Map<*, *>) }
             "actionLog" -> result.success(control.log.toMaps(call.argument<Int>("limit") ?: 100))
-            // l10n:keep agent stop reason
+            // l10n:keep
             "stopTask" -> result.success(if (call.hasArgument("taskId") && taskId(call) == null) false
                 else control.stopTask("用户在 App 里停止", taskId(call)))
             "parkedBackgroundDisplay" -> result.success(taskId(call)?.let(control::parkedDisplay))

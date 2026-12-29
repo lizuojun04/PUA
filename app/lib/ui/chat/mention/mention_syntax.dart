@@ -69,7 +69,7 @@ abstract final class MentionLabels {
 }
 
 final RegExp _pathToken = RegExp(r'(?<!\S)(@"[^"\n]+"|@"[^"\n]*/(?=\s|$)|@[^\s"]+)');
-// l10n:keep Mention grammar matches Chinese and ASCII punctuation.
+// l10n:keep
 final RegExp _trailingPunctuation = RegExp(r'[.,;:!?，。；：！？、）)]+$');
 
 List<MentionToken> parseMessageMentions(String text, {Iterable<String> labels = const []}) {
@@ -127,7 +127,7 @@ bool _looksLikePath(String path) {
 bool _isSpace(int unit) => unit == 0x20 || unit == 0x0A || unit == 0x09 || unit == 0x0D || unit == 0x3000;
 
 bool _isBoundary(int unit) =>
-    // l10n:keep Mention grammar recognizes Chinese and ASCII boundaries.
+    // l10n:keep
     _isSpace(unit) || '，。；：！？、,.;:!?)）'.codeUnits.contains(unit);
 
 class MentionQuery {

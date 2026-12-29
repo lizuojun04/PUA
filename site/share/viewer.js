@@ -1,4 +1,3 @@
-//   - a hosted link `https://<host>/c/<id>#k=<key>`: the page fetches
 'use strict';
 
 (function (root) {

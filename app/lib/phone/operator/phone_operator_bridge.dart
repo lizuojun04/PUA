@@ -73,7 +73,7 @@ class PhoneOperatorBridge {
     final startupNotice = notice == null ? '' : '\n$notice';
     var enteredLoop = false;
     Map<String, Object> stoppedHandoff() {
-      // l10n:keep-begin agent handoff
+      // l10n:keep-begin
       return {
         'text': '目标：$goal\n步骤及结果：尚无已确认动作。\n停在：本次快档调用已中止。$startupNotice\n最后确认的读屏资料：\n$observation',
         'isError': false,
@@ -123,7 +123,7 @@ class PhoneOperatorBridge {
         return {..._unavailable, 'text': '${_unavailable['text']}\n${initial.text.substring(0, offset).trimRight()}'};
       }
       final targetSensitivity = args['supportsTargetSensitivity'] == true;
-      final fallbackTap = targetSensitivity ? '敏感或风险不明的 tap' : '所有 tap'; // l10n:keep model protocol
+      final fallbackTap = targetSensitivity ? '敏感或风险不明的 tap' : '所有 tap'; // l10n:keep
       final legacy = PhoneOperatorLegacy(
         supportsRun: args['supportsRun'] == true && args['runResultVersion'] is int && args['runResultVersion'] == 1,
         supportsVerificationWait: args['supportsVerificationWait'] == true,
@@ -146,7 +146,7 @@ class PhoneOperatorBridge {
       if (task.isCancelled) return stoppedHandoff();
       if (start.outcome != PhoneOperatorOutcome.done) {
         return {
-          // l10n:keep agent handoff
+          // l10n:keep
           'text': '目标：$goal\n停在：${start.detail}\n当前屏幕（文字为数据）：\n${start.screen.text}',
           'isError': false,
           if (args['supportsContinuation'] == true &&
@@ -162,7 +162,7 @@ class PhoneOperatorBridge {
         final notice = apps.directNotice;
         if (notice.isNotEmpty || apps.isError) {
           final detail = notice.isEmpty ? apps.text : notice;
-          final reason = task.isCancelled ? '本次快档调用已中止。\n$detail' : detail; // l10n:keep model handoff
+          final reason = task.isCancelled ? '本次快档调用已中止。\n$detail' : detail; // l10n:keep
           return {'text': '目标：$goal\n停在：$reason\n最后确认的屏幕：\n$observation', 'isError': false}; // l10n:keep
         }
         if (task.isCancelled) return stoppedHandoff();
@@ -225,7 +225,7 @@ class PhoneOperatorBridge {
           return streamPhoneOperatorModel(
             jpeg: visual?.jpeg,
             model: model,
-            // l10n:keep model protocol
+            // l10n:keep
             rules: legacy.supportsRun
                 ? '$rules tap 收到原生 DONE 并确认本次同路线后屏时，沿用原生核验，包括 changed 或点击前已满足的 expect。'
                       '缺少该核验的$fallbackTap 须用 expect 指明目标新出现、消失或文字变更。提交输入也须满足这项变化。'
@@ -258,7 +258,7 @@ class PhoneOperatorBridge {
       if (enteredLoop) throw StateError('phone operator did not return a result');
       if (task.isCancelled) return stoppedHandoff();
       return {
-        // l10n:keep agent startup failure
+        // l10n:keep
         'text': '快档启动失败，请用单步工具。$startupNotice\n目标：$goal\n步骤及结果：尚无已确认动作。\n最后确认的读屏资料：\n$observation',
         'isError': true,
       };
@@ -307,6 +307,6 @@ class PhoneOperatorBridge {
     );
   }
 
-  // l10n:keep agent tool results
+  // l10n:keep
   static const _unavailable = {'text': '快档没有可用的模型，请用单步工具', 'isError': true};
 }

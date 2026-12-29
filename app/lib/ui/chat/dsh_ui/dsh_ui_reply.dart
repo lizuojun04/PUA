@@ -116,13 +116,13 @@ final class DshUiReply {
   String toString() => text;
 }
 
-const _join = '、'; // l10n:keep reply selection protocol delimiter
-const _fieldJoin = '；'; // l10n:keep reply form protocol delimiter
+const _join = '、'; // l10n:keep
+const _fieldJoin = '；'; // l10n:keep
 
 final _otherLine = RegExp(r'^(其他|Other)\s*[：:]\s*(.*)$');
 final _newlines = RegExp(r'\s*[\r\n]+\s*');
 final _lineBreak = RegExp(r'\r?\n');
-// l10n:keep legacy reply protocol parser
+// l10n:keep
 final _replyColon = RegExp(r'^(选择|确认|取消|提交|Select|Confirm|Cancel|Submit)\s*(?:[：:]\s*(.*))?$');
 
 String? _flat(String? text) {
@@ -151,11 +151,11 @@ DshUiReply? parseDshUiReply(String text) {
   }
   final value = _flat(colon.group(2));
   final kind = switch (colon.group(1)) {
-    // l10n:keep legacy reply protocol value
+    // l10n:keep
     '选择' || 'Select' => DshUiReplyKind.choice,
-    // l10n:keep legacy reply protocol value
+    // l10n:keep
     '确认' || 'Confirm' => DshUiReplyKind.confirm,
-    // l10n:keep reply protocol value
+    // l10n:keep
     '提交' || 'Submit' => DshUiReplyKind.form,
     _ => DshUiReplyKind.cancel,
   };

@@ -30,7 +30,7 @@ READY = "has_base = 1 AND has_counts = 1 AND has_values = 1"
 
 def daily_query(first, last, span, source="chat_log"):
     lower, upper = {"chat_log": (1, 2), "tavern": (2, 4),
-                    "companion": (4, 6), "engine": (27, 29)}[source]
+                    "engine": (27, 29)}[source]
     unavailable = (f"has_base = 1 AND mask != 1 AND has_counts = 0 AND has_values = 0 "
                    f"AND mask % {1 << upper} < {(1 << upper) - (1 << lower)}")
     fields = [
@@ -148,7 +148,7 @@ def main():
     if not 1 <= args.days <= 60 or any(not 1 <= (today - day).days <= 60 for day in args.cohort):
         opts.error("choose 1–60 ended days and cohorts within the last 60 days")
     first, last = today - timedelta(days=args.days), today - timedelta(days=1)
-    sources = ("chat_log", "tavern", "companion", "engine")
+    sources = ("chat_log", "tavern", "engine")
     daily = {source: daily_query(first, last, args.days + 2, source) for source in sources}
     ops = operations_query(first, last, args.days + 2)
     cohorts = [(day, retention_query(day, (today - day).days + 2)) for day in sorted(set(args.cohort))]

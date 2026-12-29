@@ -173,16 +173,16 @@ void main() {
       ),
     );
     final route = DistortionWaveRoute<void>(
-      builder: (_) => screen('companion', Colors.indigo),
+      builder: (_) => screen('workshop', Colors.indigo),
       source: const Rect.fromLTWH(20, 500, 760, 58),
-      settings: const RouteSettings(name: 'mode:companion'),
+      settings: const RouteSettings(name: 'mode:workshop'),
     );
     navigator.push(route);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('companion').hitTestable(), findsNothing);
+    expect(find.text('workshop').hitTestable(), findsNothing);
     await tester.pump(seconds(1.4));
-    expect(find.text('companion').hitTestable(), findsOneWidget);
+    expect(find.text('workshop').hitTestable(), findsOneWidget);
     expect(route.animation!.isCompleted, isFalse);
     await tester.pumpAndSettle();
     expect(find.text('home'), findsNothing);
@@ -193,7 +193,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('home'), findsOneWidget);
     await tester.pumpAndSettle();
-    expect(find.text('companion'), findsNothing);
+    expect(find.text('workshop'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

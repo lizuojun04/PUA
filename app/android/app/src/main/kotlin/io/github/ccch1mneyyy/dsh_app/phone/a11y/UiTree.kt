@@ -139,7 +139,7 @@ class CollectedItems {
             added++
             if (until != null && text.contains(until, ignoreCase = true)) found = true
         }
-        // l10n:keep agent screen result
+        // l10n:keep
         val stop = if (incomplete) "页面只读了一部分，无法确认列表是否到底" else null
         return PageRead(added, found, stop)
     }

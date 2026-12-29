@@ -1,5 +1,3 @@
--- Frozen T22 schema 3; constructed from its unchanged V1 + V2 + V3 migrations.
-
 CREATE TABLE chats (
   id TEXT PRIMARY KEY NOT NULL,
   character_id TEXT NOT NULL,

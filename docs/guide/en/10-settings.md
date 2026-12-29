@@ -30,7 +30,6 @@ The top card shows your DeepSeek account or API key and balance; tap it to open 
 - **Phone control** ([Open](pua://open/phone)): see [Phone control](04-phone-control.md).
 - **Web search** ([Open](pua://open/web-search)): set the current host's search API key or switch to **New search API**.
 - **Plugins** ([Open](pua://open/plugins)): see [Plugins](08-plugins.md); some plugins add rows below.
-- **Images and video** ([Open](pua://open/media)): manage the current host's media providers, API keys and default models. Image and video services for the same provider and origin can share one key (consumers are listed in details). Enter the API root URL rather than a full generation endpoint; changing origin or reusing a key across origins asks for confirmation. **Check saved configuration** validates local settings only and does not check keys, balance or model permissions online. If the plugin is missing, tap **Install on this host**; see [Chat](01-chat.md) for usage.
 
 ## Appearance
 

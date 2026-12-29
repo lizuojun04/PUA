@@ -30,7 +30,6 @@ impl Title {
             self.spinning = None;
             return self.restore(out);
         }
-        // tmux owns the pane title stack. A direct Kitty window uses the xterm stack.
         if !tmux && !self.saved {
             out.write_all(b"\x1b[22;2t")?;
             self.saved = true;

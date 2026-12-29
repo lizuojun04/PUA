@@ -6,7 +6,7 @@ import { record } from './pet-catalog';
 import { readBounded, storedAsset } from './pet-market-io';
 import { account, admin, enabled, features, jsonBody, limitBurst, quota, user } from './workshop-auth';
 import { WORKSHOP_ADMIN_HTML, WORKSHOP_ADMIN_SCRIPT } from './workshop-admin-page';
-import { assetUrl, blobKey, CATEGORIES, encoder, EXPANDED_CAP, id, identity, KINDS, kind, LICENSES, MEMBER_CAP, metadata, PREVIEW_CONTRACT, previewKey, previewUrl, releaseId,
+import { assetUrl, blobKey, CATEGORIES, encoder, EXPANDED_CAP, id, identity, KINDS, kind, LICENSES, metadata, PREVIEW_CONTRACT, previewKey, previewUrl, releaseId,
   requireWorkshop as need, sha256, validVersion, text, UPLOAD_CAP, WorkshopError, type PublicPreview, type SubmissionMeta } from './workshop-common';
 import { validatePack } from './workshop-pack';
 import { checkPreviewRequest, derivePreview, validatePublicPng } from './workshop-preview';
@@ -14,11 +14,10 @@ import { emptyInspection, inspectPack, inspectionPage, readPreview } from './wor
 import { approve, audit, catalog, commitState, editState, loadState, resolveReport, sameOwner, STATUSES, withdrawRelease, withdrawSubmission,
   type Owner, type Report, type Snapshot, type State, type Submission } from './workshop-state';
 
-export const MAX_MOC_VERSION = 6;
 const API = '/api/workshop/v1';
 const SID = /^[a-f0-9]{32}$/;
 export const isWorkshopPath = (path: string) => path === '/api/workshop' || path.startsWith('/api/workshop/') ||
-  path === '/workshop/admin' || path === '/market/workshop.json' || path === '/market/companions.json' || path === '/market/workshop' || path.startsWith('/market/workshop/');
+  path === '/workshop/admin' || path === '/market/workshop.json' || path === '/market/workshop' || path.startsWith('/market/workshop/');
 function method(request: Request, ...allowed: string[]): void {
   if (!allowed.includes(request.method)) throw new WorkshopError('method_not_allowed', 405, { Allow: allowed.join(', ') });
 }
@@ -46,7 +45,7 @@ function personalPage(items: Submission[], url: URL, status: string | null) {
   const limit = Number(limitText), selected = sorted.slice(0, limit);
   return { selected, nextCursor: sorted.length > limit ? selected[selected.length - 1]!.submissionId : null };
 }
-const LEGACY_PERSONAL_KINDS = new Set(['pet', 'companion']);
+const LEGACY_PERSONAL_KINDS = new Set(['pet']);
 function personalSupportedKinds(request?: Request): Set<string> {
   const raw = request?.headers.get('X-Workshop-Supported-Kinds');
   if (!raw) return LEGACY_PERSONAL_KINDS;
@@ -174,13 +173,12 @@ async function serveBlob(request: Request, env: Env, ctx: Ctx, meta: SubmissionM
   response.headers.set('Content-Type', 'application/zip'); return response;
 }
 async function publicRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promise<Response> {
-  const picture = /^\/market\/workshop\/(pet|companion|theme)\/[^/]+\/[^/]+\/[a-f0-9]{64}\/preview\/[a-f0-9]{64}\.png$/.test(url.pathname);
+  const picture = /^\/market\/workshop\/(pet|theme)\/[^/]+\/[^/]+\/[a-f0-9]{64}\/preview\/[a-f0-9]{64}\.png$/.test(url.pathname);
   method(request, 'GET', 'HEAD'); await limitBurst(request, env, false, picture ? 'workshop-preview' : 'workshop');
-  const flags = features(env), companions = url.pathname === '/market/companions.json';
-  if (companions || url.pathname.startsWith('/market/workshop/companion/')) need(flags.companion, 'companion_disabled', 503);
+  const flags = features(env);
   const snapshot = await loadState(env);
-  if (url.pathname === '/market/workshop.json' || companions) {
-    const body = JSON.stringify(catalog(snapshot.state, flags, companions)), tag = `"${await sha256(body)}"`;
+  if (url.pathname === '/market/workshop.json') {
+    const body = JSON.stringify(catalog(snapshot.state, flags)), tag = `"${await sha256(body)}"`;
     const headers = { ...COMMON, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache, must-revalidate', ETag: tag };
     if (matchesEtag(request.headers.get('If-None-Match'), tag)) return new Response(null, { status: 304, headers });
     return new Response(request.method === 'HEAD' ? null : body, { headers: { ...headers, 'Content-Length': String(encoder.encode(body).length) } });
@@ -194,7 +192,7 @@ async function publicRoute(request: Request, env: Env, ctx: Ctx, url: URL): Prom
       !state.withdrawn.some(w => releaseId(w) === key), 'not_found', 404);
     return servePreview(request, env, submission.preview);
   }
-  const match = /^\/market\/workshop\/(pet|companion|theme)\/([^/]+)\/([^/]+)\/([a-f0-9]{64})\.zip$/.exec(url.pathname);
+  const match = /^\/market\/workshop\/(pet|theme)\/([^/]+)\/([^/]+)\/([a-f0-9]{64})\.zip$/.exec(url.pathname);
   need(match, 'not_found', 404);
   const s = snapshot.state.current.map(sid => find(snapshot.state, sid)).find(s => assetUrl(s.metadata) === url.pathname);
   need(s, 'not_found', 404);
@@ -214,7 +212,7 @@ async function publicRoute(request: Request, env: Env, ctx: Ctx, url: URL): Prom
 async function userRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promise<Response> {
   const path = url.pathname.slice(API.length);
   if (path === '/submissions' && request.method === 'POST') {
-    enabled(env); const owner = await user(request, env), body = await jsonBody(request), meta = metadata(body); enabled(env, meta.kind);
+    enabled(env); const owner = await user(request, env), body = await jsonBody(request), meta = metadata(body);
     need(text(body.requestId, 128) && /^[A-Za-z0-9_-]{16,128}$/.test(body.requestId), 'bad_request_id');
     const sid = (await sha256(`${owner.accountOrigin}\n${owner.accountId}\n${body.requestId}`)).slice(0, 32), previous = await loadState(env);
     const existing = previous.state.submissions.find(s => s.submissionId === sid);
@@ -250,7 +248,7 @@ async function userRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promis
   const owner = await user(request, env);
   if (action === 'archive') {
     const existing = find((await loadState(env)).state, sid, owner);
-    enabled(env, existing.metadata.kind); need(existing.status === 'draft' || uploaded(existing), 'submission_state', 409);
+    enabled(env); need(existing.status === 'draft' || uploaded(existing), 'submission_state', 409);
     need(request.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() === 'application/zip', 'content_type', 415);
     const length = request.headers.get('Content-Length'); need(length === null || /^\d+$/.test(length) && Number(length) <= UPLOAD_CAP, 'body_too_large', 413);
     const release = largeArchiveLease(existing.metadata.size);
@@ -262,7 +260,7 @@ async function userRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promis
       need(bytes && bytes.length === existing.metadata.size, 'size_mismatch', 422); need(await sha256(bytes) === existing.metadata.sha256, 'sha_mismatch', 422);
       if (uploaded(existing)) return json(200, { submission: existing });
       checkPreviewRequest(bytes, existing.metadata);
-      validation = validatePack(bytes, existing.metadata, MAX_MOC_VERSION);
+      validation = validatePack(bytes, existing.metadata);
       let preview = await derivePreview(bytes, existing.metadata);
       await putBlob(env, existing.metadata, bytes); bytes = null;
       descriptor = preview?.descriptor;
@@ -391,7 +389,7 @@ async function adminRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promi
     let inspection = emptyInspection();
     if (detail.submission.submittedAt) {
       const release = largeArchiveLease(detail.submission.metadata.size);
-      try { inspection = inspectPack(await blobBytes(env, detail.submission.metadata), detail.submission.metadata, sid, MAX_MOC_VERSION, paging); } finally { release(); }
+      try { inspection = inspectPack(await blobBytes(env, detail.submission.metadata), detail.submission.metadata, sid, paging); } finally { release(); }
     }
     return json(200, { ...detail, inspection });
   }
@@ -421,14 +419,14 @@ async function adminRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promi
     const body = await jsonBody(request, 3_000_000), explanation = reason(body);
     const previous = await loadState(env), source = find(previous.state, sid);
     need(source.submittedAt, 'submission_state', 409);
-    enabled(env, source.metadata.kind);
+    enabled(env);
     let uploaded: Uint8Array | undefined;
     if (body.preview !== undefined) {
       need(typeof body.preview === 'string' && body.preview.length > 0 && body.preview.length <= 2_800_000, 'bad_preview');
       try { uploaded = Uint8Array.from(atob(body.preview), value => value.charCodeAt(0)); } catch { throw new WorkshopError('bad_preview'); }
     }
     need(body.id === undefined || body.id === source.metadata.id, 'bad_request');
-    const sourceName = source.metadata.kind === 'pet' ? 'pet-idle' : source.metadata.kind === 'theme' ? 'theme-preview' : 'companion-preview';
+    const sourceName = source.metadata.kind === 'pet' ? 'pet-idle' : 'theme-preview';
     const meta = metadata({ ...source.metadata,
       ...(body.version === undefined ? {} : { version: body.version }),
       ...(uploaded === undefined ? {} : { previewSource: sourceName }) });
@@ -441,7 +439,7 @@ async function adminRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promi
     let validation: ReturnType<typeof validatePack>, preview: PublicPreview | undefined;
     try {
       const bytes = await blobBytes(env, source.metadata);
-      validation = validatePack(bytes, meta, MAX_MOC_VERSION);
+      validation = validatePack(bytes, meta);
       let image: Uint8Array | undefined;
       if (uploaded !== undefined) {
         const info = validatePublicPng(uploaded), digest = await sha256(uploaded);
@@ -477,9 +475,9 @@ async function adminRoute(request: Request, env: Env, ctx: Ctx, url: URL): Promi
   need(initial.status === 'pending', 'submission_state', 409);
   let validation = initial.validation;
   if (body.decision === 'approve') {
-    enabled(env, initial.metadata.kind);
+    enabled(env);
     const release = largeArchiveLease(initial.metadata.size);
-    try { validation = validatePack(await blobBytes(env, initial.metadata), initial.metadata, MAX_MOC_VERSION); } finally { release(); }
+    try { validation = validatePack(await blobBytes(env, initial.metadata), initial.metadata); } finally { release(); }
     if (initial.preview) {
       const info = validatePublicPng(await previewBytes(env, initial.preview));
       need(info.width === initial.preview.width && info.height === initial.preview.height, 'storage_unavailable', 503);
@@ -521,8 +519,8 @@ export async function workshop(request: Request, env: Env, ctx: Ctx): Promise<Re
     if (url.pathname.startsWith('/market/')) return await publicRoute(request, env, ctx, url);
     if (url.pathname === `${API}/capabilities`) {
       method(request, 'GET'); return json(200, { schema: 1, features: features(env), kinds: KINDS, categories: CATEGORIES, licenses: LICENSES,
-        account: account(env), maxMocVersion: MAX_MOC_VERSION, preview: PREVIEW_CONTRACT,
-        limits: { archiveBytes: UPLOAD_CAP, expandedBytes: EXPANDED_CAP, companionMemberBytes: MEMBER_CAP, companionEntries: 1000, petEntries: 256 } });
+        account: account(env), preview: PREVIEW_CONTRACT,
+        limits: { archiveBytes: UPLOAD_CAP, expandedBytes: EXPANDED_CAP, petEntries: 256 } });
     }
     need(url.pathname.startsWith(API + '/'), 'not_found', 404);
     if (url.pathname.startsWith(API + '/admin/')) { adminRequest = true; return privateAdmin(await adminRoute(request, env, ctx, url)); }

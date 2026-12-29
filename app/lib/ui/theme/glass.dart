@@ -50,7 +50,7 @@ class GlassSurface extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.child,
-  }) : assert(!(circle && stadium), 'circle 与 stadium 只能二选一' /* l10n:keep developer-only assertion */);
+  }) : assert(!(circle && stadium), 'circle 与 stadium 只能二选一' /* l10n:keep */);
 
   final GlassTier tier;
 

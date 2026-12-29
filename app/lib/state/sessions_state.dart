@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../companion/companion_state.dart';
 import '../runtime/runtime_state.dart';
 import 'agent_backend_state.dart' show agentBackendChoiceProvider;
 import 'connection_state.dart';
@@ -145,9 +144,6 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
       }
     });
     ref.onDispose(_retireArchives);
-    ref.listen(companionSessionFilterProvider, (_, _) {
-      if (state.hasValue && !state.isLoading) state = AsyncData(_visible());
-    });
     final seq = ++_loadSeq;
     final host = ref.watch(activeHostProvider);
     if (host != _host) {
@@ -312,19 +308,13 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
 
   List<SessionSummary> _visible() {
     final pendingIds = {for (final pending in _archives) ...pending.ids};
-    final companion = ref.read(companionSessionFilterProvider);
-    final host = ref.read(activeHostProvider);
     return ref
         .read(readListCacheProvider)
         .derive(
           _rows()
               .where(
                 (s) =>
-                    !s.blank &&
-                    !s.isSubagent &&
-                    !_archived.contains(s.sessionId) &&
-                    !pendingIds.contains(s.sessionId) &&
-                    !companion(host, s.sessionId),
+                    !s.blank && !s.isSubagent && !_archived.contains(s.sessionId) && !pendingIds.contains(s.sessionId),
               )
               .toList()
             ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)),
@@ -411,8 +401,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
       } else {
         failed = true;
       }
-    } catch (_) {
-    }
+    } catch (_) {}
     reads.running.remove(row.sessionId);
     final out = (_titleCallsOut[client] ?? 1) - 1;
     if (out > 0) {
@@ -578,8 +567,7 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
     if (autoApprove && conn.isLocal && !safeMode && ref.read(settingsProvider).autoApproveCommands) {
       try {
         await conn.client.setPermissionPreset(created.sessionId, 'danger-full-access');
-      } catch (_) {
-      }
+      } catch (_) {}
     }
     checkCurrent();
     unawaited(refresh());
@@ -843,7 +831,10 @@ class CurrentSessionController extends Notifier<String?> {
   @override
   bool updateShouldNotify(String? previous, String? next) => next != null || previous != next;
 
-  String? get foregroundSession => state != null && (!ref.exists(agentBackendChoiceProvider) || ref.read(agentBackendChoiceProvider) == null) ? state : null;
+  String? get foregroundSession =>
+      state != null && (!ref.exists(agentBackendChoiceProvider) || ref.read(agentBackendChoiceProvider) == null)
+      ? state
+      : null;
 
   bool _touched = false;
 
@@ -873,8 +864,7 @@ class CurrentSessionController extends Notifier<String?> {
       } else {
         if (HostRef.decode(prefs.getString(ActiveHostController.prefsKey)) == host) state = legacy;
       }
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   void select(String? sessionId) {

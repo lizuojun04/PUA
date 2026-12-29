@@ -183,7 +183,7 @@ extension on _DshUiChartViewState {
   Widget _gantt(BuildContext context, _Styles styles) {
     final chart = _chart;
     final n = chart.gantt!.tasks.length;
-    // l10n:keep font height measurement sample
+    // l10n:keep
     final axisHeight = styles.textHeight('09', styles.tick) + 12;
     final fill = widget.height;
     final double row;

@@ -48,8 +48,6 @@ pub struct Snippet {
     pub source: Arc<str>,
 }
 
-// Mark the actual frame, not its border characters. Lists can insert blank
-// rows and diagrams can change height before the final coordinates are known.
 pub(super) fn frame(
     source: String,
     lang: &str,

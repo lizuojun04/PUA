@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-#            (wrangler.jsonc; https://dl.chimneys.ai/): the page's Global route, and
-#   BETA_ORIGIN                default https://go.chimneys.ai
 set -euo pipefail
 export PYTHONUTF8=1
 case "$(uname -s)" in
@@ -41,7 +39,6 @@ cd "$(dirname "$0")/.."
 die() { echo "publish: $*" >&2; exit 1; }
 step() { printf '\n== %s\n' "$*"; }
 note() { printf '  %s\n' "$*"; }
-# A command, or in a dry run the command as it would run (no secrets are ever in it).
 quote() { local a out=(); for a in "$@"; do if [[ "$a" =~ ^[A-Za-z0-9_./:=@%+,-]+$ ]]; then out+=("$a"); else out+=("${a@Q}"); fi; done; printf '%s' "${out[*]}"; }
 run() { if [[ $DRY == 1 ]]; then printf '  [dry-run] %s\n' "$(quote "$@")"; else "$@"; fi; }
 plan() { printf '  [dry-run] %s\n' "$*"; }
@@ -53,7 +50,6 @@ if [[ $RUN_MODE == 1 ]]; then
 fi
 
 source scripts/cloudflare.sh
-# The Worker's own settings, so the script and the page agree on the routes.
 wrangler_var() { wrangler_json | jq -r --arg k "$1" '.vars[$k] // ""'; }
 
 ORIGIN=${BETA_ORIGIN:-https://go.chimneys.ai}
@@ -71,7 +67,6 @@ DL_BASE_URL=${DL_BASE_URL-$(wrangler_var DL_BASE_URL)}
 [[ -z "$DL_BASE_URL" ]] || DL_BASE_URL="${DL_BASE_URL%/}/"
 [[ -n "$DL_BUCKET" && -n "$DL_BASE_URL" ]] || DL_ON=0
 
-# ── Preflight: every missing setting at once ─────────────────────────────
 problems=()
 readable() { [[ -r "${2:-}" && -s "${2:-}" ]] || problems+=("$1 must name a readable, non-empty file"); }
 public_url() { [[ "$2" =~ ^https://[^/?#]+/([^?#]*)$ || "$2" =~ ^http://127\.0\.0\.1[:/] ]] || problems+=("$1 must be https://…/ ($2)"); }
@@ -83,7 +78,6 @@ fi
 if [[ $RUN_MODE == 1 && $DL_ON == 0 ]]; then
   problems+=("--run requires DL_BUCKET and DL_BASE_URL (do not pass --no-dl)")
 fi
-# Skipping the readback still requires checking existing beta files before upload.
 if [[ $RUN_MODE == 0 && ( $VERIFY == 1 || $DRY == 0 ) ]]; then
   [[ -s "$TOKEN_FILE" ]] || problems+=("no channel token at $TOKEN_FILE (BETA_TOKEN_FILE): required to check R2 before uploading")
 fi
@@ -114,7 +108,6 @@ if ((${#problems[@]})); then
   exit 1
 fi
 
-# ── What's in dist ───────────────────────────────────────────────────────
 MANIFEST="$DIST/update.json"
 SUMS="$DIST/SHA256SUMS"
 [[ -f "$MANIFEST" && -f "$SUMS" ]] || die "$DIST needs update.json and SHA256SUMS (python3 tooling/release_assets.py)"
@@ -134,7 +127,6 @@ else
     die "$DIST is a DSH Run build; pass --run so it cannot overwrite the PUA release channel"
 fi
 
-# Every file SHA256SUMS lists (the APKs, the patches): there, with that SHA-256 …
 declare -A SHA SIZE TYPE CACHE
 FILES=()
 while read -r hash name; do
@@ -148,7 +140,6 @@ while read -r hash name; do
   CACHE[$name]=$IMMUTABLE
   FILES+=("$name")
 done <"$SUMS"
-# … and every APK and patch update.json lists is one of them, as it says.
 while read -r name size hash; do
   [[ "${SHA[$name]:-}" == "$hash" && "${SIZE[$name]}" == "$size" ]] || die "$name: not in SHA256SUMS with the size and SHA-256 update.json has"
 done < <(jq -r '(.assets[], .patches[]?[]) | "\(.name) \(.size) \(.sha256)"' "$MANIFEST")
@@ -158,15 +149,11 @@ TYPE[SHA256SUMS]='text/plain; charset=utf-8'
 CACHE[SHA256SUMS]='public, max-age=3600'
 FILES+=(SHA256SUMS)
 PATCHES=$(jq '[.patches[]?[]] | length' "$MANIFEST")
-# dl's root update.json is what every app reading it gets: releases only.
 DL_LATEST=$([[ $DL_ON == 1 && $LATEST == 1 && "$VERSION" != *-* ]] && echo 1 || echo 0)
-# GitHub's release page offers arm64 only: two APKs side by side made most people
-# stop and pick. The x86_64 one is linked under "Other builds" in its notes.
 X64=$(jq -r '.assets.x64.name // empty' "$MANIFEST")
 GH_FILES=()
 for name in "${FILES[@]}"; do [[ "$name" == "$X64" ]] || GH_FILES+=("$name"); done
 
-# ── Standalone DSH Run channel (dshgo-dl/run/ only; never touches beta/download/GitHub) ──
 if [[ $RUN_MODE == 1 ]]; then
   echo "DSH Run $VERSION ($FULL): ${FILES[*]}"
   echo "routes: run (dl: $DL_BUCKET, ${DL_BASE_URL}run/)"

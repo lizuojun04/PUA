@@ -234,7 +234,6 @@ Future<String?> _pickSkillMarkdown() async {
   const maxCodeUnits = 32 * 1024;
   final bytes = BytesBuilder();
   try {
-    // Check the filename, not the MIME type: Android may label .md as plain text.
     final file = await FilePicker.pickFile();
     if (file == null) return null;
     if (!file.name.toLowerCase().endsWith('.md')) throw _ImportFileProblem.extension;

@@ -6,7 +6,6 @@ import { PREVIEW_CONTRACT, previewDimensions, previewUrl, requireWorkshop as nee
 import { cropPng, validatePng, type PngInfo, type PngRegion } from './workshop-png';
 
 const SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-const COMPANION_PREVIEW = 'character/preview.png';
 const THEME_PREVIEW = 'preview.png';
 function previewHeader(bytes: Uint8Array): void {
   need(bytes.length <= PREVIEW_CONTRACT.maxBytes, 'preview_size');
@@ -17,11 +16,6 @@ function previewHeader(bytes: Uint8Array): void {
 }
 export function validatePublicPng(bytes: Uint8Array): PngInfo {
   previewHeader(bytes); return validatePng(bytes);
-}
-function companionBytes(zip: WorkshopArchive): Uint8Array {
-  const member = zip.files.get(COMPANION_PREVIEW); need(member, 'preview_missing');
-  need(member.size <= PREVIEW_CONTRACT.maxBytes, 'preview_size');
-  return zip.read(COMPANION_PREVIEW, PREVIEW_CONTRACT.maxBytes);
 }
 function themeBytes(zip: WorkshopArchive): Uint8Array {
   const member = zip.files.get(THEME_PREVIEW); need(member, 'preview_missing');
@@ -47,8 +41,7 @@ export function checkPreviewRequest(bytes: Uint8Array, meta: SubmissionMeta): vo
   if (meta.previewSource === undefined) return;
   const zip = new WorkshopArchive(bytes, meta.kind === 'pet' ? PET_LIMITS.archiveEntries : 1000);
   if (meta.kind === 'pet') petCell(zip);
-  else if (meta.kind === 'theme') previewHeader(themeBytes(zip));
-  else previewHeader(companionBytes(zip));
+  else previewHeader(themeBytes(zip));
 }
 export async function derivePreview(bytes: Uint8Array, meta: SubmissionMeta): Promise<{ bytes: Uint8Array; descriptor: PublicPreview } | undefined> {
   if (meta.previewSource === undefined) return undefined;
@@ -62,9 +55,9 @@ export async function derivePreview(bytes: Uint8Array, meta: SubmissionMeta): Pr
     const width = fit(region.width), height = fit(region.height);
     const rgba = cropPng(zip.read(path, PET_LIMITS.sheetBytes), region, width, height);
     image = encodePreviewPng(rgba, width, height);
-  } else if (meta.kind === 'theme') {
+  } else {
     image = themeBytes(zip);
-  } else image = companionBytes(zip);
+  }
   const info = validatePublicPng(image), sha = await sha256(image);
   return { bytes: image, descriptor: { path: previewUrl(meta, sha), sha256: sha, size: image.length, width: info.width, height: info.height } };
 }

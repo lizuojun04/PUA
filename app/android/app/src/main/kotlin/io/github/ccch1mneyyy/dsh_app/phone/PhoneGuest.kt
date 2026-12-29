@@ -33,7 +33,7 @@ object PhoneGuest {
         return arg.substring(0, at) + " --patch $PATCH" + arg.substring(at)
     }
 
-    // l10n:keep agent config comment
+    // l10n:keep
     val PATCH_YAML = """# dsh-app: phone control (手机操控). The PUA App rewrites this file at every engine start and
 # passes it with --patch in normal mode for diagnostics; control tools stay switch-gated. Edits do not survive.
 - insert:
@@ -59,7 +59,7 @@ export function apply(ctx) {
 }
 """
 
-    // l10n:keep agent diagnostic persona
+    // l10n:keep
     const val DIAGNOSTICS_PRESET_YAML = """    - id: preset-pua-diagnostics
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -82,7 +82,7 @@ export function apply(ctx) {
                 用中文给出有证据的发现、判断置信度与最小人工下一步。缺少证据就明确说明未知，不能猜测原因或声称已完成操作。
 """
 
-    // l10n:keep agent config comment
+    // l10n:keep
     val AGENTS_SECTION = """
         |
         |## 手机操控
@@ -190,7 +190,7 @@ export function apply(ctx) {
         }
     }
 
-    // l10n:keep agent config comment
+    // l10n:keep
     const val RELAY_JS = """#!/usr/bin/env node
 // dsh-app phone relay: MCP stdio <-> the PUA App's phone bridge. Rewritten by the app at every
 // engine start; edits do not survive. Carries no tool definitions (they live in the APK).

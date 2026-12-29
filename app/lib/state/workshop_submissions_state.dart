@@ -24,7 +24,7 @@ class WorkshopSubmissionsState {
     this.status, this.nextCursor, this.hasLoaded = false,
     this.operation = WorkshopSubmissionsOperation.idle, this.operationSubmissionId,
     this.error, this.detailId, this.detail, this.detailError,
-    this.withdrawal = const WorkshopWithdrawalState()}) : items = List.unmodifiable(items.where((item) => item.metadata.kind != 'companion'));
+    this.withdrawal = const WorkshopWithdrawalState()}) : items = List.unmodifiable(items);
 
   final Object session;
   final List<WorkshopSubmission> items;

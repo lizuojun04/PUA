@@ -37,8 +37,7 @@ class PhoneReturnPrefController extends Notifier<bool> {
     try {
       final stored = (await SharedPreferences.getInstance()).getBool(key);
       if (stored != null && ref.mounted) state = stored;
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   Future<void> set(bool value) async {
@@ -47,8 +46,7 @@ class PhoneReturnPrefController extends Notifier<bool> {
     state = value;
     try {
       await (await SharedPreferences.getInstance()).setBool(key, value);
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 }
 
@@ -199,8 +197,7 @@ class PhoneTurnEndController extends Notifier<void> {
         sub = channel.statusChanges.listen((status) {
           if (!disposed) _onStatus(status);
         }, onError: (_) {});
-      } catch (_) {
-      }
+      } catch (_) {}
     }());
   }
 
@@ -214,7 +211,11 @@ class PhoneTurnEndController extends Notifier<void> {
       }
       for (final task in status.tasks) {
         final id = task.id, run = task.endedRunId, generation = task.endedGeneration;
-        if (id != null && id > 0 && task.sessionId != null && run != null && generation != null &&
+        if (id != null &&
+            id > 0 &&
+            task.sessionId != null &&
+            run != null &&
+            generation != null &&
             _nativeEnds.add((id, run, generation))) {
           unawaited(_nativeEnded(task));
         }
@@ -230,9 +231,7 @@ class PhoneTurnEndController extends Notifier<void> {
       if (reading != null) _retireRead(reading);
       return;
     }
-    _trace(
-      'task=${legacy.id} event=status active=${legacy.active} stopped=${legacy.stopped} paused=${legacy.paused}',
-    );
+    _trace('task=${legacy.id} event=status active=${legacy.active} stopped=${legacy.stopped} paused=${legacy.paused}');
     if (link.onStatus(legacy)) {
       final reading = _reading;
       if (reading != null) _retireRead(reading, invalidate: false);
@@ -259,15 +258,22 @@ class PhoneTurnEndController extends Notifier<void> {
     final lifetime = _lifetime;
     final client = ref.read(localConnectionProvider).value?.client;
     final generation = client?.mux.generation;
-    final companion = session.startsWith('companion:');
-    final reopen = ref.read(phoneReturnPrefProvider) && !ref.read(appForegroundProvider) && !companion;
-    final bot = !companion && ref.read(dsBotSessionFilterProvider)(HostRef.local, session);
-    final result = await ref.read(phoneChannelProvider).finishTask(
-      taskId: id, sessionId: session, host: HostRef.local.encode(), reopen: reopen,
-      runId: task.endedRunId, generation: task.endedGeneration, appOnly: bot,
-    );
-    if (companion) return;
-    if (!ref.mounted || !identical(_lifetime, lifetime) || !result.current ||
+    final reopen = ref.read(phoneReturnPrefProvider) && !ref.read(appForegroundProvider);
+    final bot = ref.read(dsBotSessionFilterProvider)(HostRef.local, session);
+    final result = await ref
+        .read(phoneChannelProvider)
+        .finishTask(
+          taskId: id,
+          sessionId: session,
+          host: HostRef.local.encode(),
+          reopen: reopen,
+          runId: task.endedRunId,
+          generation: task.endedGeneration,
+          appOnly: bot,
+        );
+    if (!ref.mounted ||
+        !identical(_lifetime, lifetime) ||
+        !result.current ||
         _nativeLatest[session] != id ||
         !identical(ref.read(localConnectionProvider).value?.client, client) ||
         !identical(client?.mux.generation, generation)) {
@@ -275,14 +281,28 @@ class PhoneTurnEndController extends Notifier<void> {
     }
     if (result.opened && result.launched && !bot) ref.read(chatRevealProvider.notifier).reveal(session);
     if (result.closed && reopen && !result.opened && !result.notified && !bot && !ref.read(appForegroundProvider)) {
-      await ref.read(notifyChannelProvider).tryShow(
-        NotifyPost(group: notifyGroup(HostRef.local, session), key: 'phone-$id', attention: true,
-          title: AppInfo.name, text: task.completion == 'completed' ? appL10n.phoneTaskResultReady : appL10n.phoneTaskEndedResult, publicText: appL10n.phoneTaskEndedResult,
-          sessionId: session, host: HostRef.local, kind: 'phone-result'),
-        stillCurrent: () => ref.mounted && identical(_lifetime, lifetime) && _nativeLatest[session] == id &&
-          !ref.read(appForegroundProvider) && identical(ref.read(localConnectionProvider).value?.client, client) &&
-          identical(client?.mux.generation, generation),
-      );
+      await ref
+          .read(notifyChannelProvider)
+          .tryShow(
+            NotifyPost(
+              group: notifyGroup(HostRef.local, session),
+              key: 'phone-$id',
+              attention: true,
+              title: AppInfo.name,
+              text: task.completion == 'completed' ? appL10n.phoneTaskResultReady : appL10n.phoneTaskEndedResult,
+              publicText: appL10n.phoneTaskEndedResult,
+              sessionId: session,
+              host: HostRef.local,
+              kind: 'phone-result',
+            ),
+            stillCurrent: () =>
+                ref.mounted &&
+                identical(_lifetime, lifetime) &&
+                _nativeLatest[session] == id &&
+                !ref.read(appForegroundProvider) &&
+                identical(ref.read(localConnectionProvider).value?.client, client) &&
+                identical(client?.mux.generation, generation),
+          );
     }
   }
 

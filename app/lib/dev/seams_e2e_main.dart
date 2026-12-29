@@ -1,4 +1,3 @@
-//   {"url": "http://127.0.0.1:38095", "token": "…"}
 import 'dart:convert';
 import 'dart:io';
 

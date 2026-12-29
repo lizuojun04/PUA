@@ -1,8 +1,3 @@
-/* Native SPreset App page evaluator. Independent protocol implementation.
- * Source contract: starowo/starowo.github.io@53bd585da14248ba10baaede7fc7ed0cebe1eeeb.
- * Install once in the SAME persistent page as the user's script and localStorage.
- * It never loads regex_bind/inject.js or any other third-party source.
- */
 (() => {
   const sessions = new Map();
   const definitions = new Map();
@@ -10,9 +5,6 @@
   const registrations = new Map();
   let activeIdentifiers = new Set();
   let registryTail = Promise.resolve();
-  // This independent public surface mirrors ST's registration receiver. User
-  // callbacks must see a registration instance, not the returned definition
-  // object or the page global. Private storage leaves own script fields free.
   class ToolDefinition {
     #values;
     constructor(name, displayName, description, parameters, action, formatMessage, shouldRegister, stealth) {
@@ -49,8 +41,6 @@
     return value;
   }
   function compileSync(source, logger) {
-    // ChatSquash uses direct eval, so statement completion and declaration
-    // syntax differ from the parenthesized expression compilers elsewhere.
     const value = Function('console', 'source', 'return eval(source);')(logger, String(source ?? ''));
     if (typeof value !== 'function') throw new TypeError('SPreset script must evaluate to a function.');
     return value;
@@ -86,8 +76,6 @@
     }
     return logger;
   }
-  // Snapshot a bounded number of own data properties. Do not invoke getters
-  // or serialize an unbounded object merely to discover that it is too large.
   function logValue(value, budget, depth = 0, seen = new Set()) {
     if (++budget.nodes > 500 || depth > 6) {
       budget.truncated++;
@@ -115,8 +103,6 @@
         return descriptor && 'value' in descriptor ? logValue(descriptor.value, budget, depth + 1, seen) : '[Accessor]';
       };
       if (Array.isArray(value)) {
-        // Reuse Array.from's ToLength semantics for the count as well, with
-        // the original one property read and one numeric conversion.
         const length = Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.trunc(+value.length) || 0));
         budget.truncated += Math.max(0, length - 50);
         result = Array.from({length: Math.min(length, 50)}, (_, index) => own(String(index)));
@@ -125,8 +111,6 @@
         budget.truncated += Math.max(0, keys.length - 50);
         const entries = [];
         for (const key of keys.slice(0, 50)) {
-          // Omit the entire slot before reading its value or constructing a
-          // snapshot. Truncating a key could collide with another real key.
           if (key.length > 8192) {
             budget.truncated++;
             continue;
@@ -174,9 +158,6 @@
   }
   function evaluate(request, signal) {
     if (request.kind !== 'toolRegistry') return evaluateNow(request, signal);
-    // shouldRegister awaits the receiver. Keep sync/read/refresh in invocation
-    // order so another registry RPC cannot replace its active set or entries
-    // halfway through enumeration. Other script evaluation is independent.
     const result = registryTail.then(() => evaluateNow(request, signal));
     registryTail = result.then(() => {}, () => {});
     return result;
@@ -222,8 +203,6 @@
           if (!desired.has(name) || desired.get(name).uuid !== registered.uuid) registrations.delete(name);
         }
         for (const [name, current] of desired) {
-          // The original registry does not replace an existing same-name,
-          // same-UUID registration, even when its evaluated code changed.
           if (!registrations.has(name)) {
             const definition = current.retained.definition;
             const receiver = new ToolDefinition(name, definition.displayName || name, definition.description,
@@ -281,8 +260,6 @@
       session.sink.request = request;
       session.sink.capture = capture;
       if (request.stage === 'OutputPreprocessing') {
-        // JS state can contain functions, Maps, cycles or page objects. Keep it
-        // in this realm rather than pretending it can round-trip through JSON.
         args[0].state = session.state;
         value = await session.callback(...args);
         if (value && typeof value === 'object' && value.state !== undefined) session.state = value.state;
@@ -297,9 +274,6 @@
     } else {
       throw new TypeError(`Unknown SPreset evaluation kind: ${request.kind}`);
     }
-    // A completed action may already have committed effects even if a late
-    // cancellation arrived. The App must keep its real bridge receipt facts;
-    // this evaluator does not invent committed=false for arbitrary JS.
     return { requestId: request.requestId, value: copy(value), isUndefined: value === undefined,
       arguments: copy(args), scriptLogs: capture.logs, scriptLogsDropped: capture.dropped,
       scriptLogValuesTruncated: capture.truncatedValues };
@@ -307,9 +281,6 @@
   globalThis.DshSPresetPageRuntime = Object.freeze({
     evaluate,
     releaseSession(sessionId) { sessions.delete(sessionId); },
-    // Call when the active preset/page is replaced, after settling old host
-    // RPCs. This does not stop already executing JS. Keep closures on normal
-    // generation completion; release only that generation's session entries.
     resetPreset() { sessions.clear(); definitions.clear(); registrations.clear(); activeIdentifiers.clear(); },
   });
 })();

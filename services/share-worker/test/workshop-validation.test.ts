@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { WorkshopArchive, inflate, nameAlias, strictJson } from '../src/workshop-archive';
 import { validatePack, validatePet } from '../src/workshop-pack';
 import { validatePng } from '../src/workshop-png';
-import { BASE_META, chunk, companion, metaFor, pet, petManifest, png, zip } from './workshop-fixtures';
+import { BASE_META, chunk, metaFor, pet, petManifest, png, zip } from './workshop-fixtures';
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../../app/test/pets/fixtures/${name}.json`, import.meta.url), 'utf8'));
 const accepted = (f: () => unknown) => { try { f(); return true; } catch { return false; } };
 
@@ -39,30 +39,10 @@ it('validates actual deflate EOF and cap, not a declared ZIP size', () => {
 });
 it('reconstructs every RGBA pixel and validates the pack references/geometry', () => {
   expect(validatePng(png(7, 3))).toMatchObject({ pixels: 21, rgbaSum: 21 * 510 });
-  const bytes = pet(); expect(validatePack(bytes, metaFor(bytes), 6)).toMatchObject({ sheets: 1, files: 2 });
+  const bytes = pet(); expect(validatePack(bytes, metaFor(bytes))).toMatchObject({ sheets: 1, files: 2 });
   const pack = petManifest(); pack.animations.idle.frames[0]!.i = 1;
   const bad = pet(pack); expect(() => validatePet(bad, metaFor(bad))).toThrow('sheet_frame_bounds');
   expect(() => validatePet(bytes, { ...metaFor(bytes), author: 'someone else' })).toThrow('pack_metadata_mismatch');
-});
-it('rejects runtime, unsafe/missing references and future/unknown moc formats', () => {
-  const good = companion(); expect(validatePack(good, metaFor(good, { kind: 'companion' }), 6)).toMatchObject({ mocVersions: [6] });
-  for (const options of [{ runtime: true }, { reference: '../sample.moc3' }, { reference: 'https://example.org/a.moc3' }, { version: 7 }, { version: 0 }]) {
-    const bytes = companion(options); expect(() => validatePack(bytes, metaFor(bytes, { kind: 'companion' }), 6)).toThrow();
-  }
-});
-it('takes Live2D-sized textures by their header: 4096 and 8192 a side pass, larger or not a PNG fails', () => {
-  const texture = (side: number) => {
-    const head = Buffer.alloc(13); head.writeUInt32BE(side); head.writeUInt32BE(side, 4); head[8] = 8; head[9] = 6;
-    return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IEND', Buffer.alloc(0))]);
-  };
-  for (const side of [4096, 8192]) {
-    const bytes = companion({ texture: texture(side) });
-    expect(validatePack(bytes, metaFor(bytes, { kind: 'companion' }), 6)).toMatchObject({ mocVersions: [6] });
-  }
-  const huge = companion({ texture: texture(8193) });
-  expect(() => validatePack(huge, metaFor(huge, { kind: 'companion' }), 6)).toThrow('png_decoded_size');
-  const jpegNamedPng = companion({ texture: Buffer.alloc(64, 0xff) });
-  expect(() => validatePack(jpegNamedPng, metaFor(jpegNamedPng, { kind: 'companion' }), 6)).toThrow('png_header');
 });
 it('refuses hidden extras instead of publishing local secrets or settings', () => {
   const bytes = pet(petManifest(), [['private.json', Buffer.from('{"synthetic":"not-for-publication"}')]]);
@@ -94,7 +74,7 @@ it('validates theme packs, referenced PNGs/fonts, and rejects undeclared extras'
     ['paper-bg.png', png(4, 4)],
     ['reading.otf', otfFont],
   ]);
-  expect(validatePack(good, metaFor(good, { kind: 'theme' }), 6)).toMatchObject({ files: 3 });
+  expect(validatePack(good, metaFor(good, { kind: 'theme' }))).toMatchObject({ files: 3 });
 
   const withExtra = zip([
     ['theme.json', Buffer.from(JSON.stringify(themeManifest))],
@@ -102,17 +82,17 @@ it('validates theme packs, referenced PNGs/fonts, and rejects undeclared extras'
     ['reading.otf', otfFont],
     ['secret.txt', Buffer.from('nope')],
   ]);
-  expect(() => validatePack(withExtra, metaFor(withExtra, { kind: 'theme' }), 6)).toThrow('theme_extra_file');
+  expect(() => validatePack(withExtra, metaFor(withExtra, { kind: 'theme' }))).toThrow('theme_extra_file');
 
   const missingHeroImage = zip([
     ['theme.json', Buffer.from(JSON.stringify({ ...themeManifest, surfaces: { preset: 'paper' }, typography: {}, emptyState: { heroStyle: 'customImage' } }))],
   ]);
-  expect(() => validatePack(missingHeroImage, metaFor(missingHeroImage, { kind: 'theme' }), 6)).toThrow('theme_schema');
+  expect(() => validatePack(missingHeroImage, metaFor(missingHeroImage, { kind: 'theme' }))).toThrow('theme_schema');
 
   const unknownKey = zip([
     ['theme.json', Buffer.from(JSON.stringify({ ...themeManifest, surfaces: { preset: 'paper' }, typography: {}, extraField: true }))],
   ]);
-  expect(() => validatePack(unknownKey, metaFor(unknownKey, { kind: 'theme' }), 6)).toThrow('theme_schema');
+  expect(() => validatePack(unknownKey, metaFor(unknownKey, { kind: 'theme' }))).toThrow('theme_schema');
 });
 it.each([
   { name: 'root image without a public preview', prefix: '', preview: false },
@@ -131,7 +111,7 @@ it.each([
   const bytes = zip(members);
   expect(validatePack(bytes, metaFor(bytes, {
     kind: 'theme', previewSource: preview ? 'theme-preview' : undefined,
-  }), 6)).toMatchObject({
+  }))).toMatchObject({
     files: members.length,
     expandedBytes: members.reduce((sum, [, data]) => sum + data.length, 0),
   });
@@ -146,7 +126,7 @@ it('accepts the theme seam fields and rejects out-of-range values, unknown enums
   const webp = webpOf(64, 64);
   const theme = (manifest: object, files: [string, Uint8Array][] = []) => {
     const bytes = zip([['theme.json', Buffer.from(JSON.stringify({ ...base, ...manifest }))], ...files]);
-    return () => validatePack(bytes, metaFor(bytes, { kind: 'theme' }), 6);
+    return () => validatePack(bytes, metaFor(bytes, { kind: 'theme' }));
   };
   expect(theme({
     palette: { seed: '#2B6A58', light: { link: '#1A5FB4', rule: '#802B6A58', patternInk: '#14322A' }, dark: { sendButton: '#7FC7B0', cardFill: '#CC1A2521', danger: '#FF6B6B', syntaxKeyword: '#E0A458', syntaxComment: '#997F8A80' } },

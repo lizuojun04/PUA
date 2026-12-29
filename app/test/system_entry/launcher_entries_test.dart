@@ -85,12 +85,6 @@ void main() {
       }
     });
 
-    test('old room tasks and assistant shortcuts are inactive', () {
-      for (final kind in ['companion_task', 'companion_assistant']) {
-        expect(LauncherEntry.parse({'kind': kind, 'taskId': 'a', 'taskRev': 1}), isNull);
-      }
-    });
-
     test('anything else is dropped', () {
       expect(LauncherEntry.parse(null), isNull);
       expect(LauncherEntry.parse({'kind': 'chat'}), isNull);

@@ -720,7 +720,6 @@ void main() {
         await settle(tester);
         bool vertical() =>
             tester.widget<WebViewWidget>(find.byType(WebViewWidget)).platform.params.gestureRecognizers.any((f) {
-              // Factory.type is the declared type: build one to see.
               final recognizer = f.constructor();
               recognizer.dispose();
               return recognizer is VerticalDragGestureRecognizer;

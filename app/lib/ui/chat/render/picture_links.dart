@@ -10,12 +10,9 @@ bool pictureLink(String url) {
   return path != null && _picture.hasMatch(path);
 }
 
-// Source offsets are needed only for automatic previews. Ask the same parser
-// as the renderer which destinations are real links, and which share a paragraph.
 class PictureLinks {
   PictureLinks(this.source, MarkdownHtml html) {
     if (!source.contains('](') || !_possible.hasMatch(source)) return;
-    // A stable marker keeps an appended streaming tail from changing earlier spans.
     const marker = 'pua-picture-preview-';
     if (decodeEntities(source).contains(marker)) return;
     final probe = source.replaceAllMapped(_start, (m) => '${m[0]}$marker${m.end}/');

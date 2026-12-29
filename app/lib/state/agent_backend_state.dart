@@ -146,7 +146,6 @@ final activeAgentBackendProvider = Provider<String?>((ref) {
   return installed.where((a) => !a.signInMissing).firstOrNull?.id ?? installed.firstOrNull?.id;
 });
 
-// System notifications and local tools address sessions by ID without a backend key.
 final sessionEntryProvider = Provider.autoDispose<void>((ref) {
   HostRef? host;
   String? pending;
@@ -562,8 +561,6 @@ class AgentChatController extends Notifier<AgentChatView> {
     if (channel == null) return false;
     final filling = _fill(generation);
     try {
-      // An explicit wake can join a running session in the same Host request.
-      // Passive restores must remain read-only when the session is asleep.
       final explicit = wake == _Wake.always;
       final canPreview = !explicit && _previewBeforeWake;
       final early = canPreview && !(ref.read(hostProjectionProvider).value?.live.any((row) => row.key == _key) ?? false)

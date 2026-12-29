@@ -1,21 +1,3 @@
-// pua web island runtime (docs/design/plugin-seams.md §6). Injected by the
-// app's IslandHandle after every load, right after the read-only
-// `assets/web/dsh_web_open.js` (its __dshAppOpen does the session hop and the
-// settings / panel / right-sidebar clicks). Idempotent per document.
-//
-//   window.__dshGoIsland.init(cfg)     once per load: navigate, find the slot,
-//                                      hide everything else, report `ready`
-//   window.__dshGoIsland.setTheme(t)   App light/dark, accent, tokens
-//   window.__dshGoIsland.setInsets(i)  {top, bottom} CSS px the frame keeps clear
-//
-// Messages go to the app's `DshGoIsland` channel as JSON, `t` is the type:
-//   ready {slot, cell, release, found}     empty / error {slot, code, detail}
-//   size {h}     hit {rects, dpr}     link {url}     session {id}
-//
-// Only marks official nodes with data-pua-island attributes (island.css
-// reacts to them) and clicks official controls; never removes, moves or
-// restyles them otherwise. The channel is visible to every frame on the page:
-// the app treats whatever arrives as untrusted.
 (function () {
   if (window.__dshGoIsland) return;
 
@@ -25,11 +7,11 @@
 
   var st = {
     cfg: null,
-    phase: 'idle', // idle → opening → waiting → ready | failed
+    phase: 'idle',
     slotEl: null,
     frame: null,
     marked: [],
-    baseline: null, // <body> children before ready: never shown as layers
+    baseline: null,
     theme: null,
     insets: { top: 0, bottom: 0 },
     lastSize: -1,
@@ -44,27 +26,20 @@
     touchedAt: 0,
   };
 
-  // What happened on the way to ready (inspect().trace): a failed island
-  // says which step missed.
   var t0 = Date.now();
   var trace = [];
   function step(name) {
     if (trace.length < 40) trace.push((Date.now() - t0) + ' ' + name);
   }
 
-  // The last ready / empty / error this page said: said again under a newer
-  // load id when the app injects into the same document twice.
   var terminal = null;
 
   function post(msg) {
-    // A page on its way out (a hop's reload) has nothing more to say.
     if (st.leaving) return;
     if (msg && (msg.t === 'ready' || msg.t === 'empty' || msg.t === 'error')) terminal = msg;
     if (msg && msg.t !== 'size' && msg.t !== 'hit') {
       step('post ' + msg.t + (msg.code ? ' ' + msg.code : '') + (msg.detail ? ' ' + String(msg.detail).slice(0, 80) : ''));
     }
-    // Which load of the page this is (the app drops what a page it already
-    // navigated away from still says).
     if (msg && st.cfg && st.cfg.load != null) msg.load = st.cfg.load;
     try {
       if (window[CHANNEL]) window[CHANNEL].postMessage(JSON.stringify(msg));
@@ -75,8 +50,6 @@
     return new Promise(function (r) { setTimeout(r, ms); });
   }
 
-  // The next frame, or 50 ms when the page draws no frames (a WebView that
-  // is laid out but not on screen yet).
   function nextFrame(fn) {
     var done = false;
     var run = function () { if (!done) { done = true; fn(); } };
@@ -101,7 +74,6 @@
     return (el.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
-  // What a control goes by: its aria-label, own text, or a leaf's text.
   function namesOf(n) {
     var names = [n.getAttribute('aria-label') || '', text(n)];
     var leaves = n.querySelectorAll('*');
@@ -111,8 +83,6 @@
     return names;
   }
 
-  // Same matching as dsh_web_open.js: a name equal to a label, or starting
-  // with it and a space.
   function byName(root, selector, labels) {
     if (!root || !labels || !labels.length) return null;
     var nodes = root.querySelectorAll(selector);
@@ -129,10 +99,6 @@
     return null;
   }
 
-  // Every control under [root] that goes by exactly one of [labels] (a
-  // longer name starting with one is another control). A match inside
-  // another (a menu row and its button) is the same control: the innermost
-  // one counts, a click on it reaches both.
   function allByExactName(root, selector, labels) {
     var hits = [];
     if (!root || !labels || !labels.length) return hits;
@@ -158,9 +124,6 @@
     return false;
   }
 
-  // The one control under [root] by exactly one of [names], waiting up to
-  // [ms] for it: null when there is none, 'two' when more than one goes by
-  // the name (which is which can't be told).
   async function onlyByName(root, selector, names, ms) {
     var found = await waitFor(function () {
       var hits = allByExactName(typeof root === 'function' ? root() : root, selector, names);
@@ -170,10 +133,6 @@
     return found.length > 1 ? 'two' : found[0];
   }
 
-  // Whether pua-bridge reports another entry of [slot] than this
-  // island's cell under one of [names]: a name that doesn't tell the two
-  // apart, even when only one of them is drawn. Without the bridge (or its
-  // labels) only the controls on the page are compared.
   function namedElsewhere(slot, names) {
     var bridge = window.__dshGoBridge;
     var cell = st.cfg && st.cfg.cell;
@@ -188,13 +147,11 @@
     }
   }
 
-  // aria-current set, and not "false": the page says this control is where it is.
   function isCurrent(el) {
     var v = el.getAttribute('aria-current');
     return v !== null && v !== 'false';
   }
 
-  // The first box an outlet draws (what changes when another entry is drawn there).
   function drawnIn(slot) {
     var slotEl = findSlot(slot);
     return slotEl ? firstBoxChild(slotEl) : null;
@@ -218,7 +175,6 @@
     try { return (window.__DSH_BOOT__ && window.__DSH_BOOT__.release && window.__DSH_BOOT__.release.version) || null; } catch (e) { return null; }
   }
 
-  // ---- marks ---------------------------------------------------------------
 
   function addMark(el, word) {
     var v = el.getAttribute(MARK) || '';
@@ -239,10 +195,7 @@
     st.marked = [];
   }
 
-  // ---- finding the slot ----------------------------------------------------
 
-  // An outlet with something on screen: an element child with a box, looking
-  // through nested display: contents wrappers.
   function rendered(el, depth) {
     if (!el || depth > 4) return false;
     for (var c = el.firstElementChild; c; c = c.nextElementSibling) {
@@ -268,8 +221,6 @@
 
   function findSlot(slot) {
     var all = outlets(slot);
-    // Cordis draws one same-named outlet per business card. A page with
-    // business keys must not show another card when this target is absent.
     var keyedCordis = slot === 'tool.view.cordis' && document.querySelector('[data-cordis-business-view]');
     for (var i = 0; i < all.length; i++) {
       if (keyedCordis) {
@@ -281,10 +232,6 @@
     return null;
   }
 
-  // rc.4's right pane draws every open tab (in every split pane) through the
-  // one `sidebar.right.pane.tab` slot, each inside its tab's body
-  // (`data-sidebar-right-tab="<tab id>"`): once the tab this island opened is
-  // known, only the outlet in that tab is its own.
   var RIGHT_TAB = 'data-sidebar-right-tab';
 
   function ownTab(outlet, slot) {
@@ -300,8 +247,6 @@
     return false;
   }
 
-  // An island of several slots (`slots`, stretch 'common': the chat page's
-  // 「插件」 sheet) shows every one of them that has something on screen.
   function slotsOf(cfg) {
     return cfg && cfg.slots && cfg.slots.length ? cfg.slots : [cfg.slot];
   }
@@ -320,7 +265,6 @@
     return findSlots(cfg)[0] || null;
   }
 
-  // The nearest box holding all of [els].
   function commonFrame(els) {
     var chain = [];
     for (var p = els[0]; p && p !== document.body; p = p.parentElement) chain.push(p);
@@ -341,7 +285,6 @@
     return /(auto|scroll|overlay)/.test(cs.overflowY) && el.clientHeight > 0;
   }
 
-  // Nearest ancestor that lays out boxes (the outlet is display: contents).
   function boxParent(el) {
     var p = el.parentElement;
     while (p && p !== document.body && getComputedStyle(p).display === 'contents') p = p.parentElement;
@@ -364,22 +307,17 @@
     if (stretch === 'none') return null;
     if (stretch === 'child') return firstBoxChild(slotEl);
     if (stretch === 'parent') return boxParent(slotEl);
-    // 'scroller': the nearest scrolling ancestor, else the box parent.
     for (var p = slotEl.parentElement; p && p !== document.body; p = p.parentElement) {
       if (scrollable(p)) return p;
     }
     return boxParent(slotEl);
   }
 
-  // Marks the frame, the wrappers between it and the outlet, their siblings
-  // (out of the layout) and the frame's ancestors (no transforms).
   function mark(slotEl, frame) {
     clearMarks();
     addMark(slotEl, 'shown');
     if (!frame) return;
     addMark(frame, 'frame');
-    // An official container (not the plugin's own root) lays the slot out
-    // as a plain block: a centring flex row would shrink and shift it.
     if (!slotEl.contains(frame)) addMark(frame, 'block');
     if (frame.contains(slotEl) && frame !== slotEl) {
       var path = [];
@@ -403,9 +341,6 @@
     }
   }
 
-  // Several outlets in one frame: every wrapper on the way to any of them
-  // stays (as a plain block), everything else between them goes, so their
-  // entries stack in page order (the header's, then the composer's).
   function markMany(slotEls, frame) {
     clearMarks();
     var path = [];
@@ -467,8 +402,6 @@
     return true;
   }
 
-  // React re-renders can replace the marked nodes: re-mark on the next frame
-  // whenever the outlet or the frame left the document.
   function scheduleReapply() {
     if (st.reapplyQueued || st.phase !== 'ready') return;
     st.reapplyQueued = true;
@@ -492,10 +425,6 @@
     });
   }
 
-  // Menus and popovers the island's content opens are portals on <body>:
-  // anything that arrives there after ready is shown.
-  // Only right after a touch or key inside the island: the client's own
-  // popups (onboarding, update prompts) arrive the same way and stay hidden.
   var LAYER_WINDOW = 3000;
 
   function layerRoots() {
@@ -526,18 +455,12 @@
         if (fresh) {
           if (!c.getAttribute(MARK)) addMark(c, 'layer');
         } else {
-          // Arrived on its own: part of the official page from now on.
           st.baseline.push(c);
         }
       }
     }
   }
 
-  // The official client makes everything outside an open modal inert (a
-  // dialog, the narrow layout's sidebar drawer, a first-run notice): the
-  // island's frame can sit under one and take no touches. In island mode no
-  // official UI is visible or reachable, so the island's own chain is never
-  // inert.
   function uninert() {
     var keep = st.frame || st.slotEl;
     if (!keep) return;
@@ -569,7 +492,6 @@
     }, true);
   });
 
-  // ---- size (panel) and hit regions (overlay) -------------------------------
 
   function contentHeight() {
     var frame = st.frame;
@@ -608,8 +530,6 @@
 
   var MAX_RECTS = 16;
 
-  // Boxes that take touches under [el]: what an overlay island reports so the
-  // app passes every other touch to the native UI underneath.
   function collectRects(el, depth, out) {
     if (!el || depth > 5) return;
     for (var c = el.firstElementChild; c; c = c.nextElementSibling) rectsOf(c, depth, out);
@@ -621,7 +541,6 @@
     if (cs.display === 'none' || cs.visibility === 'hidden') return;
     var r = c.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) return;
-    // A full-screen container that lets touches through: look inside.
     if (cs.pointerEvents === 'none' || r.width * r.height > window.innerWidth * window.innerHeight * 0.8) {
       return collectRects(c, depth + 1, out);
     }
@@ -630,7 +549,6 @@
 
   function mergeRects(rects) {
     while (rects.length > MAX_RECTS) {
-      // Union the two closest boxes.
       var best = null;
       for (var i = 0; i < rects.length; i++) {
         for (var j = i + 1; j < rects.length; j++) {
@@ -650,7 +568,7 @@
   function reportHits() {
     if (st.phase !== 'ready' || !st.cfg || st.cfg.mode !== 'overlay') return;
     var now = Date.now();
-    var wait = 100 - (now - st.hitAt); // ≤ 10 Hz
+    var wait = 100 - (now - st.hitAt);
     if (wait > 0) {
       if (!st.hitTimer) st.hitTimer = setTimeout(function () { st.hitTimer = 0; reportHits(); }, wait);
       return;
@@ -667,8 +585,6 @@
     post({ t: 'hit', rects: rects, dpr: window.devicePixelRatio || 1 });
   }
 
-  // Track moving/animating overlay panels and portals during active interaction
-  // or animation windows, then stop completely when idle instead of polling.
   function bumpHitWindow(ms) {
     if (st.phase !== 'ready' || !st.cfg || st.cfg.mode !== 'overlay') return;
     var until = Date.now() + (ms || LAYER_WINDOW);
@@ -685,7 +601,6 @@
     }
   }
 
-  // ---- theme -----------------------------------------------------------------
 
   function themeStyle() {
     var s = document.getElementById('pua-island-theme');
@@ -715,13 +630,11 @@
     enforceScheme();
   }
 
-  // DSH picks its light / dark tokens with body[data-ds-dark-theme]; a user
-  // who set DSH Web to a fixed mode still gets the App's here.
   function enforceScheme() {
     if (!st.theme || !document.body) return;
     var want = !!st.theme.dark;
     if (document.body.hasAttribute('data-ds-dark-theme') !== want) {
-      if (st.darkGuard++ > 20) return; // never fight the page in a loop
+      if (st.darkGuard++ > 20) return;
       document.body.toggleAttribute('data-ds-dark-theme', want);
     }
   }
@@ -744,7 +657,6 @@
     s.textContent = css;
   }
 
-  // ---- navigation -------------------------------------------------------------
 
   var labels = {};
 
@@ -756,16 +668,7 @@
     return document.querySelector('[data-slot="main"]');
   }
 
-  // A plugin's settings section (rc.4): the settings dialog's one `nav` lists the
-  // sections as buttons by their label, with no id; the active one is
-  // aria-current and `settings.section` draws it (the first section until
-  // one is picked). The client keeps the active section in memory only, so
-  // there is no id to read back: the one button by exactly its name, no
-  // other section the bridge reports under that name, then that button
-  // current and the section drawn changed. Anything less is a miss.
   async function openSettingsSection(names) {
-    // Occupancy may have been reported in another locale or before a rename.
-    // This WebView's live label belongs to the exact requested package/cell.
     var bridge = window.__dshGoBridge;
     var cfg = st.cfg || {};
     if (bridge && bridge.occupants) {
@@ -786,10 +689,6 @@
     return pressUntilCurrent('section', nav, function () { return allByExactName(dialog, 'nav button', names); }, 'settings.section');
   }
 
-  // Presses [control] (unless it is current already) and waits for the page
-  // to say so: the one control by the name ([again] finds them anew) is
-  // current, and [slot] draws something else than before (or drew it
-  // already).
   async function pressUntilCurrent(what, control, again, slot) {
     var before = drawnIn(slot);
     if (isCurrent(control) && before) return hit(what, 'already current');
@@ -802,8 +701,6 @@
     return ok ? hit(what, 'current') : miss(what, 'not current after the click');
   }
 
-  // rc.1 settings uses React-generated ids, but keeps the entry id verbatim
-  // in aria-controls and confirms selection with aria-selected + a visible panel.
   async function openSettingsPlugin(cell) {
     var dialog = await waitFor(function () { return document.querySelector('[data-shortcut-modal="settings"]'); }, 2000);
     if (!dialog) return miss('settings-plugin', 'no settings');
@@ -814,7 +711,6 @@
     };
     var tab = await waitFor(function () { return tabs()[0]; }, 1500);
     if (!tab) {
-      // The client omits tab controls when there is exactly one registered tab.
       var occupants = window.__dshGoBridge.occupants('settings.plugins.tab');
       return occupants.length === 1 && occupants[0].cell === cell && !!findSlot('settings.plugins.tab');
     }
@@ -843,7 +739,6 @@
       if (c) return c;
       var back = byName(root, 'button', labels.pluginsBack);
       if (back) back.click();
-      // Bundles past the first few sit behind a group's 更多.
       var more = byName(root, 'button', labels.more);
       if (more) more.click();
       return null;
@@ -865,14 +760,6 @@
     return true;
   }
 
-  // A sidebar panel (`main`, rc.4): its row in the sidebar's panel list (the
-  // sidebar's `nav`), a button by its label (aria-label), with no id; the
-  // active one is aria-current="page" and `main` draws it (the conversation
-  // until a panel is picked). The layout keeps the active panel in memory
-  // only, so there is no id to read back: the one row by exactly its name
-  // (a conversation titled the same is not a row), no other panel the
-  // bridge reports under that name, then that row current and `main`
-  // drawing something else. Anything less is a miss.
   async function openPanel(names) {
     if (namedElsewhere('sidebar.panellist', names)) return miss('panel', 'another panel by its name');
     var row = await onlyByName(sidebar, 'nav button', names, 8000);
@@ -881,14 +768,6 @@
     return pressUntilCurrent('panel', row, function () { return allByExactName(sidebar(), 'nav button', names); }, 'main');
   }
 
-  // A right pane tab (rc.4). pua-bridge opens it by its type id (our
-  // cell) through the client's own sidebarRight service and answers once
-  // that kind is the active tab: that is the identity, and a bridge that
-  // can't is not second-guessed by name. Without the bridge's openTab (an
-  // older bridge): the one guide entry by exactly its name, whose kind
-  // (`data-sidebar-right-guide-entry`) the pane must then record as its
-  // active tab. Either way the island shows that tab's own outlet
-  // ([ownTab]), not another pane's.
   async function openRightbarTab(names) {
     var bridge = window.__dshGoBridge;
     var cell = st.cfg && st.cfg.cell;
@@ -928,9 +807,6 @@
     return hit('tab', kind + ' is the active tab');
   }
 
-  // The active tab of this conversation's right pane, as the client records
-  // it (rc.4: localStorage `dsh.sidebar-right.v1.<session>`, written on
-  // every change; the active pane's active tab): {id, kind}, or null.
   var PANE_STORE = 'dsh.sidebar-right.v1.';
 
   function activeTab() {
@@ -948,18 +824,6 @@
     }
   }
 
-  // A conversation view (conversation.view, rc.4): its tab in the View row,
-  // or its row under 「更多会话视图」. Tabs carry no ids, so a name only picks
-  // the control to press: the one control that goes by exactly one of the
-  // view's names; none when two do (which is which can't be told). What says
-  // which view is on screen is the client's own record: picking a view
-  // stores its id in the conversation's state (`setView`, at once in
-  // localStorage `dsh.conversation.<id>` `view`) and the slot draws the view
-  // stored there. So the view counts as open only when that id is the cell
-  // asked for, the slot draws something new (or did already, under that
-  // id), and the row's selected tab, if any, is the one by its name.
-  // Anything less is a miss, and the island falls back to DSH Web: never
-  // another view shown under this one's name.
   async function openView(view) {
     var id = view && typeof view.id === 'string' ? view.id : '';
     var names = (view && view.names) || [];
@@ -985,9 +849,7 @@
     if (tabs.length > 1) return viewMiss('two tabs by its name');
     var tab = tabs[0] || null;
     var on = selected();
-    // On screen already (the person left it there, or an earlier try).
     if (storedBefore === id && before && (tab ? on === tab : !on)) return viewOpen(id, 'already');
-    // Selected under its name, but the client has another view (or none) stored.
     if (tab && on === tab) return viewMiss('selected tab stored as ' + storedBefore);
     if (tab) {
       tab.click();
@@ -1010,13 +872,12 @@
     step('view clicked');
     var verdict = await waitFor(function () {
       var stored = storedView();
-      // Another id stored by this click: another view went by this name.
       if (stored !== undefined && stored !== storedBefore && stored !== id) return 'stored as ' + stored;
       if (stored !== id) return null;
       var now = current();
       if (!now || now === before) return null;
       var shown = selected();
-      if (!shown) return 'ok'; // picked from the menu: no tab of its own
+      if (!shown) return 'ok';
       var mine = named();
       return mine.length === 1 && mine[0] === shown ? 'ok' : null;
     }, 2500);
@@ -1035,13 +896,8 @@
     return false;
   }
 
-  // Picking a view makes DSH Web remember it for the conversation
-  // (localStorage `dsh.conversation.<id>`): the person's own choice goes
-  // back once ours is on screen, and again on the way out.
   var VIEW_STORE = 'dsh.conversation.';
 
-  // The view the client has stored for this island's conversation: its id,
-  // null for none, undefined when it can't be read.
   function storedView() {
     var session = st.cfg && st.cfg.target && st.cfg.target.session;
     if (!session) return undefined;
@@ -1064,9 +920,6 @@
     } catch (e) {}
   }
 
-  // Once the view is on screen, only the id it went by goes back (the
-  // client writes it again with the rest of its state); a different choice
-  // stored since (another DSH Web on the same storage) stays.
   function restoreViewPreference() {
     var kept = st.viewPref;
     if (!kept) return;
@@ -1080,7 +933,6 @@
     } catch (e) {}
   }
 
-  // target: {session?, web?: <__dshAppOpen target>, then?: {settings|plugin|panel|rightbar|view}}
   var HOP = 'pua-island-hop';
 
   function storedSession() {
@@ -1091,14 +943,6 @@
     }
   }
 
-  // target: {session?, web?: <__dshAppOpen target>, then?: {settings|plugin|panel|rightbar}}.
-  // Resolves 'hop' when the page is about to reload into the conversation
-  // (the open bridge picks the target up after the reload, and so do we).
-  // Selects [sessionId] the way the open bridge does (the stored selection
-  // the client restores at boot) and loads the page again. Not with
-  // location.reload(): with a fragment in the URL the WebView takes that as
-  // a same-document navigation and nothing reloads, so a query makes it a
-  // new load.
   function hopTo(sessionId, hopId) {
     try {
       localStorage.setItem('dsh.sessions.current', JSON.stringify({ sessionId: sessionId }));
@@ -1114,9 +958,6 @@
     return true;
   }
 
-  // target: {session?, web?: <__dshAppOpen target>, then?: {settings|plugin|panel|rightbar}}.
-  // Resolves 'hop' when the page is about to load again with the
-  // conversation selected (init starts over on the next load).
   async function navigate(target, attempt) {
     target = target || {};
     step('navigate#' + attempt + ' ' + JSON.stringify(target).slice(0, 120));
@@ -1128,8 +969,6 @@
       if (hopped) sessionStorage.removeItem(HOP);
     } catch (e) {}
     if (hopped) st.hopsSeen = true;
-    // Whatever the open bridge is still doing (a target another page left
-    // in this tab's sessionStorage).
     if (window.__dshAppOpening) {
       try { await window.__dshAppOpening; } catch (e) {}
     }
@@ -1137,13 +976,10 @@
       if (storedSession() !== target.session && !st.hopsSeen) {
         if (hopTo(target.session, hopId)) return 'hop';
       }
-      // The client restores the stored conversation at boot, sometimes
-      // slowly on a first start: wait for it.
       var shown = await waitFor(function () {
         return document.querySelector('[data-slot="conversation.session"]');
       }, attempt === 0 ? 6000 : 2000);
       step('conversation ' + (shown ? 'on screen' : 'missing'));
-      // Stored but not restored: one more load, as the open bridge does.
       if (!shown && !st.hopsSeen && hopTo(target.session, hopId)) return 'hop';
     }
     if (web && Object.keys(web).length && window.__dshAppOpen) {
@@ -1165,19 +1001,12 @@
     return true;
   }
 
-  // ---- probe -------------------------------------------------------------------
 
-  // A probe island (no slot shown): load the page so pua-bridge's browser
-  // half reports this boot graph's occupancy, then let the app destroy it.
-  // The bridge reports on its own shortly after boot; report() only makes
-  // it sooner, so neither its absence nor a slow answer holds the probe up.
   function capped(promise, ms) {
     return Promise.race([Promise.resolve(promise), sleep(ms)]);
   }
 
   async function probe(cfg) {
-    // No dependence on the client's layout (the probe is laid out off
-    // screen): the bridge's API, or the boot graph, is all it needs.
     var bridge = await waitFor(function () { return window.__dshGoBridge; }, 8000);
     if (bridge && bridge.report) {
       step('report');
@@ -1185,13 +1014,10 @@
     } else {
       step(window.__DSH_BOOT__ ? 'no bridge api' : 'no boot graph');
     }
-    // Either way the page loaded: the bridge (if any) reports on its own.
     st.phase = 'ready';
     post({ t: 'ready', slot: cfg.slot, release: release(), found: 0, probe: true, detail: bridge ? 'reported' : 'no bridge' });
   }
 
-  // Third-party entries left in a list slot once the bridge masked the
-  // official ones (-1: no bridge to ask).
   function thirdPartyAll(cfg) {
     var keys = slotsOf(cfg);
     var n = 0;
@@ -1214,7 +1040,6 @@
   }
 
 
-  // ---- lifecycle -----------------------------------------------------------------
 
   var observing = false;
   var SESSION_KEY = 'dsh.sessions.current';
@@ -1368,8 +1193,6 @@
         if (st.phase === 'ready' && inIsland(e.target)) reportHits();
       }, true);
     });
-    // A plugin that selects another conversation (the official sessions
-    // service writes the stored selection): the app opens it natively.
     watchSessionStorage();
   }
 
@@ -1387,8 +1210,6 @@
     } catch (e) {}
   }
 
-  // Outgoing links and "open this conversation" from the island's content go
-  // to the app, which decides (https only, with a confirmation).
   document.addEventListener('click', function (e) {
     if (st.phase !== 'ready') return;
     var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
@@ -1404,8 +1225,6 @@
   async function init(cfg) {
     if (!cfg || typeof cfg.slot !== 'string') return;
     if (st.cfg && st.phase !== 'failed') {
-      // Injected again into the same document (the page reported finished
-      // twice): take the newer load id, and say ready again under it.
       st.cfg.load = cfg.load;
       if (terminal) {
         var again = Object.assign({}, terminal);
@@ -1422,7 +1241,6 @@
     }
     st.cfg = cfg;
     st.phase = 'opening';
-    // Injected while the document is still being built: wait for it.
     if (!document.head || !document.body) {
       await waitFor(function () { return document.head && document.body; }, 5000);
       if (!document.head || !document.body) return;
@@ -1456,31 +1274,22 @@
         return post({ t: 'error', slot: cfg.slot, code: 'filter-unavailable', detail: 'package isolation unavailable' });
       }
     }
-    // List slots in a panel island: the official entries are the native
-    // UI's already. The URL fragment asked the bridge at boot; ask again in
-    // case the fragment got lost on the way.
     if (!filtered && cfg.mask && window.__dshGoBridge && window.__dshGoBridge.mask) {
       try { window.__dshGoBridge.mask(slotsOf(cfg)); } catch (e) {}
     }
-    // Navigate, then look for the slot; a transient popup (the client's own
-    // onboarding card, a toast) can swallow a click, so try again twice.
     var opened = true;
     var outlet = null;
     for (var attempt = 0; attempt < 3 && !outlet; attempt++) {
       try { opened = await navigate(cfg.target, attempt); } catch (e) { opened = false; }
-      if (opened === 'hop') return; // the page reloads into the conversation
-      // A keyed slot swaps its occupant a render after the click: let it, so
-      // the previous one (the conversation in `main`) isn't taken for ours.
+      if (opened === 'hop') return;
       if (cfg.target && (cfg.target.web || cfg.target.then)) await sleep(cfg.settleMs || 150);
       st.phase = 'waiting';
       step('opened ' + opened);
       outlet = await waitFor(function () { return findAny(cfg); }, attempt < 2 ? 1500 : (cfg.slotMs || 3000));
-      // A failed navigation must not expose the slot left on screen.
       if (opened !== true) outlet = null;
     }
     if (!outlet) {
       st.phase = 'failed';
-      // A view that didn't open may have left another one picked.
       restoreViewPreference();
       var exists = slotsOf(cfg).some(function (k) { return outlets(k).length > 0; });
       return post({
@@ -1503,9 +1312,6 @@
       st.phase = 'failed';
       return post({ t: 'empty', slot: cfg.slot, code: 'empty', detail: 'only official entries' });
     }
-    // Navigation can leave the narrow layout's sidebar drawer open, which
-    // makes the page under it inert: close it the way a user would. Other
-    // modals (a first-run notice) stay; apply() lifts inert off our chain.
     if (inertAbove(outlet)) {
       var collapse = byName(sidebar(), 'button', labels.closeSidebar);
       if (collapse) {
@@ -1515,7 +1321,6 @@
         outlet = findAny(cfg) || outlet;
       }
     }
-    // Menus open as new <body> or shell.overlay children; what is there now never shows.
     st.baseline = snapshotLayers();
     apply();
     st.phase = 'ready';
@@ -1523,14 +1328,12 @@
     watchContent();
     var found = 0;
     for (var f = 0; f < (st.slotEls || [outlet]).length; f++) found += entries((st.slotEls || [outlet])[f]);
-    // A view's cell is the id the client has on screen, not just the one asked for.
     post({ t: 'ready', slot: cfg.slot, cell: st.viewShown || cfg.cell || null, release: release(), found: found });
     measure();
     reportHits();
     bumpHitWindow(600);
     if (st.viewPref) {
       restoreViewPreference();
-      // The client writes its state a moment later too.
       setTimeout(restoreViewPreference, 1500);
     }
   }
@@ -1551,8 +1354,6 @@
     },
     setTheme: applyTheme,
     setInsets: applyInsets,
-    // Debugging and the PoC's measurements: no side effects. `leaks` are
-    // boxes on screen outside the island (should always be none).
     inspect: function () {
       var keep = '[' + MARK + '~="frame"],[' + MARK + '~="shown"],[' + MARK + '~="layer"]';
       var leaks = [];

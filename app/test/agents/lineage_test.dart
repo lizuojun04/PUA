@@ -189,7 +189,7 @@ void main() {
               child: TextButton(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (context) => ChatScreen(back: (label: '伙伴小屋', onTap: Navigator.of(context).maybePop)),
+                    builder: (context) => ChatScreen(back: (label: '创意工坊', onTap: Navigator.of(context).maybePop)),
                   ),
                 ),
                 child: const Text('room'),
@@ -202,7 +202,7 @@ void main() {
       await pumpFrames(tester, 4);
       await tester.tap(find.text('room'));
       await pumpFrames(tester, 8);
-      expect(find.widgetWithText(HeaderBackPill, '伙伴小屋'), findsOneWidget);
+      expect(find.widgetWithText(HeaderBackPill, '创意工坊'), findsOneWidget);
       expect(find.byIcon(AppIcons.menu), findsNothing);
       await tester.tap(find.byType(HeaderBackPill));
       await pumpFrames(tester, 8);
@@ -223,7 +223,7 @@ void main() {
       unawaited(
         Navigator.of(below).push(
           MaterialPageRoute<void>(
-            builder: (context) => ChatScreen(back: (label: '伙伴小屋', onTap: Navigator.of(context).maybePop)),
+            builder: (context) => ChatScreen(back: (label: '创意工坊', onTap: Navigator.of(context).maybePop)),
           ),
         ),
       );

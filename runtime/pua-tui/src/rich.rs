@@ -273,8 +273,6 @@ fn gap(out: &mut Lines) {
     }
 }
 
-// Space whole blocks before resolving visual placeholders. Neighbours share
-// the same gap, and blocks() removes the final gap at each nesting level.
 fn push_block(out: &mut Lines, block: impl IntoIterator<Item = Line<'static>>) {
     gap(out);
     out.extend(block);
@@ -369,11 +367,8 @@ fn blocks<'a>(
         if let Some((_, linked)) = pictures.last_mut()
             && matches!(&e, Event::Text(t) | Event::Code(t) if t.contains(char::is_alphanumeric))
         {
-            // Prose between an original link and a new image makes them independent.
             *linked = false;
         }
-        // Tight list items have no Paragraph event. Finish their text before
-        // emitting previews, including punctuation following a picture link.
         if !pictures.is_empty()
             && matches!(
                 e,
@@ -456,7 +451,6 @@ fn blocks<'a>(
                 if layout.interactive() {
                     pictures.push((dest_url.to_string(), false));
                     if pictures.len() == 1 && links.is_empty() {
-                        // An explicit image without a preceding file link is a block in its own right.
                         lists.flush(&mut out, &mut line, width);
                         for picture in layout.pictures(&mut pictures) {
                             push_block(&mut out, [picture]);

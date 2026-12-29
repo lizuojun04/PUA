@@ -3,7 +3,6 @@ use ratatui::prelude::*;
 mod plugins;
 pub use plugins::{agent_icon, base_theme, code_icon, configure_plugins, session_icon};
 
-// Terminal palette.
 pub const NIGHT_ACCENT: Color = Color::Rgb(122, 162, 247);
 pub const SAPPHIRE: Color = Color::from_u32(0x52bdff);
 pub const SKY: Color = Color::from_u32(0x00e5ff);
@@ -22,11 +21,8 @@ pub const SUBTEXT0: Color = Color::from_u32(0x8ca6b8);
 pub const OVERLAY1: Color = Color::from_u32(0x60859c);
 pub const TABLE_RULE: Color = Color::from_u32(0x47667b);
 
-// Selection backgrounds cover only the active title row.
 pub const SELECT_BG: Color = Color::from_u32(0x112533);
 
-// Only text cells use indexed colors as semantic slots. Kitty anchors
-// carry image IDs in the same field and bypass color resolution.
 pub const H1: Color = Color::Indexed(0);
 pub const H2: Color = Color::Indexed(1);
 pub const H3: Color = Color::Indexed(2);
@@ -48,8 +44,6 @@ pub const TASK_DONE: Color = Color::Indexed(16);
 pub const TIDE_SESSION: Color = Color::from_u32(0xe0efff);
 pub const LOADED_SESSION_ICON: Color = Color::from_u32(0x14e4ff);
 
-// An explicit icon RGB may coincide with a foreground recolored by the base
-// palette or the selected theme. Reserve slots only for those collisions.
 const ICON_BASE: u8 = 17;
 const ICON_RGB: &[Color] = &[
     TEXT,

@@ -7,8 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../companion/companion_voice.dart';
-import '../../companion/companion_voice_source.dart';
+import '../../speech/voice_output.dart';
+import '../../speech/voice_output_source.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../performance/performance_state.dart';
@@ -27,7 +27,7 @@ import '../../state/notify_state.dart';
 import '../../state/voice_settings.dart';
 import '../../state/voice_state.dart';
 import '../chat/voice/voice_bridge.dart';
-import '../companion/companion_ask.dart';
+import '../speech/voice_ask.dart';
 import '../fx/voice_ring/voice_ring.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -188,22 +188,22 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
 
   LiveWords? _live;
 
-  late CompanionVoiceSettings _voice;
+  late SpeechOutputSettings _voice;
 
   Future<void> _settleVoice({bool warm = false}) async {
     final mine = ++_settling;
     var next = await ref.read(speechVoiceSettingsProvider.notifier).ready();
     if (!mounted) return;
-    if (next.source == CompanionVoiceSource.deepseek) {
+    if (next.source == SpeechOutputSource.deepseek) {
       final speech = await ref.read(deepSeekSpeechProvider)();
       if (speech == null) {
-        next = next.copyWith(source: CompanionVoiceSource.system);
+        next = next.copyWith(source: SpeechOutputSource.system);
       } else {
         speech.close();
       }
     }
     if (!mounted || mine != _settling) return;
-    if (next.source != CompanionVoiceSource.deepseek) {
+    if (next.source != SpeechOutputSource.deepseek) {
       final speaker = ref.read(speechSpeakerProvider);
       unawaited(warm ? speaker.ready(next) : speaker.warmPhone());
     }
@@ -625,7 +625,7 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
                       if (sessionId != null)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          child: CompanionAsk(sessionId: sessionId),
+                          child: SpeechOutputAsk(sessionId: sessionId),
                         ),
                       const SizedBox(height: 26),
                       Row(

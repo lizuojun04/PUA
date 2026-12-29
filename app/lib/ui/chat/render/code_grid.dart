@@ -84,8 +84,6 @@ class NumberedCode extends StatelessWidget {
       builder: (context, box) {
         String numbers;
         if (wrap) {
-          // Use the same shaped spans, strut and scale as the selectable code.
-          // Only a hard break advances the source line number.
           final painter = TextPainter(
             text: TextSpan(style: DefaultTextStyle.of(context).style, children: [source]),
             textDirection: direction,

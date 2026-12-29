@@ -117,7 +117,6 @@ enum LinkExpiry {
   };
 }
 
-/// A hosted link: `https://<host>/c/<id>#k=<key>`.
 class ConversationLink {
   const ConversationLink({required this.url, this.expiresAt, this.id, this.locallySaved = true});
 

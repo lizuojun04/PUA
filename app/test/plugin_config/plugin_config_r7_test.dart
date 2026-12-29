@@ -52,6 +52,7 @@ const _r14Plugins = [
   'flag-only',
   'ambiguous',
   'race',
+  'dsh-media',
   'error-entry',
   'optional-tool-session-query',
 ];

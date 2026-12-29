@@ -48,8 +48,6 @@ impl Viewer {
     }
 
     pub fn frame(data: String, mode: Mode, max_side: Option<u32>) -> Option<Self> {
-        // Only the local decoder feeds this channel. Read PNG dimensions
-        // without decoding each frame again before uploading it to Kitty.
         let head = STANDARD.decode(data.get(..32)?).ok()?;
         let w = u32::from_be_bytes(head[16..20].try_into().ok()?);
         let h = u32::from_be_bytes(head[20..24].try_into().ok()?);

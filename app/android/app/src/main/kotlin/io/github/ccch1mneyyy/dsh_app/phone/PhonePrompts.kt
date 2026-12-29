@@ -121,7 +121,7 @@ class PhonePrompts(
     }
 
     private fun labelled(sessionId: String?, text: String) =
-        if (sessionId == null || sessionId.startsWith("companion:")) text else "[$sessionId]\n$text"
+        if (sessionId == null) text else "[$sessionId]\n$text"
 
     fun scoped(task: PhoneTasks, sessionId: String?, enabled: () -> Boolean = this.enabled): UserGate = object : UserGate {
         override fun confirm(request: ConfirmRequest): Decision = confirmFor(task, sessionId, request, enabled)

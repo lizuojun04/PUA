@@ -1,5 +1,3 @@
-// Event clocks can be synthesized at replay. Keep the native date separate
-// so an undated attachment never acquires the date the session was reopened.
 export function withImageTime(bundle) {
   let source = Buffer.from(bundle).toString('utf8');
   const replace = (from, to) => {

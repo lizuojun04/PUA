@@ -1,6 +1,5 @@
 import 'dart:io';
 
-/// Android must launch child processes through the native fd-closing bridge.
 abstract final class LinuxProcess {
   static final run = _linuxOnly(Process.run);
   static final start = _linuxOnly(Process.start);

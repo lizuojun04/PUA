@@ -1,5 +1,4 @@
 import type { Env } from './env';
-import { ADAPTER_CAP } from './pet-catalog';
 
 export interface MarketAsset {
   url: string;
@@ -9,7 +8,7 @@ export interface MarketAsset {
 
 const FAILURE_CODES = [
   'invalid-path', 'upstream-http', 'upstream-size', 'upstream-empty', 'body-too-large',
-  'invalid-adapter-size', 'asset-integrity', 'invalid-adapter', 'stored-json-missing', 'stored-integrity', 'asset-race',
+  'asset-integrity', 'stored-integrity', 'asset-race',
   'invalid-json', 'catalog-too-large', 'invalid-catalog', 'invalid-publication', 'invalid-release-history',
   'unbound-catalog', 'history-migration-required', 'stored-publication-too-large', 'stored-publication-size',
   'publication-condition', 'version-rewritten', 'release-history-full', 'publication-too-large',
@@ -74,49 +73,13 @@ export function storedAsset(object: R2Object | null, asset: MarketAsset): boolea
   return !!object && object.size === asset.size && !!object.checksums?.sha256 && hex(object.checksums.sha256) === asset.sha256;
 }
 
-function storedJsonMetadata(object: R2Object | null, asset: MarketAsset): boolean {
-  return !!object && object.size === asset.size &&
-    (!object.checksums?.sha256 || hex(object.checksums.sha256) === asset.sha256);
-}
-
-function jsonSize(asset: MarketAsset): void {
-  if (!Number.isSafeInteger(asset.size) || asset.size < 1 || asset.size > ADAPTER_CAP)
-    throw new PetMarketError('invalid-adapter-size');
-}
-
-async function checkJson(bytes: Uint8Array, asset: MarketAsset, validateJson: (value: unknown) => boolean): Promise<void> {
-  if (bytes.length !== asset.size || await digest(bytes) !== asset.sha256) throw new PetMarketError('asset-integrity');
-  let value: unknown;
-  try { value = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes)); }
-  catch { throw new PetMarketError('invalid-adapter'); }
-  if (!validateJson(value)) throw new PetMarketError('invalid-adapter');
-}
-
-export interface StoredJson { bytes: Uint8Array; etag: string; uploaded: Date }
-
-export async function readStoredJson(env: Env, asset: MarketAsset,
-  validateJson: (value: unknown) => boolean): Promise<StoredJson> {
-  jsonSize(asset);
-  const object = await env.DL.get(asset.url.slice(1));
-  if (!object) throw new PetMarketError('stored-json-missing');
-  if (!storedJsonMetadata(object, asset)) {
-    cancel(object.body);
-    throw new PetMarketError('stored-integrity');
-  }
-  const bytes = await readBounded(object.body, asset.size);
-  await checkJson(bytes, asset, validateJson);
-  return { bytes, etag: object.httpEtag, uploaded: object.uploaded };
-}
-
 export async function mirrorAsset(env: Env, base: string, asset: MarketAsset, type: string,
-  validateJson?: (value: unknown) => boolean, beforeTransfer?: (size: number) => void): Promise<void> {
-  if (validateJson) jsonSize(asset);
+  beforeTransfer?: (size: number) => void): Promise<void> {
   const key = asset.url.slice(1);
   const previous = await env.DL.head(key);
   if (previous) {
-    if (!(validateJson ? storedJsonMetadata(previous, asset) : storedAsset(previous, asset)))
+    if (!storedAsset(previous, asset))
       throw new PetMarketError('stored-integrity');
-    if (validateJson) await readStoredJson(env, asset, validateJson);
     return;
   }
   beforeTransfer?.(asset.size);
@@ -127,45 +90,38 @@ export async function mirrorAsset(env: Env, base: string, asset: MarketAsset, ty
     httpMetadata: { contentType: type, cacheControl: 'public, max-age=300' },
   };
   let result: R2Object | null;
-  if (validateJson) {
-    const bytes = await readBounded(response.body!, asset.size);
-    await checkJson(bytes, asset, validateJson);
-    result = await env.DL.put(key, bytes, options);
-  } else {
-    const length = new FixedLengthStream(asset.size);
-    const reader = response.body!.getReader();
-    const writer = length.writable.getWriter();
-    let ended = false;
-    const stop = () => {
-      if (ended) return;
-      void reader.cancel().catch(() => {});
-      void writer.abort().catch(() => {});
-      cancel(length.readable);
-    };
-    const pump = (async () => {
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          await writer.write(value);
-        }
-        await writer.close();
-      } catch (error) { stop(); throw error; }
-      finally { ended = true; reader.releaseLock(); writer.releaseLock(); }
-    })();
-    void pump.catch(() => {});
+  const length = new FixedLengthStream(asset.size);
+  const reader = response.body!.getReader();
+  const writer = length.writable.getWriter();
+  let ended = false;
+  const stop = () => {
+    if (ended) return;
+    void reader.cancel().catch(() => {});
+    void writer.abort().catch(() => {});
+    cancel(length.readable);
+  };
+  const pump = (async () => {
     try {
-      result = await env.DL.put(key, length.readable, options);
-      if (!result) stop();
-      else await pump;
-    } finally {
-      stop();
-    }
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        await writer.write(value);
+      }
+      await writer.close();
+    } catch (error) { stop(); throw error; }
+    finally { ended = true; reader.releaseLock(); writer.releaseLock(); }
+  })();
+  void pump.catch(() => {});
+  try {
+    result = await env.DL.put(key, length.readable, options);
+    if (!result) stop();
+    else await pump;
+  } finally {
+    stop();
   }
   if (!result) {
     const winner = await env.DL.head(key);
-    if (!(validateJson ? storedJsonMetadata(winner, asset) : storedAsset(winner, asset)))
+    if (!storedAsset(winner, asset))
       throw new PetMarketError('asset-race');
-    if (validateJson) await readStoredJson(env, asset, validateJson);
   }
 }

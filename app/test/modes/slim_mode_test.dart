@@ -49,7 +49,7 @@ void main() {
       expect(prefs.getStringList(SlimModeController.key), ['pets', 'community']);
 
       SharedPreferences.setMockInitialValues({
-        SlimModeController.key: ['tavern', 'companion', 'whaleIsland', 'gone', 'pets'],
+        SlimModeController.key: ['tavern', 'whaleIsland', 'gone', 'pets'],
       });
       final next = (await _loaded()).read(slimModeProvider);
       expect(next.hidden, {SlimFeature.pets});

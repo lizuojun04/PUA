@@ -14,8 +14,8 @@ import sys
 import unicodedata
 from collections import Counter, defaultdict
 
-FEATURES = [("turns", "对话轮次"), ("voice", "语音输入"), ("phone", "手机操控"), ("share", "分享"), ("gen", "生成"), ("plugins", "插件")]
-FEATURES_V3 = [("tavern", "酒馆"), ("room", "伙伴小屋"), ("calls", "通话")]
+FEATURES = [("turns", "对话轮次"), ("voice", "语音输入"), ("phone", "手机操控"), ("share", "分享"), ("plugins", "插件")]
+FEATURES_V3 = [("tavern", "酒馆"), ("calls", "通话")]
 TOKENS = [("tok_in", "输入"), ("tok_out", "输出")]
 MERGED = [f for f, _ in FEATURES + FEATURES_V3 + TOKENS] + ["v"]
 ROUTES = [("cn", "国内"), ("global", "海外"), ("github", "GitHub")]
@@ -169,7 +169,7 @@ def main():
         if v3:
             v3_days.append((day, v3))
     if v3_days:
-        print("\n酒馆、伙伴小屋、通话（1.0.17 起；台 = 当天用过的安装数，次 = 合计；只算 v3 报告）")
+        print("\n酒馆、通话（1.0.17 起；台 = 当天用过的安装数，次 = 合计；只算 v3 报告）")
         rows = []
         for day, v3 in v3_days:
             cells = []

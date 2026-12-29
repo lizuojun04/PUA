@@ -7,8 +7,6 @@ use ratatui::prelude::*;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
-// tmux can discard entire batches of passthrough packets after accepting
-// the write. A successful stdout flush therefore doesn't imply delivery.
 #[derive(Default)]
 struct FrameBudget {
     checked: Option<Instant>,
@@ -37,8 +35,6 @@ impl FrameBudget {
             .replace(bytes)
             .is_some_and(|last| bytes > last)
         {
-            // tmux stays in discard mode under continuous output. Leave the
-            // current frame up while the queue drains, without blocking input.
             self.hold_until = Some(now + Duration::from_millis(300));
             self.max_side = Some(self.max_side.map_or(320, |n| (n / 2).max(128)));
         }

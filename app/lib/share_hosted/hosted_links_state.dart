@@ -160,7 +160,6 @@ class HostedLinksController extends Notifier<HostedLinksState> {
   }
 
   Future<bool> _save(List<HostedLink> links) async {
-    // The in-memory list may be incomplete until the vault can be read.
     if (!ref.mounted || state.storageError == HostedStorageError.read) return false;
     try {
       await ref.read(hostedLinkStoreProvider).save(links);

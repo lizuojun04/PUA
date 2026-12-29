@@ -60,7 +60,7 @@ object PhoneAndroidShell {
                 val prompt = ConfirmRequest(
                     ui.get("phone_shell_confirm",
                         "执行 Android 系统命令（%1\$s，UID %2\$s）。这可能修改系统或应用数据；屏幕操作的免确认不适用：\n\n%3\$s",
-                        backend, uid.toString(), request.command), // l10n:keep test default
+                        backend, uid.toString(), request.command), // l10n:keep
                     appLabel = null, packageName = null, firstInApp = false, owner = owner,
                 )
                 val decision = scope.userWait { if (live()) gate()?.confirm(prompt) ?: Decision.UNAVAILABLE else Decision.STOP }
@@ -69,6 +69,6 @@ object PhoneAndroidShell {
             }
         }
         return if (result["errorCode"] == "confirmationTimeout")
-            result + ("message" to "用户未回应确认卡；命令没有执行。") else result // l10n:keep agent tool result
+            result + ("message" to "用户未回应确认卡；命令没有执行。") else result // l10n:keep
     }
 }

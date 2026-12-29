@@ -212,7 +212,6 @@ class AccountClientMetadata {
 
 
 abstract interface class AccountApi {
-  /// `http://127.0.0.1:<port>`: where the browser on this phone reaches the Host's
   String get callbackOrigin;
 
   Future<AccountView> getState();
@@ -343,7 +342,6 @@ class DshAccountApi implements AccountApi {
   }
 }
 
-/// `http://127.0.0.1:<port>` for a local engine base URL, or null when the Host
 String? loopbackCallbackOrigin(String? baseUrl) {
   final uri = baseUrl == null ? null : Uri.tryParse(baseUrl);
   if (uri == null || uri.scheme != 'http' || !uri.hasPort || uri.port == 0) return null;

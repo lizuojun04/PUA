@@ -8137,133 +8137,6 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get companionVoiceUnavailable => '手机里还没装中文语音，去系统设置 ›「文字转语音」装一个就能开。';
-
-  @override
-  String get companionVoiceSource => '声音来源';
-
-  @override
-  String get companionVoiceSystem => '手机自带';
-
-  @override
-  String get companionVoiceSystemHint => '系统的文字转语音，不联网也能用';
-
-  @override
-  String get companionVoiceOpenai => 'OpenAI 兼容接口';
-
-  @override
-  String get companionVoiceOpenaiHint => '支持 OpenAI、硅基流动及常见自建服务（GPT-SoVITS、CosyVoice、edge-tts）';
-
-  @override
-  String get companionVoiceCustom => '自定义 HTTP';
-
-  @override
-  String get companionVoiceCustomHint => '别的接口：自己填请求和返回的格式';
-
-  @override
-  String get companionVoiceApi => '接口';
-
-  @override
-  String get companionVoiceBase => '地址';
-
-  @override
-  String get companionVoiceBaseHelper => '填到 /v1 为止，App 会接上 /audio/speech';
-
-  @override
-  String get companionVoiceKeyHelper => '存在这台手机的安全存储里';
-
-  @override
-  String get companionVoiceModel => '模型';
-
-  @override
-  String get companionVoiceVoice => '音色';
-
-  @override
-  String get companionVoiceVoiceHelper => '服务给的音色名，比如 alloy，或你自建服务里的角色名';
-
-  @override
-  String get companionVoiceRequest => '请求';
-
-  @override
-  String get companionVoiceUrl => '请求地址';
-
-  @override
-  String get companionVoiceUrlHelper => '地址里也可以用 {text}';
-
-  @override
-  String get companionVoiceMethod => '方法';
-
-  @override
-  String get companionVoiceHeaders => '请求头';
-
-  @override
-  String get companionVoiceHeadersHelper => '每行一个；会存进安全存储';
-
-  @override
-  String get companionVoiceBody => '请求体';
-
-  @override
-  String get companionVoiceBodyHelper => '{text} 会换成她要说的话';
-
-  @override
-  String get companionVoiceField => '音频字段';
-
-  @override
-  String get companionVoiceFieldHelper => '返回 JSON 时填音频字段路径（如 data.audio，支持 base64 或链接）；直接返回音频流则留空';
-
-  @override
-  String get companionVoicePrivacy => '她要说的话会发给你填的这个服务。';
-
-  @override
-  String get companionVoicePreview => '试听';
-
-  @override
-  String get companionVoicePreviewing => '正在请求…';
-
-  @override
-  String get companionVoicePreviewOk => '能用，听到了吗？';
-
-  @override
-  String companionVoicePreviewFailed(String reason) {
-    return '没成功：$reason';
-  }
-
-  @override
-  String get companionVoiceNotSetUp => '先把上面的地址填好。';
-
-  @override
-  String get companionVoicePreset => '常用服务';
-
-  @override
-  String get companionVoicePresetHint => '小米 MiMo、OpenAI、硅基流动、阿里云百炼：填个 Key 就能用';
-
-  @override
-  String get companionVoiceService => '服务';
-
-  @override
-  String companionVoiceKeyWhere(String site) {
-    return '在 $site 申请；存在这台手机的安全存储里';
-  }
-
-  @override
-  String get companionVoiceVoiceCustomHelper => '点一个，或者直接填服务给的音色 ID';
-
-  @override
-  String get companionVoiceStyle => '说话风格';
-
-  @override
-  String get companionVoiceStyleHelper => '描述她说话的语气，服务会照着读；留空用默认的温柔少女音';
-
-  @override
-  String get companionVoiceFemale => '女声';
-
-  @override
-  String get companionVoiceMale => '男声';
-
-  @override
-  String get companionVoicePresetVoice => '预置音色';
-
-  @override
   String get computerThisComputer => '这台电脑';
 
   @override
@@ -13552,9 +13425,6 @@ class L10nZh extends L10n {
   String get mcpReconnectOrder => '第一次等待不能比最长等待还长';
 
   @override
-  String get mediaGenerateTile => '生成';
-
-  @override
   String get mediaAiGenerated => 'AI 生成';
 
   @override
@@ -13568,25 +13438,13 @@ class L10nZh extends L10n {
   }
 
   @override
-  String get mediaRegenerate => '重新生成';
-
-  @override
   String get mediaCopyPrompt => '复制提示词';
 
   @override
   String get mediaFileGone => '文件已不在';
 
   @override
-  String get mediaKindImage => '图像';
-
-  @override
   String get mediaKindVideo => '视频';
-
-  @override
-  String get mediaTitleImage => '生成图像';
-
-  @override
-  String get mediaTitleVideo => '生成视频';
 
   @override
   String get mediaOpenElsewhere => '在其他应用中打开';
@@ -13596,11 +13454,6 @@ class L10nZh extends L10n {
 
   @override
   String get mediaGenerating => '生成中';
-
-  @override
-  String mediaGeneratingProgress(String progress) {
-    return '生成中 · $progress';
-  }
 
   @override
   String get mediaCancelled => '已取消';
@@ -13661,18 +13514,6 @@ class L10nZh extends L10n {
   String get mediaVary => '变体';
 
   @override
-  String get mediaEdit => '编辑';
-
-  @override
-  String get mediaRevise => '修改';
-
-  @override
-  String get mediaUpscale => '放大';
-
-  @override
-  String get mediaMakeVideo => '做成视频';
-
-  @override
   String get mediaDetailModel => '模型';
 
   @override
@@ -13702,374 +13543,7 @@ class L10nZh extends L10n {
   String get mediaProvenanceVisible => '可见水印';
 
   @override
-  String get mediaModeExit => '退出生成';
-
-  @override
-  String mediaModeLabel(String summary) {
-    return '生成参数：$summary';
-  }
-
-  @override
-  String get mediaParamModel => '模型';
-
-  @override
-  String get mediaParamAspect => '比例';
-
-  @override
-  String get mediaParamCount => '数量';
-
-  @override
-  String get mediaParamQuality => '清晰度';
-
-  @override
   String get mediaParamDuration => '时长';
-
-  @override
-  String get mediaQualityAuto => '自动';
-
-  @override
-  String get mediaQualityStandard => '标准';
-
-  @override
-  String get mediaQualityHigh => '高清';
-
-  @override
-  String get mediaQuality4k => '4K';
-
-  @override
-  String get mediaQualityLevelLow => '低';
-
-  @override
-  String get mediaQualityLevelMedium => '中';
-
-  @override
-  String get mediaQualityLevelHigh => '高';
-
-  @override
-  String get mediaModelPick => '请选择';
-
-  @override
-  String get mediaPickModelFirst => '先选一个模型';
-
-  @override
-  String mediaPricePerImage(String price) {
-    return '$price / 张';
-  }
-
-  @override
-  String mediaPricePerSecond(String price) {
-    return '$price / 秒';
-  }
-
-  @override
-  String get mediaManageModels => '管理';
-
-  @override
-  String get mediaHintImage => '描述你想要的画面…';
-
-  @override
-  String get mediaHintVideo => '描述画面和镜头…';
-
-  @override
-  String get mediaHintEdit => '想怎么改…';
-
-  @override
-  String get mediaFirstFrame => '首帧';
-
-  @override
-  String get mediaLastFrame => '尾帧';
-
-  @override
-  String get mediaNoLastFrame => '这个模型不支持尾帧';
-
-  @override
-  String get mediaNoRefs => '这个模型不支持参考图';
-
-  @override
-  String mediaRefLimit(int count) {
-    return '最多 $count 张参考图';
-  }
-
-  @override
-  String get mediaNoDescription => '先写下想要的画面';
-
-  @override
-  String get mediaDescriptionTooLong => '描述太长，删短一些再生成';
-
-  @override
-  String get mediaInstallTitle => '图像与视频';
-
-  @override
-  String get mediaInstallBody => '这台主机还没有图像与视频插件';
-
-  @override
-  String get mediaInstallAction => '在此主机上安装';
-
-  @override
-  String get mediaUnavailableTitle => '生成模式不可用';
-
-  @override
-  String get mediaUnavailableBody => '这台主机的图像与视频插件版本不兼容。仍可直接在对话里描述想要的画面。';
-
-  @override
-  String get mediaUnavailableAction => '管理插件';
-
-  @override
-  String get mediaSettingsTitle => '图像与视频';
-
-  @override
-  String get searchKwMediaGeneration => '生图,画图,文生图,视频生成,AI 绘画,生成图片,生成视频';
-
-  @override
-  String get mediaSettingsDefaults => '默认';
-
-  @override
-  String get mediaSettingsLegacyDefault => '旧版通用默认';
-
-  @override
-  String get mediaSettingsLegacyDefaultHint => '0.2.x 的设置；图片和视频没有单独默认时使用';
-
-  @override
-  String get mediaSettingsLegacyDefaultStale => '指向的服务已不可用；清除它可避免生成时报错';
-
-  @override
-  String get mediaSettingsLegacyDefaultClear => '清除旧版通用默认';
-
-  @override
-  String get mediaSettingsDefaultModel => '默认模型';
-
-  @override
-  String get mediaSettingsDefaultFooterLegacy => '旧版插件只有一个默认模型；更新插件后可以分别设置图片和视频。';
-
-  @override
-  String get mediaSettingsDefaultsFooter => '图片和视频分别选择默认模型；留空自动使用第一个可用的。';
-
-  @override
-  String get mediaSettingsNoVideoModels => '这台主机的目录里还没有视频模型';
-
-  @override
-  String get mediaSettingsServices => '服务';
-
-  @override
-  String get mediaSettingsAddService => '添加服务';
-
-  @override
-  String get mediaSettingsAddServiceHint => '从服务商预设开始，地址、协议和模型都会自动带好';
-
-  @override
-  String mediaSettingsServiceLimit(int count) {
-    return '最多 $count 个服务';
-  }
-
-  @override
-  String get mediaSettingsNoServices => '还没有服务。添加一个服务商就能开始生成图片或视频。';
-
-  @override
-  String get mediaSettingsNoModels => '未选模型';
-
-  @override
-  String get mediaSettingsKeyMissing => '未配置 API Key';
-
-  @override
-  String get mediaSettingsCatalogMissing => '这个主机的插件没有提供模型目录；已有服务仍可编辑，但暂时不能新增服务或选择默认模型。';
-
-  @override
-  String get mediaSettingsCatalogBroken => '模型目录读不了（可能版本不兼容）；已有服务仍可编辑，但暂时不能新增服务或选择默认模型。';
-
-  @override
-  String get mediaSettingsCatalogEmpty => '模型目录里还没有模型；已有服务仍可编辑，但暂时不能新增服务或选择默认模型。';
-
-  @override
-  String get mediaSettingsNoPresets => '目录里还没有可添加的服务。';
-
-  @override
-  String get mediaSettingsLimits => '请求上限';
-
-  @override
-  String get mediaSettingsLimitsHint => '限制单次请求的图片张数和字节数；默认是插件硬上限';
-
-  @override
-  String get mediaSettingsMaxImages => '单次图片张数';
-
-  @override
-  String get mediaSettingsMaxImageBytes => '单张原件字节上限';
-
-  @override
-  String get mediaSettingsMaxResponseBytes => '服务响应字节上限';
-
-  @override
-  String get mediaSettingsMaxTotalImageBytes => '单次图片总字节上限';
-
-  @override
-  String get mediaSettingsMaxVideoBytes => '视频原件字节上限';
-
-  @override
-  String get mediaSettingsBudget => '费用保护';
-
-  @override
-  String get mediaSettingsDailyBudget => '每日预算（元）';
-
-  @override
-  String get mediaSettingsDailyBudgetHint => '按上海日期重置；用完即暂停生成';
-
-  @override
-  String get mediaSettingsUnknownPriceHold => '无可靠价格时每次预留（元）';
-
-  @override
-  String get mediaSettingsUnknownPriceHoldHint => '逐次确认的预留金额，不是供应商的收费上限';
-
-  @override
-  String get mediaSettingsApiKey => 'API Key';
-
-  @override
-  String get mediaSettingsReuseKey => '复用密钥';
-
-  @override
-  String get mediaSettingsReuseKeyHint => '同一服务商的图片和视频共用一个 API Key，不用再填一次。';
-
-  @override
-  String get mediaSettingsReuseKeyNone => '同一服务商还没有其它服务。';
-
-  @override
-  String get mediaSettingsReuseKeyShared => '已复用';
-
-  @override
-  String get mediaSettingsModels => '模型';
-
-  @override
-  String get mediaSettingsModelsEmpty => '目录里没有这个协议的模型';
-
-  @override
-  String get mediaSettingsModelKeepOne => '至少保留一个模型';
-
-  @override
-  String get mediaSettingsModelMissing => '目录中不存在';
-
-  @override
-  String get mediaSettingsAdvanced => '高级';
-
-  @override
-  String get mediaSettingsBaseUrl => 'API 根地址';
-
-  @override
-  String get mediaSettingsBaseUrlInvalid => '地址要以 https:// 开头';
-
-  @override
-  String get mediaSettingsProvider => '服务商标识';
-
-  @override
-  String get mediaSettingsKeyRef => '凭据名';
-
-  @override
-  String get mediaSettingsKeyRefInvalid => '凭据名只能包含字母、数字和下划线';
-
-  @override
-  String get mediaSettingsResponseFormat => '返回格式';
-
-  @override
-  String get mediaSettingsResponseFormatAuto => '按协议';
-
-  @override
-  String get mediaSettingsServiceId => '服务 ID';
-
-  @override
-  String get mediaSettingsServiceGone => '这个服务已经不在了';
-
-  @override
-  String get mediaSettingsServiceGoneBody => '它可能已在别处被删掉。返回上一页可以重新添加。';
-
-  @override
-  String get mediaSettingsDelete => '删除服务';
-
-  @override
-  String mediaSettingsDeleteTitle(String name) {
-    return '删除「$name」？';
-  }
-
-  @override
-  String get mediaSettingsDeleteBody => '只会从这台主机的设置里删掉这个服务，API Key 会保留；指向它的默认模型会一并清空。';
-
-  @override
-  String get mediaSettingsNoImageModels => '目录里还没有图像模型';
-
-  @override
-  String get mediaSettingsNoAvailableService => '还没有可用的服务（先添加并填好 Key）';
-
-  @override
-  String get mediaSettingsNoImageService => '还没有可用的图像服务（先添加并填好 Key）';
-
-  @override
-  String get mediaSettingsNoVideoService => '还没有可用的视频服务（先添加并填好 Key）';
-
-  @override
-  String get mediaSettingsKeyExternal => '由其它设置管理，这里只引用';
-
-  @override
-  String get mediaSettingsEnabledHint => '关闭后不再用这个服务生成';
-
-  @override
-  String get mediaConfigKeySaved => '已保存 · 未验证';
-
-  @override
-  String get mediaConfigKeyUnknown => '状态未知';
-
-  @override
-  String get mediaConfigKeyNote => '密钥状态以主机为准，保存不代表已验证身份或模型权限。';
-
-  @override
-  String mediaConfigConsumers(String services) {
-    return '共用此密钥的服务：$services。修改或删除会影响它们，主机上其他集成也可能在用。';
-  }
-
-  @override
-  String get mediaConfigCheck => '检查已保存配置';
-
-  @override
-  String get mediaConfigCheckNote => '仅检查本地配置，不联网也不产生费用。\n\n不验证密钥、连通性、余额、模型权限或地区，最终是否生效以主机为准。';
-
-  @override
-  String get mediaConfigCheckReady => '未发现本地配置问题';
-
-  @override
-  String get mediaConfigCheckMissingKey => '主机尚未报告已保存的密钥。';
-
-  @override
-  String get mediaConfigCheckModels => '尚未选模型，或部分所选模型不在目录/协议不匹配。';
-
-  @override
-  String get mediaConfigCheckDisabled => '此服务已关闭。';
-
-  @override
-  String get mediaConfigUrlInvalid => '请填含主机名的 HTTPS API 根地址，不含凭据、参数、# 片段或空格。';
-
-  @override
-  String get mediaConfigUrlEndpoint => '这像是完整请求路径，请只填 API 根地址，主机会自动补全路径。';
-
-  @override
-  String get mediaConfigUrlRoot => '此协议只需域名根地址（https://主机名），无需 API 路径。';
-
-  @override
-  String get mediaConfigUrlHint => '填 API 根地址，不要填完整生成路径；OpenAI 兼容服务保留前缀（如 /v1）。';
-
-  @override
-  String get mediaConfigPreview => '创建请求预览';
-
-  @override
-  String get mediaConfigPreviewNote => '仅预览创建/生成请求（编辑与查状态可能走其他路径），不代表已连通或主机已接受。';
-
-  @override
-  String get mediaConfigPreviewUnavailable => '此主机目录未提供请求路径。';
-
-  @override
-  String get mediaConfigTargetTitle => '将密钥用于不同目标？';
-
-  @override
-  String mediaConfigTargetBody(String before, String after) {
-    return '目标将从 $before 改为 $after，后续请求会把所选密钥发往新地址。\n\n仅在信任该目标时继续；最终仍由主机校验。';
-  }
-
-  @override
-  String get mediaConfigTargetConfirm => '信任目标并继续';
 
   @override
   String get mediaVideoLoading => '正在加载视频…';
@@ -27673,6 +27147,133 @@ class L10nZh extends L10n {
 
   @override
   String get voiceCloudModelHelper => '例如 whisper-1、FunAudioLLM/SenseVoiceSmall';
+
+  @override
+  String get speechOutputUnavailable => '手机里还没装中文语音，去系统设置 ›「文字转语音」装一个就能开。';
+
+  @override
+  String get speechOutputSource => '声音来源';
+
+  @override
+  String get speechOutputSystem => '手机自带';
+
+  @override
+  String get speechOutputSystemHint => '系统的文字转语音，不联网也能用';
+
+  @override
+  String get speechOutputOpenai => 'OpenAI 兼容接口';
+
+  @override
+  String get speechOutputOpenaiHint => '支持 OpenAI、硅基流动及常见自建服务（GPT-SoVITS、CosyVoice、edge-tts）';
+
+  @override
+  String get speechOutputCustom => '自定义 HTTP';
+
+  @override
+  String get speechOutputCustomHint => '别的接口：自己填请求和返回的格式';
+
+  @override
+  String get speechOutputApi => '接口';
+
+  @override
+  String get speechOutputBase => '地址';
+
+  @override
+  String get speechOutputBaseHelper => '填到 /v1 为止，App 会接上 /audio/speech';
+
+  @override
+  String get speechOutputKeyHelper => '存在这台手机的安全存储里';
+
+  @override
+  String get speechOutputModel => '模型';
+
+  @override
+  String get speechOutputVoice => '音色';
+
+  @override
+  String get speechOutputVoiceHelper => '服务给的音色名，比如 alloy，或你自建服务里的角色名';
+
+  @override
+  String get speechOutputRequest => '请求';
+
+  @override
+  String get speechOutputUrl => '请求地址';
+
+  @override
+  String get speechOutputUrlHelper => '地址里也可以用 {text}';
+
+  @override
+  String get speechOutputMethod => '方法';
+
+  @override
+  String get speechOutputHeaders => '请求头';
+
+  @override
+  String get speechOutputHeadersHelper => '每行一个；会存进安全存储';
+
+  @override
+  String get speechOutputBody => '请求体';
+
+  @override
+  String get speechOutputBodyHelper => '{text} 会换成她要说的话';
+
+  @override
+  String get speechOutputField => '音频字段';
+
+  @override
+  String get speechOutputFieldHelper => '返回 JSON 时填音频字段路径（如 data.audio，支持 base64 或链接）；直接返回音频流则留空';
+
+  @override
+  String get speechOutputPrivacy => '她要说的话会发给你填的这个服务。';
+
+  @override
+  String get speechOutputPreview => '试听';
+
+  @override
+  String get speechOutputPreviewing => '正在请求…';
+
+  @override
+  String get speechOutputPreviewOk => '能用，听到了吗？';
+
+  @override
+  String speechOutputPreviewFailed(String reason) {
+    return '没成功：$reason';
+  }
+
+  @override
+  String get speechOutputNotSetUp => '先把上面的地址填好。';
+
+  @override
+  String get speechOutputPreset => '常用服务';
+
+  @override
+  String get speechOutputPresetHint => '小米 MiMo、OpenAI、硅基流动、阿里云百炼：填个 Key 就能用';
+
+  @override
+  String get speechOutputService => '服务';
+
+  @override
+  String speechOutputKeyWhere(String site) {
+    return '在 $site 申请；存在这台手机的安全存储里';
+  }
+
+  @override
+  String get speechOutputVoiceCustomHelper => '点一个，或者直接填服务给的音色 ID';
+
+  @override
+  String get speechOutputStyle => '说话风格';
+
+  @override
+  String get speechOutputStyleHelper => '描述她说话的语气，服务会照着读；留空用默认的温柔少女音';
+
+  @override
+  String get speechOutputFemale => '女声';
+
+  @override
+  String get speechOutputMale => '男声';
+
+  @override
+  String get speechOutputPresetVoice => '预置音色';
 
   @override
   String get voiceScribeReadFailed => '没能读取语音设置，请重试。';

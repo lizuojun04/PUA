@@ -73,7 +73,7 @@ String roomPreview(DsBotRoom room, DsBotTeam team) {
   if (preview == null || preview.isEmpty) return '';
   for (final id in room.members) {
     final name = team.bot(id)?.name;
-    // l10n:keep engine preview prefix
+    // l10n:keep
     if (name != null && preview.startsWith('$name：')) {
       return appL10n.botsSenderPreview(name, preview.substring(name.length + 1));
     }

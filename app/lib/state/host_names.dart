@@ -7,7 +7,6 @@ import 'hosts_state.dart';
 
 final observedHostNamesProvider = NotifierProvider<ObservedHostNames, Map<String, String>>(ObservedHostNames.new);
 
-// Routes may change, and several routes may lead to the same daemon.
 class ObservedHostNames extends Notifier<Map<String, String>> {
   static const _key = 'host_names';
   final _routes = <String, String>{};

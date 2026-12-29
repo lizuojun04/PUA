@@ -6,8 +6,6 @@ export const mediaType = path => /\.gif$/i.test(path) ? 'gif'
 
 export const fps = 12;
 
-// Only the already-open workspace file or a viewer-owned loopback stream may
-// reach the decoder. Never let a playlist or a movie open a second resource.
 export function decoder(input, { poster, offset = 0, gif, signal, blocks }) {
   const file = typeof input === 'number';
   const [w, h] = poster ? [480, 320] : blocks ? [160, 96] : [880, 540];

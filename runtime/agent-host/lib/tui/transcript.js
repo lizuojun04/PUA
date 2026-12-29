@@ -76,7 +76,6 @@ export class Transcript {
       const update = { ...row, text: row.text + chunk };
       this.rows[index] = update;
       const change = edits.get(index);
-      // A row created in this batch has not reached the renderer yet.
       edits.set(index, change?.kind ? update : { append: (change?.append || '') + chunk });
       return index;
     };
@@ -120,8 +119,6 @@ export class Transcript {
       let attachments;
       if ((e.type === 'tool.result' || e.type === 'assistant.message') && e.images?.length) {
         for (const image of e.images) this.rememberImage(image, e);
-        // A result belongs to the call even when parallel tools finish out of order.
-        // Keep assistant attachments and results outside the history window accessible.
         if (e.type === 'tool.result' && this.tools.has(e.callId)) {
           const names = new Map(e.images.map(image => [image.id, image.name || image.id]));
           attachments = {
@@ -144,7 +141,6 @@ export class Transcript {
         case 'command.result': {
           const pending = this.commandRows.get(e.id);
           const index = put(e.error ? 'error' : 'command', '/' + e.name + '\n\n' + e.text, pending?.index);
-          // Reveal once in the submitting viewport, never in snapshots or other clients.
           if (pending?.local || this.outbox.delete(e.id)) edits.set(index, { ...this.rows[index], reveal: true });
           this.commandRows.delete(e.id);
           break;

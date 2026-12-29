@@ -118,18 +118,16 @@ void main() {
 
   test('capability switches limit submission without inventing a signed-out state', () async {
     final preferences = AuthPreferences()..accepted.add(jsonEncode([authWorker.toString(), authAccount.toString()]));
-    final client = AuthClient()..value = WorkshopCapabilities.fromJson(workshopCaps(uploads: false, companion: false));
+    final client = AuthClient()..value = WorkshopCapabilities.fromJson(workshopCaps(uploads: false));
     final harness = AuthHarness(client: client, preferences: preferences);
     try {
       await authReady(harness.container);
       expect(harness.state.canAuthenticate, isTrue);
       expect(harness.state.signedIn, isTrue);
       expect(harness.state.canSubmit('pet'), isFalse);
-      expect(harness.state.canSubmit('companion'), isFalse);
-      client.value = WorkshopCapabilities.fromJson(workshopCaps(companion: false));
+      client.value = WorkshopCapabilities.fromJson(workshopCaps());
       await harness.controller.refresh();
       expect(harness.state.canSubmit('pet'), isTrue);
-      expect(harness.state.canSubmit('companion'), isFalse);
       expect(harness.state.canSubmit('future-kind'), isFalse);
     } finally { harness.dispose(); }
   });
@@ -290,7 +288,7 @@ void main() {
       var reads = 0;
       harness.client.readCapabilities = () async {
         if (reads++ == 0) { entered.complete(); return release.future; }
-        return WorkshopCapabilities.fromJson(workshopCaps(companion: false));
+        return WorkshopCapabilities.fromJson(workshopCaps());
       };
       oldRefresh = harness.controller.refresh();
       final refreshSettled = authSettled(oldRefresh);
@@ -298,11 +296,9 @@ void main() {
       authorization = harness.controller.authorize();
       final authorizationSettled = authSettled(authorization);
       await harness.controller.refresh();
-      expect(harness.state.canSubmit('companion'), isFalse);
       release.complete(WorkshopCapabilities.fromJson(workshopCaps()));
       await oldRefresh;
       await expectLater(authorization, authError('workshop_cancelled'));
-      expect(harness.state.canSubmit('companion'), isFalse);
       await authorizationSettled;
       await refreshSettled;
     } finally {

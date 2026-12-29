@@ -11,7 +11,6 @@ import '../notify/answer_native_request.dart';
 import '../notify/notify_channel.dart';
 import '../phone/phone_channel.dart';
 import '../phone/phone_approval.dart';
-import '../companion/companion_state.dart';
 import '../pets/pet_signals.dart' show petHearAlert, petOnScreenProvider;
 import 'app_info.dart';
 import 'bots_state.dart';
@@ -709,7 +708,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
 
   void _deliver(ChatAlert alert) {
     if (ref.read(dsBotSessionFilterProvider)(alert.host, alert.sessionId)) return;
-    if (!alert.kind.attention && ref.read(companionSessionFilterProvider)(alert.host, alert.sessionId)) return;
     final prefs = ref.read(notifyPrefsProvider);
     final foreground = ref.read(appForegroundProvider);
     final delivery = deliveryFor(

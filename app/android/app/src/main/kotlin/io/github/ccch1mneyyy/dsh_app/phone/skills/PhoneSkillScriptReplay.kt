@@ -19,12 +19,12 @@ internal class PhoneSkillScriptReplay(private val store: PhoneSkillStore) {
     }
 
     enum class NotStartedReason(val message: String) {
-        NOT_FOUND("技能不存在，未开始回放。"), // l10n:keep 模型的未开始说明。
-        SUSPENDED("技能已停用，未开始回放。"), // l10n:keep 模型的未开始说明。
-        NO_SCRIPT("技能没有可回放脚本，未开始回放。"), // l10n:keep 模型的未开始说明。
-        INVALID_SCRIPT("技能脚本格式不适用，未开始回放。"), // l10n:keep 模型的未开始说明。
-        MISSING_PARAMETERS("技能参数不完整，未开始回放。"), // l10n:keep 模型的未开始说明。
-        INVALID_PARAMETERS("技能参数不正确，未开始回放。"), // l10n:keep 模型的未开始说明。
+        NOT_FOUND("技能不存在，未开始回放。"), // l10n:keep
+        SUSPENDED("技能已停用，未开始回放。"), // l10n:keep
+        NO_SCRIPT("技能没有可回放脚本，未开始回放。"), // l10n:keep
+        INVALID_SCRIPT("技能脚本格式不适用，未开始回放。"), // l10n:keep
+        MISSING_PARAMETERS("技能参数不完整，未开始回放。"), // l10n:keep
+        INVALID_PARAMETERS("技能参数不正确，未开始回放。"), // l10n:keep
     }
 
     sealed interface Preparation {

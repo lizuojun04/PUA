@@ -1,0 +1,57 @@
+{
+  "speechOutputUnavailable": "手机里还没装中文语音，去系统设置 ›「文字转语音」装一个就能开。",
+  "speechOutputSource": "声音来源",
+  "speechOutputSystem": "手机自带",
+  "speechOutputSystemHint": "系统的文字转语音，不联网也能用",
+  "speechOutputOpenai": "OpenAI 兼容接口",
+  "speechOutputOpenaiHint": "支持 OpenAI、硅基流动及常见自建服务（GPT-SoVITS、CosyVoice、edge-tts）",
+  "speechOutputCustom": "自定义 HTTP",
+  "speechOutputCustomHint": "别的接口：自己填请求和返回的格式",
+  "speechOutputApi": "接口",
+  "speechOutputBase": "地址",
+  "speechOutputBaseHelper": "填到 /v1 为止，App 会接上 /audio/speech",
+  "speechOutputKeyHelper": "存在这台手机的安全存储里",
+  "speechOutputModel": "模型",
+  "speechOutputVoice": "音色",
+  "speechOutputVoiceHelper": "服务给的音色名，比如 alloy，或你自建服务里的角色名",
+  "speechOutputRequest": "请求",
+  "speechOutputUrl": "请求地址",
+  "speechOutputUrlHelper": "地址里也可以用 {text}",
+  "speechOutputMethod": "方法",
+  "speechOutputHeaders": "请求头",
+  "speechOutputHeadersHelper": "每行一个；会存进安全存储",
+  "speechOutputBody": "请求体",
+  "speechOutputBodyHelper": "{text} 会换成她要说的话",
+  "speechOutputField": "音频字段",
+  "speechOutputFieldHelper": "返回 JSON 时填音频字段路径（如 data.audio，支持 base64 或链接）；直接返回音频流则留空",
+  "speechOutputPrivacy": "她要说的话会发给你填的这个服务。",
+  "speechOutputPreview": "试听",
+  "speechOutputPreviewing": "正在请求…",
+  "speechOutputPreviewOk": "能用，听到了吗？",
+  "speechOutputPreviewFailed": "没成功：{reason}",
+  "@speechOutputPreviewFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "speechOutputNotSetUp": "先把上面的地址填好。",
+  "speechOutputPreset": "常用服务",
+  "speechOutputPresetHint": "小米 MiMo、OpenAI、硅基流动、阿里云百炼：填个 Key 就能用",
+  "speechOutputService": "服务",
+  "speechOutputKeyWhere": "在 {site} 申请；存在这台手机的安全存储里",
+  "@speechOutputKeyWhere": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "speechOutputVoiceCustomHelper": "点一个，或者直接填服务给的音色 ID",
+  "speechOutputStyle": "说话风格",
+  "speechOutputStyleHelper": "描述她说话的语气，服务会照着读；留空用默认的温柔少女音",
+  "speechOutputFemale": "女声",
+  "speechOutputMale": "男声",
+  "speechOutputPresetVoice": "预置音色"
+}

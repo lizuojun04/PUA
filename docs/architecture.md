@@ -25,7 +25,7 @@ flowchart TB
     end
 
     subgraph Channels["平台通道边界 (dsh/* MethodChannel / EventChannel，按平台能力降级)"]
-        Ch["runtime · phone · speech/voice · companion_voice · files/media · notify · pet_overlay · islands · links/share · update"]
+        Ch["runtime · phone · speech/voice · speech_voice · files/media · notify · pet_overlay · islands · links/share · update"]
     end
 
     subgraph Hosts["原生宿主"]
@@ -35,10 +35,8 @@ flowchart TB
 
     subgraph Runtime["DSH 引擎运行时 (本机 127.0.0.1 或远程 Host)"]
         DSH["上游 DSH 引擎 (runtime/locks) + runtime/patches/ (series + pins.json targetSets)"]
-        Bridge["pua-bridge (/pua/v1/*): 插件协议 · 配置 · 安全删会话 · 伙伴 · 语音 · 用量"]
-        Media["dsh-media (runtime/media/dsh-media/): 捆绑媒体生成插件"]
+        Bridge["pua-bridge (/pua/v1/*): 插件协议 · 配置 · 安全删会话 · 语音 · 用量"]
         DSH --- Bridge
-        DSH --- Media
     end
 
     subgraph Cloud["云端与外部生态"]
@@ -81,7 +79,6 @@ flowchart TB
 | `runtime/patches/` | 上游 DSH 补丁链（唯一应用顺序 + 双哈希锁 + 平台集合） | `runtime/patches/series`、`runtime/patches/pins.json` |
 | `runtime/bridge/pua-bridge/` | App ↔ 引擎 HTTP/WS 桥（`/pua/v1/*`）与预设注入 | `runtime/bridge/pua-bridge/lib/index.js`、`runtime/bridge/pua-bridge/cordis.patch.yml` |
 | `runtime/agent-host/` | 独立 AgentHub 进程，使用独立端口、鉴权和 `~/.pua/agents`。Linux 包由 `lib/managed/` 提供应用级工具，与手机 `lib/mobile/` 的实现用测试校验一致。两端经 `agents/shared-mcp.js` 按需连接外部 MCP，会话握手使用当前配置已发现的工具清单，未发现时只公布发现和调用入口，实际请求仍校验授权与版本。桌面 DSH 的 ACP 历史由 `agents/dsh-history.js` 补充时间并过滤已确认的空会话 | `runtime/agent-host/bin/pua.js`、`runtime/agent-host/lib/server.js`、`runtime/agent-host/lib/service/`（安装、守护、自启）、`runtime/agent-host/lib/agents/` |
-| `runtime/media/dsh-media/` | 捆绑的 Cordis 媒体生成插件（图/视频模型目录与适配器） | `runtime/media/dsh-media/package.json`、`runtime/media/dsh-media/data/models.json` |
 | `sdk/plugin-kit/` | 原生插件作者 SDK（schema、校验器、视图解析 JS 孪生、测试宿主、技能真源） | `sdk/plugin-kit/bin/check.mjs`、`sdk/plugin-kit/schema/` |
 | `examples/plugins/` | 原生插件示例包与 `e2e/` 宿主端到端测试 | `examples/plugins/e2e/host-e2e.mjs` |
 | `services/share-worker/` | Cloudflare Worker：托管分享、下载/Beta、市场/工坊、伴侣盲信箱/海洋脉冲、鲸屿认领、统计 | `services/share-worker/src/index.ts`、`services/share-worker/README.md` |
@@ -89,7 +86,7 @@ flowchart TB
 | `site/` | 官网与托管分享页静态站 | `site/home/`、`site/share/` |
 | `infra/forum/` | Discourse 社区部署配置与主题 | `infra/forum/containers/app.yml` |
 | `tooling/` | 跨端打包、热重载、发布、平台门禁、鲸屿 3D 构建、文档检查与手机评测工具 | `tooling/build-apk.sh`、`tooling/dev-run.sh`、`tooling/build-linux.sh`、`tooling/whale-island/` |
-| `docs/` | 架构地图（本文）、设计规范、用户指南、插件/宠物/Live2D 指南、发版说明 | `docs/architecture.md`、`docs/release.md`（详见 §5） |
+| `docs/` | 架构地图（本文）、设计规范、用户指南、插件/宠物 指南、发版说明 | `docs/architecture.md`、`docs/release.md`（详见 §5） |
 | `.github/workflows/` | 通用 CI、平台构建、发布与门禁工作流 | `.github/workflows/ci.yml`、`.github/workflows/pr-gate.yml` |
 | `.agents/skills/` | 内部流程技能（`pr` / `review` / `audit` / `bug` / `vuln-check` / `flutter-motion`） | `.agents/skills/review/SKILL.md` |
 
@@ -165,7 +162,7 @@ app/lib/main.dart (帧探针 -> 并行加载语言/LocalPaths -> Feel.load -> �
 
 - 路由为分散式（页面自行 `Navigator.of(context).push`，转场走 `app/lib/ui/theme/page_transitions.dart`），仅深链（`app/lib/links/page_links.dart`）、设置索引（`app/lib/ui/settings/index/spots.dart`）和功能目录（`app/lib/ui/features/feature_catalog.dart`）有集中表。
 - **平台通道按域分组**
-  - **核心跨端**：`dsh/runtime`（+ `/events`）、`dsh/app`、`dsh/files`、`dsh/media`、`dsh/native-files`、`dsh/native-media`（+ `/events`）、`dsh/notify`（+ `/actions`、`/taps`）、`dsh/links`、`dsh/share`、`dsh/shortcuts`、`dsh/launch`、`dsh/launch_clip`、`dsh/launcher_icon`、`dsh/islands`、`dsh/performance`（+ `/events`）、`dsh/diagnostics`、`dsh/usage`、`dsh/voice`（+ `/events`）、`dsh/speech`、`dsh/companion_voice`。
+  - **核心跨端**：`dsh/runtime`（+ `/events`）、`dsh/app`、`dsh/files`、`dsh/media`、`dsh/native-files`、`dsh/native-media`（+ `/events`）、`dsh/notify`（+ `/actions`、`/taps`）、`dsh/links`、`dsh/share`、`dsh/shortcuts`、`dsh/launch`、`dsh/launch_clip`、`dsh/launcher_icon`、`dsh/islands`、`dsh/performance`（+ `/events`）、`dsh/diagnostics`、`dsh/usage`、`dsh/voice`（+ `/events`）、`dsh/speech`、`dsh/speech_voice`。
   - **Android 专有/特权**：`dsh/phone`（+ `/events`、`/preview`、`/operator`、`/trace`）、`dsh/update`、`dsh/pet_overlay`、`dsh/dynamic_color`、`dsh/feel`、`dsh/media_video`、`dsh/picture_shortcut`、`dsh/web-files`，以及 `io.github.ccch1mneyyy.dsh_app/remote_background`。
 
 桌面和移动端的对话与工作区 Markdown 预览共用 `app/lib/ui/chat/render/markdown_body.dart`。`file_reference.dart` 分开呈现标题和链接目标，`formula_preview.dart` 提供公式缩放、源码和 LaTeX 复制。`markdown_spacing.dart` 根据实际折行调整一级列表行距。TUI、桌面和移动端的 Markdown 表格在相邻行之间始终显示一条横线，单元格折行时不额外留白，表尾不加线。表格列宽拖动由 `table_resize.dart` 处理，`mermaid_preview.dart` 在桌面使用 Flutter 本地绘图，移动端使用 WebView。
@@ -198,7 +195,7 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 3. **手机操控流**：引擎发出 MCP 工具调用，由 Android 按任务所有者结算，**失败结果不自动跨路线重放**。
    - Android：`PhoneGuest.kt` 写入 `/opt/dsh-app/phone/{relay.cjs,phone.patch.yml}` 挂载 MCP → `McpServer`/`PhonePlugin`（`dsh/phone`）→ `PhoneCore`/`PhoneTasks` → **`SafetyGate`（最终审批门）** → `a11y/`（无障碍+OCR+浮层）/ `background/`（Shizuku/ADB 虚拟屏）/ `shell/`。诊断预设按 `/opt/dsh` 中实际安装的包选择原生工具注册器或旧执行器，升级与回退均保留禁用继承工具、完整 persona 和不注入运行时上下文的约束。
    - Android caller 扩展按运行时 manifest 的 `dsh-mcp-client.diff`（兼容旧 caller 补丁名）启用，再与 MCP 服务端协商。工具批次捕获 Agent/turn，PTC 嵌套调用保留父目标和取消信号；仅未确认的 run-end 请求可重试，已接纳工具调用不重放。对应 `runtime/tests/phone-caller-context.test.mjs`、`runtime/tests/phone-caller-batch.mjs`。
-4. **桌宠与社区**：桌宠事件由 `app/lib/pets/pet_signals.dart` 接收，Android 悬浮窗仅显示像素宠物。社区由 `app/lib/ui/community/` 提供。精简模式只控制这两项。旧版私密会话由 `app/lib/companion/companion_state.dart` 在本地过滤。
+4. **桌宠与社区**：桌宠事件由 `app/lib/pets/pet_signals.dart` 接收，Android 悬浮窗仅显示像素宠物。社区由 `app/lib/ui/community/` 提供。精简模式只控制这两项。
 5. **多主机与远程传输流**：`app/lib/state/hosts_state.dart` + `app/lib/state/connection_state.dart` 统一收口到 `activeConnectionProvider`。登录、设备身份与刷新留在账号主站；`RemoteAccount` 校验 Host 后按目标发现网关，控制 WS 和 TURN 凭据走同一入口。精确迁移提示先于旧租约恢复，旧站仍可使用主站。
    - **隧道调用**：`packages/dsh_remote/lib/src/carrier/remote_endpoints.dart` 分开一次调用、订阅与允许重读的端点。只有明确只读请求在 Host 响应超限后可重读；附件先选会话回执或工作区路径，结果未知不切路重传。大消息按 Noise 会话协商，文件二进制读、下载和 1 MiB 分块分别判断能力。
    - **会话**：`listSessions()` 保留全量；`app/lib/state/session_list_refresh.dart` 在缺事件时仅前台可见且就绪的列表补读。`app/lib/state/chat_compaction.dart` 以原请求 ID 恢复普通 `/compact`，取得操作 ID 后只查状态或主动取消。
@@ -206,7 +203,7 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
    - **已登录设备**：`packages/dsh_client/lib/src/device_hub_api.dart` 通过 `deviceHub/list`、`deviceHub/requestLogout` 与 `deviceHub/presence` 读取设备、请求各凭据签发者注销和订阅在线状态；同一 API 经 HTTP 或 `RemoteTunnelCarrier` 传输。端点缺失或远程隧道明确返回 `METHOD_NOT_ALLOWED` 时隐藏设备能力，本机/直连的同码错误以及权限、临时错误保持可见；注销不乐观删除行，未知结果及响应过大均不自动重放。取消订阅直接关闭本次逻辑流，重连由调用方决定。
 6. **语音 / 媒体 & 本地引擎生命周期**：
    - 语音：`app/lib/ui/speech/` + `app/lib/ui/chat/voice/` → `app/lib/speech/` + `app/lib/voice/` + `app/lib/state/streaming_asr_state.dart` ↔ 原生 `dsh/voice`、`dsh/speech`与 Bridge `/pua/v1/speech/{tts,asr}`。
-   - 媒体生成：`runtime/media/dsh-media/` ↔ `app/lib/state/media_generation.dart`。
+   - 图片和视频生成工具由用户通过插件管理按需安装。运行时提供媒体文件操作与结果预览。
    - **本地引擎唯一事实源在原生层**（Android `RuntimeController.kt`）；Dart `app/lib/runtime/runtime_state.dart` 仅镜像 `dsh/runtime/events`。Android 分层升级由 `RuntimeInstaller.kt` + `EngineUpgrade.kt`（`ENGINE_PATHS` 须与 `runtime/lib/rtbuild.py` 一致）事务替换引擎层并保留用户 `/root`。
    - Android 本机启动的 `dsh` shim 与 Direct 主进程 preload 在 CLI 读 profile 前共用 `runtime/boot/local-web.mjs`，仅向 profile 末尾补入缺失的官方执行主机套件；本机 overlay 的 bridge row 同时启用 `appExecHosts`。普通 web profile 保留已有套件顺序和其他字段；安全模式仍由官方初始化器重建隔离的救援 profile，再执行同一追加步骤。启动准备不受 boot cache 开关影响。
    - **后台作业与终端**：作业所有者销毁并移除记录时，`follow` 以最后终态投影结束；取消观察者只结束订阅。后台终端发送的一次成功取消只向发送操作转发一次，同步抛错仍允许重试；终端就绪等待按单调时钟计时。回归入口为 `runtime/tests/job-follow-removal.test.mjs`、`runtime/tests/terminal-job-cancel-live.test.mjs` 和 `runtime/tests/terminal-readiness-clock.test.mjs`。
@@ -224,7 +221,6 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 | `/speech` `/speech/tts` `/speech/asr` | `runtime/bridge/pua-bridge/lib/speech.js` | `packages/dsh_client/lib/src/speech_api.dart`、`app/lib/speech/` |
 | `/exec-hosts` + WS `/exec-hosts/channel`（本机 owner + loopback） | `runtime/bridge/pua-bridge/lib/exec-hosts/routes.js`、`provider.js`、`subprocess.js` | `app/lib/remote/exec_host_bridge.dart`、`app/lib/state/exec_host_bridge_state.dart`；业务操作沿用上游 `execHostOption/*` |
 | `/agent-backends`、`/agent-backends/sessions`、`/agent-backends/image` + WS `/agent-backends/channel`（owner） | `runtime/bridge/pua-bridge/lib/agents/routes.js`、`hub.js`、`agent-install.js`、`agent-uninstall.js`、`package-install.js`、`claude-sdk.js`、`login.js`、`image-input.js`、`session-cost.js`、`dsh-ask.js` | `packages/dsh_client/lib/src/agent_backends_api.dart`（带类型的主机登录、自定义 ACP、安装结果/进度及可空费用；主机操作模型 `agent_host_ops.dart`）、`app/lib/state/agent_backend_state.dart`；会话跑着时 `cancel` 要带所见回合 `{instanceId,turnToken}`（来自 `attach` 和事件信封），过期目标记 skipped 不调后端，回执为 unknown/failed 时客户端 `cancel` 抛错；后端确认且该回合 `turn.end` 到达前拒收新输入，同号回合重叠的歧义保持到会话关闭；`install` 按后端独立安装 Claude SDK、Codex、Pi 或受支持 Linux 的 agy，进度以 `install-progress` 推送并按 `requestId` 对应请求，列表提供 `uninstallTarget` 时可确认后调用 `uninstall`，见 [安装契约](design/bridge-contract.md#外部-agent-安装)，`auth` 查登录状态或启动后端自带的登录流程（Claude 要在主机上 `claude login`）；`submit` 可带图片；后端负回执未带 `dropped:true` 时结算为 `submission-unknown`，保留暂存图片且不重发，见 [桥契约](design/bridge-contract.md#外部-agent-图片)；`cost` 为当前 live instance 最近接纳的完整会话费用报告，独立于日志裁剪，见 [费用口径](design/bridge-contract.md#外部-agent-会话费用)；桥的 hub 开会话时直接借出 stdio MCP 服务 `dsh`（工具 `ask_dsh`），独立 agent-host 则读 DSH 发布的 `ask.json` 后借出同一服务，都经桥的回环端点运行普通 DSH 会话，审批在 PUA 里做；测试 `runtime/tests/agent-host-*.test.mjs`、`agent-host-claude-install.test.mjs`、`packages/dsh_client/test/agent_cancel_test.dart`、`packages/dsh_client/test/agent_backend_ops_test.dart` |
-| `/companion`（记忆/召回/signals/tasks/prompt-context/screen-lines/usage/session-tools/auxiliary/lookup） | `runtime/bridge/pua-bridge/lib/companion/routes.js`、`runtime/bridge/pua-bridge/lib/companion/task-routes.js` | `packages/dsh_client/lib/src/companion_api.dart`（保留引擎协议兼容，移动客户端不再调用） |
 | `/usage/collect`（POST，仅 loopback） | `runtime/bridge/pua-bridge/lib/usage.js` | `app/lib/usage/usage_stats.dart` |
 
 `runtime/agent-host/` 的 `pua serve` 持有 AgentHub。服务使用自己的 cookie 或 Bearer 凭据，WS 只接受同源或无 Origin 的请求。客户端断开时解除观察，远端任务由主机管理。SSH 部署使用 `app/lib/remote/ssh/agent_host_package.dart` 打包的资源（`runtime/agent-host` 本身就是资源包），`app/lib/remote/ssh/agent_host_link.dart` 负责发现和部署，`app/lib/remote/ssh/ssh_link.dart` 负责转发、验证和重连。本机电脑和配对电脑使用 `app/lib/remote/computer/computer_link.dart`。详见[独立 Agent 主机](design/agent-host.md)。回归见 `runtime/tests/agent-host-service.test.mjs`、`runtime/tests/pua-cli.test.mjs`、`app/test/remote/pua_ssh_test.dart` 和 `app/test/desktop/computer_link_test.dart`。
@@ -297,7 +293,7 @@ AgentHub 的 `preview` 按通道容量分页。支持唤醒前预览的后端可
 | **子代理团队、工作区与终端** | `app/lib/ui/agents/team_page.dart`、`app/lib/ui/workspace/workspaces_page.dart`、`app/lib/ui/terminal/terminal_page.dart`、`app/lib/ui/features/jobs_page.dart` | `app/lib/state/agents_state.dart`、`app/lib/state/workspaces_state.dart`、`app/lib/state/workspace_state.dart`、`app/lib/state/terminal_state.dart` | `packages/dsh_client/lib/src/agents_api.dart`、`packages/dsh_client/lib/src/agent_team_api.dart`、`packages/dsh_client/lib/src/workspaces_api.dart`、`packages/dsh_client/lib/src/terminal_api.dart`、`packages/dsh_client/lib/src/exec_hosts_api.dart` | 任务板按根会话读取 `agentTeam`，模式经 `agentTeams/setEnabled` 写入，变化走 `session/control`；Remote 允许开关但不在响应超大后重派 | `(cd app && flutter test test/agents/ test/terminal/ test/workspace/)`；`(cd packages/dsh_client && dart test test/agent_team_api_test.dart test/agent_team_toggle_test.dart test/exec_hosts_api_test.dart)`；`(cd packages/dsh_remote && dart test test/agent_team_endpoints_test.dart)` |
 | **语音输入、实时通话与朗读** | `app/lib/ui/speech/voice_call_page.dart`、`app/lib/ui/chat/voice/` | `app/lib/speech/`、`app/lib/voice/`、`app/lib/state/voice_state.dart`、`app/lib/state/streaming_asr_state.dart` | `packages/dsh_client/lib/src/speech_api.dart`、`runtime/bridge/pua-bridge/lib/speech.js`、`app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/speech/` | 音频焦点由各端原生协调器管理 | `node --test runtime/tests/bridge-speech.test.mjs` + `(cd app && flutter test test/speech/ test/voice/)` |
 | **创意工坊、主题包、特效与桌宠** | `app/lib/ui/workshop/workshop_screen.dart`、`app/lib/ui/workshop/workshop_theme_preview_sheet.dart`、`app/lib/ui/pets/pet_settings_page.dart`、`app/lib/ui/fx/`、`app/lib/ui/theme/`、`app/lib/ui/wallpaper/` | `app/lib/workshop/`、`app/lib/state/market_stats.dart`、`app/lib/themes/`、`app/lib/pets/`、`app/lib/feel/`、`app/lib/state/appearance_state.dart` | `services/share-worker/src/workshop.ts`、`services/share-worker/src/pet-market.ts`、`app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/pet/`、`app/shaders/fx/` | 主题缓存键见 `app/lib/app.dart`；动效遵 `.agents/skills/flutter-motion/SKILL.md`；打包脚本 `app/tool/make_pet_pack.py` | `(cd app && flutter test test/workshop/ test/pets/ test/theme/ test/fx/)` |
-| **媒体生成与文件/附件预览** | `app/lib/ui/files/files_page.dart`、`app/lib/ui/chat/widgets/` | `app/lib/state/media_generation.dart`、`app/lib/state/media_catalog.dart`、`app/lib/state/attachments.dart`、`app/lib/media/` | `runtime/media/dsh-media/`、`packages/dsh_client/lib/src/files_api.dart`、`app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/files/` | 媒体目录契约见 `runtime/media/dsh-media/README.md` | `(cd runtime/media/dsh-media && npm test)` + `(cd app && flutter test test/media/ test/files/)` |
+| **文件与附件预览** | `app/lib/ui/files/files_page.dart`、`app/lib/ui/chat/media/` | `app/lib/state/attachments.dart`、`app/lib/media/` | `packages/dsh_client/lib/src/files_api.dart`、`app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/files/` | 图片、视频与插件返回的媒体卡片 | `(cd app && flutter test test/media/ test/files/)` |
 | **分享、论坛与匿名统计** | `app/lib/ui/share/`、`app/lib/ui/share_code/`、`app/lib/ui/share_hosted/`、`app/lib/ui/forum/forum_home_page.dart`、`app/lib/ui/community/` | `app/lib/share_code/conversation_redact.dart`、`app/lib/share_hosted/hosted_client.dart`、`app/lib/forum/`、`app/lib/usage/`、`app/lib/diagnostics/` | `services/share-worker/src/index.ts`、`runtime/bridge/pua-bridge/lib/usage.js`、`infra/forum/` | 导出前必经脱敏打码；托管链接端到端加密（密钥仅在 `#k=`） | `(cd services/share-worker && npm test)` + `(cd app && flutter test test/share/ test/share_code/ test/share_hosted/ test/usage/)` |
 | **自更新、打包构建与 CI** | `app/lib/ui/update/update_sheet.dart`、`app/lib/ui/update/update_launch_check.dart` | `app/lib/state/update_state.dart`、`app/lib/update/` | `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/update/`、`tooling/build-apk.sh`、`tooling/dev-run.sh`、`.github/workflows/` | Android `targetSdk=28` + `useLegacyPackaging=true` | `python3 -m unittest discover -s tooling -p 'test_*.py'` + `(cd app && flutter test test/update/)` + 看 `CI OK` |
 | **多语言文案与用户指南** | 全局 `context.l10n` / `appL10n` | `app/lib/l10n/parts/` → `app/lib/l10n/gen/` | `docs/guide/`→ `app/assets/skills/pua-guide/` | 内置中文和英文（`zh`/`en`）与平台原生同步，用户指南保持中英（非中文回退英文）；严禁手改生成物 | `python3 app/tool/l10n_merge.py --check && python3 app/tool/guide_sync.py --check` |
@@ -320,7 +316,7 @@ AgentHub 的 `preview` 按通道容量分页。支持唤醒前预览的后端可
    - 插件 SDK（按序）：`node sdk/plugin-kit/scripts/gen-types.mjs` → `sync-bridge.mjs` → `sync-messages.mjs` → `gen-parity.mjs` → `gen-controls-parity.mjs` → `sync-skill.mjs`（`(cd sdk/plugin-kit && npm test)` 统一防过期）
 4. **平台分支与运行时边界**
    - 桌面 GUI 和 TUI 通过同一 Host 接入。Android 的原生能力由平台通道提供。
-   - 引擎补丁按包收在 `runtime/patches/`、`companion/`，由 `series` 排序、目录选择目标、`pins.json` 记录前后像；JSONL 删除接缝同时安装 `runtime/session-deletion/core.mjs` 并计入输入指纹。`runtime/bridge/pua-bridge/cordis.patch.yml` 的 `# --- shared rows ---` 是构建切分标记，不可破坏。
+   - 引擎补丁按包收在 `runtime/patches/`，由 `series` 排序、目录选择目标、`pins.json` 记录前后像；JSONL 删除接缝同时安装 `runtime/session-deletion/core.mjs` 并计入输入指纹。`runtime/bridge/pua-bridge/cordis.patch.yml` 的 `# --- shared rows ---` 是构建切分标记，不可破坏。
    - 引擎补丁走 `runtime/patches/series` + `runtime/patches/pins.json`（必登记 `targetSets`）；会话删除接缝在 `runtime/patches/dsh-session-persistence-jsonl.diff`，与 `runtime/session-deletion/core.mjs` 一起安装、`runtime/bridge/pua-bridge/cordis.patch.yml` 的 `# --- shared rows ---` 是构建切分标记，不可破坏。
    - 执行主机的独立 daemon 内联文件操作与 hunk 实现；维护 `dsh-util-file-operations` / `dsh-fs-patch` 时须同步 `dsh-exec-host` 的 `env.files`，用 `runtime/tests/exec-host-files.test.mjs` 运行真实 daemon/worker。普通远程文件工具发送共享函数源码，既有兼容版本的远端 daemon 仍按上游规则复用。
 5. **协议双端对齐与危险操作**：改客户端、Bridge 或插件协议须同时检查对端与旧版本兼容；删除会话、权限、凭据等危险操作以 Host/引擎实际返回为准，失败返回稳定错误码，不静默吞掉；新增 Bridge 路由须同步 `runtime/bridge/pua-bridge/lib/index.js`（分派 + `CAPABILITIES`）、[`docs/design/bridge-contract.md`](design/bridge-contract.md) 与 `packages/dsh_client/`。
@@ -351,8 +347,8 @@ AgentHub 的 `preview` 按通道容量分页。支持唤醒前预览的后端可
 ### 5.2 对外用户与生态作者指南
 - [`docs/guide/README.md`](guide/README.md) — App 双语用户指南（内置教学技能真源）
 - [`docs/plugins/README.md`](plugins/README.md) · [`sdk/plugin-kit/README.md`](../sdk/plugin-kit/README.md) · [`market/README.md`](../market/README.md) — 插件作者教程、SDK 手册与插件市场
-- [`docs/pets/README.md`](pets/README.md) · [`docs/live2d/README.md`](live2d/README.md) — 宠物包与 Live2D 伙伴素材作者指南
-- [`packages/dsh_client/README.md`](../packages/dsh_client/README.md) · [`packages/dsh_remote/README.md`](../packages/dsh_remote/README.md) · [`packages/dsh_tavern/README.md`](../packages/dsh_tavern/README.md) · [`runtime/media/dsh-media/README.md`](../runtime/media/dsh-media/README.md) — 核心包与捆绑插件入口
+- [`docs/pets/README.md`](pets/README.md) — 像素宠物包作者指南
+- [`packages/dsh_client/README.md`](../packages/dsh_client/README.md) · [`packages/dsh_remote/README.md`](../packages/dsh_remote/README.md) · [`packages/dsh_tavern/README.md`](../packages/dsh_tavern/README.md) — 核心包入口
 
 ### 5.3 设计与协议规范登记表（`docs/design/` 全量登记）
 - **桥接与原生插件**：
@@ -369,14 +365,11 @@ AgentHub 的 `preview` 按通道容量分页。支持唤醒前预览的后端可
   - [`docs/design/phone-runtime.md`](design/phone-runtime.md) — 手机操控运行时契约（含 Kotlin 单测解析的可执行 JSON 示例）
   - [`docs/design/desktop.md`](design/desktop.md) — Linux 桌面版架构、独立主机、Noise 网关配对、防火墙与宽屏界面
 - **桌宠与历史设计参考**：
-  - [`docs/design/companion.md`](design/companion.md) — 伙伴小屋、记忆、通知留意、常驻与适配契约
-  - [`docs/design/companion-social.md`](design/companion-social.md) — 伙伴门廊社交、盲信箱与串门协议
   - [`docs/design/whale-island.md`](design/whale-island.md) — 鲸屿 3D 盒庭与认领机制
   - [`docs/design/roleplay.md`](design/roleplay.md) — 酒馆 Roleplay 兼容、代理与界面规格
   - [`docs/design/pets.md`](design/pets.md) — 桌宠精灵包格式、动作与悬浮交互
 - **语音、媒体、外观与动效**：
   - [`docs/design/voice-speech.md`](design/voice-speech.md) — 语音输入、实时通话、TTS/ASR 与流式字幕
-  - [`docs/design/media-generation.md`](design/media-generation.md) — 媒体生成模型目录、协议头与预算规格
   - [`docs/design/theme-packs.md`](design/theme-packs.md) — 主题包、字体与外观扩展规格
   - [`docs/design/libraries-fx.md`](design/libraries-fx.md) · [`docs/design/polish-guide.md`](design/polish-guide.md) — 着色器特效库与界面动效/打磨规范
 - **分享、工坊、更新与统计**：

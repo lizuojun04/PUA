@@ -206,7 +206,6 @@ class ClientPlugin {
     );
   }
 
-  // Persist only fields understood by this client, even for mixed manifests.
   Map<String, Object> toJson() {
     String hex(Color c) => '#${c.toARGB32().toRadixString(16).substring(2)}';
     return {
@@ -247,7 +246,6 @@ class ClientPluginStore {
 
   static String _receiptKey(String id) => 'client_plugins.import.$id';
 
-  // The receipt is a comparison value only. Never use preferences as a filesystem path.
   static String _receipt(File file, List<int> bytes) => '${file.parent.path.split('/').last}:${sha256.convert(bytes)}';
 
   Future<Directory> _root({bool create = false}) async {
@@ -275,7 +273,6 @@ class ClientPluginStore {
       final file = File('${folder.path}/plugin.json');
       try {
         if (await FileSystemEntity.type(file.path, followLinks: false) != FileSystemEntityType.file) continue;
-        // Even a manifest without client contributions reserves its ID.
         final bytes = await file.readAsBytes();
         final plugin = ClientPlugin._manifest(jsonDecode(utf8.decode(bytes)));
         if (plugin == null) continue;
@@ -341,7 +338,6 @@ class ClientPluginStore {
     final root = await _root(create: true);
     final prefs = await SharedPreferences.getInstance();
     if ((await _scan(root, prefs)).containsKey(plugin.id)) throw ClientPluginProblem.duplicate;
-    // A fresh directory avoids following or replacing an existing folder or manifest.
     final folder = await root.createTemp('${plugin.id}-');
     final file = File('${folder.path}/plugin.json');
     final bytes = utf8.encode(jsonEncode(plugin));
@@ -362,7 +358,6 @@ class ClientPluginStore {
     }
     final file = local.file;
     final folder = file.parent;
-    // Recheck the exact file after the confirmation dialog. Siblings are never ours.
     if (FileSystemEntity.typeSync(folder.path, followLinks: false) != FileSystemEntityType.directory ||
         FileSystemEntity.typeSync(file.path, followLinks: false) != FileSystemEntityType.file ||
         prefs.getString(_receiptKey(plugin.id)) != _receipt(file, file.readAsBytesSync())) {

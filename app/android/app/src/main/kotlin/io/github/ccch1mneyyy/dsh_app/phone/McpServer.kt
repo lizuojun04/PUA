@@ -154,7 +154,7 @@ class McpServer(
             if (name == DiagnosticsTool.NAME && diagnostics != null) diagnostics.invoke(args, caller)
             else (handler ?: call)(name, args, caller)
         } catch (e: Throwable) {
-            // l10n:keep agent tool error
+            // l10n:keep
             ToolOutput("手机操控出错：${e.javaClass.simpleName}${e.message?.let { "：$it" } ?: ""}", isError = true)
         }
         val line = result(id, toolResult(out))

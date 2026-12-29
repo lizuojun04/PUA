@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../companion/companion_state.dart' show companionSessionFilterProvider, companionSessionsProvider;
 import '../../l10n/l10n.dart';
 import '../../links/app_links.dart';
 import '../../links/launcher_entries.dart';
@@ -71,7 +70,6 @@ class _WebHomeState extends ConsumerState<WebHome> {
       if (next == null || !_scripted) return;
       final link = _link;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        // A host restore and an explicit selection can arrive in the same frame.
         if (!mounted || !identical(link, _link) || next != _webSession) return;
         unawaited(link.open(DshWebTarget(sessionId: next)));
       });
@@ -297,9 +295,6 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
   Future<void> _onEntry(LauncherEntry entry) async {
     final generation = ++_entryGeneration;
     if (entry is OpenChatEntry) {
-      await ref.read(companionSessionsProvider.future);
-      if (!mounted) return;
-      if (ref.read(companionSessionFilterProvider)(entry.host, entry.sessionId)) return;
     }
     switch (entry) {
       case NewChatEntry():

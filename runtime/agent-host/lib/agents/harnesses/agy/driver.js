@@ -18,7 +18,6 @@ export const login = {
   args: ['acp','--login'], stdin: 'pipe', challenge: linkChallenge(['accounts.google.com']),
 };
 
-// Distribution
 
 const MB = 1 << 20;
 

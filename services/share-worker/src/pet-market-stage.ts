@@ -21,7 +21,7 @@ function receipt(bytes: Uint8Array): Receipt {
   catch { throw new PetMarketError('invalid-stage'); }
   const fields = ['stage', 'kind', 'candidate', 'source', 'base', 'profile', 'total', 'cursor', 'nonce'];
   if (!record(value) || Object.keys(value).length !== fields.length || Object.keys(value).some(k => !fields.includes(k)) ||
-      value.stage !== 1 || !['pets', 'adapters'].includes(String(value.kind)) ||
+      value.stage !== 1 || value.kind !== 'pets' ||
       !hashed(value.candidate) || !hashed(value.source) || !hashed(value.profile) ||
       !(value.base === null || typeof value.base === 'string' && value.base.length > 0 && value.base.length <= 256) ||
       typeof value.total !== 'number' || !Number.isSafeInteger(value.total) || value.total < 0 || value.total > 3000 ||

@@ -1012,7 +1012,7 @@ internal class ControlOverlay(private val service: AccessibilityService) : UserG
     private fun stopFromPill() {
         if (stoppedNote) return
         val controls = statusOwnership.controls ?: return
-        // l10n:keep agent stop reason
+        // l10n:keep
         if (!controls.stop("你在悬浮条上点了停止")) {
             announce(s(R.string.overlay_control_rejected))
             return

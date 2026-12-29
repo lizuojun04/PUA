@@ -81,7 +81,7 @@ internal object BackgroundRuntime {
                 checkable = false, scroll = 0, horizontal = false, viewId = e.viewId, sensitiveWord = null,
                 listId = parent, parentId = null, fingerprint = key, key = key, observationKey = observationKey,
                 description = null, value = null, focused = e.isEditable && fact.focused,
-                nativeSensitive = e.sensitive, enabled = "不可用" !in e.states, // l10n:keep native state matcher
+                nativeSensitive = e.sensitive, enabled = "不可用" !in e.states, // l10n:keep
                 nativeDismissAllowed = singleWindow && fact.dismissDescriptionSafe,
                 clippedSources = fact.clippedSources, selectorName = e.label,
                 dispatchIdentity = native?.identity, dispatchIdentityCount = e.nativeIdentityCount ?: 0,

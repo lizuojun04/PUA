@@ -12,8 +12,6 @@ import '../../../state/artifact_files.dart' show artifactFilesProvider;
 import '../../../state/viewer_network.dart';
 import 'markdown_image.dart';
 
-// Compare original bytes, not thumbnails, filenames or URLs. A slow secondary
-// source must never hold up the workspace preview.
 final pictureCompanionProvider = FutureProvider.autoDispose.family<Uint8List?, (LoadedImage, String)>((
   ref,
   pair,

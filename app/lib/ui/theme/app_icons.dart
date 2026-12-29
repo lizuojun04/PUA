@@ -276,8 +276,6 @@ abstract final class AppIcons {
   static const mediaDetails = DshGlyphs.info;
 
   static const mediaVary = DshGlyphs.stack;
-  static const mediaEdit = DshGlyphs.pencilSimple;
-  static const mediaUpscale = DshGlyphs.arrowsInLineVertical;
 
   static const permissionRisky = DshGlyphs.warning;
   static const web = DshGlyphs.globe;

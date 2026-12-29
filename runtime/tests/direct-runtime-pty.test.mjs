@@ -16,7 +16,6 @@ const key = Symbol.for('dsh.go.direct');
 
 for (const direct of [false, true]) test(`native PTY preserves argv and cwd with Direct=${direct}`, async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'direct-native-pty-'));
-  // The Android guest fixture has no desktop systemd user manager.
   const { XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS } = process.env;
   process.env.XDG_RUNTIME_DIR = root;
   delete process.env.DBUS_SESSION_BUS_ADDRESS;

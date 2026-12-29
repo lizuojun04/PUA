@@ -13,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('pageLinkId', () {
     test('retired routes stay unavailable while pets and community still open', () {
-      for (final page in ['companion', 'tavern', 'whale-island', 'porch']) {
+      for (final page in ['tavern', 'whale-island']) {
         expect(pageLinkId(Uri.parse('pua://open/$page')), isNull);
       }
       expect(pageLinkIds, containsAll(['pets', 'community']));

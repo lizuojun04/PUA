@@ -41,16 +41,15 @@ Widget _cell({String session = 's1'}) => Scaffold(
 );
 
 void main() {
-  testWidgets('pending card shows loading; a failed file reload never invokes generation', (tester) async {
+  testWidgets('pending card shows loading; a failed file reloads on retry', (tester) async {
     final first = Completer<LoadedImage>();
     final bytes = (await tester.runAsync(() => drawPicture(32, 32)))!;
     final reader = _Reader(
       (session, path, call) => call == 1 ? first.future : Future.value(RasterImage(MemoryImage(bytes))),
     );
-    var generated = 0;
     await tester.pumpWidget(
       testApp(
-        MediaCardActions(regenerate: (_) => generated++, child: _cell()),
+        _cell(),
         overrides: [workspaceImageReaderProvider.overrideWithValue(CachedImageReader(reader))],
       ),
     );
@@ -63,7 +62,6 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
     await pumpFrames(tester);
     expect(reader.calls, hasLength(2));
-    expect(generated, 0);
     expect(find.text('重新加载'), findsNothing);
     expect(tester.takeException(), isNull);
   });

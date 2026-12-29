@@ -1,5 +1,3 @@
--- Frozen T23 schema4, tree 4c6fbdf9ebb33eddc5eaf72823b2e5c3a93b8e97.
--- Do not derive this fixture from the running schema version.
 PRAGMA foreign_keys = ON;
 BEGIN;
 

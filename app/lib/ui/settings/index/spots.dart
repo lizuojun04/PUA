@@ -59,7 +59,6 @@ enum SettingsPageId {
   phoneSkills,
   phoneUnlocks,
   webSearch,
-  media,
   plugins,
   appearance,
   pets,
@@ -363,14 +362,6 @@ final _pages = <SettingsPageMeta>[
     keywords: (l) => l.searchKwWebSearch,
     freq: Freq.medium,
     links: const ['web-search'],
-  ),
-  SettingsPageMeta(
-    SettingsPageId.media,
-    title: (l) => l.mediaSettingsTitle,
-    group: _abilities,
-    keywords: (l) => l.searchKwMediaGeneration,
-    freq: Freq.medium,
-    links: const ['media'],
   ),
   SettingsPageMeta(
     SettingsPageId.plugins,

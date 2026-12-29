@@ -4,7 +4,6 @@ use serde_json::Value;
 
 #[test]
 fn markdown_plugins_share_the_registry_across_workers_and_previews() {
-    // Other State tests also configure the process-wide renderer on head changes.
     const ISOLATED: &str = "PUA_TUI_FENCE_TEST";
     if std::env::var_os(ISOLATED).is_none() {
         let status = std::process::Command::new(std::env::current_exe().unwrap())

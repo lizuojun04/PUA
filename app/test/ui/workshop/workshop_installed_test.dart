@@ -285,7 +285,7 @@ void main() {
     });
 
     testWidgets('a problem code nobody has named gets the general line', (tester) async {
-      await _pump(tester, _list([_local(stateInstalled(issue: 'workshop_companion_disabled'))]));
+      await _pump(tester, _list([_local(stateInstalled(issue: 'workshop_unrecognized_issue'))]));
 
       expect(find.text('1.0.0 · 这一项有问题'), findsOneWidget);
       _expectNoRawText();

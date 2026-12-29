@@ -8548,137 +8548,6 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get companionVoiceUnavailable =>
-      'No Chinese voice installed. Add one under Text-to-speech in system settings.';
-
-  @override
-  String get companionVoiceSource => 'Voice';
-
-  @override
-  String get companionVoiceSystem => 'The phone\'s own';
-
-  @override
-  String get companionVoiceSystemHint => 'System text-to-speech, works offline';
-
-  @override
-  String get companionVoiceOpenai => 'OpenAI-compatible API';
-
-  @override
-  String get companionVoiceOpenaiHint =>
-      'Works with OpenAI, SiliconFlow, and self-hosted GPT-SoVITS, CosyVoice, or edge-tts';
-
-  @override
-  String get companionVoiceCustom => 'Custom HTTP';
-
-  @override
-  String get companionVoiceCustomHint => 'Anything else: describe the request and the reply';
-
-  @override
-  String get companionVoiceApi => 'API';
-
-  @override
-  String get companionVoiceBase => 'Address';
-
-  @override
-  String get companionVoiceBaseHelper => 'Up to /v1; the app adds /audio/speech';
-
-  @override
-  String get companionVoiceKeyHelper => 'Kept in this phone\'s secure storage';
-
-  @override
-  String get companionVoiceModel => 'Model';
-
-  @override
-  String get companionVoiceVoice => 'Voice';
-
-  @override
-  String get companionVoiceVoiceHelper => 'The service\'s voice name, like alloy, or a speaker on your own server';
-
-  @override
-  String get companionVoiceRequest => 'Request';
-
-  @override
-  String get companionVoiceUrl => 'Request URL';
-
-  @override
-  String get companionVoiceUrlHelper => '{text} works in the URL too';
-
-  @override
-  String get companionVoiceMethod => 'Method';
-
-  @override
-  String get companionVoiceHeaders => 'Headers';
-
-  @override
-  String get companionVoiceHeadersHelper => 'One per line; kept in secure storage';
-
-  @override
-  String get companionVoiceBody => 'Body';
-
-  @override
-  String get companionVoiceBodyHelper => '{text} becomes what she says';
-
-  @override
-  String get companionVoiceField => 'Audio field';
-
-  @override
-  String get companionVoiceFieldHelper =>
-      'For JSON replies, enter the audio field path (e.g. data.audio, base64 or URL); leave blank for raw audio';
-
-  @override
-  String get companionVoicePrivacy => 'What she says is sent to the service you enter.';
-
-  @override
-  String get companionVoicePreview => 'Preview';
-
-  @override
-  String get companionVoicePreviewing => 'Requesting…';
-
-  @override
-  String get companionVoicePreviewOk => 'It works. Did you hear her?';
-
-  @override
-  String companionVoicePreviewFailed(String reason) {
-    return 'Didn\'t work: $reason';
-  }
-
-  @override
-  String get companionVoiceNotSetUp => 'Fill in the address above first.';
-
-  @override
-  String get companionVoicePreset => 'Popular services';
-
-  @override
-  String get companionVoicePresetHint => 'Xiaomi MiMo, OpenAI, SiliconFlow, Alibaba Model Studio: just add a key';
-
-  @override
-  String get companionVoiceService => 'Service';
-
-  @override
-  String companionVoiceKeyWhere(String site) {
-    return 'Get one at $site; kept in this phone\'s secure storage';
-  }
-
-  @override
-  String get companionVoiceVoiceCustomHelper => 'Pick one, or type a voice ID the service gave you';
-
-  @override
-  String get companionVoiceStyle => 'Speaking style';
-
-  @override
-  String get companionVoiceStyleHelper =>
-      'Describe her tone and the service reads in it; leave empty for the default gentle girl\'s voice';
-
-  @override
-  String get companionVoiceFemale => 'female';
-
-  @override
-  String get companionVoiceMale => 'male';
-
-  @override
-  String get companionVoicePresetVoice => 'Preset voice';
-
-  @override
   String get computerThisComputer => 'This computer';
 
   @override
@@ -14210,9 +14079,6 @@ class L10nEn extends L10n {
   String get mcpReconnectOrder => 'The first wait can\'t be longer than the longest wait';
 
   @override
-  String get mediaGenerateTile => 'Create';
-
-  @override
   String get mediaAiGenerated => 'AI-generated';
 
   @override
@@ -14226,25 +14092,13 @@ class L10nEn extends L10n {
   }
 
   @override
-  String get mediaRegenerate => 'Regenerate';
-
-  @override
   String get mediaCopyPrompt => 'Copy prompt';
 
   @override
   String get mediaFileGone => 'File is gone';
 
   @override
-  String get mediaKindImage => 'Image';
-
-  @override
   String get mediaKindVideo => 'Video';
-
-  @override
-  String get mediaTitleImage => 'New image';
-
-  @override
-  String get mediaTitleVideo => 'New video';
 
   @override
   String get mediaOpenElsewhere => 'Open in another app';
@@ -14254,11 +14108,6 @@ class L10nEn extends L10n {
 
   @override
   String get mediaGenerating => 'Generating';
-
-  @override
-  String mediaGeneratingProgress(String progress) {
-    return 'Generating · $progress';
-  }
 
   @override
   String get mediaCancelled => 'Cancelled';
@@ -14320,18 +14169,6 @@ class L10nEn extends L10n {
   String get mediaVary => 'Vary';
 
   @override
-  String get mediaEdit => 'Edit';
-
-  @override
-  String get mediaRevise => 'Revise';
-
-  @override
-  String get mediaUpscale => 'Upscale';
-
-  @override
-  String get mediaMakeVideo => 'Make a video';
-
-  @override
   String get mediaDetailModel => 'Model';
 
   @override
@@ -14361,391 +14198,7 @@ class L10nEn extends L10n {
   String get mediaProvenanceVisible => 'Visible mark';
 
   @override
-  String get mediaModeExit => 'Leave create mode';
-
-  @override
-  String mediaModeLabel(String summary) {
-    return 'Create settings: $summary';
-  }
-
-  @override
-  String get mediaParamModel => 'Model';
-
-  @override
-  String get mediaParamAspect => 'Aspect';
-
-  @override
-  String get mediaParamCount => 'Number';
-
-  @override
-  String get mediaParamQuality => 'Quality';
-
-  @override
   String get mediaParamDuration => 'Length';
-
-  @override
-  String get mediaQualityAuto => 'Auto';
-
-  @override
-  String get mediaQualityStandard => 'Standard';
-
-  @override
-  String get mediaQualityHigh => 'HD';
-
-  @override
-  String get mediaQuality4k => '4K';
-
-  @override
-  String get mediaQualityLevelLow => 'Low';
-
-  @override
-  String get mediaQualityLevelMedium => 'Medium';
-
-  @override
-  String get mediaQualityLevelHigh => 'High';
-
-  @override
-  String get mediaModelPick => 'Choose';
-
-  @override
-  String get mediaPickModelFirst => 'Choose a model first';
-
-  @override
-  String mediaPricePerImage(String price) {
-    return '$price / image';
-  }
-
-  @override
-  String mediaPricePerSecond(String price) {
-    return '$price / s';
-  }
-
-  @override
-  String get mediaManageModels => 'Manage';
-
-  @override
-  String get mediaHintImage => 'Describe the picture…';
-
-  @override
-  String get mediaHintVideo => 'Describe the scene and the shot…';
-
-  @override
-  String get mediaHintEdit => 'How should it change…';
-
-  @override
-  String get mediaFirstFrame => 'First';
-
-  @override
-  String get mediaLastFrame => 'Last';
-
-  @override
-  String get mediaNoLastFrame => 'This model takes no last frame';
-
-  @override
-  String get mediaNoRefs => 'This model takes no reference images';
-
-  @override
-  String mediaRefLimit(int count) {
-    return 'Up to $count reference images';
-  }
-
-  @override
-  String get mediaNoDescription => 'Describe it first';
-
-  @override
-  String get mediaDescriptionTooLong => 'Too long to generate. Shorten the description';
-
-  @override
-  String get mediaInstallTitle => 'Images and video';
-
-  @override
-  String get mediaInstallBody => 'This host has no image and video plugin yet';
-
-  @override
-  String get mediaInstallAction => 'Install on this host';
-
-  @override
-  String get mediaUnavailableTitle => 'Generation mode unavailable';
-
-  @override
-  String get mediaUnavailableBody =>
-      'The image and video plugin on this host isn\'t compatible. You can still describe what you want in chat.';
-
-  @override
-  String get mediaUnavailableAction => 'Manage plugins';
-
-  @override
-  String get mediaSettingsTitle => 'Images and video';
-
-  @override
-  String get searchKwMediaGeneration =>
-      'image generation,text to image,video generation,AI art,generate images,generate video';
-
-  @override
-  String get mediaSettingsDefaults => 'Defaults';
-
-  @override
-  String get mediaSettingsLegacyDefault => 'Older general default';
-
-  @override
-  String get mediaSettingsLegacyDefaultHint => 'The 0.2.x setting; used when a kind has no default of its own';
-
-  @override
-  String get mediaSettingsLegacyDefaultStale => 'Its service is unavailable; clear it so generation does not fail';
-
-  @override
-  String get mediaSettingsLegacyDefaultClear => 'Clear the older general default';
-
-  @override
-  String get mediaSettingsDefaultModel => 'Default model';
-
-  @override
-  String get mediaSettingsDefaultFooterLegacy =>
-      'An older plugin has one default model; update it to set images and video separately.';
-
-  @override
-  String get mediaSettingsDefaultsFooter =>
-      'Choose a default model for images and for video; leave it on Auto to use the first available one.';
-
-  @override
-  String get mediaSettingsNoVideoModels => 'This host\'s catalogue has no video models yet';
-
-  @override
-  String get mediaSettingsServices => 'Services';
-
-  @override
-  String get mediaSettingsAddService => 'Add service';
-
-  @override
-  String get mediaSettingsAddServiceHint =>
-      'Start from a provider preset; endpoint, protocol and models come filled in';
-
-  @override
-  String mediaSettingsServiceLimit(int count) {
-    return 'Up to $count services';
-  }
-
-  @override
-  String get mediaSettingsNoServices => 'No services yet. Add a provider to start making images or video.';
-
-  @override
-  String get mediaSettingsNoModels => 'No models selected';
-
-  @override
-  String get mediaSettingsKeyMissing => 'No API key';
-
-  @override
-  String get mediaSettingsCatalogMissing =>
-      'The plugin on this host offers no model catalogue. Existing services can still be edited, but nothing can be added and no default chosen yet.';
-
-  @override
-  String get mediaSettingsCatalogBroken =>
-      'The model catalogue can\'t be read (it may be an incompatible version). Existing services can still be edited, but nothing can be added and no default chosen yet.';
-
-  @override
-  String get mediaSettingsCatalogEmpty =>
-      'The model catalogue has no models yet. Existing services can still be edited, but nothing can be added and no default chosen yet.';
-
-  @override
-  String get mediaSettingsNoPresets => 'There are no services to add from this catalogue yet.';
-
-  @override
-  String get mediaSettingsLimits => 'Request limits';
-
-  @override
-  String get mediaSettingsLimitsHint => 'Caps images and bytes per request; defaults are the plugin hard limits';
-
-  @override
-  String get mediaSettingsMaxImages => 'Images per request';
-
-  @override
-  String get mediaSettingsMaxImageBytes => 'Max bytes per original';
-
-  @override
-  String get mediaSettingsMaxResponseBytes => 'Max provider response bytes';
-
-  @override
-  String get mediaSettingsMaxTotalImageBytes => 'Max image bytes per request';
-
-  @override
-  String get mediaSettingsMaxVideoBytes => 'Max video bytes';
-
-  @override
-  String get mediaSettingsBudget => 'Cost protection';
-
-  @override
-  String get mediaSettingsDailyBudget => 'Daily budget (CNY)';
-
-  @override
-  String get mediaSettingsDailyBudgetHint => 'Resets on the Shanghai date; generation pauses once it\'s used up';
-
-  @override
-  String get mediaSettingsUnknownPriceHold => 'Hold per request when the price is unknown (CNY)';
-
-  @override
-  String get mediaSettingsUnknownPriceHoldHint => 'Reserved per request; not a cap the provider charges by';
-
-  @override
-  String get mediaSettingsApiKey => 'API key';
-
-  @override
-  String get mediaSettingsReuseKey => 'Reuse key';
-
-  @override
-  String get mediaSettingsReuseKeyHint =>
-      'Images and video from one provider can share one API key; no need to enter it again.';
-
-  @override
-  String get mediaSettingsReuseKeyNone => 'No other service from this provider yet.';
-
-  @override
-  String get mediaSettingsReuseKeyShared => 'Shared';
-
-  @override
-  String get mediaSettingsModels => 'Models';
-
-  @override
-  String get mediaSettingsModelsEmpty => 'The catalogue has no models for this protocol';
-
-  @override
-  String get mediaSettingsModelKeepOne => 'Keep at least one model';
-
-  @override
-  String get mediaSettingsModelMissing => 'Not in the catalogue';
-
-  @override
-  String get mediaSettingsAdvanced => 'Advanced';
-
-  @override
-  String get mediaSettingsBaseUrl => 'API base URL';
-
-  @override
-  String get mediaSettingsBaseUrlInvalid => 'The address must start with https://';
-
-  @override
-  String get mediaSettingsProvider => 'Provider id';
-
-  @override
-  String get mediaSettingsKeyRef => 'Credential name';
-
-  @override
-  String get mediaSettingsKeyRefInvalid => 'Use letters, digits and underscores only';
-
-  @override
-  String get mediaSettingsResponseFormat => 'Response format';
-
-  @override
-  String get mediaSettingsResponseFormatAuto => 'By protocol';
-
-  @override
-  String get mediaSettingsServiceId => 'Service ID';
-
-  @override
-  String get mediaSettingsServiceGone => 'This service is gone';
-
-  @override
-  String get mediaSettingsServiceGoneBody => 'It may have been removed elsewhere. Go back to add it again.';
-
-  @override
-  String get mediaSettingsDelete => 'Delete service';
-
-  @override
-  String mediaSettingsDeleteTitle(String name) {
-    return 'Delete “$name”?';
-  }
-
-  @override
-  String get mediaSettingsDeleteBody =>
-      'Only this host\'s service entry is removed; the API key is kept. Defaults pointing at it are cleared too.';
-
-  @override
-  String get mediaSettingsNoImageModels => 'The catalogue has no image models yet';
-
-  @override
-  String get mediaSettingsNoAvailableService => 'No service is ready yet (add one and enter its key)';
-
-  @override
-  String get mediaSettingsNoImageService => 'No image service is ready yet (add one and enter its key)';
-
-  @override
-  String get mediaSettingsNoVideoService => 'No video service is ready yet (add one and enter its key)';
-
-  @override
-  String get mediaSettingsKeyExternal => 'Managed by another setting; only referenced here';
-
-  @override
-  String get mediaSettingsEnabledHint => 'Turns this service off for generation';
-
-  @override
-  String get mediaConfigKeySaved => 'Saved · not verified';
-
-  @override
-  String get mediaConfigKeyUnknown => 'Status unavailable';
-
-  @override
-  String get mediaConfigKeyNote =>
-      'Key status comes from the host. Saving doesn\'t verify your credentials or model access.';
-
-  @override
-  String mediaConfigConsumers(String services) {
-    return 'Used by: $services. Changing or removing this key affects them all, and other host integrations may use it too.';
-  }
-
-  @override
-  String get mediaConfigCheck => 'Check saved configuration';
-
-  @override
-  String get mediaConfigCheckNote =>
-      'Checks your local config only—no network calls or charges.\n\nDoesn\'t verify keys, connectivity, balance, model access, or region; the host has the final say.';
-
-  @override
-  String get mediaConfigCheckReady => 'No local configuration issues found';
-
-  @override
-  String get mediaConfigCheckMissingKey => 'The host has not reported a saved key.';
-
-  @override
-  String get mediaConfigCheckModels =>
-      'No models selected, or some are missing from the catalog or use another protocol.';
-
-  @override
-  String get mediaConfigCheckDisabled => 'This service is switched off.';
-
-  @override
-  String get mediaConfigUrlInvalid =>
-      'Enter an HTTPS API root with a host—no credentials, query params, fragments, or spaces.';
-
-  @override
-  String get mediaConfigUrlEndpoint =>
-      'This looks like a full endpoint. Enter just the API root—the host appends the rest.';
-
-  @override
-  String get mediaConfigUrlRoot => 'This protocol only needs the origin (https://host), with no API path.';
-
-  @override
-  String get mediaConfigUrlHint =>
-      'Enter the API root, not a generation endpoint. Keep the prefix for OpenAI-compatible APIs (e.g. /v1).';
-
-  @override
-  String get mediaConfigPreview => 'Create request preview';
-
-  @override
-  String get mediaConfigPreviewNote =>
-      'Shows the create/generate request only (edits and status checks may use other paths). Doesn\'t confirm connectivity or host acceptance.';
-
-  @override
-  String get mediaConfigPreviewUnavailable => 'Request path unavailable in this host catalogue.';
-
-  @override
-  String get mediaConfigTargetTitle => 'Reuse key at a different target?';
-
-  @override
-  String mediaConfigTargetBody(String before, String after) {
-    return 'Target will change from $before to $after, and future requests may send your key there.\n\nOnly continue if you trust it; the host still validates this change.';
-  }
-
-  @override
-  String get mediaConfigTargetConfirm => 'Trust target and continue';
 
   @override
   String get mediaVideoLoading => 'Loading video…';
@@ -29126,6 +28579,136 @@ class L10nEn extends L10n {
 
   @override
   String get voiceCloudModelHelper => 'For example whisper-1 or FunAudioLLM/SenseVoiceSmall';
+
+  @override
+  String get speechOutputUnavailable => 'No Chinese voice installed. Add one under Text-to-speech in system settings.';
+
+  @override
+  String get speechOutputSource => 'Voice';
+
+  @override
+  String get speechOutputSystem => 'The phone\'s own';
+
+  @override
+  String get speechOutputSystemHint => 'System text-to-speech, works offline';
+
+  @override
+  String get speechOutputOpenai => 'OpenAI-compatible API';
+
+  @override
+  String get speechOutputOpenaiHint =>
+      'Works with OpenAI, SiliconFlow, and self-hosted GPT-SoVITS, CosyVoice, or edge-tts';
+
+  @override
+  String get speechOutputCustom => 'Custom HTTP';
+
+  @override
+  String get speechOutputCustomHint => 'Anything else: describe the request and the reply';
+
+  @override
+  String get speechOutputApi => 'API';
+
+  @override
+  String get speechOutputBase => 'Address';
+
+  @override
+  String get speechOutputBaseHelper => 'Up to /v1; the app adds /audio/speech';
+
+  @override
+  String get speechOutputKeyHelper => 'Kept in this phone\'s secure storage';
+
+  @override
+  String get speechOutputModel => 'Model';
+
+  @override
+  String get speechOutputVoice => 'Voice';
+
+  @override
+  String get speechOutputVoiceHelper => 'The service\'s voice name, like alloy, or a speaker on your own server';
+
+  @override
+  String get speechOutputRequest => 'Request';
+
+  @override
+  String get speechOutputUrl => 'Request URL';
+
+  @override
+  String get speechOutputUrlHelper => '{text} works in the URL too';
+
+  @override
+  String get speechOutputMethod => 'Method';
+
+  @override
+  String get speechOutputHeaders => 'Headers';
+
+  @override
+  String get speechOutputHeadersHelper => 'One per line; kept in secure storage';
+
+  @override
+  String get speechOutputBody => 'Body';
+
+  @override
+  String get speechOutputBodyHelper => '{text} becomes what she says';
+
+  @override
+  String get speechOutputField => 'Audio field';
+
+  @override
+  String get speechOutputFieldHelper =>
+      'For JSON replies, enter the audio field path (e.g. data.audio, base64 or URL); leave blank for raw audio';
+
+  @override
+  String get speechOutputPrivacy => 'What she says is sent to the service you enter.';
+
+  @override
+  String get speechOutputPreview => 'Preview';
+
+  @override
+  String get speechOutputPreviewing => 'Requesting…';
+
+  @override
+  String get speechOutputPreviewOk => 'It works. Did you hear her?';
+
+  @override
+  String speechOutputPreviewFailed(String reason) {
+    return 'Didn\'t work: $reason';
+  }
+
+  @override
+  String get speechOutputNotSetUp => 'Fill in the address above first.';
+
+  @override
+  String get speechOutputPreset => 'Popular services';
+
+  @override
+  String get speechOutputPresetHint => 'Xiaomi MiMo, OpenAI, SiliconFlow, Alibaba Model Studio: just add a key';
+
+  @override
+  String get speechOutputService => 'Service';
+
+  @override
+  String speechOutputKeyWhere(String site) {
+    return 'Get one at $site; kept in this phone\'s secure storage';
+  }
+
+  @override
+  String get speechOutputVoiceCustomHelper => 'Pick one, or type a voice ID the service gave you';
+
+  @override
+  String get speechOutputStyle => 'Speaking style';
+
+  @override
+  String get speechOutputStyleHelper =>
+      'Describe her tone and the service reads in it; leave empty for the default gentle girl\'s voice';
+
+  @override
+  String get speechOutputFemale => 'female';
+
+  @override
+  String get speechOutputMale => 'male';
+
+  @override
+  String get speechOutputPresetVoice => 'Preset voice';
 
   @override
   String get voiceScribeReadFailed => 'Could not read voice settings. Retry.';

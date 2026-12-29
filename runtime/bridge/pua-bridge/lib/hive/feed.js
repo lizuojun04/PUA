@@ -37,7 +37,6 @@ export class Feed {
         this.keys.delete(clear);
       }
       if (key !== undefined) {
-        // A replaceable progress update normally has just one position. Only deltas need a set.
         const held = this.keys.get(key);
         if (held === undefined) this.keys.set(key, pos);
         else if (typeof held === 'number') this.keys.set(key, new Set([held, pos]));
@@ -47,7 +46,6 @@ export class Feed {
       this.head = pos;
     }
     while (this.entries.size > this.maxEntries) {
-      // Recreating an iterator on every eviction repeatedly scans deleted Map slots.
       const next = this.floor + 1;
       const oldest = this.entries.has(next) ? next : this.entries.keys().next().value;
       const entry = this.entries.get(oldest);
@@ -60,7 +58,6 @@ export class Feed {
 
   drop(pos, entry) {
     this.entries.delete(pos);
-    // An attempt may never send its terminal event. Bound the index by the replay window too.
     const key = entry[2]?.k;
     if (key === undefined) return;
     const positions = this.keys.get(key);
@@ -73,7 +70,6 @@ export class Feed {
 
   trim(pos) {
     this.floorMark = this.markAt(pos) ?? this.floorMark;
-    // Acknowledging a short prefix of a large relay backlog must not rescan deleted slots.
     if (pos - this.floor < this.entries.size) {
       for (let held = this.floor + 1; held <= pos; held++) {
         const entry = this.entries.get(held);
@@ -93,7 +89,6 @@ export class Feed {
     if (end <= this.floor) return this.floorMark;
     const exact = this.entries.get(end);
     if (exact) return exact[2]?.b;
-    // Replaced progress events leave gaps of arbitrary length, especially on relays.
     let mark = this.floorMark;
     for (const [p, entry] of this.entries) {
       if (p > end) break;

@@ -1,12 +1,19 @@
 import { json, readCapped } from './api';
 import type { Env } from './env';
 import { COMMON, matchesEtag, type Ctx } from './files';
-import { decodeFishBase64 } from './fish-canonical';
 import { burstAllowed, clientKey } from './limits';
 import { addDays, deviceCode, hmacHex, nextDayStart, statsDay } from './stats';
 import { REGISTRY_OBJECT_NAME } from './whale-island';
 import { kind as isWorkshopKind, sha256 } from './workshop-common';
 import { loadState } from './workshop-state';
+
+function decodeBase64Url(value: unknown, size: number): Uint8Array<ArrayBuffer> | null {
+  if (typeof value !== 'string' || value.length !== Math.ceil(size * 4 / 3) || /[^A-Za-z0-9_-]/.test(value)) return null;
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(base64);
+  if (btoa(binary).replace(/=+$/, '') !== base64) return null;
+  return Uint8Array.from(binary, ch => ch.charCodeAt(0));
+}
 
 export const MARKET_STATS_OBJECT_NAME = 'global';
 export const STATS_R2_KEY = 'market/stats.json';
@@ -91,8 +98,8 @@ export async function verifyMarketRequest(
   const keyText = request.headers.get('X-Market-Key');
   const sigText = request.headers.get('X-Market-Sig');
   const timeText = request.headers.get('X-Market-Time');
-  const rawKey = decodeFishBase64(keyText, 32);
-  const rawSig = decodeFishBase64(sigText, 64);
+  const rawKey = decodeBase64Url(keyText, 32);
+  const rawSig = decodeBase64Url(sigText, 64);
   if (!keyText || !rawKey || !rawSig || !timeText || !/^[0-9]{1,12}$/.test(timeText) || !Number.isSafeInteger(Number(timeText))) {
     return json(401, { error: 'bad_signature' });
   }

@@ -21,8 +21,6 @@ use ratatui::prelude::*;
 use std::{sync::Arc, thread::JoinHandle};
 use unicode_width::UnicodeWidthStr;
 
-// Only virtual spans are hidden. They reserve cells until wrapping and table
-// layout have established their final coordinates.
 pub fn placeholder(span: &Span) -> bool {
     span.style.add_modifier.contains(Modifier::HIDDEN)
 }
@@ -51,7 +49,6 @@ impl Kind {
 }
 
 pub fn closed(raw: &str) -> bool {
-    // pulldown-cmark synthesizes End(CodeBlock) even for an incomplete stream.
     let Some((first, last)) = raw.trim_end().rsplit_once('\n') else {
         return false;
     };
@@ -174,7 +171,6 @@ impl Diagram {
                     if !picture && (!interactive || width < 30) {
                         return rich::code_block(self.source(), "mermaid", width);
                     }
-                    // Clip each row at the same column; wrapping would break the edges.
                     let rows = lines
                         .iter()
                         .cloned()
@@ -342,7 +338,6 @@ impl<'a> Layout<'a> {
 }
 
 struct Job {
-    // Preview-only results live outside the transcript and never trigger reflow.
     row: Option<usize>,
     sources: Vec<(Arc<str>, cache::Key)>,
     task: JoinHandle<Vec<(Output, Option<u64>, u64)>>,
@@ -430,7 +425,6 @@ impl State {
         };
         let duration = result["durationMs"].as_u64().unwrap_or(0);
         if let Some(source) = self.visual.window.complete(request) {
-            // A stale response must not repopulate an invalidated path.
             if let Some(data) = result["base64"].as_str()
                 && self
                     .rows
@@ -481,8 +475,6 @@ impl State {
         for (source, key) in job.sources {
             let (result, fingerprint, duration) =
                 answers.next().unwrap_or((Output::Source, None, 0));
-            // A preview may close while decoding. Keep the result if its
-            // source still belongs to this transcript and has not changed.
             let window = &mut self.visual.window;
             if job.row.is_none()
                 && window.art_slot(&source).is_none()
@@ -532,7 +524,6 @@ impl State {
         }
         true
     }
-    // Restore before painting so a cache hit never flashes a loading placeholder.
     pub fn restore_diagrams(&mut self, start: usize, height: usize) -> bool {
         let mut changed = false;
         let cache = &mut self.visual.cache;
@@ -566,8 +557,6 @@ impl State {
         changed
     }
 
-    // The active viewport may be larger than the cache budget. Its rows can keep
-    // their live textures only until they leave the screen.
     pub fn trim_diagrams(&mut self, viewport: Option<std::ops::Range<usize>>) {
         let cache = &mut self.visual.cache;
         if !cache.trimmed {
@@ -601,8 +590,6 @@ impl State {
         for (i, top) in self.transcript.visible_rows(start, rect.height.into()) {
             let mut batch = vec![];
             for d in &mut self.rows[i].diagrams {
-                // TSV reflows with the transcript. Only the pannable preview
-                // needs a full-width rendering from the worker.
                 if d.kind == Kind::Table {
                     continue;
                 }

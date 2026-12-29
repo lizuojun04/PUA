@@ -148,8 +148,8 @@ object LastKnownGood {
 
     fun restore(
         rootfs: File, lkg: ProfileSnapshot, stamp: String,
-        missingConfig: String = "找不到主配置 profiles/web/package.json", // l10n:keep test default
-        busyConfig: String = "插件配置正被别的程序修改，稍后再试", // l10n:keep test default
+        missingConfig: String = "找不到主配置 profiles/web/package.json", // l10n:keep
+        busyConfig: String = "插件配置正被别的程序修改，稍后再试", // l10n:keep
     ): LkgPlan {
         val dir = webDir(rootfs)
         val pkg = File(dir, "package.json")
@@ -192,8 +192,8 @@ object LastKnownGood {
 
     fun disableThirdPartyBundles(
         rootfs: File,
-        missingConfig: String = "找不到主配置 profiles/web/package.json", // l10n:keep test default
-        busyConfig: String = "插件配置正被别的程序修改，稍后再试", // l10n:keep test default
+        missingConfig: String = "找不到主配置 profiles/web/package.json", // l10n:keep
+        busyConfig: String = "插件配置正被别的程序修改，稍后再试", // l10n:keep
         pid: () -> Int = { android.os.Process.myPid() },
     ): List<String> {
         val dir = webDir(rootfs)

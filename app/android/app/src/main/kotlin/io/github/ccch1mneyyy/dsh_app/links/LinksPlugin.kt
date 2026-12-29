@@ -15,28 +15,6 @@ import io.flutter.plugin.common.PluginRegistry
 import java.io.File
 import kotlin.concurrent.thread
 
-/**
- * Incoming links and opened files: MethodChannel `dsh/links`.
- *
- * Dart calls `ready` once its handler is set; from then on every arrival is pushed to Dart as a
- * `link` call. (A method call, not an EventChannel: Dart can probe `ready` and treat a missing
- * native side — widget tests, desktop — as "no links", without an error report.)
- *
- * Sources: MainActivity's launch intent (cold start) and every onNewIntent (the activity is
- * singleTop). What is delivered, one map per arrival:
- *
- * - `{uri}`: an ACTION_VIEW link (`pua://…`, or `https://…` once App Links are verified).
- * - `{uri: "file://…", name}`: a file opened with the app (ACTION_VIEW `content:` / `file:`),
- *   copied into `cache/links/` first so Dart can read it with dart:io. The copy keeps the
- *   sender's display name as its last path segment. (Files *shared* to the app, `.dshgo`
- *   included, come through share/SharePlugin.kt.)
- * - `{error, name}`: a file that couldn't be read (`too_large` over [MAX_FILE_BYTES],
- *   `unreadable`).
- *
- * Arrivals before `ready` are held and delivered, in order, on `ready`. The launch intent
- * is taken once: it is marked as consumed (survives config-change reattach), and intents that
- * Android replays when the task is reopened from recents are ignored.
- */
 class LinksPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler, PluginRegistry.NewIntentListener {
 
     private lateinit var context: Context

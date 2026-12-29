@@ -27,8 +27,6 @@ window.DSH_GO_CONFIG = {
     label: "github / ccch1mneyyy / PUA",
     url: "https://github.com/lizuojun04/PUA"
   },
-  // 示例：{ github: { label: "GitHub ID", url: "https://github.com/用户名" }, row: 2 }
-  // 示例：{ bilibili: { label: "B站昵称", url: "https://space.bilibili.com/数字ID" } }
   contributors: [
     { github: { label: "ccch1mneyyy", url: "https://github.com/ccch1mneyyy" }, row: 1 }
   ]

@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 abstract final class AppType {
   static const String? sansFamily = null;
 
-  // CJK system fallbacks can map the same private-use points to unrelated glyphs.
   static const symbols = 'NerdSymbols';
   static const monoFamily = 'JetBrainsMono';
 

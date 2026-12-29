@@ -12,7 +12,6 @@ class ClientStyle extends ThemeExtension<ClientStyle> {
 
   Map<String, Color> get colors => theme?.colors ?? const {};
 
-  // A fixed plugin background needs matching system bars and Material surfaces.
   ThemeMode? get fixedMode {
     final background = colors['background'];
     if (background == null) return null;

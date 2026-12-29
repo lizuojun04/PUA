@@ -266,7 +266,6 @@ String? resolveWorkspaceLink(String url, {String? baseDir}) {
   if (bracketed) target = target.substring(1, target.length - 1).trim();
   if (target.toLowerCase().startsWith('sandbox:')) {
     final value = 'sandbox:${target.substring(8).split(RegExp('[?#]')).first}';
-    // Preserve the scheme until the session host checks this reply's file grant.
     return isSandboxLink(value) && _sandboxName(value) != null ? value : null;
   }
   if (_drive.hasMatch(target)) return _drivePath(target, decode: !bracketed, cwd: baseDir);

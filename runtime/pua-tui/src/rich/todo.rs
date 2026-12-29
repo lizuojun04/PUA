@@ -64,7 +64,6 @@ pub(super) fn lines(items: &[Item], width: usize, expanded: bool) -> Lines {
     rows
 }
 
-// Only the marker changes between animation frames, never the cached text.
 pub(super) fn animate(line: &mut Line<'static>) {
     if let Some(mark) = line.spans.get_mut(1)
         && mark.content == "› "

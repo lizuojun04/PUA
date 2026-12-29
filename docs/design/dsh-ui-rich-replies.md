@@ -80,13 +80,13 @@
 
 - **常驻提示**：三端写进 `$DSH_HOME/AGENTS.md` 的「可视化回复（dsh-ui）」一节，每次请求都带，只在设置「可视化回复」开着时写（引擎下次启动生效）。只放：什么时候画、围栏格式、v1 常用组件一行、必守规则（一个对象、≤4 KB、真实数据、结论在前、回答组件放最后然后停、不收秘密、根节点 stack 与流式顺序）、一个例子，以及一句「写交互卡、题目 / 表单、plot、计时器 / 倒计时 / 清单、bar/hbar/line/area/donut 以外的图表或 dsh-app 前先加载 `pua-visual`」。中文约 1.4k 字（拆分前 4.5k）。
 - **技能** `app/assets/skills/pua-visual/`：`SKILL.md`（要不要画、问题 → 图表、必守写法、审美、自查）+ `references/`（`components.md` 全部组件与上限、`charts.md` 全部图表、`examples.md` 10 张示例卡、`app.md` 小应用）。正文是中文（同其他内置技能），front matter 中英两句；卡片文字按用户的语言写。
-- **安装**：和其他内置技能一样，本机引擎每次启动时 `uiSkillAutoInstallProvider` 按 `extraSkillLoadersProvider`（`app/lib/ui_config/ui_skill.dart`）经原生事务写进 `$DSH_HOME/skills/pua-visual/`。它排在 `companion-adapt`、`pet-theme` 前面：iOS 和鸿蒙的白名单不收那两个，被拒后这一批可能就此结束。资产平铺在 assets 目录，`manifest.json` 把每个文件映射到技能文件夹里的位置（`ref-charts.md` → `references/charts.md`）；三端原生各有一份技能名白名单（`ManagedSkillInstaller.kt`、`EngineSkills.swift`、`ManagedSkillCore.ets`），加新技能三处都要加，`pubspec.yaml` 也要列目录。SKILL.md front matter 里有 `# pua:managed` 时 App 逐文件比对、不同才覆盖；用户删掉这一行后整个文件夹归用户。远程主机不自动装。
+- **安装**：和其他内置技能一样，本机引擎每次启动时 `uiSkillAutoInstallProvider` 按 `extraSkillLoadersProvider`（`app/lib/ui_config/ui_skill.dart`）经原生事务写进 `$DSH_HOME/skills/pua-visual/`。它排在 `pet-theme` 前面：iOS 和鸿蒙的白名单不收那两个，被拒后这一批可能就此结束。资产平铺在 assets 目录，`manifest.json` 把每个文件映射到技能文件夹里的位置（`ref-charts.md` → `references/charts.md`）；三端原生各有一份技能名白名单（`ManagedSkillInstaller.kt`、`EngineSkills.swift`、`ManagedSkillCore.ets`），加新技能三处都要加，`pubspec.yaml` 也要列目录。SKILL.md front matter 里有 `# pua:managed` 时 App 逐文件比对、不同才覆盖；用户删掉这一行后整个文件夹归用户。远程主机不自动装。
 - **开关**：技能总是安装（App 从不删除已写的技能文件夹，按开关装卸也收不回）。由两处管住：常驻一节只在开关打开时写，它是唯一叫模型加载技能的地方；技能的 `whenToUse` 写明全局指令里没有这一节就不用、也不写 dsh-ui。
 
 **怎么保持同步**：
 
 - 常驻一节以 `GuestSetup.kt` 的 `DSH_UI_SECTION` 为准，`EngineChannel.swift`、`RuntimeController.ets` 逐字相同；英文 `DSH_UI_SECTION_EN` 只在安卓，内容与中文等价。
-- 这个技能没有生成器：`app/assets/skills/pua-visual/` 里的文件就是源文件，直接改（和 `pua-support`、`pua-ui`、`pet-theme` 一样；AGENTS.md「禁手改」指的是 `pua-guide`、`pua-plugin`、`companion-adapt` 这类由脚本生成的）。
+- 这个技能没有生成器：`app/assets/skills/pua-visual/` 里的文件就是源文件，直接改（和 `pua-support`、`pua-ui`、`pet-theme` 一样；AGENTS.md「禁手改」指的是 `pua-guide`、`pua-plugin` 这类由脚本生成的）。
 - 解析器的字段、上限、别名一变，同步改源文件 `ref-components.md` 或 `ref-charts.md`（装到引擎里叫 `references/components.md`、`references/charts.md`）；新组件、新图表种类在那里补一节，常用的再补一张示例。只有每条回复都用得上的东西才进常驻一节；需要先加载技能的那类，在常驻最后一句的清单里点名。
 - `app/test/chat/dsh_ui/dsh_ui_skill_examples_test.dart` 守着这些：技能清单与文件对得上、是受管技能；技能里每张 ```` ```dsh-ui ```` 卡都能解析且零问题（静态 ≤4 KB、交互 ≤8 KB，根节点 `type` 在前、`children` 在最后）；三端中文一节逐行相同；中英两节都指向技能、例子能解析、长度不超预算（中文 1600 字、英文 3200 字符）。片段（单个组件、公式）用 ```` ```json ```` 围栏；其中 `ref-charts.md` 里以 `{"type":"chart"` 开头的图表片段会套进一张卡解析、要求零问题，别的片段不解析。
 

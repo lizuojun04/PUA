@@ -133,7 +133,6 @@ button, select { font: inherit; color: inherit; }
 .lede { color: var(--ink-2); font-size: 16px; max-width: 64ch; }
 canvas.pix { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
 
-/* ---------- header with a lace (maid headdress) edge ---------- */
 .top {
   position: relative;
   display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
@@ -152,7 +151,6 @@ canvas.pix { image-rendering: pixelated; image-rendering: crisp-edges; display: 
 .top nav a { color: var(--ink-2); text-decoration: none; font-size: 14px; }
 .top nav a:hover { color: var(--accent); }
 
-/* ---------- hero ---------- */
 .hero {
   display: grid; gap: 22px 40px; padding-top: 18px; align-items: start;
   grid-template-columns: minmax(0, 1fr) minmax(0, 430px);
@@ -222,7 +220,6 @@ canvas.pix { image-rendering: pixelated; image-rendering: crisp-edges; display: 
 }
 .fact b { font-family: var(--f-mono); font-weight: 600; color: var(--ink); }
 
-/* ---------- sticker wall ---------- */
 .wall-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
@@ -255,7 +252,6 @@ canvas.pix { image-rendering: pixelated; image-rendering: crisp-edges; display: 
 
 .card .trig { font-size: 11.5px; color: var(--accent); line-height: 1.45; }
 
-/* ---------- inspector ---------- */
 .sec-head { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
 .insp { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
@@ -338,7 +334,6 @@ canvas.pix { image-rendering: pixelated; image-rendering: crisp-edges; display: 
 .tbar div.on { background: color-mix(in srgb, var(--amber) 45%, var(--paper-2)); color: var(--ink); }
 .chart .legend { font-size: 12px; color: var(--ink-3); margin-top: 8px; }
 
-/* ---------- rig ---------- */
 .rig { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; align-items: start; }
 .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .map { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -362,7 +357,6 @@ canvas.pix { image-rendering: pixelated; image-rendering: crisp-edges; display: 
 .beat b { font-weight: 500; font-size: 14px; }
 .beat span { font-size: 12px; color: var(--ink-3); line-height: 1.5; }
 
-/* ---------- files ---------- */
 .files { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .spec { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
 .spec div { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--paper); }
@@ -616,7 +610,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
     if (a.img) ctx.drawImage(a.img, i * W, 0, W, H, 0, 0, W, H);
   }
 
-  // ---------------- labels ----------------
   const EYES = { open: '睁眼', half: '半闭', closed: '闭眼', happy: '笑眼 ^ ^', squeeze: '眯眼 > <', x: '× ×', shock: '瞪圆', look_l: '往左瞟', look_r: '往右看', look_up: '往上看' };
   const MOUTH = { smile: '微笑', o: '张嘴 o', laugh: '大笑', wavy: '波浪嘴', flat: '抿嘴', cat: 'ω 嘴' };
   const HAND = { fist: '拳头', thumb: '大拇指', thumb_half: '拇指半竖', palm: '张开小手' };
@@ -659,10 +652,8 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
     [4, '余震站稳', '呆毛往另一边轻晃一下，尾巴摆到最远，然后站稳'],
   ];
 
-  // ---------------- brand ----------------
   const brandCtx = document.getElementById('brand').getContext('2d');
 
-  // ---------------- wall ----------------
   const groupsEl = document.getElementById('groups');
   const wallEl = document.getElementById('wall-grid');
   let group = 'all';
@@ -698,7 +689,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
     cards.forEach(c => io.observe(c.el));
   }
 
-  // ---------------- inspector ----------------
   const sel = document.getElementById('anim-select');
   A.forEach(a => { const o = document.createElement('option'); o.value = a.key; o.textContent = `${pad(a.i)} ${a.title}`; sel.appendChild(o); });
   const stage = document.getElementById('stage');
@@ -783,7 +773,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
     els.state.textContent = '状态 · ' + a.state;
     els.total.textContent = `${a.durs.length} 帧 · ${a.total} ms`;
     computeDiff(a);
-    // film strip
     film.innerHTML = '';
     a.filmBtns = a.durs.map((d, i) => {
       const b = document.createElement('button');
@@ -795,7 +784,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
       film.appendChild(b);
       return b;
     });
-    // time bar
     tbar.innerHTML = '';
     a.segs = a.durs.map((d, i) => {
       const s = document.createElement('div');
@@ -827,7 +815,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
     els.tnow.textContent = Math.round(t);
     if (i === fi && !force) return;
     fi = i;
-    // stage
     sctx.clearRect(0, 0, W, H);
     if (onion) {
       sctx.globalAlpha = 0.28;
@@ -846,7 +833,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
       for (let k = 0; k < W * H; k++) if (df.mask[k]) { id.data[k * 4] = r; id.data[k * 4 + 1] = g; id.data[k * 4 + 2] = b; id.data[k * 4 + 3] = 170; }
       dctx.putImageData(id, 0, 0);
     }
-    // text
     const m = a.meta[i];
     els.fno.textContent = `FRAME ${pad(i + 1)} · ${a.durs[i]}MS`;
     els.fcount.textContent = `${pad(i + 1)}/${pad(a.durs.length)}`;
@@ -866,7 +852,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
     const props = [...new Set(m.props || [])];
     els.props.innerHTML = props.length ? props.map(p => `<span class="tag prop">${p}</span>`).join('') : '<span class="tag">没有道具</span>';
     els.diff.textContent = df ? `这一帧比上一帧改动了 ${df.cnt} 个像素` : '';
-    // tracks
     (a.activeTracks || []).forEach(tr => {
       const v = tr.get(m);
       const el = tracksEl.querySelector(`[data-k="${tr.k}"]`);
@@ -911,7 +896,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
     else if (e.key === 'ArrowRight') { setPlaying(false); goFrame(fi + 1); }
   });
 
-  // ---------------- rig section ----------------
   document.getElementById('map-thumb').src = D.layers.lady;
   document.getElementById('map-heart').src = D.layers.heart;
   document.getElementById('base-thumb').src = D.bases.lady;
@@ -919,7 +903,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
   document.getElementById('rules').innerHTML = RULES.map(([k, c, p]) =>
     `<li><span class="k"><i style="background:var(${c})"></i>${k}</span><p>${p}</p></li>`).join('');
 
-  // ---------------- desk: simulated agent events + mouse reactions ----------------
   const AGENT = [
     { code: 'SessionStart', name: '空闲待机', key: 'idle' },
     { code: 'idle · random', name: '东张西望', key: 'idle-look' },
@@ -972,7 +955,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
   mkBtns(AGENT, 'ev-agent');
   mkBtns(MOUSE, 'ev-mouse');
   const ALL_EV = AGENT.concat(MOUSE);
-  // st.a: what is on screen; st.base: the persistent state to return to; st.until: when a temporary one ends
   const st = { a: null, start: 0, base: null, until: 0, dragging: false };
   const logLines = [];
   function log(ev, a) {
@@ -991,7 +973,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
   function press(code) {
     Object.values(evBtns).forEach(b => b.setAttribute('aria-pressed', b === evBtns[code] ? 'true' : 'false'));
   }
-  // play a temporary state `loops` times, then go back to the persistent one
   function temp(a, loops, now) {
     if (!st.until) st.base = st.a;
     if (a.key === 'waking' || (st.base && st.base.key === 'sleeping')) st.base = byKey['idle'];
@@ -1007,7 +988,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
     log(ev.code, a);
   }
 
-  // real mouse / touch on the pet: click = poke, rapid clicks = tickle, press and move = drag
   let down = null, clicks = [];
   deskCv.addEventListener('pointerdown', e => {
     down = { x: e.clientX, y: e.clientY, id: e.pointerId };
@@ -1057,7 +1037,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
     clickAt.tm = setTimeout(() => clickCount.classList.remove('on'), 900);
     const cur0 = st.a;
     if (clicks.length >= 3) {
-      // rapid clicks = tickle; every further click keeps her laughing a little longer
       const tk = byKey['tickle'];
       if (cur0 !== tk) { temp(tk, 1, now); log(`click ×${clicks.length} · rapid`, tk); press('click ×4 · rapid'); }
       else st.until = Math.max(st.until, now + 1100);
@@ -1099,7 +1078,6 @@ footer { color: var(--ink-3); font-size: 13px; border-top: 1px solid var(--line)
     if (a) drawFrame(deskCtx, a, reduce ? 0 : frameAt(a, now - st.start));
   }
 
-  // ---------------- boot ----------------
   const t0 = performance.now();
   Promise.all(A.map(a => loadImg(D.sheets[a.key]).then(im => { a.img = im; }))).then(() => {
     const beats = document.getElementById('beats');

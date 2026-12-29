@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
 """Writes the SYNTHETIC media fixtures (session-log JSONL, one event a line).
 
-They follow the v1 contract of docs/design/media-generation.md §2.5 (the tool
-result's meta["pua/media"]) and the 2026-10-28 revision (generation mode
-sends an ordinary user message with a parameter header). The event shapes copy
-a real DSH 0.2.1-rc.2 log (test/plugins/view/fixtures/live_tool_card.jsonl).
-They are stand-ins until Pro's live `dsh headless` transcripts arrive: replace
-each `synthetic_*.jsonl` with its `live_*.jsonl` and keep the tests.
+Sample plugin media responses use the pua/media format.
 
   synthetic_header_image.jsonl  generation mode: header message → generate_image (n = 2, 3:4)
   synthetic_plain_image.jsonl   「画一只猫」 → the same tool result (n = 1, 1:1)

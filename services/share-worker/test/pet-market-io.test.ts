@@ -89,15 +89,6 @@ it('rejects a tampered existing artifact instead of overwriting it', async () =>
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('validates adapter JSON and fingerprint before storing any bytes', async () => {
-  const { env, dl } = setup();
-  const bytes = new TextEncoder().encode('{"adapter":1,"moc":"wrong"}');
-  const asset = { url: `/market/adapters/${'a'.repeat(64)}/${sha(bytes)}.json`, sha256: sha(bytes), size: bytes.length };
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(bytes));
-  await expect(mirrorAsset(env, base, asset, 'application/json', () => false)).rejects.toThrow('invalid-adapter');
-  expect(dl.objects.size).toBe(0);
-});
-
 it('bounds a chunked JSON body and cancels without masking its original failure', async () => {
   const cancel = vi.fn(() => Promise.reject(new Error('cancel failed')));
   const body = new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(101)); }, cancel }, { highWaterMark: 0 });

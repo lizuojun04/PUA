@@ -4,7 +4,7 @@ class _FrameText implements _Disposable {
   _FrameText(this.ticks, List<String> categories, _Styles styles) {
     tickLabels = [for (final label in dshUiAxisLabels(ticks)) styles.text(label, styles.tick)];
     labelWidth = tickLabels.fold<double>(0, (w, p) => math.max(w, p.width));
-    // l10n:keep font height measurement sample
+    // l10n:keep
     categoryHeight = styles.textHeight('国', styles.category);
     names = categories;
     this.categories = [for (final c in categories) styles.text(c, styles.category)];

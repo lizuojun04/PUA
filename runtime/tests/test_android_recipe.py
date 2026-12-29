@@ -19,13 +19,13 @@ class AndroidRecipe(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.runtime = Path(self.temporary.name)
-        for directory in ("lib", "patches/companion", "bridge", "boot", "direct", "session-deletion"):
+        for directory in ("lib", "patches", "bridge", "boot", "direct", "session-deletion"):
             (self.runtime / directory).mkdir(parents=True, exist_ok=True)
         for name in ("lib/rtbuild.py", "lib/android_recipe.py"):
             shutil.copyfile(RUNTIME / name, self.runtime / name)
         (self.runtime / "build-runtime.sh").write_text("build input\n")
         (self.runtime / "session-deletion/core.mjs").write_text("export const version = 1;\n")
-        self.names = ["common.diff", "companion/extension.diff"]
+        self.names = ["common.diff", "extension.diff"]
         for name in self.names:
             (self.runtime / "patches" / name).write_text("# " + name + "\n")
         (self.runtime / "patches/series").write_text("\n".join(self.names) + "\n")
@@ -73,8 +73,8 @@ class AndroidRecipe(unittest.TestCase):
         lock.write_text('{"lockfileVersion": 3, "changed": true}\n')
         self.assertNotEqual(self.inputs(), before)
 
-    def test_common_companion_seam_and_helper_changes_rebuild_android(self):
-        for name in ("patches/common.diff", "patches/companion/extension.diff",
+    def test_common_extension_seam_and_helper_changes_rebuild_android(self):
+        for name in ("patches/common.diff", "patches/extension.diff",
                      "session-deletion/core.mjs", "lib/android_recipe.py", "build-runtime.sh"):
             with self.subTest(name=name):
                 before = self.inputs()

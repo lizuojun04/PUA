@@ -25,8 +25,6 @@ Future<ClipPoster> workspacePoster(ArtifactFiles files, String session, String p
   }
 }
 
-// Native players need a seekable URL. This temporary endpoint can read just
-// one movie, through the same viewer proxy or authenticated workspace as chat.
 class ClipSource {
   ClipSource._(this._server, this._release) {
     final rng = Random.secure();
@@ -57,7 +55,6 @@ class ClipSource {
         }
         await response.close();
       } catch (_) {
-        // Players cancel a range by closing the socket before seeking.
         try {
           if (!response.headers.chunkedTransferEncoding) response.statusCode = HttpStatus.badGateway;
           await response.close();

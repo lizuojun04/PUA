@@ -52,7 +52,6 @@ class HostedLink {
 
   final bool deleting;
 
-  /// `https://<host>/c/<id>#k=<key>`.
   String get url => '${currentShareHostOrigin(origin)}/c/$id#k=$key';
 
   bool isExpired(DateTime now) => expiresAt != null && !now.isBefore(expiresAt!);
@@ -108,7 +107,6 @@ class HostedLink {
 
 const hostedOrigins = [shareHostOrigin, legacyShareHostOrigin];
 
-/// The id and key in a hosted link: `https://<host>/c/<id>#k=<key>`, or the
 ({String origin, String id, String key})? parseHostedUrl(String text, {String? origin}) {
   final uri = Uri.tryParse(text.trim());
   if (uri == null || (uri.scheme != 'https' && uri.scheme != appLinkScheme) || uri.host.isEmpty) return null;

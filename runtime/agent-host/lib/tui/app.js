@@ -498,7 +498,6 @@ export class App extends SessionContext {
       this.showRecent();
     }
     const own = Object.entries(commands);
-    // Packs may contain thousands of glyphs. Send once per local reload.
     if (plugins !== this.sentPlugins) {
       head.plugins = plugins;
       this.sentPlugins = plugins;
@@ -553,7 +552,6 @@ export class App extends SessionContext {
         target: sessionId ? { kind: 'resume', sessionId, cwd } : { kind: 'create', cwd },
       };
     }
-    // Keep receiving the old feed until the Host has committed the switch.
     let gen;
     let ready, fail;
     const attached = new Promise((resolve, reject) => {
@@ -740,7 +738,6 @@ export class App extends SessionContext {
       submittedTo = this.id;
       const result = await this.call('submit', { placement, input: { clientMessageId, text, images } });
       if (!result.accepted) throw Error(result.reason || 'Input was declined');
-      // The receipt can arrive before command.started on a remote connection.
       if (result.review || result.panel) {
         outbox.delete(clientMessageId);
         this.header();

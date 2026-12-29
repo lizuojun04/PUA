@@ -13,7 +13,6 @@ String expandFence(String source, Map<String, String> rule) {
   final template = rule['line']!;
   String expand(String line) {
     final fields = split == null ? [line] : line.split(split);
-    // Substitutions are literal, even if a field contains another placeholder.
     return template.replaceAllMapped(_placeholder, (match) {
       final token = match[1]!;
       if (token == r'$') return r'$';
@@ -43,7 +42,6 @@ Widget? pluginFence(BuildContext context, WidgetRef ref, String language, String
   CodeBlock block(String label, CodeBlockMode mode) =>
       CodeBlock(code: source, renderedCode: rendered, language: label, replyActions: true, mode: mode);
 
-  // Only terminal renderers are valid. In particular code:html stays a highlighter.
   return switch (target) {
     'math' when closed => MathFormula(
       tex: rendered ?? source.trim(),

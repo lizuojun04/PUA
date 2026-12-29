@@ -87,7 +87,6 @@ impl Theme {
     }
 
     pub fn color(&self, fg: Color, symbol: &str) -> Option<Color> {
-        // Borders share their default foreground with labels and dimmed text.
         if self.border.is_some()
             && matches!(
                 fg,
@@ -104,7 +103,6 @@ impl Theme {
 impl Plugins {
     fn resolve(manifests: &Value, selected: &str) -> Self {
         let mut plugins = Self::default();
-        // The client loader validates v1 manifests and rejects duplicate IDs.
         let mut installed: Vec<_> = manifests
             .as_array()
             .into_iter()
@@ -186,7 +184,6 @@ mod tests {
 
     #[test]
     fn icon_packs_layer_by_id_then_selected_theme() {
-        // A head change in any other State test would reset the workers' palette.
         const ISOLATED: &str = "PUA_TUI_PALETTE_TEST";
         if std::env::var_os(ISOLATED).is_none() {
             let status = std::process::Command::new(std::env::current_exe().unwrap())

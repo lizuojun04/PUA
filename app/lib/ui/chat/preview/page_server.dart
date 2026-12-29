@@ -1,5 +1,3 @@
-// Paths are the Host's own: http://127.0.0.1:port/<token>/home/me/site/a.css
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

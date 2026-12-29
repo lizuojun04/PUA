@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../companion/companion_state.dart' show companionSessionFilterProvider, companionSessionsProvider;
 import '../../l10n/l10n.dart';
 import '../../links/app_links.dart';
 import '../../links/launcher_entries.dart';
@@ -86,9 +85,6 @@ class _SystemEntryHostState extends ConsumerState<SystemEntryHost> {
         (selection == null ||
             (generation == _entryGeneration && ref.read(currentSessionProvider.notifier).selectionRevision == selection));
     if (entry is OpenChatEntry) {
-      await ref.read(companionSessionsProvider.future);
-      if (!current()) return;
-      if (ref.read(companionSessionFilterProvider)(entry.host, entry.sessionId)) return;
     }
     switch (entry) {
       case NewChatEntry(:final voice, :final text):

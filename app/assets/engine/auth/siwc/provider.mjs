@@ -5,8 +5,6 @@ import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 
-// The engine entry lives under the real rootfs path in Android Direct mode.
-// CI runs the adapter outside the engine with an explicit locked prefix.
 const testPrefix = process.env.DSH_TEST_PREFIX
 const hostRequire = createRequire(testPrefix
   ? resolve(testPrefix, 'package.json')
@@ -30,9 +28,7 @@ const { _iterSSEMessages } = hostRequire('openai/streaming')
 const PROVIDER = 'openai-siwc'
 const BASE_URL = 'https://api.openai.com/v1'
 const API = 'openai-responses'
-// Let the combined catalog report this provider's failure without blocking other routes.
 const MODEL_CATALOG_TIMEOUT_MS = 5_000
-// models/catalog carries only a failure message per provider, not the error code.
 const CATALOG_UNAVAILABLE = 'OpenAI model catalog temporarily unavailable.'
 const RETRY_POLICY = resolveRetryPolicy({ mode: 'normal', maxRetries: 0 }, PROVIDER)
 const ITEM_TYPES = new Set(['message', 'reasoning', 'function_call'])
@@ -43,7 +39,6 @@ function argumentsObject(raw) {
     const value = JSON.parse(raw)
     if (value && typeof value === 'object' && !Array.isArray(value)) return value
   } catch {
-    // Arguments may contain secrets.
   }
   throw new LlmError('A local function call has invalid JSON arguments.', 'INVALID_REQUEST')
 }
@@ -99,7 +94,6 @@ async function responsesBody(model, options, scope, readImage) {
   const input = convertResponsesMessages(model, { messages }, new Set([PROVIDER]), {
     supportsMidConvoSystemMessages: true,
   }).map((item) => {
-    // Developer instructions only; no server-stored output item references.
     if (item.role === 'system') return { ...item, role: 'developer' }
     if (item.type === 'message' || item.type === 'function_call') {
       const { id, ...stateless } = item
@@ -111,7 +105,6 @@ async function responsesBody(model, options, scope, readImage) {
     input.unshift({ type: 'message', role: 'developer', content: [{ type: 'input_text', text: options.system }] })
   }
   if (options.tools?.length) {
-    // Keep the initial developer messages cacheable without moving tools past conversation turns.
     let toolIndex = 0
     while (input[toolIndex]?.role === 'developer') toolIndex++
     input.splice(toolIndex, 0, { type: 'additional_tools', role: 'developer', tools: convertResponsesTools(options.tools) })
@@ -178,14 +171,12 @@ function responseError(response, payload, fallback, { code, status } = {}) {
   const param = identifier(payload?.param)
   const requestId = identifier(response.headers.get('x-request-id'))
   const help = errorCode === 'subscription_sharing_usage_limit_exceeded' ? 'https://chatgpt.com/settings/usage' : undefined
-  // Never forward upstream message/detail; either may quote request content or credentials.
   return new LlmError(
     [fallback, upstreamCode ?? errorCode, param && 'parameter: ' + param, help].filter(Boolean).join(': '),
     errorCode, { status, requestId },
   )
 }
 
-// Error receipts may contain fewer counters than a successful TokenUsage.
 function reportedUsage(usage) {
   if (!usage || typeof usage !== 'object') return undefined
   const count = value => Number.isSafeInteger(value) && value >= 0 ? value : undefined
@@ -272,7 +263,6 @@ async function* responsesEvents(response, requestSignal, observeUsage, disconnec
       throw error
     }
     const completed = event.type === 'response.completed'
-    // A settled response must not wait for the remote stream's cancel/close handshake.
     if (completed) reader.abort()
     yield event
     if (completed) return
@@ -301,13 +291,11 @@ async function* decodeResponse(response, request, model) {
   const decoded = processResponsesStream(responsesEvents(response, request.signal, observeUsage, disconnect), output, events, model, {
     onProviderStreamEvent(event) {
       if (event.type === 'response.created' || event.type === 'response.in_progress' || event.type === 'response.queued') {
-        // A new response can be identified before it has published any usage.
         const inProgress = event.type !== 'response.queued' && event.response?.status === 'in_progress'
         observedUsage = observeUsage(event.response, inProgress)
       }
       if (event.type === 'response.completed') {
         completedUsage = observeUsage(event.response)
-        // A terminal frame may list output items that the stream decoder never saw.
         emptyResponseCompleted = Array.isArray(event.response.output) && event.response.output.length === 0
       }
     },
@@ -349,7 +337,6 @@ async function* decodeResponse(response, request, model) {
     if (completedUsage) error[Symbol.for('pua.reportedResponseUsage')] = completedUsage
     throw error
   }
-  // An item-level done event is not enough to dispatch a local tool.
   for (const tool of tools) {
     request.signal.throwIfAborted()
     yield tool
@@ -416,8 +403,6 @@ export function registerSiwcProvider({ llm, oauth, getAttachments = () => undefi
       signal.throwIfAborted()
       const invalidUser = upstream?.code === 'subscription_sharing_invalid_user'
       if (!unauthorized && invalidUser) oauth.rejectAccess(token)
-      // Retry only at HTTP admission, never after starting a stream. For a
-      // chat POST, require an explicit token rejection and the same grant scope.
       if (!retried && scope && unauthorized && !invalidUser && (!body || upstream?.code === 'invalid_token')) {
         const next = await readAccessToken(signal)
         if (next !== token && oauth.replayScope(next) === scope) {
@@ -459,7 +444,6 @@ export function registerSiwcProvider({ llm, oauth, getAttachments = () => undefi
           if (attempt === 2) {
             throw new LlmError(CATALOG_UNAVAILABLE, error.code ?? 'TRANSPORT', { status })
           }
-          // Only this GET is retried. Never replay a turn or cross a grant change.
           try {
             await delay(400, undefined, { signal })
           } catch (cause) {
@@ -521,7 +505,6 @@ export function registerSiwcProvider({ llm, oauth, getAttachments = () => undefi
           await this.#readCatalog(signal)
         } catch (error) {
           signal?.throwIfAborted()
-          // A temporarily unavailable catalog must not prevent using a saved model without an explicit effort.
           if (!(error instanceof TypeError) && error?.code !== 'TIMEOUT' && error?.code !== 'INVALID_CATALOG' &&
               !(error?.failure?.status >= 500)) throw error
         }
@@ -532,7 +515,6 @@ export function registerSiwcProvider({ llm, oauth, getAttachments = () => undefi
     async prepareCall(provider, id, signal) {
       const accountSignal = account.signal
       const model = await this.resolveModel(provider, id, signal)
-      // DSH projects history with these same capabilities before dispatch.
       const input = [...model.inputModalities]
       return { model, stream: (options) => this.#stream(options, input, accountSignal) }
     }
@@ -545,7 +527,6 @@ export function registerSiwcProvider({ llm, oauth, getAttachments = () => undefi
     async *#stream(options, input, accountSignal) {
       const transport = new AbortController()
       const signal = AbortSignal.any([accountSignal, transport.signal, ...(options.signal ? [options.signal] : [])])
-      // Only the fields used by pi-ai's conversion and decoding, not model limits or prices.
       const model = { id: options.model, provider: PROVIDER, api: API, input,
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }
       const images = new Map()
@@ -568,7 +549,6 @@ export function registerSiwcProvider({ llm, oauth, getAttachments = () => undefi
         const { response, token, scope } = await request('/responses', signal, (scope) => responsesBody(model, options, scope, readImage))
         accessToken = token
         const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
-        // The direct subscription route can omit this header on otherwise valid SSE.
         if (!response.body || (contentType && contentType !== 'text/event-stream')) {
           throw new LlmError('Expected an OpenAI Responses event stream.', 'MALFORMED_RESPONSE')
         }
@@ -577,7 +557,6 @@ export function registerSiwcProvider({ llm, oauth, getAttachments = () => undefi
         if (signal.aborted) throw new LlmError('OpenAI request cancelled.', 'ABORTED')
         if (accessToken && error?.code === 'SIWC_SIGN_IN_REQUIRED') oauth.rejectAccess(accessToken)
         if (error instanceof LlmError) throw error
-        // Avoid SDK or network error text that might embed a credential.
         throw new LlmError('OpenAI request could not be completed.', 'TRANSPORT')
       } finally {
         transport.abort()

@@ -86,13 +86,10 @@ export async function workspaceFiles(cwd, { action, path = '', query, offset, le
   try {
     const sandbox = /^sandbox:/i.test(path);
     const target = sandbox ? sandboxPath(path) : resolve(cwd, path);
-    // Keep sandbox artifacts scoped to the reply, including absolute path requests.
     const linked = sandbox || inside(sandboxRoot, target);
     if (linked && (!sandboxFiles?.has(target) || !['stat', 'read', 'bytes', 'poster'].includes(action))) {
       throw failure('outside-workspace');
     }
-    // The workspace anchors directory browsing and search. A reply may link
-    // to a regular file in a different project on the same Host.
     if (action === 'list' || action === 'search') {
       if (!inside(cwd, target)) throw failure('outside-workspace');
       const root = await realpath(cwd);

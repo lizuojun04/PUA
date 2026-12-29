@@ -10,7 +10,6 @@ class MarkdownFenceTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Construct literal cells so links, HTML and Markdown in TSV stay inert.
     MdTableRow row(String line, {bool header = false}) {
       final cells = line.split('\t').map((value) {
         final text = MdText(text: value);

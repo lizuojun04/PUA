@@ -46,7 +46,7 @@ void main() {
 
   for (final scenario in [
     (kind: 'pet', code: 'workshop_upload_disabled', caps: workshopCaps(uploads: false)),
-    (kind: 'companion', code: 'workshop_companion_disabled', caps: workshopCaps(companion: false)),
+    (kind: 'theme', code: 'workshop_unsupported_kind', caps: {...workshopCaps(), 'kinds': ['pet']}),
   ]) {
     final kind = scenario.kind;
     test('create $kind capability rejection proves the POST was not attempted', () async {

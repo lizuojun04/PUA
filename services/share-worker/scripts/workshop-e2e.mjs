@@ -9,7 +9,7 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { ACCOUNT_ORIGIN, check, COMPANION_ID, dartResultObserver, diagnosticLines, KEEP_ID, localConfig,
+import { ACCOUNT_ORIGIN, check, dartResultObserver, diagnosticLines, KEEP_ID, localConfig,
   localEnvironment, loopbackOrigin, parseJsonc, PET_ID, previewDescriptor, previewResponse, REHEARSAL_CLIENT_ID, REHEARSAL_PREVIEW,
   rehearsalFixtures, removeTemporaryStorage, sha256 } from './workshop-e2e-support.mjs';
 import { localTlsCredentials } from './workshop-e2e-tls.mjs';
@@ -161,9 +161,9 @@ export async function run({ skipDart = false, log = console.log } = {}) {
   const expectError = async (path, status, error, options = {}) => {
     const response = await call(path, { ...options, status }); check(response.value.error === error, 'unexpected_stable_error');
   };
-  const capabilities = async (uploads, companion) => {
+  const capabilities = async (uploads) => {
     const { value } = await call(API + '/capabilities');
-    check(value.schema === 1 && value.features?.uploads === uploads && value.features?.companion === companion &&
+    check(value.schema === 1 && value.features?.uploads === uploads &&
       value.account?.origin === ACCOUNT_ORIGIN && value.account?.clientId === REHEARSAL_CLIENT_ID,
       'capabilities_do_not_match_local_configuration');
     check(value.preview && Object.entries(REHEARSAL_PREVIEW).filter(([key]) => key !== 'sources').every(([key, expected]) => value.preview[key] === expected) &&
@@ -252,9 +252,9 @@ export async function run({ skipDart = false, log = console.log } = {}) {
     const original = parseJsonc(readFileSync(resolve(worker, 'wrangler.jsonc'), 'utf8'));
     const configFile = join(temp, 'wrangler.json'), persist = join(temp, 'state');
     await writeFile(join(temp, '.dev.vars'), `ADMIN_KEY=${adminKey}\n`, { mode: 0o600 });
-    const start = async (uploads, companion) => {
+    const start = async (uploads) => {
       if (running) await stop(running);
-      await writeFile(configFile, JSON.stringify(localConfig(worker, original, githubApi, { uploads, companion, port })));
+      await writeFile(configFile, JSON.stringify(localConfig(worker, original, githubApi, { uploads, port })));
       running = launch(process.execPath, [wrangler, 'dev', '--config', configFile, '--local', '--persist-to', persist,
         '--ip', '127.0.0.1', '--port', String(port), '--inspector-ip', '127.0.0.1', '--inspector-port', '0',
         '--local-protocol', 'https', '--https-cert-path', caFile, '--https-key-path', keyFile,
@@ -264,15 +264,15 @@ export async function run({ skipDart = false, log = console.log } = {}) {
       for (;;) {
         if (running.closed()) throw Object.assign(new Error('worker_exited_before_ready'), { rehearsalCode: 'worker_exited_before_ready', summary: { diagnostics: running.diagnostics() } });
         check(Date.now() < end, 'worker_readiness_timeout');
-        try { await capabilities(uploads, companion); break; }
+        try { await capabilities(uploads); break; }
         catch (error) {
           if (!['ECONNREFUSED', 'ECONNRESET'].includes(error.code)) throw error;
           await delay(200, undefined, { signal: abort.signal });
         }
       }
     };
-    await phase('01 capabilities and configured HTTPS GitHub stand-in', () => start(true, true));
-    let sid1, sid2, public1, public2, kept, companionEntry;
+    await phase('01 capabilities and configured HTTPS GitHub stand-in', () => start(true));
+    let sid1, sid2, public1, public2, kept;
     await phase('02 GitHub identity and pet upload reaches pending', async () => {
       sid1 = await submit(fixtures.v1); check(githubCalls >= 2, 'worker_did_not_contact_local_github');
     });
@@ -290,13 +290,12 @@ export async function run({ skipDart = false, log = console.log } = {}) {
       check(public2.preview.sha256 === public1.preview.sha256 && public2.preview.path !== public1.preview.path, 'shared_preview_lost_version_binding');
       await expectError(public1.url, 404, 'workshop_not_found');
       await previewUnavailable(public1.preview.path);
-      await approve(await submit(fixtures.keep)); await approve(await submit(fixtures.companion));
+      await approve(await submit(fixtures.keep));
       const after = (await catalog()).value;
       kept = after.entries.find(entry => entry.kind === 'pet' && entry.id === KEEP_ID);
-      companionEntry = after.entries.find(entry => entry.kind === 'companion' && entry.id === COMPANION_ID);
-      check(kept && companionEntry, 'unwithdrawn_controls_missing');
-      legacyEntry(kept, fixtures.keep); legacyEntry(companionEntry, fixtures.companion);
-      await download(kept, fixtures.keep); await download(companionEntry, fixtures.companion);
+      check(kept, 'unwithdrawn_controls_missing');
+      legacyEntry(kept, fixtures.keep);
+      await download(kept, fixtures.keep);
     });
     if (!skipDart) await phase('Dart real client / repository install and uninstall', async () => {
       const observed = dartResultObserver();
@@ -335,43 +334,25 @@ export async function run({ skipDart = false, log = console.log } = {}) {
       await previewUnavailable(public2.preview.path); await previewUnavailable(public1.preview.path);
     });
     await phase('07a upload pause retains browsing and downloads in the same storage', async () => {
-      await start(false, true);
+      await start(false);
       const current = await catalog({ headers: { 'If-None-Match': previousTag } });
-      check(current.value.features.uploads === false && current.value.features.companion === true && current.headers.etag !== previousTag, 'upload_switch_etag_or_features_stale');
+      check(current.value.features.uploads === false && current.headers.etag !== previousTag, 'upload_switch_etag_or_features_stale');
       check(JSON.stringify(current.value.withdrawn) === history, 'upload_switch_lost_withdrawal_history'); previousTag = current.headers.etag;
       await expectError(API + '/submissions', 503, 'workshop_upload_disabled', { method: 'POST', author: true,
         body: { ...fixtures.keepNext.meta, requestId: 'local_rehearsal_paused_upload' } });
       await download(current.value.entries.find(entry => entry.id === KEEP_ID), fixtures.keep);
-      await download(current.value.entries.find(entry => entry.id === COMPANION_ID), fixtures.companion);
       legacyEntry(current.value.entries.find(entry => entry.id === KEEP_ID), fixtures.keep);
-      legacyEntry(current.value.entries.find(entry => entry.id === COMPANION_ID), fixtures.companion);
       await previewUnavailable(public2.preview.path);
     });
-    await phase('07b companion pause hides only companion delivery', async () => {
-      await start(true, false);
+    await phase('07b reopening preserves the active pet', async () => {
+      await start(true);
       const current = await catalog({ headers: { 'If-None-Match': previousTag } });
-      check(current.value.features.uploads === true && current.value.features.companion === false && current.headers.etag !== previousTag &&
-        !current.value.entries.some(entry => entry.kind === 'companion'), 'companion_switch_catalog_mismatch');
-      check(JSON.stringify(current.value.withdrawn) === history, 'companion_switch_lost_withdrawal_history'); previousTag = current.headers.etag;
-      await expectError('/market/companions.json', 503, 'workshop_companion_disabled');
-      await expectError(companionEntry.url, 503, 'workshop_companion_disabled');
-      await expectError(API + '/submissions', 503, 'workshop_companion_disabled', { method: 'POST', author: true,
-        body: { ...fixtures.companion.meta, version: '2.0.0', requestId: 'local_rehearsal_paused_companion' } });
-      await download(current.value.entries.find(entry => entry.id === KEEP_ID), fixtures.keep);
-      legacyEntry(current.value.entries.find(entry => entry.id === KEEP_ID), fixtures.keep);
-      await submit(fixtures.keepNext);
-    });
-    await phase('07c reopening restores the unwithdrawn companion only', async () => {
-      await start(true, true);
-      const current = await catalog({ headers: { 'If-None-Match': previousTag } });
-      check(current.value.features.uploads === true && current.value.features.companion === true && current.headers.etag !== previousTag &&
+      check(current.value.features.uploads === true && current.headers.etag !== previousTag &&
         JSON.stringify(current.value.withdrawn) === history && !current.value.entries.some(entry => entry.id === PET_ID), 'reopening_changed_withdrawn_history');
       await download(current.value.entries.find(entry => entry.id === KEEP_ID), fixtures.keep);
-      await download(current.value.entries.find(entry => entry.id === COMPANION_ID), fixtures.companion);
       await expectError(public2.url, 404, 'workshop_not_found');
       await previewUnavailable(public2.preview.path); await previewUnavailable(public1.preview.path);
       legacyEntry(current.value.entries.find(entry => entry.id === KEEP_ID), fixtures.keep);
-      legacyEntry(current.value.entries.find(entry => entry.id === COMPANION_ID), fixtures.companion);
       const unchanged = await call(CATALOG, { headers: { 'If-None-Match': current.headers.etag }, status: 304, json: false });
       check(unchanged.bytes.length === 0, 'conditional_catalog_has_body');
     });

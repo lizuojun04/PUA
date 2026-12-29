@@ -1,5 +1,3 @@
-// `https://go.chimneys.ai/c/<id>#k=<key>` — an App Link, shared text
-
 import 'dart:async';
 import 'dart:convert';
 

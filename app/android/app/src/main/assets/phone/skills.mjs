@@ -1,5 +1,3 @@
-// App-owned integration over the installed runtime's public skill and request hooks.
-// Credentials and task transcripts stay in the engine. Native receives only read witnesses.
 import { constants as bufferLimits } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
@@ -13,13 +11,10 @@ const PROVIDER = 'pua-phone';
 const CONTEXT = 'pua:phone-skills';
 const MAX_INDEX = 40;
 const MAX_RESPONSE = 32 * 1024;
-// A known draft release may drain within one relay connection window during shutdown.
 const RELEASE_GRACE_MS = 3000;
 
 const hostPath = path => globalThis[Symbol.for('dsh.go.direct')]?.toHost(path) ?? path;
 
-// Reuse the launch's authenticated relay. A failed request is never replayed; a later
-// independent operation may connect using a newly published endpoint in bridge.json.
 export function nativeBridge() {
   let peer, serial = 0, disposed = false;
   function connect() {
@@ -37,7 +32,6 @@ export function nativeBridge() {
       child.kill();
     };
     child.on('error', connection.fail);
-    // close, not exit: a reply written just before exiting is still read from stdout first.
     child.on('close', connection.fail);
     child.stdin.on('error', connection.fail);
     child.stdout.setEncoding('utf8').on('data', data => {
@@ -107,7 +101,6 @@ function plainText(message) {
 }
 
 function userHint(messages) {
-  // Used only to choose a local index; never forwarded into the drafting request.
   const user = messages.findLast(message => message.role === 'user' && message.source?.kind === 'user');
   return user ? plainText(user).toLowerCase() : '';
 }
@@ -132,7 +125,6 @@ export function selectSkills(skills, hint) {
   const scores = new Map();
   for (const skill of available) scores.set(skill, score(skill));
   available.sort((a, b) => scores.get(b) - scores.get(a) || b.updatedAt - a.updatedAt || a.name.localeCompare(b.name));
-  // Stable sort keeps each state's relevance order within the selected forty.
   return available.slice(0, MAX_INDEX).sort((a, b) => Number(b.state === 'active') - Number(a.state === 'active'));
 }
 
@@ -149,13 +141,12 @@ export async function guestPhoneNames(directory = '/root/.dsh/skills') {
 }
 
 function bodyOf(document) {
-  // Native emits this fixed frontmatter dialect; the existing skill renderer takes the body.
   const end = document.indexOf('\n---\n', 4);
   if (!document.startsWith('---\n') || end < 0) throw new Error('PHONE_SKILLS_INVALID_DOCUMENT');
   return document.slice(end + 5).trim();
 }
 
-// l10n:keep 模型使用说明；脚本使用现有 run 入口。
+// l10n:keep
 const SCRIPT_GUIDANCE = '有脚本的技能用 run 的 skill 形式直接回放，params 按所列参数名传值。' +
   '名称不同时，可按目录中的应用包名和参数名做字面与结构对照，寻找可能适用的技能。';
 
@@ -166,16 +157,16 @@ function parameterNames(skill) {
 export function skillContent(skill) {
   const body = bodyOf(skill.body);
   if (skill.hasScript !== true) return body;
-  // l10n:keep 模型可读的脚本标记和参数名称。
+  // l10n:keep
   return '## 可直接回放\n参数名：' + JSON.stringify(parameterNames(skill)) +
-    // l10n:keep 模型可读的生命周期状态。
+    // l10n:keep
     (skill.needsRelearn === true ? '\n需要重新学习：是。' : '') + '\n' + SCRIPT_GUIDANCE + '\n\n' + body;
 }
 
 function skillDescription(skill) {
   return (skill.state === 'trial' ?
     '(Trial: not yet successful in use; verify each result.) ' : '') +
-    // l10n:keep 模型技能目录中的脚本和重新学习标记。
+    // l10n:keep
     (skill.hasScript === true ? '[可直接回放] ' : '') + (skill.needsRelearn === true ? '[需重新学习] ' : '') + skill.description;
 }
 
@@ -214,7 +205,6 @@ export function indexText(state) {
         ...(skill.needsRelearn === true ? { needsRelearn: true } : {}) })).join('\n');
 }
 
-// The renderer is supplied by the installed dsh-skill package, not a second implementation.
 export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = guestPhoneNames,
   isAgentLoopRequest = () => false) {
   const states = new Map(), sessions = new Map(), runs = new Map();
@@ -252,7 +242,6 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
       try { state.quarantine = await guestNames(); }
       catch { warn('NAMESPACE_UNAVAILABLE'); }
       if (disposed || state.closed) return;
-      // An agent-local registration outranks the preset's filesystem provider.
       state.mount = agent.ctx.plugin({ name: 'phone-skill-provider', inject: ['skills', 'llm'], apply(local) {
         state.llm = local.llm;
         state.release = local.skills.registerProvider(control => {
@@ -274,7 +263,6 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
               const skill = await bridge.call({ op: 'get', name: candidate.name });
               if (!skill || skill.error) return undefined;
               const value = { ...summary(skill, state), content: skillContent(skill) };
-              // A cancelled or superseded lookup can receive its native reply after a newer get.
               if (signal?.aborted || state.lookups.get(skill.name)?.sequence > sequence ||
                 state.loaded.get(skill.name)?.sequence > sequence) return value;
               const suspended = skill.state === 'suspended';
@@ -328,8 +316,6 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
   ctx.on('system-prompt/assemble', async (assembly, context, next) => {
     const state = lookup(context.agent);
     if (state) {
-      // 0.3 scopes registrations before either the native or PTC root presents them.
-      // PTC declares only run_code at its root, so inspect its scoped bindings too.
       state.enabled = context.toolStep
         ? ctx.tools.registered('mcp__phone__screen', context.agent) !== undefined
         : context.toolSet?.view(context.agent).has('mcp__phone__screen') === true;
@@ -348,7 +334,6 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
           warn('DRAFT_SKIPPED: catalogUnavailable phase=engine');
           state.enabled = false;
           state.selected.clear();
-          // Names are only denial entries. Never substitute guest bytes for private approval.
           try { state.quarantine = await guestNames(); }
           catch { warn('NAMESPACE_UNAVAILABLE'); }
           state.invalidate();
@@ -382,14 +367,12 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
       run.adapterRevision ??= adapterRevision;
       if (run.route && (run.route.provider !== route.provider || run.route.model !== route.model)) run.mixed = true;
       run.route = route;
-      // Discard any proof whose tool result never reached the session.
       state.pendingResults.clear();
       const reads = new Map(), loaded = new Map(), proofs = new Map(), instructions = new Map();
       const record = proof => {
         if ((reads.get(proof.name)?.sequence ?? -1) < proof.sequence) reads.set(proof.name, proof);
       };
       const eligible = proof => {
-        // A successful get after the catalog can already have observed a new version or suspension.
         const latest = state.lookups.get(proof.name);
         if (latest) return latest.fingerprint === proof.fingerprint;
         const current = catalogByName(state).get(proof.name);
@@ -420,8 +403,6 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
           }
         }
       }
-      // Keep witnesses only while their message identities remain in actual model input.
-      // A content projection may later restore the exact body without another skill read.
       state.loaded = loaded;
       state.proofs = proofs;
       state.instructions = instructions;
@@ -454,7 +435,6 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
           const result = await bridge.call({ op: 'read', ...run.caller, reads: unread.map(read => read.witness) });
           if (result?.error) throw new Error('PHONE_SKILLS_READ_REFUSED');
           for (const read of unread) {
-            // A suspended body may be reported again only after a newer get reaches model input.
             const through = result?.suspended?.includes(read.witness.name) ? read.sequence : Infinity;
             run.readReceipts.set(read.id, Math.max(run.readReceipts.get(read.id) ?? -1, through));
           }
@@ -467,18 +447,20 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
     return next();
   });
   async function draftResponse(state, run, proposal, signal) {
-    const prepared = await state.llm.prepareCompanionAuxiliaryCall(
-      { ...run.route, maxTokens: 3000 }, signal,
-      { guard: () => {
-        if (disposed || state.closed || run.adapterRevision !== adapterRevision)
-          throw new Error('PHONE_SKILLS_RETIRED');
-      },
-        observe: () => {} });
+    const check = () => {
+      signal.throwIfAborted();
+      if (disposed || state.closed || run.adapterRevision !== adapterRevision)
+        throw new Error('PHONE_SKILLS_RETIRED');
+    };
+    check();
+    const prepared = await state.llm.prepareCall({ ...run.route, maxTokens: 3000 }, signal);
+    check();
     const textBlocks = new Map();
     let length = 0, completed = false;
-    for await (const chunk of prepared.stream({ system: proposal.prompt,
-      input: JSON.stringify({ goal: [...run.goals.values()].join('\n'), finalAnswer: run.finalAnswer }) })) {
-      signal.throwIfAborted();
+    const text = JSON.stringify({ goal: [...run.goals.values()].join('\n'), finalAnswer: run.finalAnswer });
+    for await (const chunk of prepared.stream({ ...prepared.config, signal, system: proposal.prompt,
+      messages: [{ role: 'user', content: [{ type: 'text', text }] }] })) {
+      check();
       if (chunk.type === 'text-delta' || chunk.type === 'block-end' && chunk.block.type === 'text') {
         const previous = textBlocks.get(chunk.index) ?? '';
         const text = chunk.type === 'text-delta' ? previous + chunk.text : chunk.block.text;
@@ -521,7 +503,6 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
       run.hasDraftTicket = true;
       if (!canDraft || typeof proposal.prompt !== 'string') throw new Error('PHONE_SKILLS_INVALID_PROPOSAL');
       signal.throwIfAborted();
-      // A provider may ignore its signal. Only the finish job owns offer and cleanup.
       const aborted = Promise.withResolvers();
       signal.addEventListener('abort', aborted.resolve, { once: true });
       const response = await Promise.race([draftResponse(state, run, proposal, signal), aborted.promise]);
@@ -572,7 +553,6 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
       try {
         while (releasing.length) {
           if (await Promise.race([Promise.allSettled(releasing), deadline]) === undefined) break;
-          // Another finish may have returned a ticket while earlier releases were in flight.
           releasing = pendingTickets();
         }
       } finally { clearTimeout(timer); }

@@ -38,8 +38,6 @@ function cleanJsonc(raw) {
     .replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/g, m => m === ',' ? ' ' : m);
 }
 
-// Keep raw bytes outside the selected entry, including comments and unrelated
-// numeric values. Only accept a deletion that parses as the expected object.
 export function withoutJsonServer(raw, format, name, expected) {
   const source = format === 'jsonc' ? cleanJsonc(raw) : raw;
   const tokens = [...source.matchAll(/"(?:\\.|[^"\\])*"|[{}[\],:]|[^\s{}[\],:"]+/g)];

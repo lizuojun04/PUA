@@ -481,23 +481,23 @@ final _han = RegExp(r'[\u3400-\u9fff]');
 bool _fitsTitle(String text) => text.runes.length <= _titleRunes && !text.contains('\n');
 
 String _firstSentence(String text) {
-  // l10n:keep schema sentence boundary pattern
+  // l10n:keep
   final first = text.split(RegExp(r'(?<=[。.!?！？])\s*|\n')).first.trim();
   return first.runes.length > 40 ? '${String.fromCharCodes(first.runes.take(39))}…' : first;
 }
 
 ({String title, String rest})? leadingPhrase(String text) {
-  // l10n:keep schema punctuation pattern
+  // l10n:keep
   final stop = RegExp(r'[（(：；;。！？\n]|:(?!//)').firstMatch(text);
   if (stop == null) return null;
   final title = text.substring(0, stop.start).trim();
   final length = title.runes.length;
   if (length < 2 || length > _titleRunes || !_han.hasMatch(title)) return null;
-  // l10n:keep schema punctuation pattern
+  // l10n:keep
   String trimmed(String s) => s.replaceFirst(RegExp(r'^[\s，,。.；;：:、]+'), '').trim();
   var rest = text.substring(stop.end);
   final close = switch (stop[0]) {
-    // l10n:keep schema punctuation pattern
+    // l10n:keep
     '（' => '）',
     '(' => ')',
     _ => null,
@@ -506,7 +506,7 @@ String _firstSentence(String text) {
   if (end >= 0) {
     final inside = rest.substring(0, end).trim();
     final after = trimmed(rest.substring(end + 1));
-    // l10n:keep schema punctuation joining a Chinese phrase
+    // l10n:keep
     rest = after.isEmpty ? inside : (inside.isEmpty ? after : '$inside，$after');
   }
   return (title: title, rest: trimmed(rest));
@@ -515,7 +515,7 @@ String _firstSentence(String text) {
 ({String? title, String? hint}) _describedText(SchemaNode node) {
   final text = _plainDescription(node);
   if (text == null || text.isEmpty) return (title: null, hint: null);
-  // l10n:keep schema punctuation pattern
+  // l10n:keep
   if (_fitsTitle(text)) return (title: text.replaceFirst(RegExp(r'[。.]$'), ''), hint: null);
   if (leadingPhrase(text) case (:final title, :final rest)) {
     final more = plainSchemaText(rest);

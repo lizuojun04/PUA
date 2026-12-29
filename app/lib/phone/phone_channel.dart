@@ -848,7 +848,7 @@ enum AppRule {
 
 Map<String, String> get knownAppLabels => AppLocale.isChinese ? _knownAppLabelsZh : _knownAppLabelsEn;
 
-// l10n:keep-begin the apps' Chinese names (what Chinese systems show)
+// l10n:keep-begin
 const _knownAppLabelsZh = <String, String>{
   'com.eg.android.AlipayGphone': '支付宝',
   'com.unionpay': '云闪付',

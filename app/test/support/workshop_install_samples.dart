@@ -122,11 +122,11 @@ Future<WorkshopInstallSample> installSucceededRefreshFailed() => _installFinishe
 Future<WorkshopInstallSample> installCancelled() => _installFinished(cancel: true);
 Future<WorkshopInstallSample> installCancelledButCommitted() => _installFinished(cancel: true, committedDespiteCancel: true);
 
-Future<WorkshopInstallSample> _installOldSelection({required bool companionDisabled}) async {
-  final entry = workshopSampleEntry(kind: companionDisabled ? 'companion' : 'pet');
+Future<WorkshopInstallSample> installWithdrawnAfterSelection() async {
+  final entry = workshopSampleEntry(kind: 'pet');
   final old = workshopSampleInstalled(kind: entry.metadata.kind);
   final client = StateClient()..network = _sampleCatalog(entries: [],
-    companion: !companionDisabled, withdrawn: companionDisabled ? [] : [old]);
+    withdrawn: [old]);
   final harness = _LocalSample(client: client);
   final realRepository = WorkshopRepository(client: client, packages: harness.packages,
     downloadDirectory: harness.repository.downloadDirectory, appVersion: '2.0.0', freeBytes: () async => null);
@@ -143,8 +143,6 @@ Future<WorkshopInstallSample> _installOldSelection({required bool companionDisab
   } finally { harness.dispose(); }
 }
 
-Future<WorkshopInstallSample> installWithdrawnAfterSelection() => _installOldSelection(companionDisabled: false);
-Future<WorkshopInstallSample> installCompanionDisabledAfterSelection() => _installOldSelection(companionDisabled: true);
 
 Future<WorkshopInstallSample> detailOtherItemDownloading() async {
   final installing = workshopSampleEntry(), displayed = workshopSampleEntry(id: 'evening-fox', text: WorkshopSampleText.english);

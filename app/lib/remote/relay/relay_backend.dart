@@ -422,7 +422,6 @@ class RelayPairingOffer {
     required this.token,
   });
 
-  /// Origin of the Server the code belongs to (`https://dsh.r2049.cn`).
   final String server;
 
   final String hostName;

@@ -1,5 +1,3 @@
-/// dart run bin/probe.dart --url 'http://127.0.0.1:3080/?token=...' --list-only
-/// dart run bin/probe.dart --base http://127.0.0.1:3080 --token ... \
 library;
 
 import 'dart:async';

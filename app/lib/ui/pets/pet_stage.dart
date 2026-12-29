@@ -867,7 +867,6 @@ class PetLayerState extends ConsumerState<PetLayer> with TickerProviderStateMixi
   void _onDragEnd([DragEndDetails? _]) {
     final spot = _spot;
     if (!_dragging || spot == null) return;
-    // Let go: it settles on the perch, out of any area it keeps out of.
     final x = _clear(spot, _dragFoot);
     setState(() {
       _dragging = false;

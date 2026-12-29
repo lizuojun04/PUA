@@ -25,7 +25,6 @@ while (($#)); do
     --beta) want_beta=1; shift ;;
     --side) side=1; shift ;;
     --run) run=1; shift ;;
-    --no-companion) true; shift ;;
     --dry-run) dry=1; shift ;;
     -h | --help) usage; exit 0 ;;
     --) shift; extra=("$@"); break ;;

@@ -42,9 +42,9 @@ List<WorkshopEntry> _textEntries() => [
 ];
 
 Future<WorkshopCatalogState> _browseLoaded({List<WorkshopEntry>? entries,
-  bool companion = true, WorkshopKindFilter kind = WorkshopKindFilter.all, String query = ''}) async {
+  WorkshopKindFilter kind = WorkshopKindFilter.all, String query = ''}) async {
   final harness = _LocalSample(client: StateClient()
-    ..network = _sampleCatalog(entries: entries ?? _textEntries(), companion: companion));
+    ..network = _sampleCatalog(entries: entries ?? _textEntries()));
   try {
     await harness.catalogReady();
     final controller = harness.container.read(workshopCatalogProvider.notifier);
@@ -61,9 +61,6 @@ Future<WorkshopCatalogState> browseFilteredByName() => _browseLoaded(query: ' EV
 Future<WorkshopCatalogState> browseFilteredByAuthor() => _browseLoaded(query: '阿澄');
 Future<WorkshopCatalogState> browseNoSearchResults() => _browseLoaded(query: '不存在的角色名');
 
-Future<WorkshopCatalogState> browseCompanionDisabled() => _browseLoaded(
-  entries: _textEntries().where((entry) => entry.metadata.kind == 'pet').toList(),
-  companion: false, kind: WorkshopKindFilter.theme);
 
 Future<WorkshopCatalogState> browseRefreshErrorKeepsContent() async {
   final client = StateClient()..network = _sampleCatalog();
@@ -183,10 +180,4 @@ Future<WorkshopDetailSample> detailWithdrawnOldVersionHasUpdate() {
 Future<WorkshopDetailSample> detailWithdrawnCurrentAbsent() {
   final old = workshopSampleInstalled();
   return _detail(snapshot: _sampleCatalog(entries: [], withdrawn: [old]), installed: [old]);
-}
-
-Future<WorkshopDetailSample> detailCompanionDisabledAbsent() {
-  final old = workshopSampleInstalled(kind: 'companion', id: 'cloud-traveller');
-  return _detail(snapshot: _sampleCatalog(entries: [], companion: false),
-    installed: [old], identity: old.receipt.identity);
 }

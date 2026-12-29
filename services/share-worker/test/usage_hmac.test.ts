@@ -13,7 +13,7 @@ async function post(env: Env, n: number, day = '2026-11-05') {
   return worker.fetch(new Request('https://go.dshtui.com/api/usage/v1', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.1' },
     body: JSON.stringify({ v: 1, iid: iid(n), day, app: '1.0.10', build: 1, sdk: 34, abi: 'arm64-v8a', maker: 'test', lang: 'zh', engine: 'proot',
-      counts: { turns: 1, voice: 0, phone: 0, share: 0, gen: 0, plugins: 0 } }),
+      counts: { turns: 1, voice: 0, phone: 0, share: 0, plugins: 0 } }),
   }), env, makeCtx());
 }
 beforeEach(() => { resetStatsMemo(); resetUsageMemo(); vi.spyOn(Date, 'now').mockReturnValue(NOW); });

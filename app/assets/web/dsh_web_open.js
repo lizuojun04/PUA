@@ -1,59 +1,14 @@
-// "Open this page" bridge for DSH Web. Injected by dsh-app's WebView page
-// after every load (phone layout on or off); idempotent. The app calls
-// window.__dshAppOpen(target) once to land on a page the official web client
-// has no URL for:
-//
-//   {session: id}             open a session (stored selection + one load)
-//   {panel: 'plugins'|'schedules'}
-//   {panel: 'plugins', pluginsTab: id}  a tab another plugin adds to the
-//                             Plugins page (`plugins.tab` id: 'connectors')
-//   {panel: 'cordis'}         the Cordis plugin panel (sidebar footer badge)
-//   {settings: id, settingsLabels?: [names]}  a settings section; true: dialog only
-//   {pluginItem: [labels]}    a card on the Plugins page (built-in config or
-//                             experimental bundle), matched by the package
-//                             name or item id the page marks it with, else
-//                             by its title
-//   {rightbar: 'files'|'terminal'}  needs a session on screen
-//   {sidebar: true}           the sessions / workspaces sidebar
-//   {newSession: true}        a new conversation (the sidebar's 新会话)
-//
-// and window.__dshAppCompose({text, files}) puts a share in the composer on
-// screen the way a paste does (files: {name, type, data: base64}); what
-// landed goes to the `DshAppCompose` channel as {text: bool, files: n}.
-//
-// Only clicks the official controls and writes the official stored selection
-// (`dsh.sessions.current`); never restyles, adds or removes official nodes.
-// Controls are found by their accessible names (zh and en) or the official
-// data attributes, never by hashed class names alone. The outcome goes to
-// the app's `DshAppOpen` channel.
-//
-// An open never outstays its welcome: only the latest one acts (a newer open
-// stops the one before), it gives up STEPS_MS after the page booted whatever
-// step it is on, and it stops where it is once the person touches or types
-// in the page. A stopped open presses nothing more and reports nothing; one
-// that ran out of time or found nothing says which step, and the page stays
-// where it got to (the Plugins page for a card it couldn't find).
 (function () {
   if (window.__dshAppOpen) return;
 
   var PENDING = 'dsh-app-open-pending';
   var STORE = 'dsh.sessions.current';
-  // A hop's one-off query (see hop); gone from the address once it landed.
   var HOP_PARAM = 'pua-hop';
-  // How long a blank conversation has to stay as it is after New before it counts as the new one.
   var BLANK_SETTLE_MS = 1500;
-  // How long an open may keep looking once the page has booted.
   var STEPS_MS = 15000;
-  // Where the Plugins page marks a card: a bundle's package name, an
-  // official item's id.
   var CARD_MARKS = ['data-plugin-package', 'data-plugin-item'];
-  // A card's way into its page ("查看 …").
   var CARD_OPEN = 'button[aria-label^="查看 "], button[aria-label^="View "]';
-  // The crumb back at the top of a page inside the Plugins panel (a
-  // plugin's, one of its parts', the experimental list).
   var PLUGINS_CRUMB = '[data-plugin-panel] button[class*="_crumb"]';
-  // Accessible names of the official controls, in both languages the page
-  // can be in (they are matched, never shown).
   var LABELS = {
     panel: {
       plugins: ['插件', 'Plugins'],
@@ -62,7 +17,6 @@
     settings: {
       general: ['通用设置', 'General'],
       models: ['模型', 'Models'],
-      // Older hosts (and islands made for them) only: 0.3 has no such section.
       plugins: ['内置插件', 'Built-in plugins'],
       'agent-presets': ['Agent 预设', 'Agent presets'],
       account: ['账号与余额', 'Account'],
@@ -94,18 +48,12 @@
     return new Promise(function (r) { setTimeout(r, ms); });
   }
 
-  // The open in progress: {booted, stopped, until}. Each step takes it
-  // along; once it is stopped or past [until] its waits end empty and
-  // [press] refuses, so it can't act under a newer open or the person.
   var current = null;
 
-  // [r] may still act (no open at all: a compose's own waits).
   function live(r) {
     return !r || (!r.stopped && Date.now() <= r.until);
   }
 
-  // Polls [find] until it returns an element; gives up after [ms], or once
-  // the open [r] it is for has stopped or run out of time.
   function waitFor(find, ms, r) {
     var until = Date.now() + (ms || 8000);
     if (r && r.until < until) until = r.until;
@@ -121,17 +69,12 @@
     });
   }
 
-  // Clicks [el] for the open [r], while it may still act.
   function press(r, el) {
     if (!el || !live(r)) return false;
     el.click();
     return true;
   }
 
-  // The person is using the page: the open on its way stops where it is,
-  // so nothing gets pressed under their hands. Real input only (the
-  // bridges' own clicks and events are untrusted), and only once the page
-  // has booted (a tap on a page still loading changes nothing yet).
   function takeOver(e) {
     if (current && current.booted && e && e.isTrusted) current.stopped = true;
   }
@@ -142,9 +85,6 @@
     return (el.textContent || '').replace(/\s+/g, ' ').trim();
   }
 
-  // A control whose aria-label, text, or the text of one of its leaf
-  // elements (cards: title + description) is one of [labels]; a label may
-  // also be followed by a space ("新建终端 在会话工作区运行命令").
   function byName(root, selector, labels) {
     if (!root) return null;
     var nodes = root.querySelectorAll(selector);
@@ -182,10 +122,6 @@
     return press(r, await waitFor(function () { return byName(sidebar(), 'button', labels); }, 8000, r));
   }
 
-  // The Cordis badge sits in the sidebar's footer and only renders while the
-  // Host has a dynamic plugin. On a phone the sidebar is a closed drawer: open
-  // it (after the phone layout's collapse-on-arrival) and let it finish
-  // sliding, since the panel takes its place from the badge when it opens.
   async function openCordis(r) {
     var find = function () {
       return document.querySelector('[data-cordis-badge]') || byName(document, 'button', LABELS.cordis);
@@ -207,9 +143,6 @@
     return document.querySelector('[data-shortcut-modal="settings"]');
   }
 
-  // Section ids are not on the DOM. Use the live ledger's label for this id
-  // (the WebView may use a different language), then registered names supplied
-  // by the app on older hosts. Never match a prefix or a button in the body.
   function settingsButtons(key, fallback, pkg) {
     var dialog = settingsDialog();
     if (!dialog) return [];
@@ -226,7 +159,6 @@
       } catch (e) {}
     }
     return Array.prototype.filter.call(dialog.querySelectorAll('nav button'), function (button) {
-      // The settings shell renders its label after the decorative icon.
       var label = button.lastElementChild || button;
       return names.indexOf(button.getAttribute('aria-label') || text(label)) >= 0;
     });
@@ -238,8 +170,6 @@
   }
 
   async function openSettings(r, key, names, pkg) {
-    // The sidebar can mount before remote access registers either launcher.
-    // Wait for both alternatives, rather than committing to the account menu.
     var way = await waitFor(function () {
       if (settingsDialog()) return { opened: true };
       var direct = byName(sidebar(), 'button', LABELS.settingsButton);
@@ -258,7 +188,6 @@
       }
     }
     if (!(await waitFor(settingsDialog, 4000, r))) return false;
-    // Islands that select a third-party section next only need the dialog.
     if (key === true) return true;
     var buttons = await waitFor(function () {
       var matches = settingsButtons(key, names, pkg);
@@ -273,9 +202,6 @@
     }, 3000, r));
   }
 
-  // The card [labels] name on the Plugins page: the one marked with one of
-  // them (a package name or an item id: exact, whatever the page's
-  // language), else one titled with one of them ([names]).
   function pluginCard(root, labels, names) {
     if (!root) return null;
     var marked = root.querySelectorAll('[data-plugin-package], [data-plugin-item]');
@@ -296,10 +222,6 @@
     var main = function () { return document.querySelector('[data-slot="main"]'); };
     var names = [];
     labels.forEach(function (l) { names.push(l, '查看 ' + l, 'View ' + l); });
-    // Wait for the page's cards, then look for ours. The panel remembers a
-    // page opened earlier (a plugin's, one of its parts', the experimental
-    // list): back to the list first, by its crumb, a press at a time and a
-    // few at most.
     var backs = 0;
     var pressedAt = 0;
     var rendered = await waitFor(function () {
@@ -308,7 +230,6 @@
       var cards = root.querySelector(CARD_OPEN);
       if (cards) return cards;
       if (backs < 3 && Date.now() - pressedAt > 600) {
-        // The panel also remembers another plugin's tab: 已安装 holds the cards.
         var list = pluginsTabList();
         var installed = list && pluginsTabIn(list, 'installed');
         var back = (installed && !selected(installed) && installed) ||
@@ -322,23 +243,16 @@
     }, 6000, r);
     if (!rendered) return false;
     var card = pluginCard(main(), labels, names);
-    // Experimental bundles past the first few sit behind the group's "更多".
     if (!card && press(r, byName(main(), 'button', LABELS.more))) {
       card = await waitFor(function () { return pluginCard(main(), labels, names); }, 2000, r);
     }
     return press(r, card);
   }
 
-  // The Plugins page's tab list (0.3: only while another plugin adds a tab).
   function pluginsTabList() {
     return document.querySelector('[data-plugin-header-part="tabs"] [role="tablist"]');
   }
 
-  // A tab of that list: the page gives each tab the id `<list id>-<tab id>`,
-  // else (no ids) its label. The list id is what every tab's id starts with
-  // (the list always has 已安装 and at least one more), so `connectors` never
-  // matches `extra-connectors`; with ids, a label never stands in for a
-  // missing tab.
   function pluginsTabIn(list, id) {
     var tabs = list.querySelectorAll('[role="tab"]');
     var prefix = tabs.length > 1 ? tabs[0].id || '' : '';
@@ -360,9 +274,6 @@
     return tab.getAttribute('aria-selected') === 'true';
   }
 
-  // A tab of the Plugins page. A page opened inside a tab hides the tabs:
-  // back by its crumb first, a press at a time and a few at most. The tab
-  // only exists while the plugin that adds it is on.
   async function openPluginsTab(r, id) {
     var main = function () { return document.querySelector('[data-slot="main"]'); };
     var backs = 0;
@@ -388,8 +299,6 @@
   async function openRightbar(r, kind) {
     var rightbar = function () { return document.querySelector('[data-slot="rightbar"]'); };
     var entryOf = function () { return byName(rightbar(), 'button', LABELS[kind] || []); };
-    // Collapsed: the session header's expand button. Open (remembered per
-    // session): the start page's entry, or a new tab to get a start page.
     var first = await waitFor(function () {
       return entryOf() || byName(document, 'button', LABELS.openRightbar) ||
         byName(rightbar(), 'button', LABELS.newTab);
@@ -418,8 +327,6 @@
           r.confirmedSession = id;
           return candidate;
         }
-        // New stays on a conversation that's already blank, so no other id is coming. If this is
-        // wrong, a draft sits in the box in front of the person, unsent.
         if (!blank || id !== previous || !blankConversation(candidate)) {
           blankSince = null;
           return null;
@@ -431,26 +338,21 @@
       }, 10000, r);
       return !!editor;
     }
-    // Let the new conversation's composer replace the old one.
     await sleep(500);
     return true;
   }
 
-  // The public conversation wrapper binds this editor to a session.
   function composerSession(editor) {
     var conversation = editor && editor.closest('[data-conversation-content][data-conversation-session]');
     return conversation && conversation.getAttribute('data-conversation-session');
   }
 
-  // The client's own word for a conversation with nothing in it, with nothing typed or attached.
   function blankConversation(editor) {
     var conversation = editor && editor.closest('[data-conversation-content][data-conversation-session]');
     return !!conversation && conversation.getAttribute('data-content-phase') === 'hero' &&
       !(editor.textContent || '').trim() && attachmentCount(editor) === 0;
   }
 
-  // The composer's editor (Lexical: one contenteditable root) that is on
-  // screen, the last one if several are mounted.
   function composerEditor() {
     var editors = document.querySelectorAll('[data-lexical-editor="true"][contenteditable="true"]');
     for (var i = editors.length - 1; i >= 0; i--) {
@@ -469,8 +371,6 @@
     if (editor) {
       var card = editor.closest('[data-composer-card]');
       if (!card) return 0;
-      // rc.4 renders one direct rail child per image or file. Keep the
-      // count inside this editor's composer, away from conversation history.
       var rails = card.querySelectorAll('[role="group"][aria-label="Pending attachments"], [role="group"][aria-label="待发送附件"]');
       var count = 0;
       for (var i = 0; i < rails.length; i++) count += rails[i].children.length;
@@ -479,7 +379,6 @@
     return document.querySelectorAll('[data-attachment-id], [data-file-reference], [data-lexical-decorator="true"]').length;
   }
 
-  // Read only: background recovery asks about this editor, never chat history.
   window.__dshAppPendingAttachmentCount = function () {
     var editor = composerEditor();
     return editor ? attachmentCount(editor) : 0;
@@ -487,14 +386,11 @@
 
   window.__dshAppCompose = async function (draft) {
     var result = { text: false, files: 0 };
-    // iOS correlates overlapping replies; legacy callers keep the same shape.
     if (draft && typeof draft.requestId === 'string') result.requestId = draft.requestId;
-    // After whatever the app opened just before (a new conversation).
     var opening = window.__dshAppOpening;
     var opened;
     try { opened = await opening; } catch (e) { opened = false; }
     if (draft && draft.requireOpenedTarget === true) {
-      // That opening is answered for now: one that failed mustn't refuse every later compose.
       if (window.__dshAppOpening === opening) window.__dshAppOpening = undefined;
       if (opening !== undefined && opened !== true) return post('DshAppCompose', result);
     }
@@ -525,7 +421,6 @@
     var canFallback = !draft || draft.guardTextFallback !== true ||
       (editor.isConnected && document.activeElement === editor);
     if (text && !landed() && (editor.textContent || '') === before && canFallback) {
-      // No paste handling for text: type it in instead.
       try { document.execCommand('insertText', false, text); } catch (e) {}
       await sleep(200);
     }
@@ -534,12 +429,6 @@
     post('DshAppCompose', result);
   };
 
-  // Stores [target.session] as the selection the client restores at boot
-  // and loads the page again; the rest of [target] runs on that load. At
-  // most one hop per open. Not location.reload(): with a fragment in the
-  // URL the WebView takes that as a same-document navigation and nothing
-  // loads (a fresh WebView profile then hangs on its first open). A fresh
-  // query makes it a new load; replace() keeps it out of the history.
   function hop(target) {
     if (target.hopped) return report(false, 'session');
     try {
@@ -553,8 +442,6 @@
     }
   }
 
-  // The names of a card, as the page could show them: trimmed, none empty
-  // (an empty one would match any icon in the page).
   function labelsOf(list) {
     var labels = [];
     (Array.isArray(list) ? list : []).forEach(function (l) {
@@ -564,15 +451,12 @@
     return labels;
   }
 
-  // How the open [r] went, unless it was stopped (a newer open, the person
-  // taking over): then it says nothing.
   function finish(r, ok, step) {
     if (current === r) current = null;
     if (!r.stopped) report(ok, ok ? null : step);
     return !r.stopped && ok;
   }
 
-  // [target] as the one open that acts from now on.
   function start(target) {
     if (current) current.stopped = true;
     var r = (current = { booted: false, stopped: false, until: Infinity });
@@ -587,7 +471,6 @@
     r.until = Date.now() + STEPS_MS;
     if (target.session) {
       if (storedSession() !== target.session) return finish(r, false, 'session');
-      // Selected but not on screen (a global panel is): boot shows it.
       var shown = await waitFor(function () {
         return document.querySelector('[data-slot="conversation.session"]');
       }, 3000, r);
@@ -624,7 +507,7 @@
       ok = await startNewSession(r, target.confirmNewSession === true);
     } else if (target.sidebar) {
       step = 'sidebar';
-      await sleep(400); // after the phone layout's collapse-on-arrival
+      await sleep(400);
       if (!live(r)) {
         ok = false;
       } else if (window.__dshApp && window.__dshApp.sidebarOpen) {
@@ -638,8 +521,6 @@
 
   window.__dshAppOpen = function (target) {
     if (!target) return;
-    // A session is picked by the stored selection the client restores at
-    // boot (there are no session URLs): store it, load once more, go on there.
     if (target.session && storedSession() !== target.session) {
       if (current) current.stopped = true;
       current = null;
@@ -648,8 +529,6 @@
     window.__dshAppOpening = start(target);
   };
 
-  // Second half of a session hop: this load came from the hop above. Its
-  // query leaves the address first (the history keeps the plain URL).
   try {
     var here = new URL(location.href);
     if (here.searchParams.has(HOP_PARAM)) {

@@ -210,12 +210,12 @@ void main() {
     try {
       await stateSignal(entered, pending);
       choice.select(() async => WorkshopPublishSources(values: const [
-        WorkshopPublishSource(kind: 'companion', localId: 'companion'),
+        WorkshopPublishSource(kind: 'theme', localId: 'theme'),
       ]));
-      expect((await _ready(container)).values.single.kind, 'companion');
+      expect((await _ready(container)).values.single.kind, 'theme');
       gate.complete(WorkshopPublishSources(values: [_source]));
       await pending;
-      expect(container.read(workshopPublishSourcesProvider).values.single.kind, 'companion');
+      expect(container.read(workshopPublishSourcesProvider).values.single.kind, 'theme');
     } finally {
       if (!gate.isCompleted) gate.complete(WorkshopPublishSources());
       await settled;
@@ -264,9 +264,9 @@ void main() {
       final prepare = container.read(workshopPrepareDraftProvider);
       await expectLater(prepare(_source.withPreview(const WorkshopPreviewInput.petIdle()), _input().publication('pet')),
         throwsA(isA<WorkshopException>().having((error) => error.code, 'code', 'workshop_bad_metadata')));
-      final wrongKind = const WorkshopPublishSource(kind: 'companion', localId: 'companion',
+      final wrongKind = const WorkshopPublishSource(kind: 'theme', localId: 'theme',
         preview: WorkshopPreviewInput.petIdle());
-      await expectLater(prepare(wrongKind, _input().publication('companion')),
+      await expectLater(prepare(wrongKind, _input().publication('theme')),
         throwsA(isA<WorkshopException>().having((error) => error.code, 'code', 'workshop_bad_metadata')));
       expect(repository.selected, isNull);
       expect(directoryReads, 0);

@@ -87,7 +87,7 @@ data class PhonePlanResult(
     }
 }
 
-// l10n:keep agent tool result
+// l10n:keep
 internal fun planWarningText(warnings: List<String>): String =
     if (warnings.isEmpty()) "" else "计划参数已调整：${warnings.joinToString("；")}"
 

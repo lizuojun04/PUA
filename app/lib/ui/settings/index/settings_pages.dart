@@ -27,7 +27,6 @@ import '../appearance/appearance_page.dart';
 import '../background_guide_page.dart';
 import '../diagnostics_page.dart';
 import '../interface_page.dart';
-import '../media_settings_page.dart';
 import '../notification_settings.dart';
 import '../performance_page.dart';
 import '../personalization_page.dart';
@@ -35,7 +34,7 @@ import '../privacy_page.dart';
 import '../reply_prefs_page.dart';
 import '../settings_screen.dart';
 import '../system_access_page.dart';
-import '../../companion/companion_voice_page.dart';
+import '../../speech/voice_output_page.dart';
 import '../voice_settings_page.dart';
 import 'spot_anchor.dart';
 import 'spots.dart';
@@ -48,7 +47,7 @@ Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.pets => const PetSettingsPage(),
   SettingsPageId.performance => const PerformancePage(),
   SettingsPageId.voice => const VoiceSettingsPage(),
-  SettingsPageId.voiceReading => const CompanionVoicePage(),
+  SettingsPageId.voiceReading => const SpeechOutputPage(),
   SettingsPageId.notifications => const NotificationSettingsPage(),
   SettingsPageId.replyPrefs => const ReplyPrefsPage(),
   SettingsPageId.sharedLinks => const HostedLinksPage(),
@@ -69,7 +68,6 @@ Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.agentLoop => const AgentLoopSettingsPage(),
   SettingsPageId.shell => const ShellSettingsPage(),
   SettingsPageId.webSearch => const WebSearchSettingsPage(),
-  SettingsPageId.media => const MediaSettingsPage(),
   SettingsPageId.pluginInventory => const PluginInventoryPage(),
   SettingsPageId.plugins => const PluginsScreen(),
   SettingsPageId.allFeatures => const AllFeaturesPage(),

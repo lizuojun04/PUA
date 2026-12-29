@@ -1,5 +1,3 @@
-// Each query forks the main conversation read-only. Carry prior side turns only
-// in this live session, never in the main prompt or a client-side conversation.
 export function sideConversation(query) {
   const turns = [];
   const transcript = () => turns.join('\n\n');

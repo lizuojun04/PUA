@@ -73,9 +73,9 @@ export function createAgentRemote(ctx, { getHub }) {
   return service;
 }
 
-export function mountAgentHost(ctx, { hub: injected, skips } = {}) {
+export function mountAgentHost(ctx, { hub: injected } = {}) {
   if (process.env.DSH_GO_MOBILE_CHILD === '1' && process.send) {
-    mountMobileChild(ctx, skips);
+    mountMobileChild(ctx);
     return { getHub() { throw new AgentError('unsupported', 'Use the local agent service'); } };
   }
   const dataRoot = mobileAgents();
@@ -85,7 +85,7 @@ export function mountAgentHost(ctx, { hub: injected, skips } = {}) {
     if (hub) return hub;
     hub = new AgentHub({
       dataRoot, logger: ctx.logger, peers: [],
-      adapters: ctx.get('sessionController') ? [new DshBackend(localEngine(ctx, skips))] : [],
+      adapters: ctx.get('sessionController') ? [new DshBackend(localEngine(ctx))] : [],
       mcpAccess: new McpAccess(dataRoot, () => mcpEntries(ctx),
         settings => connectMcp(ctx.get('profileContext')?.installAnchor, settings)),
     });

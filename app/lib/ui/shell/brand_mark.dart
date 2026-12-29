@@ -39,7 +39,6 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-/// Every rendering uses the same 108-unit grid as the Android foreground.
 abstract final class BrandArt {
   static final tileFill = ui.Gradient.linear(
     BrandGlyph.tileStart,

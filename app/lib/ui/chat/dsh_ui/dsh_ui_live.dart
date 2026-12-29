@@ -175,7 +175,7 @@ String dshUiShownValue(DshUiInput input, Object? value) {
       input,
       list.map((v) => v is num ? formatDshUiNumber(v.toDouble()) : '$v').join(' – '),
     ),
-    final List<Object?> list => list.map(label).join('、'), // l10n:keep reply selection protocol delimiter
+    final List<Object?> list => list.map(label).join('、'), // l10n:keep
     final String s when input.options.isNotEmpty => label(s),
     final String s => s,
     _ => '$value',

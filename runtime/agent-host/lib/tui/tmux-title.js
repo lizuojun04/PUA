@@ -14,7 +14,6 @@ export class TmuxTitle {
       tmux('show-options', '-qv', ...t, 'set-titles-string'),
     ]);
     this.original = paneTitle;
-    // Keep the first owner's overrides, including inheritance, across splits and windows.
     await tmux(
       'set-option', '-woqF', ...t, '@pua-original', mode + ':#{window_name}', ';',
       'set-option', '-oq', ...t, '@pua-forward', JSON.stringify([enabled, format]), ';',

@@ -291,7 +291,6 @@ abstract final class WhaleMotion {
     Spark(angle: 0.32, from: 13, reach: 12, radius: 1.35, delay: 20),
   ];
 
-  // Match the tail notch and nose to the inner and outer tips of the prompt.
   static const _stretches = [16, 8, 58, 58, 8, 16];
 
   static final glyphLoop = () {

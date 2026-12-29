@@ -44,18 +44,18 @@ internal object LocalOcrBoundary {
     }
 
     fun message(result: LocalOcrResult): String = when (result) {
-        // l10n:keep agent local OCR status, never interpolate recognized text
+        // l10n:keep
         is LocalOcrResult.Recognized -> "本机识别结果仅留在本机，未提供视觉元素；不能据此猜坐标，请 handoff。"
-        // l10n:keep agent local OCR status
+        // l10n:keep
         is LocalOcrResult.Failed -> "本机文字识别失败或结果不完整，未提供视觉元素；请 handoff。"
         is LocalOcrResult.Unavailable -> when (result.reason) {
-            // l10n:keep agent local OCR status
+            // l10n:keep
             LocalOcrResult.Reason.DISABLED -> "本机文字识别已关闭"
-            // l10n:keep agent local OCR status
+            // l10n:keep
             LocalOcrResult.Reason.NOT_INSTALLED -> "本机文字识别后端尚未安装，未提供视觉元素；不能据此猜坐标，请 handoff。"
-            // l10n:keep agent local OCR status
+            // l10n:keep
             LocalOcrResult.Reason.PRIVACY_UNVERIFIED -> "无法确认本屏的本机识别隐私边界，未识别文字；请 handoff。"
-            // l10n:keep agent local OCR status
+            // l10n:keep
             else -> "本次本机文字识别不可用，未提供视觉元素；请 handoff。"
         }
     }

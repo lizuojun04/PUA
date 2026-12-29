@@ -374,8 +374,7 @@ void main() {
       expect(alertTitle(null), '未命名对话');
       expect(alertTitle('  '), '未命名对话');
       expect(alertTitle(' 修 bug '), '修 bug');
-      expect(alertTitle('〔生成图像 · 3:4 · 2 张 · Seedream'), '生成图像');
-      expect(alertTitle('〔生成图像 · 1:1 · 1 张〕 橘猫'), '橘猫');
+      expect(alertTitle('〔草稿〕 橘猫'), '〔草稿〕 橘猫');
     });
   });
 

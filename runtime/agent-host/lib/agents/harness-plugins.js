@@ -38,7 +38,6 @@ function distribution(install) {
   return { kind: 'npm-global', packages: packages.map(({ name, version }) => ({ name, version })) };
 }
 
-// Only the Host operator can install code. Never evaluate a workspace or UI pack.
 function harnessEntry({ module, preset }, context, harness, hooks) {
   const { acp, entry, defaultModes, loginHint } = harness;
   const { id: backend, name } = context;

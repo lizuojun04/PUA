@@ -91,12 +91,12 @@ String? humanizeRuntimeError(String? raw) {
   if (RegExp(r'^token seen but port [0-9]+ never accepted connections$').hasMatch(text)) {
     return appL10n.phoneStartupPortNotReady;
   }
-  // l10n:keep native engine error prefix
+  // l10n:keep
   if (text == '存储空间不足') return appL10n.commonStorageFull;
-  // l10n:keep native engine error format
+  // l10n:keep
   final sizes = RegExp(r'^存储空间不足：需要约 ([0-9]+) MB，当前可用 ([0-9]+) MB$').firstMatch(text);
   if (sizes != null) return appL10n.phoneEngineStorageDetails(sizes.group(1)!, sizes.group(2)!);
-  // l10n:keep native engine checksum error marker
+  // l10n:keep
   if (text.contains('校验失败')) return appL10n.phoneEngineRuntimeCorrupt;
   if (text.contains('No space left') || text.contains('ENOSPC')) {
     return appL10n.commonStorageFull;

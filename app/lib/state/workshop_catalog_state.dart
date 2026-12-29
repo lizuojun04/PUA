@@ -50,7 +50,7 @@ class WorkshopCatalogState {
     this.loading = false, this.refreshing = false, this.localStateKnown = false,
     this.refreshError, this.localError, this.cacheIssue,
     this.kind = WorkshopKindFilter.all, this.category, this.tag,
-    this.sort = MarketSort.defaultOrder, this.query = ''}) : items = List.unmodifiable(items.where((item) => item.entry.metadata.kind != 'companion'));
+    this.sort = MarketSort.defaultOrder, this.query = ''}) : items = List.unmodifiable(items);
 
   final Uri? origin;
   final WorkshopCatalogSnapshot? snapshot;

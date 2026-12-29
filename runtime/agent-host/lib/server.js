@@ -95,8 +95,6 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
   const dsh = tools ? { endpoint: async () => null } : createDsh({ dataRoot, ...dshOptions });
 
   const server = createServer((req, res) => {
-    // server.close() drains only sockets already idle. A status poll in flight
-    // at shutdown can otherwise reuse the same connection indefinitely.
     res.once('finish', () => {
       if (closing) server.closeIdleConnections();
     });
@@ -291,7 +289,6 @@ export async function startAgentHost({ host = '127.0.0.1', port = 0, dataRoot = 
         const kind = url.searchParams.has('computer') ? 'computer' : 'ssh';
         const alias = url.searchParams.get(kind);
         if (!alias) return serveOwner(view);
-        // The GUI may write its first request immediately after the WS upgrade.
         socket.pause();
         const early = [];
         const hold = text => early.push(text);

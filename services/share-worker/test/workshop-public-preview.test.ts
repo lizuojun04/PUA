@@ -5,7 +5,7 @@ import { assetUrl, metadata, PREVIEW_CONTRACT, previewKey, previewUrl, type Subm
 import { STATE_KEY } from '../src/workshop-state';
 import { makeCtx, makeEnv } from './fakes';
 import { PetBucket } from './pet-market-fakes';
-import { companion, metaFor, pet, petManifest, png, zip } from './workshop-fixtures';
+import { metaFor, pet, petManifest, png, zip } from './workshop-fixtures';
 
 const API = '/api/workshop/v1';
 beforeEach(() => { vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ id: 42, login: 'synthetic-preview-author' }))); });
@@ -128,16 +128,11 @@ it('authorizes shared image bytes per version and revokes only the withdrawn rel
   expect((await f.call(v2.submission.preview.path, 'HEAD')).status).toBe(404);
   expect(f.bucket.objects.has(previewKey(v2.submission.preview.sha256))).toBe(true);
 });
-it('allows upload kill-switch read access but retains the companion-specific publication gate', async () => {
-  const f = setup(), source = new WorkshopArchive(companion(), 1000), image = png(2, 2);
-  const bytes = zip([...source.files.keys()].map(path => [path, source.read(path, 1024 * 1024)] as [string, Uint8Array]).concat([['character/preview.png', image]]));
-  const item = await f.create(bytes, { kind: 'companion', previewSource: 'companion-preview' });
+it('allows existing previews while uploads are disabled', async () => {
+  const f = setup(), item = await f.create();
   const uploaded = await f.upload(item); expect(uploaded.status).toBe(200); const p = (await uploaded.json() as any).submission.preview;
   expect((await f.review(item.sid)).status).toBe(200); f.env.WORKSHOP_UPLOAD_ENABLED = '0';
-  const response = await f.call(p.path); expect(response.status).toBe(200); expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array(image));
-  f.env.WORKSHOP_COMPANION_ENABLED = '0';
-  expect((await f.call(p.path)).status).toBe(503); expect((await f.call('/market/companions.json')).status).toBe(503);
-  expect((await (await f.call('/market/workshop.json')).json() as any).entries).toEqual([]);
+  const response = await f.call(p.path); expect(response.status).toBe(200); expect((await response.arrayBuffer()).byteLength).toBe(p.size);
 });
 it('does not regenerate a missing pending image on repeated upload or approval', async () => {
   const f = setup(), item = await f.create(); const first = await (await f.upload(item)).json() as any, p = first.submission.preview;

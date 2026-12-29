@@ -47,7 +47,7 @@ const orientationPng = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAA
 const densityPng = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAYAAAB/qH1jAAAAbGVYSWZJSSoACAAAAAQAGgEFAAEAAAA+AAAAGwEFAAEAAABGAAAAKAEDAAEAAAACAAAAaYcEAAEAAABOAAAAAAAAAJAAAAABAAAAkAAAAAEAAAACAAKgBAABAAAAAgAAAAOgBAABAAAAAQAAAAAAAABVIRXPAAAAEklEQVR4nGNwaDjwHxkzoAsAAEm1E/lCt48FAAAAAElFTkSuQmCC', 'base64'));
 function publicDetailForPng(bytes: Uint8Array, width: number, height: number): any {
   const value = publicDetail(), m = value.submission.metadata, hash = createHash('sha256').update(bytes).digest('hex');
-  m.kind = 'companion'; m.previewSource = 'companion-preview';
+  m.kind = 'theme'; m.previewSource = 'theme-preview';
   value.submission.preview = { path: `/market/workshop/${m.kind}/${m.id}/${m.version}/${m.sha256}/preview/${hash}.png`,
     sha256: hash, size: bytes.length, width, height };
   return value;
@@ -74,7 +74,7 @@ describe('delivered admin document and pure contracts', () => {
   it('puts the key only in a fixed same-origin header and constructs every read endpoint', () => {
     const L = logic();
     const commands = [
-      ['submissions', { status: 'pending', kind: 'companion', cursor: SID }, `/submissions?status=pending&kind=companion&limit=20&cursor=${SID}`],
+      ['submissions', { status: 'pending', kind: 'theme', cursor: SID }, `/submissions?status=pending&kind=theme&limit=20&cursor=${SID}`],
       ['reports', { status: 'open' }, '/reports?status=open&limit=20'],
       ['submission', { id: SID, filesCursor: '50' }, `/submissions/${SID}?filesLimit=50&filesCursor=50`],
       ['report', { id: RID }, `/reports/${RID}`], ['audit', {}, '/audit?limit=20'],

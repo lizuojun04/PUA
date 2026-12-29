@@ -42,10 +42,6 @@ final class AttachChoice extends PlusChoice {
   final AttachSource source;
 }
 
-final class GenerateChoice extends PlusChoice {
-  const GenerateChoice();
-}
-
 final class CallChoice extends PlusChoice {
   const CallChoice();
 }
@@ -72,7 +68,6 @@ typedef ContextUse = ({double? fraction, int? used, int? window});
 Future<PlusChoice?> showPlusPanel(
   BuildContext context, {
   bool files = true,
-  bool generate = false,
   bool call = false,
   String? sessionId,
   ContextUse contextUse = (fraction: null, used: null, window: null),
@@ -85,14 +80,7 @@ Future<PlusChoice?> showPlusPanel(
       top: false,
       child: SingleChildScrollView(
         child: SheetNavigator(
-          root: (_) => _PlusRoot(
-            files: files,
-            generate: generate,
-            call: call,
-            sessionId: sessionId,
-            contextUse: contextUse,
-            dsh: dsh,
-          ),
+          root: (_) => _PlusRoot(files: files, call: call, sessionId: sessionId, contextUse: contextUse, dsh: dsh),
         ),
       ),
     ),
@@ -115,7 +103,6 @@ Future<void> showPermissionSheet(BuildContext context, String sessionId) {
 class _PlusRoot extends ConsumerWidget {
   const _PlusRoot({
     required this.files,
-    required this.generate,
     required this.call,
     required this.sessionId,
     required this.contextUse,
@@ -123,7 +110,6 @@ class _PlusRoot extends ConsumerWidget {
   });
 
   final bool files;
-  final bool generate;
   final bool call;
   final String? sessionId;
   final ContextUse contextUse;
@@ -140,7 +126,6 @@ class _PlusRoot extends ConsumerWidget {
       (AttachChoice(AttachSource.gallery), AppIcons.gallery, l10n.chatGallery, 0),
       if (!isDesktop) (AttachChoice(AttachSource.camera), AppIcons.camera, l10n.chatTakePhoto, 2),
       if (files) (AttachChoice(AttachSource.files), AppIcons.files, l10n.chatFile, 4),
-      if (generate) (const GenerateChoice(), AppIcons.generateMedia, l10n.mediaGenerateTile, 6),
       if (call) (const CallChoice(), AppIcons.call, l10n.speechCallTile, 1),
     ];
     return Column(

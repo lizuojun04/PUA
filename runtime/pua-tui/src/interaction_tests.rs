@@ -2183,7 +2183,6 @@ fn only_active_selection_rows_paint_a_background_while_cards_stay_transparent() 
     let home_buf = screen(&mut s, 96, 22);
     assert!(home_buf.content.iter().all(|c| c.bg == Color::Reset));
 
-    // Slash suggestion highlight: only the selected suggestion row has SELECT_BG.
     press(&mut s, Char('/'));
     let slash_buf = screen(&mut s, 96, 22);
     let bg_rows: Vec<_> = (0..22)
@@ -2193,7 +2192,6 @@ fn only_active_selection_rows_paint_a_background_while_cards_stay_transparent() 
     let sy = bg_rows[0];
     assert_eq!(slash_buf[(3, sy)].bg, crate::palette::SELECT_BG);
 
-    // Overlay menu: border and unselected rows remain transparent; only selected row has SELECT_BG.
     s.receive(json!({"menu":{"id":20,"title":"Menu","rows":[{"label":"First","detail":"one"},{"label":"Second","detail":"two"}]}}))
         .unwrap();
     let menu_buf = screen(&mut s, 80, 16);
@@ -2206,7 +2204,6 @@ fn only_active_selection_rows_paint_a_background_while_cards_stay_transparent() 
         crate::palette::SELECT_BG
     );
 
-    // Form: only the focused field row gets SELECT_BG.
     s.receive(json!({"menu":{"id":21,"title":"Channel","form":{
         "fields":[{"name":"a","label":"Preset","kind":"choice","choices":[{"label":"DeepSeek","value":"ds"},{"label":"OpenAI","value":"oa"}]},{"name":"b","label":"Name"}],
         "values":{"a":"ds","b":"Gateway"}
@@ -2222,7 +2219,6 @@ fn only_active_selection_rows_paint_a_background_while_cards_stay_transparent() 
         crate::palette::SELECT_BG
     );
 
-    // F2 2-line session item: only the title row gets SELECT_BG; the subtitle row stays transparent.
     let mut f2 = home();
     press(&mut f2, F(2));
     press(&mut f2, Char('G'));

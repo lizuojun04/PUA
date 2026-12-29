@@ -2,8 +2,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { decoder, fps } from '../agents/media.js';
 import { mediaStream } from './media-source.js';
 
-// The fixed PNG end chunk includes the length and CRC, independent of how
-// the OS fragments stdout. Consume at most one unacknowledged frame.
 const end = Buffer.from('0000000049454e44ae426082', 'hex');
 async function* frames(stream) {
   let rest = Buffer.alloc(0);

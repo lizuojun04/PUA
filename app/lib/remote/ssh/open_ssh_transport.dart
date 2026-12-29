@@ -31,8 +31,6 @@ class OpenSshTransport implements SshTransport, SshExecTransport {
   AgentChannel? _monitor;
   bool get relayReady => _lease.address['relayReady'] == true;
 
-  // OpenSSH keepalive and the Host relay own liveness. A slow file tunnel
-  // should not tear down a healthy chat or its session catalog.
   Future<bool> startRelay() async {
     final monitor = _monitor = AgentChannel(agentRelay);
     monitor.pushes.listen((event) {

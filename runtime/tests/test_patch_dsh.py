@@ -387,54 +387,19 @@ class PatchDsh(unittest.TestCase):
                 self.assertEqual(read(self.target), ORIGINAL)
                 self.assertFalse(os.path.exists(os.path.join(self.patches, "pins.json")))
 
-    def test_nested_package_patches_record_and_apply_in_series_order(self):
-        _, android = self.chain_fixture()
-        renamed = {"zz-later.diff": "companion/web.diff"}
-        for old, new in renamed.items():
-            target = Path(self.patches, new)
-            target.parent.mkdir()
-            Path(self.patches, old).rename(target)
-        pins = load(os.path.join(self.patches, "pins.json"))
-        pins["patches"] = {renamed.get(name, name): value for name, value in pins["patches"].items()}
-        pins["targetSets"] = {
-            target: [renamed.get(name, name) for name in names]
-            for target, names in pins["targetSets"].items()
-        }
-        self.write_pins(pins)
-        order = ["guard.diff", "companion/web.diff"]
-        self.write_series(order)
-        report = os.path.join(self.tmp.name, "target.json")
-        recorded = self.run_cli("--target", "android", "--dsh-version", "1.0.0", "--record",
-                                "--target-report", report)
-        self.assertEqual(recorded.returncode, 0, recorded.stdout)
-        self.assertEqual(read(self.target), android)
-        self.assertEqual(load(report)["selected"], order)
-        self.assertEqual(set(load(os.path.join(self.patches, "pins.json"))["patches"]), set(order))
-
-        Path(self.target).write_text(ORIGINAL)
-        common = self.run_cli("--target", "android", "--dsh-version", "1.0.0",
-                              "--target-report", report)
-        self.assertEqual(common.returncode, 0, common.stdout)
-        self.assertEqual(read(self.target), android)
-        self.assertEqual(load(report)["selected"], order[:2])
-        self.assertEqual(load(report)["excluded"], order[2:])
-        again = self.run_cli("--target", "android", "--dsh-version", "1.0.0")
-        self.assertEqual(again.returncode, 0, again.stdout)
-        self.assertIn("already patched", again.stdout)
-
     def test_unlisted_nested_patch_is_detected_before_writing(self):
-        nested = Path(self.patches, "companion", "unregistered.diff")
+        nested = Path(self.patches, "nested", "unregistered.diff")
         nested.parent.mkdir()
         nested.write_text(DIFF)
         result = self.run_cli("--target", "android", "--dsh-version", "1.0.0", "--record")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("companion/unregistered.diff", result.stdout)
+        self.assertIn("nested/unregistered.diff", result.stdout)
         self.assertEqual(read(self.target), ORIGINAL)
 
     def test_target_patch_paths_must_be_canonical_and_relative(self):
         initial = load(os.path.join(self.patches, "pins.json"))
-        for name in ("../outside.diff", "/outside.diff", "companion/../guard.diff",
-                     "companion//guard.diff", "companion\\guard.diff"):
+        for name in ("../outside.diff", "/outside.diff", "nested/../guard.diff",
+                     "nested//guard.diff", "nested\\guard.diff"):
             with self.subTest(name=name):
                 pins = json.loads(json.dumps(initial))
                 self.write_series([name])
@@ -462,9 +427,6 @@ class PatchDsh(unittest.TestCase):
     def test_deletion_module_is_copied_with_its_package_and_fingerprinted(self):
         self.check_deletion_module("dsh-session-persistence-jsonl.diff")
 
-    def test_companion_deletion_module_is_copied_with_its_package_and_fingerprinted(self):
-        self.check_deletion_module("companion/dsh-session-persistence-jsonl.diff")
-
     def check_deletion_module(self, name):
         Path(self.patches, name).parent.mkdir(parents=True, exist_ok=True)
         Path(self.patches, "guard.diff").rename(Path(self.patches, name))
@@ -484,7 +446,7 @@ class PatchDsh(unittest.TestCase):
             self.assertEqual((package / "pua-deletion.mjs").read_bytes(), source.read_bytes())
             pins = load(Path(self.patches, "pins.json"))
             inputs, first = rtbuild.dsh_patch_inputs(pins, self.patches, [name], "android", args.dsh_version)
-            self.assertEqual(inputs["companionSha256"], hashlib.sha256(source.read_bytes()).hexdigest())
+            self.assertEqual(inputs["sessionDeletionSha256"], hashlib.sha256(source.read_bytes()).hexdigest())
             source.write_bytes(b"export const fixture = 2;\n")
             _, second = rtbuild.dsh_patch_inputs(pins, self.patches, [name], "android", args.dsh_version)
             self.assertNotEqual(first, second)
@@ -667,17 +629,6 @@ class PatchDsh(unittest.TestCase):
         self.assertEqual(load(Path(self.patches, "pins.json"))["targetSets"], {
             "android": ["guard.diff", "zz-later.diff"],
         })
-
-    def test_directory_order_rejects_companion_before_common(self):
-        self.chain_fixture()
-        nested = Path(self.patches, "companion/web.diff")
-        nested.parent.mkdir()
-        nested.write_text(DIFF)
-        self.write_series(["guard.diff", "companion/web.diff", "zz-later.diff"])
-        result = self.run_cli("--target", "android", "--dsh-version", "1.0.0", "--record")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("series must order", result.stdout)
-        self.assertEqual(read(self.target), ORIGINAL)
 
     def test_missing_later_pin_is_rejected_before_first_patch_changes_bytes(self):
         self.chain_fixture()

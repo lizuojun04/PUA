@@ -4,7 +4,6 @@ const fail = () => new AgentError('plugin-failed', 'A Host plugin failed. Check 
 const normalize = url => url.replace(/\/+$/, '');
 const keyOf = (protocol, url) => protocol + ' ' + normalize(url);
 
-// A scope belongs to one Host, never to the process or to a connected client.
 class Scope {
   controller = new AbortController();
   get signal() { return this.controller.signal; }

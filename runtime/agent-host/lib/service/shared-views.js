@@ -2,8 +2,6 @@ import { EventEmitter } from 'node:events';
 import { Feed } from '../hive/feed.js';
 import { MAX_LOG, compactHistory, logOf, notesOf, retain } from '../agents/session-history.js';
 
-// All caches belong to one SSH relay. Losing that relay drops every projection.
-// Only read streams are shared. Mutations and progress stay on the caller's wire.
 export function sharedViews(channel, onHostState) {
   const sessions = new Map(), watches = new Map(), reads = new Map();
   function connect(push, lost) {
@@ -111,8 +109,6 @@ export function sharedViews(channel, onHostState) {
       group.clients.get(view).push(request);
       return;
     }
-    // A late reader needs current capabilities, submissions and turn state. The
-    // authoritative Host returns those without resending its entire event log.
     const replay = response => {
       if (!response.ok) return view.reply(request, response);
       if (sessions.get(key) !== group || response.result.instanceId !== group.instance) {
@@ -136,7 +132,6 @@ export function sharedViews(channel, onHostState) {
   return {
     close: channel.close,
     attach(socket) {
-      // Keep the private pipe transparent (including Hive frames and progress IDs).
       const wire = new EventEmitter(), pending = new Map();
       let seq = 0;
       const view = {

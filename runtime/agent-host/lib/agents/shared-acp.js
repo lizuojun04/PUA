@@ -71,8 +71,6 @@ export function multiplex(launch, Connection, onExit, onIdle) {
           const pending = closing.get(params.sessionId);
           if (pending) await pending;
           if (!this.alive) throw new Error('ACP session is closed');
-          // Route history during load, but never close a session whose owner
-          // rejected our request. Ownership is confirmed by the reply.
           claim(params.sessionId);
         }
         if (params?.sessionId && id !== params.sessionId) throw new Error('Wrong ACP session');
@@ -111,8 +109,6 @@ export class SharedAcp {
     const env = { ...process.env, ...launch.env };
     const { pool } = adapterPolicy(id);
     if (!pool || launch.args.length !== 1 || launch.args[0] !== 'acp' || pool.excludes.some(name => env[name])) return;
-    // ACP updates are session-scoped, but some servers accumulate workspace
-    // roots for the lifetime of the process, including across session/load.
     const current = this.#servers.get(key);
     if (current?.connection.alive) {
       if (current.command === launch.command && current.route === routeKey(env)) return current.attach;

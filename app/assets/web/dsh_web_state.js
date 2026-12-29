@@ -1,10 +1,3 @@
-// Which conversation DSH Web shows, for the app (网页模式): the official
-// client keeps its selection in localStorage (`dsh.sessions.current`, the
-// store the open bridge writes too); this reports it to the `DshAppState`
-// channel on every change, so switching back to the native interface, a
-// notification and a cold start all agree on where the person is. Injected
-// after every load; idempotent. Reads and passes through only: the official
-// client's storage calls behave exactly as before.
 (function () {
   if (window.__dshAppState) return;
   var KEY = 'dsh.sessions.current';

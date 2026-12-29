@@ -313,7 +313,7 @@ void main() {
       }
 
       for (final (locale, forbidden, maxCols) in [
-        (AppLocale.zhCN, ['长按', '向左滑', '左滑', '桌面图标', '双指缩放', '悬浮窗', '伙伴小屋', '语音通话'], 32),
+        (AppLocale.zhCN, ['长按', '向左滑', '左滑', '桌面图标', '双指缩放', '悬浮窗', '语音通话'], 32),
         (AppLocale.en, ['Long-press', 'long-press', 'Hold ', 'Swipe left', 'app icon', 'pinch', 'voice call'], 36),
       ]) {
         AppLocale.use(locale);

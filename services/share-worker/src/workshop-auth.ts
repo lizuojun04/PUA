@@ -4,13 +4,12 @@ import { record } from './pet-catalog';
 import { readBounded } from './pet-market-io';
 import { burstAllowed, clientKey, uploadQuota } from './limits';
 import { strictJson } from './workshop-archive';
-import { requireWorkshop as need, sha256, text, whole, WorkshopError, type WorkshopKind } from './workshop-common';
+import { requireWorkshop as need, sha256, text, whole, WorkshopError } from './workshop-common';
 import { ACCOUNT_ORIGIN, type Owner } from './workshop-state';
 
-export function features(env: Env) { return { uploads: env.WORKSHOP_UPLOAD_ENABLED === undefined || env.WORKSHOP_UPLOAD_ENABLED === '1', companion: env.WORKSHOP_COMPANION_ENABLED === undefined || env.WORKSHOP_COMPANION_ENABLED === '1' }; }
-export function enabled(env: Env, kind?: WorkshopKind): void {
+export function features(env: Env) { return { uploads: env.WORKSHOP_UPLOAD_ENABLED === undefined || env.WORKSHOP_UPLOAD_ENABLED === '1' }; }
+export function enabled(env: Env): void {
   need(features(env).uploads, 'upload_disabled', 503);
-  if (kind === 'companion') need(features(env).companion, 'companion_disabled', 503);
 }
 export function account(env: Env) {
   const id = env.WORKSHOP_GITHUB_CLIENT_ID;

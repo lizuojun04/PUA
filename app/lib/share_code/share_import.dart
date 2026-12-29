@@ -152,7 +152,6 @@ class _SettingChange {
   final bool sensitive;
 }
 
-/// Keys that say where requests go: a key sent to the wrong host is a leaked key.
 final _endpointKey = RegExp(r'(url|uri|endpoint|host|proxy|registry)$', caseSensitive: false);
 
 SchemaNode? _field(SchemaNode? node, String key) =>

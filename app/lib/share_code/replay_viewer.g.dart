@@ -11,7 +11,7 @@ const replayViewerPage = r'''<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SlZAZBDPxcXrxWY/edyb5H1c8FEL1YOnpz9UCFRDn3o='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-VNd9ExuJ+yJeuVZlu7szo0U2K1SSr0tpwwbf0I89AB0='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
 <title>__DSHGO_TITLE__</title>
 <style>.dv {
@@ -231,8 +231,7 @@ const replayViewerPage = r'''<!doctype html>
 <body class="dv-page">
 <div id="dv-root"></div>
 <script type="application/json" id="dshgo-data">__DSHGO_DATA__</script>
-<script>//   - a hosted link `https://<host>/c/<id>#k=<key>`: the page fetches
-'use strict';
+<script>'use strict';
 
 (function (root) {
   var browserLanguage = typeof document !== 'undefined' && typeof navigator !== 'undefined' ? navigator.language || '' : '';
@@ -1917,4 +1916,4 @@ DshgoViewer.boot();
 ''';
 
 /// What the page was built from (test/share_code/replay_viewer_sync_test.dart).
-const replayViewerSourceHash = '3591f0333a0e1247cdf89b617bc2df6fa07ecb46f33b870cc65ad0c2920d55f2';
+const replayViewerSourceHash = '33a0abb2932b34ba6dd96f26dfb6198f8c18c43ccfdbcd021b69698e2d2428e9';

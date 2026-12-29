@@ -28,6 +28,8 @@
 
 如果这个工坊状态对象已经存在，先保留对象与备份，请维护者核对举报处理字段、审计事件和容量预留，再决定升级。**不要删除状态文件、审计或版本绑定来强行继续。** 老记录缺少举报处理字段能够被读取，不代表任意旧容量都能按当前规则继续写入。具体容量与回滚边界见第 8 节。
 
+如果历史投稿包含已下线的伙伴类型，在仓库根目录对**离线副本**执行 `node services/share-worker/scripts/workshop-retire-kind.mjs original.json filtered.json companion`。脚本仅新建本地文件，保留原文件作为完整的历史记录。核对候选文件中的宠物、主题、举报和关联审计记录。上线前确认原对象的 ETag 未变化，使用条件写入更新目录，并保留私有备份。不要把状态文件提交到仓库。
+
 ### 1.2 Cloudflare 资源与绑定，一项一项核对
 
 工坊复用这个 Worker 的现有绑定，没有新增数据库、独立 KV 或后台服务器。绑定定义在 `services/share-worker/wrangler.jsonc`，类型声明在 `services/share-worker/src/env.ts`。
@@ -58,7 +60,6 @@
 | 名称 | 含义 / 默认值 | 本次怎么填 |
 |---|---|---|
 | `WORKSHOP_UPLOAD_ENABLED` | 未设置或恰为字符串 `1` 为开启；**其他任何值（`0`、空串、`true` 等）都按关闭处理**，关闭后工坊新投稿、上传和新的批准都被拒绝 | 正常上线保留 `1`；紧急关闭写 `0`，见第 7 节；不要靠删除变量来关闭 |
-| `WORKSHOP_COMPANION_ENABLED` | 判断规则同上；关闭后伙伴投稿、批准与对应公开目录/下载被拒绝 | 正常保留 `1`；独立于宠物和旧宠物市场 |
 | `WORKSHOP_GITHUB_CLIENT_ID` | GitHub OAuth App 的公开 Client ID；为空或不匹配 `^[A-Za-z0-9._-]{1,64}$` 时 capabilities 给 `clientId: null`，App 不提供登录 | 填第 1.4 节那个 App 的 Client ID；不要填 client secret。`WORKSHOP_GITHUB_API_URL` 只给测试和本地演练用，线上不设 |
 | `ADMIN_KEY` | **Worker secret**，供审核台和既有管理员删除接口使用 | 至少 32 个字符，短于 32 个字符时服务端按未配置处理（`503 / workshop_admin_unavailable`）；`apply` 新建时用 33 随机字节生成 44 字符密钥并设文件权限 600，随后上传 secret；复用已有非空文件不调整其权限 |
 | `PET_MARKET_ENABLED` | 既有宠物市场镜像开关，当前 `1` | 保持现有值；不是工坊紧急关闭开关 |
@@ -242,7 +243,7 @@ curl -I "https://$WORKSHOP_HOST/workshop/admin"
 curl -i "https://$WORKSHOP_HOST/api/workshop/v1/capabilities"
 ```
 
-预期 `200`，JSON 中 `schema: 1`，`features.uploads` / `features.companion` 与你的两个开关一致，`account.origin` 是 `https://github.com`，`account.clientId` 是你填的 Client ID（不是 `null`）；正常默认开关均为 `true`。`limits.archiveBytes` 应是 `20971520`。这个请求不验证真实 GitHub 登录是否成功，只返回服务端配置与能力。
+预期 `200`，JSON 中 `schema: 1`，`features.uploads` 与上传开关一致，`account.origin` 是 `https://github.com`，`account.clientId` 是你填的 Client ID（不是 `null`）；正常默认开关均为 `true`。`limits.archiveBytes` 应是 `20971520`。这个请求不验证真实 GitHub 登录是否成功，只返回服务端配置与能力。
 
 **C17 — 工坊目录可以读取。**
 
@@ -260,14 +261,6 @@ curl -i "https://$WORKSHOP_HOST/api/workshop/v1/admin/submissions?status=pending
 
 本命令故意不带密钥。正确配置下预期 `401`，错误码 `workshop_admin_auth_required`；不能返回投稿数组。`503 / workshop_admin_unavailable` 表示服务端 `ADMIN_KEY` 缺失或不足 32 字符，应修配置；不是多输几次密码能解决。不要为让此检查通过而在 URL 添加密钥。管理接口一律先鉴权再处理请求（`services/share-worker/src/workshop.ts` 的 `adminRoute`）。
 
-**C19 — 伙伴目录与开关一致。**
-
-```bash
-curl -i "https://$WORKSHOP_HOST/market/companions.json"
-```
-
-开关为 `1` 时预期 `200`，同一 `entries` 结构里只出现伙伴；开关不是 `1` 时预期 `503 / workshop_companion_disabled`。不要拿 `HEAD`、Range 或旧 ETag 作为绕过关闭状态的办法。
-
 **看 HTTP 状态与 JSON，不只看 curl 是否退出 0。** 这些公开/未鉴权检查没有发送真实 GitHub 令牌或管理密钥。
 
 最后在审核页中输入自己的管理密钥，读取待审、举报和审计列表。首次可以都是空列表；退出后刷新页面应重新要求输入密钥。管理密钥只在这个标签页内存中，不自动保存，关闭或离开页面后需重新输入。不要把已登录页面或密钥输入框截图发给别人。
@@ -276,14 +269,13 @@ curl -i "https://$WORKSHOP_HOST/market/companions.json"
 
 ### 5.1 审一条稿件
 
-1. 打开 `https://你的域名/workshop/admin`，输入 `ADMIN_KEY`。默认查看待审稿件；用宠物/伙伴筛选和“下一页”分批查看，不把当前一页当成全部稿件。
+1. 打开 `https://你的域名/workshop/admin`，输入 `ADMIN_KEY`。默认查看待审稿件；用宠物/主题筛选和“下一页”分批查看，不把当前一页当成全部稿件。
 2. 打开单条详情。核对 GitHub 用户名、作品名称、kind、版本、大小、提交时间、完整元数据、许可与来源、包内路径/大小，以及每条校验提示。元数据中的作品作者字段可以与 GitHub 用户名不同；稳定的投稿身份是 `https://github.com` 和数值 GitHub 用户 id。
 3. 按需查看可预览的图片。审核台只显示图片和文字，不执行包中的脚本、模型、motion 或音频。PNG 使用完整校验；JPEG/WebP 的结构/尺寸门不等于完整像素解码或模型加载验收。不可预览的条目仍列文件与原因，不因此把整包称为损坏。
 4. 决定批准前，独立确认你有足够依据判断素材授权、来源与内容。通过验证器仅代表通过它实际覆盖的技术规则，不代表你已经取得许可或在 App 上看过实际效果。
 5. 选择通过或拒绝，填写理由，再检查确认框里的**同一作品、版本和操作**后确认。接口的理由上限是 2000 码点，且审核操作要求非空理由。拒绝必须解释原因。
 6. 等页面刷新这一条，再查看其实际状态与审计。不要只凭上传/按钮动画结束就认为已经发布。`approved` 是这条稿件的审核状态；详情的“当前发布指向”也只是状态里 `current` 列表的指向，实际公开可用性还受功能开关影响。批准新版会替换同 kind/id 的当前行，旧稿仍可能保持 approved。
 
-“通过”操作不等于安装、渲染或运行模型。伙伴素材的完整 Core/模型检查和真机效果仍需采用项目允许的固定运行时及设备流程完成，见 `docs/design/workshop.md`。审核页本身不提供模型执行入口。
 
 ### 5.2 撤回一个已经发布的版本
 
@@ -318,7 +310,6 @@ curl -i "https://$WORKSHOP_HOST/market/companions.json"
 | `409 / workshop_state_conflict` 或 `workshop_submission_state` | 可能有另一操作已提交，或这条记录已不能做该操作；刷新目标和审计后再决定 |
 | `429 / workshop_rate_limited` | 按 `Retry-After` 等待；不要自动高速重试或轮换身份绕过限制 |
 | `503 / workshop_upload_disabled` | 投稿/上传/新的批准已关闭；核对当前开关 |
-| `503 / workshop_companion_disabled` | 伙伴能力关闭；宠物、已有本地资源和管理处置不因此全部关闭 |
 | `401 / workshop_account_auth_required` | 作者请求没带合格的 `Authorization: Bearer` 令牌；让用户在 App 里重新登录 |
 | `409 / workshop_account_origin` | App 声明的账号来源不是 `https://github.com`；多半是旧版 App，请用户更新 |
 | `401 / workshop_account_auth_invalid` | GitHub 不认这个令牌（撤销了授权或令牌失效）；App 会自动登出，请用户重新登录，owner 不索取其令牌 |
@@ -350,8 +341,6 @@ curl -i "https://$WORKSHOP_HOST/market/companions.json"
 | 配置 | API 和审核台 | App 已有状态层的行为 |
 |---|---|---|
 | `WORKSHOP_UPLOAD_ENABLED="0"` | capabilities 的 uploads 为 false；新建投稿、上传 ZIP 和从 pending 新批准返回 `503 / workshop_upload_disabled`。已有公开目录/下载、本人记录读取、举报、拒绝与撤回仍按各自身份和限流规则工作 | 重新取得 capabilities 后，`canSubmit(kind)` 为 false（`app/lib/state/workshop_auth_state.dart`）；页面应据此停止投稿入口。已缓存的旧开关不能绕过服务端门。已有准备稿和未知写入结果不能因此被当成“肯定没提交” |
-| `WORKSHOP_COMPANION_ENABLED="0"`，uploads 仍为 1 | 新伙伴投稿、伙伴 ZIP 上传和新批准返回 `503 / workshop_companion_disabled`；`/market/companions.json` 与伙伴公开 ZIP 下载同样返回 503。主工坊目录保留宠物和所有种类的撤回记录；管理读取、拒绝、撤回、举报处理仍可做 | 能力刷新后不能提交伙伴；目录重新验证后按服务器的可用作品判断能否安装/更新（`app/lib/state/workshop_catalog_state.dart`）。这个开关不会主动删除设备已有文件，也不等于卸载所有本地伙伴 |
-| 两者都为 0 | 同时满足以上关闭条件；对于同时检查两门的作者请求，uploads 门先执行，因此可能先见 `workshop_upload_disabled` | 需要按当前错误和重新读取的状态展示，不能靠错误顺序推断伙伴开关已恢复 |
 | 恢复为字符串 `"1"` 并部署 | 对后续请求重新放行相应能力，其他鉴权、审核和不可变版本规则照常；不会自动批准积压稿件，不会解除永久撤回 | 刷新能力与目录后再显示可用操作；不能把恢复开关当作投稿成功或安装完成 |
 
 App 页面尚未接线到这两个开关时，表中不承诺某个按钮的实际文字、位置或动画，真实端到端表现需要另行验收（见第 9 节）。

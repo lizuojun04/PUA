@@ -1,5 +1,3 @@
-// The controller knows nothing of widgets or of where messages go: a
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';

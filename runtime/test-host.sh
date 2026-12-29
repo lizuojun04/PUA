@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-#   DIRECT_ONLY=1 DIRECT_ROOTFS=/disposable/rootfs DIRECT_MANIFEST=/fixture/manifest.json \
 set -euo pipefail
 HERE="$(CDPATH= cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ABI=x86_64
@@ -153,7 +152,6 @@ names, _ = rtbuild.select_dsh_patches(catalog, os.path.dirname(pins), 'android')
 m = json.load(open(manifest))
 terminal = {}
 assert set(names) <= set(m["dshPatches"]), m["dshPatches"]
-# The build records the series application order in the manifest.
 for name in m["dshPatches"]:
     for rel, pin in catalog["patches"][name][m["dshVersion"]].items():
         if rel in terminal:

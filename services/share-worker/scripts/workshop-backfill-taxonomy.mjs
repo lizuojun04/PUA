@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-//   node scripts/workshop-backfill-taxonomy.mjs --dry-run --origin https://go.chimneys.ai
-//     node scripts/workshop-backfill-taxonomy.mjs --dry-run --origin https://go.chimneys.ai
-//     node scripts/workshop-backfill-taxonomy.mjs --apply --origin https://go.chimneys.ai
 
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -10,7 +7,6 @@ import { parseArgs } from 'node:util';
 
 const CATEGORIES = {
   pet: ['ai', 'game', 'animal', 'anime', 'original', 'other'],
-  companion: ['dsh', 'fandom', 'original', 'other'],
   theme: ['minimal', 'glass', 'retro', 'fandom', 'other'],
 };
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

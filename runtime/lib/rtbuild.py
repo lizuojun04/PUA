@@ -380,17 +380,10 @@ def patch_names(patches):
 
 
 def select_dsh_patches(pins, directory, target):
-    """Apply the Android series in order, with companion patches last."""
     order = patch_names(directory)
-    phases = {"": 0, "companion": 1}
-    directories = [posixpath.dirname(name) for name in order]
-    if any(parent not in phases for parent in directories):
-        sys.exit("patches must be at top level or companion/")
-    ranks = [phases[parent] for parent in directories]
-    if ranks != sorted(ranks):
-        sys.exit("series must order top level then companion/")
-    names = order
-    return names, sorted(order)
+    if any(posixpath.dirname(name) for name in order):
+        sys.exit("patches must be at top level")
+    return order, sorted(order)
 
 
 def dsh_patch_inputs(pins, directory, names, target, version):
@@ -399,10 +392,9 @@ def dsh_patch_inputs(pins, directory, names, target, version):
         inputs["patches"].append({"name": name,
             "sha256": hashlib.sha256(open(os.path.join(directory, name), "rb").read()).hexdigest(),
             "pins": pins["patches"][name][version]})
-    if any(name in names for name in ("dsh-session-persistence-jsonl.diff",
-                                      "companion/dsh-session-persistence-jsonl.diff")):
+    if "dsh-session-persistence-jsonl.diff" in names:
         source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "session-deletion", "core.mjs")
-        inputs["companionSha256"] = hashlib.sha256(open(source, "rb").read()).hexdigest()
+        inputs["sessionDeletionSha256"] = hashlib.sha256(open(source, "rb").read()).hexdigest()
     encoded = json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()
     return inputs, hashlib.sha256(encoded).hexdigest()
 
@@ -502,8 +494,7 @@ def cmd_patch_dsh(args):
             f.write("\n")
         os.replace(pins_path + ".tmp", pins_path)
         print("recorded pins for DSH %s in %s" % (args.dsh_version, pins_path))
-    if any(name in applied for name in ("dsh-session-persistence-jsonl.diff",
-                                        "companion/dsh-session-persistence-jsonl.diff")):
+    if "dsh-session-persistence-jsonl.diff" in applied:
         source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "session-deletion", "core.mjs")
         target = os.path.join(args.prefix, "node_modules", "@deepseek-ai", "dsh-session-persistence-jsonl", "lib", "pua-deletion.mjs")
         tmp = target + ".dsh-app-patch"
@@ -949,15 +940,6 @@ def install_ca_bundle(entries, report):
                                 "bundleBytes": len(bundle)}
 
 
-def bridge_shared_rows():
-    """The rows of the bridge bundle's cordis.patch.yml that the local overlay also carries."""
-    source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bridge", "pua-bridge", "cordis.patch.yml")
-    with open(source, encoding="utf-8") as patch:
-        rows = patch.read().split("    # --- shared rows ---\n", 1)[1]
-    return rows.replace("name: pua-bridge/companion/full-context",
-                        "name: %s/lib/companion/full-context.js" % DSH_GO_BRIDGE)
-
-
 def overlay_entries(runtime_info, with_python=False, with_pnpm=False, with_bridge=False):
     """Files dsh-app adds to the rootfs. Kept here so the recipe lives in one place."""
     E = {}
@@ -1051,7 +1033,6 @@ def overlay_entries(runtime_info, with_python=False, with_pnpm=False, with_bridg
                       "      name: %s/lib/index.js\n"
                       "      config:\n"
                       "        appExecHosts: true\n" % DSH_GO_BRIDGE)
-            patch += bridge_shared_rows()
         f(DSH_WEB_PATCH.lstrip("/"), patch)
     d("root/.dsh", 0o700)
     d("root/.l2s", 0o700)

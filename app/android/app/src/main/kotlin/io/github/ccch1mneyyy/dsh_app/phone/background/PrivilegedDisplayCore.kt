@@ -1891,17 +1891,17 @@ class PrivilegedDisplayCore internal constructor(
         val filled = !node.isShowingHintText && !node.text.isNullOrBlank()
         val label = BackgroundTree.label(text, description.ifBlank { hint }, filled, password, secret)
         val states = ArrayList<String>()
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         if (node.isFocused) states.add("已聚焦")
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         if (node.isSelected) states.add("已选")
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         if (node.isCheckable) states.add(if (node.isChecked) "已勾选" else "未勾选")
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         if (!node.isEnabled) states.add("不可用")
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         if (node.isScrollable) states.add("可滚动")
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         if (password) states.add("密码·不可代填")
         var flags = 0
         if (node.isPassword) flags = flags or Proto.FLAG_PASSWORD
@@ -1926,21 +1926,21 @@ class PrivilegedDisplayCore internal constructor(
     }
 
     private fun role(node: AccessibilityNodeInfo, cls: String): String = when {
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         node.isEditable -> "输入框"
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         cls.endsWith("Switch") || cls.contains("Switch") -> "开关"
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         node.isCheckable -> "勾选框"
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         cls.contains("Button") || node.isClickable && node.text != null -> "按钮"
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         cls.contains("ImageView") && node.isClickable -> "图片"
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         cls.contains("RecyclerView") || cls.contains("ListView") -> "列表"
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         node.isClickable -> "按钮"
-        // l10n:keep privileged screen protocol
+        // l10n:keep
         else -> "文本"
     }
 

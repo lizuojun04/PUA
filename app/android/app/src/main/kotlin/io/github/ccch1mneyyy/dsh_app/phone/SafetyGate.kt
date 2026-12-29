@@ -85,7 +85,7 @@ enum class ConfirmMode(val wire: String) {
 
 object SafetyRules {
     const val OWN_PACKAGE = "io.github.ccch1mneyyy.dsh_app"
-    internal const val OWN_APP_NO_PAGING = "这是 DSH 自己的界面，只读当前这一页，不翻页。" // l10n:keep agent result
+    internal const val OWN_APP_NO_PAGING = "这是 DSH 自己的界面，只读当前这一页，不翻页。" // l10n:keep
     internal fun isOwnCollectPackage(pkg: String?, installedPackage: String): Boolean =
         pkg == OWN_PACKAGE || pkg == installedPackage
 
@@ -170,7 +170,7 @@ class SafetyGate(
         class No(val message: String, val decision: String) : Result
     }
 
-    // l10n:keep agent safety result
+    // l10n:keep
     fun labelOf(pkg: String?, appLabel: String?) = appLabel ?: pkg ?: "当前应用"
 
     fun checkRead(pkg: String?, appLabel: String?): Verdict.Refuse? = checkRead(policies(), pkg, appLabel)
@@ -186,7 +186,7 @@ class SafetyGate(
 
     fun checkOpen(pkg: String, appLabel: String?): Verdict.Refuse? {
         val p = policies()
-        // l10n:keep agent safety result
+        // l10n:keep
         if (isOwnPackage(pkg) && !p.unlocks.ownApp) return Verdict.Refuse("DSH 自己不需要用 open 打开。", "own-app")
         if (pkg in p.denyPackages) return Verdict.Refuse(denied(labelOf(pkg, appLabel)), "deny-list")
         return null
@@ -207,7 +207,7 @@ class SafetyGate(
         val shown = pending.entries.joinToString("\n") { (pkg, label) ->
             if (label.isNullOrBlank() || label == pkg) pkg else "${SafetyRules.quoteText(label)} · $pkg"
         }
-        val sentence = uiText.get("phone_confirm_plan_apps", "允许 DSH 在本任务中操作以下应用？\n%1\$s", shown) // l10n:keep test default
+        val sentence = uiText.get("phone_confirm_plan_apps", "允许 DSH 在本任务中操作以下应用？\n%1\$s", shown) // l10n:keep
         return Verdict.Confirm(ConfirmRequest(sentence, null, null, firstInApp = false,
             appPackages = pending.keys.toSet()), null, "first-in-app")
     }
@@ -240,12 +240,12 @@ class SafetyGate(
         }
         if (kind == WriteKind.SCROLL) return Verdict.Allow
         if (SafetyRules.isSystemPackage(pkg) && !lifted.systemPages) {
-            // l10n:keep agent safety result
+            // l10n:keep
             return Verdict.Refuse("「$app」限制此操作。可继续读屏，列表可尝试 scroll。需点击或输入时用 handoff 交给用户。", "system-page")
         }
         val secret = SafetyRules.isSecretTarget(target)
         if (secret && !lifted.secretFields) {
-            // l10n:keep agent safety result
+            // l10n:keep
             return Verdict.Refuse("密码 / 验证码 / 支付框不代填也不代点。请 handoff 让用户输入。", "secret-field")
         }
         val unreadableCoordinate = kind == WriteKind.TAP_XY && visual?.unreadable == true
@@ -273,15 +273,15 @@ class SafetyGate(
             (coordinate?.gesture ?: PhoneAction.CoordinateGesture.TAP) == PhoneAction.CoordinateGesture.TAP &&
             !everyWrite && word == null && pkg != null && tasks.isApproved(pkg)
         if (!retryOnce && !unreadableCoordinate && (waived(p) || approvedCoordinate || (!forceOnce && roundGranted(p, pkg, reason)))) return Verdict.Allow
-        val actionApp = appLabel ?: pkg ?: uiText.get("phone_current_app", "当前应用") // l10n:keep test default
+        val actionApp = appLabel ?: pkg ?: uiText.get("phone_current_app", "当前应用") // l10n:keep
         val action = describe(kind, target, actionApp, if (secret) SafetyRules.MASK else typed, submit, point, coordinate, inputApplied) +
             if (kind == WriteKind.TAP_XY && screen == PhoneScreen.BACKGROUND)
-                uiText.get("phone_confirm_background_coordinate", "。这是最近后台截图的位置，请核对目标。此确认卡不含原截图。") else "" // l10n:keep test default
+                uiText.get("phone_confirm_background_coordinate", "。这是最近后台截图的位置，请核对目标。此确认卡不含原截图。") else "" // l10n:keep
         if (retryOnce) return confirmationOnce(action, pkg, appLabel, reason)
         if (unreadableCoordinate) return confirmationOnce(
-            uiText.get("phone_confirm_unreadable_coordinate", "这是读不到内容的页面上的坐标手势。%1\$s", action), // l10n:keep test default
+            uiText.get("phone_confirm_unreadable_coordinate", "这是读不到内容的页面上的坐标手势。%1\$s", action), // l10n:keep
             pkg, appLabel, "tap_xy")
-        val sentence = if (reason == "first-in-app") uiText.get("phone_confirm_first_app", "允许 DSH 在本任务中操作「%1\$s」？第一步：%2\$s", actionApp, action) else action // l10n:keep test default
+        val sentence = if (reason == "first-in-app") uiText.get("phone_confirm_first_app", "允许 DSH 在本任务中操作「%1\$s」？第一步：%2\$s", actionApp, action) else action // l10n:keep
         return Verdict.Confirm(
             ConfirmRequest(sentence = sentence, appLabel = appLabel ?: pkg, packageName = pkg, firstInApp = firstInApp),
             pkg,
@@ -317,8 +317,8 @@ class SafetyGate(
         if (waived() || tasks.isApproved(visualScope.packageName) || tasks.hasVisualGrant(owner, visualScope)) return Verdict.Allow
         val app = labelOf(visualScope.packageName, t.appLabel)
         val sentence = if (visualScope.screen == PhoneScreen.MAIN)
-            uiText.get("phone_confirm_visual_main", "允许本任务在「%1\$s」当前窗口内，对明确识别的普通目标使用截图点击？未知或敏感目标仍逐次确认。", app) // l10n:keep test default
-        else uiText.get("phone_confirm_visual_background", "允许本任务在「%1\$s」当前后台任务范围内，对明确识别的普通目标使用截图点击？未知或敏感目标仍逐次确认；本卡不含原截图。", app) // l10n:keep test default
+            uiText.get("phone_confirm_visual_main", "允许本任务在「%1\$s」当前窗口内，对明确识别的普通目标使用截图点击？未知或敏感目标仍逐次确认。", app) // l10n:keep
+        else uiText.get("phone_confirm_visual_background", "允许本任务在「%1\$s」当前后台任务范围内，对明确识别的普通目标使用截图点击？未知或敏感目标仍逐次确认；本卡不含原截图。", app) // l10n:keep
         return Verdict.Confirm(ConfirmRequest(sentence, t.appLabel ?: t.packageName, t.packageName,
             firstInApp = false, allowRound = false, visualScope = visualScope), t.packageName, "first-visual")
     }
@@ -374,7 +374,7 @@ class SafetyGate(
                     Result.Go("confirmed-app") else stopped()
             }
             Decision.DENY -> Result.No(PhoneTasks.CANCELLED_MESSAGE + "。", "denied")
-            Decision.TIMEOUT -> Result.No("确认等待已超时，用户尚未回应；这条手机动作没有执行。请先告知用户，等待其回应后再继续。", "denied") // l10n:keep agent confirmation result
+            Decision.TIMEOUT -> Result.No("确认等待已超时，用户尚未回应；这条手机动作没有执行。请先告知用户，等待其回应后再继续。", "denied") // l10n:keep
             Decision.STOP -> {
                 tasks.stopIfCurrent(owner, "用户在确认时选择了停止")
                 Result.No(PhoneTasks.STOPPED_MESSAGE + "。", "stopped")
@@ -394,26 +394,26 @@ class SafetyGate(
             isOwnPackage(s.packageName) && !p.unlocks.ownApp -> OWN_APP
             s.packageName != null && s.packageName in p.denyPackages -> denied(labelOf(s.packageName, s.appLabel))
             sourceRefusal != null -> sourceRefusal.message
-            // l10n:keep agent safety result
+            // l10n:keep
             s.hidden -> "当前应用隐藏了无障碍内容，无法读取或操作。请 handoff。"
             s.ocrPublication != null && !s.ocrPublication.matches(s) ->
-                // l10n:keep agent safety result
+                // l10n:keep
                 return withoutVisual(s, "本机识别的屏幕、文字或图片来源已变化，未保留视觉操作；请重新观察。")
             s.secure -> return withoutVisual(s, SCREENSHOT_BLOCKED)
             s.image != null && s.imageReadPackages.any { checkRead(p, it, null) != null } ->
-                // l10n:keep agent safety result
+                // l10n:keep
                 return withoutVisual(s, "提示：截图范围包含当前不允许读取的应用，这次没有附截图。")
             s.image != null && s.ocrPublication?.let { it.requiresImageMask && !it.imageRedacted(s) } == true ->
-                // l10n:keep agent safety result
+                // l10n:keep
                 return withoutVisual(s, "本机识别涉及敏感文字，但未确认同帧遮罩，已省略截图和视觉操作。")
-            // l10n:keep agent safety result
+            // l10n:keep
             s.image != null && ("«银行卡" in imageText || "«身份证" in imageText) ->
-                // l10n:keep agent safety result
+                // l10n:keep
                 return withoutVisual(s, "提示：本屏有银行卡号或身份证号，这次没有附截图。")
             else -> return s
         }
         val app = s.appLabel?.let { " · $it" } ?: ""
-        // l10n:keep agent safety result
+        // l10n:keep
         return s.copy(text = "屏幕 ${s.id}$app\n$refusal", image = null, imageMime = null, focus = null, ocrPublication = null)
     }
 
@@ -421,7 +421,7 @@ class SafetyGate(
         val text = when {
             s.ocrPublication == null -> s.text
             s.ocrPublication.sameText(s) -> s.ocrPublication.readOnlyText
-            else -> "屏幕 ${s.id}" // l10n:keep agent screen header
+            else -> "屏幕 ${s.id}" // l10n:keep
         }
         return s.copy(text = if (text.endsWith(note)) text else text + "\n" + note,
             image = null, imageMime = null, ocrPublication = null,
@@ -429,34 +429,34 @@ class SafetyGate(
     }
 
     private fun describe(kind: WriteKind, t: TargetInfo?, app: String, typed: String?, submit: Boolean, point: Pair<Int, Int>?, coordinate: PhoneAction.TapXY?, inputApplied: Boolean = false): String {
-        val label = t?.label?.takeIf { it.isNotBlank() }?.let { SafetyRules.quoteText(it, 30) } ?: t?.role?.let(uiText::role) ?: uiText.get("phone_confirm_element", "元素") // l10n:keep test default
+        val label = t?.label?.takeIf { it.isNotBlank() }?.let { SafetyRules.quoteText(it, 30) } ?: t?.role?.let(uiText::role) ?: uiText.get("phone_confirm_element", "元素") // l10n:keep
         if (kind == WriteKind.TYPE && submit && inputApplied) {
             val input = t?.inputLabel?.takeIf { it.isNotBlank() }?.let { SafetyRules.quoteText(it, 30) } ?: label
-            return uiText.get("phone_confirm_existing_submit", "文字已输入到「%1\$s」的「%2\$s」：\"%3\$s\"。仅发送 / 提交这些现有文字。", // l10n:keep test default
+            return uiText.get("phone_confirm_existing_submit", "文字已输入到「%1\$s」的「%2\$s」：\"%3\$s\"。仅发送 / 提交这些现有文字。", // l10n:keep
                 app, input, if (typed == SafetyRules.MASK) typed else SafetyRules.quoteText(typed ?: ""))
         }
         return when (kind) {
-            WriteKind.TAP -> uiText.get("phone_confirm_tap", "在「%1\$s」点「%2\$s」", app, label) // l10n:keep test default
-            WriteKind.LONG_TAP -> uiText.get("phone_confirm_long_tap", "在「%1\$s」长按「%2\$s」", app, label) // l10n:keep test default
-            WriteKind.TYPE -> uiText.get("phone_confirm_type", "在「%1\$s」的「%2\$s」输入：\"%3\$s\"", app, label, if (typed == SafetyRules.MASK) typed else SafetyRules.quoteText(typed ?: "")) + if (submit) uiText.get("phone_confirm_submit", "，然后发送 / 提交") else "" // l10n:keep test default
+            WriteKind.TAP -> uiText.get("phone_confirm_tap", "在「%1\$s」点「%2\$s」", app, label) // l10n:keep
+            WriteKind.LONG_TAP -> uiText.get("phone_confirm_long_tap", "在「%1\$s」长按「%2\$s」", app, label) // l10n:keep
+            WriteKind.TYPE -> uiText.get("phone_confirm_type", "在「%1\$s」的「%2\$s」输入：\"%3\$s\"", app, label, if (typed == SafetyRules.MASK) typed else SafetyRules.quoteText(typed ?: "")) + if (submit) uiText.get("phone_confirm_submit", "，然后发送 / 提交") else "" // l10n:keep
             WriteKind.TAP_XY -> when (coordinate?.gesture) {
                 PhoneAction.CoordinateGesture.LONG -> uiText.get("phone_confirm_coordinate_long", "在「%1\$s」长按截图位置 (%2\$s, %3\$s)", app, point?.first.toString(), point?.second.toString())
                 PhoneAction.CoordinateGesture.SWIPE -> uiText.get("phone_confirm_coordinate_swipe", "在「%1\$s」从 (%2\$d,%3\$d) 滑动到 (%4\$d,%5\$d)，%6\$d 毫秒", app, coordinate.x, coordinate.y, coordinate.x2 ?: -1, coordinate.y2 ?: -1, coordinate.durationMs)
                 else -> uiText.get("phone_confirm_tap_xy", "在「%1\$s」点截图上的位置 (%2\$s, %3\$s)", app, point?.first.toString(), point?.second.toString())
-            } // l10n:keep test defaults
-            WriteKind.SCROLL -> uiText.get("phone_confirm_scroll", "在「%1\$s」滚动", app) // l10n:keep test default
-            WriteKind.KEY -> uiText.get("phone_confirm_key", "按系统键") // l10n:keep test default
+            } // l10n:keep
+            WriteKind.SCROLL -> uiText.get("phone_confirm_scroll", "在「%1\$s」滚动", app) // l10n:keep
+            WriteKind.KEY -> uiText.get("phone_confirm_key", "按系统键") // l10n:keep
         }
     }
 
     companion object {
-        // l10n:keep agent screenshot result
+        // l10n:keep
         private const val SCREENSHOT_BLOCKED = "提示：这个窗口禁止截屏，只有文字，没有截图；不能使用 tap_xy 或 OCR。"
-        // l10n:keep agent safety result
-        private const val OWN_WRITE = "这是 DSH 自己的界面，不操作。" // l10n:keep agent safety result
+        // l10n:keep
+        private const val OWN_WRITE = "这是 DSH 自己的界面，不操作。" // l10n:keep
         const val OWN_APP = "这是 DSH 自己的界面，不读取也不操作。"
         fun denied(app: String) =
-            // l10n:keep agent safety result
+            // l10n:keep
             "「$app」默认不碰（银行、券商、支付类）。要用就 handoff 给用户，或让用户在 设置 → 手机操控 → 应用名单 里解除。"
     }
 }

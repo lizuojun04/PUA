@@ -14,7 +14,6 @@ import 'pet_signals.dart';
 import 'pet_state.dart';
 import 'pet_voice_dialog.dart';
 
-/// Where states go: the overlay's channel (`dsh/pet_overlay`).
 final petOverlayPushProvider = Provider<Future<void> Function(PetState state)>(
   (ref) => ref.watch(petOverlayChannelProvider).push,
 );

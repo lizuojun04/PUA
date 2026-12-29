@@ -241,7 +241,6 @@ class MarkdownBody extends StatefulWidget {
     );
   }
 
-  // gpt_markdown has no strong colour slot. Leave nested markup to its parser.
   static final _bold = InlinePattern(
     pattern: RegExp(
       r'(?<![\\*])\*\*(?!\s)([^*\n\x60\[<~=&\\]+?)(?<!\s)\*\*(?!\*)|'
@@ -535,7 +534,6 @@ class MarkdownBody extends StatefulWidget {
     }
 
     if (language == null || !_hasProviderScope(context)) return builtin(context);
-    // The reveal cache retains closed fences across plugin changes.
     return Consumer(
       builder: (context, ref, _) => pluginFence(context, ref, language, source, closed) ?? builtin(context),
     );
@@ -824,7 +822,6 @@ class _CappedIntrinsicColumnWidth extends TableColumnWidth {
 
   double _widest(Iterable<RenderBox> cells, double Function(RenderBox) measure) {
     if (cells.isNotEmpty) {
-      // gpt_markdown exposes only a uniform border. Keep its rich cells and inner rules.
       final table = cells.first.parent;
       if (table case RenderTable(:final border?) when border.bottom != BorderSide.none) {
         table.border = TableBorder.symmetric(inside: border.horizontalInside);

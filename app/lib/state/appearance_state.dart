@@ -293,7 +293,6 @@ final accentProvider = Provider<AppAccent>((ref) {
   }
   final plugin = ref.watch(activeClientStyleProvider.select((style) => style.theme));
   if (plugin != null) {
-    // Use the terminal palette's accent as the seed for adaptive GUI tones.
     final seed = plugin.colors['accent'] ?? switch (plugin.base) {
       'night' => const Color(0xff7aa2f7),
       'terminal' => const Color(0xff52bdff),

@@ -42,8 +42,6 @@ HostLinkError hostKeyMismatchError(SshHostConfig config, PresentedHostKey key) =
   detail: appL10n.remoteHostKeyMismatchDetail(config.hostKeyFingerprint.toString(), key.fingerprint, key.shortType),
 );
 
-// A cold relay may install or start the remote Host. Only an existing
-// relay lets us read the endpoint at the same time as the tools handshake.
 Future<(bool, PuaEndpoint?)> openSshEndpoint(
   bool relayReady,
   Future<bool> Function() handshake,

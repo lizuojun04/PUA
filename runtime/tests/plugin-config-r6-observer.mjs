@@ -27,14 +27,12 @@ export async function apply(ctx){
   const moduleFiles=Object.fromEntries(['@deepseek-ai/dsh-app-boot','@deepseek-ai/dsh-config-editor','@deepseek-ai/dsh-host-webserver'].map(name=>{
    const file=realpathSync(fileURLToPath(import.meta.resolve(name)));return [name,{file,sha256:sha(file)}];
   }));
-  const media=[...ctx.loader.entries()].find(e=>e.options.id==='dsh-media');
   const answer={pid:process.pid,profileInstallAnchor:ctx.profileContext.installAnchor,moduleFiles,
    guardKind:typeof ctx.webServer.dshGoRouteRejection==='function'?'patched':'bridge-fallback',
    actualEditorPrototype:Object.getPrototypeOf(ctx.configEditor)===ConfigEditor.prototype,
    actualWebServerPrototype:Object.getPrototypeOf(ctx.webServer)===WebServer.prototype,
    actualBridgeCallback:bridgeEntry?.fiber?.runtime?.callback===bridgeModule.apply,
-   bridgeFiles:Object.fromEntries(['lib/index.js','lib/plugin-config.js','lib/config-source.js'].map(file=>[file,sha(join(bridge,file))])),
-   mediaState:media?.fiber?.state??null,mediaConfigHash:sha(join(process.env.R6_MEDIA,'src/config.js'))};
+   bridgeFiles:Object.fromEntries(['lib/index.js','lib/plugin-config.js','lib/config-source.js'].map(file=>[file,sha(join(bridge,file))]))};
   res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(answer));
  }}));
 }

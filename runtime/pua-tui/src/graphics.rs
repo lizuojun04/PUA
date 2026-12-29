@@ -143,7 +143,6 @@ impl Texture {
             .wrapping_add(std::process::id());
         let tmux = mode == Mode::Tmux;
         let id = 256 + n;
-        // Account for decoded pixels at the terminal, not compressed PNG size.
         let pixels = png
             .get(..32)
             .and_then(|s| STANDARD.decode(s).ok())
@@ -169,8 +168,6 @@ impl Texture {
 
     // https://sw.kovidgoyal.net/kitty/graphics-protocol/#relative-placements
     fn anchor(&self) -> u8 {
-        // Full-screen playback has a single placement. Changing its placeholder
-        // color would detach the previous frame before the next upload starts.
         let seed = if self.playback {
             std::process::id()
         } else {
@@ -185,7 +182,6 @@ impl Texture {
         crop: Option<Crop>,
         placements: &mut Vec<Placement>,
     ) {
-        // A cached image may occur more than once in the same frame.
         let mut anchor = self.anchor();
         for _ in 0..240 {
             if !placements.iter().any(|p| p.anchor == anchor) {
@@ -338,7 +334,6 @@ impl Graphics {
         images: &[Placement],
     ) -> io::Result<()> {
         if self.viewport != viewport {
-            // A terminal resize can clear all Kitty image ids.
             self.clear(out)?;
             self.viewport = viewport;
         }
@@ -347,8 +342,6 @@ impl Graphics {
             && next.texture.playback
             && !old.same_image(next)
         {
-            // Upload into a new image ID while the visible frame stays in place.
-            // Only the two small placement commands belong to the swap.
             next.upload(out)?;
             next.display(out)?;
             old.command(out, &format!("a=d,d=I,i={},q=2", old.texture.id))?;

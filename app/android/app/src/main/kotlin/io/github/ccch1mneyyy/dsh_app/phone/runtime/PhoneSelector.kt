@@ -155,7 +155,7 @@ object PhoneSelector {
     private fun role(element: ScreenElement): String = when (element.kind) {
         ElementKind.INPUT -> "input"
         ElementKind.LIST -> "list"
-        // l10n:keep native role aliases
+        // l10n:keep
         ElementKind.ITEM -> when (element.role) {
             "按钮" -> "button"
             "标签" -> "tab"

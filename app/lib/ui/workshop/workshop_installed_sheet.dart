@@ -68,7 +68,7 @@ enum _LocalIssue { broken, unreadable, record, other }
 
 _LocalIssue _localIssue(String code) => switch (code) {
   'workshop_install_record' || 'workshop_install_conflict' => _LocalIssue.record,
-  'workshop_storage' || 'workshop_companion_storage' => _LocalIssue.unreadable,
+  'workshop_storage' => _LocalIssue.unreadable,
   _ when workshopPackageValidationCodes.contains(code) => _LocalIssue.broken,
   _ => _LocalIssue.other,
 };

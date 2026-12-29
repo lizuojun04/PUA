@@ -46,7 +46,6 @@ Future<ChatHarness> _openPanel(
   WidgetTester tester, {
   double width = 390,
   double scale = 1,
-  bool generate = false,
   bool files = true,
   String? session = 's1',
   Brightness brightness = Brightness.light,
@@ -70,7 +69,7 @@ Future<ChatHarness> _openPanel(
             body: AppBackdrop(
               child: Center(
                 child: TextButton(
-                  onPressed: () => showPlusPanel(context, files: files, generate: generate, sessionId: session),
+                  onPressed: () => showPlusPanel(context, files: files, sessionId: session),
                   child: const Text('打开'),
                 ),
               ),
@@ -101,36 +100,31 @@ Rect _card(WidgetTester tester, {int index = 0}) =>
 void main() {
   group('geometry', () {
     for (final width in [320.0, 390.0]) {
-      for (final generate in [false, true]) {
-        for (final scale in [1.0, 1.3]) {
-          testWidgets('${generate ? 4 : 3} tiles at ${width.round()} (×$scale): equal, 8 apart, 16 in; card lined up', (
-            tester,
-          ) async {
-            await _openPanel(tester, width: width, generate: generate, scale: scale);
-            final tiles = _tiles(tester);
-            expect(tiles, hasLength(generate ? 4 : 3));
-            expect(tiles.first.left, moreOrLessEquals(PlusPanelMetrics.side, epsilon: 0.01));
-            expect(width - tiles.last.right, moreOrLessEquals(PlusPanelMetrics.side, epsilon: 0.01));
-            for (var i = 1; i < tiles.length; i++) {
-              expect(tiles[i].width, moreOrLessEquals(tiles.first.width, epsilon: 0.01));
-              expect(tiles[i].left - tiles[i - 1].right, moreOrLessEquals(PlusPanelMetrics.gap, epsilon: 0.01));
-              expect(tiles[i].top, tiles.first.top);
-            }
-            if (width == 320 && generate) expect(tiles.first.width, moreOrLessEquals(66, epsilon: 0.01));
-            final squares = [
-              for (final e in find.byType(PlusTile).evaluate())
-                tester.getRect(find.descendant(of: find.byWidget(e.widget), matching: find.byType(Container)).first),
-            ];
-            expect(
-              squares.first.left - tiles.first.left,
-              moreOrLessEquals(tiles.last.right - squares.last.right, epsilon: 0.01),
-            );
-            final card = _card(tester);
-            expect(card.left, moreOrLessEquals(tiles.first.left, epsilon: 0.01));
-            expect(card.right, moreOrLessEquals(tiles.last.right, epsilon: 0.01));
-            expect(tester.takeException(), isNull);
-          });
-        }
+      for (final scale in [1.0, 1.3]) {
+        testWidgets('3 tiles at ${width.round()} (×$scale): equal, 8 apart, 16 in; card lined up', (tester) async {
+          await _openPanel(tester, width: width, scale: scale);
+          final tiles = _tiles(tester);
+          expect(tiles, hasLength(3));
+          expect(tiles.first.left, moreOrLessEquals(PlusPanelMetrics.side, epsilon: 0.01));
+          expect(width - tiles.last.right, moreOrLessEquals(PlusPanelMetrics.side, epsilon: 0.01));
+          for (var i = 1; i < tiles.length; i++) {
+            expect(tiles[i].width, moreOrLessEquals(tiles.first.width, epsilon: 0.01));
+            expect(tiles[i].left - tiles[i - 1].right, moreOrLessEquals(PlusPanelMetrics.gap, epsilon: 0.01));
+            expect(tiles[i].top, tiles.first.top);
+          }
+          final squares = [
+            for (final e in find.byType(PlusTile).evaluate())
+              tester.getRect(find.descendant(of: find.byWidget(e.widget), matching: find.byType(Container)).first),
+          ];
+          expect(
+            squares.first.left - tiles.first.left,
+            moreOrLessEquals(tiles.last.right - squares.last.right, epsilon: 0.01),
+          );
+          final card = _card(tester);
+          expect(card.left, moreOrLessEquals(tiles.first.left, epsilon: 0.01));
+          expect(card.right, moreOrLessEquals(tiles.last.right, epsilon: 0.01));
+          expect(tester.takeException(), isNull);
+        });
       }
     }
 
@@ -138,30 +132,6 @@ void main() {
       await _openPanel(tester, session: null);
       expect(find.text('本对话'), findsNothing);
       expect(find.byType(ListPageCard), findsNothing);
-    });
-
-    testWidgets('生成 closes the panel with its choice', (tester) async {
-      PlusChoice? picked;
-      tester.view.devicePixelRatio = 2;
-      tester.view.physicalSize = const Size(780, 1688);
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        testApp(
-          Builder(
-            builder: (context) => Scaffold(
-              body: TextButton(
-                onPressed: () async => picked = await showPlusPanel(context, generate: true),
-                child: const Text('打开'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('打开'));
-      await pumpFrames(tester);
-      await tester.tap(find.text('生成'));
-      await pumpFrames(tester);
-      expect(picked, isA<GenerateChoice>());
     });
   });
 
@@ -304,16 +274,16 @@ void goldens() {
   group('goldens', () {
     for (final brightness in Brightness.values) {
       final suffix = brightness.name;
-      testWidgets('panel with 生成, 本对话 and 手机操控 ($suffix)', (tester) async {
+      testWidgets('panel with 本对话 and 手机操控 ($suffix)', (tester) async {
         FakePhoneNative(status: phoneStatus(enabled: true)).install();
-        await _openPanel(tester, generate: true, brightness: brightness);
+        await _openPanel(tester, brightness: brightness);
         await tester.pumpAndSettle();
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/plus_panel_$suffix.png'));
       });
 
       testWidgets('panel at 320 ×1.3 ($suffix)', (tester) async {
         FakePhoneNative(status: phoneStatus(enabled: false)).install();
-        await _openPanel(tester, generate: true, width: 320, scale: 1.3, brightness: brightness);
+        await _openPanel(tester, width: 320, scale: 1.3, brightness: brightness);
         await tester.pumpAndSettle();
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/plus_panel_320_$suffix.png'));
       });

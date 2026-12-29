@@ -1,3 +1,4 @@
+import { inspectPack, readPreview } from '../src/workshop-inspection';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import worker from '../src/index';
 import { WORKSHOP_ADMIN_HTML, WORKSHOP_ADMIN_SCRIPT } from '../src/workshop-admin-page';
@@ -5,7 +6,7 @@ import { assetUrl, blobKey } from '../src/workshop-common';
 import { STATE_KEY } from '../src/workshop-state';
 import { fakeAssets, makeCtx, makeEnv, serve, workerFirst } from './fakes';
 import { PetBucket, sha } from './pet-market-fakes';
-import { BASE_META, companion, metaFor, pet, petManifest, png, zip } from './workshop-fixtures';
+import { BASE_META, metaFor, pet, petManifest, png, zip } from './workshop-fixtures';
 import { jpeg, losslessWebp } from './workshop-image-fixtures';
 
 const API = '/api/workshop/v1', ADMIN = API + '/admin';
@@ -34,13 +35,10 @@ function setup() {
   const state = () => JSON.parse(new TextDecoder().decode(bucket.objects.get(STATE_KEY)!.bytes));
   return { ...bindings, bucket, call, create, review, publish, report, state };
 }
-function imageCompanion() {
+function sampleImages() {
   return zip([
-    ['character/character.json', Buffer.from(JSON.stringify({ schema: 1, name: 'Image fixture', model: 'sample.model3.json', author: BASE_META.author, license: BASE_META.license, source: BASE_META.source }))],
-    ['character/sample.model3.json', Buffer.from(JSON.stringify({ Version: 3, FileReferences: { Moc: 'sample.moc3', Textures: ['photo.jpg', 'lossless.webp'] } }))],
-    ['character/sample.moc3', Buffer.from([77, 79, 67, 51, 6, 0])],
-    ['character/photo.jpg', jpeg()], ['character/lossless.webp', losslessWebp()],
-    ['character/not-an-image.jpg', Buffer.from('An ordinary text file with a misleading suffix')],
+    ['photo.jpg', jpeg()], ['lossless.webp', losslessWebp()],
+    ['not-an-image.jpg', Buffer.from('An ordinary text file with a misleading suffix')],
   ]);
 }
 
@@ -77,16 +75,16 @@ it('authenticates every moderation data path before state, archive, or account a
   expect(f.bucket.gets).toEqual([]); expect(f.bucket.writes).toEqual([]); expect(fetch).not.toHaveBeenCalled();
 });
 it('filters pending kind before stable-ID pagination without exposing other statuses', async () => {
-  const f = setup(); await f.create();
-  const first = await f.create(companion(), { kind: 'companion' });
+  const f = setup();
+  const first = await f.create();
   await f.create(pet(), {}, false);
-  const second = await f.create(companion(), { kind: 'companion' });
+  const second = await f.create();
   const approved = await f.create(); expect((await f.review(approved.sid)).status).toBe(200);
-  const expected = [first.sid, second.sid].sort(), one = await (await f.call(ADMIN + '/submissions?status=pending&kind=companion&limit=1')).json() as any;
+  const expected = [first.sid, second.sid].sort(), one = await (await f.call(ADMIN + '/submissions?status=pending&kind=pet&limit=1')).json() as any;
   expect(one.submissions.map((item: any) => item.submissionId)).toEqual(expected.slice(0, 1)); expect(one.nextCursor).toBe(expected[0]);
-  const two = await (await f.call(ADMIN + '/submissions?status=pending&kind=companion&limit=1&cursor=' + one.nextCursor)).json() as any;
+  const two = await (await f.call(ADMIN + '/submissions?status=pending&kind=pet&limit=1&cursor=' + one.nextCursor)).json() as any;
   expect(two.submissions.map((item: any) => item.submissionId)).toEqual(expected.slice(1)); expect(two.nextCursor).toBeNull();
-  expect(two.submissions[0]).toMatchObject({ owner: { username: 'Synthetic reviewer fixture' }, status: 'pending', validation: { files: 4 } });
+  expect(two.submissions[0]).toMatchObject({ owner: { username: 'Synthetic reviewer fixture' }, status: 'pending', validation: { files: 2 } });
   for (const query of ['kind=wallpaper', 'status=other', 'limit=0', 'cursor=invalid']) expect((await f.call(ADMIN + '/submissions?' + query)).status).toBe(400);
 });
 it('returns complete metadata and exact file paths as JSON, with bounded file pagination and no writes', async () => {
@@ -122,18 +120,17 @@ it('serves only the selected authenticated PNG with fixed private image headers'
   expect((await f.call(assetUrl(item.meta))).status).toBe(404);
 });
 it('offers JPEG/WebP structural previews and keeps a failed image local to its file row', async () => {
-  const f = setup(), item = await f.create(imageCompanion(), { kind: 'companion' });
-  const detail = await (await f.call(`${ADMIN}/submissions/${item.sid}`)).json() as any;
-  expect(detail.inspection.status).toBe('valid');
+  const bytes = sampleImages();
+  const detail = { inspection: inspectPack(bytes, metaFor(bytes), 'a'.repeat(32), { cursor: 0, limit: 50 }) };
   const bad = detail.inspection.files.find((file: any) => file.path.endsWith('not-an-image.jpg'));
   expect(bad.preview).toBeNull(); expect(bad.previewIssue.code).toBe('workshop_preview_format');
   for (const [name, expected, type] of [['photo.jpg', jpeg(), 'image/jpeg'], ['lossless.webp', losslessWebp(), 'image/webp']] as const) {
     const file = detail.inspection.files.find((file: any) => file.path.endsWith(name));
     expect(file.preview).toMatchObject({ mediaType: type, width: 2, height: 1, validation: 'structure-only' });
-    const response = await f.call(`${ADMIN}/submissions/${item.sid}/preview?file=${file.index}`);
-    expect(response.status).toBe(200); expect(response.headers.get('Content-Type')).toBe(type); expect(Buffer.from(await response.arrayBuffer())).toEqual(expected);
+    const image = readPreview(bytes, String(file.index));
+    expect(image.info.mediaType).toBe(type); expect(Buffer.from(image.bytes)).toEqual(expected);
   }
-  expect(await (await f.call(`${ADMIN}/submissions/${item.sid}/preview?file=${bad.index}`)).json()).toEqual({ error: 'workshop_preview_format' });
+  expect(() => readPreview(bytes, String(bad.index))).toThrow('preview_format');
 });
 it('treats reports without resolution as open and reads their current release target', async () => {
   const f = setup(), item = await f.publish(), rid = await f.report(); expect(f.state().reports[0]).not.toHaveProperty('resolution');
@@ -141,7 +138,7 @@ it('treats reports without resolution as open and reads their current release ta
   expect(list.reports).toHaveLength(1); expect(list.reports[0]).toMatchObject({ reportId: rid, status: 'open' });
   const detail = await (await f.call(`${ADMIN}/reports/${rid}`)).json() as any;
   expect(detail.target).toMatchObject({ release: { kind: 'pet', id: item.meta.id, version: item.meta.version }, current: true, withdrawal: null });
-  expect((await (await f.call(ADMIN + '/reports?status=open&kind=companion')).json() as any).reports).toEqual([]);
+  expect((await (await f.call(ADMIN + '/reports?status=open&kind=theme')).json() as any).reports).toEqual([]);
 });
 it('requires resolution reasons, keeps the first terminal result, and does not implicitly withdraw', async () => {
   const f = setup(), item = await f.publish(), rid = await f.report(), path = `${ADMIN}/reports/${rid}/resolve`;
@@ -191,7 +188,7 @@ it('keeps administrator rejection, withdrawal and report handling available whil
   expect((await f.review(pending.sid, 'approve', '')).status).toBe(400);
   expect((await f.review(pending.sid, 'reject', ' ')).status).toBe(400);
   expect((await f.call(`${ADMIN}/submissions/${published.sid}/withdraw`, 'POST', { reason: '' })).status).toBe(400);
-  f.env.WORKSHOP_UPLOAD_ENABLED = '0'; f.env.WORKSHOP_COMPANION_ENABLED = '0';
+  f.env.WORKSHOP_UPLOAD_ENABLED = '0';
   expect((await f.review(pending.sid)).status).toBe(503);
   expect((await f.review(pending.sid, 'reject')).status).toBe(200);
   expect((await f.call(`${ADMIN}/reports/${rid}/resolve`, 'POST', { decision: 'handled', reason: 'Handled during pause' })).status).toBe(200);

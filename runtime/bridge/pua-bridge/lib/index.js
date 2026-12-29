@@ -1,19 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { STATUS_CODES, get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
 import { injectPromiseWithResolvers } from "./web-promise.js";
 import { injectArrayCopies } from "./web-array.js";
-import { requestAdmission } from "./companion/request-admission.js";
+import { requestAdmission } from "./request-admission.js";
 import { createUsage } from "./usage.js";
-import { createCompanionScreenLines } from "./companion/screen-lines.js";
-import { createCompanionPromptContext, FULL_PRESET } from './companion/prompt-context.js';
-import { mountCompanionPhoneOwnership } from './companion/phone-ownership.js';
-import { createCompanionStore } from "./companion/store.js";
-import { createRecallCoordinator } from "./companion/recall.js";
-import { createRecallContexts } from "./companion/recall-context.js";
-import { createCompanionSignals } from "./companion/signals.js";
 import { NativeCore } from "./native/core.js";
 import { effectiveLimits } from "./native/limits.js";
 import { STREAM_PATH, createNativeRoutes } from "./native/routes.js";
@@ -32,7 +25,7 @@ const GUARD_PROBE_TTL_MS = 10000;
 const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const CAPABILITIES = [
   "inventory", "occupancy", "native-ui", "native-stream", "native-media", "native-files",
-  "plugin-config", "session-deletion", "companion", "companion-prompt-context", "companion-recall", "companion-signals",
+  "plugin-config", "session-deletion",
   "speech", "exec-hosts", "agent-backends",
 ];
 const ORIGINAL = Symbol.for("cordis.original");
@@ -52,8 +45,6 @@ const int = (v) => Math.round(num(v));
 const PLUGIN_CONFIG_BASE = `${PREFIX}/v1/plugin-config`;
 const SESSIONS_ROOT = `${PREFIX}/v1/sessions`;
 const SPEECH_ROOT = `${PREFIX}/v1/speech`;
-const COMPANION_ROOT = `${PREFIX}/v1/companion`;
-const COMPANION_TASKS_ROOT = `${COMPANION_ROOT}/tasks`;
 
 function sessionDeletionUnavailable(req) {
   try {
@@ -71,19 +62,6 @@ function pluginConfigUnavailable(req) {
       return { v: 1, error: { code: "host-unavailable", message: "主机配置服务暂不可用，请稍后重试。" } };
     }
   } catch {}
-}
-
-function hasPersistedCompanionTasks(facility) {
-  try {
-    const raw = facility?.[ORIGINAL] ?? facility;
-    const backendName = raw?.config?.routes?.companion_tasks ?? raw?.config?.backend;
-    const backend = raw?.ctx?.storage?.backend?.get?.(backendName);
-    const root = backend?.root;
-    if (typeof root === "string" && root.length > 0) {
-      return existsSync(join(root, "companion_tasks.json"));
-    }
-  } catch {}
-  return typeof facility?.dshGoOpenCompanionTasks === "function";
 }
 
 function packageOf(specifier) {
@@ -312,7 +290,7 @@ export function apply(ctx, config) {
 
   const ask = createDshAsk(() => ctx.get('sessionController'));
   ctx.effect(() => () => ask.close(), 'pua-bridge: ask_dsh');
-  const agentHost = mountAgentHost(ctx, { skips: agent => isCompanion(agent) });
+  const agentHost = mountAgentHost(ctx);
   const hostTerminals = mountHostTerminals(ctx);
   ctx.inject(['sessionController'], () => {
     void ask.publish().catch(error => ctx.logger?.warn?.(`ask_dsh discovery unavailable (${error?.code ?? 'failed'})`));
@@ -320,76 +298,13 @@ export function apply(ctx, config) {
   const native = new NativeCore(ctx, effectiveLimits(options.native), VERSION);
   ctx.effect(() => () => native.dispose(), "pua-bridge: native core");
   ctx.provide("dshGo", native.service);
-  let companionRecall;
-  const phoneOwnership = mountCompanionPhoneOwnership(ctx);
-  const companionPrompt = createCompanionPromptContext({
-    phoneOwnership,
-    isCurrent: agent => ctx.get('agents')?.get(agent.id) === agent &&
-      ctx.get('agentPresets')?.presetForSession(agent.session) === FULL_PRESET,
-    allowMemory: agent => companionRecall?.allowsQueryContext(agent) === true,
-  });
-  ctx.provide('dshGoCompanionContext', companionPrompt);
-  ctx.effect(() => () => companionPrompt.clear(), 'pua-bridge: companion prompt context');
-  const companionScreenLines = createCompanionScreenLines({ ctx });
-  ctx.provide('dshGoCompanionScreenLines', companionScreenLines);
-  ctx.effect(() => () => companionScreenLines.dispose(), 'pua-bridge: companion screen lines');
-  const isCompanion = agent => ctx.get('agentPresets')?.presetForSession(agent.session) === FULL_PRESET;
-  ctx.on('agent/inbox/claimed', ({ agent, message, turn }) => {
-    if (isCompanion(agent)) companionPrompt.claim(agent, message, turn);
-  });
-  ctx.on('agent/inbox/discarded', ({ agent, message }) => companionPrompt.discard(agent, message));
   const usage = createUsage();
   ctx.on('session/event', (session, event) => {
     usage.observe(event);
-    if (event.type === 'user/message') companionPrompt.commit(session, event.data, event.time);
-    if (event.type === 'turn/end') companionPrompt.end(session);
   });
-  ctx.on('agent/disposed', ({ agent }) => companionPrompt.retire(agent));
-  const companionSignals = createCompanionSignals(ctx);
-  ctx.effect(() => () => companionSignals.dispose(), "pua-bridge: companion signals");
-  const companionStore = createCompanionStore();
-  const companionContexts = createRecallContexts();
-  let recallDisposed = false;
-  const loadRecallAdapter = () => {
-    if (recallDisposed) return undefined;
-    return import("./companion/recall-engine.js")
-      .then((module) => recallDisposed ? undefined : module.createRecallEngineAdapter(ctx, { contexts: companionContexts }))
-      .then((adapter) => {
-        if (!recallDisposed && adapter) ctx.provide("dshGoCompanionRecallEngine", adapter);
-        return recallDisposed ? undefined : adapter;
-      }).catch(() => undefined);
-  };
-  companionRecall = createRecallCoordinator({ store: companionStore, adapter: loadRecallAdapter, promptContext: companionPrompt });
-  companionRecall.registerContext = companionContexts.registerContext;
-  ctx.provide("dshGoCompanionRecall", companionRecall);
-  ctx.effect(() => () => {
-    recallDisposed = true;
-    companionRecall.dispose();
-    companionContexts.dispose();
-  }, "pua-bridge: companion recall");
   ctx.on("internal/plugin", () => native.markDirty());
   let pluginConfig;
   ctx.on("internal/status", (fiber) => { native.markDirty(); pluginConfig?.statusChanged(fiber); });
-
-  let activeTaskCtx;
-  let taskMount;
-  const ensureCompanionTasks = () => {
-    if (!activeTaskCtx) return Promise.resolve();
-    const targetCtx = activeTaskCtx;
-    return taskMount ??= import("./companion/task-service.js")
-      .then(({ activateCompanionTasks }) => activeTaskCtx === targetCtx ? activateCompanionTasks(targetCtx) : undefined)
-      .catch(() => {});
-  };
-  ctx.inject(["storageDomain", "fs", "agents", "sessions", "sessionPersistence"], (taskCtx) => {
-    activeTaskCtx = taskCtx;
-    taskMount = undefined;
-    taskCtx.effect(() => () => {
-      if (activeTaskCtx === taskCtx) { activeTaskCtx = undefined; taskMount = undefined; }
-    }, "pua-bridge: companion tasks gate");
-    if (hasPersistedCompanionTasks(taskCtx.get("storageDomain"))) {
-      void ensureCompanionTasks();
-    }
-  });
 
   ctx.inject(["webServer"], (webCtx) => {
     webCtx.effect(() => webCtx.webServer.tapIndex(injectPromiseWithResolvers),
@@ -468,8 +383,6 @@ export function apply(ctx, config) {
     let sessionDeletionPromise;
     let speechRoutes;
     let speechRoutesPromise;
-    let companionRoutes;
-    let companionRoutesPromise;
     const getPluginConfig = () => pluginConfigPromise ??= import("./plugin-config.js")
       .then(({ createPluginConfig }) => {
         const service = createPluginConfig(webCtx, { readBody, send });
@@ -488,20 +401,11 @@ export function apply(ctx, config) {
         return routes;
       })
       .catch((error) => { speechRoutesPromise = undefined; throw error; });
-    const getCompanionRoutes = () => companionRoutesPromise ??= import("./companion/routes.js")
-      .then(({ createCompanionRoutes }) => {
-        const routes = createCompanionRoutes({ send, store: companionStore, recall: companionRecall, signals: companionSignals, ctx: webCtx, promptContext: companionPrompt });
-        if (webDisposed) routes.dispose();
-        else companionRoutes = routes;
-        return routes;
-      })
-      .catch((error) => { companionRoutesPromise = undefined; throw error; });
     webCtx.effect(() => () => {
       webDisposed = true;
       pluginConfig = undefined;
       speechRoutes?.dispose();
     }, "pua-bridge: speech routes");
-    webCtx.effect(() => () => { companionRoutes?.dispose(); }, 'pua-bridge: companion auxiliary requests');
     webCtx.effect(() => () => nativeRoutes.dispose(), "pua-bridge: native routes");
     webCtx.effect(() => () => execHostRoutes.dispose(), 'pua-bridge: execution host channel');
     webCtx.effect(() => () => agentRoutes.dispose(), 'pua-bridge: agent routes');
@@ -562,12 +466,6 @@ export function apply(ctx, config) {
       }
       if (path === SPEECH_ROOT || path === `${SPEECH_ROOT}/tts` || path === `${SPEECH_ROOT}/asr`) {
         if (await (await getSpeechRoutes()).handle(req, res, path)) return;
-      }
-      if (path === COMPANION_ROOT || path.startsWith(`${COMPANION_ROOT}/`)) {
-        if (path === COMPANION_TASKS_ROOT || path.startsWith(`${COMPANION_TASKS_ROOT}/`)) {
-          await ensureCompanionTasks();
-        }
-        if (await (await getCompanionRoutes()).handle(req, res, path)) return;
       }
       if (path.startsWith(`${PREFIX}/v1/`) && await nativeRoutes.handle(req, res, path, url)) return;
       if (path === `${PREFIX}/v1/capabilities`) {

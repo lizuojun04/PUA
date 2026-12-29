@@ -208,7 +208,7 @@ void main() {
     now = DateTime(2026, 10, 29, 22);
     await c.comeBack();
     expect(http.days, ['2026-10-28'], reason: 'one request for the 28th, however often the app comes back');
-    expect(http.requests.single['counts'], {'turns': 2, 'voice': 1, 'phone': 0, 'share': 0, 'gen': 0, 'plugins': 0});
+    expect(http.requests.single['counts'], {'turns': 2, 'voice': 1, 'phone': 0, 'share': 0, 'plugins': 0});
 
     now = DateTime(2026, 10, 30, 8);
     await c.comeBack();
@@ -235,7 +235,7 @@ void main() {
     await c.comeBack();
     expect(http.requests, hasLength(1));
     final firstId = http.requests.single['iid'];
-    await c.count(UsageCount.gen);
+    await c.count(UsageCount.turns);
     expect((await stored())[UsageStatsController.iidKey], firstId);
 
     await c.usage.setEnabled(false);
@@ -460,10 +460,9 @@ void main() {
     expect(left.days['2026-10-26']?.tries, 1, reason: 'kept for another try');
   });
 
-  test('the tavern, the room, calls and tokens go out in v3', () async {
+  test('the tavern, calls and tokens go out in v3', () async {
     final c = await start(prefs: noticed, phoneFacts: phone);
     await c.count(UsageCount.tavern, 3);
-    await c.count(UsageCount.room);
     await c.count(UsageCount.call, 2);
     c.usage
       ..tokens(1500, 200)
@@ -475,9 +474,9 @@ void main() {
     expect(http.requests.single['v'], 3);
     expect(
       {
-        for (final key in ['tavern', 'room', 'call', 'tok_in', 'tok_out']) key: counts[key],
+        for (final key in ['tavern', 'call', 'tok_in', 'tok_out']) key: counts[key],
       },
-      {'tavern': 3, 'room': 1, 'call': 2, 'tok_in': 2000, 'tok_out': 250},
+      {'tavern': 3, 'call': 2, 'tok_in': 2000, 'tok_out': 250},
     );
   });
 
@@ -486,7 +485,6 @@ void main() {
     await c.count(UsageCount.turns, 5);
     await c.count(UsageCount.voice, 2);
     await c.count(UsageCount.share);
-    await c.count(UsageCount.gen);
     c.usage.plugins(3);
     await settle();
     now = DateTime(2026, 10, 29, 9);
@@ -508,7 +506,7 @@ void main() {
       'maker': 'vivo',
       'lang': 'zh',
       'engine': 'direct',
-      'counts': {'turns': 5, 'voice': 2, 'phone': 0, 'share': 1, 'gen': 1, 'plugins': 3},
+      'counts': {'turns': 5, 'voice': 2, 'phone': 0, 'share': 1, 'plugins': 3},
     });
     final text = jsonEncode(body);
     for (final word in ['model', 'android_id', 'imei', 'serial', 'host', 'key', 'token', 'text']) {

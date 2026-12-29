@@ -23,14 +23,14 @@ object GuestSetup {
     private const val AGENTS_MARKER = "<!-- dsh-app:managed"
     private const val MAX_LINKS = 40
 
-    // l10n:keep agent prompt
+    // l10n:keep
     private val AGENTS_MD = ("""
         |<!-- dsh-app:managed — 删除这一行后，PUA App 不再覆盖本文件 -->
         |# 运行环境（PUA 手机版）
         |
         |- 你运行在 Android 手机上的 Ubuntu 24.04 环境里（proot，免 Root）。这里没有可用的沙箱后端（bubblewrap / Landlock 都不可用），`workspace-write` 沙箱模式一定会被拒绝。
 """ +
-        // l10n:keep agent prompt
+        // l10n:keep
         """        |- 需要执行 bash 命令时，直接用 `sandbox_permissions: "danger-full-access"` 申请运行，并用一句话写明理由；不要先试沙箱模式。
         |- 默认工作目录是 `/root/workspace`。{STORAGE_LINE}
         |- 已预装 node / npm / pnpm、python3 / pip、git；npm 和 pnpm 默认用国内镜像 registry.npmmirror.com。缺别的工具可以 `apt-get update && apt-get install -y <包名>`（需要联网）。
@@ -62,7 +62,7 @@ object GuestSetup {
         |- When the user reports an issue, when troubleshooting, or when writing a bug report, load the `pua-support` skill: it explains how to read local diagnostics, investigate by symptom, and generate a redacted issue draft.
         |""".trimMargin()
 
-    // l10n:keep agent prompt
+    // l10n:keep
     private val DSH_UI_SECTION = ("""
         |
         |## 可视化回复（dsh-ui）
@@ -74,7 +74,7 @@ object GuestSetup {
         |- 根节点用 stack，先写 type、title（交互卡还有 v、data、calc），最后写 children：卡片边写边出。
         |- 常用组件：stack / row {children}；text {text}；metric {label, value, tone?: good|warn|bad, caption?}；chart {kind: bar|hbar|line|area|donut, categories, series: [{name?, values}], unit?, caption?}（values 与 categories 等长）；compare {items: [{title, badge?, rows: [[名称, 值]]}]}（2–4 项）；steps {items: [{label, status: done|current|todo|failed}]}；callout {text, tone?: info|good|warn|bad}；options {id, options: [{label, description?}], multi?, freetext?}（≤8 项）；confirm {id, confirmLabel?, cancelLabel?}。
 """ +
-        // l10n:keep agent prompt
+        // l10n:keep
         """        |- 例：
         |```dsh-ui
         |{"type":"stack","title":"近 4 个月支出","children":[{"type":"metric","label":"月均","value":"¥4,180"},{"type":"chart","kind":"bar","categories":["5月","6月","7月","8月"],"series":[{"values":[3800,4100,4520,4300]}],"unit":"元"}]}
@@ -101,7 +101,7 @@ object GuestSetup {
         |- Before writing a live card ("v":2: sliders, inputs, formulas), a quiz or form, a plot, a timer / countdown / checklist, a chart kind other than bar/hbar/line/area/donut, or a ```dsh-app single-file HTML mini app (games, animated simulations and other things dsh-ui cannot do), load the `pua-visual` skill and follow it.
         |""".trimMargin()
 
-    // l10n:keep agent prompt
+    // l10n:keep
     private val DIAGNOSTICS_SECTION = """
         |
         |## 本机诊断
@@ -126,7 +126,7 @@ object GuestSetup {
         |- The complete troubleshooting workflow (symptom checklist, issue template, and privacy boundaries) is in the `pua-support` skill; load it before starting when the user reports a problem.
         |""".trimMargin()
 
-    // l10n:keep guest path
+    // l10n:keep
     private const val STORAGE_GRANTED_EN = "The user has authorized access to phone storage: internal phone storage is mounted at `/sdcard` (`/root/手机存储` is a shortcut to it; photos are in `/sdcard/DCIM`, and downloads are in `/sdcard/Download`). Before modifying or deleting user files, explain the change and obtain confirmation; put files produced for the user in `/sdcard/Download/PUA/`."
     private const val STORAGE_UNAVAILABLE_EN = "User files such as phone photos and downloads are not in this environment and cannot be seen here; if access is needed, ask the user to turn on \"Access phone files\" in the App's settings."
     private const val DIRECT_ENVIRONMENT_FROM_EN = "Ubuntu 24.04 environment (proot, no root required)"
@@ -173,11 +173,11 @@ object GuestSetup {
                 val directInstructions = if (english) {
                     instructions.replace(DIRECT_ENVIRONMENT_FROM_EN, DIRECT_ENVIRONMENT_TO_EN)
                 } else {
-                    // l10n:keep agent prompt
+                    // l10n:keep
                     instructions.replace("Ubuntu 24.04 环境里（proot，免 Root）", "Ubuntu 24.04 运行环境里（引擎直接启动，bash/git/python/apt 工具仍经 proot）")
                 }
                 val pathNote = if (english) DIRECT_PATH_NOTE_EN else {
-                    // l10n:keep agent prompt
+                    // l10n:keep
                     "\n- 文件工具、会话目录、@ 引用、AGENTS 和 skills 使用同一个完整绝对路径；该路径在 shell 内也同名可见。旧的 `/root` 路径仍可用于文件工具。shell 的输出不改写，不要删除路径的前缀。\n"
                 }
                 directInstructions.replace("`/root/workspace`", "`${rootfs.canonicalPath}/root/workspace`") + pathNote
@@ -186,12 +186,12 @@ object GuestSetup {
                 "{STORAGE_LINE}",
                 if (phoneStorage) {
                     if (english) STORAGE_GRANTED_EN else {
-                        // l10n:keep agent prompt
+                        // l10n:keep
                         "用户已授权访问手机存储：手机内部存储挂载在 `/sdcard`（`/root/手机存储` 是它的快捷方式；相册在 `/sdcard/DCIM`，下载在 `/sdcard/Download`）。改动或删除用户文件前先说明并确认；给用户的产出文件放到 `/sdcard/Download/PUA/`。"
                     }
                 } else {
                     if (english) STORAGE_UNAVAILABLE_EN else {
-                        // l10n:keep agent prompt
+                        // l10n:keep
                         "手机相册、下载等用户文件不在这个环境里，看不到；如需访问，请用户在 App 设置里打开「访问手机文件」。"
                     }
                 },

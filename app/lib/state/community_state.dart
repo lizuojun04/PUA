@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../update/update_config.dart' show updateRepo;
 import '../update/update_http.dart';
 
-/// Build-time override: `--dart-define=DSH_COMMUNITY_FEED=https://…/community.json`
 
 const communityAsset = 'assets/community/community.json';
 const communitySchema = 1;

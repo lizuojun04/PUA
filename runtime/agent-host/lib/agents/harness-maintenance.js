@@ -2,8 +2,6 @@ import { bundledPlugins } from './harness-plugins.js';
 import { AgentError } from './errors.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 
-// Installers can report "complete" before session restoration. Only the
-// settled maintenance job is final, including for clients joining it late.
 export function trackMaintenance(backend, job, events) {
   const start = performance.now();
   const finish = (ok, detail) => {

@@ -503,7 +503,7 @@ String? extractNarration(String text) {
   if (match == null) return null;
   var line = match.group(1)!.replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '').trim();
   if (line.isEmpty) return null;
-  // l10n:keep narration punctuation parser
+  // l10n:keep
   final end = RegExp(r'[。．!?！？;；]|\.(?=\s|$|[A-Z][a-z])').firstMatch(line);
   if (end != null) line = line.substring(0, end.end);
 
@@ -523,15 +523,15 @@ String? extractNarration(String text) {
     final head = line.substring(0, cut);
     final soft = [
       ' ',
-      '，', // l10n:keep narration punctuation boundary
-      '、', // l10n:keep narration punctuation boundary
+      '，', // l10n:keep
+      '、', // l10n:keep
       ',',
       ';',
-      '；', // l10n:keep narration punctuation boundary
+      '；', // l10n:keep
     ].map(head.lastIndexOf).fold(-1, (a, b) => a > b ? a : b);
     line = soft > 0 ? head.substring(0, soft) : head;
   }
-  // l10n:keep narration punctuation parser
+  // l10n:keep
   line = line.replaceFirst(RegExp(r'[。．.!！,，、;；]+$'), '').trim();
   return line.isEmpty ? null : line;
 }

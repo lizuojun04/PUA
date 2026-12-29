@@ -13,7 +13,7 @@ it('omits empty optional display fields while preserving the previous canonical 
   expect(JSON.stringify(metadata({ ...base, tags: [], description: '' }))).toBe(JSON.stringify(metadata(base)));
 });
 it('retains raw description/tag values and tag order without retaining the caller array', () => {
-  const tags = ['Cat', 'cat', 'é', 'e\u0301'], description = '  A small companion  ';
+  const tags = ['Cat', 'cat', 'é', 'e\u0301'], description = '  A small theme  ';
   const value = metadata({ ...base, description, tags });
   tags[0] = 'changed later';
   expect(value.description).toBe(description);

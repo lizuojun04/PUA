@@ -31,15 +31,11 @@ export interface WhaleIslandClaimResponse {
   serialNo: number;
   githubId: number;
   handle: string;
-  fishId: string;
   dnaHash: string;
   dna: WhaleIslandDna;
-  workerSignature?: string;
   claimedAt: string;
   totalClaimed: number;
 }
-
-type RegistryClaim = Omit<WhaleIslandClaimResponse, 'fishId' | 'workerSignature'>;
 
 export interface WhaleIslandStatsResponse {
   schemaVersion: typeof WHALE_ISLAND_SCHEMA_VERSION;
@@ -208,7 +204,7 @@ export class WhaleIslandRegistry {
     return this.cachedTotal ??= this.state.storage.sql.exec<CountRow>('SELECT COUNT(*) AS total FROM islands').one().total;
   }
 
-  private toClaimResponse(row: IslandRow, handle: string, totalClaimed: number): RegistryClaim {
+  private toClaimResponse(row: IslandRow, handle: string, totalClaimed: number): WhaleIslandClaimResponse {
     return {
       schemaVersion: WHALE_ISLAND_SCHEMA_VERSION,
       serialNo: row.serial_no,
@@ -221,7 +217,7 @@ export class WhaleIslandRegistry {
     };
   }
 
-  private findAndRefreshExisting(githubId: number, handle: string): RegistryClaim | null {
+  private findAndRefreshExisting(githubId: number, handle: string): WhaleIslandClaimResponse | null {
     this.ensureSchema();
     const sql = this.state.storage.sql;
     return this.state.storage.transactionSync(() => {
@@ -245,7 +241,7 @@ export class WhaleIslandRegistry {
     handle: string,
     dna: WhaleIslandDna,
     dnaHash: string,
-  ): RegistryClaim | 'dna_collision' {
+  ): WhaleIslandClaimResponse | 'dna_collision' {
     const sql = this.state.storage.sql;
     return this.state.storage.transactionSync(() => {
       const existing = sql
@@ -373,21 +369,6 @@ export class WhaleIslandRegistry {
   }
 }
 
-function importAttestKey(secret: string, extractable: boolean): Promise<CryptoKey> {
-  const der = atob(secret.replace(/-/g, '+').replace(/_/g, '/'));
-  return crypto.subtle.importKey(
-    'pkcs8', Uint8Array.from(der, c => c.charCodeAt(0)), 'Ed25519', extractable, ['sign'],
-  );
-}
-
-export async function whaleIslandAttestKey(request: Request, env: Env): Promise<Response> {
-  if (request.method !== 'GET') return json(405, { error: 'bad_request' }, { Allow: 'GET' });
-  if (!env.ISLAND_ATTEST_KEY) return json(404, { error: 'not_found' });
-  const key = await importAttestKey(env.ISLAND_ATTEST_KEY, true);
-  const { x } = await crypto.subtle.exportKey('jwk', key) as JsonWebKey;
-  return json(200, { keyId: 'island-v1', publicKey: x });
-}
-
 export async function claimWhaleIsland(
   request: Request,
   env: Env,
@@ -402,19 +383,6 @@ export async function claimWhaleIsland(
   const key = await hashKey(clientKey(request));
   if (!(await burstAllowed(env.UPLOAD_BURST, `island-claim:${key}`))) {
     return json(429, { error: 'rate_limited' }, { 'Retry-After': '60' });
-  }
-
-  const raw = await request.text();
-  let fishId: unknown;
-  if (raw !== '') {
-    try {
-      fishId = (JSON.parse(raw) as { fishId?: unknown } | null)?.fishId;
-    } catch {
-      return json(400, { error: 'bad_request' });
-    }
-    if (typeof fishId !== 'string' || !/^[a-f0-9]{20}$/.test(fishId)) {
-      return json(400, { error: 'bad_request' });
-    }
   }
 
   const verified = await verifyGitHubStargazer(token, fetcher);
@@ -432,20 +400,8 @@ export async function claimWhaleIsland(
       body: JSON.stringify({ githubId: verified.githubId, handle: verified.handle }),
     });
     stage = 'decode';
-    const payload = await res.json<RegistryClaim>();
-    if (!res.ok) return json(res.status, payload);
-    if (typeof fishId !== 'string') return json(res.status, payload);
-    const claim: WhaleIslandClaimResponse = { ...payload, fishId };
-    if (env.ISLAND_ATTEST_KEY) {
-      stage = 'import';
-      const key = await importAttestKey(env.ISLAND_ATTEST_KEY, false);
-      const message = `dsh.island.v2\n${claim.serialNo}\n${claim.githubId}\n${claim.dnaHash}\n${fishId}`;
-      stage = 'sign';
-      const signature = await crypto.subtle.sign('Ed25519', key, new TextEncoder().encode(message));
-      claim.workerSignature = btoa(String.fromCharCode(...new Uint8Array(signature)))
-        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    }
-    return json(res.status, claim);
+    const payload = await res.json<WhaleIslandClaimResponse>();
+    return json(res.status, payload);
   } catch (e) {
     console.error('whale-island claim failed', e instanceof Error ? e.name : 'error', { stage, category: failureCategory(e) });
     return json(503, { error: 'registry_unavailable' });

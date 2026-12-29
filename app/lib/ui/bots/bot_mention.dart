@@ -42,7 +42,7 @@ class BotMentionOption {
   final bool admin;
 }
 
-// l10n:keep engine mention token
+// l10n:keep
 const mentionEveryone = '所有人';
 
 class BotMentionController extends ChangeNotifier {

@@ -22,7 +22,6 @@ function titles(app, head, completed, ssh) {
   else if (completed) mark = '✓';
 
   const agent = clean(head.agent);
-  // The sidebar may fall back to the first prompt. Never copy that fallback to the OS title.
   const title = !log.title && head.title === log.firstPrompt ? undefined : head.title;
   const name = compact ? 'Compacting' : clean(title) || folder;
   const tab = home ? join(remote, 'PUA') : join(remote, agent, name);
@@ -30,7 +29,6 @@ function titles(app, head, completed, ssh) {
   return {
     text: (spin ? '' : mark + ' ') + clean(tab),
     spin,
-    // Window names are also interpreted by tmux as formats and command arguments.
     inner: mark + ' ' + Array.from(clean(window).replace(/[#;]/g, '')).slice(0, 26).join(''),
   };
 }
@@ -50,7 +48,6 @@ export class WindowTitle {
       this.done = false;
       clearTimeout(this.timeout);
     }
-    // Only a live edit can signal completion. Replayed history is already read.
     if (app.log.finished && edits?.some(([, row]) => row.kind === 'completion')) {
       this.done = true;
       clearTimeout(this.timeout);

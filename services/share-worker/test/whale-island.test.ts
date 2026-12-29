@@ -1,4 +1,3 @@
-import { createPrivateKey, createPublicKey, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -38,8 +37,6 @@ import { SqliteDoStorage } from './sqlite-do-storage';
 const ORIGIN = 'https://go.chimneys.ai';
 const T0 = Date.parse('2026-12-07T10:00:00.000Z');
 const SAMPLE_SALT = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-const SAMPLE_FISH_ID = 'd7a11e555b7954378658';
-const OTHER_FISH_ID = '0123456789abcdef0123';
 
 class FakeWhaleIslandNamespace {
   objects = new Map<string, { registry: WhaleIslandRegistry; storage: SqliteDoStorage }>();
@@ -90,11 +87,10 @@ function makeRegistryEnv(overrides: Record<string, unknown> = {}) {
   return { ...base, registryNs };
 }
 
-function claimRequest(token?: string, method = 'POST', fishId = SAMPLE_FISH_ID) {
+function claimRequest(token?: string, method = 'POST') {
   const headers: Record<string, string> = {};
   if (token !== undefined) headers.Authorization = token;
-  const body = method === 'POST' ? JSON.stringify({ fishId }) : undefined;
-  return new Request(`${ORIGIN}/api/island/claim`, { method, headers, body });
+  return new Request(`${ORIGIN}/api/island/claim`, { method, headers });
 }
 
 function mockGitHubFetcher(options: {
@@ -362,31 +358,6 @@ describe('verifyGitHubStargazer', () => {
 });
 
 describe('POST /api/island/claim and GET /api/island/stats', () => {
-  it('requires a JSON fishId containing exactly 20 lowercase hexadecimal characters', async () => {
-    const { env, registryNs } = makeRegistryEnv();
-    const fetcher = vi.fn(mockGitHubFetcher({}));
-    const invalid = [
-      '{', '{}', 'null', '[]', '123',
-      ...[null, 123, '', '0'.repeat(19), '0'.repeat(21), 'A'.repeat(20), 'g'.repeat(20),
-        SAMPLE_FISH_ID + '\n', ' ' + SAMPLE_FISH_ID].map(fishId => JSON.stringify({ fishId })),
-    ];
-    for (const body of invalid) {
-      const request = new Request(`${ORIGIN}/api/island/claim`, {
-        method: 'POST', headers: { Authorization: 'Bearer gho_owner' }, body,
-      });
-      const response = await claimWhaleIsland(request, env, fetcher);
-      expect(response.status, body).toBe(400);
-      expect(await response.json()).toEqual({ error: 'bad_request' });
-    }
-    expect(fetcher).not.toHaveBeenCalled();
-    expect(registryNs.objects.size).toBe(0);
-    for (const fishId of ['0'.repeat(20), 'f'.repeat(20)]) {
-      const response = await claimWhaleIsland(claimRequest('Bearer gho_owner', 'POST', fishId), env, fetcher);
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({ fishId, serialNo: 1, totalClaimed: 1 });
-    }
-  });
-
   it.each(['bearer', 'bEaReR'])('accepts %s authorization scheme without changing the GitHub token', async scheme => {
     const { env, registryNs } = makeRegistryEnv(), registry = vi.spyOn(registryNs, 'get');
     const token = 'gho_Test_token_123', changed = 'gho_test_token_123';
@@ -398,12 +369,10 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
       return upstream(url, init);
     });
     try {
-      expect(env.ISLAND_ATTEST_KEY).toBeUndefined();
       const canonical = await worker.fetch(claimRequest(`Bearer ${token}`), env, makeCtx().ctx);
       expect(canonical.status).toBe(200);
       const first = await canonical.json() as WhaleIslandClaimResponse;
-      expect(first).toMatchObject({ serialNo: 1, totalClaimed: 1, fishId: SAMPLE_FISH_ID, claimedAt: new Date(T0).toISOString() });
-      expect(first).not.toHaveProperty('workerSignature');
+      expect(first).toMatchObject({ serialNo: 1, totalClaimed: 1, claimedAt: new Date(T0).toISOString() });
       expect(seen).toEqual([[userUrl, `Bearer ${token}`], [starUrl, `Bearer ${token}`]]);
       expect(registry).toHaveBeenCalledTimes(1);
       const wrong = await worker.fetch(claimRequest(`Bearer ${changed}`), env, makeCtx().ctx);
@@ -487,8 +456,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     expect(body1.schemaVersion).toBe(1);
     expect(body1.serialNo).toBe(1);
     expect(body1.githubId).toBe(101);
-    expect(body1.fishId).toBe(SAMPLE_FISH_ID);
-    expect(body1).not.toHaveProperty('workerSignature');
     expect(body1.handle).toBe('alice');
     expect(body1.claimedAt).toBe(new Date(T0).toISOString());
     expect(body1.totalClaimed).toBe(1);
@@ -547,93 +514,17 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
     expect(JSON.stringify(statsJson)).not.toContain(saltRow.value);
   });
 
-  it('binds v2 proofs to each requested fish while retaining the permanent island', async () => {
-    const fixture = JSON.parse(readFileSync(new URL('./fixtures/fish-card/identity.json', import.meta.url), 'utf8'));
-    const privateKey = createPrivateKey({ format: 'jwk', key: {
-      kty: 'OKP', crv: 'Ed25519', x: fixture.signingKey, d: fixture.ed25519Seed,
-    } });
-    const publicKey = createPublicKey(privateKey);
-    const { env, registryNs } = makeRegistryEnv();
-    vi.stubGlobal('fetch', mockGitHubFetcher({ userBody: { id: 459, login: 'keeper' } }));
-    const claim = async (fishId = SAMPLE_FISH_ID) => {
-      const res = await worker.fetch(claimRequest('Bearer gho_owner', 'POST', fishId), env, makeCtx().ctx);
-      expect(res.status).toBe(200);
-      return await res.json() as WhaleIslandClaimResponse;
-    };
-    const keyUrl = `${ORIGIN}/api/island/v1/attest-key`;
-    const unsigned = await claim();
-    expect(unsigned.fishId).toBe(SAMPLE_FISH_ID);
-    expect(unsigned).not.toHaveProperty('workerSignature');
-    const absent = await worker.fetch(new Request(keyUrl), env, makeCtx().ctx);
-    expect(absent.status).toBe(404);
-    expect(await absent.json()).toEqual({ error: 'not_found' });
-
-    env.ISLAND_ATTEST_KEY = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64url');
-    const res = await worker.fetch(new Request(keyUrl), env, makeCtx().ctx);
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ keyId: 'island-v1', publicKey: fixture.signingKey });
-    const first = await claim();
-    const { workerSignature, ...island } = first;
-    expect(island).toEqual(unsigned);
-    expect(workerSignature).toMatch(/^[A-Za-z0-9_-]{86}$/);
-    const authentic = (proof: WhaleIslandClaimResponse, fishId = proof.fishId, hash = proof.dnaHash) => verify(
-      null, Buffer.from(`dsh.island.v2\n${proof.serialNo}\n${proof.githubId}\n${hash}\n${fishId}`),
-      publicKey, Buffer.from(proof.workerSignature!, 'base64url'),
-    );
-    expect(authentic(first)).toBe(true);
-    expect(authentic(first, OTHER_FISH_ID)).toBe(false);
-    expect(authentic(first, first.fishId, '0'.repeat(64))).toBe(false);
-    expect(verify(null, Buffer.from(`dsh.island.v1\n${first.serialNo}\n${first.githubId}\n${first.dnaHash}`),
-      publicKey, Buffer.from(workerSignature!, 'base64url'))).toBe(false);
-
-    registryNs.now = () => T0 + 86_400_000;
-    registryNs.restart();
-    const next = await claim(OTHER_FISH_ID);
-    expect(next).toMatchObject({ ...unsigned, fishId: OTHER_FISH_ID });
-    expect(next.workerSignature).not.toBe(workerSignature);
-    expect(authentic(next)).toBe(true);
-    expect(authentic(next, SAMPLE_FISH_ID)).toBe(false);
-    expect(await claim(OTHER_FISH_ID)).toEqual(next);
-    expect(await claim()).toEqual(first);
-    expect(await Promise.all([claim(), claim(OTHER_FISH_ID)])).toEqual([first, next]);
-    const legacy = await worker.fetch(new Request(`${ORIGIN}/api/island/claim`, {
-      method: 'POST', headers: { Authorization: 'Bearer gho_owner' },
-    }), env, makeCtx().ctx);
-    expect(legacy.status).toBe(200);
-    const { fishId: _, ...permanent } = unsigned;
-    expect(await legacy.json()).toEqual(permanent);
-    expect(registryNs.getInstance().storage.sql.exec('SELECT * FROM islands').toArray()).toHaveLength(1);
-  });
-
   it.each([
     { stage: 'fetch', name: 'Error', category: 'overloaded' },
     { stage: 'decode', name: 'SyntaxError', category: 'runtime' },
-    { stage: 'import', name: 'DataError', category: 'runtime' },
-    { stage: 'sign', name: 'OperationError', category: 'runtime' },
   ])('identifies $stage failures without changing the claim response', async ({ stage, name, category }) => {
-    const fixture = JSON.parse(readFileSync(new URL('./fixtures/fish-card/identity.json', import.meta.url), 'utf8'));
-    const privateKey = createPrivateKey({ format: 'jwk', key: {
-      kty: 'OKP', crv: 'Ed25519', x: fixture.signingKey, d: fixture.ed25519Seed,
-    } });
-    const secret = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64url');
-    const { env, registryNs } = makeRegistryEnv({ ISLAND_ATTEST_KEY: stage === 'import' ? 'AA' : secret });
+    const { env, registryNs } = makeRegistryEnv();
     const { registry, storage } = registryNs.getInstance();
     const registryFetch = vi.spyOn(registry, 'fetch');
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const detail = `private failure detail: gho_owner ${SAMPLE_FISH_ID}`;
+    const detail = 'private failure detail';
     if (stage === 'fetch') registryFetch.mockRejectedValueOnce(Object.assign(new Error(detail), { overloaded: true }));
     if (stage === 'decode') registryFetch.mockResolvedValueOnce(new Response('{invalid: ' + detail));
-    if (stage === 'sign') {
-      const sign = crypto.subtle.sign.bind(crypto.subtle);
-      let fail = true;
-      vi.spyOn(crypto.subtle, 'sign').mockImplementation((algorithm, key, data) => {
-        if (algorithm === 'Ed25519' && fail) {
-          fail = false;
-          return Promise.reject(new DOMException(detail, 'OperationError'));
-        }
-        return sign(algorithm, key, data);
-      });
-    }
     const claim = () => claimWhaleIsland(claimRequest('Bearer gho_owner'), env,
       mockGitHubFetcher({ userBody: { id: 459, login: 'keeper' } }));
     try {
@@ -641,22 +532,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
       expect(failed.status).toBe(503);
       expect(await failed.json()).toEqual({ error: 'registry_unavailable' });
       expect(registryFetch).toHaveBeenCalledTimes(1);
-      if (stage === 'import' || stage === 'sign') {
-        expect((await registryFetch.mock.results[0]!.value).status).toBe(200);
-        const rows = storage.sql.exec('SELECT * FROM islands').toArray();
-        expect(rows).toHaveLength(1);
-        const stats = await whaleIslandStats(new Request(`${ORIGIN}/api/island/stats`), env);
-        expect(await stats.json()).toEqual({ schemaVersion: 1, totalClaimed: 1 });
-        env.ISLAND_ATTEST_KEY = secret;
-        const retried = await claim();
-        expect(retried.status).toBe(200);
-        const proof = await retried.json() as WhaleIslandClaimResponse;
-        expect(proof).toMatchObject({ serialNo: 1, totalClaimed: 1, githubId: 459, fishId: SAMPLE_FISH_ID });
-        expect(storage.sql.exec('SELECT * FROM islands').toArray()).toEqual(rows);
-        expect(verify(null,
-          Buffer.from(`dsh.island.v2\n${proof.serialNo}\n${proof.githubId}\n${proof.dnaHash}\n${proof.fishId}`),
-          createPublicKey(privateKey), Buffer.from(proof.workerSignature!, 'base64url'))).toBe(true);
-      }
       expect(logged.mock.calls).toEqual([['whale-island claim failed', name, { stage, category }]]);
     } finally { storage.db.close(); }
   });
@@ -931,9 +806,6 @@ describe('POST /api/island/claim and GET /api/island/stats', () => {
       { name: 'BETA_GUARD', class_name: 'BetaGuard' },
       { name: 'STATS_SALT', class_name: 'StatsSalt' },
       { name: 'WHALE_ISLAND_REGISTRY', class_name: 'WhaleIslandRegistry' },
-      { name: 'OCEAN_PULSE', class_name: 'OceanPulse' },
-      { name: 'BLIND_MAILBOX', class_name: 'BlindMailbox' },
-      { name: 'FISH_MAIL_QUOTA', class_name: 'FishMailQuota' },
       { name: 'MARKET_STATS', class_name: 'MarketStats' },
     ]);
     expect(wrangler.migrations).toEqual([

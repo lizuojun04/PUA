@@ -406,12 +406,12 @@ class _DeviceBody extends StatelessWidget {
   }
 }
 
-// l10n:keep detects Chinese engine text
+// l10n:keep
 final _cjk = RegExp(r'[\u4e00-\u9fff]');
 
 String promptTitle(String? message) {
   final m = message?.toLowerCase() ?? '';
-  // l10n:keep matches the engine’s prompt wording
+  // l10n:keep
   return m.contains('url') || m.contains('redirect') || m.contains('链接') || m.contains('网址')
       ? appL10n.engineSubscriptionPasteRedirect
       : appL10n.engineSubscriptionPasteCode;

@@ -3,17 +3,17 @@ package io.github.ccch1mneyyy.dsh_app.phone
 
 object SensitiveWords {
     val confirm: List<String> = listOf(
-        // l10n:keep external UI matcher
+        // l10n:keep
         "发送", "发布", "提交", "支付", "付款", "购买", "下单", "转账", "发红包", "塞钱进红包",
-        // l10n:keep external UI matcher
+        // l10n:keep
         "删除", "清空", "卸载", "注销", "退出登录", "授权", "拨打",
     )
 
     private val irreversible = listOf(
-        "支付", "付款", "购买", "下单", "转账", "删除", "清空", "卸载", "注销", // l10n:keep external UI matcher
+        "支付", "付款", "购买", "下单", "转账", "删除", "清空", "卸载", "注销", // l10n:keep
     )
     private val nounAfter = listOf(
-        "宝", "记录", "明细", "历史", "详情", "方式", "设置", "管理", "搜索", // l10n:keep external UI matcher
+        "宝", "记录", "明细", "历史", "详情", "方式", "设置", "管理", "搜索", // l10n:keep
     )
     private val irreversibleEnglish = listOf(
         "pay", "payment", "purchase", "buy", "checkout", "transfer", "delete", "uninstall", "clear all",
@@ -34,8 +34,8 @@ object SensitiveWords {
     )).map { word -> word to wholeWords(word) }
 
     private val autoConfirm = listOf(
-        "发送", "发布", "提交", "支付", "付款", "购买", "下单", "转账", "红包", // l10n:keep external UI matcher
-        "删除", "清空", "卸载", "注销", "退出登录", "授权", "同意", "拨打", // l10n:keep external UI matcher
+        "发送", "发布", "提交", "支付", "付款", "购买", "下单", "转账", "红包", // l10n:keep
+        "删除", "清空", "卸载", "注销", "退出登录", "授权", "同意", "拨打", // l10n:keep
     )
     private val autoConfirmIdWords = setOf(
         "send", "publish", "submit", "pay", "payment", "checkout", "purchase", "buy",
@@ -59,9 +59,9 @@ object SensitiveWords {
     }
 
     private val nonActionLabels = setOf(
-        // l10n:keep external UI matcher
+        // l10n:keep
         "支付宝", "购买记录", "订单记录", "发送验证码", "获取验证码",
-        // l10n:keep external UI matcher
+        // l10n:keep
         "清空搜索历史", "搜索历史", "删除搜索记录", "领红包", "拆红包",
     )
 
@@ -89,7 +89,7 @@ object SensitiveWords {
     private val oneTimeHint = wholeWords("one-time")
 
     val secret: List<String> = listOf(
-        // l10n:keep external UI matcher
+        // l10n:keep
         "支付密码", "密码", "验证码", "校验码", "动态码", "安全码", "cvv", "cvc",
         "password", "passcode", "verification code",
     )

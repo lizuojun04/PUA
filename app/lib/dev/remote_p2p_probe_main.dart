@@ -1,4 +1,3 @@
-//   {"server": "http://10.0.2.2:8080", "email": "…", "password": "…"}
 import 'dart:convert';
 import 'dart:io';
 

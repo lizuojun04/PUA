@@ -172,7 +172,7 @@ class PhoneTaskJournal(
         private fun site(url: String) = runCatching { java.net.URI(url) }.getOrNull()
             ?.let { listOfNotNull(it.scheme, it.host).joinToString("://") }.orEmpty()
 
-        // l10n:keep agent storage result
+        // l10n:keep
         const val STORAGE_MESSAGE = "无法保存或读取手机任务记录，本次未执行。请打开 PUA，在「设置 → 手机操控」页顶部的任务记录卡片上点按钮修复（不是系统的无障碍设置页）。"
     }
 }

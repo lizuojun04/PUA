@@ -103,7 +103,7 @@ export async function importServers({ dir, anchor, access, workspaces = new Set(
               delete table[name];
               text = withoutJsonServer(raw, format, name, parsed.data);
             }
-          } catch { /* A configuration we cannot round-trip remains native. */ }
+          } catch {  }
           finally { table[name] = item; }
         }
         const merge = match && existing?.available && existing.revision === match.revision;

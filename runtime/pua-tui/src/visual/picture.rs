@@ -87,8 +87,6 @@ pub(super) fn web(src: &str) -> bool {
 
 impl Layout<'_> {
     pub fn pictures(&mut self, pictures: &mut Vec<(String, bool)>) -> rich::Lines {
-        // A linked original followed by an embedded web preview is a pair.
-        // Retain both if they differ, and let either stand in for a failed peer.
         let start = self.items.len();
         let mut marks = vec![];
         for (src, linked) in pictures.drain(..) {
@@ -113,8 +111,6 @@ impl Layout<'_> {
         let mut lines = vec![];
         for (((mark, _), d), hide) in marks.into_iter().zip(group).zip(hidden) {
             if hide {
-                // Height zero removes hidden items from the F1 carousel.
-                // Keep failures so they do not start a new download on reflow.
                 if !matches!(d.art, Some(Art::Failed(_))) {
                     d.art = None;
                 }

@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'account_state.dart';
 import 'settings_state.dart';
 
-/// DeepSeek account balance (`GET https://api.deepseek.com/user/balance`).
 class DeepSeekBalance {
   const DeepSeekBalance({
     required this.currency,

@@ -12,7 +12,6 @@ void registerThirdPartyLicenses({String? os}) {
     yield LicenseEntryWithLineBreaks(['nvim-web-devicons'], await rootBundle.loadString('assets/licenses/nvim-web-devicons.txt'));
     final unicodeNotice = await rootBundle.loadString('assets/licenses/unicode-15.0.txt');
     yield LicenseEntryWithLineBreaks(<String>['Unicode Character Database (15.0.0)'], unicodeNotice);
-    // give them; each package's own LICENSE file, verbatim.
     yield LicenseEntryWithLineBreaks(<String>[
       'jQuery',
     ], await rootBundle.loadString('assets/licenses/jquery-3.7.1-LICENSE.txt'));
@@ -60,7 +59,6 @@ const _inTheApk = <LicenseEntry>[
   LicenseEntryWithLineBreaks(<String>['AudioSwitch'], _audioSwitchNotice + _apache2),
 ];
 
-/// packages, whose own licence texts go with the runtime in the package.
 const _iconsAndData = <LicenseEntry>[
   LicenseEntryWithLineBreaks(<String>['Phosphor Icons'], _phosphorMit),
   LicenseEntryWithLineBreaks(<String>['Material Icons'], _materialIconsNotice + _apache2),
@@ -304,7 +302,6 @@ Copyright (c) 2023 LobeHub
 
 $_mitTerms''';
 
-/// only). The project ships no LICENSE file; its gemspec declares MIT.
 const _discourseEmojisMit = '''
 discourse-emojis (https://github.com/discourse/discourse-emojis)
 Discourse, author Joffrey Jaffeux

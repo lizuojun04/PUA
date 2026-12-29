@@ -60,15 +60,14 @@ it('writes independent sources and the exact accepted operation buckets', async 
   const counters = Array(13).fill(0);
   counters[0] = counters[3] = counters[8] = 1;
   const values = [0, 0, 0, 0, 0, 0, 0, 0, 20, 6];
-  const blank = { counts: Array(13).fill(0), values: Array(10).fill(0) };
   const bins = [2, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-  const body = { ...report, extra: { tavern: { counts: counters, values }, companion: blank, ssh_reconnect: bins } };
+  const body = { ...report, extra: { tavern: { counts: counters, values }, ssh_reconnect: bins } };
   expect((await post(env, body)).status).toBe(204);
   expect(v4.points.map(point => point.blobs[2])).toEqual([
     'base', 'chat_log_counts', 'chat_log_values', 'tavern_counts', 'tavern_values',
-    'companion_counts', 'companion_values', 'ssh_reconnect',
+    'ssh_reconnect',
   ]);
-  expect(v4.points[0]!.doubles[2]).toBe(63 | (1 << 10));
+  expect(v4.points[0]!.doubles[2]).toBe(15 | (1 << 10));
   expect(v4.points[4]!.doubles).toEqual(values);
   expect((await post(env, { ...body, extra: { ...body.extra, ssh_reconnect: [5, ...bins.slice(1)] } })).status).toBe(400);
 });
@@ -90,17 +89,17 @@ it('takes a switched-off daily-activity package: the base row and nothing else',
 });
 
 it.each([
-  { name: 'engine only', engine: true, kinds: [], mask: 402653247 },
-  { name: 'engine and crash', engine: true, kinds: ['crash'], mask: 939524159 },
-  { name: 'engine and anr', engine: true, kinds: ['anr'], mask: 1476395071 },
-  { name: 'engine, crash and anr', engine: true, kinds: ['crash', 'anr'], mask: 2013265983 },
-  { name: 'stability without engine', engine: false, kinds: ['onboarding_tavern', 'crash', 'anr'], mask: 1677721663 },
+  { name: 'engine only', engine: true, kinds: [], mask: 402653199 },
+  { name: 'engine and crash', engine: true, kinds: ['crash'], mask: 939524111 },
+  { name: 'engine and anr', engine: true, kinds: ['anr'], mask: 1476395023 },
+  { name: 'engine, crash and anr', engine: true, kinds: ['crash', 'anr'], mask: 2013265935 },
+  { name: 'stability without engine', engine: false, kinds: ['onboarding_tavern', 'crash', 'anr'], mask: 1677721615 },
 ])('distinguishes expected rows for $name', async ({ engine, kinds, mask }) => {
   const v4 = new FakeDataset();
   const { env } = makeEnv({ USAGE_SECRET: secret, USAGE_V4: v4 });
   const blank = { counts: Array(13).fill(0), values: Array(10).fill(0) };
   const bins = [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-  const sources = ['tavern', 'companion', ...(engine ? ['engine'] : [])];
+  const sources = ['tavern', ...(engine ? ['engine'] : [])];
   const extra = Object.fromEntries([
     ...sources.map(source => [source, blank]),
     ...kinds.map(kind => [kind, bins]),

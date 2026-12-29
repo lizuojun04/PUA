@@ -1,7 +1,5 @@
 export const MAX_LOG = 20_000;
 
-// Fold only completed, self-contained tool pairs. Prompts, media, pending calls
-// and failures must remain usable without a second round trip.
 export function compactHistory(events, instanceId) {
   const calls = new Map(), results = new Map(), folded = new Map();
   for (const event of events) {

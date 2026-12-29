@@ -3,8 +3,6 @@ use crate::{previews::Preview, viewer::Viewer};
 use lru::LruCache;
 use std::{rc::Rc, sync::Arc};
 
-// The draft id includes the host alias, session key and backend. Relative
-// Markdown paths are also scoped to the workspace that resolved them.
 #[derive(Clone, Eq, Hash, PartialEq)]
 enum Resource {
     Diagram(Kind, Arc<str>, bool),
@@ -104,8 +102,6 @@ impl Cache {
         ))
     }
 
-    // A reply can arrive after scrolling away, or while the decoder is busy.
-    // Account for it in the same budget until a visible item consumes it.
     pub(super) fn download(&mut self, src: &Arc<str>, data: &str, duration: u64) {
         let key = self.source_key(Kind::Picture, src, false);
         if !self.contains(&key) {
@@ -269,7 +265,6 @@ impl super::State {
                 changed(cwd, src, paths)
             }
         };
-        // The viewer's route applies across drafts. File changes belong to one session.
         self.visual.cache.remove_if(|key| {
             if !web && Some(&*key.draft) != draft {
                 return false;
@@ -304,7 +299,6 @@ impl super::State {
                 if d.kind != Kind::Picture || !affected(cwd, &d.src) {
                     continue;
                 }
-                // New identity rejects results from an earlier in-flight render.
                 d.src = Arc::from(&*d.src);
                 d.art = None;
                 d.fingerprint = None;

@@ -349,7 +349,6 @@ impl State {
                 if i == self.rows.len() {
                     self.rows.push(row);
                 } else if let Some(old) = self.rows.get_mut(i) {
-                    // The committed reply can replace its streaming row while a visual is loading.
                     if row.kind == "assistant" && old.kind == "assistant" {
                         row.diagrams = std::mem::take(&mut old.diagrams);
                     }

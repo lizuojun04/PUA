@@ -143,9 +143,9 @@ void main() {
       'maker': 'vivo',
       'lang': 'en',
       'engine': 'proot',
-      'counts': {'turns': 2, 'voice': 0, 'phone': 1, 'share': 0, 'gen': 0, 'plugins': 1},
+      'counts': {'turns': 2, 'voice': 0, 'phone': 1, 'share': 0, 'plugins': 1},
     });
-    expect(received[2].body['counts'], {'turns': 0, 'voice': 0, 'phone': 0, 'share': 1, 'gen': 0, 'plugins': 1});
+    expect(received[2].body['counts'], {'turns': 0, 'voice': 0, 'phone': 0, 'share': 1, 'plugins': 1});
     expect({for (final r in received) r.body['iid']}, hasLength(1));
     expect(received.first.body['iid'], matches(RegExp(r'^[A-Za-z0-9_-]{21}[AQgw]$')));
     for (final r in received) {

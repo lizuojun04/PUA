@@ -28,14 +28,14 @@ describe('local rehearsal configuration and result boundaries', () => {
 
   it('uses isolated local bindings and does not change the production configuration', () => {
     const original = config(), before = JSON.stringify(original);
-    const local = localConfig(worker, original, 'https://127.0.0.1:1234', { uploads: false, companion: true, port: 1235 });
+    const local = localConfig(worker, original, 'https://127.0.0.1:1234', { uploads: false, port: 1235 });
     expect(JSON.stringify(original)).toBe(before);
     expect(local).not.toHaveProperty('account_id');
     expect(local).not.toHaveProperty('routes');
     expect(local).not.toHaveProperty('triggers');
     expect(local).not.toHaveProperty('analytics_engine_datasets');
     expect(local).not.toHaveProperty('build');
-    expect(local.vars).toMatchObject({ WORKSHOP_GITHUB_API_URL: 'https://127.0.0.1:1234', WORKSHOP_GITHUB_CLIENT_ID: 'Iv1.local_rehearsal', WORKSHOP_UPLOAD_ENABLED: '0', WORKSHOP_COMPANION_ENABLED: '1', DL_BASE_URL: '', CN_BASE_URL: '' });
+    expect(local.vars).toMatchObject({ WORKSHOP_GITHUB_API_URL: 'https://127.0.0.1:1234', WORKSHOP_GITHUB_CLIENT_ID: 'Iv1.local_rehearsal', WORKSHOP_UPLOAD_ENABLED: '0', DL_BASE_URL: '', CN_BASE_URL: '' });
     expect(local.dev).toMatchObject({ ip: '127.0.0.1', port: 1235, local_protocol: 'https', inspector_port: 0 });
     expect(local.r2_buckets.every(bucket => bucket.remote === false && bucket.bucket_name.startsWith('local-'))).toBe(true);
     expect(local.kv_namespaces.every(namespace => namespace.remote === false && namespace.id === '0'.repeat(32))).toBe(true);

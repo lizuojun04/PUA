@@ -581,7 +581,6 @@ class _Mapper {
     return items.isEmpty ? null : {'type': type, 'items': items.take(8).toList()};
   }
 
-  /// web page (`/mmx-files/…`, `https://…`), which a card in the chat can't
   static bool _inlineImage(Object? src) => src is String && src.startsWith('data:image/');
 
   Map<String, Object?>? _image(Map raw, String path) {

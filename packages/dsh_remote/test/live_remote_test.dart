@@ -1,4 +1,3 @@
-//   DSH_REMOTE_LIVE_SERVER=http://127.0.0.1:8080 DSH_REMOTE_LIVE_EMAIL=you@example.test \
 @Tags(['live'])
 library;
 

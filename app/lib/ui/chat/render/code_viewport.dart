@@ -83,8 +83,6 @@ class _CodeViewportState extends State<CodeViewport> {
   Widget build(BuildContext context) {
     Widget body = widget.child;
     if (!widget.wrap) {
-      // Keep mouse selection and native Shift+wheel. The explicit thumb also
-      // works on a mouse with no horizontal wheel, even inside a tall well.
       Widget scroll(Widget child) => HorizontalEdgeFade(
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),

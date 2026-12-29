@@ -1,5 +1,3 @@
-// Opt in with an absolute path to a real Codex CLI. Never use the user's daemon,
-// credentials or threads. Injecting history does not start a model turn.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';

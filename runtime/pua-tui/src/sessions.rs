@@ -92,7 +92,6 @@ fn badge(status: &str, fallback: &'static str) -> Span<'static> {
     }
 }
 
-// Search menus carry the original status glyph in the label, unlike table rows.
 pub fn choice_label(label: &str) -> Option<Vec<Span<'static>>> {
     let (prefix, rest) = label.split_once(' ')?;
     let &(status, glyph, _) = STATUS.iter().find(|&&(_, glyph, _)| glyph == prefix)?;

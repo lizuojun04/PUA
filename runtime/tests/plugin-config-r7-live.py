@@ -3,7 +3,7 @@
 import argparse, pathlib, tempfile, json, hashlib, os, shutil, subprocess, time, re
 import http.cookiejar, urllib.request, urllib.error, concurrent.futures, signal
 p=argparse.ArgumentParser()
-for name in ['prefix','bridge','media','image-size','out']:p.add_argument('--'+name,required=True,type=pathlib.Path)
+for name in ['prefix','bridge','out']:p.add_argument('--'+name,required=True,type=pathlib.Path)
 p.add_argument('--port',type=int,default=39307);p.add_argument('--mode',choices=['full','optional-profile'],default='full');a=p.parse_args();here=pathlib.Path(__file__).resolve().parent
 prefix=a.prefix.resolve();a.out.mkdir(parents=True,exist_ok=True);run=pathlib.Path(tempfile.mkdtemp(prefix='run-',dir=a.out.resolve()));private=run/'private';private.mkdir();evidence=run/'evidence';evidence.mkdir()
 home=private/'home';profile=home/'profiles/web';(profile/'node_modules').mkdir(parents=True);workspace=private/'workspace';workspace.mkdir();agents=private/'agents';agents.mkdir()
@@ -11,27 +11,26 @@ fixture=private/'fixture';fixture.mkdir();(fixture/'node_modules').symlink_to(pr
 (fixture/'locale').mkdir();(fixture/'locale/en.json').write_text(json.dumps({'meta':{'title':'Module title must not win'}}));(fixture/'locale/zh.json').write_text(json.dumps({'meta':{'title':'不是本轮列表标题'}}))
 (fixture/'package.json').write_text(json.dumps({'name':'wave10-r7-fixture','version':'1.0.0','type':'module','exports':{'.':'./index.mjs','./package.json':'./package.json','./locale/en.json':'./locale/en.json','./locale/zh.json':'./locale/zh.json'}}))
 observer=private/'observer';observer.mkdir();(observer/'node_modules').symlink_to(prefix/'node_modules',target_is_directory=True);shutil.copyfile(here/'plugin-config-r7-observer.mjs',observer/'index.mjs')
-media=private/'dsh-media';shutil.copytree(a.media.resolve(),media,ignore=shutil.ignore_patterns('node_modules','test'));(media/'node_modules').mkdir();(media/'node_modules/@deepseek-ai').symlink_to(prefix/'node_modules/@deepseek-ai',target_is_directory=True);(media/'node_modules/image-size').symlink_to(a.image_size.resolve(),target_is_directory=True)
-for name,target in [('wave10-r7-fixture',fixture),('dsh-media',media)]:(profile/'node_modules'/name).symlink_to(target,target_is_directory=True)
+for name,target in [('wave10-r7-fixture',fixture)]:(profile/'node_modules'/name).symlink_to(target,target_is_directory=True)
 (profile/'node_modules/wave10-core-alias').symlink_to(prefix/'node_modules/@deepseek-ai/dsh-sandbox-policy',target_is_directory=True)
 mcp=private/'synthetic-mcp.mjs';shutil.copyfile(here/'plugin-config-r7-mcp.mjs',mcp);mcp_record=private/'mcp-processes.jsonl'
 raw={'title':'normal','count':1,'explicit':'SYNTHETIC_R6_EXPLICIT','nil':None,'empty':'','bool':False,'zero':0,'equal':'SYNTHETIC_R6_DEFAULT','boundary':'','structEmpty':{},'structArray':[],'structUnknown':{'unused':'public'},'structNonempty':{'token':'SYNTHETIC_R6_EXPLICIT'}}
 bundle_dirs={}
 def bundle(name,rows,title=None):
  d=private/name;d.mkdir();(d/'node_modules').symlink_to(profile/'node_modules',target_is_directory=True);(d/'index.mjs').write_text('export function apply(){}\n')
- package={'name':name,'version':'1.0.0','type':'module','exports':{'.':'./index.mjs','./package.json':'./package.json','./cordis.patch.yml':'./cordis.patch.yml','./locale/*.json':'./locale/*.json'},'dependencies':{'wave10-r7-fixture':'file:'+str(fixture),'dsh-media':'file:'+str(media)},'dsh':{'bundle':{'patch':'./cordis.patch.yml'}}}
+ package={'name':name,'version':'1.0.0','type':'module','exports':{'.':'./index.mjs','./package.json':'./package.json','./cordis.patch.yml':'./cordis.patch.yml','./locale/*.json':'./locale/*.json'},'dependencies':{'wave10-r7-fixture':'file:'+str(fixture)},'dsh':{'bundle':{'patch':'./cordis.patch.yml'}}}
  (d/'package.json').write_text(json.dumps(package));(d/'cordis.patch.yml').write_text(json.dumps([{'insert':rows}]))
  if title:
   (d/'locale').mkdir()
   for lang,value in title.items():(d/'locale'/f'{lang}.json').write_text(json.dumps({'meta':{'title':value}}))
  (profile/'node_modules'/name).symlink_to(d,target_is_directory=True);bundle_dirs[name]=d;return d
 main_rows=[{'id':id,'name':'wave10-r7-fixture','config':raw if id=='normal' else {'count':1}}for id in ['normal','home-covered','home-same','cli-covered','flag-only','ambiguous','race']]
-main_rows += [{'id':'dsh-media','name':'dsh-media'},{'id':'core-alias','name':'wave10-core-alias','disabled':True}]
+main_rows += [{'id':'core-alias','name':'wave10-core-alias','disabled':True}]
 bundle('wave10-r7-bundle',main_rows,{'en':'R7 installed bundle','zh':'R7 自装套件'})
 bundle('wave10-r7-disabled',[{'id':'disabled-owner','name':'wave10-r7-fixture'}])
 bundle('wave10-r7-duplicate',[{'id':'ambiguous','name':'wave10-r7-fixture'}])
 bundle('wave10-r7-error',[{'id':'error-entry','name':'wave10-r7-fixture','config':{'count':1}}])
-manifest=profile/'package.json';manifest_value={'name':'own-r7-profile','version':'1.0.0','private':True,'dependencies':{**{name:'file:'+str(d)for name,d in bundle_dirs.items()},'wave10-r7-fixture':'file:'+str(fixture),'dsh-media':'file:'+str(media)},'dsh':{'profile':{'bundles':['@deepseek-ai/dsh-base','@deepseek-ai/dsh-web-app','@deepseek-ai/dsh-experimental-voice-input-bundle','@deepseek-ai/dsh-experimental-session-search','wave10-r7-bundle','wave10-r7-error']}}}
+manifest=profile/'package.json';manifest_value={'name':'own-r7-profile','version':'1.0.0','private':True,'dependencies':{**{name:'file:'+str(d)for name,d in bundle_dirs.items()},'wave10-r7-fixture':'file:'+str(fixture)},'dsh':{'profile':{'bundles':['@deepseek-ai/dsh-base','@deepseek-ai/dsh-web-app','@deepseek-ai/dsh-experimental-voice-input-bundle','@deepseek-ai/dsh-experimental-session-search','wave10-r7-bundle','wave10-r7-error']}}}
 manifest.write_text(json.dumps(manifest_value))
 optional_copy=None
 if a.mode=='optional-profile':
@@ -104,7 +103,6 @@ def first(op,stage):
   assert entries[id]['label']==bundles['@deepseek-ai/dsh-experimental-voice-input-bundle']['meta']['title'];get(op,stage,id)
  assert entries['speech-to-text']['writable'];assert not entries['speech-to-text-sensevoice']['writable']and entries['speech-to-text-sensevoice']['reason']=='overridden'
  view=get(op,stage);assert {'.'.join(x['path']):x['configured']for x in view['secrets']}=={'explicit':True,'absent':False,'nil':False,'empty':False,'bool':True,'zero':True,'equal':True,'parent.secret':False,'composite.right':False,'rows.0.secret':False,'boundary':False,'structEmpty':False,'structArray':False,'structUnknown':False,'structNonempty':False}
- media_view=get(op,stage,'dsh-media');assert len(media_view['secrets'])==4 and all(not x['configured']for x in media_view['secrets'])
  assert snapshot('after-reads')==before
  assert entries['ambiguous']['configurable']and entries['ambiguous']['bundle']=='wave10-r7-bundle'
  denied=['webserver','connection','credentials','sandbox-policy','fs-sandbox','approval','system-prompt','dsh-app-phone','bare-overlay','home-insert','cli-insert','disabled-owner','core-alias','optional-session-query-sqlite']
@@ -127,7 +125,6 @@ def first(op,stage):
  v=get(op,stage,'speech-to-text');assert post(op,stage,'speech-to-text',v,[{'op':'set','path':['language'],'value':'zh'}])[0]==200
  v=get(op,stage);assert post(op,stage,'normal',v,[{'op':'set','path':['count'],'value':5},{'op':'set','path':['live'],'value':'persisted-live'}])[0]==200
  assert post(op,stage,'normal',v,[{'op':'set','path':['count'],'value':6}])[0]==409
- assert post(op,stage,'dsh-media',get(op,stage,'dsh-media'),[{'op':'set','path':['limits','maxImages'],'value':1}])[0]==200
  v=get(op,stage,'race');before_race=snapshot('before-race');old_manifest=manifest.read_bytes();before_live=next(e for e in observer_get(op,stage)['entries']if e['localId']=='race')
  request(op,stage,'/r7-observer',{'action':'hold'})
  try:
@@ -152,7 +149,7 @@ def first(op,stage):
  for method in ['DELETE','PUT']:assert request(op,stage,route,method=method)[0]==405
  snapshot('after-ordinary-writes');save('qualified-catalog.json',{'entries':catalog['entries'],'authoritativeBundles':proof['bundles']})
 def restart(op,stage):
- assert get(op,stage)['value']['count']==5 and get(op,stage)['value']['live']=='persisted-live';assert get(op,stage,'dsh-media')['value']['limits']['maxImages']==1
+ assert get(op,stage)['value']['count']==5 and get(op,stage)['value']['live']=='persisted-live'
  assert get(op,stage,'speech-to-text')['value']['language']=='zh';assert not get(op,stage,'speech-to-text-sensevoice')['writable'];assert request(op,stage,route+'/dsh-app-phone')[0]==403
  proof=observer_get(op,stage);assert all(x['preparation']['phase']=='unprepared'for x in proof['speech']['providers']);snapshot('after-restart')
 def optional_profile(op,stage):
@@ -168,7 +165,7 @@ def optional_profile(op,stage):
 try:
  if a.mode=='full':run_host('r7',first);run_host('r7-restart',restart)
  else:run_host('r7-optional-profile',optional_profile)
- save('RESULT.json',{'status':'PASS_REAL_HOST_R7','dshVersion':json.loads((prefix/'node_modules/@deepseek-ai/dsh/package.json').read_text())['version'],'mode':a.mode,'run':str(run),'httpRequests':len(audit),'ownHostsAllGone':all(x['childReaped']for x in cleanup),'mediaToolsExecuted':False,'packageManagerInvoked':False,'speechPreparationInvoked':False,'source':{'prefix':str(prefix),'bridge':str(a.bridge.resolve()),'media':str(a.media.resolve())},'limits':'Linux loopback Host; synthetic MCP peer only; no App fixture/r13 parity or Android/ABI claim'})
+ save('RESULT.json',{'status':'PASS_REAL_HOST_R7','dshVersion':json.loads((prefix/'node_modules/@deepseek-ai/dsh/package.json').read_text())['version'],'mode':a.mode,'run':str(run),'httpRequests':len(audit),'ownHostsAllGone':all(x['childReaped']for x in cleanup),'packageManagerInvoked':False,'speechPreparationInvoked':False,'source':{'prefix':str(prefix),'bridge':str(a.bridge.resolve())},'limits':'Linux loopback Host; synthetic MCP peer only; no App fixture/r13 parity or Android/ABI claim'})
  print(json.dumps({'pass':True,'run':str(run),'requests':len(audit)}),flush=True)
 except BaseException as error:save('FAILURE.json',{'type':type(error).__name__,'message':str(error)});raise
 finally:

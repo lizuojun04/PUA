@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { MAX_MOC_VERSION } from '../src/workshop';
 import { WorkshopArchive, strictJson } from '../src/workshop-archive';
 import { metadata, PREVIEW_CONTRACT, previewUrl, validPreview, type PreviewSource } from '../src/workshop-common';
 import { validatePack } from '../src/workshop-pack';
@@ -10,13 +9,10 @@ import { cropPng } from '../src/workshop-png';
 import { checkPreviewRequest, derivePreview, validatePublicPng } from '../src/workshop-preview';
 
 const directory = process.env.DSH_WORKSHOP_CONTRACT_OUT;
-const fixtures: readonly { stem: string; kind: 'pet' | 'companion'; mode?: PreviewSource; width?: number; height?: number }[] = [
+const fixtures: readonly { stem: string; kind: 'pet'; mode?: PreviewSource; width?: number; height?: number }[] = [
   { stem: 'pet', kind: 'pet' },
-  { stem: 'companion', kind: 'companion' },
   { stem: 'pet-unicode', kind: 'pet' },
-  { stem: 'companion-unicode', kind: 'companion' },
   { stem: 'pet-idle', kind: 'pet', mode: 'pet-idle', width: 2, height: 1 },
-  { stem: 'companion-preview', kind: 'companion', mode: 'companion-preview', width: 2, height: 3 },
 ];
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
@@ -29,7 +25,7 @@ for (const fixture of fixtures) it.skipIf(directory === undefined)(`accepts exac
   expect(meta.size).toBe(bytes.length);
   expect(meta.sha256).toBe(digest(bytes));
   checkPreviewRequest(bytes, meta);
-  const summary = validatePack(bytes, meta, MAX_MOC_VERSION);
+  const summary = validatePack(bytes, meta);
   expect(summary.files).toBeGreaterThan(0);
   const preview = await derivePreview(bytes, meta);
   if (fixture.mode === undefined) {
@@ -46,13 +42,9 @@ for (const fixture of fixtures) it.skipIf(directory === undefined)(`accepts exac
       width: fixture.width, height: fixture.height, pixels: fixture.width! * fixture.height!,
     });
     const zip = new WorkshopArchive(bytes, fixture.kind === 'pet' ? 256 : 1000);
-    if (fixture.kind === 'companion') {
-      expect(image).toEqual(zip.read('character/preview.png', PREVIEW_CONTRACT.maxBytes));
-    } else {
       expect([...zip.files.keys()].sort()).toEqual(['idle.png', 'pack.json']);
       expect(cropPng(image, { x: 0, y: 0, width: 2, height: 1 })).toEqual(
         new Uint8Array([100, 80, 43, 255, 140, 80, 44, 255]));
-    }
   }
   console.info(`workshop-app-contract ${JSON.stringify({ fixture: fixture.stem,
     archive: { size: bytes.length, sha256: digest(bytes) }, preview: preview?.descriptor ?? null,

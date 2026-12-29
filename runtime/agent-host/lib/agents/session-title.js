@@ -4,8 +4,6 @@ function concise(text) {
   return Array.from(text.trim().split(/\r?\n/, 1)[0].replace(/^[#*>\s]+/, '').replace(/\s+/g, ' ')).slice(0, 80).join('');
 }
 
-// A title inferred by the Host is a fallback. A late native title or a manual
-// rename always wins, including while the isolated query or disk write runs.
 export class SessionTitle {
   #controller;
   #attempted = false;
@@ -32,7 +30,6 @@ export class SessionTitle {
       live.title = event.title;
       live.titleSource = event.source ?? 'native';
       if (live.title) this.close();
-      // Some adapters only emit a title while attached and list a prompt on resume.
       if (!replay && event.type === 'session.title' && !['generated', 'user'].includes(event.source)) {
         void this.#save(event.title).catch(this.#onError);
       }
@@ -59,7 +56,6 @@ export class SessionTitle {
       if (generateTitle) generated = await generateTitle({ prompt: live.firstInput, signal });
       else if (sideQuery?.ask) generated = (await sideQuery.ask(titleTask, { signal })).answer;
     } catch {
-      // Naming must not fail the completed turn.
     }
     if (signal.aborted || live.title) return;
     const title = generated && concise(generated) || fallback;

@@ -4,8 +4,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../diagnostics/diagnostics_channel.dart';
-import '../companion/companion_voice.dart';
-import '../companion/companion_voice_source.dart';
+import '../speech/voice_output.dart';
+import '../speech/voice_output_source.dart';
 import 'deepseek_speech.dart';
 import 'speech_audio.dart';
 
@@ -457,12 +457,12 @@ class SpeakerOut implements SpeechOut {
     _sub = _speaker.events.listen(_heard);
   }
 
-  final CompanionSpeaker _speaker;
+  final SpeechOutputSpeaker _speaker;
 
   final void Function(bool playing)? onPlaying;
   final _chunker = SpeechChunker(first: 8, target: 60, max: 200);
   final _events = StreamController<SpeechOutEvent>.broadcast();
-  late final StreamSubscription<CompanionVoiceEvent> _sub;
+  late final StreamSubscription<SpeechOutputEvent> _sub;
   final _open = <String>{};
   final _lineText = <String, String>{};
   final _saidLines = <String>[];
@@ -516,10 +516,10 @@ class SpeakerOut implements SpeechOut {
     }
   }
 
-  void _heard(CompanionVoiceEvent event) {
+  void _heard(SpeechOutputEvent event) {
     if (!_open.contains(event.id)) return;
     switch (event.type) {
-      case CompanionVoiceEventType.start:
+      case SpeechOutputEventType.start:
         if (!_started) {
           unawaited(const DiagnosticsChannel().recordVoiceStage('playback_started'));
           _started = true;
@@ -527,9 +527,9 @@ class SpeakerOut implements SpeechOut {
         }
         onPlaying?.call(true);
         _animate(event.loudness);
-      case CompanionVoiceEventType.done || CompanionVoiceEventType.stopped || CompanionVoiceEventType.error:
-        if (event.type == CompanionVoiceEventType.error) _failed++;
-        if (event.type == CompanionVoiceEventType.done) _saidLines.add(_lineText[event.id] ?? '');
+      case SpeechOutputEventType.done || SpeechOutputEventType.stopped || SpeechOutputEventType.error:
+        if (event.type == SpeechOutputEventType.error) _failed++;
+        if (event.type == SpeechOutputEventType.done) _saidLines.add(_lineText[event.id] ?? '');
         _open.remove(event.id);
         _release();
         if (_open.isEmpty) {
@@ -539,9 +539,9 @@ class SpeakerOut implements SpeechOut {
             _close(_failed == _said ? const SpeechOutFailed('voice') : const SpeechOutDone());
           }
         }
-      case CompanionVoiceEventType.range:
+      case SpeechOutputEventType.range:
         if (!_events.isClosed) _events.add(SpeechOutLevel(0.4 + Random().nextDouble() * 0.4));
-      case CompanionVoiceEventType.fallback:
+      case SpeechOutputEventType.fallback:
         break;
     }
   }
@@ -592,15 +592,15 @@ class SpeakerOut implements SpeechOut {
 }
 
 SpeechOut speechOutFor(
-  CompanionVoiceSettings settings, {
+  SpeechOutputSettings settings, {
   required DeepSeekSpeechResolver deepseek,
   required SpeechAudio audio,
-  required CompanionSpeaker speaker,
+  required SpeechOutputSpeaker speaker,
   bool call = false,
   bool levels = false,
   DeepSeekSpeechFailure Function()? gap,
 }) {
-  if (settings.source == CompanionVoiceSource.deepseek) {
+  if (settings.source == SpeechOutputSource.deepseek) {
     return DeepSeekOut(deepseek, audio, voice: settings.deepseekVoice, call: call, levels: levels, gap: gap);
   }
   speaker.settings = settings;

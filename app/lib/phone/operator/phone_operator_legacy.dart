@@ -39,7 +39,7 @@ class PhoneOperatorToolOutput {
   final String? partialInputAcknowledgedOn;
   final bool? targetSensitive, expectMetAtDispatch;
   final List<String> userInterjections;
-  String get directNotice => userInterjections.map((text) => '用户插话：「$text」').join('\n\n'); // l10n:keep native receipt
+  String get directNotice => userInterjections.map((text) => '用户插话：「$text」').join('\n\n'); // l10n:keep
   final int? screenBodyOffset;
 
   String get screenBody => text.substring(screenBodyOffset ?? 0);
@@ -66,7 +66,7 @@ class PhoneOperatorLegacy {
 
   PhoneOperatorScreen? _lastVisualRead;
 
-  // l10n:keep-begin native observation protocol
+  // l10n:keep-begin
   bool _weak(_Frame frame) => const LineSplitter()
       .convert(frame.text)
       .contains(
@@ -145,7 +145,7 @@ class PhoneOperatorLegacy {
     required bool background,
   }) async {
     if (task.isCancelled) return PhoneOperatorStepResult(PhoneOperatorOutcome.stopped, before);
-    // l10n:keep-begin native open result
+    // l10n:keep-begin
     try {
       final output = await call('openPackage', {'app': package, if (background) 'background': true});
       final notice = output.directNotice;
@@ -204,7 +204,7 @@ class PhoneOperatorLegacy {
     // l10n:keep-end
   }
 
-  // l10n:keep-begin native tool replies and model-facing results
+  // l10n:keep-begin
   Future<PhoneOperatorStepResult> _observe(
     PhoneOperatorToolOutput output,
     PhoneOperatorCancellation task,

@@ -47,8 +47,6 @@ impl Diagram {
                 } else {
                     height.max(1)
                 };
-                // Kitty stretches placements to whole cells. Pad the thumbnail
-                // when rounding changes the aspect, keeping the original for F1.
                 let (tw, th) = (
                     (2. * width as f32 * cw).round() as u32,
                     (2. * height as f32 * ch).round() as u32,
@@ -95,8 +93,6 @@ impl Layout<'_> {
         self.insert(src, kind, true)
     }
 
-    // Reserve the full rectangle before row alignment. The top-left marker is
-    // resolved after wrapping, quoting and list indentation have fixed x/y.
     pub fn expand_cell(&mut self, line: Line<'static>) -> Lines {
         if !line.spans.iter().any(placeholder) {
             return vec![line];

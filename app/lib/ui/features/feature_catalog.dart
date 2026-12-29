@@ -287,7 +287,7 @@ final featureSections = <FeatureSection>[
       summary: (l10n) => l10n.catalogVoiceInputSummary,
       icon: AppIcons.voice,
       action: _backToChat,
-      // l10n:keep DSH Web plugin title aliases used for deep-link matching
+      // l10n:keep
       web: const DshWebTarget(pluginItem: ['语音输入', 'Voice input']),
     ),
   ]),

@@ -9,7 +9,7 @@ object SessionSearchGuest {
     private const val WEB_PATCH_ARG = "--patch /etc/dsh-app/dsh-web.patch.yml"
     private const val DSH_WEB = "/usr/local/bin/dsh web"
 
-    // l10n:keep guest config comment
+    // l10n:keep
     val PATCH_YAML = """# dsh-app: message search (搜索对话). The PUA App rewrites this file at every engine start and
 # passes it with --patch on normal launches (never in safe mode). Edits do not survive.
 - id: session-query-sqlite

@@ -124,7 +124,7 @@ class PhoneOperatorResult {
   final List<String> warnings;
   final PhoneOperatorScreen screen;
 
-  // l10n:keep tool result for the calling model
+  // l10n:keep
   String get message {
     final status = completed
         ? '已完成：$goal\n证据：\n${evidence.join('\n')}'
@@ -186,7 +186,7 @@ Future<PhoneOperatorResult> runPhoneOperator({
   var consecutiveFailures = 0;
   String? openStopNotice;
   PhoneOperatorResult handoff(String reason) => PhoneOperatorResult._(false, reason, const [], context);
-  // l10n:keep-begin model handoff reasons
+  // l10n:keep-begin
   String? interrupted() {
     final reason = cancellation.isCancelled
         ? '任务已停止'

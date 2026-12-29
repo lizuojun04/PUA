@@ -2,13 +2,11 @@ import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/bots_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
-import 'package:dsh_app/state/media_generation.dart';
 import 'package:dsh_app/state/plugins_state.dart';
 import 'package:dsh_app/state/runtime_capabilities_state.dart';
 import 'package:dsh_app/ui/bots/install_card.dart';
 import 'package:dsh_app/ui/plugins/plugin_detail_sheet.dart';
 import 'package:dsh_app/ui/plugins/plugins_screen.dart';
-import 'package:dsh_app/ui/settings/media_settings_page.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,41 +73,6 @@ void main() {
     await tester.pumpWidget(testApp(home, overrides: overrides(pluginHost)));
     await tester.pumpAndSettle();
   }
-
-  group('图像与视频', () {
-    Future<void> prompt(WidgetTester tester, PluginHost pluginHost) async {
-      await pump(tester, const Scaffold(body: MediaInstallPrompt()), pluginHost);
-      ProviderScope.containerOf(tester.element(find.byType(MediaInstallPrompt)))
-          .listen(installedPluginsProvider, (_, _) {});
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('no install button, and it says why', (tester) async {
-      await prompt(tester, host());
-      expect(find.text(_zh.mediaInstallAction), findsNothing);
-      expect(find.text(_zh.marketInstallRefused), findsOneWidget);
-    });
-
-    testWidgets('no 生成 tile either, with the plugin nowhere to be got', (tester) async {
-      await prompt(tester, host());
-      final container = ProviderScope.containerOf(tester.element(find.byType(MediaInstallPrompt)));
-      expect(container.read(mediaPluginProvider), MediaPluginState.absent);
-    });
-
-    testWidgets('where installs work: as before', (tester) async {
-      await prompt(tester, host(refused: false));
-      expect(find.text(_zh.mediaInstallAction), findsOneWidget);
-      expect(find.text(_zh.marketInstallRefused), findsNothing);
-      final container = ProviderScope.containerOf(tester.element(find.byType(MediaInstallPrompt)));
-      expect(container.read(mediaPluginProvider), MediaPluginState.installable);
-    });
-
-    testWidgets('installed and off keeps its way to the plugin pages', (tester) async {
-      carrier.handlers['pluginManager/listBundles'] = (_) => [bundleJson('@pua/media', enabled: false)];
-      await prompt(tester, host());
-      expect(find.text(_zh.mediaInstallAction), findsOneWidget);
-    });
-  });
 
   group('a plugin\'s own sheet', () {
     PluginBundle removable() => PluginBundle.fromJson(bundleJson('some-plugin', removable: true));

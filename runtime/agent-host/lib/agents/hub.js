@@ -586,7 +586,6 @@ export class AgentHub {
         detection = facts;
       }
       if (!enabled) {
-        // Never launch a disabled binary, including for version probes.
         const found = detection ?? this.#locateFast(backend, module, envSnapshot);
         detection = { ...found, installed: found.installed || (found.cliFound && found.status === 'checking'), status: 'disabled' };
       } else if (selected && !cacheFresh && !backend.bundled) {
@@ -1441,8 +1440,6 @@ export class AgentHub {
       .filter(job => !backendId || job.backendId === backendId).map(job => job.done));
   }
 
-  // A mutation fences subsequent opens of this key. Different sessions can
-  // launch independently, but maintenance must still drain the whole backend.
   #serialize(backendId, key, run, share = false) {
     const prior = this.#operations.get(key);
     if (share && prior?.share) return prior.result;

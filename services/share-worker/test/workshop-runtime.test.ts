@@ -15,7 +15,7 @@ it('enforces full PNG/ZIP/DEFLATE bounds inside local workerd', async () => {
       try {
         const bytes = new Uint8Array(await request.arrayBuffer());
         const path = new URL(request.url).pathname;
-        const result = path === '/pack' ? validatePack(bytes, JSON.parse(decodeURIComponent(request.headers.get('X-Synthetic-Metadata'))), 6)
+        const result = path === '/pack' ? validatePack(bytes, JSON.parse(decodeURIComponent(request.headers.get('X-Synthetic-Metadata'))))
           : path === '/deflate' ? inflate(bytes, 3).length : validatePng(bytes);
         return Response.json({ok:true,result});
       } catch(e) { return Response.json({ok:false,code:e.code ?? 'unknown'}); }

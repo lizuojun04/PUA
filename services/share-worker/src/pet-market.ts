@@ -1,11 +1,11 @@
 import type { Env } from './env';
-import { COMMON, matchesEtag, matchesIfRange, parseHttpDate, parseRange, serveObject, validators, type Ctx } from './files';
+import { COMMON, matchesEtag, serveObject, type Ctx } from './files';
 import { marketSource } from './market';
 import {
-  type Catalog, type CatalogKind, type PetEntry, type AdapterEntry, INDEX_CAP,
-  entries, entryId, revoked, validateAdapter, withdrawalKey,
+  type Catalog, type CatalogKind, type PetEntry, INDEX_CAP,
+  entries, entryId, revoked, withdrawalKey,
 } from './pet-catalog';
-import { failureCode, mirrorAsset, PetMarketError, readBounded, readStoredJson, upstream, type MarketAsset, type StoredJson } from './pet-market-io';
+import { failureCode, mirrorAsset, PetMarketError, readBounded, upstream, type MarketAsset } from './pet-market-io';
 import { loadPublication, nextPublication, parseCatalog, publicationKey } from './pet-market-state';
 import { resumeStage, saveStage, STAGE_ASSETS } from './pet-market-stage';
 
@@ -24,9 +24,8 @@ function remember(env: Env, kind: CatalogKind, value: Snapshot): void {
   if (!saved) memory.set(env, saved = new Map());
   saved.set(kind, { text: value.text, catalog: value.catalog, etag: value.etag });
 }
-function assets(entry: PetEntry | AdapterEntry): [MarketAsset, string][] {
-  return 'id' in entry ? [[entry, 'application/zip'], [entry.preview.png, 'image/png'], [entry.preview.gif, 'image/gif']]
-    : [[entry, 'application/json; charset=utf-8']];
+function assets(entry: PetEntry): [MarketAsset, string][] {
+  return [[entry, 'application/zip'], [entry.preview.png, 'image/png'], [entry.preview.gif, 'image/gif']];
 }
 function assertForward(previous: Snapshot | null, candidate: { text: string; catalog: Catalog }): void {
   const timestamp = Date.parse(candidate.catalog.generatedAt);
@@ -65,14 +64,14 @@ export async function publishPetCatalog(env: Env, kind: CatalogKind, budget = tr
   assertForward(previous, candidate);
   const unchanged = previous?.text === candidate.text;
   const stateText = nextPublication(previous, candidate, kind);
-  const pending = entries(candidate.catalog).flatMap(entry => assets(entry).map(([asset, type]) => ({ entry, asset, type })));
+  const pending = entries(candidate.catalog).flatMap(entry => assets(entry).map(([asset, type]) => ({ asset, type })));
   const stage = await resumeStage(env, kind, candidate.text, base, previous?.etag ?? null, pending.length);
   let cursor = stage.cursor;
   try {
     const stop = Math.min(cursor + STAGE_ASSETS, pending.length);
     for (; cursor < stop; cursor++) {
-      const { entry, asset, type } = pending[cursor]!;
-      await mirrorAsset(env, base, asset, type, 'moc' in entry ? v => validateAdapter(v, entry.moc) : undefined, budget);
+      const { asset, type } = pending[cursor]!;
+      await mirrorAsset(env, base, asset, type, budget);
     }
     if (cursor < pending.length) throw new PetMarketError('stage-budget');
   } catch (error) {
@@ -89,22 +88,16 @@ export async function publishPetCatalog(env: Env, kind: CatalogKind, budget = tr
   remember(env, kind, { ...candidate, etag: result.httpEtag });
 }
 export async function publishPetMarket(env: Env): Promise<void> {
-  const budget = transferBudget();
-  const failures: string[] = [];
-  for (const kind of ['pets', 'adapters'] as const) {
-    try { await publishPetCatalog(env, kind, budget); }
-    catch (error) {
-      const code = failureCode(error);
-      failures.push(`${kind}=${code}`);
-      console.error('pet market publish failed', kind, code);
-    }
+  try { await publishPetCatalog(env, 'pets'); }
+  catch (error) {
+    const code = failureCode(error);
+    console.error('pet market publish failed', 'pets', code);
+    throw new Error(`pet-market-publish-failed:pets=${code}`);
   }
-  if (failures.length) throw new Error(`pet-market-publish-failed:${failures.join(';')}`);
 }
 
 export function isPetMarketPath(path: string): boolean {
-  return path === '/market/pets.json' || path === '/market/adapters.json' ||
-    path.startsWith('/market/pets/') || path.startsWith('/market/adapters/');
+  return path === '/market/pets.json' || path.startsWith('/market/pets/');
 }
 function jsonResponse(request: Request, text: string, etag: string, stale: boolean): Response {
   const match = matchesEtag(request.headers.get('If-None-Match'), etag);
@@ -115,37 +108,6 @@ function jsonResponse(request: Request, text: string, etag: string, stale: boole
   });
 }
 
-function adapterResponse(request: Request, value: StoredJson): Response {
-  const h = new Headers({ ...headers, ETag: value.etag, 'Last-Modified': value.uploaded.toUTCString(),
-    'Cache-Control': 'public, max-age=300', 'Accept-Ranges': 'bytes', 'X-Cache': 'MISS' });
-  const conditions = validators(request);
-  const tags = conditions?.get('If-None-Match') ?? null;
-  const modified = conditions?.get('If-Modified-Since') ?? null;
-  const date = parseHttpDate(modified);
-  const match = tags !== null
-    ? matchesEtag(tags, value.etag)
-    : date !== null && Math.floor(value.uploaded.getTime() / 1000) * 1000 <= date;
-  if (match) return new Response(null, { status: 304, headers: h });
-  const head = request.method === 'HEAD', size = value.bytes.length;
-  let range = head ? null : parseRange(request.headers.get('Range'));
-  const ifRange = range ? request.headers.get('If-Range') : null;
-  if (ifRange !== null && !matchesIfRange(ifRange, value.etag, h.get('Last-Modified'), true)) range = null;
-  if (range) {
-    const start = 'suffix' in range ? Math.max(0, size - range.suffix) : range.offset ?? 0;
-    const end = 'suffix' in range || range.length === undefined ? size - 1 : Math.min(size - 1, start + range.length - 1);
-    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= size || end < start) {
-      const response = failure(416, 'range_not_satisfiable');
-      response.headers.set('Content-Range', `bytes */${size}`);
-      return response;
-    }
-    h.set('Content-Range', `bytes ${start}-${end}/${size}`);
-    h.set('Content-Length', String(end - start + 1));
-    return new Response(value.bytes.slice(start, end + 1), { status: 206, headers: h });
-  }
-  h.set('Content-Length', String(size));
-  return new Response(head ? null : value.bytes, { status: 200, headers: h });
-}
-
 export async function petMarket(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const path = new URL(request.url).pathname, head = request.method === 'HEAD';
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: {
@@ -153,12 +115,10 @@ export async function petMarket(request: Request, env: Env, ctx: Ctx): Promise<R
     'Access-Control-Allow-Headers': 'If-None-Match, If-Modified-Since, Range, If-Range', 'Access-Control-Max-Age': '300',
   } });
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD, OPTIONS' } });
-  const kind: CatalogKind = path.startsWith('/market/pets') ? 'pets' : 'adapters';
+  const kind: CatalogKind = 'pets';
   const isIndex = path === `/market/${kind}.json`;
-  const lookup = /^\/market\/adapters\/([a-f0-9]{64})\.json$/.exec(path);
   const petFile = /^\/market\/pets\/([a-z0-9-]{1,40})\/([^/]{1,80})\/[a-f0-9]{64}\.(zip|png|gif)$/.exec(path);
-  const adapterFile = /^\/market\/adapters\/([a-f0-9]{64})\/[a-f0-9]{64}\.json$/.exec(path);
-  if (!isIndex && !lookup && !petFile && !adapterFile) return failure(404, 'not_found', head);
+  if (!isIndex && !petFile) return failure(404, 'not_found', head);
   let value: Snapshot | null, stale = false;
   try {
     value = await loadPublication(env, kind);
@@ -173,13 +133,6 @@ export async function petMarket(request: Request, env: Env, ctx: Ctx): Promise<R
   if (isIndex) return jsonResponse(request, value.text, value.etag, stale);
   if (stale) return failure(503, 'catalog_unavailable', head);
   const catalog = value.catalog;
-  if (lookup) {
-    const entry = entries(catalog).find(e => entryId(e) === lookup[1]);
-    if (!entry) return failure(revoked(catalog, lookup[1]!) ? 410 : 404, revoked(catalog, lookup[1]!) ? 'withdrawn' : 'not_found', head);
-    try { await readStoredJson(env, entry, v => validateAdapter(v, lookup[1]!)); }
-    catch { return failure(503, 'artifact_unavailable', head); }
-    return jsonResponse(request, JSON.stringify(entry), value.etag, false);
-  }
   if (petFile && revoked(catalog, petFile[1]!, petFile[2])) return failure(410, 'withdrawn', head);
   let matched: [MarketAsset, string] | undefined;
   for (const entry of entries(catalog)) {
@@ -187,10 +140,6 @@ export async function petMarket(request: Request, env: Env, ctx: Ctx): Promise<R
     if (matched) break;
   }
   if (!matched) return failure(404, 'not_found', head);
-  if (adapterFile) {
-    try { return adapterResponse(request, await readStoredJson(env, matched[0], v => validateAdapter(v, adapterFile[1]!))); }
-    catch { return failure(503, 'artifact_unavailable', head); }
-  }
   let result: Response;
   try {
     result = await serveObject(request, { ...env, BUCKET: env.DL }, ctx, {

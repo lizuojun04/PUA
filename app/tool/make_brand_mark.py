@@ -15,7 +15,6 @@ DRAW = RES / 'drawable'
 SITE = APP.parent / 'site'
 IDS = ['hex-frame', 'prompt-arrow', 'mux-primary', 'mux-secondary']
 NAMES = ['frame', 'arrow', 'primary', 'secondary']
-# Use 58 of the visible 72 dp, keeping all six corners within Android's 66 dp safe circle.
 SCALE = 58 / 784
 INK = '#F5F7FB'
 
@@ -65,7 +64,6 @@ def vector(name, paths, mono, size):
     if size == 24:
         lines.append('    <group android:pivotX="54" android:pivotY="54" android:scaleX="1.6" android:scaleY="1.6">')
     for d, (_, alpha) in zip(paths, mono):
-        # Status icons are tinted at very small sizes. Keep the entire silhouette opaque.
         opacity = alpha if size == 108 else 1
         lines.append(f'    <path android:fillColor="#FFFFFFFF" android:fillAlpha="{opacity}" '
                      f'android:fillType="evenOdd" android:pathData="{d}"/>')
@@ -103,7 +101,6 @@ def dart(paths, palette, mono, background):
         for points in contours:
             lines.append(f'    ..addPolygon({points if name == "arrow" else "const " + points}, true)')
         lines[-1] += ';'
-    # The two hexagons have the same winding. Subtract the transparent interior.
     area = cx = cy = 0
     for i, loop in enumerate(re.findall(r'M([^Z]+)Z', ' '.join(paths))):
         points = [(float(x), float(y)) for x, y in re.findall(r'([\d.]+) ([\d.]+)', loop)]

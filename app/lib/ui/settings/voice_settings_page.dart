@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../companion/companion_voice_source.dart';
+import '../../speech/voice_output_source.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../speech/speech_audio.dart';
@@ -15,7 +15,7 @@ import '../../state/voice_model_state.dart';
 import '../../state/voice_settings.dart';
 import '../../state/voice_state.dart';
 import '../common/app_dialog.dart';
-import '../companion/companion_voice_page.dart';
+import '../speech/voice_output_page.dart';
 import '../providers/provider_widgets.dart';
 import '../speech/call/call_backdrop.dart';
 import '../shell/page_frame.dart';
@@ -32,19 +32,19 @@ String voiceModeLabel(L10n l10n, VoiceMode mode) => switch (mode) {
   VoiceMode.cloud => l10n.voiceModeCloud,
 };
 
-String speechVoiceLabel(L10n l10n, CompanionVoiceSettings? voice) => switch (voice) {
+String speechVoiceLabel(L10n l10n, SpeechOutputSettings? voice) => switch (voice) {
   null => '',
-  CompanionVoiceSettings(source: CompanionVoiceSource.deepseek, deepseekVoice: 'tide') =>
+  SpeechOutputSettings(source: SpeechOutputSource.deepseek, deepseekVoice: 'tide') =>
     '${l10n.speechVoiceDeepseek} · ${l10n.speechVoiceTideShort}',
-  CompanionVoiceSettings(source: CompanionVoiceSource.deepseek) =>
+  SpeechOutputSettings(source: SpeechOutputSource.deepseek) =>
     '${l10n.speechVoiceDeepseek} · ${l10n.speechVoiceStellaShort}',
-  CompanionVoiceSettings(source: CompanionVoiceSource.system) => l10n.companionVoiceSystem,
-  CompanionVoiceSettings(source: CompanionVoiceSource.preset) => voice.presetInfo.name,
-  CompanionVoiceSettings(source: CompanionVoiceSource.openai) => l10n.companionVoiceOpenai,
-  CompanionVoiceSettings(source: CompanionVoiceSource.custom) => l10n.companionVoiceCustom,
+  SpeechOutputSettings(source: SpeechOutputSource.system) => l10n.speechOutputSystem,
+  SpeechOutputSettings(source: SpeechOutputSource.preset) => voice.presetInfo.name,
+  SpeechOutputSettings(source: SpeechOutputSource.openai) => l10n.speechOutputOpenai,
+  SpeechOutputSettings(source: SpeechOutputSource.custom) => l10n.speechOutputCustom,
 };
 
-const voiceModelName = 'SenseVoice'; // l10n:keep model name
+const voiceModelName = 'SenseVoice'; // l10n:keep
 
 String voiceModelFailureText(L10n l10n, VoiceModelFailure? failure, {int? neededBytes}) => switch (failure) {
   VoiceModelFailure.network => l10n.voiceModelFailNetwork,
@@ -146,7 +146,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
               value: Text(speechVoiceLabel(l10n, ref.watch(speechVoiceSettingsProvider))),
               onTap: () =>
                   Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => const CompanionVoicePage())),
+                      .push(MaterialPageRoute<void>(builder: (_) => const SpeechOutputPage())),
             ),
           ],
         ),
@@ -339,13 +339,13 @@ class _CloudAsrFormState extends ConsumerState<_CloudAsrForm> {
         FormFieldGroup(
           children: [
             FormFieldBlock(
-              label: l10n.companionVoiceBase,
+              label: l10n.speechOutputBase,
               helper: l10n.voiceCloudBaseHelper,
               child: field(_base, 'https://api.siliconflow.cn/v1', url: true),
             ),
             FormFieldBlock(label: 'API Key', child: field(_key, 'sk-…', secret: true)),
             FormFieldBlock(
-              label: l10n.companionVoiceModel,
+              label: l10n.speechOutputModel,
               helper: l10n.voiceCloudModelHelper,
               child: field(_model, 'FunAudioLLM/SenseVoiceSmall'),
             ),

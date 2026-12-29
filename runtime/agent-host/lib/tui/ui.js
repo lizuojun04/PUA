@@ -103,7 +103,6 @@ export class UI {
   }
   async view(title, data, kind = 'assistant', gallery = false, asset) {
     if (asset) {
-      // Let the renderer reuse decoded pixels before reading the original over SSH.
       const show = text => this.ask({ title, view: { kind, asset, text }, gallery });
       const { step } = await show();
       return step === 'load' ? (await show(await data())).step : step;

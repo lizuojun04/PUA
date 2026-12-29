@@ -5,7 +5,7 @@ import { metadata, PREVIEW_CONTRACT, previewUrl, validPreview } from '../src/wor
 import { validatePack } from '../src/workshop-pack';
 import { cropPng, validatePng } from '../src/workshop-png';
 import { checkPreviewRequest, derivePreview, encodePreviewPng, validatePublicPng } from '../src/workshop-preview';
-import { companion, metaFor, petManifest, png, zip } from './workshop-fixtures';
+import { metaFor, petManifest, png, zip } from './workshop-fixtures';
 import { expectedCrop, PNG_FORMS, previewChunk, samplePng } from './workshop-preview-fixtures';
 
 describe('public preview pixel reconstruction', () => {
@@ -82,7 +82,7 @@ it('selects idle primary animation and its nonzero first cell in a wrapped multi
   const manifest = { ...pack, canvas: { w: 2, h: 1 }, contentBox: selected.box, animations: { other: { ...selected, sheet: 'other.png' }, rest: selected }, states: { idle: ['rest', 'other'] } };
   const bytes = zip([['wrapped/', Buffer.alloc(0)], ['wrapped/pack.json', Buffer.from(JSON.stringify(manifest))],
     ['wrapped/other.png', png(4, 2)], ['wrapped/chosen.png', encodePreviewPng(rgba, 4, 2)]]), meta = metaFor(bytes, { previewSource: 'pet-idle' });
-  checkPreviewRequest(bytes, meta); expect(validatePack(bytes, meta, 6).sheets).toBe(2);
+  checkPreviewRequest(bytes, meta); expect(validatePack(bytes, meta).sheets).toBe(2);
   const preview = (await derivePreview(bytes, meta))!;
   expect(preview.descriptor).toMatchObject({ path: previewUrl(meta, preview.descriptor.sha256), size: preview.bytes.length, width: 2, height: 1 });
   expect(cropPng(preview.bytes, { x: 0, y: 0, width: 2, height: 1 })).toEqual(expectedCrop(rgba, 4, 2, 1, 2, 1));
@@ -94,31 +94,20 @@ it.each([[513, 1, 512, 1], [4096, 1, 512, 1], [3, 700, 2, 512], [768, 512, 512, 
     const manifest = { ...pack, canvas: { w: frameW, h: frameH }, contentBox: box,
       animations: { idle: { ...pack.animations.idle, frameW, frameH, box } } };
     const bytes = zip([['pack.json', Buffer.from(JSON.stringify(manifest))], ['idle.png', png(frameW, frameH)]]), meta = metaFor(bytes);
-    expect(validatePack(bytes, meta, 6).sheets).toBe(1);
+    expect(validatePack(bytes, meta).sheets).toBe(1);
     checkPreviewRequest(bytes, meta); expect(await derivePreview(bytes, meta)).toBeUndefined();
     const withPreview = { ...meta, previewSource: 'pet-idle' as const };
     checkPreviewRequest(bytes, withPreview);
     expect((await derivePreview(bytes, withPreview))?.descriptor).toMatchObject({ width, height });
   },
 );
-it('extracts only the explicitly selected fixed companion member, preserving its exact bytes', async () => {
-  const original = new WorkshopArchive(companion(), 1000), image = samplePng(3, 4, true).bytes;
-  const bytes = zip([...original.files.keys()].map(path => [path, original.read(path, 1024 * 1024)] as [string, Uint8Array]).concat([['character/preview.png', image]]));
-  const legacy = metaFor(bytes, { kind: 'companion' }); expect(await derivePreview(bytes, legacy)).toBeUndefined();
-  const meta = { ...legacy, previewSource: 'companion-preview' as const }; checkPreviewRequest(bytes, meta); validatePack(bytes, meta, 6);
-  const preview = (await derivePreview(bytes, meta))!; expect(preview.bytes).toEqual(image); expect(preview.descriptor.size).toBe(image.length);
-});
-it('rejects an explicit companion request with no fixed preview before any PNG work', () => {
-  const bytes = companion(), meta = metaFor(bytes, { kind: 'companion', previewSource: 'companion-preview' });
-  expect(() => checkPreviewRequest(bytes, meta)).toThrow('preview_missing');
-});
 it('normalizes the choice for idempotency and validates the exact descriptor binding', () => {
   const bytes = png(), base = metaFor(bytes), declared = metadata({ ...base, previewSource: 'pet-idle', preview: { path: '/ignored' } });
   expect(declared.previewSource).toBe('pet-idle'); expect(declared).not.toHaveProperty('preview'); expect(metadata(base)).not.toHaveProperty('previewSource');
-  for (const previewSource of [null, '', 'companion-preview', 'future']) expect(() => metadata({ ...base, previewSource })).toThrow('bad_metadata');
+  for (const previewSource of [null, '', 'theme-preview', 'future']) expect(() => metadata({ ...base, previewSource })).toThrow('bad_metadata');
   const preview = { path: previewUrl(declared, base.sha256), sha256: base.sha256, size: bytes.length, width: 1, height: 1 };
   expect(validPreview(preview, declared)).toBe(true);
-  expect(validPreview({ ...preview, path: preview.path.replace('/pet/', '/companion/') }, declared)).toBe(false);
+  expect(validPreview({ ...preview, path: preview.path.replace('/pet/', '/theme/') }, declared)).toBe(false);
   expect(validPreview({ ...preview, path: 'https://example.org' + preview.path }, declared)).toBe(false);
   expect(validPreview(preview, base)).toBe(false); expect(validPreview({ ...preview, width: 513 }, declared)).toBe(false);
 });

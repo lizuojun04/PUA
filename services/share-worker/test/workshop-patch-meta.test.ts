@@ -4,7 +4,7 @@ import { CATEGORIES, metadata, validMeta } from '../src/workshop-common';
 import { STATE_KEY } from '../src/workshop-state';
 import { makeCtx, makeEnv } from './fakes';
 import { PetBucket } from './pet-market-fakes';
-import { companion, metaFor, pet } from './workshop-fixtures';
+import { metaFor, pet, petManifest } from './workshop-fixtures';
 
 const API = '/api/workshop/v1';
 const ADMIN = `${API}/admin`;
@@ -70,16 +70,13 @@ describe('Workshop controlled category validation', () => {
       expect(validMeta({ ...basePet, category: cat })).toBe(true);
       expect(metadata({ ...basePet, category: cat }).category).toBe(cat);
     }
-    for (const cat of CATEGORIES.companion) {
-      expect(validMeta({ ...basePet, kind: 'companion', category: cat })).toBe(true);
-    }
     for (const cat of CATEGORIES.theme) {
       expect(validMeta({ ...basePet, kind: 'theme', category: cat })).toBe(true);
     }
     for (const bad of ['glass', 'dsh', 'unknown', null, 123, 'AI']) {
       expect(validMeta({ ...basePet, category: bad })).toBe(false);
     }
-    expect(validMeta({ ...basePet, kind: 'companion', category: 'game' })).toBe(false);
+    expect(validMeta({ ...basePet, kind: 'theme', category: 'game' })).toBe(false);
     expect(validMeta({ ...basePet, kind: 'theme', category: 'animal' })).toBe(false);
   });
 });
@@ -113,7 +110,7 @@ describe('Workshop catalog projection and admin patch-meta', () => {
     expect(f.bucket.gets).toEqual([]);
 
     const petItem = await f.publish(pet());
-    const compItem = await f.publish(companion(), { kind: 'companion', id: 'comp-a' });
+    const whaleItem = await f.publish(pet({ ...petManifest(), id: 'whale' }), { id: 'whale' });
     const beforeState = f.state();
     const beforeSubmissionCount = beforeState.submissions.length;
     const beforeRelease = beforeState.releases[0];
@@ -122,7 +119,7 @@ describe('Workshop catalog projection and admin patch-meta', () => {
       reason: 'Batch taxonomy backfill',
       patches: [
         { submissionId: petItem.sid, category: 'game', tags: ['像素', '同人'], description: '补充简介' },
-        { submissionId: compItem.sid, category: 'dsh', title: { zh: '小肥鱼', en: 'Little Whale' } },
+        { submissionId: whaleItem.sid, category: 'animal', title: { zh: '小肥鱼', en: 'Little Whale' } },
       ],
     });
     expect(res.status).toBe(200);
@@ -138,9 +135,9 @@ describe('Workshop catalog projection and admin patch-meta', () => {
 
     const cat = await f.catalog();
     const petRow = cat.entries.find((e: any) => e.id === 'sample');
-    const compRow = cat.entries.find((e: any) => e.id === 'comp-a');
+    const whaleRow = cat.entries.find((e: any) => e.id === 'whale');
     expect(petRow).toMatchObject({ category: 'game', tags: ['像素', '同人'], description: '补充简介' });
-    expect(compRow).toMatchObject({ category: 'dsh', title: { zh: '小肥鱼', en: 'Little Whale' } });
+    expect(whaleRow).toMatchObject({ category: 'animal', title: { zh: '小肥鱼', en: 'Little Whale' } });
 
     const clearRes = await f.call(`${ADMIN}/submissions/patch-meta`, 'POST', {
       reason: 'Clear optional display fields',

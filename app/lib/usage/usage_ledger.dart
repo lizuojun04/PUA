@@ -1,25 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
 
-enum UsageCount {
-  turns,
+enum UsageCount { turns, voice, phone, share, tavern, call }
 
-  voice,
-
-  phone,
-
-  share,
-
-  gen,
-
-  tavern,
-
-  room,
-
-  call,
-}
-
-const usageCountsV3 = {UsageCount.tavern, UsageCount.room, UsageCount.call};
+const usageCountsV3 = {UsageCount.tavern, UsageCount.call};
 
 const usageContract = 3;
 
@@ -35,9 +19,9 @@ final usageCountKeys = {
 
 final usageCountKeysV3 = {...usageCountKeys, for (final c in usageCountsV3) c.name, 'tok_in', 'tok_out'};
 
-const usageCountLimits = {'turns': 5000, 'voice': 2000, 'phone': 2000, 'share': 1000, 'gen': 1000, 'plugins': 500};
+const usageCountLimits = {'turns': 5000, 'voice': 2000, 'phone': 2000, 'share': 1000, 'plugins': 500};
 
-const usageCountLimitsV3 = {'tavern': 5000, 'room': 1000, 'call': 500, 'tok_in': 2000000000, 'tok_out': 200000000};
+const usageCountLimitsV3 = {'tavern': 5000, 'call': 500, 'tok_in': 2000000000, 'tok_out': 200000000};
 
 const usageAbis = {'arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'};
 

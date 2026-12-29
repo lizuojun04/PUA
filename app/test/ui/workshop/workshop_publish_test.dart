@@ -53,9 +53,9 @@ class _World {
   WorkshopPublishController Function()? publisher;
   int ids = 0;
 
-  void capabilities({bool uploads = true, bool companion = true, List<String>? previews}) =>
+  void capabilities({bool uploads = true, List<String>? previews}) =>
       client.value = WorkshopCapabilities.fromJson({
-        ...workshopCaps(uploads: uploads, companion: companion, account: authAccount.toString()),
+        ...workshopCaps(uploads: uploads, account: authAccount.toString()),
         'kinds': ['pet', 'theme'],
         if (previews != null)
           'preview': {

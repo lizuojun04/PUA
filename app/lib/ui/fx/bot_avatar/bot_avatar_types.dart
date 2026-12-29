@@ -22,7 +22,6 @@ enum BotAvatarType {
   pebble,
   puddle;
 
-  /// The author's preset for this type: label, colour, where the face sits.
   BotAvatarPreset get preset => botAvatarPresets[this]!;
 }
 

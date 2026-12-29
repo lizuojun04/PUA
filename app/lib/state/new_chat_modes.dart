@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'hosts_state.dart' show HostRef;
 import 'models_state.dart' show modelSelectionScopeProvider;
 
-const hiddenNewChatPresets = {'pua-companion-full', 'pua-diagnostics'};
+const hiddenNewChatPresets = {'pua-diagnostics'};
 
 List<AgentPresetInfo> newChatPresets(List<AgentPresetInfo>? all) => [
   for (final preset in all ?? const <AgentPresetInfo>[])

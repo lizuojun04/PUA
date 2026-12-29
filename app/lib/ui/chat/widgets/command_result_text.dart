@@ -17,7 +17,7 @@ String? commandResultCopy(CommandNotice notice) {
       return _plan[text];
     case 'permission':
       String name(String value) =>
-          // l10n:keep Strip a legacy suffix from permission display text.
+          // l10n:keep
           permissionName(value).replaceAll('（实验性）', '');
       final selected = RegExp(r'^preset ([\w.-]+)$').firstMatch(text);
       if (selected != null) {

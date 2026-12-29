@@ -10,7 +10,6 @@ import 'dart:typed_data';
 import 'agents_api.dart';
 import 'background_session_read.dart';
 import 'carrier.dart';
-import 'companion_auxiliary_api.dart';
 import 'session_activation.dart';
 import 'connection.dart';
 import 'endpoint_compat.dart';
@@ -139,7 +138,6 @@ final class SessionControlProjection extends SessionControlUpdate {
   final int seq;
 }
 
-/// final client = await DshClient.connect(launchUrl: 'http://127.0.0.1:3080/?token=...');
 class DshClient {
   DshClient(
     DshConnection connection, {
@@ -165,7 +163,6 @@ class DshClient {
   }) : rpc = DshRpc(carrier),
        mux = DshMux(carrier, options: muxOptions);
 
-  /// [launchUrl] accepts the `dsh web: http://...?token=...` line.
   static Future<DshClient> connect({
     Uri? baseUri,
     String? token,
@@ -671,7 +668,6 @@ class DshClient {
         'request': {'sessionId': sessionId, 'provider': provider, 'model': model, 'reasoningEffort': ?reasoningEffort},
       }),
     );
-    invalidateCompanionAuxiliaryCapability(sessionId);
     return ModelSelectionResult(
       selected:
           ModelSelection.fromJson(value['selected']) ??

@@ -50,12 +50,6 @@ test('BLOCKER: unset restores inherited ordinary value into complete user config
  const f=fixture(graph,{inherited:{count:1,parent:{opaque:marker}},user:{count:2}});
  const result=await f.post([{op:'unset',path:['count']}]);assert.equal(result.status,200);assert.equal(f.submitted().count,1);assert.equal(f.submitted().parent.opaque,marker);
 });
-test('published media graph: writing budget preserves unrelated bundle dshHome in editor output',async()=>{
- const media=JSON.parse(readFileSync(join(fixtures,'ccch1mneyyy-dsh-media-0.2.1.json'))).schema;
- const f=fixture(media,{inherited:{dshHome:'/synthetic/bundle-home',budget:{dailyCny:10},credentials:{slot1:{apiKey:''}}}});
- const result=await f.post([{op:'set',path:['budget','dailyCny'],value:20}]);assert.equal(result.status,200);
- assert.equal(f.submitted().dshHome,'/synthetic/bundle-home');assert.equal(f.submitted().credentials.slot1.apiKey,'');
-});
 for(const type of ['any','tuple','bitset','is','lazy'])test(`unknown ${type} stays blocked before any editor write`,async()=>{
  const g=structuredClone(graph);g.refs[3]={type,meta:{default:marker}};
  const f=fixture(g,{inherited:{count:1,parent:{opaque:marker}}});

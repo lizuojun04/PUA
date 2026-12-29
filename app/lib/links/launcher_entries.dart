@@ -22,7 +22,6 @@ sealed class LauncherEntry {
       'new' => NewChatEntry(text: text),
       'voice' => NewChatEntry(voice: true, text: text),
       'screenshot' when path is String && path.startsWith('/') && !path.contains('\u0000') => ScreenshotEntry(path),
-      'chat' when sessionId is String && sessionId.startsWith('companion:') => null,
       'chat' when draftId != null && ((host != null && host != HostRef.local.encode()) ||
           draftId is! String || !_draftUuid.hasMatch(draftId)) => null,
       'chat' when sessionId is String && sessionId.isNotEmpty => OpenChatEntry(

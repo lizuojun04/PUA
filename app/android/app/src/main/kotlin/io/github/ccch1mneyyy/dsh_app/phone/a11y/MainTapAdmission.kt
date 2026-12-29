@@ -25,7 +25,7 @@ internal class MainTapAdmission<N : Any>(
 }
 
 internal fun undispatchedMainTap(long: Boolean, refusalScreen: ScreenSnapshot?): ActionResult {
-    // l10n:keep-begin native tap refusal
+    // l10n:keep-begin
     val action = if (long) "长按" else "点击"
     val next = if (refusalScreen == null) "本次未取得新读屏，请先用 screen 读取当前屏幕后重新选择。"
         else "请按本次读屏重新选择。"

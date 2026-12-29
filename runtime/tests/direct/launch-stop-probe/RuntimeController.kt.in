@@ -5,11 +5,6 @@ import android.os.MainQueue
 import java.util.ArrayDeque
 import java.util.concurrent.Executor
 
-/**
- * Exact production methods below are inserted from RuntimeController.kt by the runner.
- * The fixture supplies eligible state, a queued worker and the outgoing start boundary.
- * It does not implement a second stop policy, Service lifecycle or process cleanup.
- */
 class RuntimeController {
 @@PHASE@@
     @JvmField var phase = Phase.INSTALLED
@@ -32,7 +27,7 @@ class RuntimeController {
     fun start(env: Map<String, String>, phoneStorage: Boolean, mode: String?, visualReplies: Boolean) {
         check(Thread.currentThread() === MainQueue.owner)
         check(env.isEmpty() && !phoneStorage && mode == null && visualReplies)
-        starts++ // Observe the request boundary; do not pretend an Android Service ran.
+        starts++
     }
     private fun autoSafe(): Boolean = true
     private fun setPhase(next: Phase) { phase = next }

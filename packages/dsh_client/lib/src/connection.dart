@@ -49,7 +49,6 @@ class DshCookie {
   String toString() => 'DshCookie($name for $authority, expires $expiresAt)';
 }
 
-/// `dsh web: http://127.0.0.1:3080/?token=...`.
 class DshLaunchUrl {
   const DshLaunchUrl(this.baseUri, this.token);
 
@@ -184,7 +183,6 @@ class DshConnection {
     }
   }
 
-  /// `http://127.0.0.1:3080` (plus an optional mount path, no trailing `/`).
   final Uri baseUri;
 
   HttpClient newHttpClient() => hostHttpClient(baseUri)..connectionTimeout = connectTimeout;

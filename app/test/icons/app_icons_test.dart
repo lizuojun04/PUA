@@ -1,9 +1,3 @@
-// The icon system's guard rails: widgets name icons only through AppIcons, the
-// generated code-point table matches the font, and a sheet of every glyph in
-// light and dark.
-//
-//   flutter test --update-goldens test/icons/app_icons_test.dart
-
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -12,7 +6,6 @@ import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The code points a TrueType font maps, from its format 4 cmap subtable.
 Set<int> _cmap(Uint8List bytes) {
   final data = ByteData.sublistView(bytes);
   final tables = data.getUint16(4);
@@ -72,7 +65,6 @@ void main() {
       expect(data.fontPackage, isNull);
       expect(carried, contains(data.codePoint), reason: 'DshIcons.ttf lacks $glyph; run tool/make_icon_font.py');
     }
-    // Nothing the tokens dropped lingers in the table.
     expect(DshGlyphs.all.keys.toSet(), roles.map((r) => r.$2).toSet());
   });
 

@@ -230,17 +230,17 @@ class BackgroundDisplay internal constructor(
 
     override fun availability(): Availability {
         if (Build.VERSION.SDK_INT < BackgroundPolicy.MIN_SDK)
-            // l10n:keep agent screen protocol
+            // l10n:keep
             return Availability(false, "不打扰模式需要 Android 14 或更高版本")
         val channel = resourceIo.peer() ?: channelProvider()
         if (channel == null || !channel.alive())
-            // l10n:keep agent screen protocol
+            // l10n:keep
             return Availability(false, "不打扰模式的特权通道未就绪")
         return Availability(true)
     }
 
     private fun channel(): PrivilegedChannel =
-        // l10n:keep agent screen protocol
+        // l10n:keep
         resourceIo.peer() ?: channelProvider() ?: throw IllegalStateException("背景屏通道未就绪")
 
     override fun open(target: PhoneAppIdentity): ActionResult = open(target) { true }
@@ -296,7 +296,7 @@ class BackgroundDisplay internal constructor(
                 onResourceReady(active)
                 response
             }
-            val result = toResult(response, target, "已在后台屏打开") // l10n:keep agent screen protocol
+            val result = toResult(response, target, "已在后台屏打开") // l10n:keep
             val confirmed = result.ok && TargetIdentity.backgroundOpenConfirmed(target,
                 response.get(Proto.OK), response.get(Proto.BACKGROUND_OPEN_EVIDENCE), response.get(Proto.DISPLAY_ID),
                 response.get(Proto.TARGET_IDENTITY_VERSION), response.get(Proto.PKG), response.get(Proto.TARGET_UID))
@@ -423,7 +423,7 @@ class BackgroundDisplay internal constructor(
     override fun coordinateTarget(action: PhoneAction.TapXY): VisualTarget? {
         if (!coordinateEpochCurrent()) return null
         val scope = coordinateImage.acceptedScope(action.screenId) ?: return null
-        if (latest?.elements.isNullOrEmpty()) return VisualTarget(null, TargetInfo(action.screenId, 0, "坐标", "", // l10n:keep native role
+        if (latest?.elements.isNullOrEmpty()) return VisualTarget(null, TargetInfo(action.screenId, 0, "坐标", "", // l10n:keep
             scope.packageName, null, isPassword = false, isSecretField = false, isEditable = false), unreadable = true)
         if (action.gesture != PhoneAction.CoordinateGesture.TAP) return null
         coordinateImage.sensitiveTargetAt(action.screenId, action.x, action.y)?.let {
@@ -486,7 +486,7 @@ class BackgroundDisplay internal constructor(
         val checkRead = scope?.request?.deadlineElapsedMs?.let {
             { target: PhoneAppIdentity ->
                 if (!canRead(target.packageName)) throw BackgroundCollect.ReadStopped(
-                    "本页内容不允许读取", CollectRejection.READ_REFUSED) // l10n:keep agent collect result
+                    "本页内容不允许读取", CollectRejection.READ_REFUSED) // l10n:keep
                 if (!activeAllowed()) throw BackgroundCollect.ReadStopped(PhoneTasks.STOPPED_MESSAGE)
             }
         }
@@ -699,10 +699,10 @@ class BackgroundDisplay internal constructor(
         if (original != null && original.getOrNull(checkNotNull(elementId) - 1) == null)
             return ActionResult(false, Reasons.of("elementMissing"))
         val target = native?.target ?: currentTarget
-        // l10n:keep agent screen protocol
+        // l10n:keep
         if (target == null) return ActionResult(false, "后台屏还没有打开应用").beforeWrite()
         if (action is PhoneAction.Key && action.key != PhoneAction.GlobalKey.BACK) {
-            // l10n:keep agent screen protocol
+            // l10n:keep
             return ActionResult(false, "后台屏不支持该系统键，未执行；请用返回或打开指定应用")
         }
         if (action is PhoneAction.Scroll && action.elementId == null && action.screenId != latest?.id) {
@@ -755,7 +755,7 @@ class BackgroundDisplay internal constructor(
             }
             is PhoneAction.TapXY -> return performCoordinates(action, target, activeAllowed, after, deadlineElapsedMs)
         }
-        // l10n:keep agent screen protocol
+        // l10n:keep
         if (activeAllowed()) runtimeBeforeDispatch(checkNotNull(request.getString(Proto.OP)))?.let { return it }
         requestRuntimeWait(request)
         val passive = runtimeWaits.current()?.request?.takeIf { collecting.get() != true }
@@ -826,8 +826,8 @@ class BackgroundDisplay internal constructor(
                 selectorResolvedRecordable = selected?.selectorResolvedRecordable,
                 selectorReadPackages = selected?.selectorReadPackages.orEmpty())
             return ActionResult(false,
-                if (inputApplied) "文字已输入，搜索焦点已变化，等待确认原输入框的提交。" // l10n:keep agent input receipt
-                else "搜索输入状态已变化，等待确认原输入框的输入和提交。", // l10n:keep agent input receipt
+                if (inputApplied) "文字已输入，搜索焦点已变化，等待确认原输入框的提交。" // l10n:keep
+                else "搜索输入状态已变化，等待确认原输入框的输入和提交。", // l10n:keep
                 pendingSearchSubmit = BackgroundSearchSubmit(peer, target, actual, token, inputApplied,
                     deadlineElapsedMs, after, publicationId, activeAllowed))
         }
@@ -931,10 +931,10 @@ class BackgroundDisplay internal constructor(
                 }
             } catch (error: Exception) { clearSnapshot(); throw error }
                 ?: return ActionResult(false, if (inputApplied)
-                    "输入框已接受文字请求，本次没有继续提交。请先核对，不要自动重复输入或提交。" // l10n:keep agent input receipt
+                    "输入框已接受文字请求，本次没有继续提交。请先核对，不要自动重复输入或提交。" // l10n:keep
                     else PhoneTasks.STOPPED_MESSAGE)
             if (inputApplied) reply.putBoolean(Proto.ACCEPTED, true)
-            toResult(reply, app, "已在原输入框提交", textAction = true, after = after) // l10n:keep agent input receipt
+            toResult(reply, app, "已在原输入框提交", textAction = true, after = after) // l10n:keep
         }
     }
 
@@ -952,7 +952,7 @@ class BackgroundDisplay internal constructor(
 
     private fun performCoordinates(action: PhoneAction.TapXY, target: PhoneAppIdentity, allowed: () -> Boolean, after: AfterRead,
                                    deadlineElapsedMs: Long?): ActionResult {
-        // l10n:keep agent coordinate protocol
+        // l10n:keep
         if (!coordinateSupported) return ActionResult(false, "当前后台通道不支持截图坐标，请更新并重新连接；未执行，也不会转到主屏。")
         if (!allowed()) return ActionResult(false, PhoneTasks.STOPPED_MESSAGE)
         if (!coordinateEpochCurrent()) return ActionResult(false, Reasons.of("staleSnapshot"), staleSnapshot = true)
@@ -960,7 +960,7 @@ class BackgroundDisplay internal constructor(
         val secretPath = coordinateImage.secretAlong(action.screenId, action.x, action.y,
             if (swipe) action.x2 ?: action.x else action.x, if (swipe) action.y2 ?: action.y else action.y)
         if (secretPath && !PhoneRegistry.unlocks().secretFields)
-            return ActionResult(false, "截图手势经过已遮罩的密码 / 验证码区域，不代操作。请交给用户。") // l10n:keep agent safety result
+            return ActionResult(false, "截图手势经过已遮罩的密码 / 验证码区域，不代操作。请交给用户。") // l10n:keep
         var outOfBounds = false
         val gesture = action.gesture.name.lowercase()
         val image = coordinateImage.take(action.screenId) { candidate ->
@@ -968,10 +968,10 @@ class BackgroundDisplay internal constructor(
                 action.x2, action.y2, action.durationMs.toInt())
             points.fits(candidate.width, candidate.height).also { outOfBounds = !it }
         } ?: return if (outOfBounds) {
-            // l10n:keep agent coordinate protocol
+            // l10n:keep
             ActionResult(false, "坐标超出原截图范围；本次未执行，请修正坐标后重试。")
         } else {
-            // l10n:keep agent coordinate protocol
+            // l10n:keep
             ActionResult(false, "没有本任务最近一次已返回图片的后台坐标凭据。请显式 screen(image:true, background:true) 后核对；仍无凭据请用元素操作或交给用户，不要盲点。")
         }
         val request = Bundle().apply {
@@ -1003,7 +1003,7 @@ class BackgroundDisplay internal constructor(
         if (result == null) { clearSnapshot(); return ActionResult(false, COORDINATE_UNKNOWN) }
         if (!result.ok) {
             clearSnapshot()
-            // l10n:keep agent coordinate protocol
+            // l10n:keep
             val deadlineReached = response.getString(Proto.ERROR) == "deadlineReached"
             val message = if (deadlineReached) Reasons.of("deadlineReached", null, actionAttempted = result.attempted)
                 else if (result.attempted) "后台坐标手势可能已经产生作用，但后续结果未确认。请用 screen(background:true) 核对后台屏，不要直接重试。" else
@@ -1021,7 +1021,7 @@ class BackgroundDisplay internal constructor(
             null
         }
         if (snap == null) coordinateImage.invalidateScope()
-        // l10n:keep agent coordinate protocol
+        // l10n:keep
         return ActionResult(true, "后台坐标手势已结束（不表示业务成功）" + backgroundVisualNote(result.change), snap)
     }
 
@@ -1156,7 +1156,7 @@ class BackgroundDisplay internal constructor(
         if (!ok && code == "foregroundChanged") {
             clearSnapshot()
             val now = response.getString(Proto.FG_PKG)
-            // l10n:keep agent target identity
+            // l10n:keep
             val detail = if (now == null) "后台屏上现在没有应用界面" else "后台屏上现在是 $now"
             return ActionResult(false, Reasons.withDetail(message, detail), staleSnapshot = undispatched)
         }
@@ -1217,14 +1217,14 @@ class BackgroundDisplay internal constructor(
         val switched = shownNote(target, appLabel, response.getString(Proto.SHOWN_NOTE))
         if (response.getBoolean(Proto.SECURE)) {
             previousLabels = emptySet()
-            // l10n:keep agent screen protocol
+            // l10n:keep
             val text = "屏幕 $id · 后台屏 · 应用隐藏了无障碍内容，已交还用户" + switched
             return@commitObservation ScreenSnapshot(id, text, appLabel, pkg, hidden = true, readPackages = setOf(pkg))
                 .also { rememberRuntime(it, response, emptyList(), target) }
         }
         if (response.getBoolean(Proto.FRAME_NOT_READY)) {
             previousLabels = emptySet()
-            // l10n:keep agent screen protocol
+            // l10n:keep
             val text = "屏幕 $id · 后台屏\n" + Reasons.of("frameNotReady") + switched
             return@commitObservation ScreenSnapshot(id, text, appLabel, pkg, secure = false, poorTree = true, readPackages = setOf(pkg))
                 .also { rememberRuntime(it, response, emptyList(), target) }
@@ -1247,11 +1247,11 @@ class BackgroundDisplay internal constructor(
             detailed = detailed,
             treeComplete = response.get(Proto.TREE_COMPLETE) as? Boolean) + switched
         if (response.getBoolean(Proto.IMAGE_OMITTED)) {
-            // l10n:keep agent screen protocol
+            // l10n:keep
             text += "\n（本页含敏感输入或控件树未完整读取，已省略截图；可继续使用已脱敏的文字信息）"
         }
         if (response.getBoolean(Proto.IMAGE_UNAVAILABLE)) {
-            // l10n:keep agent screen protocol
+            // l10n:keep
             text += "\n提示：本次未取得可用截图，只有文字；不能使用 tap_xy 或 OCR。"
         }
         val nativeText = text
@@ -1272,10 +1272,10 @@ class BackgroundDisplay internal constructor(
             })
         coordinateOcrEpoch = ocrOnlyEpoch
         if (coordinate != null) {
-            // l10n:keep agent coordinate protocol
+            // l10n:keep
             text += "\n截图坐标范围：${coordinate.width}×${coordinate.height}像素；仅在本次实际收到这张截图时使用；原图有可读原生控件树时图龄上限为${ImageObservation.TTL_MS / 1_000}秒，否则为${ImageObservation.UNREADABLE_TTL_MS / 1_000}秒，均从原截图采集时刻起算；每张图只供一次坐标手势；点击按目标及当前授权判断是否确认，敏感目标、长按和滑动仍按现有规则确认。"
         } else if (image != null && coordinateSupported) {
-            // l10n:keep agent coordinate protocol
+            // l10n:keep
             text += "\n本次截图没有可用坐标凭据（窗口、隐私、几何或帧条件未满足）。请用元素操作或交给用户。"
         }
         val nativeOcrTargets = if (coordinate != null && localText != null) elements.mapNotNull { element ->
@@ -1479,16 +1479,16 @@ class BackgroundDisplay internal constructor(
         val opened = openedTarget ?: return ""
         if (opened.packageName == shown.packageName) return ""
         val name = appLabel?.let { "「$it」（${shown.packageName}）" } ?: shown.packageName
-        // l10n:keep agent target identity
+        // l10n:keep
         return "\n注意：后台屏上现在是$name，不是当初打开的 ${opened.packageName}" + placementNote(placement) +
-            // l10n:keep agent target identity
+            // l10n:keep
             "。上面的内容和元素属于现在这个应用，操作按它自己的规则确认。"
     }
 
     private fun placementNote(placement: String?): String = when (placement) {
-        // l10n:keep agent target identity
+        // l10n:keep
         "leftDisplay" -> "；${openedTarget?.packageName} 已离开后台屏，现在在主屏上（可能已在主屏运行，或不支持在后台屏运行），可改在主屏操作，或请用户在主屏关掉它后重新打开"
-        // l10n:keep agent target identity
+        // l10n:keep
         "closed" -> "；${openedTarget?.packageName} 已经退出，需要时重新打开"
         else -> ""
     }
@@ -1505,9 +1505,9 @@ class BackgroundDisplay internal constructor(
         coordinateOcrEpoch = null
         val id = "b${++counter}"
         previousLabels = emptySet()
-        // l10n:keep agent target identity
+        // l10n:keep
         ScreenSnapshot(id, "屏幕 $id · 后台屏 · 现在没有应用界面" + placementNote(response.getString(Proto.SHOWN_NOTE)) +
-            // l10n:keep agent target identity
+            // l10n:keep
             "。可以用 open 重新打开应用。", null, null).also { rememberRuntime(it, response, emptyList(), null) }
     }
 
@@ -1516,13 +1516,13 @@ class BackgroundDisplay internal constructor(
         coordinateImage.invalidateScope()
         coordinateImage.clear()
         val id = "b${++counter}"
-        // l10n:keep agent screen protocol
+        // l10n:keep
         return ScreenSnapshot(id, "屏幕 $id · 后台屏 · 空闲，用 open 打开应用", null, null).also {
             latest = Observation(BackgroundRuntime.frame(it, emptyList(), false, 0, null, null), emptyList(), null)
         }
     }
     companion object {
-        // l10n:keep agent coordinate protocol
+        // l10n:keep
         private const val COORDINATE_UNKNOWN = "后台坐标请求未获得可信回执，可能已产生作用。请用 screen(background:true) 核对后台屏，不要直接重试。"
     }
 }

@@ -19,8 +19,6 @@ String prepareTables(String source) {
   return protected || bolded || breaks.isNotEmpty ? lines.join('\n') : source;
 }
 
-// Keep TeX delimiters out of the Markdown cell splitter, including in headers.
-// Restore them before parsing, previewing or copying the original formula.
 const _mathPipe = '\u{f0000}';
 final _mathOrCode = RegExp(r'(\x60+).*?\1|\\\(.+?\\\)|\\\[.+?\\\]');
 

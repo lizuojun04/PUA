@@ -155,7 +155,7 @@ internal object PetOverlay {
     private var petView: PetView? = null
     private var petParams: WindowManager.LayoutParams? = null
     private var systemShown = true
-    private val tucking = CompanionTuck(TUCK_AFTER_MS)
+    private val tucking = PetTuck(TUCK_AFTER_MS)
     private val peeking = EdgePeek(main, canPeek = ::canPeek, onLook = ::edgePose, onMove = ::peekMove)
     private var leanAnim: ValueAnimator? = null
     private lateinit var alert: PetAlert

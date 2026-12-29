@@ -3,14 +3,10 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dsh_app/state/artifact_files.dart';
-import 'package:dsh_app/state/media_generation.dart';
-import 'package:dsh_app/state/risk_notice_store.dart';
-import 'package:dsh_app/state/session_modes.dart';
 import 'package:dsh_app/ui/chat/render/markdown_image.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 ChatTranscript fixtureTranscript(String name) {
@@ -147,119 +143,3 @@ List<MethodCall> mockGallery() {
   addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
   return calls;
 }
-
-class _NoRiskNotices implements RiskNoticeStore {
-  @override
-  Future<bool> silenced(String id) async => true;
-
-  @override
-  Future<void> silence(String id) async {}
-}
-
-Map<String, Object?> testCatalogMeta() => {
-  'v': 1,
-  'contract': 'pua/media/catalog',
-  'capabilities': {'image': true, 'video': true},
-  'models': [
-    {
-      'id': 'doubao-seedream-5-0-pro',
-      'label': 'Seedream 5.0',
-      'kind': 'image',
-      'ratios': ['1:1', '3:4', '4:3', '9:16', '16:9'],
-      'qualities': ['1k', '2k', '4k'],
-      'maxN': 4,
-      'maxRefs': 4,
-      'edit': true,
-      'price': {'unit': 'image', 'amount': 0.3, 'currency': 'CNY'},
-    },
-    {
-      'id': 'qwen-image-3.0-pro',
-      'label': '通义千问图像 3.0',
-      'kind': 'image',
-      'ratios': ['1:1', '16:9'],
-      'qualities': ['1k', '2k'],
-      'maxN': 2,
-    },
-    {
-      'id': 'doubao-seedance-2-0',
-      'label': 'Seedance 2.0',
-      'kind': 'video',
-      'ratios': ['16:9', '9:16', '1:1'],
-      'durations': [5, 10],
-      'resolutions': ['720p', '1080p'],
-      'maxRefs': 2,
-      'frames': {'first': true, 'last': false},
-      'price': {'unit': 'second', 'amount': 0.8, 'currency': 'CNY'},
-    },
-  ],
-};
-
-Map<String, Object?> testMediaService(String id, String label, String models, {bool enabled = true}) => {
-  'id': id,
-  'label': label,
-  'enabled': enabled,
-  'provider': id,
-  'models': models,
-  'keyRef': '${id.toUpperCase()}_API_KEY',
-};
-
-List<Map<String, Object?>> testMediaServices() => [
-  testMediaService('ark', '火山方舟', 'doubao-seedream-5-0-pro,doubao-seedance-2-0'),
-  testMediaService('bailian', '阿里云百炼', 'qwen-image-3.0-pro'),
-];
-
-SettingsNamespaceView testMediaNamespace({
-  String ns = 'dsh-media',
-  Object? catalog = const _Default(),
-  List<Object?>? services,
-}) => SettingsNamespaceView.fromJson({
-  'ns': ns,
-  'schema': {
-    'type': 'object',
-    'meta': {},
-    'dict': {
-      'services': {
-        'type': 'transform',
-        'meta': {
-          'default': <Object?>[],
-          'extra': {'pua/media/catalog': ?(catalog is _Default ? testCatalogMeta() : catalog)},
-        },
-        'inner': {
-          'type': 'array',
-          'meta': {},
-          'inner': {'type': 'object', 'meta': {}, 'dict': {}},
-        },
-      },
-    },
-  },
-  'value': {'services': services ?? testMediaServices()},
-  'revision': 1,
-});
-
-class _Default {
-  const _Default();
-}
-
-const testMediaKeys = {
-  'ARK_API_KEY': CredentialStatus(configured: true, writable: true),
-  'BAILIAN_API_KEY': CredentialStatus(configured: true, writable: true),
-  'HOME_API_KEY': CredentialStatus(configured: true, writable: true),
-  'GOOGLE_API_KEY': CredentialStatus(configured: true, writable: true),
-};
-
-MediaCatalog testMediaCatalogWith({Object? catalog = const _Default(), List<Object?>? services}) => mediaCatalogFrom({
-  'dsh-media': testMediaNamespace(catalog: catalog, services: services),
-}, credentials: testMediaKeys);
-
-final testMediaCatalog = testMediaCatalogWith();
-
-List<Override> mediaOverrides({
-  MediaPluginState plugin = MediaPluginState.ready,
-  SessionModes modes = const SessionModes(preset: 'workspace-write'),
-  MediaCatalog? catalog,
-}) => [
-  mediaPluginProvider.overrideWithValue(plugin),
-  mediaCatalogProvider.overrideWithValue(catalog ?? testMediaCatalog),
-  sessionModesProvider.overrideWith((ref, id) => modes),
-  riskNoticeStoreProvider.overrideWithValue(_NoRiskNotices()),
-];

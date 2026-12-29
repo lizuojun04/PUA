@@ -24,7 +24,6 @@ else
   mv -Tf "$renderer" "$tools/pua-tui"
 fi
 trap - EXIT
-# Local launches and SSH transfers must use the same renderer.
 ln -sfnT ../runtime/pua-tools/pua-tui "$base/bin/pua-tui"
 "$base/runtime/bin/node" bin/pua.js update --id "$(cat version)"
 "$base/bin/pua" server start

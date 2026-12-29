@@ -3,9 +3,8 @@ import type { MarketAsset } from './pet-market-io';
 export const INDEX_CAP = 2 * 1024 * 1024;
 export const ZIP_CAP = 50 * 1024 * 1024;
 export const PREVIEW_CAP = 4 * 1024 * 1024;
-export const ADAPTER_CAP = 256 * 1024;
-export type CatalogKind = 'pets' | 'adapters';
-export interface Withdrawal { id?: string; moc?: string; version: string; reason: string }
+export type CatalogKind = 'pets';
+export interface Withdrawal { id: string; version: string; reason: string }
 interface Author { author: string; license: string; source: string; version: string; minApp: string }
 export interface PetEntry extends MarketAsset, Author {
   id: string; title: { zh: string; en: string }; pixelArt: boolean;
@@ -13,10 +12,8 @@ export interface PetEntry extends MarketAsset, Author {
   risk: { level: 'low' | 'medium' | 'high'; flags: string[] };
   blockedVersions: string[];
 }
-export interface AdapterEntry extends MarketAsset, Author { moc: string }
 export interface PetCatalog { schema: 1; generatedAt: string; pets: PetEntry[]; withdrawn: Withdrawal[] }
-export interface AdapterCatalog { schema: 1; generatedAt: string; adapters: AdapterEntry[]; withdrawn: Withdrawal[] }
-export type Catalog = PetCatalog | AdapterCatalog;
+export type Catalog = PetCatalog;
 const HASH = /^[a-f0-9]{64}$/;
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const NUM = '(?:0|[1-9][0-9]*)';
@@ -47,13 +44,13 @@ function instant(v: unknown): v is string {
   if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(v) || !Number.isFinite(Date.parse(v))) return false;
   return new Date(v).toISOString() === (v.includes('.') ? v : v.replace('Z', '.000Z'));
 }
-function withdrawn(v: unknown, kind: CatalogKind): v is Withdrawal[] {
+function withdrawn(v: unknown): v is Withdrawal[] {
   if (!Array.isArray(v) || v.length > 4000) return false;
-  const identity = kind === 'pets' ? 'id' : 'moc';
+  const identity = 'id';
   const seen = new Set<string>();
   return v.every(row => {
     if (!record(row) || !fields(row, [identity, 'version', 'reason']) ||
-        !(kind === 'pets' ? id(row.id) : hash(row.moc)) ||
+        !id(row.id) ||
         !version(row.version) || !text(row.reason, 1000)) return false;
     const key = `${row[identity]}@${row.version}`;
     if (seen.has(key)) return false;
@@ -61,72 +58,35 @@ function withdrawn(v: unknown, kind: CatalogKind): v is Withdrawal[] {
     return true;
   });
 }
-export const withdrawalKey = (row: Withdrawal) => `${row.id ?? row.moc}@${row.version}`;
-export const entries = (catalog: Catalog): (PetEntry | AdapterEntry)[] => 'pets' in catalog ? catalog.pets : catalog.adapters;
-export const entryId = (entry: PetEntry | AdapterEntry) => 'id' in entry ? entry.id : entry.moc;
+export const withdrawalKey = (row: Withdrawal) => `${row.id}@${row.version}`;
+export const entries = (catalog: Catalog): PetEntry[] => catalog.pets;
+export const entryId = (entry: PetEntry) => entry.id;
 export const revoked = (catalog: Catalog, name: string, ver?: string) => catalog.withdrawn.some(w =>
-  (w.id ?? w.moc) === name && (ver === undefined || w.version === ver));
+  w.id === name && (ver === undefined || w.version === ver));
 
 export function validatePetCatalog(value: unknown, kind: CatalogKind): value is Catalog {
   if (!record(value) || !fields(value, ['schema', 'generatedAt', kind, 'withdrawn']) || value.schema !== 1 ||
-      !instant(value.generatedAt) || !withdrawn(value.withdrawn, kind) ||
+      !instant(value.generatedAt) || !withdrawn(value.withdrawn) ||
       !Array.isArray(value[kind]) || value[kind].length > 1000) return false;
   const seen = new Set<string>();
   for (const row of value[kind]) {
     if (!record(row) || !authored(row)) return false;
-    const name = kind === 'pets' ? row.id : row.moc;
+    const name = row.id;
     if (typeof name !== 'string' || seen.has(name)) return false;
     seen.add(name);
-    if (value.withdrawn.some(w => (w.id ?? w.moc) === name && w.version === row.version)) return false;
-    if (kind === 'pets') {
-      if (!fields(row, ['id', 'title', 'author', 'license', 'source', 'version', 'minApp', 'url', 'sha256', 'size',
-        'preview', 'pixelArt', 'risk', 'blockedVersions']) || !id(row.id)) return false;
-      const prefix = `/market/pets/${row.id}/${row.version}/`;
-      if (!asset(row, prefix, 'zip', ZIP_CAP) || !record(row.title) || !fields(row.title, ['zh', 'en']) ||
-          !text(row.title.zh, 120) || !text(row.title.en, 120) || typeof row.pixelArt !== 'boolean' ||
-          !record(row.preview) || !fields(row.preview, ['png', 'gif']) ||
-          !asset(row.preview.png, prefix, 'png', PREVIEW_CAP) || !fields(row.preview.png, ['url', 'sha256', 'size']) ||
-          !asset(row.preview.gif, prefix, 'gif', PREVIEW_CAP) || !fields(row.preview.gif, ['url', 'sha256', 'size']) ||
-          !record(row.risk) || !fields(row.risk, ['level', 'flags']) || row.risk.level !== 'low' ||
-          !unique(row.risk.flags, 2, x => x === 'data-only' || x === 'maintainer-reviewed') || row.risk.flags.length !== 2 ||
-          !unique(row.blockedVersions, 1000, version) || row.blockedVersions.includes(String(row.version))) return false;
-    } else if (!fields(row, ['moc', 'author', 'license', 'source', 'version', 'minApp', 'url', 'sha256', 'size']) ||
-      !hash(row.moc) || !asset(row, `/market/adapters/${row.moc}/`, 'json', ADAPTER_CAP)) return false;
+    if (value.withdrawn.some(w => w.id === name && w.version === row.version)) return false;
+    if (!fields(row, ['id', 'title', 'author', 'license', 'source', 'version', 'minApp', 'url', 'sha256', 'size',
+      'preview', 'pixelArt', 'risk', 'blockedVersions']) || !id(row.id)) return false;
+    const prefix = `/market/pets/${row.id}/${row.version}/`;
+    if (!asset(row, prefix, 'zip', ZIP_CAP) || !record(row.title) || !fields(row.title, ['zh', 'en']) ||
+        !text(row.title.zh, 120) || !text(row.title.en, 120) || typeof row.pixelArt !== 'boolean' ||
+        !record(row.preview) || !fields(row.preview, ['png', 'gif']) ||
+        !asset(row.preview.png, prefix, 'png', PREVIEW_CAP) || !fields(row.preview.png, ['url', 'sha256', 'size']) ||
+        !asset(row.preview.gif, prefix, 'gif', PREVIEW_CAP) || !fields(row.preview.gif, ['url', 'sha256', 'size']) ||
+        !record(row.risk) || !fields(row.risk, ['level', 'flags']) || row.risk.level !== 'low' ||
+        !unique(row.risk.flags, 2, x => x === 'data-only' || x === 'maintainer-reviewed') || row.risk.flags.length !== 2 ||
+        !unique(row.blockedVersions, 1000, version) || row.blockedVersions.includes(String(row.version))) return false;
   }
   return true;
 }
-
-const PARAMS = new Set('ParamAngleX ParamAngleY ParamAngleZ ParamBodyAngleX ParamBodyAngleY ParamBodyAngleZ ParamBreath ParamEyeLOpen ParamEyeROpen ParamEyeBallX ParamEyeBallY ParamEyeSmile ParamMouthOpenY ParamMouthForm ParamBrowLY ParamBrowRY ParamBrowLAngle ParamBrowRAngle'.split(' '));
-const EMOTIONS = new Set('calm happy shy sad angry surprised confused smug sleepy worried'.split(' '));
-const ACTIONS = new Set('nod nodSmall shake tilt tiltLeft lookUp recoil duck sway stretch yawn wave'.split(' '));
-const ZONES = new Set('head face body tail legs'.split(' '));
-const parameter = (v: unknown): v is string => text(v, 160);
-function table(v: unknown, check: (value: unknown, key: string) => boolean): boolean {
-  return record(v) && Object.entries(v).every(([k, value]) => parameter(k) && check(value, k));
-}
-const identifiers = (v: unknown) => Array.isArray(v) && v.every(parameter);
-export function validateAdapter(value: unknown, moc: string): boolean {
-  if (!record(value) || !fields(value, ['adapter', 'moc', 'params', 'emotions', 'actions', 'zones', 'framing', 'tail', 'pose', 'notes']) ||
-      value.adapter !== 1 || value.moc !== moc || !hash(value.moc)) return false;
-  if (value.params !== undefined && !table(value.params, (v, k) => PARAMS.has(k) && record(v) && fields(v, ['id', 'scale', 'offset']) &&
-      (parameter(v.id) || Array.isArray(v.id) && v.id.length > 0 && identifiers(v.id)) &&
-      (v.scale === undefined || finite(v.scale, -1000, 1000) && v.scale !== 0) &&
-      (v.offset === undefined || finite(v.offset, -1000, 1000)))) return false;
-  if (value.emotions !== undefined && !table(value.emotions, (v, k) => EMOTIONS.has(k) && record(v) && fields(v, ['expression', 'face']) &&
-      (v.expression === undefined || parameter(v.expression)) &&
-      (v.face === undefined || table(v.face, n => finite(n, -1000, 1000))))) return false;
-  if (value.actions !== undefined && !table(value.actions, (v, k) => ACTIONS.has(k) && record(v) && fields(v, ['motion']) && parameter(v.motion))) return false;
-  if (value.zones !== undefined && (!Array.isArray(value.zones) || value.zones.some(z =>
-    !record(z) || !fields(z, ['id', 'from', 'to', 'xFrom', 'xTo']) || typeof z.id !== 'string' || !ZONES.has(z.id) ||
-    !finite(z.from, 0, 1) || !finite(z.to, 0, 1) || z.from >= z.to ||
-    (z.xFrom !== undefined && !finite(z.xFrom, -1.5, 1.5)) || (z.xTo !== undefined && !finite(z.xTo, -1.5, 1.5)) ||
-    (typeof z.xFrom === 'number' && typeof z.xTo === 'number' && z.xFrom >= z.xTo)))) return false;
-  if (value.framing !== undefined && (!record(value.framing) || !fields(value.framing, ['zoom', 'y']) ||
-      (value.framing.zoom !== undefined && !finite(value.framing.zoom, 0.3, 3)) ||
-      (value.framing.y !== undefined && !finite(value.framing.y, -1, 1)))) return false;
-  if (value.tail !== undefined && !identifiers(value.tail)) return false;
-  if (value.pose !== undefined && !table(value.pose, n => finite(n, -1000, 1000))) return false;
-  return value.notes === undefined || text(value.notes, 4000);
-}
-
-export { id as validPetId, hash as validMoc, version as validVersion, asset as validAsset };
+export { id as validPetId, version as validVersion, asset as validAsset };

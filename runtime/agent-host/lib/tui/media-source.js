@@ -10,7 +10,6 @@ import { randomUUID } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { routedEnv } from '../agents/network.js';
 
-// Auto-loading a model-supplied image must not probe the client's private network.
 const privateNet = new BlockList();
 for (const range of ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16',
   '172.16.0.0/12', '192.0.0.0/24', '192.168.0.0/16', '198.18.0.0/15', '224.0.0.0/3']) {
@@ -32,7 +31,6 @@ async function webResponse(url, signal, proxyEnv, headers, redirects = 0) {
     client.get(url, {
       agent: new client.Agent({ proxyEnv }), signal,
       headers: { 'User-Agent': 'PUA (+https://github.com/lizuojun04/PUA)', ...headers },
-      // Pin the checked answers, keeping both families for Node's connection race.
       autoSelectFamily: true,
       lookup: (name, options, done) => {
         if (name !== host) return systemLookup(name, options, done);
@@ -77,8 +75,6 @@ export function workspacePath(app, url) {
   return name.startsWith('~/') ? resolve(app.link.info.home, name.slice(2)) : resolve(app.cwd, name);
 }
 
-// Feed the decoder only the selected resource. Seeking opens a fresh byte
-// range on the same session link, never a path on the viewer's filesystem.
 export async function mediaStream(app, url, signal) {
   const web = /^https?:/i.test(url);
   const { key, link } = app;

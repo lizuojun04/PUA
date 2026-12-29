@@ -5,7 +5,6 @@ import '../../theme/theme.dart';
 
 typedef _Mark = ({String glyph, Color color});
 
-// nvim-web-devicons, shared with the TUI. Each row groups equivalent fence tags.
 final _marks = rootBundle.loadString('assets/code-icons.txt').then((source) {
   final marks = <String, _Mark>{};
   for (final line in source.trim().split('\n')) {

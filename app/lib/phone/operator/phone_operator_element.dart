@@ -29,7 +29,7 @@ class PhoneOperatorElement {
 
   static const _backgroundStates = {..._states, '可滚动', '未勾选', '密码·不可代填'};
   static const nativeLabelCap = 60;
-  // l10n:keep BackgroundTree.redact masks a card or an ID after capping its label
+  // l10n:keep
   static final _backgroundMask = RegExp(r'«(?:银行卡|身份证) \*{4}[0-9]{3}[0-9Xx]»');
 
   static final _evidenceText = RegExp(

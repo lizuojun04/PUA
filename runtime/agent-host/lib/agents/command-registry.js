@@ -5,7 +5,6 @@ import { ArtifactReview } from './artifact-review.js';
 import { AgentError } from './errors.js';
 import { invocation } from './command-actions.js';
 
-// Only a leading command token is dispatchable. Paths and inline references remain prose.
 const slash = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/u;
 const nameOf = name => name.replace(/^\//, '');
 const rejected = (code, reason) => ({ accepted: false, dropped: true, code, reason });
@@ -64,7 +63,6 @@ export class CommandRegistry {
     const extensions = [...(this.#policy.commands?.(session) ?? [])];
     if (this.#extensions) extensions.push(...this.#extensions.panels.values());
     if (capabilities.sideQuery?.ask) extensions.push(this.#side ??= sideConversation(capabilities.sideQuery));
-    // The protocol takes precedence over extensions, including future native aliases.
     for (const rows of [commands, extensions]) {
       for (const row of rows) add(row, nameOf(row.name));
       for (const row of rows) {

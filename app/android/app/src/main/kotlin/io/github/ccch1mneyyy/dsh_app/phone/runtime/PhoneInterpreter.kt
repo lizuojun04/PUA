@@ -472,7 +472,7 @@ internal class PhoneInterpreter(
         return finish(PlanOutcome.DONE, null)
     }
 
-    // l10n:keep agent tool result
+    // l10n:keep
     private fun failureMessage(error: Exception) =
         "手机操作出错：${error.javaClass.simpleName}${error.message?.let { "：$it" } ?: ""}"
 

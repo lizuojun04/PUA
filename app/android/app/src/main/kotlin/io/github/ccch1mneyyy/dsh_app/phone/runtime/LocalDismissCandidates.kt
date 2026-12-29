@@ -6,10 +6,10 @@ import io.github.ccch1mneyyy.dsh_app.phone.a11y.ScreenElement
 
 internal object LocalDismissCandidates {
     private val labels = setOf(
-        "跳过", "以后再说", "我知道了", "暂不升级", // l10n:keep external UI matcher
+        "跳过", "以后再说", "我知道了", "暂不升级", // l10n:keep
         "Skip", "Not now", "Got it", "Remind me later",
     )
-    private val checkRoles = setOf("开关", "勾选框", "单选", "switch", "checkbox", "radio") // l10n:keep external UI matcher
+    private val checkRoles = setOf("开关", "勾选框", "单选", "switch", "checkbox", "radio") // l10n:keep
 
     fun find(frame: RuntimeFrame): ScreenElement? {
         if (!frame.complete || frame.formatted.hidden != 0 || frame.snapshot.secure || frame.snapshot.hidden || frame.hasSecretFields) return null

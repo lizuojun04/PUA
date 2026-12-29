@@ -13,7 +13,6 @@ function identifier(value, ids) {
   return value;
 }
 
-// Only the projected schema crosses the wire. State and callbacks stay on the Host.
 function project(spec) {
   const fields = new Set(), actions = new Set();
   const components = spec.components.map(c => {

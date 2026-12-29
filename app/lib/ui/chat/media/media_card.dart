@@ -18,7 +18,6 @@ import '../../common/app_sheet.dart';
 import '../../common/bleed.dart';
 import '../../common/brief_notice.dart';
 import '../../fx/image_gen/image_generation.dart';
-import '../../settings/media_settings_page.dart' show MediaSettingsPage;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../artifact_preview.dart' show ArtifactPreviewPage;
@@ -31,28 +30,6 @@ import 'media_grid.dart';
 import 'media_image_feedback.dart';
 import 'media_viewer.dart';
 import 'media_video_viewer.dart';
-
-class MediaCardActions extends InheritedWidget {
-  const MediaCardActions({super.key, this.regenerate, this.revise, this.edit, this.makeVideo, required super.child});
-
-  final void Function(MediaMeta meta)? regenerate;
-
-  final void Function(MediaMeta meta)? revise;
-
-  final void Function(MediaMeta meta, MediaItem item)? edit;
-
-  final void Function(MediaMeta meta, MediaItem item)? makeVideo;
-
-  static MediaCardActions? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<MediaCardActions>();
-
-  @override
-  bool updateShouldNotify(MediaCardActions oldWidget) =>
-      regenerate != oldWidget.regenerate ||
-      revise != oldWidget.revise ||
-      edit != oldWidget.edit ||
-      makeVideo != oldWidget.makeVideo;
-}
 
 abstract final class MediaCardMetrics {
   static const metaGap = 8.0;
@@ -232,13 +209,9 @@ class _MediaCellState extends ConsumerState<MediaCell> {
     final session = widget.sessionId;
     if (session == null || _item.poster != null) return;
     final future = _posterFuture = mediaVideoThumbnail(files, channel, session, _item);
-    future.then(
-      (poster) {
-        if (mounted && identical(_posterFuture, future)) setState(() => _videoPoster = poster);
-      },
-      onError: (Object _) {
-      },
-    );
+    future.then((poster) {
+      if (mounted && identical(_posterFuture, future)) setState(() => _videoPoster = poster);
+    }, onError: (Object _) {});
   }
 
   Future<void> _retry() async {
@@ -543,42 +516,10 @@ class _StateBox extends StatelessWidget {
                   const SizedBox(height: 8),
                 ],
                 label,
-                if (failed && !cancelled) ?_failureAction(context),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget? _failureAction(BuildContext context) {
-    final l10n = context.l10n;
-    final (String label, VoidCallback onPressed) action;
-    switch (meta.error?.code) {
-      case 'policy' || 'policy-input' || 'policy-output':
-        final revise = MediaCardActions.maybeOf(context)?.revise;
-        if (revise == null || (meta.prompt?.trim() ?? '').isEmpty) return null;
-        action = (l10n.mediaRevise, () => revise(meta));
-      case 'auth' || 'unauthorized' || 'quota' || 'daily-limit':
-        action = (
-          l10n.chatGoToSettings,
-          () =>
-              unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MediaSettingsPage()))),
-        );
-      default:
-        return null;
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: TextButton(
-        onPressed: action.$2,
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, 32),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          visualDensity: VisualDensity.compact,
-        ),
-        child: Text(action.$1),
       ),
     );
   }
@@ -688,7 +629,6 @@ class _MediaActionRowState extends ConsumerState<MediaActionRow> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final muted = DshColors.of(context).textTertiary;
-    final actions = MediaCardActions.maybeOf(context);
     final style = IconButton.styleFrom(
       minimumSize: const Size.square(MediaCardMetrics.button),
       maximumSize: const Size.square(MediaCardMetrics.button),
@@ -710,7 +650,6 @@ class _MediaActionRowState extends ConsumerState<MediaActionRow> {
           ? SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2, color: muted))
           : Icon(icon),
     );
-    final regenerate = actions?.regenerate;
     final failed = _meta.status == MediaStatus.failed;
     return Bleed(
       horizontal: 8,
@@ -725,26 +664,20 @@ class _MediaActionRowState extends ConsumerState<MediaActionRow> {
               () => unawaited(shareMediaItems(context, ref, widget.sessionId, _meta.items)),
             ),
           ],
-          if (regenerate != null) key(AppIcons.regenerate, l10n.mediaRegenerate, () => regenerate(_meta)),
-          key(AppIcons.more, l10n.commonMore, () => unawaited(_more(actions))),
+          key(AppIcons.more, l10n.commonMore, () => unawaited(_more())),
         ],
       ),
     );
   }
 
-  Future<void> _more(MediaCardActions? actions) async {
+  Future<void> _more() async {
     final l10n = context.l10n;
     final meta = _meta;
-    final first = meta.items.where((i) => !i.isVideo).firstOrNull;
     final prompt = meta.promptToCopy;
-    final edit = actions?.edit;
-    final makeVideo = actions?.makeVideo;
     final picked = await showAppSheetMenu(
       context,
       preview: MenuTextPreview(meta.prompt ?? l10n.mediaAiGenerated),
       items: [
-        if (first != null && edit != null) (AppIcons.mediaEdit, l10n.mediaEdit, 'edit'),
-        if (first != null && makeVideo != null) (AppIcons.generateVideo, l10n.mediaMakeVideo, 'video'),
         if (prompt != null && prompt.isNotEmpty) (AppIcons.copy, l10n.mediaCopyPrompt, 'copy'),
         if (meta.items.isNotEmpty) (AppIcons.folderOpen, l10n.mediaShowInFiles, 'files'),
         if (meta.items.any((i) => i.isVideo)) (AppIcons.openWith, l10n.mediaOpenElsewhere, 'open'),
@@ -753,10 +686,6 @@ class _MediaActionRowState extends ConsumerState<MediaActionRow> {
     );
     if (picked == null || !mounted) return;
     switch (picked) {
-      case 'edit':
-        edit!(meta, first!);
-      case 'video':
-        makeVideo!(meta, first!);
       case 'copy':
         await copyMessage(context, prompt!);
       case 'files':

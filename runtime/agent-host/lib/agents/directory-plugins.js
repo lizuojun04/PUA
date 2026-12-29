@@ -2,7 +2,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { pluginManifests } from './plugin-manifests.js';
 import { join } from 'node:path';
 
-// A search is a single stateless invocation. Only shipped sources may receive search terms.
 export async function loadDirectories(root, report) {
   const sources = new Map();
   for (const { dir, manifest } of pluginManifests(root, report, ['directory'])) {

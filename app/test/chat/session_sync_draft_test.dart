@@ -39,8 +39,6 @@ final _overrides = Expando<List<Override>>();
 final _prompt = Expando<ReplyHold>();
 
 Future<void> waitForPrompt(WidgetTester tester, SyncHarness h) async {
-  // The server records a write before the client has drained its HTTP response.
-  // Jumping the fake clock at that point can expire the still-active socket.
   final reply = _prompt[h]!;
   await settleIo(tester, () => reply.received!.isCompleted);
   reply.finish();

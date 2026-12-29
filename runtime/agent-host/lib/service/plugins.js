@@ -16,7 +16,6 @@ export async function plugins(action = 'list') {
     return;
   }
   if (action !== 'list') throw Error('Usage: pua plugins list|reload');
-  // Inspect packages without importing executable plugin entry points.
   const root = join(DEFAULT_DATA_ROOT, 'plugins');
   const installed = pluginManifests(root, (dir, reason) => console.error(stripVTControlCharacters(dir + ' · ' + reason)));
   for (const id of bundledPlugins.keys()) console.log('Bundled   ' + id);

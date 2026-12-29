@@ -1,5 +1,3 @@
-//   DSH_LIVE_LAUNCH_URL='http://127.0.0.1:38433/?token=…' DSH_LIVE_MODE=mock \
-
 import 'dart:async';
 import 'dart:io';
 

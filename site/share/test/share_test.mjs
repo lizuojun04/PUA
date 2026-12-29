@@ -111,12 +111,11 @@ await test('profile with workshop renders workshop items in zh with kind, title/
       workshop: [
         { kind: 'pet', id: 'deepy-whale', title: '大肥鱼', author: '林小满' },
         { kind: 'theme', id: 'claude-paper', author: 'YOUNG-FELIX' },
-        { kind: 'companion', id: 'chtholly', title: '珂朵莉' },
       ],
     },
     'zh-CN',
   );
-  assert.equal(nodes.sub.textContent, '1 个插件 · 3 个工坊作品');
+  assert.equal(nodes.sub.textContent, '1 个插件 · 2 个工坊作品');
   assert.equal(nodes.groups.children.length, 2);
   const wsGroup = nodes.groups.children[1];
   assert.equal(wsGroup.children[0].textContent, '创意工坊');
@@ -124,7 +123,6 @@ await test('profile with workshop renders workshop items in zh with kind, title/
   assert.deepEqual(rows, [
     ['大肥鱼', '像素宠物 · 林小满'],
     ['claude-paper', '主题包 · YOUNG-FELIX'],
-    ['珂朵莉', '伙伴'],
   ]);
 });
 

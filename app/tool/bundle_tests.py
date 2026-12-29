@@ -30,15 +30,11 @@ from pathlib import Path
 TEST = Path('test')
 OUT = TEST / '_bundles'
 SOLO_LIST = TEST / 'bundle_solo.txt'
-# A bundle holds at most this many files and this much estimated work (see `work`):
-# about a minute on a CI runner, so no bundle is what a shard waits for.
 FILES = 40
 WORK = 150
 
 IMPORT = re.compile(r'''^\s*(?:import|export|part)\s+['"]([^'"]+)['"]''', re.M)
-# One binding per process: a file that brings its own cannot share one.
 OWN_BINDING = re.compile(r'\b(?:Automated|Live|Integration)TestWidgetsFlutterBinding\b|\b[A-Z]\w*Binding\(\)')
-# Files that never touch the widget binding are bundled apart from those that do.
 WIDGET = re.compile(r'\b(?:testWidgets|TestWidgetsFlutterBinding|WidgetTester)\b')
 PLAIN_TEST = re.compile(r'\btest\(')
 PLAIN_MAIN = re.compile(r'^void main\(\) \{', re.M)
@@ -128,10 +124,8 @@ def render(kind, members):
 
 def shard(index, total, without=()):
     solo, bundles = plan(without)
-    # Every target also costs a compile and a process, about as much as eight widget tests.
     units = [(8 + sum(map(work, members)), path, kind, members) for path, kind, members in bundles]
     units += [(8 + work(path), path, None, None) for path in solo]
-    # Heaviest first onto the lightest shard, so the shards finish together.
     units.sort(key=lambda unit: (-unit[0], unit[1].as_posix()))
     loads, mine = [0] * total, []
     for unit in units:
@@ -155,8 +149,8 @@ def shard(index, total, without=()):
 def failed(report):
     """The test files behind the failures in a `--file-reporter json:` report."""
     suites, tests, again, finished = {}, {}, set(), False
-    owed = {}  # (bundle, member) -> tests of the member that have not ended; set when its first test starts
-    broken = set()  # bundles with a failure in them
+    owed = {}
+    broken = set()
     for line in Path(report).read_text(encoding='utf-8').splitlines():
         if not line.startswith('{'):
             continue
@@ -171,28 +165,20 @@ def failed(report):
         elif kind == 'testStart':
             tests[event['test']['id']] = event['test']
         elif kind == 'done':
-            # null when the runner was stopped before every test had run.
             finished = event['success'] is not None
         elif kind in ('testDone', 'error'):
             test = tests[event['testID']]
             suite = suites[test['suiteID']]
             members = MEMBER.findall(text(suite)) if OUT in suite.parents else []
-            # Inside a bundle a test's name starts with its file.
             named = [member for member in members if test['name'].startswith(member + ' ')]
             if kind == 'testDone' and not event['hidden'] and (suite, *named[:1]) in owed:
                 owed[suite, named[0]] -= 1
-            # `error` as well: an error thrown after its test is over arrives after a
-            # `testDone` that still says success.
             if kind == 'error' or event['result'] != 'success':
-                # A bundle that did not load (one member does not compile) fails as a whole.
                 again.update(named or members or [suite.as_posix()])
                 if members:
                     broken.add(suite)
     if not finished:
         sys.exit('The run stopped before its report was complete: see its output above.')
-    # A process that died took the rest of its bundle with it. Those files have not run:
-    # the ones it was in the middle of, and the ones it never reached, which the report
-    # does not mention at all.
     for suite in broken:
         again.update(member for member in MEMBER.findall(text(suite)) if owed.get((suite, member), 1) > 0)
     if not again:
@@ -204,7 +190,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--shard', default='0/1', metavar='INDEX/TOTAL')
     parser.add_argument('--failed', metavar='REPORT')
-    # CI runs these in parts of their own (flutter test --total-shards), not in a shard.
     parser.add_argument('--without', action='append', default=[], metavar='TEST_FILE')
     args = parser.parse_args()
     if args.failed:

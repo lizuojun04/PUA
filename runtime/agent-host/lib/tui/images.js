@@ -45,8 +45,6 @@ export async function prepareImages(images, limits, bin) {
   return result;
 }
 
-// A snapshot is historical. Only live file edits and replaced references
-// invalidate the renderer's copy.
 export function mediaChanges(app, events) {
   const paths = new Set(), images = new Set();
   for (const e of events) {

@@ -15,7 +15,7 @@ typedef PhoneOperatorOpenRecovery = ({
 PhoneLaunchApp? phoneLaunchApp(String goal, String text) => phoneLaunchSelection(goal, text)?.app;
 
 ({PhoneLaunchApp app, List<PhoneLaunchApp> installed})? phoneLaunchSelection(String goal, String text) {
-  // l10n:keep-begin public native app list and literal target expressions
+  // l10n:keep-begin
   final lines = text.split('\n');
   final count = RegExp(r'^共 (\d+) 个应用（名称 · 包名）：$').firstMatch(lines.first);
   if (count == null || int.tryParse(count[1]!) != lines.length - 1) return null;

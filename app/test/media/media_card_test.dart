@@ -3,15 +3,12 @@ import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/features_state.dart' show jobsProvider;
 import 'package:dsh_app/ui/chat/chat_rows.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
-import 'package:dsh_app/ui/chat/media/generate_mode.dart' show GenerateCapsule;
 import 'package:dsh_app/ui/chat/media/media_card.dart';
-import 'package:dsh_app/ui/chat/media/media_format.dart' show chatTitleShown;
 import 'package:dsh_app/ui/chat/media/media_grid.dart';
 import 'package:dsh_app/ui/chat/media/media_viewer.dart';
 import 'package:dsh_app/ui/chat/render/markdown_image.dart';
 import 'package:dsh_app/ui/chat/tool_view.dart';
 import 'package:dsh_app/ui/chat/widgets/assistant_message.dart';
-import 'package:dsh_app/ui/chat/widgets/user_bubble.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -19,7 +16,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/harness.dart';
 import 'support.dart';
@@ -138,13 +134,10 @@ void main() {
   });
 
   group('in the chat', () {
-    testWidgets('the request bubble hides its header; the card shows; the reply\'s same image does not', (
-      tester,
-    ) async {
+    testWidgets('the request stays intact; the card shows; the reply\'s same image does not', (tester) async {
       await pumpConversation(tester, 'synthetic_header_image');
-      expect(find.text('〔生成图像 · 3:4 · 2 张 · Seedream 5.0〕'), findsNothing);
+      expect(find.textContaining('〔生成图像 · 3:4 · 2 张 · Seedream 5.0〕'), findsWidgets);
       expect(find.textContaining('画一只在窗台上打盹的橘猫'), findsWidgets);
-      expect(find.text('图像 · 3:4 · 2 张'), findsOneWidget);
       expect(find.byType(MediaCard), findsOneWidget);
       expect(find.byType(MediaCell), findsNWidgets(2));
       expect(find.descendant(of: find.byType(MarkdownImage), matching: find.byType(Image)), findsNothing);
@@ -244,19 +237,6 @@ void main() {
       await pumpConversation(tester, 'synthetic_failed');
       expect(find.text('描述未通过内容审核'), findsOneWidget);
     });
-
-    testWidgets('修改 on a refusal: the description back in the composer, generation mode on with the card\'s values', (
-      tester,
-    ) async {
-      SharedPreferences.setMockInitialValues({});
-      await pumpConversation(tester, 'synthetic_failed', extra: mediaOverrides());
-      await tester.tap(find.descendant(of: find.byType(MediaCard), matching: find.text('修改')));
-      await pumpFrames(tester);
-      final field = tester.widget<TextField>(find.byType(TextField));
-      expect(field.controller!.text, isNot(contains('〔')));
-      expect(field.controller!.text, isNotEmpty);
-      expect(find.byType(GenerateCapsule), findsOneWidget);
-    });
   });
 
   group('viewer', () {
@@ -333,82 +313,6 @@ void main() {
       expect(find.text('C2PA · 隐式'), findsOneWidget);
       expect(find.text('cat-1.png'), findsOneWidget);
       expect(find.textContaining('原文：画一只在窗台上打盹的橘猫'), findsOneWidget);
-    });
-  });
-
-  group('header bubble', () {
-    Future<void> pumpBubble(WidgetTester tester, String text) async {
-      usePhoneView(tester);
-      await tester.pumpWidget(
-        testApp(
-          Scaffold(
-            body: Padding(
-              padding: const EdgeInsets.all(16),
-              child: UserBubble(text: text),
-            ),
-          ),
-        ),
-      );
-    }
-
-    testWidgets('description as the bubble; the parameters under it, 4 below, 8 in from its right edge', (
-      tester,
-    ) async {
-      await pumpBubble(tester, '〔生成视频 · 5 秒 · 720p · Seedance 2.0〕\n镜头缓慢推近');
-      expect(find.text('镜头缓慢推近'), findsOneWidget);
-      expect(find.text('视频 · 5 秒 · 720p'), findsOneWidget);
-      expect(find.textContaining('〔'), findsNothing);
-      final text = find.text('镜头缓慢推近');
-      final bubble = tester.getRect(find.ancestor(of: text, matching: find.byType(DecoratedBox)).first);
-      final line = tester.getRect(find.byType(GenerateParamsLine));
-      expect(find.descendant(of: find.byType(GenerateParamsLine), matching: text), findsNothing);
-      expect(line.top - bubble.bottom, moreOrLessEquals(GenerateParamsLine.gap, epsilon: 0.01));
-      expect(bubble.right - line.right, moreOrLessEquals(GenerateParamsLine.inset, epsilon: 0.01));
-      expect(
-        tester.getRect(find.descendant(of: find.byType(GenerateParamsLine), matching: find.byType(Icon))).height,
-        12,
-      );
-    });
-
-    testWidgets('the description exactly as sent: spaces and inner blank lines stay', (tester) async {
-      await pumpBubble(tester, '〔生成图像 · 1:1 · 1 张 · 质量=2k · Seedream 5.0〈ark/seedream〉〕\n  缩进的一行\n\n第三行');
-      expect(find.text('  缩进的一行\n\n第三行'), findsOneWidget);
-      expect(find.text('图像 · 1:1 · 1 张'), findsOneWidget);
-    });
-
-    for (final text in [
-      '〔生成图像的方法〕示例',
-      '〔生成图像的方法〕\n示例',
-      '〔生成图像 · 1:1 · 1 张〕',
-      '〔生成图像·1:1·1张〕\n猫',
-      ' 〔生成图像 · 1:1〕\n猫',
-      '〔生成图像 · 1:1 · 1:1〕\n猫',
-      '〔生成图像 · 0:1〕\n猫',
-      '〔生成视频 · 2 张〕\n猫',
-      '〔生成图像 · 1:1 · 1 张 · 高清 · Seedream 5.0〕\n猫',
-    ]) {
-      testWidgets('shown as typed: ${text.replaceAll('\n', r'\n')}', (tester) async {
-        await pumpBubble(tester, text);
-        expect(find.text(text), findsOneWidget);
-        expect(find.byType(GenerateParamsLine), findsNothing);
-      });
-    }
-  });
-
-  group('titles', () {
-    test('a title that starts with a request shows what follows; a cut-short one, the kind', () {
-      expect(chatTitleShown('〔生成图像 · 3:4 · 2 张 · Seedream 5.0〕 画一只橘猫'), '画一只橘猫');
-      expect(chatTitleShown('〔生成图像 · 3:4 · 2 张 · Seedream'), '生成图像');
-      expect(chatTitleShown('〔生成视频 · 5 秒 · 720p〕'), '生成视频');
-      expect(chatTitleShown('窗台上的橘猫'), '窗台上的橘猫');
-      expect(chatTitleShown('〔草稿〕周报'), '〔草稿〕周报');
-    });
-
-    test('ordinary words that only start like a header stay as they are', () {
-      expect(chatTitleShown('〔生成图像的方法〕示例'), '〔生成图像的方法〕示例');
-      expect(chatTitleShown('〔生成图像〕这个词是什么意思'), '〔生成图像〕这个词是什么意思');
-      expect(chatTitleShown('〔生成视频：教程〕 内容'), '〔生成视频：教程〕 内容');
-      expect(chatTitleShown('〔生成图像 · 1:1 · 高清 · Seedream 5.0〕 猫'), '〔生成图像 · 1:1 · 高清 · Seedream 5.0〕 猫');
     });
   });
 }

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 const script = readFileSync(new URL('../scripts/publish-release.sh', import.meta.url), 'utf8');
-const start = script.indexOf('if [[ $GITHUB == 1 && $LATEST == 1 ]]; then\n  # Public now:');
+const start = script.indexOf('if [[ $GITHUB == 1 && $LATEST == 1 ]]; then\n  if [[ $DRY == 1 ]]');
 const end = script.indexOf('\nif [[ $DL_ON == 1 ]]; then', start);
 if (start < 0 || end <= start) throw new Error('GitHub public download probe not found');
 const probe = script.slice(start, end);

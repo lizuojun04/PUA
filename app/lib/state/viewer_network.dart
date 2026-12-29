@@ -9,8 +9,6 @@ import 'connection_state.dart';
 import 'host_projection.dart';
 import 'hosts_state.dart';
 
-// The conversation may belong to another device. Only this device's daemon
-// decides the route for public images, including while an SSH chat is active.
 final viewerNetworkProvider = FutureProvider.autoDispose<ViewerNetwork>((ref) async {
   final desktop = ref.watch(thisHostPlaceProvider) != null;
   final local = await ref.watch(
@@ -18,8 +16,6 @@ final viewerNetworkProvider = FutureProvider.autoDispose<ViewerNetwork>((ref) as
   );
   if (!ref.mounted) throw const DshTransportException('Viewer disconnected');
   if (local == null) {
-    // A phone without an installed daemon can still view remote sessions.
-    // A temporarily offline daemon may have a saved Manual route.
     if (!desktop &&
         ref.watch(
           localRuntimeProvider.select((s) => s.loaded && (!s.available || s.status.phase == RuntimePhase.notInstalled)),
@@ -73,7 +69,6 @@ class ViewerNetwork {
     _ => throw const HttpException('Unknown network mode'),
   };
 
-  // Match routedEnv in the terminal. A SOCKS-only ALL_PROXY is not an HTTP proxy.
   factory ViewerNetwork.auto([Map<String, String>? environment]) {
     final env = environment ?? Platform.environment;
     String? get(String key) {
@@ -130,7 +125,6 @@ class ViewerNetwork {
       final auth = proxy.userInfo.isEmpty ? '' : '${proxy.userInfo}@';
       return 'PROXY $auth${proxy.host}:${proxy.port}';
     };
-    // Dart's PROXY directive specifies the tunnel endpoint, not its transport.
     if (_http?.scheme == 'https' || _https?.scheme == 'https') {
       client.connectionFactory = (url, host, port) {
         final tls = host == null ? url.scheme == 'https' : proxyFor(url)?.scheme == 'https';

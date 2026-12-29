@@ -4,7 +4,7 @@ import { assetUrl, blobKey } from '../src/workshop-common';
 import { STATE_KEY } from '../src/workshop-state';
 import { makeCtx, makeEnv } from './fakes';
 import { PetBucket } from './pet-market-fakes';
-import { companion, largeCompanion, metaFor, pet, petManifest } from './workshop-fixtures';
+import { largePet, metaFor, pet, petManifest } from './workshop-fixtures';
 
 const API = '/api/workshop/v1';
 let githubUser = 42;
@@ -34,9 +34,9 @@ function setup() {
   return { ...f, bucket, call, create, upload, review, publish, state };
 }
 
-it('starts with both capabilities enabled and keeps old pet routes separate', async () => {
+it('starts with uploads enabled and keeps old pet routes separate', async () => {
   const f = setup();
-  expect(await (await f.call(API + '/capabilities')).json()).toMatchObject({ schema: 1, features: { uploads: true, companion: true }, maxMocVersion: 6 });
+  expect(await (await f.call(API + '/capabilities')).json()).toMatchObject({ schema: 1, features: { uploads: true } });
   expect(await (await f.call('/market/workshop.json')).json()).toMatchObject({ entries: [], withdrawn: [] });
   expect(f.dl.objects.size).toBe(0);
   expect((await f.call('/market/pets.json')).status).toBe(404);
@@ -134,7 +134,7 @@ it('binds idempotency, GitHub identity and metadata without retaining the token'
   expect((await f.call(`${API}/submissions/${item.sid}/archive`, 'PUT', item.bytes)).status).toBe(404);
 });
 it('retains optional display metadata through creation and publication without embedding it in the pack', async () => {
-  const f = setup(), fields = { description: 'A small companion', tags: ['pet', '猫'] };
+  const f = setup(), fields = { description: 'A small pet', tags: ['pet', '猫'] };
   const item = await f.publish(pet(), fields);
   expect(f.state().submissions[0].metadata).toMatchObject(fields);
   const response = await f.call(`${API}/submissions/${item.sid}`);
@@ -194,17 +194,6 @@ it('blocks same-version byte rewrites and ownership transfer across upgrades and
   const catalog = await (await f.call('/market/workshop.json')).json() as any;
   expect(catalog.entries[0]).toMatchObject({ version: '2.0.0', blockedVersions: ['1.0.0'] });
   const old = await f.create(first.bytes); await f.upload(old); expect(await (await f.review(old.sid)).json()).toEqual({ error: 'workshop_version_withdrawn' });
-});
-it('uses the same authority and kill switch for companion catalog/GET/HEAD/Range/ETag', async () => {
-  const f = setup(), item = await f.publish(companion(), { kind: 'companion' });
-  const path = assetUrl(item.meta), catalog = await f.call('/market/companions.json'), tag = catalog.headers.get('ETag')!;
-  expect((await catalog.json() as any).entries[0].kind).toBe('companion');
-  f.env.WORKSHOP_COMPANION_ENABLED = '0';
-  for (const [url, method, headers] of [['/market/companions.json', 'GET', { 'If-None-Match': tag }], [path, 'GET', { Range: 'bytes=1-' }], [path, 'HEAD', {}]] as const) {
-    const result = await f.call(url, method, undefined, false, headers); expect(result.status).toBe(503); expect(await result.json()).toEqual({ error: 'workshop_companion_disabled' });
-  }
-  const main = await (await f.call('/market/workshop.json')).json() as any; expect(main.entries).toEqual([]); expect(main.features.companion).toBe(false);
-  expect((await f.call(`${API}/admin/submissions/${item.sid}/archive`, 'GET', undefined, true)).status).toBe(200);
 });
 it('maps GitHub answers to stable failures without persisting or logging upstream text', async () => {
   const f = setup(), logged = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -311,20 +300,20 @@ it('auto-approves a checked upload when the switch is on, idempotently, and leav
   const manual = await f.create(item.bytes, { version: '3.0.0' });
   expect((await f.upload(manual)).submission.status).toBe('pending');
 });
-it('publishes a companion over the old 20 MiB cap and keeps its state readable', async () => {
-  const f = setup(), bytes = largeCompanion(4);
+it('publishes a pet over the old 20 MiB cap and keeps its state readable', async () => {
+  const f = setup(), bytes = largePet(4);
   expect(bytes.length).toBeGreaterThan(25 * 1024 * 1024);
-  const item = await f.publish(bytes, { kind: 'companion' });
+  const item = await f.publish(bytes, { kind: 'pet' });
   expect(f.state().releases[0].size).toBe(bytes.length);
-  for (const path of ['/market/companions.json', '/market/workshop.json']) {
+  for (const path of ['/market/workshop.json']) {
     const listed = await (await f.call(path)).json() as any;
     expect(listed.entries).toEqual([]); expect(listed.largeEntries).toHaveLength(1);
   }
   expect((await f.call(assetUrl(item.meta))).status).toBe(200);
 }, 30_000);
 it('reads and checks one large archive at a time per isolate; another gets 429 and can retry', async () => {
-  const f = setup(), bytes = largeCompanion(3);
-  const [a, b] = [await f.create(bytes, { kind: 'companion' }), await f.create(bytes, { kind: 'companion' })];
+  const f = setup(), bytes = largePet(3);
+  const [a, b] = [await f.create(bytes, { kind: 'pet' }), await f.create(bytes, { kind: 'pet' })];
   const archive = (sid: string) => f.call(`${API}/submissions/${sid}/archive`, 'PUT', bytes);
   const [x, y] = await Promise.all([archive(a.sid), archive(b.sid)]);
   expect([x.status, y.status]).toEqual([200, 429]);
@@ -332,7 +321,7 @@ it('reads and checks one large archive at a time per isolate; another gets 429 a
   expect((await f.upload(b)).submission.status).toBe('pending');
 }, 30_000);
 it('gives up on a large body that stops arriving and frees the isolate for the next one', async () => {
-  const f = setup(), bytes = largeCompanion(3), item = await f.create(bytes, { kind: 'companion' });
+  const f = setup(), bytes = largePet(3), item = await f.create(bytes, { kind: 'pet' });
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   try {
     let reading!: () => void; const started = new Promise<void>(resolve => { reading = resolve; });

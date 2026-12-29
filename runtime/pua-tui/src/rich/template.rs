@@ -52,7 +52,6 @@ impl Template {
             } else {
                 fields[1] = row;
             }
-            // Only scan the template. Substituted data is always literal.
             let mut chars = self.line.chars().peekable();
             while let Some(c) = chars.next() {
                 if c == '$' {

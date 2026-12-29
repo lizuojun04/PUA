@@ -1,4 +1,3 @@
-// Sandbox URLs identify files on the session host, never a directory grant.
 export const sandboxRoot = '/mnt/data';
 export function sandboxPath(url) {
   if (!/^sandbox:\/mnt\/data\//i.test(url)) return;
@@ -11,8 +10,6 @@ export function sandboxPath(url) {
   return path;
 }
 
-// Rebuild from the same events on resume. Keep only completed targets and
-// the unfinished link at the end of a streaming text fragment.
 export class SandboxLinks {
   files = new Set();
   #tails = new Map();

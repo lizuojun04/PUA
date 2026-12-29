@@ -14972,252 +14972,6 @@ abstract class L10n {
   /// **'{month}月{day}日'**
   String commonMonthDay(String month, int day);
 
-  /// No description provided for @companionVoiceUnavailable.
-  ///
-  /// In zh, this message translates to:
-  /// **'手机里还没装中文语音，去系统设置 ›「文字转语音」装一个就能开。'**
-  String get companionVoiceUnavailable;
-
-  /// No description provided for @companionVoiceSource.
-  ///
-  /// In zh, this message translates to:
-  /// **'声音来源'**
-  String get companionVoiceSource;
-
-  /// No description provided for @companionVoiceSystem.
-  ///
-  /// In zh, this message translates to:
-  /// **'手机自带'**
-  String get companionVoiceSystem;
-
-  /// No description provided for @companionVoiceSystemHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'系统的文字转语音，不联网也能用'**
-  String get companionVoiceSystemHint;
-
-  /// No description provided for @companionVoiceOpenai.
-  ///
-  /// In zh, this message translates to:
-  /// **'OpenAI 兼容接口'**
-  String get companionVoiceOpenai;
-
-  /// No description provided for @companionVoiceOpenaiHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'支持 OpenAI、硅基流动及常见自建服务（GPT-SoVITS、CosyVoice、edge-tts）'**
-  String get companionVoiceOpenaiHint;
-
-  /// No description provided for @companionVoiceCustom.
-  ///
-  /// In zh, this message translates to:
-  /// **'自定义 HTTP'**
-  String get companionVoiceCustom;
-
-  /// No description provided for @companionVoiceCustomHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'别的接口：自己填请求和返回的格式'**
-  String get companionVoiceCustomHint;
-
-  /// No description provided for @companionVoiceApi.
-  ///
-  /// In zh, this message translates to:
-  /// **'接口'**
-  String get companionVoiceApi;
-
-  /// No description provided for @companionVoiceBase.
-  ///
-  /// In zh, this message translates to:
-  /// **'地址'**
-  String get companionVoiceBase;
-
-  /// No description provided for @companionVoiceBaseHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'填到 /v1 为止，App 会接上 /audio/speech'**
-  String get companionVoiceBaseHelper;
-
-  /// No description provided for @companionVoiceKeyHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'存在这台手机的安全存储里'**
-  String get companionVoiceKeyHelper;
-
-  /// No description provided for @companionVoiceModel.
-  ///
-  /// In zh, this message translates to:
-  /// **'模型'**
-  String get companionVoiceModel;
-
-  /// No description provided for @companionVoiceVoice.
-  ///
-  /// In zh, this message translates to:
-  /// **'音色'**
-  String get companionVoiceVoice;
-
-  /// No description provided for @companionVoiceVoiceHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'服务给的音色名，比如 alloy，或你自建服务里的角色名'**
-  String get companionVoiceVoiceHelper;
-
-  /// No description provided for @companionVoiceRequest.
-  ///
-  /// In zh, this message translates to:
-  /// **'请求'**
-  String get companionVoiceRequest;
-
-  /// No description provided for @companionVoiceUrl.
-  ///
-  /// In zh, this message translates to:
-  /// **'请求地址'**
-  String get companionVoiceUrl;
-
-  /// No description provided for @companionVoiceUrlHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'地址里也可以用 {text}'**
-  String get companionVoiceUrlHelper;
-
-  /// No description provided for @companionVoiceMethod.
-  ///
-  /// In zh, this message translates to:
-  /// **'方法'**
-  String get companionVoiceMethod;
-
-  /// No description provided for @companionVoiceHeaders.
-  ///
-  /// In zh, this message translates to:
-  /// **'请求头'**
-  String get companionVoiceHeaders;
-
-  /// No description provided for @companionVoiceHeadersHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'每行一个；会存进安全存储'**
-  String get companionVoiceHeadersHelper;
-
-  /// No description provided for @companionVoiceBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'请求体'**
-  String get companionVoiceBody;
-
-  /// No description provided for @companionVoiceBodyHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'{text} 会换成她要说的话'**
-  String get companionVoiceBodyHelper;
-
-  /// No description provided for @companionVoiceField.
-  ///
-  /// In zh, this message translates to:
-  /// **'音频字段'**
-  String get companionVoiceField;
-
-  /// No description provided for @companionVoiceFieldHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'返回 JSON 时填音频字段路径（如 data.audio，支持 base64 或链接）；直接返回音频流则留空'**
-  String get companionVoiceFieldHelper;
-
-  /// No description provided for @companionVoicePrivacy.
-  ///
-  /// In zh, this message translates to:
-  /// **'她要说的话会发给你填的这个服务。'**
-  String get companionVoicePrivacy;
-
-  /// No description provided for @companionVoicePreview.
-  ///
-  /// In zh, this message translates to:
-  /// **'试听'**
-  String get companionVoicePreview;
-
-  /// No description provided for @companionVoicePreviewing.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在请求…'**
-  String get companionVoicePreviewing;
-
-  /// No description provided for @companionVoicePreviewOk.
-  ///
-  /// In zh, this message translates to:
-  /// **'能用，听到了吗？'**
-  String get companionVoicePreviewOk;
-
-  /// No description provided for @companionVoicePreviewFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'没成功：{reason}'**
-  String companionVoicePreviewFailed(String reason);
-
-  /// No description provided for @companionVoiceNotSetUp.
-  ///
-  /// In zh, this message translates to:
-  /// **'先把上面的地址填好。'**
-  String get companionVoiceNotSetUp;
-
-  /// No description provided for @companionVoicePreset.
-  ///
-  /// In zh, this message translates to:
-  /// **'常用服务'**
-  String get companionVoicePreset;
-
-  /// No description provided for @companionVoicePresetHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'小米 MiMo、OpenAI、硅基流动、阿里云百炼：填个 Key 就能用'**
-  String get companionVoicePresetHint;
-
-  /// No description provided for @companionVoiceService.
-  ///
-  /// In zh, this message translates to:
-  /// **'服务'**
-  String get companionVoiceService;
-
-  /// No description provided for @companionVoiceKeyWhere.
-  ///
-  /// In zh, this message translates to:
-  /// **'在 {site} 申请；存在这台手机的安全存储里'**
-  String companionVoiceKeyWhere(String site);
-
-  /// No description provided for @companionVoiceVoiceCustomHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'点一个，或者直接填服务给的音色 ID'**
-  String get companionVoiceVoiceCustomHelper;
-
-  /// No description provided for @companionVoiceStyle.
-  ///
-  /// In zh, this message translates to:
-  /// **'说话风格'**
-  String get companionVoiceStyle;
-
-  /// No description provided for @companionVoiceStyleHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'描述她说话的语气，服务会照着读；留空用默认的温柔少女音'**
-  String get companionVoiceStyleHelper;
-
-  /// No description provided for @companionVoiceFemale.
-  ///
-  /// In zh, this message translates to:
-  /// **'女声'**
-  String get companionVoiceFemale;
-
-  /// No description provided for @companionVoiceMale.
-  ///
-  /// In zh, this message translates to:
-  /// **'男声'**
-  String get companionVoiceMale;
-
-  /// No description provided for @companionVoicePresetVoice.
-  ///
-  /// In zh, this message translates to:
-  /// **'预置音色'**
-  String get companionVoicePresetVoice;
-
   /// No description provided for @computerThisComputer.
   ///
   /// In zh, this message translates to:
@@ -25028,12 +24782,6 @@ abstract class L10n {
   /// **'第一次等待不能比最长等待还长'**
   String get mcpReconnectOrder;
 
-  /// No description provided for @mediaGenerateTile.
-  ///
-  /// In zh, this message translates to:
-  /// **'生成'**
-  String get mediaGenerateTile;
-
   /// No description provided for @mediaAiGenerated.
   ///
   /// In zh, this message translates to:
@@ -25052,12 +24800,6 @@ abstract class L10n {
   /// **'已保存 {count} 张到相册'**
   String mediaSavedCount(int count);
 
-  /// No description provided for @mediaRegenerate.
-  ///
-  /// In zh, this message translates to:
-  /// **'重新生成'**
-  String get mediaRegenerate;
-
   /// No description provided for @mediaCopyPrompt.
   ///
   /// In zh, this message translates to:
@@ -25070,29 +24812,11 @@ abstract class L10n {
   /// **'文件已不在'**
   String get mediaFileGone;
 
-  /// No description provided for @mediaKindImage.
-  ///
-  /// In zh, this message translates to:
-  /// **'图像'**
-  String get mediaKindImage;
-
   /// No description provided for @mediaKindVideo.
   ///
   /// In zh, this message translates to:
   /// **'视频'**
   String get mediaKindVideo;
-
-  /// No description provided for @mediaTitleImage.
-  ///
-  /// In zh, this message translates to:
-  /// **'生成图像'**
-  String get mediaTitleImage;
-
-  /// No description provided for @mediaTitleVideo.
-  ///
-  /// In zh, this message translates to:
-  /// **'生成视频'**
-  String get mediaTitleVideo;
 
   /// No description provided for @mediaOpenElsewhere.
   ///
@@ -25111,12 +24835,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'生成中'**
   String get mediaGenerating;
-
-  /// No description provided for @mediaGeneratingProgress.
-  ///
-  /// In zh, this message translates to:
-  /// **'生成中 · {progress}'**
-  String mediaGeneratingProgress(String progress);
 
   /// No description provided for @mediaCancelled.
   ///
@@ -25214,30 +24932,6 @@ abstract class L10n {
   /// **'变体'**
   String get mediaVary;
 
-  /// No description provided for @mediaEdit.
-  ///
-  /// In zh, this message translates to:
-  /// **'编辑'**
-  String get mediaEdit;
-
-  /// No description provided for @mediaRevise.
-  ///
-  /// In zh, this message translates to:
-  /// **'修改'**
-  String get mediaRevise;
-
-  /// No description provided for @mediaUpscale.
-  ///
-  /// In zh, this message translates to:
-  /// **'放大'**
-  String get mediaUpscale;
-
-  /// No description provided for @mediaMakeVideo.
-  ///
-  /// In zh, this message translates to:
-  /// **'做成视频'**
-  String get mediaMakeVideo;
-
   /// No description provided for @mediaDetailModel.
   ///
   /// In zh, this message translates to:
@@ -25292,713 +24986,11 @@ abstract class L10n {
   /// **'可见水印'**
   String get mediaProvenanceVisible;
 
-  /// No description provided for @mediaModeExit.
-  ///
-  /// In zh, this message translates to:
-  /// **'退出生成'**
-  String get mediaModeExit;
-
-  /// No description provided for @mediaModeLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'生成参数：{summary}'**
-  String mediaModeLabel(String summary);
-
-  /// No description provided for @mediaParamModel.
-  ///
-  /// In zh, this message translates to:
-  /// **'模型'**
-  String get mediaParamModel;
-
-  /// No description provided for @mediaParamAspect.
-  ///
-  /// In zh, this message translates to:
-  /// **'比例'**
-  String get mediaParamAspect;
-
-  /// No description provided for @mediaParamCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'数量'**
-  String get mediaParamCount;
-
-  /// No description provided for @mediaParamQuality.
-  ///
-  /// In zh, this message translates to:
-  /// **'清晰度'**
-  String get mediaParamQuality;
-
   /// No description provided for @mediaParamDuration.
   ///
   /// In zh, this message translates to:
   /// **'时长'**
   String get mediaParamDuration;
-
-  /// No description provided for @mediaQualityAuto.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动'**
-  String get mediaQualityAuto;
-
-  /// No description provided for @mediaQualityStandard.
-  ///
-  /// In zh, this message translates to:
-  /// **'标准'**
-  String get mediaQualityStandard;
-
-  /// No description provided for @mediaQualityHigh.
-  ///
-  /// In zh, this message translates to:
-  /// **'高清'**
-  String get mediaQualityHigh;
-
-  /// No description provided for @mediaQuality4k.
-  ///
-  /// In zh, this message translates to:
-  /// **'4K'**
-  String get mediaQuality4k;
-
-  /// No description provided for @mediaQualityLevelLow.
-  ///
-  /// In zh, this message translates to:
-  /// **'低'**
-  String get mediaQualityLevelLow;
-
-  /// No description provided for @mediaQualityLevelMedium.
-  ///
-  /// In zh, this message translates to:
-  /// **'中'**
-  String get mediaQualityLevelMedium;
-
-  /// No description provided for @mediaQualityLevelHigh.
-  ///
-  /// In zh, this message translates to:
-  /// **'高'**
-  String get mediaQualityLevelHigh;
-
-  /// No description provided for @mediaModelPick.
-  ///
-  /// In zh, this message translates to:
-  /// **'请选择'**
-  String get mediaModelPick;
-
-  /// No description provided for @mediaPickModelFirst.
-  ///
-  /// In zh, this message translates to:
-  /// **'先选一个模型'**
-  String get mediaPickModelFirst;
-
-  /// No description provided for @mediaPricePerImage.
-  ///
-  /// In zh, this message translates to:
-  /// **'{price} / 张'**
-  String mediaPricePerImage(String price);
-
-  /// No description provided for @mediaPricePerSecond.
-  ///
-  /// In zh, this message translates to:
-  /// **'{price} / 秒'**
-  String mediaPricePerSecond(String price);
-
-  /// No description provided for @mediaManageModels.
-  ///
-  /// In zh, this message translates to:
-  /// **'管理'**
-  String get mediaManageModels;
-
-  /// No description provided for @mediaHintImage.
-  ///
-  /// In zh, this message translates to:
-  /// **'描述你想要的画面…'**
-  String get mediaHintImage;
-
-  /// No description provided for @mediaHintVideo.
-  ///
-  /// In zh, this message translates to:
-  /// **'描述画面和镜头…'**
-  String get mediaHintVideo;
-
-  /// No description provided for @mediaHintEdit.
-  ///
-  /// In zh, this message translates to:
-  /// **'想怎么改…'**
-  String get mediaHintEdit;
-
-  /// No description provided for @mediaFirstFrame.
-  ///
-  /// In zh, this message translates to:
-  /// **'首帧'**
-  String get mediaFirstFrame;
-
-  /// No description provided for @mediaLastFrame.
-  ///
-  /// In zh, this message translates to:
-  /// **'尾帧'**
-  String get mediaLastFrame;
-
-  /// No description provided for @mediaNoLastFrame.
-  ///
-  /// In zh, this message translates to:
-  /// **'这个模型不支持尾帧'**
-  String get mediaNoLastFrame;
-
-  /// No description provided for @mediaNoRefs.
-  ///
-  /// In zh, this message translates to:
-  /// **'这个模型不支持参考图'**
-  String get mediaNoRefs;
-
-  /// No description provided for @mediaRefLimit.
-  ///
-  /// In zh, this message translates to:
-  /// **'最多 {count} 张参考图'**
-  String mediaRefLimit(int count);
-
-  /// No description provided for @mediaNoDescription.
-  ///
-  /// In zh, this message translates to:
-  /// **'先写下想要的画面'**
-  String get mediaNoDescription;
-
-  /// No description provided for @mediaDescriptionTooLong.
-  ///
-  /// In zh, this message translates to:
-  /// **'描述太长，删短一些再生成'**
-  String get mediaDescriptionTooLong;
-
-  /// No description provided for @mediaInstallTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'图像与视频'**
-  String get mediaInstallTitle;
-
-  /// No description provided for @mediaInstallBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'这台主机还没有图像与视频插件'**
-  String get mediaInstallBody;
-
-  /// No description provided for @mediaInstallAction.
-  ///
-  /// In zh, this message translates to:
-  /// **'在此主机上安装'**
-  String get mediaInstallAction;
-
-  /// No description provided for @mediaUnavailableTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'生成模式不可用'**
-  String get mediaUnavailableTitle;
-
-  /// No description provided for @mediaUnavailableBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'这台主机的图像与视频插件版本不兼容。仍可直接在对话里描述想要的画面。'**
-  String get mediaUnavailableBody;
-
-  /// No description provided for @mediaUnavailableAction.
-  ///
-  /// In zh, this message translates to:
-  /// **'管理插件'**
-  String get mediaUnavailableAction;
-
-  /// No description provided for @mediaSettingsTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'图像与视频'**
-  String get mediaSettingsTitle;
-
-  /// No description provided for @searchKwMediaGeneration.
-  ///
-  /// In zh, this message translates to:
-  /// **'生图,画图,文生图,视频生成,AI 绘画,生成图片,生成视频'**
-  String get searchKwMediaGeneration;
-
-  /// No description provided for @mediaSettingsDefaults.
-  ///
-  /// In zh, this message translates to:
-  /// **'默认'**
-  String get mediaSettingsDefaults;
-
-  /// No description provided for @mediaSettingsLegacyDefault.
-  ///
-  /// In zh, this message translates to:
-  /// **'旧版通用默认'**
-  String get mediaSettingsLegacyDefault;
-
-  /// No description provided for @mediaSettingsLegacyDefaultHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'0.2.x 的设置；图片和视频没有单独默认时使用'**
-  String get mediaSettingsLegacyDefaultHint;
-
-  /// No description provided for @mediaSettingsLegacyDefaultStale.
-  ///
-  /// In zh, this message translates to:
-  /// **'指向的服务已不可用；清除它可避免生成时报错'**
-  String get mediaSettingsLegacyDefaultStale;
-
-  /// No description provided for @mediaSettingsLegacyDefaultClear.
-  ///
-  /// In zh, this message translates to:
-  /// **'清除旧版通用默认'**
-  String get mediaSettingsLegacyDefaultClear;
-
-  /// No description provided for @mediaSettingsDefaultModel.
-  ///
-  /// In zh, this message translates to:
-  /// **'默认模型'**
-  String get mediaSettingsDefaultModel;
-
-  /// No description provided for @mediaSettingsDefaultFooterLegacy.
-  ///
-  /// In zh, this message translates to:
-  /// **'旧版插件只有一个默认模型；更新插件后可以分别设置图片和视频。'**
-  String get mediaSettingsDefaultFooterLegacy;
-
-  /// No description provided for @mediaSettingsDefaultsFooter.
-  ///
-  /// In zh, this message translates to:
-  /// **'图片和视频分别选择默认模型；留空自动使用第一个可用的。'**
-  String get mediaSettingsDefaultsFooter;
-
-  /// No description provided for @mediaSettingsNoVideoModels.
-  ///
-  /// In zh, this message translates to:
-  /// **'这台主机的目录里还没有视频模型'**
-  String get mediaSettingsNoVideoModels;
-
-  /// No description provided for @mediaSettingsServices.
-  ///
-  /// In zh, this message translates to:
-  /// **'服务'**
-  String get mediaSettingsServices;
-
-  /// No description provided for @mediaSettingsAddService.
-  ///
-  /// In zh, this message translates to:
-  /// **'添加服务'**
-  String get mediaSettingsAddService;
-
-  /// No description provided for @mediaSettingsAddServiceHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'从服务商预设开始，地址、协议和模型都会自动带好'**
-  String get mediaSettingsAddServiceHint;
-
-  /// No description provided for @mediaSettingsServiceLimit.
-  ///
-  /// In zh, this message translates to:
-  /// **'最多 {count} 个服务'**
-  String mediaSettingsServiceLimit(int count);
-
-  /// No description provided for @mediaSettingsNoServices.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没有服务。添加一个服务商就能开始生成图片或视频。'**
-  String get mediaSettingsNoServices;
-
-  /// No description provided for @mediaSettingsNoModels.
-  ///
-  /// In zh, this message translates to:
-  /// **'未选模型'**
-  String get mediaSettingsNoModels;
-
-  /// No description provided for @mediaSettingsKeyMissing.
-  ///
-  /// In zh, this message translates to:
-  /// **'未配置 API Key'**
-  String get mediaSettingsKeyMissing;
-
-  /// No description provided for @mediaSettingsCatalogMissing.
-  ///
-  /// In zh, this message translates to:
-  /// **'这个主机的插件没有提供模型目录；已有服务仍可编辑，但暂时不能新增服务或选择默认模型。'**
-  String get mediaSettingsCatalogMissing;
-
-  /// No description provided for @mediaSettingsCatalogBroken.
-  ///
-  /// In zh, this message translates to:
-  /// **'模型目录读不了（可能版本不兼容）；已有服务仍可编辑，但暂时不能新增服务或选择默认模型。'**
-  String get mediaSettingsCatalogBroken;
-
-  /// No description provided for @mediaSettingsCatalogEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'模型目录里还没有模型；已有服务仍可编辑，但暂时不能新增服务或选择默认模型。'**
-  String get mediaSettingsCatalogEmpty;
-
-  /// No description provided for @mediaSettingsNoPresets.
-  ///
-  /// In zh, this message translates to:
-  /// **'目录里还没有可添加的服务。'**
-  String get mediaSettingsNoPresets;
-
-  /// No description provided for @mediaSettingsLimits.
-  ///
-  /// In zh, this message translates to:
-  /// **'请求上限'**
-  String get mediaSettingsLimits;
-
-  /// No description provided for @mediaSettingsLimitsHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'限制单次请求的图片张数和字节数；默认是插件硬上限'**
-  String get mediaSettingsLimitsHint;
-
-  /// No description provided for @mediaSettingsMaxImages.
-  ///
-  /// In zh, this message translates to:
-  /// **'单次图片张数'**
-  String get mediaSettingsMaxImages;
-
-  /// No description provided for @mediaSettingsMaxImageBytes.
-  ///
-  /// In zh, this message translates to:
-  /// **'单张原件字节上限'**
-  String get mediaSettingsMaxImageBytes;
-
-  /// No description provided for @mediaSettingsMaxResponseBytes.
-  ///
-  /// In zh, this message translates to:
-  /// **'服务响应字节上限'**
-  String get mediaSettingsMaxResponseBytes;
-
-  /// No description provided for @mediaSettingsMaxTotalImageBytes.
-  ///
-  /// In zh, this message translates to:
-  /// **'单次图片总字节上限'**
-  String get mediaSettingsMaxTotalImageBytes;
-
-  /// No description provided for @mediaSettingsMaxVideoBytes.
-  ///
-  /// In zh, this message translates to:
-  /// **'视频原件字节上限'**
-  String get mediaSettingsMaxVideoBytes;
-
-  /// No description provided for @mediaSettingsBudget.
-  ///
-  /// In zh, this message translates to:
-  /// **'费用保护'**
-  String get mediaSettingsBudget;
-
-  /// No description provided for @mediaSettingsDailyBudget.
-  ///
-  /// In zh, this message translates to:
-  /// **'每日预算（元）'**
-  String get mediaSettingsDailyBudget;
-
-  /// No description provided for @mediaSettingsDailyBudgetHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'按上海日期重置；用完即暂停生成'**
-  String get mediaSettingsDailyBudgetHint;
-
-  /// No description provided for @mediaSettingsUnknownPriceHold.
-  ///
-  /// In zh, this message translates to:
-  /// **'无可靠价格时每次预留（元）'**
-  String get mediaSettingsUnknownPriceHold;
-
-  /// No description provided for @mediaSettingsUnknownPriceHoldHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'逐次确认的预留金额，不是供应商的收费上限'**
-  String get mediaSettingsUnknownPriceHoldHint;
-
-  /// No description provided for @mediaSettingsApiKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'API Key'**
-  String get mediaSettingsApiKey;
-
-  /// No description provided for @mediaSettingsReuseKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'复用密钥'**
-  String get mediaSettingsReuseKey;
-
-  /// No description provided for @mediaSettingsReuseKeyHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'同一服务商的图片和视频共用一个 API Key，不用再填一次。'**
-  String get mediaSettingsReuseKeyHint;
-
-  /// No description provided for @mediaSettingsReuseKeyNone.
-  ///
-  /// In zh, this message translates to:
-  /// **'同一服务商还没有其它服务。'**
-  String get mediaSettingsReuseKeyNone;
-
-  /// No description provided for @mediaSettingsReuseKeyShared.
-  ///
-  /// In zh, this message translates to:
-  /// **'已复用'**
-  String get mediaSettingsReuseKeyShared;
-
-  /// No description provided for @mediaSettingsModels.
-  ///
-  /// In zh, this message translates to:
-  /// **'模型'**
-  String get mediaSettingsModels;
-
-  /// No description provided for @mediaSettingsModelsEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'目录里没有这个协议的模型'**
-  String get mediaSettingsModelsEmpty;
-
-  /// No description provided for @mediaSettingsModelKeepOne.
-  ///
-  /// In zh, this message translates to:
-  /// **'至少保留一个模型'**
-  String get mediaSettingsModelKeepOne;
-
-  /// No description provided for @mediaSettingsModelMissing.
-  ///
-  /// In zh, this message translates to:
-  /// **'目录中不存在'**
-  String get mediaSettingsModelMissing;
-
-  /// No description provided for @mediaSettingsAdvanced.
-  ///
-  /// In zh, this message translates to:
-  /// **'高级'**
-  String get mediaSettingsAdvanced;
-
-  /// No description provided for @mediaSettingsBaseUrl.
-  ///
-  /// In zh, this message translates to:
-  /// **'API 根地址'**
-  String get mediaSettingsBaseUrl;
-
-  /// No description provided for @mediaSettingsBaseUrlInvalid.
-  ///
-  /// In zh, this message translates to:
-  /// **'地址要以 https:// 开头'**
-  String get mediaSettingsBaseUrlInvalid;
-
-  /// No description provided for @mediaSettingsProvider.
-  ///
-  /// In zh, this message translates to:
-  /// **'服务商标识'**
-  String get mediaSettingsProvider;
-
-  /// No description provided for @mediaSettingsKeyRef.
-  ///
-  /// In zh, this message translates to:
-  /// **'凭据名'**
-  String get mediaSettingsKeyRef;
-
-  /// No description provided for @mediaSettingsKeyRefInvalid.
-  ///
-  /// In zh, this message translates to:
-  /// **'凭据名只能包含字母、数字和下划线'**
-  String get mediaSettingsKeyRefInvalid;
-
-  /// No description provided for @mediaSettingsResponseFormat.
-  ///
-  /// In zh, this message translates to:
-  /// **'返回格式'**
-  String get mediaSettingsResponseFormat;
-
-  /// No description provided for @mediaSettingsResponseFormatAuto.
-  ///
-  /// In zh, this message translates to:
-  /// **'按协议'**
-  String get mediaSettingsResponseFormatAuto;
-
-  /// No description provided for @mediaSettingsServiceId.
-  ///
-  /// In zh, this message translates to:
-  /// **'服务 ID'**
-  String get mediaSettingsServiceId;
-
-  /// No description provided for @mediaSettingsServiceGone.
-  ///
-  /// In zh, this message translates to:
-  /// **'这个服务已经不在了'**
-  String get mediaSettingsServiceGone;
-
-  /// No description provided for @mediaSettingsServiceGoneBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'它可能已在别处被删掉。返回上一页可以重新添加。'**
-  String get mediaSettingsServiceGoneBody;
-
-  /// No description provided for @mediaSettingsDelete.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除服务'**
-  String get mediaSettingsDelete;
-
-  /// No description provided for @mediaSettingsDeleteTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除「{name}」？'**
-  String mediaSettingsDeleteTitle(String name);
-
-  /// No description provided for @mediaSettingsDeleteBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'只会从这台主机的设置里删掉这个服务，API Key 会保留；指向它的默认模型会一并清空。'**
-  String get mediaSettingsDeleteBody;
-
-  /// No description provided for @mediaSettingsNoImageModels.
-  ///
-  /// In zh, this message translates to:
-  /// **'目录里还没有图像模型'**
-  String get mediaSettingsNoImageModels;
-
-  /// No description provided for @mediaSettingsNoAvailableService.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没有可用的服务（先添加并填好 Key）'**
-  String get mediaSettingsNoAvailableService;
-
-  /// No description provided for @mediaSettingsNoImageService.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没有可用的图像服务（先添加并填好 Key）'**
-  String get mediaSettingsNoImageService;
-
-  /// No description provided for @mediaSettingsNoVideoService.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没有可用的视频服务（先添加并填好 Key）'**
-  String get mediaSettingsNoVideoService;
-
-  /// No description provided for @mediaSettingsKeyExternal.
-  ///
-  /// In zh, this message translates to:
-  /// **'由其它设置管理，这里只引用'**
-  String get mediaSettingsKeyExternal;
-
-  /// No description provided for @mediaSettingsEnabledHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭后不再用这个服务生成'**
-  String get mediaSettingsEnabledHint;
-
-  /// No description provided for @mediaConfigKeySaved.
-  ///
-  /// In zh, this message translates to:
-  /// **'已保存 · 未验证'**
-  String get mediaConfigKeySaved;
-
-  /// No description provided for @mediaConfigKeyUnknown.
-  ///
-  /// In zh, this message translates to:
-  /// **'状态未知'**
-  String get mediaConfigKeyUnknown;
-
-  /// No description provided for @mediaConfigKeyNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'密钥状态以主机为准，保存不代表已验证身份或模型权限。'**
-  String get mediaConfigKeyNote;
-
-  /// No description provided for @mediaConfigConsumers.
-  ///
-  /// In zh, this message translates to:
-  /// **'共用此密钥的服务：{services}。修改或删除会影响它们，主机上其他集成也可能在用。'**
-  String mediaConfigConsumers(String services);
-
-  /// No description provided for @mediaConfigCheck.
-  ///
-  /// In zh, this message translates to:
-  /// **'检查已保存配置'**
-  String get mediaConfigCheck;
-
-  /// No description provided for @mediaConfigCheckNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'仅检查本地配置，不联网也不产生费用。\n\n不验证密钥、连通性、余额、模型权限或地区，最终是否生效以主机为准。'**
-  String get mediaConfigCheckNote;
-
-  /// No description provided for @mediaConfigCheckReady.
-  ///
-  /// In zh, this message translates to:
-  /// **'未发现本地配置问题'**
-  String get mediaConfigCheckReady;
-
-  /// No description provided for @mediaConfigCheckMissingKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'主机尚未报告已保存的密钥。'**
-  String get mediaConfigCheckMissingKey;
-
-  /// No description provided for @mediaConfigCheckModels.
-  ///
-  /// In zh, this message translates to:
-  /// **'尚未选模型，或部分所选模型不在目录/协议不匹配。'**
-  String get mediaConfigCheckModels;
-
-  /// No description provided for @mediaConfigCheckDisabled.
-  ///
-  /// In zh, this message translates to:
-  /// **'此服务已关闭。'**
-  String get mediaConfigCheckDisabled;
-
-  /// No description provided for @mediaConfigUrlInvalid.
-  ///
-  /// In zh, this message translates to:
-  /// **'请填含主机名的 HTTPS API 根地址，不含凭据、参数、# 片段或空格。'**
-  String get mediaConfigUrlInvalid;
-
-  /// No description provided for @mediaConfigUrlEndpoint.
-  ///
-  /// In zh, this message translates to:
-  /// **'这像是完整请求路径，请只填 API 根地址，主机会自动补全路径。'**
-  String get mediaConfigUrlEndpoint;
-
-  /// No description provided for @mediaConfigUrlRoot.
-  ///
-  /// In zh, this message translates to:
-  /// **'此协议只需域名根地址（https://主机名），无需 API 路径。'**
-  String get mediaConfigUrlRoot;
-
-  /// No description provided for @mediaConfigUrlHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'填 API 根地址，不要填完整生成路径；OpenAI 兼容服务保留前缀（如 /v1）。'**
-  String get mediaConfigUrlHint;
-
-  /// No description provided for @mediaConfigPreview.
-  ///
-  /// In zh, this message translates to:
-  /// **'创建请求预览'**
-  String get mediaConfigPreview;
-
-  /// No description provided for @mediaConfigPreviewNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'仅预览创建/生成请求（编辑与查状态可能走其他路径），不代表已连通或主机已接受。'**
-  String get mediaConfigPreviewNote;
-
-  /// No description provided for @mediaConfigPreviewUnavailable.
-  ///
-  /// In zh, this message translates to:
-  /// **'此主机目录未提供请求路径。'**
-  String get mediaConfigPreviewUnavailable;
-
-  /// No description provided for @mediaConfigTargetTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'将密钥用于不同目标？'**
-  String get mediaConfigTargetTitle;
-
-  /// No description provided for @mediaConfigTargetBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'目标将从 {before} 改为 {after}，后续请求会把所选密钥发往新地址。\n\n仅在信任该目标时继续；最终仍由主机校验。'**
-  String mediaConfigTargetBody(String before, String after);
-
-  /// No description provided for @mediaConfigTargetConfirm.
-  ///
-  /// In zh, this message translates to:
-  /// **'信任目标并继续'**
-  String get mediaConfigTargetConfirm;
 
   /// No description provided for @mediaVideoLoading.
   ///
@@ -50247,6 +49239,252 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'例如 whisper-1、FunAudioLLM/SenseVoiceSmall'**
   String get voiceCloudModelHelper;
+
+  /// No description provided for @speechOutputUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'手机里还没装中文语音，去系统设置 ›「文字转语音」装一个就能开。'**
+  String get speechOutputUnavailable;
+
+  /// No description provided for @speechOutputSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'声音来源'**
+  String get speechOutputSource;
+
+  /// No description provided for @speechOutputSystem.
+  ///
+  /// In zh, this message translates to:
+  /// **'手机自带'**
+  String get speechOutputSystem;
+
+  /// No description provided for @speechOutputSystemHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统的文字转语音，不联网也能用'**
+  String get speechOutputSystemHint;
+
+  /// No description provided for @speechOutputOpenai.
+  ///
+  /// In zh, this message translates to:
+  /// **'OpenAI 兼容接口'**
+  String get speechOutputOpenai;
+
+  /// No description provided for @speechOutputOpenaiHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 OpenAI、硅基流动及常见自建服务（GPT-SoVITS、CosyVoice、edge-tts）'**
+  String get speechOutputOpenaiHint;
+
+  /// No description provided for @speechOutputCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义 HTTP'**
+  String get speechOutputCustom;
+
+  /// No description provided for @speechOutputCustomHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'别的接口：自己填请求和返回的格式'**
+  String get speechOutputCustomHint;
+
+  /// No description provided for @speechOutputApi.
+  ///
+  /// In zh, this message translates to:
+  /// **'接口'**
+  String get speechOutputApi;
+
+  /// No description provided for @speechOutputBase.
+  ///
+  /// In zh, this message translates to:
+  /// **'地址'**
+  String get speechOutputBase;
+
+  /// No description provided for @speechOutputBaseHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'填到 /v1 为止，App 会接上 /audio/speech'**
+  String get speechOutputBaseHelper;
+
+  /// No description provided for @speechOutputKeyHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'存在这台手机的安全存储里'**
+  String get speechOutputKeyHelper;
+
+  /// No description provided for @speechOutputModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型'**
+  String get speechOutputModel;
+
+  /// No description provided for @speechOutputVoice.
+  ///
+  /// In zh, this message translates to:
+  /// **'音色'**
+  String get speechOutputVoice;
+
+  /// No description provided for @speechOutputVoiceHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务给的音色名，比如 alloy，或你自建服务里的角色名'**
+  String get speechOutputVoiceHelper;
+
+  /// No description provided for @speechOutputRequest.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求'**
+  String get speechOutputRequest;
+
+  /// No description provided for @speechOutputUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求地址'**
+  String get speechOutputUrl;
+
+  /// No description provided for @speechOutputUrlHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'地址里也可以用 {text}'**
+  String get speechOutputUrlHelper;
+
+  /// No description provided for @speechOutputMethod.
+  ///
+  /// In zh, this message translates to:
+  /// **'方法'**
+  String get speechOutputMethod;
+
+  /// No description provided for @speechOutputHeaders.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求头'**
+  String get speechOutputHeaders;
+
+  /// No description provided for @speechOutputHeadersHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一个；会存进安全存储'**
+  String get speechOutputHeadersHelper;
+
+  /// No description provided for @speechOutputBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求体'**
+  String get speechOutputBody;
+
+  /// No description provided for @speechOutputBodyHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'{text} 会换成她要说的话'**
+  String get speechOutputBodyHelper;
+
+  /// No description provided for @speechOutputField.
+  ///
+  /// In zh, this message translates to:
+  /// **'音频字段'**
+  String get speechOutputField;
+
+  /// No description provided for @speechOutputFieldHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回 JSON 时填音频字段路径（如 data.audio，支持 base64 或链接）；直接返回音频流则留空'**
+  String get speechOutputFieldHelper;
+
+  /// No description provided for @speechOutputPrivacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'她要说的话会发给你填的这个服务。'**
+  String get speechOutputPrivacy;
+
+  /// No description provided for @speechOutputPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'试听'**
+  String get speechOutputPreview;
+
+  /// No description provided for @speechOutputPreviewing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在请求…'**
+  String get speechOutputPreviewing;
+
+  /// No description provided for @speechOutputPreviewOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'能用，听到了吗？'**
+  String get speechOutputPreviewOk;
+
+  /// No description provided for @speechOutputPreviewFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'没成功：{reason}'**
+  String speechOutputPreviewFailed(String reason);
+
+  /// No description provided for @speechOutputNotSetUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'先把上面的地址填好。'**
+  String get speechOutputNotSetUp;
+
+  /// No description provided for @speechOutputPreset.
+  ///
+  /// In zh, this message translates to:
+  /// **'常用服务'**
+  String get speechOutputPreset;
+
+  /// No description provided for @speechOutputPresetHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'小米 MiMo、OpenAI、硅基流动、阿里云百炼：填个 Key 就能用'**
+  String get speechOutputPresetHint;
+
+  /// No description provided for @speechOutputService.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务'**
+  String get speechOutputService;
+
+  /// No description provided for @speechOutputKeyWhere.
+  ///
+  /// In zh, this message translates to:
+  /// **'在 {site} 申请；存在这台手机的安全存储里'**
+  String speechOutputKeyWhere(String site);
+
+  /// No description provided for @speechOutputVoiceCustomHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'点一个，或者直接填服务给的音色 ID'**
+  String get speechOutputVoiceCustomHelper;
+
+  /// No description provided for @speechOutputStyle.
+  ///
+  /// In zh, this message translates to:
+  /// **'说话风格'**
+  String get speechOutputStyle;
+
+  /// No description provided for @speechOutputStyleHelper.
+  ///
+  /// In zh, this message translates to:
+  /// **'描述她说话的语气，服务会照着读；留空用默认的温柔少女音'**
+  String get speechOutputStyleHelper;
+
+  /// No description provided for @speechOutputFemale.
+  ///
+  /// In zh, this message translates to:
+  /// **'女声'**
+  String get speechOutputFemale;
+
+  /// No description provided for @speechOutputMale.
+  ///
+  /// In zh, this message translates to:
+  /// **'男声'**
+  String get speechOutputMale;
+
+  /// No description provided for @speechOutputPresetVoice.
+  ///
+  /// In zh, this message translates to:
+  /// **'预置音色'**
+  String get speechOutputPresetVoice;
 
   /// No description provided for @voiceScribeReadFailed.
   ///

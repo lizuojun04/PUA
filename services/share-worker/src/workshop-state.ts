@@ -42,7 +42,7 @@ function validOwner(v: unknown): v is Owner {
 }
 function validSummary(v: unknown): v is PackSummary {
   return record(v) && text(v.validator, 256) && whole(v.files, 1, 1000) && whole(v.expandedBytes, 1, EXPANDED_CAP) &&
-    (v.sheets === undefined || whole(v.sheets, 1, 64)) && (v.mocVersions === undefined || Array.isArray(v.mocVersions) && v.mocVersions.length > 0 && v.mocVersions.every(n => whole(n, 1, 6)));
+    (v.sheets === undefined || whole(v.sheets, 1, 64));
 }
 function validSubmission(v: unknown): v is Submission {
   if (!record(v) || !token(v.submissionId) || !validOwner(v.owner) || !validMeta(v.metadata) || !STATUSES.includes(v.status as Status) ||
@@ -179,10 +179,10 @@ export function withdrawSubmission(state: State, submission: Submission, now: st
     audit(state, now, { action: 'withdraw', actor, submissionId: submission.submissionId, reason });
   }
 }
-export function catalog(state: State, features: { uploads: boolean; companion: boolean }, onlyCompanions = false) {
+export function catalog(state: State, features: { uploads: boolean }) {
   const submissions = new Map(state.submissions.map(s => [s.submissionId, s]));
   const releases = new Map(state.releases.map(r => [releaseId(r), r]));
-  const entries = state.current.map(sid => submissions.get(sid)!).filter(s => (features.companion || s.metadata.kind !== 'companion') && (!onlyCompanions || s.metadata.kind === 'companion'))
+  const entries = state.current.map(sid => submissions.get(sid)!)
     .map(s => {
       const { rightsConfirmed: _, ...meta } = s.metadata;
       const publishedAt = releases.get(releaseId(s.metadata))?.approvedAt ?? s.review?.at ?? s.createdAt;
@@ -197,5 +197,5 @@ export function catalog(state: State, features: { uploads: boolean; companion: b
     }).sort((a, b) => identity(a).localeCompare(identity(b)));
   const large = entries.filter(e => e.size > LEGACY_UPLOAD_CAP);
   return { schema: 1, generatedAt: state.updatedAt, features, entries: entries.filter(e => e.size <= LEGACY_UPLOAD_CAP),
-    ...(large.length ? { largeEntries: large } : {}), withdrawn: state.withdrawn.filter(w => !onlyCompanions || w.kind === 'companion') };
+    ...(large.length ? { largeEntries: large } : {}), withdrawn: state.withdrawn };
 }

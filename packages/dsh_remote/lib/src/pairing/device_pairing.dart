@@ -13,7 +13,6 @@ import '../util/bytes.dart';
 
 const String devicePairingProtocol = 'dsh-pairing-v1';
 
-/// `capabilities.devicePairingQr`: `https://<server>/pair#v1.<ticket>`.
 const String devicePairingQrFormat = 'fragment-ticket-v1';
 
 const int maxPairingScanBytes = 4096;

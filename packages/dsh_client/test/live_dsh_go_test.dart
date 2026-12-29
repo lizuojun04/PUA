@@ -1,4 +1,3 @@
-/// DSH_GO_LIVE_URL='http://127.0.0.1:38251/?token=...' dart test test/live_dsh_go_test.dart
 @Tags(['live'])
 library;
 

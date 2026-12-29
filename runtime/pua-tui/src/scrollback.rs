@@ -22,7 +22,6 @@ enum Entry {
 
 struct Block {
     id: (usize, usize),
-    // A streamed row can be replaced between painting the screen and pressing y.
     source: std::sync::Arc<str>,
     start: usize,
     end: usize,
@@ -118,7 +117,6 @@ impl Transcript {
     }
 
     pub fn media_at(&self, top: usize, page: usize) -> Option<usize> {
-        // Cells and inline formulas may share a line. Keep Markdown order for ties.
         let next = self.prompt(top, true).unwrap_or(self.lines.len());
         let start = self
             .prompts
@@ -270,7 +268,6 @@ impl Transcript {
                 if let Some((row, offset, old)) = top
                     && row == i
                 {
-                    // An append grows the tail without moving the line being read.
                     let anchor = if reflow {
                         (offset * height + old / 2) / old
                     } else {

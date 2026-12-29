@@ -36,12 +36,6 @@ class BuildApkRuntimeTest(unittest.TestCase):
         (self.root / "tooling/check_apk_jni.py").write_text(
             "import os, sys\nopen(os.environ['RUNTIME_GATE_TEST_JNI'], 'a').write(sys.argv[1] + '\\n')\n"
             "sys.exit(int(os.environ.get('JNI_CHECK_EXIT', '0')))\n")
-        self.pack_file = self.root / "pack-calls.txt"
-        (self.root / "tooling/companion_pack.py").write_text(
-            "import os, sys\nopen(os.environ['RUNTIME_GATE_TEST_PACK'], 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
-            "sys.exit(int(os.environ.get('PACK_CHECK_EXIT', '0')) if sys.argv[1] == 'check' else 0)\n")
-        pack = self.root / "whale-girl-source.zip"
-        pack.write_bytes(b"pack")
         self.calls_file = self.root / "flutter-calls.jsonl"
         tools = self.root / "bin"
         tools.mkdir()
@@ -64,8 +58,7 @@ apk.write_bytes(b'fake APK: shell flow only')
 ''')
         aapt.chmod(0o755)
         self.env = dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"],
-                        RUNTIME_GATE_TEST_CALLS=str(self.calls_file), RUNTIME_GATE_TEST_JNI=str(self.jni_file),
-                        RUNTIME_GATE_TEST_PACK=str(self.pack_file), DSH_COMPANION_PACK=str(pack))
+                        RUNTIME_GATE_TEST_CALLS=str(self.calls_file), RUNTIME_GATE_TEST_JNI=str(self.jni_file))
 
     def run_script(self, *args, keep_daemon=True):
         self.calls_file.unlink(missing_ok=True)
@@ -74,11 +67,10 @@ apk.write_bytes(b'fake APK: shell flow only')
                                "--build-name", "1.0.0", "-n", "10251234", *args],
                               env=self.env, capture_output=True, text=True, timeout=15)
 
-    def test_release_omits_companion_pack_and_star_prompt(self):
+    def test_release_omits_star_prompt(self):
         self.make_bundle("arm64", 2)
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse(self.pack_file.exists())
         flags = " ".join(self.calls()[0])
         self.assertNotIn("star-prompt-on.json", flags)
         self.assertNotIn("DSH_STAR_PROMPT", flags)

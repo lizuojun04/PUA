@@ -19,7 +19,7 @@ One page for "what a plugin can and cannot do". Details live in the other pages;
 
 | Cannot | Why |
 |---|---|
-| Control pets or the companion room | the protocol has no pets/bubbles surface; the `pets` field in the internal design draft is **not implemented** |
+| Control pets | the protocol has no pets/bubbles surface; the `pets` field in the internal design draft is **not implemented** |
 | Float over other apps | `shell.overlay` is a web island inside chat content, not a system overlay |
 | Send system notifications | there is no notification API |
 | Show approval cards or change permissions | approvals belong to the engine; plugins cannot answer or skip them |

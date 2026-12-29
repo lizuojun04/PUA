@@ -4,7 +4,7 @@ import { blobKey } from '../src/workshop-common';
 import { STATE_KEY } from '../src/workshop-state';
 import { makeCtx, makeEnv } from './fakes';
 import { PetBucket } from './pet-market-fakes';
-import { BASE_META, largeCompanion, metaFor, pet, png, zip } from './workshop-fixtures';
+import { BASE_META, largePet, metaFor, pet, png, zip } from './workshop-fixtures';
 
 const API = '/api/workshop/v1', ADMIN = API + '/admin';
 const USERS: Record<string, { id: number; login: string }> = {
@@ -125,9 +125,9 @@ it('only repairs uploaded records and validates the replacement metadata', async
   expect((await f.rework(item.sid, { version: '1.0.1', reason: 'ok' })).status).toBe(200);
 });
 it.each(['inspection', 'rework'] as const)('shares the large-archive lease while %s is reading', async holder => {
-  const f = setup(), bytes = largeCompanion(1, 2048);
+  const f = setup(), bytes = largePet(3);
   expect(bytes.length).toBeGreaterThan(16 * 1024 * 1024);
-  const item = await f.create(bytes, { kind: 'companion' }), key = blobKey(item.meta.sha256);
+  const item = await f.create(bytes, { kind: 'pet' }), key = blobKey(item.meta.sha256);
   const run = (operation: 'inspection' | 'rework') => operation === 'inspection'
     ? f.call(ADMIN + '/submissions/' + item.sid)
     : f.rework(item.sid, { version: '1.0.1', reason: 'Synthetic lease check' });
@@ -156,9 +156,9 @@ it.each(['inspection', 'rework'] as const)('shares the large-archive lease while
   } finally { spy.mockRestore(); }
 });
 it('releases the large-archive lease after rejecting an explicit PNG', async () => {
-  const f = setup(), bytes = largeCompanion(1, 2048);
+  const f = setup(), bytes = largePet(3);
   expect(bytes.length).toBeGreaterThan(16 * 1024 * 1024);
-  const item = await f.create(bytes, { kind: 'companion' }), key = blobKey(item.meta.sha256);
+  const item = await f.create(bytes, { kind: 'pet' }), key = blobKey(item.meta.sha256);
   const blobGets = () => f.bucket.gets.filter(read => read.key === key).length, before = blobGets();
   const invalid = Buffer.from(png()); invalid[0] = 0;
   const rejected = await f.rework(item.sid, { version: '1.0.1', preview: invalid.toString('base64'), reason: 'Synthetic invalid PNG' });

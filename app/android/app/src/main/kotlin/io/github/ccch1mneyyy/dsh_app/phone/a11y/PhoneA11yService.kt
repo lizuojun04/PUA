@@ -63,7 +63,7 @@ class PhoneA11yService : AccessibilityService() {
 
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            // l10n:keep agent stop reason
+            // l10n:keep
             if (intent.action == Intent.ACTION_SCREEN_OFF) stopAll("屏幕关闭了", PhoneTasks.StopSource.SCREEN_OFF)
         }
     }
@@ -71,8 +71,8 @@ class PhoneA11yService : AccessibilityService() {
     override fun onServiceConnected() {
         if (destroyed) return
         super.onServiceConnected()
-        instance?.takeIf { it !== this }?.teardown("无障碍连接已更换") // l10n:keep agent stop reason
-        if (driver != null) teardown("无障碍连接已更换") // l10n:keep agent stop reason
+        instance?.takeIf { it !== this }?.teardown("无障碍连接已更换") // l10n:keep
+        if (driver != null) teardown("无障碍连接已更换") // l10n:keep
         if (focusInputRetired) {
             if (Build.VERSION.SDK_INT >= 33) focusInputMethod?.reconnect()
             focusInputRetired = false
@@ -114,14 +114,14 @@ class PhoneA11yService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        // l10n:keep agent stop reason
+        // l10n:keep
         teardown("无障碍服务已关闭")
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         destroyed = true
-        // l10n:keep agent stop reason
+        // l10n:keep
         teardown("无障碍服务已停止")
         super.onDestroy()
     }

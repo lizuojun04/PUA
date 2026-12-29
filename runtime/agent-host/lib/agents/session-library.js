@@ -25,7 +25,6 @@ export class SessionLibrary {
   }
   get pending() { return this.#writes; }
   async ready() {
-    // A title event may be followed immediately by detach and a catalog read.
     await this.#writes;
     return this.#load();
   }

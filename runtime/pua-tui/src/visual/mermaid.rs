@@ -138,7 +138,6 @@ fn complete(group: &usvg::Group, count: &mut usize) -> bool {
     })
 }
 
-// Only style unmodified rectangular nodes. Keep custom shapes, fills and strokes intact.
 fn style_nodes(svg: &str) -> Option<(String, usize)> {
     let doc = usvg::roxmltree::Document::parse(svg).ok()?;
     let labels = doc.descendants().filter(|n| n.has_tag_name("text")).count();
@@ -201,7 +200,6 @@ pub(super) fn raster_svg(
         style_sheet: Some("text { font-family: sans-serif; }".into()),
         ..Default::default()
     };
-    // Diagrams are agent output. Never resolve local files or embedded images.
     let resolvers = usvg::Resolvers {
         font: fonts,
         image_href: usvg::ImageHrefResolver {
@@ -215,7 +213,6 @@ pub(super) fn raster_svg(
         return None;
     }
     let size = tree.size();
-    // Keep enough pixels for zoom while bounding the live RGBA surface.
     let scale = 3.0_f32.min(4096. / size.width().max(size.height()));
     let mut pixels = tiny_skia::Pixmap::new(
         (size.width() * scale).ceil() as u32,

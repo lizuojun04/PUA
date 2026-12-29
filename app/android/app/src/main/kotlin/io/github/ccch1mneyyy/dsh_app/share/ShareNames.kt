@@ -29,11 +29,11 @@ internal object ShareNames {
 
     fun fallbackName(
         mime: String?,
-        file: String = "文件", // l10n:keep test default
-        image: String = "图片", // l10n:keep test default
-        video: String = "视频", // l10n:keep test default
-        audio: String = "音频", // l10n:keep test default
-        text: String = "文本", // l10n:keep test default
+        file: String = "文件", // l10n:keep
+        image: String = "图片", // l10n:keep
+        video: String = "视频", // l10n:keep
+        audio: String = "音频", // l10n:keep
+        text: String = "文本", // l10n:keep
     ): String = when {
         mime == null -> file
         mime.startsWith("image/") -> image

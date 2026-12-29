@@ -171,7 +171,6 @@ function directoryItem({entries, packages}, value) {
 
 function directoryView({query, sources, entries, packages, next, failed, loading}, selected) {
   const rows = [], shown = new Set();
-  // Keep the first row's position and selection even when Registry metadata arrives later.
   for (const value of entries.keys()) {
     const key = packages.get(value) ?? value;
     if (shown.has(key)) continue;
@@ -216,7 +215,6 @@ async function directory(app) {
         }
         if (--pending) redraw();
       }));
-      // Skip empty or repeated pages without waiting for another scroll event.
     } while (current() && batch.next.size && directoryView(batch).rows.length <= initial);
     batch.loading = false;
     redraw();

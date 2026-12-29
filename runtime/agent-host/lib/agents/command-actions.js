@@ -62,6 +62,5 @@ export const commands = {
   exit: 'Leave this window',
 };
 
-// A single spelling must reach the same harness command from every surface.
 const reserved = new Set([...Object.keys(commands), 'clear', 'context', 'mode', 'approvals', 'cost', 'terminal']);
 export const invocation = name => reserved.has(name) ? 'agent:' + name : name;

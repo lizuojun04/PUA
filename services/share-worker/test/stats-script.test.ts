@@ -38,7 +38,7 @@ const ROWS: Record<string, unknown[]> = {
   dshgo_usage: [],
 };
 const use = (day: string, device: string, turns: number, over: Record<string, unknown> = {}) => ({
-  day, device, app: '0.9.9', abi: 'arm64-v8a', maker: 'vivo', lang: 'zh', engine: 'proot', build: 10301000, sdk: 34, turns, voice: 1, phone: 0, share: 0, gen: 0, plugins: 2, ...over,
+  day, device, app: '0.9.9', abi: 'arm64-v8a', maker: 'vivo', lang: 'zh', engine: 'proot', build: 10301000, sdk: 34, turns, voice: 1, phone: 0, share: 0, plugins: 2, ...over,
 });
 ROWS.dshgo_usage = [
   use('2026-10-10', 'u5', 1),
@@ -49,9 +49,9 @@ ROWS.dshgo_usage = [
   use('2026-10-28', 'u5', 3),
   use('2026-10-28', 'u6', 4), use('2026-10-28', 'u6', 6, { app: '0.9.10', build: 11020000 }),
   use('2026-11-04', 'u1', 7), use('2026-11-04', 'u2', 2, { maker: 'xiaomi', engine: 'direct' }),
-  use('2026-11-05', 'u1', 1, { v: 3, tavern: 4, room: 1, calls: 0, tok_in: 12000, tok_out: 800 }),
-  use('2026-11-05', 'u1', 1, { v: 3, tavern: 5, room: 1, calls: 0, tok_in: 15000, tok_out: 900 }),
-  use('2026-11-05', 'u2', 0, { maker: 'xiaomi', engine: 'direct', v: 3, tavern: 0, room: 2, calls: 1, tok_in: 0, tok_out: 0 }),
+  use('2026-11-05', 'u1', 1, { v: 3, tavern: 4, calls: 0, tok_in: 12000, tok_out: 800 }),
+  use('2026-11-05', 'u1', 1, { v: 3, tavern: 5, calls: 0, tok_in: 15000, tok_out: 900 }),
+  use('2026-11-05', 'u2', 0, { maker: 'xiaomi', engine: 'direct', v: 3, tavern: 0, calls: 1, tok_in: 0, tok_out: 0 }),
 ];
 
 let server: Server;
@@ -112,10 +112,10 @@ describe('stats.sh', () => {
     expect(text).toContain('国家/地区：CN 71% · US 14% · HK 14%');
     expect(text).toContain('2026-11-05 3 4 未上报 67% · 0.9.9+10301000 33%');
     expect(text).toContain('2026-11-06 1 1 未上报 100%');
-    expect(text).toContain('2026-10-28 6 20 6 0 0 0 12');
-    expect(text).toContain('2026-11-04 2 9 2 0 0 0 4');
+    expect(text).toContain('2026-10-28 6 20 6 0 0 12');
+    expect(text).toContain('2026-11-04 2 9 2 0 0 4');
     expect(text).toContain('2026-10-28 5 2 40%');
-    expect(text).toContain('2026-11-05 2 1 5 2 3 1 1');
+    expect(text).toContain('2026-11-05 2 1 5 1 1');
     expect(text).toContain('2026-11-05 1 15,000 900 15,000 900');
     expect(text).toContain('分布（窗口内 6 个安装，各取最近一次上报）');
     expect(text).toContain('版本：0.9.9 83% · 0.9.10 17%');

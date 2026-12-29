@@ -230,30 +230,30 @@ object Reasons {
     fun of(code: String?, detail: String?, textAccepted: Boolean = false, actionAttempted: Boolean? = null): String {
         if (code == "targetMatchRefused" && !textAccepted && actionAttempted == false && detail != null) return detail
         if (textAccepted) {
-            // l10n:keep agent input receipt
+            // l10n:keep
             if (code == "treeCleanupPending") return "输入框已接受文字请求，但树连接清理未确认。下次读取后台屏时会自动重试清理，不要自动重复输入或提交。"
             val after = when (code) {
-                // l10n:keep agent input receipt
+                // l10n:keep
                 "textTargetChanged", "preparedFocusChanged" -> "随后输入框或焦点发生变化"
-                // l10n:keep agent input receipt
+                // l10n:keep
                 "textReadbackMismatch" -> "回读与预期不一致"
-                // l10n:keep agent input receipt
+                // l10n:keep
                 "textSearchChanged" -> "输入框已不再是搜索框，未发起键盘提交"
-                "textSubmitUnconfirmed" -> "已尝试原输入框的键盘提交，但系统未确认" // l10n:keep agent input receipt
-                // l10n:keep agent input receipt
+                "textSubmitUnconfirmed" -> "已尝试原输入框的键盘提交，但系统未确认" // l10n:keep
+                // l10n:keep
                 "deadlineReached" -> "后续操作前已到截止时间"
-                // l10n:keep agent input receipt
+                // l10n:keep
                 else -> "后续核验或提交未确认"
             }
-            // l10n:keep agent input receipt
+            // l10n:keep
             return "输入框已接受文字请求，但$after。请先重新观察，不要自动重复输入或提交。"
         }
         if (actionAttempted == true && code in setOf("staleSnapshot", "foregroundChanged", "targetMatchRefused", "inputNotDispatched"))
             return of("inputRejected")
         if (code == "deadlineReached") {
-            // l10n:keep agent action receipt
+            // l10n:keep
             return if (actionAttempted != false) "已到截止时间，已停止后续操作；此前操作可能已有部分效果，请先核对，不要自动重试。"
-                // l10n:keep agent action receipt
+                // l10n:keep
                 else "已到截止时间，这一步尚未开始执行。"
         }
         return withDetail(of(code), detail)
@@ -262,110 +262,110 @@ object Reasons {
     fun withDetail(reason: String, detail: String?): String = reason + detail?.let { "（$it）" }.orEmpty()
 
     fun of(code: String?): String = when (code) {
-        // l10n:keep agent resource protocol
+        // l10n:keep
         "scopeUnsupported" -> "所选后台服务不支持任务资源归属，请更新并显式重新连接；未发送新的资源请求"
-        // l10n:keep agent resource protocol
+        // l10n:keep
         "scopeBusy", "scopeCapacity" -> "后台资源正在占用或清理，请等待原任务收尾后再开始"
-        // l10n:keep agent resource protocol
+        // l10n:keep
         "scopeModeMismatch" -> "后台服务仍采用原兼容模式，请先清理并关闭通道，再显式重新连接"
-        // l10n:keep agent resource protocol
+        // l10n:keep
         "scopeIdentityUnavailable" -> "后台回复归属未确认，请保留原任务并尝试清理，不要重发动作"
-        // l10n:keep agent background protocol
+        // l10n:keep
         "viewportUnsupported" -> "当前特权端不支持横屏视口，请更新或重新连接后重试；未打开应用"
-        // l10n:keep agent background protocol
+        // l10n:keep
         "viewportConflict" -> "当前后台屏的视口与新设置不同，请先结束或交还后台屏，再新建；未改变当前视口"
         null -> ""
-        // l10n:keep privileged protocol
+        // l10n:keep
         "identityChanged" -> "特权通道身份已改变，请重新开始任务"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "permissionRequired", "channelDisabled" -> "不打扰模式未启用或授权已撤销"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "systemOperationDenied" -> "系统拒绝了后台屏操作"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "launchDenied" -> "系统拒绝在后台屏启动此应用"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "launchCancelled" -> "后台屏应用启动请求已取消，未自动重试"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "notLaunchable" -> "此应用没有可启动的界面"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "launchUnconfirmed" -> "已请求在后台屏打开，但 4 秒内后台屏上没有出现应用界面；可以重新读后台屏确认，或再打开一次"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "displayUnsupported" -> "此系统不支持所需的独立焦点虚拟屏，未改用主屏"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "taskScreenRetained" -> "后台屏已保留，尚未释放；用户可以在主屏接手。"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "displayReleaseFailed" -> "未收到后台屏资源释放的完整回执"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "displayMissing" -> "本次任务还没有后台屏，请先启动目标应用"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "displayTargetChanged" -> "后台屏前台任务不属于目标应用，未继续操作"
-        // l10n:keep agent target identity
+        // l10n:keep
         "targetIdentityUnsupported" -> "当前后台服务不支持目标应用身份核验，请更新并重新连接；未派发新的启动请求"
-        // l10n:keep agent target identity
+        // l10n:keep
         "targetIdentityChanged" -> "目标应用身份已变化，已停止后续操作。先重新打开应用或结束任务；不要自动重复刚才的输入或动作"
-        // l10n:keep agent target identity
+        // l10n:keep
         "targetIdentityUnavailable" -> "无法确认目标应用身份，已停止后续操作。先重新打开应用或结束任务；先前动作是否完成需核对，不要自动重试"
-        // l10n:keep agent target identity
+        // l10n:keep
         "foregroundChanged" -> "后台屏上的应用已经换了，这次没有执行。请先重新读后台屏，按新界面再操作"
-        // l10n:keep agent target identity
+        // l10n:keep
         "targetLeftDisplay" -> "应用离开了后台屏，现在在主屏上（它可能已在主屏运行，或不支持在后台屏运行）。可以改在主屏操作，或请用户先在主屏关掉这个应用后再打开"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "secureWindow" -> "此页面受保护（支付或密码），请交还用户在主屏完成"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "frameNotReady" -> "画面尚未就绪；稍后仅重新读屏，不要重放刚才动作"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "staleSnapshot" -> "后台屏快照已过期，请重新观察后再操作"
-        // l10n:keep native target receipt
+        // l10n:keep
         "targetMatchRefused" -> "目标已改变，这次没有执行；看新屏幕再选。"
-        // l10n:keep native target receipt
+        // l10n:keep
         "dispatchTargetRecheck" -> "当前目标需要重新核对原有授权，这次尚未执行。"
-        // l10n:keep native target receipt
+        // l10n:keep
         "dispatchTargetUnverified" -> "后台通道未返回目标核对结果，无法确认这次动作；请更新并重新连接后观察，不要自动重复动作。"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "elementMissing" -> "该元素已不在后台屏当前界面上"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "textUnsupported" -> "此输入框不支持直接写入文字"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "textConnectionUnavailable" -> "后台屏文字输入服务不可用"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "treeCleanupPending" -> "后台屏树连接清理未确认，下次读取后台屏时会自动重试清理；不要自动重复刚才动作"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "preparedFocusChanged" -> "焦点已变，没有继续输入或提交；请核对新屏幕。"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "textFocusMissing" -> "后台屏上没有已聚焦的输入框"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "textTargetChanged" -> "后台屏输入框或焦点已改变，未继续输入"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "textSearchChanged" -> "后台屏输入框已不再是搜索框，未输入或提交。请重新观察并确认提交"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "textRequiresManual" -> "此输入框需要用户手动输入"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "textReadbackMismatch" -> "文字已提交，但输入框内容与预期不一致"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "inputApiUnavailable" -> "此系统没有可用的后台屏输入接口，无法点按或输入"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "inputRejected" -> "未能确认后台屏输入结果；动作可能已发出，请重新观察，不要重复动作"
-        // l10n:keep agent screen result
+        // l10n:keep
         "inputNotDispatched" -> "没有发出后台屏输入，可以按新屏幕重新选择后重试"
-        // l10n:keep agent screen result
+        // l10n:keep
         "targetChanged" -> "后台屏目标已变化，没有继续操作；请按新屏幕重新选择"
-        // l10n:keep agent screen result
+        // l10n:keep
         "targetUnavailable" -> "当前无法读取后台屏目标；请重新读屏后再操作"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "screenshotFailed" -> "未取得后台屏画面，可重新观察；不要重放已派发的动作"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "treeUnavailable" -> "未能读取后台屏控件树，请重新观察"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "locked" -> "设备已锁定，后台屏操作已停止"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "invalidArguments" -> "后台屏动作参数无效"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "cancelled" -> "后台屏操作已停止，已派发动作不代表已撤销"
-        // l10n:keep agent action receipt
+        // l10n:keep
         "deadlineReached" -> "已到截止时间，已停止继续操作"
-        // l10n:keep privileged protocol
+        // l10n:keep
         "timeout" -> "后台屏操作超时，已派发动作不代表已撤销"
-        // l10n:keep privileged protocol
+        // l10n:keep
         else -> "不打扰模式暂不可用，请检查授权、服务和设备支持情况"
     }
 }

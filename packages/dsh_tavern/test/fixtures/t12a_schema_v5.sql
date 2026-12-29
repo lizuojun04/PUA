@@ -1,9 +1,6 @@
--- Genuine schema V5 from frozen event parent 63df5f4bc0f26d2a2898542d0cf905af5002c208.
--- Fixed fixture: do not derive it from the running ChatStore schema.
 PRAGMA foreign_keys = ON;
 BEGIN;
 
--- Original migration to version 1.
 CREATE TABLE chats (
   id TEXT PRIMARY KEY NOT NULL,
   character_id TEXT NOT NULL,
@@ -80,7 +77,6 @@ CREATE TRIGGER nodes_fts_update AFTER UPDATE OF text, speaker ON nodes BEGIN
   INSERT INTO nodes_fts(rowid, text, speaker) VALUES (new.seq, new.text, new.speaker);
 END;
 
--- Original migration to version 2.
 CREATE TABLE presets (
   id TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL,
@@ -97,15 +93,12 @@ CREATE TABLE preset_preferences (
 INSERT INTO preset_preferences(singleton, default_preset_id) VALUES (1, NULL);
 CREATE INDEX chats_preset ON chats(preset_id);
 
--- Original migration to version 3.
 ALTER TABLE presets ADD COLUMN import_report_json TEXT;
 
--- Original migration to version 4.
 ALTER TABLE nodes ADD COLUMN stream_text TEXT;
 ALTER TABLE nodes ADD COLUMN stream_reasoning TEXT;
 CREATE INDEX nodes_stream_pending ON nodes(chat_id) WHERE stream_text IS NOT NULL;
 
--- Original migration to version 5.
 ALTER TABLE chats ADD COLUMN tree_revision INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE deleted_subtrees (
   id TEXT PRIMARY KEY NOT NULL,

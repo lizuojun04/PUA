@@ -35,7 +35,7 @@ object PhoneStorage {
     }
 
     fun syncShortcut(rootfs: java.io.File, enabled: Boolean) {
-        // l10n:keep guest filesystem path
+        // l10n:keep
         val link = java.io.File(rootfs, "root/手机存储")
         try {
             val info = android.system.Os.lstat(link.path)

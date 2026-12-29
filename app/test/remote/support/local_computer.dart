@@ -121,8 +121,6 @@ class _Exec implements SshExecChannel {
 
 class _Tunnel implements TunnelChannel {
   _Tunnel(this._socket) {
-    // A restart can reset the socket before the next write. The read stream
-    // reports that failure to the forwarder, as does flush for in-flight writes.
     _socket.done.ignore();
   }
 

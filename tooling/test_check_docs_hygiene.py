@@ -13,6 +13,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 TOOLING_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TOOLING_DIR.parent
@@ -152,17 +153,17 @@ class DocsHygieneTest(_TempRepoMixin, unittest.TestCase):
         self.write(root, "docs/architecture.md", (
             "# Architecture\n\n"
             "- docs/design/bridge-contract.md\n"
-            "- docs/design/companion-social.md\n"
+            "- docs/design/item-list.md\n"
         ))
-        self.write(root, "docs/design/companion-social.md", "# Social\n")
-        self.write(root, "docs/design/companion.md", "# Companion\n")
-        self.write(root, "docs/design/harmonyos/unindexed.md", "# Unindexed\n")
+        self.write(root, "docs/design/item-list.md", "# Social\n")
+        self.write(root, "docs/design/item.md", "# Item\n")
+        self.write(root, "docs/design/unindexed.md", "# Unindexed\n")
 
         vs = hygiene.check_design_registry(root)
         paths = {v.path for v in vs}
         self.assertEqual(paths, {
-            "docs/design/companion.md",
-            "docs/design/harmonyos/unindexed.md",
+            "docs/design/item.md",
+            "docs/design/unindexed.md",
         })
 
     def test_private_residue_catches_leaks_and_skips_hash_locked_docs(self):
@@ -173,9 +174,10 @@ class DocsHygieneTest(_TempRepoMixin, unittest.TestCase):
             "这台开发机是手机，见 `AGENTS.local.md`。\n"
             "See DEVICE_TEST_PROGRESS.md.\n"
         ))
-        self.write(root, "docs/design/harmonyos/speech-pcm.md", "这台开发机是手机\n")
+        self.write(root, "docs/design/pinned.md", "这台开发机是手机\n")
 
-        vs = hygiene.check_private_residue(root)
+        with patch.object(hygiene, "HASH_LOCKED_DOCS", {"docs/design/pinned.md"}):
+            vs = hygiene.check_private_residue(root)
         self.assertTrue(all(v.path == "docs/architecture.md" for v in vs))
         self.assertEqual(len(vs), 3)
 

@@ -108,7 +108,7 @@ void main() {
   });
 
   test('the body: exactly the contract fields, counts included', () {
-    final record = UsageDayRecord(counts: {UsageCount.turns: 5, UsageCount.gen: 1}, plugins: 2, engine: 'direct');
+    final record = UsageDayRecord(counts: {UsageCount.turns: 5}, plugins: 2, engine: 'direct');
     final body = usagePayload(
       iid: 'AAAAAAAAAAAAAAAAAAAAAA',
       day: '2026-10-30',
@@ -129,7 +129,7 @@ void main() {
       'maker': 'vivo',
       'lang': 'zh',
       'engine': 'direct',
-      'counts': {'turns': 5, 'voice': 0, 'phone': 0, 'share': 0, 'gen': 1, 'plugins': 2},
+      'counts': {'turns': 5, 'voice': 0, 'phone': 0, 'share': 0, 'plugins': 2},
     });
     expect(
       usagePayload(iid: 'x', day: 'd', record: UsageDayRecord(), device: const UsageDevice(), lang: 'en')['engine'],
@@ -140,7 +140,7 @@ void main() {
   test('a count over the share host\'s ceiling goes as the ceiling', () {
     final record = UsageDayRecord(counts: {UsageCount.turns: 9000, UsageCount.share: 1200}, plugins: 700);
     final body = usagePayload(iid: 'x', day: 'd', record: record, device: const UsageDevice(), lang: 'zh');
-    expect(body['counts'], {'turns': 5000, 'voice': 0, 'phone': 0, 'share': 1000, 'gen': 0, 'plugins': 500});
+    expect(body['counts'], {'turns': 5000, 'voice': 0, 'phone': 0, 'share': 1000, 'plugins': 500});
   });
 
   test('a phone behind UTC+8 never sends a day the share host thinks too old', () {
@@ -188,8 +188,8 @@ void main() {
         expect(usageProblem({...good()}..remove(key), now), key);
       }
       expect(usageProblem(counts('tokens', 1), now), 'counts.tokens');
-      final missing = {...(good()['counts']! as Map<String, Object?>)}..remove('gen');
-      expect(usageProblem({...good(), 'counts': missing}, now), 'counts.gen');
+      final missing = {...(good()['counts']! as Map<String, Object?>)}..remove('share');
+      expect(usageProblem({...good(), 'counts': missing}, now), 'counts.share');
     });
 
     test('each field by its rule', () {
@@ -231,7 +231,7 @@ void main() {
         rom: 'originos 5.0',
       );
       final record = UsageDayRecord(
-        counts: {UsageCount.turns: 2, UsageCount.tavern: 9000, UsageCount.room: 2, UsageCount.call: 1},
+        counts: {UsageCount.turns: 2, UsageCount.tavern: 9000, UsageCount.call: 1},
         tokensIn: 3000000000,
         tokensOut: 4567,
       );
@@ -252,10 +252,8 @@ void main() {
         'voice': 0,
         'phone': 0,
         'share': 0,
-        'gen': 0,
         'plugins': 0,
         'tavern': 5000,
-        'room': 2,
         'call': 1,
         'tok_in': 2000000000,
         'tok_out': 4567,

@@ -106,12 +106,12 @@ object BackgroundTree {
     fun redact(text: String): String {
         var out = text
         out = Regex("(?<!\\d)\\d{17}[\\dXx](?!\\d)").replace(out) { m ->
-            // l10n:keep model screen format and matchers
+            // l10n:keep
             "«身份证 ****" + m.value.takeLast(4) + "»"
         }
         out = Regex("(?<!\\d)(?:\\d[ -]?){12,18}\\d(?!\\d)").replace(out) { m ->
             val digits = m.value.filter(Char::isDigit)
-            // l10n:keep model screen format and matchers
+            // l10n:keep
             "«银行卡 ****" + digits.takeLast(4) + "»"
         }
         return out
@@ -139,21 +139,21 @@ object BackgroundTree {
         omittedByHost: Int = 0,
     ): String {
         val header = buildString {
-            // l10n:keep model screen format and matchers
+            // l10n:keep
             append("屏幕 ").append(screenId)
-            // l10n:keep model screen format and matchers
+            // l10n:keep
             if (background) append(" · 后台屏")
             appLabel?.let { append(" · ").append(it) }
-            // l10n:keep model screen format and matchers
+            // l10n:keep
             append(" · ").append(if (portrait) "竖屏" else "横屏")
-            // l10n:keep model screen format and matchers
+            // l10n:keep
             append(" · ").append(if (keyboardUp) "键盘弹出" else "键盘收起")
-            // l10n:keep model screen format and matchers
+            // l10n:keep
             append(" · 共 ").append(elements.size).append(" 项")
         }
         val lines = ArrayList<String>()
         lines.add(header)
-        // l10n:keep model screen format and matchers
+        // l10n:keep
         if (poorTree) lines.add("（本页文字信息不足，可能是游戏、画布或小程序）")
         var lastRegion: Region? = null
         for (e in elements) {
@@ -164,7 +164,7 @@ object BackgroundTree {
             lines.add(renderLine(e))
         }
         val totalOverflow = overflow?.toLong()?.plus(omittedByHost)
-        // l10n:keep-begin bounded observation facts for the model and legacy consumer
+        // l10n:keep-begin
         if (background) {
             val scan = when (treeComplete) {
                 true -> "树扫描完整"
@@ -184,17 +184,17 @@ object BackgroundTree {
             else if (!background) lines.add("  …另有 $totalOverflow 项，用 collect 或 scroll")
         }
         // l10n:keep-end
-        // l10n:keep model screen format
+        // l10n:keep
         if (detailed && treeComplete == false) lines.add("（控件树扫描未完整结束；未读取的节点数量未知）")
         return lines.joinToString("\n")
     }
 
     private fun regionLabel(region: Region): String = when (region) {
-        // l10n:keep model screen format and matchers
+        // l10n:keep
         Region.TOP -> "顶部"
-        // l10n:keep model screen format and matchers
+        // l10n:keep
         Region.MIDDLE -> "中部"
-        // l10n:keep model screen format and matchers
+        // l10n:keep
         Region.BOTTOM -> "底部"
     }
 

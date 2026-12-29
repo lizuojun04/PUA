@@ -1,5 +1,3 @@
-// The CLI inventory and a single health check have different lifetimes.
-// A failed probe must not make a known installation (or its history) vanish.
 export function probeHealth(result, previous, policy, root) {
   if (result.stale || result.cliFound === false) return result;
   const transient = result.status === 'degraded' || result.status === 'broken' &&

@@ -114,6 +114,5 @@ final islandHostUrlProvider = Provider.autoDispose.family<Uri?, HostRef>((ref, h
   }
 });
 
-/// `http://127.0.0.1:3080/?token=…`: the token only buys the session cookie,
 Uri islandLaunchUri(String baseUrl, String token) =>
     Uri.parse(baseUrl).replace(path: '/', queryParameters: {'token': token});

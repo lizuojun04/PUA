@@ -366,8 +366,6 @@ class AgentBackendsScanController extends Notifier<AgentBackendsScanState> {
       final current = state.snapshot;
       if (current == null) return;
       final detail = error is DshException ? error.message : '$error';
-      // A timeout on the client connection can hide a successful Host probe.
-      // Read just that result again. The Host owns retries for CLI failures.
       final retry =
           error is TimeoutException ||
           error is DshTransportException ||

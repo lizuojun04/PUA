@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import '../state/app_info.dart';
 import 'usage_ledger.dart';
 
-/// `--dart-define=DSH_USAGE_ENDPOINT=https://…` points a build elsewhere
 const _endpointOverride = String.fromEnvironment('DSH_USAGE_ENDPOINT');
 
 final defaultUsageEndpoint = Uri.parse('https://go.chimneys.ai/api/usage/v1');

@@ -118,10 +118,7 @@ void main() {
       if (kind == 'pet') {
         expect(ready.publish.files, ['pack.json', 'idle.png']);
       } else {
-        expect(ready.publish.files, [
-          'character/character.json', 'character/model.model3.json',
-          'character/model.moc3', 'character/texture.png', 'character/preview.png',
-        ]);
+        expect(ready.publish.files, ['theme.json', 'preview.png']);
       }
 
       final pending = await (kind == 'pet'

@@ -15,7 +15,7 @@ Worker 校验令牌时只请求 `GET https://api.github.com/user`（15 秒超时
 `GET /api/workshop/v1/capabilities`：
 
 ```json
-{"schema":1,"features":{"uploads":true,"companion":true},"kinds":["pet","companion","theme"],"categories":{"pet":["ai","game","animal","anime","original","other"],"companion":["dsh","fandom","original","other"],"theme":["minimal","glass","retro","fandom","other"]},"licenses":["CC0-1.0","CC-BY-4.0","CC-BY-SA-4.0","MIT","Apache-2.0","BSD-2-Clause","BSD-3-Clause","LicenseRef-Author-Permission"],"account":{"origin":"https://github.com","clientId":"Iv23liExample"},"maxMocVersion":6,"preview":{"schema":1,"sources":["pet-idle","companion-preview","theme-preview"],"format":"png","maxWidth":512,"maxHeight":512,"maxPixels":262144,"maxBytes":2097152,"petIdleDownscale":true},"limits":{"archiveBytes":52428800,"expandedBytes":268435456,"companionMemberBytes":33554432,"companionEntries":1000,"petEntries":256}}
+{"schema":1,"features":{"uploads":true},"kinds":["pet","theme"],"categories":{"pet":["ai","game","animal","anime","original","other"],"theme":["minimal","glass","retro","fandom","other"]},"licenses":["CC0-1.0","CC-BY-4.0","CC-BY-SA-4.0","MIT","Apache-2.0","BSD-2-Clause","BSD-3-Clause","LicenseRef-Author-Permission"],"account":{"origin":"https://github.com","clientId":"Iv23liExample"},"preview":{"schema":1,"sources":["pet-idle","theme-preview"],"format":"png","maxWidth":512,"maxHeight":512,"maxPixels":262144,"maxBytes":2097152,"petIdleDownscale":true},"limits":{"archiveBytes":52428800,"expandedBytes":268435456,"petEntries":256}}
 ```
 
 `account.origin` 固定为 `https://github.com`。`account.clientId` 是 App 发起 GitHub 设备授权所用 OAuth App 的公开 client id，取自 Worker 变量 `WORKSHOP_GITHUB_CLIENT_ID`；只有匹配 `^[A-Za-z0-9._-]{1,64}$` 时才公布，未配置或格式不对时为 `null`，此时 App 无从发起登录，作者请求也就无法进行。Worker 自己不提供任何登录端点。
@@ -23,23 +23,21 @@ Worker 校验令牌时只请求 `GET https://api.github.com/user`（15 秒超时
 `GET|HEAD /market/workshop.json`：
 
 ```json
-{"schema":1,"generatedAt":"2026-11-11T00:00:00.000Z","features":{"uploads":true,"companion":true},"entries":[{"kind":"pet","id":"sample","version":"1.0.0","minApp":"1.0.13","title":{"zh":"示例","en":"Sample"},"author":"作者","category":"original","license":"CC0-1.0","source":"https://example.org/sample","url":"/market/workshop/pet/sample/1.0.0/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.zip","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":1234,"blockedVersions":[],"publishedAt":"2026-11-11T00:00:00.000Z","updatedAt":"2026-11-11T00:00:00.000Z"}],"withdrawn":[{"kind":"pet","id":"old-sample","version":"1.0.0","reason":"作者撤回","at":"2026-11-11T00:00:00.000Z"}]}
+{"schema":1,"generatedAt":"2026-11-11T00:00:00.000Z","features":{"uploads":true},"entries":[{"kind":"pet","id":"sample","version":"1.0.0","minApp":"1.0.13","title":{"zh":"示例","en":"Sample"},"author":"作者","category":"original","license":"CC0-1.0","source":"https://example.org/sample","url":"/market/workshop/pet/sample/1.0.0/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.zip","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":1234,"blockedVersions":[],"publishedAt":"2026-11-11T00:00:00.000Z","updatedAt":"2026-11-11T00:00:00.000Z"}],"withdrawn":[{"kind":"pet","id":"old-sample","version":"1.0.0","reason":"作者撤回","at":"2026-11-11T00:00:00.000Z"}]}
 ```
 
 大于 20 MiB 的条目不在 `entries` 里，而在可选的 `largeEntries`（结构相同，没有这类条目时省略）：2026-11-15 之前的 App 见到超过 20 MiB 的条目会整份目录判为无效，它们不读这个字段。客户端须把两者合起来，作品身份在两者之间也不能重复。
 
-`/market/companions.json` 是同一状态的 companion 过滤投影，字段仍为 `entries`，没有独立的发布存储。companion 关闭时，投影及其下载返回 503；主目录仍能浏览 pet，并保留所有种类的 `withdrawn`，以便本地处理已安装内容的撤回。目录支持条件 ETag；安装 / 更新前必须向服务器重新验证目录，不能凭失效缓存安装已关闭或已撤回的内容。
 
 `GET|HEAD /market/workshop/<kind>/<id>/<version>/<sha>.zip` 必须匹配当前公开条目、不可变绑定、未撤回；支持 Range / If-Range。仅知道 SHA，或持有 draft / pending / rejected 投稿记录，不会新增公开授权。若另一投稿已使同一 kind / id / version、同一 SHA / size 的资源成为当前条目，后来的待审或拒绝记录不撤销该既有授权。接口不跳转裸桶。
 
 ### 公开 PNG 预览
 
-公开预览由投稿 metadata 的可选 `previewSource` 显式启用：pet 只能用 `pet-idle`，companion 只能用 `companion-preview`。省略仍按无公开图投稿，不从文件名、模型纹理、其他投稿或旧版本猜图；显式 null、错误种类或未知模式返回 `workshop_bad_metadata`。声明属于同 requestId 的元数据比较，不能在原请求上悄悄切换。没有 `capabilities.preview` 的旧 Worker 不保证解释该声明；App 声明预览时须在 create POST 前确认能力对象和对应 source，不能自动降成无图投稿。
+公开预览由投稿 metadata 的可选 `previewSource` 显式启用：pet 只能用 `pet-idle`，theme 只能用 `theme-preview`。省略仍按无公开图投稿，不从文件名、模型纹理、其他投稿或旧版本猜图；显式 null、错误种类或未知模式返回 `workshop_bad_metadata`。声明属于同 requestId 的元数据比较，不能在原请求上悄悄切换。没有 `capabilities.preview` 的旧 Worker 不保证解释该声明；App 声明预览时须在 create POST 前确认能力对象和对应 source，不能自动降成无图投稿。
 
 只接受静态 PNG：字节数 1..2097152，宽高各 1..512，像素数不超过 262144。既有完整 PNG 门继续核 CRC、chunk 顺序、色型 / 位深、zlib / IDAT 和像素，拒绝 APNG；小尺寸 / 字节门先于图片解压。声明后缺图、超限或校验失败会拒绝本次上传，不静默忽略声明，也不改变省略声明时的包接受域。
 
 - `pet-idle`：完整宠物包通过后，取 `states.idle[0]` 指定动画的 `frames[0].i` 那一格，编码为 RGBA8 PNG，不使用整张 sprite 或默认第 0 格。已在公开尺寸内的格不缩放，预览字节和 SHA 保持不变。`capabilities.preview.petIdleDownscale: true` 时，合法大格长边缩到 512，短边按比例四舍五入、至少 1 像素，按目标像素中心最近邻采样。未声明的合法大格仍可无图投稿；旧 Worker 不公布该布尔值时，App 沿用 512 源格门。无论是否缩小，ZIP 原字节不变。
-- `companion-preview`：只取 ZIP 中精确的 `character/preview.png`，完整验证后保持原 PNG 字节。该文件必须由作者明确选择；不接受其他路径、JPEG / WebP、SVG 或由模型推测的肖像。它仍受原 ZIP 成员数、压缩 / 展开大小及完整包验证约束。
 
 客户端仍只创建投稿并上传一个 ZIP，没有第二个图片上传步骤。draft 只有声明；首次成功上传进入 pending 时，`submission.preview` 登记固定的五字段。当前公开目录条目使用相同形状，无图时省略而不是 null：
 
@@ -53,7 +51,7 @@ Worker 校验令牌时只请求 `GET https://api.github.com/user`（15 秒超时
 
 `GET|HEAD /market/workshop/<kind>/<id>/<version>/<ZIP SHA>/preview/<PNG SHA>.png` 无需凭据。每次先读当前权威状态，须有 approved 的 current 投稿精确选择该 descriptor，且对应 Release 的 ZIP SHA / size 一致、版本未撤回，之后才读图片对象。仅有待审记录、PNG SHA 或裸桶对象不会新增授权；若另一个已批准 current 投稿已授权同一地址，后来的待审记录也不会撤销它。被替换、移除图片选择或撤回后，不再被 current 授权的旧地址返回 `404 / workshop_not_found`。
 
-成功返回固定 `image/png`、登记 `Content-Length`、`nosniff`、`Cache-Control: private, no-store`，不跳转。图片请求按客户端单独计数（限流键前缀 `workshop-preview:`），不占目录和包下载的额度。GET 还核实际正文长度与 SHA；HEAD 核 R2 原生摘要 / 长度并不返正文。图片没有 Range / 304 协议，条件头不跳过授权：获准时 GET 为完整 200、HEAD 为无正文 200。关闭 uploads 不隐藏已有公开图；关闭 companion 时对应图片和 ZIP 一样先返回 `503 / workshop_companion_disabled`，主目录仍保留全部 withdrawn。撤回不能追回浏览器已经取得的副本；页面须随目录、来源或条目变化清除不再对应的图片。
+成功返回固定 `image/png`、登记 `Content-Length`、`nosniff`、`Cache-Control: private, no-store`，不跳转。图片请求按客户端单独计数（限流键前缀 `workshop-preview:`），不占目录和包下载的额度。GET 还核实际正文长度与 SHA；HEAD 核 R2 原生摘要 / 长度并不返正文。图片没有 Range / 304 协议，条件头不跳过授权：获准时 GET 为完整 200、HEAD 为无正文 200。关闭 uploads 不隐藏已有公开图。
 
 ## metadata 与投稿记录
 
@@ -65,13 +63,12 @@ Worker 校验令牌时只请求 `GET https://api.github.com/user`（15 秒超时
 - `version`：用既有的 `validVersion`（无 build metadata）。
 - `source`：必须是 HTTPS 且无用户密码。
 - `title`：中英文各最多 120 码点；`author` 最多 256。
-- `category`：可选受控分类，按 `kind` 严格校验合法枚举（`pet`：`ai` / `game` / `animal` / `anime` / `original` / `other`；`companion`：`dsh` / `fandom` / `original` / `other`；`theme`：`minimal` / `glass` / `retro` / `fandom` / `other`）；省略或空字符串表示未分类，规范 metadata 中省略。
+- `category`：可选受控分类，按 `kind` 严格校验合法枚举（`pet`：`ai` / `game` / `animal` / `anime` / `original` / `other`；`theme`：`minimal` / `glass` / `retro` / `fandom` / `other`）；省略或空字符串表示未分类，规范 metadata 中省略。
 - `description`：可选字符串，省略或空字符串表示无简介；非空时最多 512 码点，沿用非空白、无控制字符的文本门。
 - `tags`：可选字符串列表，省略或空列表表示无标签；最多 8 条，每条非空白且最多 32 码点，原字符串必须唯一。保留文字和顺序，不做大小写或 Unicode 归一化。
 - 上述展示字段的 null / 错类型 / 跨品类非法分类拒绝；规范投稿 metadata 和 App 序列化省略空字段。公开目录条目同时投影 `publishedAt`（取对应 release 的 `approvedAt`）与 `updatedAt`（取当前投稿 `updatedAt`），旧版客户端忽略未知字段保持向后兼容。它们不嵌入 ZIP，也不改变既有必需字段及 JSON 大小上限。
 - `previewSource`：可选的公开 PNG 声明，模式、硬限、登记与读取合同见上节；它不替代 ZIP 的 SHA / size 或 `rightsConfirmed`。
 - pet 包内的 `id` / `author` / `license` / `source` 必须一致。
-- companion 的 `character.json` 必须有 `schema=1`、`name`、`model`、`author` / `license` / `source`；`name` 可为模型原名，`model` 为 character 内相对的 `model3.json`；拒绝 runtime 与 `index.json`（后者由安装器重建）。
 
 所有投稿成功响应为 `{submission: 记录}`。记录形状：
 
@@ -81,7 +78,7 @@ Worker 校验令牌时只请求 `GET https://api.github.com/user`（15 秒超时
 
 `metadata` 是上面的完整对象。`status` 枚举为 draft / pending / approved / rejected / withdrawn。
 
-- pending 增加 `submittedAt` 与 `validation`（`validator`、`files`、`expandedBytes`，以及 `sheets?` 或 `mocVersions?`）；声明公开预览时还增加已登记 `preview`。例外：没有预览功能的 Worker 接过包的投稿会声明了 `previewSource` 却没有 `preview`，按无图处理，客户端不要据此判记录非法。
+- pending 增加 `submittedAt` 与 `validation`（`validator`、`files`、`expandedBytes`，以及 `sheets?`）；声明公开预览时还增加已登记 `preview`。例外：没有预览功能的 Worker 接过包的投稿会声明了 `previewSource` 却没有 `preview`，按无图处理，客户端不要据此判记录非法。
 - approved / rejected 增加 `review: {at, decision, reason}`。
 - withdrawn 增加 `withdrawal: {at, reason}`。
 - 可选键不存在时省略。
@@ -115,7 +112,7 @@ withdrawn 投稿记录不能恢复。撤回尚未获批准的 draft / pending / 
 
 review 重复相同终态决策不重验、不改变当前公开行或原 review 信息，也不新增审计；对相反终态决策或已撤回记录返回 409。要重新发布未撤回的旧版，须使用新的 requestId，以原 SHA / size 创建新投稿、进入 pending 后再批准；对旧 approved 原 sid 重发 approve 只返回历史记录，不会重新上架。已进入版本撤回账本的 release 不能通过新投稿恢复。
 
-rework 是管理员替作者修好卡住记录的唯一路径：保留原 `owner`（作者仍可在「我的投稿」看到并管理新记录）、沿用原 ZIP 的 SHA / size，只能替换 `version`；`id` 可省略，若提供必须严格等于原 `id`。目标版本若已进入撤回账本返回 409 `workshop_version_withdrawn`，同版本已有不同字节返回 409 `workshop_version_rewritten`，同 kind / id 已归其他作者返回 409 `workshop_owner_conflict`。`rework` 不能解除该永久作者归属，换版本、预览或撤回也不会改变。需要新的作品 `id` 时按新投稿流程提交并通过正常校验：主题和像素宠物的包内声明了 `id`，作者要先改包内的 `id` 再重新打包；伙伴包内不声明 `id`，作者用新的 `id` 和新的 requestId 提交即可，可以沿用同一个 ZIP。预览优先使用请求里的 base64 PNG；未提供时按新 metadata 的 `previewSource` 从包内重新派生（像素宠物取 idle 首帧）；都没有则不发布预览。来源记录只有 pending 会被自动取代，其余状态作为历史保留。审计写入 `create` + `submit` + `approve`，actor 为 `admin`。
+rework 是管理员替作者修好卡住记录的唯一路径：保留原 `owner`（作者仍可在「我的投稿」看到并管理新记录）、沿用原 ZIP 的 SHA / size，只能替换 `version`；`id` 可省略，若提供必须严格等于原 `id`。目标版本若已进入撤回账本返回 409 `workshop_version_withdrawn`，同版本已有不同字节返回 409 `workshop_version_rewritten`，同 kind / id 已归其他作者返回 409 `workshop_owner_conflict`。`rework` 不能解除该永久作者归属，换版本、预览或撤回也不会改变。需要新的作品 `id` 时按新投稿流程提交并通过正常校验：主题和像素宠物的包内声明了 `id`，作者要先改包内的 `id` 再重新打包。预览优先使用请求里的 base64 PNG；未提供时按新 metadata 的 `previewSource` 从包内重新派生（像素宠物取 idle 首帧）；都没有则不发布预览。来源记录只有 pending 会被自动取代，其余状态作为历史保留。审计写入 `create` + `submit` + `approve`，actor 为 `admin`。
 
 公开查询无需身份。创建、上传、本人列表 / 查看、撤回、举报都需要 GitHub 令牌。外层 UI 先让用户明确确认用 GitHub 账号登录并把令牌交给这个 Worker；数据层不隐式授权。
 
@@ -145,7 +142,7 @@ rework 是管理员替作者修好卡住记录的唯一路径：保留原 `owner
 | --- | --- |
 | `status` | `valid`：当前完整包校验通过；`invalid`：当前复核遇到错误；`not_uploaded`：未有已校验上传包。均不改变审核状态。 |
 | `validator` | 当前校验器标识；与 `submission.validation` 中上次上传 / 批准时的标识区分。 |
-| `summary?` | 当前完整复核通过时才有：`validator`、`files`、`expandedBytes`、`sheets?` / `mocVersions?`。 |
+| `summary?` | 当前完整复核通过时才有：`validator`、`files`、`expandedBytes`、`sheets?`。 |
 | `checks` | `{level: "pass" / "error" / "info", code, message}` 列表。完整验证器遇到第一个阻断错误即停止；返回该错误及审核台自身的范围提示，不声称汇总了全部潜在问题或旧校验器本不存在的 warnings。 |
 | `files` | 当前页的常规文件，行形状见下文；ZIP 目录项不作文件行。 |
 | `nextFileCursor` | 下一页索引的十进制字符串，或 `null`。 |
@@ -206,7 +203,7 @@ JPEG / WebP 结构门不等于完整图像解码；浏览器仍可能拒绝图�
 | HTTP | code（统一加 `workshop_` 前缀） | 含义 |
 | --- | --- | --- |
 | 400 | `bad_metadata` / `bad_request` / `bad_request_id` / `bad_query` / `bad_reason` / `bad_decision` / `bad_file_cursor` / `bad_limit` | 输入无效 |
-| 400 | `archive_*` / `json_*` / `pack_*` / `sheet_*` / `png_*` / `inflate_*` / `zlib_*` / `pet_extra_file` / `companion_*` | 包验证失败；本次操作未完成上传 / 批准，已有投稿状态以重新查询为准 |
+| 400 | `archive_*` / `json_*` / `pack_*` / `sheet_*` / `png_*` / `inflate_*` / `zlib_*` / `pet_extra_file` | 包验证失败；本次操作未完成上传 / 批准，已有投稿状态以重新查询为准 |
 | 400 | `preview_size` / `preview_dimensions` / `preview_format` / `preview_unsupported` / `preview_animated` | 该图片不能预览；详情会在对应文件行给出具体 code 和说明，仍可继续人工审查 |
 | 400 | `preview_missing` / `preview_size` / `preview_dimensions` | 已声明公开预览但缺少固定 PNG、超过字节或尺寸门；本次上传不完成新登记，不会静默改成无图，已有投稿状态以重新查询为准。PNG 内容错误沿既有 `png_*` / `inflate_*` / `zlib_*` 码 |
 | 401 | `account_auth_required` / `account_auth_invalid` / `admin_auth_required` | 身份失败：缺少或不合形状的令牌 / GitHub 拒绝令牌 / 管理密钥不对 |
@@ -218,7 +215,7 @@ JPEG / WebP 结构门不等于完整图像解码；浏览器仍可能拒绝图�
 | 415 | `content_type` | 需要 `application/json` 或 `application/zip` |
 | 422 | `size_mismatch` / `sha_mismatch` | 字节与 metadata 不同 |
 | 429 | `rate_limited` | 限流，带 `Retry-After` |
-| 503 | `upload_disabled` / `companion_disabled` | 紧急开关关闭 |
-| 503 | `account_unavailable` / `admin_unavailable` / `storage_unavailable` / `state_invalid` / `capacity` / `moc_policy_unavailable` / `inspection_page_size` | 服务或维护错误 |
+| 503 | `upload_disabled` | 紧急开关关闭 |
+| 503 | `account_unavailable` / `admin_unavailable` / `storage_unavailable` / `state_invalid` / `capacity` / `inspection_page_size` | 服务或维护错误 |
 
-提交超时不能证明未写入：用同一 `requestId` 重试创建，并 GET 原 submissionId 核对状态。CAS 冲突返回 409，孤立的私有 blob 不会成为已批准。分页是实时视图，不承诺并发写入时的快照一致性。moc 上限 6 依据仓库 `tooling/companion/fixtures/live2d-core-sources-v1.json` 保存的历史测量，不证明 Core 一致性、当前 runtime 身份或 GPU / 真机表现。
+提交超时不能证明未写入：用同一 `requestId` 重试创建，并 GET 原 submissionId 核对状态。CAS 冲突返回 409，孤立的私有 blob 不会成为已批准。分页是实时视图，不承诺并发写入时的快照一致性。

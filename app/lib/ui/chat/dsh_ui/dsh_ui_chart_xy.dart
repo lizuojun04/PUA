@@ -114,7 +114,7 @@ class _XYText implements _Disposable {
     scale = [left.first, left.last, right?.first ?? 0, right?.last ?? 1];
     tickLabels = [for (final label in dshUiAxisLabels(ticks)) styles.text(label, styles.tick)];
     rightLabels = [for (final label in dshUiAxisLabels(rightTicks)) styles.text(label, styles.tick)];
-    // l10n:keep font height measurement sample
+    // l10n:keep
     categoryHeight = styles.textHeight('国', styles.category);
     categories = [for (final c in chart.categories) styles.text(c, styles.category)];
     widest = categories.fold<double>(0, (w, p) => math.max(w, p.width));

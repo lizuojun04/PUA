@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-// Mock-only coverage: never contacts a real service or reads real credentials.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { AuthBridge } from '../../assets/engine/auth/bridge.mjs'

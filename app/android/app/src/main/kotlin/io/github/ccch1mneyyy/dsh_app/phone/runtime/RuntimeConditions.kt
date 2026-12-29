@@ -134,7 +134,7 @@ internal object RuntimeConditions {
     fun usesOcr(selector: PlanSelector, frame: RuntimeFrame): Boolean = ocrSelector(selector, listOf(frame))
 
     private fun ocrSelector(selector: PlanSelector, frames: List<RuntimeFrame>): Boolean {
-        if (selector is PlanSelector.Literal && (selector.role == "文字区域" || // l10n:keep native role
+        if (selector is PlanSelector.Literal && (selector.role == "文字区域" || // l10n:keep
                 selector.within?.let { ocrSelector(it, frames) } == true)) return true
         return frames.any { frame ->
             val visualText = selector is PlanSelector.Literal && selector.text != null &&

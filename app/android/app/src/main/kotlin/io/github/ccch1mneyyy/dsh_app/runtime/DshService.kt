@@ -88,7 +88,7 @@ class DshService : Service() {
             }
             ACTION_PHONE_STOP -> {
                 val taskId = intent.data?.takeIf { it.scheme == PHONE_TASK_SCHEME }?.schemeSpecificPart?.toLongOrNull()
-                // l10n:keep agent stop reason
+                // l10n:keep
                 if (taskId != null) PhoneControl.get(this).stopShownTask("用户在通知里停止", taskId)
             }
             ACTION_PHONE_PAUSE -> {

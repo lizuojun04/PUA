@@ -11,7 +11,6 @@
   "capabilities": [
     "inventory", "occupancy", "native-ui", "native-stream",
     "native-media", "native-files", "plugin-config", "session-deletion",
-    "companion", "companion-prompt-context", "companion-recall", "companion-signals",
     "speech", "exec-hosts", "agent-backends"
   ]
 }
@@ -29,10 +28,6 @@
 | `native-files` | `/files/{request}/upload`、`/complete`；仍需当前文件选择请求 |
 | `plugin-config` | `/plugin-config`、`/plugin-config/{entryId}` |
 | `session-deletion` | `/sessions/deletion`、`/sessions/delete` |
-| `companion` | companion 状态、events、memories、context、export、screen-lines |
-| `companion-prompt-context` | `/companion/prompt-context` |
-| `companion-recall` | `/companion/recall` 及 bind/revoke/bindings |
-| `companion-signals` | `/companion/signals`、`/companion/signals/stream` |
 | `speech` | `/speech`、`/speech/tts`、`/speech/asr` |
 | `exec-hosts` | GET/HEAD `/exec-hosts`；WS `/exec-hosts/channel` 还要求本机 App 通道已启用 |
 | `agent-backends` | GET/HEAD `/agent-backends`、`/agent-backends/sessions`、`/agent-backends/image`；WS `/agent-backends/channel`；正式 Remote `agentBackends/call`、`agentBackends/watch`、`agentBackends/image` |
@@ -513,27 +508,13 @@ Claude 和 Codex 自己排队：回合进行中收到的 `followup` / `steer` �
 
 主机只从当前 live instance 实际接纳的 history 和实时 `turn.end.cost` 取得报告，保留最近一次不同 turn 的报告；缺少 cost 的结束事件不清空已有值。相同 turn 的结束事件按公开 turn 身份只接纳一次，历史与订阅重叠不能让旧报告回退最新值，不按 turn 数字、时间戳或金额大小猜先后。费用状态独立于保留日志上限，attach、detach 和原地对话 reset 不重新记账；关闭后重建的实例从自己的实际 history 开始。此字段不承诺后端没有报告的历史、账单或跨主机重启持久化，也不从 token、context 占用或价格表估算。原始事件保持不变，token 用量仍是各事件的原始字段，未提供会话 token 合计。
 
-## 看屏台词
-
-`POST /pua/v1/companion/screen-lines` 仅接受 Host owner，目标必须是完整伙伴预设的会话。请求为 `{sessionId,id,text,saidAtUtc,source:{provider,model}}`；`id` 沿用手机实际展示时的 `screen:<sessionId>:<uuid>`，时间为原说话时刻的 UTC 毫秒，模型来源取自生成那句台词的实际请求。
-
-引擎按台词 id 去重，在当前轮结束、下一轮读取历史前追加普通 assistant 记录。会话格式需要完整 turn/step 信封；因此每条台词会占一个记录中的轮和步骤，但不会启动模型请求或构造用户消息。原说话时间保存在 `data.saidAtUtc`，日志自身的 `event.time` 仍是实际提交时间。压缩与历史窗口使用原有消息规则。
-
-成功响应为 `{ok:true,status}`，状态是 `appended`、`queued`、`duplicate` 或 `dropped`。队列只在当前引擎进程内，App 单次投递，断线和旧接口失败静默结束，不重放。新 bridge 遇到未安装引擎追加接口时返回 503 `companion/screen-lines-unavailable`。App 不为此另发能力或版本探测。完整模式不再发送临时 `screen` context 事件，原 `screenEvents` 声明移除；轻量模式的本地事件行为保留。
-
-此 HTTP 路由沿用现有 carrier 范围：本机与 SSH 可达。非 HTTP carrier 使用现有 `session/prompt` 的独立类型分支，wire args 为 `{request:{kind:"companion-screen-line",sessionId,id,text,saidAtUtc,source:{provider,model}}}`，不带普通 prompt 的 `requestId`、`mode`、`content`。旧引擎的实际 codec 因缺少这三个必需字段而在 dispatch 前拒绝；不能在合法普通 prompt 上只附加一个屏幕标记，因为旧 codec 会丢弃未知字段、继续接受用户输入。
-
-新分支只接受真实 `ctx.invocation.peer.principal.kind === "owner"`，请求里的 provenance 不授予权限，没有 invocation 的直接内部调用也不视作 owner。HTTP 与 RPC 共用 `dshGoCompanionScreenLines` 服务、完整伙伴 preset 校验和原 Agent 队列。普通 queue/steer prompt 保持原路径。RPC 成功仅返回既有 `{accepted:true}` 作为本次请求的处理确认，不承诺台词已经落盘；旧端拒绝或断线由 App 原有台词投递支路静默结束，不退回用户 prompt 或命令，不跨重连重放。
-
-本仓 Relay carrier 已将该 args 通过原 `harness.remote.call` 信封发送，未增加白名单端点。本地验证覆盖真实 codec、Gateway、SessionController、Agent 与 Dart tunnel；外部 Relay Host 的端到端验证为 **NOT_RUN**。它仍要求外部 Host 把该请求原样送入新版引擎，并提供实际 owner Peer；不能用本仓 fake Host 的行为证明外部插件已经支持。
-
 ## 错误形状
 
-桥业务错误使用 `{error:{code,message}}`。已有 `v` 保留；plugin-config 的安全字段路径是 `error.path`。原稳定错误码、HTTP 状态以及 session、companion 的命名空间不改。桥总兜底的未知路由是 404 `route-not-found`；路由内资源缺失继续用原来的 `not-found`、`entry-unavailable` 等码。
+桥业务错误使用 `{error:{code,message}}`。已有 `v` 保留；plugin-config 的安全字段路径是 `error.path`。原稳定错误码、HTTP 状态以及 session 的命名空间不改。桥总兜底的未知路由是 404 `route-not-found`；路由内资源缺失继续用原来的 `not-found`、`entry-unavailable` 等码。
 
 客户端先读嵌套 `error`，再兼容旧平铺 `{code,message}`。文本或 HTML 仍映射到 `pua/http-<status>`，不直接把 HTML 当作显示消息。
 
-通用认证拒绝保留原传输形状。桥自身 HTTP 和 stream upgrade 只接受 Host owner；新宿主沿用 WebServer 传入的已认证 Peer，伙伴嵌套路由复用同一身份并继续检查撤销和连接关闭，不重复进入另一个插件的认证服务。使用公开 `connection.admit()` 且已移除旧 `requestRejection()` 的宿主由 WebServer 执行路由认证，inventory 的 `routeGuardMode` 为 `native`；旧宿主继续使用补丁或桥的路由守卫。`routeGuard` 仍由无凭据探针测量。上游 webserver 可在桥之前拒绝，`zzzz-plugin-config-readability.diff` 仍可回答旧平铺的 `host-unavailable` 503；桥自身的 unavailable 响应为嵌套形式。不能把“业务错误统一”解读为反向代理或上游守卫的每个响应都必定具有 `error`。
+通用认证拒绝保留原传输形状。桥自身 HTTP 和 stream upgrade 只接受 Host owner；新宿主沿用 WebServer 传入的已认证 Peer。使用公开 `connection.admit()` 且已移除旧 `requestRejection()` 的宿主由 WebServer 执行路由认证，inventory 的 `routeGuardMode` 为 `native`；旧宿主继续使用补丁或桥的路由守卫。`routeGuard` 仍由无凭据探针测量。上游 webserver 可在桥之前拒绝，`zzzz-plugin-config-readability.diff` 仍可回答旧平铺的 `host-unavailable` 503；桥自身的 unavailable 响应为嵌套形式。不能把“业务错误统一”解读为反向代理或上游守卫的每个响应都必定具有 `error`。
 
 ## 客户端入口与 404
 

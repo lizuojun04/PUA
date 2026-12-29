@@ -2,13 +2,10 @@ import { createConnection } from 'node:net';
 import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 
-// app-server proxy forwards a WebSocket byte stream. Connecting to the same
-// control socket avoids spawning another CLI and touching its startup files.
 export async function daemonSettings(settings, home) {
   const path = await realpath(join(home, 'app-server-control/app-server-control.sock'));
   return {
     ...settings,
-    // Include the resolved socket in the hub pool key, separate from stdio.
     args: ['app-server', 'proxy', '--sock', path],
     daemonTransport: (WebSocket, maxPayload) => ({ onLine, onExit }) => {
       const ws = new WebSocket('ws://localhost/', {

@@ -692,7 +692,6 @@ impl State {
                 if !lines.is_empty() {
                     lines.push(Line::default());
                 }
-                // Start near the choices if a long question fills the viewport.
                 if m.detail.0 == 0 {
                     m.scroll = lines.len();
                 }

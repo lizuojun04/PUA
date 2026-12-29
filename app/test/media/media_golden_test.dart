@@ -22,7 +22,6 @@ Future<void> _pumpCards(
   double height = 1800,
   double scale = 1,
   Set<String> missing = const {},
-  bool actions = false,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = Size(width * 2, height * 2);
@@ -38,17 +37,13 @@ Future<void> _pumpCards(
         child: Scaffold(
           backgroundColor: Colors.transparent,
           body: AppBackdrop(
-            child: MediaCardActions(
-              regenerate: actions ? (_) {} : null,
-              revise: actions ? (_) {} : null,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final meta in metas) ...[MediaCard(meta: meta, sessionId: 's1'), const SizedBox(height: 20)],
-                  ],
-                ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final meta in metas) ...[MediaCard(meta: meta, sessionId: 's1'), const SizedBox(height: 20)],
+                ],
               ),
             ),
           ),
@@ -127,7 +122,6 @@ void main() {
         ],
         brightness: brightness,
         height: 1420,
-        actions: true,
       );
       expect(tester.takeException(), isNull);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/media_states_$suffix.png'));
@@ -188,7 +182,7 @@ void main() {
       final pictures = (await tester.runAsync(() => picturesFor([meta])))!;
       await tester.pumpWidget(
         testApp(
-          MediaViewerPage(sessionId: 's1', meta: meta, initial: 1, onEdit: (_, _) {}),
+          MediaViewerPage(sessionId: 's1', meta: meta, initial: 1),
           brightness: brightness,
           overrides: [workspaceImageReaderProvider.overrideWithValue(CachedImageReader(FakeMediaReader(pictures)))],
         ),

@@ -37,8 +37,6 @@ function stepTimes(bytes) {
   return times;
 }
 
-// ACP can concatenate consecutive user inputs into a single replay turn.
-// Only restore a different grouping if the original prompts match end to end.
 function alignInputs(db, turns, events) {
   const inputs = db.prepare('SELECT step_payload FROM steps WHERE step_type = 14 ORDER BY idx').iterate();
   const prompts = events.filter(e => e.type === 'user.message' && e.source !== 'command-output');

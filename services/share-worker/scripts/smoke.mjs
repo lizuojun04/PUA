@@ -120,7 +120,7 @@ try {
   console.log(`ok - beta: page, wrong key 403, 5 wrong then 429, unlock, signed APK ${got.length} bytes (sha256 ok), resume 206, channel 401/200, old mirror 404`);
   const day = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
   const usage = (body) => fetch(`${base}/api/usage/v1`, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.40' } });
-  const good = { v: 1, iid: 'smokesmokesmokesmoke0A', day, app: '0.9.9', build: 10301000, sdk: 34, abi: 'arm64-v8a', maker: 'vivo', lang: 'zh', engine: 'proot', counts: { turns: 1, voice: 0, phone: 0, share: 0, gen: 0, plugins: 0 } };
+  const good = { v: 1, iid: 'smokesmokesmokesmoke0A', day, app: '0.9.9', build: 10301000, sdk: 34, abi: 'arm64-v8a', maker: 'vivo', lang: 'zh', engine: 'proot', counts: { turns: 1, voice: 0, phone: 0, share: 0, plugins: 0 } };
   const sent = await usage(good);
   if (sent.status !== 204) throw new Error(`usage: ${sent.status}`);
   if (output.includes('stats write failed') || output.includes('unhandled')) throw new Error('a stats write failed');

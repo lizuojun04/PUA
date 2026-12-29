@@ -10,7 +10,6 @@ struct Slot {
 #[derive(Default)]
 pub(super) struct Window {
     slots: Vec<Slot>,
-    // Keep in-flight reads counted even when a rapid key repeat evicts their slots.
     pending: Vec<(u64, Arc<str>)>,
 }
 
@@ -54,7 +53,6 @@ impl Window {
 
 impl State {
     pub(super) fn prepare_window(&mut self, index: usize, count: usize) {
-        // Keep a single copy of each occurrence even when both neighbours coincide.
         let indices = [index, (index + 1) % count, (index + count - 1) % count];
         let items = &indices[..count.min(indices.len())];
         let media = &self.transcript.media;

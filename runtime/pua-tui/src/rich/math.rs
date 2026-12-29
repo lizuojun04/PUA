@@ -1,7 +1,6 @@
 use pulldown_cmark::{Event, Options, Parser};
 use std::borrow::Cow;
 
-// A shell variable can otherwise consume the first dollar inside a code span.
 pub(super) fn protect_dollars(s: &str, options: Options) -> Cow<'_, str> {
     if !s.contains('$') {
         return Cow::Borrowed(s);
@@ -50,8 +49,6 @@ pub(super) fn protect_dollars(s: &str, options: Options) -> Cow<'_, str> {
     Cow::Owned(output)
 }
 
-// Only translate escaped delimiters that Markdown consumed in prose. Code,
-// link destinations and dollar math must retain their literal backslashes.
 pub(super) fn brackets(s: &str, options: Options) -> Cow<'_, str> {
     if !s.contains(r"\(") && !s.contains(r"\[") {
         return Cow::Borrowed(s);
@@ -94,8 +91,6 @@ pub(super) fn brackets(s: &str, options: Options) -> Cow<'_, str> {
     Cow::Owned(output)
 }
 
-// The GFM parser splits cells before it parses dollar math. Mask only pipes
-// in complete math spans, then restore the exact TeX for rendering and copy.
 const PIPE: char = '\u{f0000}';
 pub(super) fn protect_pipes(s: &str, options: Options) -> Cow<'_, str> {
     if !s.contains('|') || !s.contains('$') {

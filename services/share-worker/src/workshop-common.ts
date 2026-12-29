@@ -4,15 +4,14 @@ export const UPLOAD_CAP = 50 * 1024 * 1024;
 export const LEGACY_UPLOAD_CAP = 20 * 1024 * 1024;
 export const EXPANDED_CAP = 256 * 1024 * 1024;
 export const MEMBER_CAP = 32 * 1024 * 1024;
-export const PREVIEW_CONTRACT = { schema: 1, sources: ['pet-idle', 'companion-preview', 'theme-preview'], format: 'png',
+export const PREVIEW_CONTRACT = { schema: 1, sources: ['pet-idle', 'theme-preview'], format: 'png',
   maxWidth: 512, maxHeight: 512, maxPixels: 262144, maxBytes: 2097152, petIdleDownscale: true } as const;
 export type PreviewSource = typeof PREVIEW_CONTRACT.sources[number];
 export interface PublicPreview { path: string; sha256: string; size: number; width: number; height: number }
-export const KINDS = ['pet', 'companion', 'theme'] as const;
+export const KINDS = ['pet', 'theme'] as const;
 export type WorkshopKind = typeof KINDS[number];
 export const CATEGORIES = {
   pet: ['ai', 'game', 'animal', 'anime', 'original', 'other'],
-  companion: ['dsh', 'fandom', 'original', 'other'],
   theme: ['minimal', 'glass', 'retro', 'fandom', 'other'],
 } as const;
 export type WorkshopCategory = (typeof CATEGORIES)[WorkshopKind][number];
@@ -28,7 +27,7 @@ export function requireWorkshop(condition: unknown, code: string, status = 400):
 export const encoder = new TextEncoder();
 export const hash = (value: unknown): value is string => typeof value === 'string' && value.length === 64 && /^[a-f0-9]{64}$/.test(value);
 export const validVersion = (value: unknown): value is string => catalogVersion(value) && !/[\r\n]/.test(value);
-export const kind = (value: unknown): value is WorkshopKind => value === 'pet' || value === 'companion' || value === 'theme';
+export const kind = (value: unknown): value is WorkshopKind => value === 'pet' || value === 'theme';
 export const id = (value: unknown): value is string => typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 40 && value.trim() === value;
 const blankText = /^[\s\u0085]*$/u;
 export const text = (value: unknown, cap: number): value is string => typeof value === 'string' && !blankText.test(value) && Array.from(value).length <= cap && !/[\u0000-\u001f\ud800-\udfff]/u.test(value);
@@ -51,7 +50,7 @@ export function validMeta(value: unknown): value is SubmissionMeta {
     !text(value.source, 2048) || !hash(value.sha256) || !whole(value.size, 1, UPLOAD_CAP) || value.rightsConfirmed !== true ||
     value.category !== undefined && value.category !== '' && !validCategory(value.kind, value.category) ||
     value.description !== undefined && value.description !== '' && !text(value.description, 512) ||
-    value.previewSource !== undefined && value.previewSource !== (value.kind === 'pet' ? 'pet-idle' : value.kind === 'theme' ? 'theme-preview' : 'companion-preview') ||
+    value.previewSource !== undefined && value.previewSource !== (value.kind === 'pet' ? 'pet-idle' : 'theme-preview') ||
     value.tags !== undefined && (!Array.isArray(value.tags) || value.tags.length > 8 ||
       !value.tags.every(tag => text(tag, 32)) || new Set(value.tags).size !== value.tags.length)) return false;
   try {

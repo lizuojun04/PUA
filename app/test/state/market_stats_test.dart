@@ -34,8 +34,8 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('MarketVoterIdentity & request signing', () {
-    test('uses dedicated market.voter.identity.v1 slot without touching companion.social.identity.v1', () async {
-      const socialIdentityKey = 'companion.social.identity.v1';
+    test('uses dedicated market.voter.identity.v1 slot without touching unrelated.identity.v1', () async {
+      const socialIdentityKey = 'unrelated.identity.v1';
       const sentinelSocial = '{"ed25519":"sentinel","x25519":"sentinel"}';
       final store = MemorySecretStore({socialIdentityKey: sentinelSocial});
 

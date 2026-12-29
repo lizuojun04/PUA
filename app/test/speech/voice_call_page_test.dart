@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:dsh_app/companion/companion_voice_source.dart';
+import 'package:dsh_app/speech/voice_output_source.dart';
 import 'package:dsh_app/speech/deepseek_speech.dart';
 import 'package:dsh_app/speech/speech_audio.dart';
 import 'package:dsh_app/speech/speech_settings.dart';
@@ -520,7 +520,7 @@ class _SlowVoice extends SpeechVoiceSettingsController {
   final Future<void> _gate;
 
   @override
-  Future<CompanionVoiceSettings> ready() async {
+  Future<SpeechOutputSettings> ready() async {
     await _gate;
     return super.ready();
   }

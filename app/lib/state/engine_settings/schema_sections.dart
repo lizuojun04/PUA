@@ -149,8 +149,6 @@ const curatedNamespaces = {
   'ui-chat',
   'ui-conversation',
   'session-log-deepseek',
-  'dsh-media',
-  'media',
 };
 
 const internalNamespaces = {

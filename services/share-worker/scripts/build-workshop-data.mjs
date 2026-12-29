@@ -1,5 +1,3 @@
-// Reuse the App's pinned Unicode 15 tables and limits; never use the host ICU
-// version for archive aliases. Generated files are not edited by hand.
 import { writeGenerated } from './write-generated.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, mkdirSync } from 'node:fs';

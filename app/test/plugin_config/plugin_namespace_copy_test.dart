@@ -20,12 +20,11 @@ void main() {
     'agent-teams': 'schemas/nanmicoder-dsh-agent-teams-0.1.27.json',
     'mobile-access': 'schemas/dsh-mobile-0.7.0.json',
     'anime-find': 'schemas/cocofhu-anime-find-0.1.12.json',
-    'dsh-media': 'schemas/ccch1mneyyy-dsh-media-0.2.1.json',
     'speech-to-text-sensevoice': 'bridge_entry_r14_sensevoice.json',
   };
 
   test('Chinese copy is reached by published bundle row IDs', () {
-    expect(pluginNamespaceCopyZh, hasLength(10));
+    expect(pluginNamespaceCopyZh.keys, unorderedEquals([...fixtures.keys, 'univer']));
     expect(copyOf('imagegen', ['promptModel']).label, '对话模型');
     expect(copyOf('mobile-access', ['listenPort']).label, '监听端口');
     expect(copyOf('univer', ['gatewayPort']).label, '协作网关端口');

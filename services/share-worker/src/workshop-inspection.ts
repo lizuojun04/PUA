@@ -41,10 +41,10 @@ export function inspectionPage(url: URL): { cursor: number; limit: number } {
 export function sortedFiles(zip: WorkshopArchive) {
   return [...zip.files.values()].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 }
-export function inspectPack(bytes: Uint8Array, meta: SubmissionMeta, sid: string, maxMocVersion: number, page: { cursor: number; limit: number }): Inspection {
+export function inspectPack(bytes: Uint8Array, meta: SubmissionMeta, sid: string, page: { cursor: number; limit: number }): Inspection {
   const result: Inspection = { status: 'valid', validator: VALIDATOR_VERSION, checks: [], files: [], nextFileCursor: null };
   try {
-    result.summary = validatePack(bytes, meta, maxMocVersion);
+    result.summary = validatePack(bytes, meta);
     result.checks.push({ level: 'pass', code: 'package_validation_passed', message: '当前完整包校验器复核通过；校验器标识与结果见摘要。' });
   } catch (error) {
     if (!(error instanceof WorkshopError) || error.status >= 500) throw error;
@@ -52,7 +52,7 @@ export function inspectPack(bytes: Uint8Array, meta: SubmissionMeta, sid: string
   }
   result.checks.push(
     { level: 'info', code: 'preview_validation_scope', message: 'PNG逐像素校验；JPEG/WebP只检查受限结构与尺寸，仍可能在浏览器解码失败。预览不改变包是否通过校验。' },
-    { level: 'info', code: 'manual_review_required', message: '许可、来源与内容需人工审核；MOC版本头通过不证明Core一致性或设备显示效果。此页不执行脚本或模型。' },
+    { level: 'info', code: 'manual_review_required', message: '许可、来源与内容需人工审核。此页不执行脚本或模型。' },
   );
   let zip: WorkshopArchive;
   try { zip = new WorkshopArchive(bytes, 1000); }

@@ -14,8 +14,8 @@ const original = {
   routes: [{ pattern: 'first.example', custom_domain: true }, { pattern: 'second.example', custom_domain: true }],
   build: { command: 'node scripts/build-site.mjs' }, assets: { directory: './public', binding: 'ASSETS' },
   kv_namespaces: [{ binding: 'OTHER', id: '2'.repeat(32) }, { binding: 'QUOTA', id: '3'.repeat(32), preview_id: '4'.repeat(32) }],
-  durable_objects: { bindings: [{ name: 'BLIND_MAILBOX', class_name: 'BlindMailbox' }] },
-  migrations: [{ tag: 'v5', new_sqlite_classes: ['BlindMailbox', 'FishMailQuota'] }],
+  durable_objects: { bindings: [{ name: 'MARKET_STATS', class_name: 'MarketStats' }] },
+  migrations: [{ tag: 'v6', new_sqlite_classes: ['MarketStats'] }],
   analytics_engine_datasets: [{ binding: 'USAGE_V4', dataset: 'local_usage_v4' }],
   vars: { WINDOWS_PATH: 'C:\\Users\\名字\\folder with spaces\\,}file', URL: 'https://example.test/a/*literal*/,]' },
 };

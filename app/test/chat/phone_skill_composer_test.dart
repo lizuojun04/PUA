@@ -11,7 +11,6 @@ import 'package:dsh_app/state/composer_insert.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/draft_store.dart';
 import 'package:dsh_app/state/features_state.dart' show skillsProvider;
-import 'package:dsh_app/state/media_generation.dart' show mediaPluginProvider, MediaPluginState;
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/phone_skill_use.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -100,7 +99,6 @@ void main() {
     SessionFollowEpoch? observedEpoch;
     final overrides = [
       petScopedStateProvider.overrideWith((ref, scope) => const PetState()),
-      mediaPluginProvider.overrideWithValue(MediaPluginState.absent),
       for (final override in ui.overrides)
         if (override.origin != activeConnectionProvider && override.origin != chatProvider &&
             override.origin != localConnectionProvider) override,

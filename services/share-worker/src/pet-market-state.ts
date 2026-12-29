@@ -1,8 +1,8 @@
 import type { Env } from './env';
 import {
-  type Catalog, type CatalogKind, type PetEntry, type AdapterEntry, INDEX_CAP,
-  ZIP_CAP, PREVIEW_CAP, ADAPTER_CAP, entries, entryId, record, validatePetCatalog,
-  validPetId, validMoc, validVersion, validAsset,
+  type Catalog, type CatalogKind, type PetEntry, INDEX_CAP,
+  ZIP_CAP, PREVIEW_CAP, entries, entryId, record, validatePetCatalog,
+  validPetId, validVersion, validAsset,
 } from './pet-catalog';
 import { PetMarketError, readBounded, type MarketAsset } from './pet-market-io';
 
@@ -10,35 +10,28 @@ export const PUBLICATION_CAP = 8 * 1024 * 1024;
 export const RELEASE_LIMIT = 10_000;
 export const publicationKey = (kind: CatalogKind) => `market/_publication-v1/${kind}.json`;
 interface PetBinding { id: string; version: string; artifact: MarketAsset; preview: { png: MarketAsset; gif: MarketAsset } }
-interface AdapterBinding { moc: string; version: string; artifact: MarketAsset }
-export type ReleaseBinding = PetBinding | AdapterBinding;
+export type ReleaseBinding = PetBinding;
 export interface CatalogText { text: string; catalog: Catalog }
 export interface Publication extends CatalogText { etag: string; releases: ReleaseBinding[] }
 const exactFields = (v: object, fields: string[]) => Object.keys(v).length === fields.length && Object.keys(v).every(k => fields.includes(k));
 const assetCopy = (value: MarketAsset): MarketAsset => ({ url: value.url, sha256: value.sha256, size: value.size });
-export function releaseBinding(entry: PetEntry | AdapterEntry): ReleaseBinding {
-  return 'id' in entry
-    ? { id: entry.id, version: entry.version, artifact: assetCopy(entry), preview: { png: assetCopy(entry.preview.png), gif: assetCopy(entry.preview.gif) } }
-    : { moc: entry.moc, version: entry.version, artifact: assetCopy(entry) };
+export function releaseBinding(entry: PetEntry): ReleaseBinding {
+  return { id: entry.id, version: entry.version, artifact: assetCopy(entry), preview: { png: assetCopy(entry.preview.png), gif: assetCopy(entry.preview.gif) } };
 }
-const bindingKey = (value: ReleaseBinding) => `${'id' in value ? value.id : value.moc}@${value.version}`;
+const bindingKey = (value: ReleaseBinding) => `${value.id}@${value.version}`;
 const identity = (value: ReleaseBinding) => {
-  const resources = 'id' in value ? [value.artifact, value.preview.png, value.preview.gif] : [value.artifact];
+  const resources = [value.artifact, value.preview.png, value.preview.gif];
   return JSON.stringify(resources.map(a => [a.url, a.sha256, a.size]));
 };
-function validBinding(value: unknown, kind: CatalogKind): value is ReleaseBinding {
+function validBinding(value: unknown): value is ReleaseBinding {
   if (!record(value) || !validVersion(value.version)) return false;
   const asset = (v: unknown, prefix: string, extension: string, cap: number) =>
     record(v) && exactFields(v, ['url', 'sha256', 'size']) && validAsset(v, prefix, extension, cap);
-  if (kind === 'pets') {
-    if (!exactFields(value, ['id', 'version', 'artifact', 'preview']) || !validPetId(value.id) ||
-        !record(value.preview) || !exactFields(value.preview, ['png', 'gif'])) return false;
-    const prefix = `/market/pets/${value.id}/${value.version}/`;
-    return asset(value.artifact, prefix, 'zip', ZIP_CAP) && asset(value.preview.png, prefix, 'png', PREVIEW_CAP) &&
-      asset(value.preview.gif, prefix, 'gif', PREVIEW_CAP);
-  }
-  return exactFields(value, ['moc', 'version', 'artifact']) && validMoc(value.moc) &&
-    asset(value.artifact, `/market/adapters/${value.moc}/`, 'json', ADAPTER_CAP);
+  if (!exactFields(value, ['id', 'version', 'artifact', 'preview']) || !validPetId(value.id) ||
+      !record(value.preview) || !exactFields(value.preview, ['png', 'gif'])) return false;
+  const prefix = `/market/pets/${value.id}/${value.version}/`;
+  return asset(value.artifact, prefix, 'zip', ZIP_CAP) && asset(value.preview.png, prefix, 'png', PREVIEW_CAP) &&
+    asset(value.preview.gif, prefix, 'gif', PREVIEW_CAP);
 }
 function json(bytes: Uint8Array): unknown {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes)); }
@@ -62,7 +55,7 @@ function parsePublication(bytes: Uint8Array, kind: CatalogKind, etag: string): P
   const current = parseCatalog(new TextEncoder().encode(state.catalogText), kind);
   const history = new Map<string, ReleaseBinding>();
   for (const release of state.releases) {
-    if (!validBinding(release, kind) || history.has(bindingKey(release))) throw new PetMarketError('invalid-release-history');
+    if (!validBinding(release) || history.has(bindingKey(release))) throw new PetMarketError('invalid-release-history');
     history.set(bindingKey(release), release);
   }
   for (const entry of entries(current.catalog)) {

@@ -202,9 +202,9 @@ interface PhoneDriver {
         resolveTarget(screenId, elementId)
 
     fun prepareFocusInput(screenId: String): Either<String, FocusInput> =
-        Either.Left("当前屏幕不能核实原焦点输入连接；请 handoff，不要改用全文替换或重复输入。") // l10n:keep agent focus result
+        Either.Left("当前屏幕不能核实原焦点输入连接；请 handoff，不要改用全文替换或重复输入。") // l10n:keep
     fun prepareSkillReplayStep(step: SkillReplayStep): Either<String, SkillReplayPlan> =
-        Either.Left("当前屏幕不支持已核手机路线，未执行。") // l10n:keep agent replay result
+        Either.Left("当前屏幕不支持已核手机路线，未执行。") // l10n:keep
 
     fun visualScope(screenId: String): VisualScope? = null
 
@@ -333,18 +333,18 @@ fun interface PhoneUiText {
         resolve(key, args.toList()) ?: String.format(java.util.Locale.ROOT, fallback, *args)
 
     fun role(value: String): String = when (value) {
-        "按钮" -> get("phone_role_button", value) // l10n:keep model role key
-        "输入框" -> get("phone_role_input", value) // l10n:keep model role key
-        "列表" -> get("phone_role_list", value) // l10n:keep model role key
-        "开关" -> get("phone_role_switch", value) // l10n:keep model role key
-        "勾选框" -> get("phone_role_checkbox", value) // l10n:keep model role key
-        "单选" -> get("phone_role_radio", value) // l10n:keep model role key
-        "滑块" -> get("phone_role_slider", value) // l10n:keep model role key
-        "下拉框" -> get("phone_role_dropdown", value) // l10n:keep model role key
-        "链接" -> get("phone_role_link", value) // l10n:keep model role key
-        "标签" -> get("phone_role_tab", value) // l10n:keep model role key
-        "图片" -> get("phone_role_image", value) // l10n:keep model role key
-        "文本" -> get("phone_role_text", value) // l10n:keep model role key
+        "按钮" -> get("phone_role_button", value) // l10n:keep
+        "输入框" -> get("phone_role_input", value) // l10n:keep
+        "列表" -> get("phone_role_list", value) // l10n:keep
+        "开关" -> get("phone_role_switch", value) // l10n:keep
+        "勾选框" -> get("phone_role_checkbox", value) // l10n:keep
+        "单选" -> get("phone_role_radio", value) // l10n:keep
+        "滑块" -> get("phone_role_slider", value) // l10n:keep
+        "下拉框" -> get("phone_role_dropdown", value) // l10n:keep
+        "链接" -> get("phone_role_link", value) // l10n:keep
+        "标签" -> get("phone_role_tab", value) // l10n:keep
+        "图片" -> get("phone_role_image", value) // l10n:keep
+        "文本" -> get("phone_role_text", value) // l10n:keep
         else -> value
     }
 

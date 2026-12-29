@@ -1,58 +1,9 @@
 {
   "schema": 1,
   "snapshotGeneratedAt": "2026-12-10T07:49:13.416Z",
-  "totalEntries": 137,
+  "totalEntries": 130,
   "reason": "创意工坊历史条目受控分类与主题元数据回填",
   "items": [
-    {
-      "kind": "companion",
-      "id": "946",
-      "version": "1.0.0",
-      "sha256": "f7abbcd25d3cbfd0a40b1e119e516951d961a035a7e4bd3642e6c43099eaf11d",
-      "category": "other"
-    },
-    {
-      "kind": "companion",
-      "id": "chtholly",
-      "version": "1.0.1",
-      "sha256": "086673448c061850da84512f48c4733f556576bbf7287df7e574f7335559ea19",
-      "category": "fandom"
-    },
-    {
-      "kind": "companion",
-      "id": "companion-6b03fd",
-      "version": "1.0.0",
-      "sha256": "7edb160a0f4ba25d25c47cc652333b511e3d6abc2bb6d405ed5f72f211f12165",
-      "category": "dsh"
-    },
-    {
-      "kind": "companion",
-      "id": "companion-b92a2e",
-      "version": "1.0.0",
-      "sha256": "977f6cacc160ecae631b7613fa9abc642e220077abab720368546173a7c9c38d",
-      "category": "dsh"
-    },
-    {
-      "kind": "companion",
-      "id": "companion-cfda7e",
-      "version": "1.0.0",
-      "sha256": "b2d538edddee8b46f1dcde3631fb857334bc5931390808223d6c5979b6972ce1",
-      "category": "original"
-    },
-    {
-      "kind": "companion",
-      "id": "companion-e0deac",
-      "version": "1.0.0",
-      "sha256": "bdf2a3aaaa590e9f80d00444e8ea4a3444eba2d4a69ce412b2732078fb44aae6",
-      "category": "dsh"
-    },
-    {
-      "kind": "companion",
-      "id": "cz-xiwangji",
-      "version": "1.0.0",
-      "sha256": "25af655daa0e2c24b766de0ab7bf9ed02dff84c3faca1a213c26c7abc2ca5485",
-      "category": "dsh"
-    },
     {
       "kind": "pet",
       "id": "3-33",

@@ -66,18 +66,18 @@ void main() {
     expect(restored.publication('pet').withArchive(metadata.sha256, metadata.size).toJson(), metadata.toJson());
   });
 
-  test('source prefill uses public pack attribution and never copies a companion name', () {
+  test('source prefill uses public pack attribution and the theme name', () {
     final pet = const WorkshopPublishSource(kind: 'pet', localId: 'user-cat', name: 'Cat',
       author: 'Author', license: 'CC0-1.0', source: 'https://source.example/cat').initialInput();
     expect(pet.id, 'cat');
     expect(pet.titleZh, 'Cat');
     expect(pet.rightsConfirmed, isFalse);
-    final companion = const WorkshopPublishSource(kind: 'companion', localId: 'companion',
-      name: 'Private nickname', author: 'Author').initialInput();
-    expect(companion.titleZh, isEmpty);
-    expect(companion.titleEn, isEmpty);
-    expect(companion.author, 'Author');
-    expect(companion.rightsConfirmed, isFalse);
+    final theme = const WorkshopPublishSource(kind: 'theme', localId: 'theme',
+      name: 'Studio', author: 'Author').initialInput();
+    expect(theme.titleZh, 'Studio');
+    expect(theme.titleEn, 'Studio');
+    expect(theme.author, 'Author');
+    expect(theme.rightsConfirmed, isFalse);
   });
 
   test('only a name is needed: the rest is filled from the account, typed values stay', () {

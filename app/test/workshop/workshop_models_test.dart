@@ -17,10 +17,10 @@ void main() {
 
   test('description and raw unique tags survive publication and public round trips without aliases', () {
     final tags = ['Cat', 'cat', 'é', 'e\u0301'];
-    final value = {...workshopMeta(), 'description': '  A small companion  ', 'tags': tags};
+    final value = {...workshopMeta(), 'description': '  A small pet  ', 'tags': tags};
     final metadata = WorkshopMetadata.fromJson(value), publication = WorkshopPublication(value);
     tags[0] = 'changed later';
-    expect(metadata.description, '  A small companion  ');
+    expect(metadata.description, '  A small pet  ');
     expect(metadata.tags, ['Cat', 'cat', 'é', 'e\u0301']);
     expect(publication.withArchive('b' * 64, 7).description, metadata.description);
     expect(publication.withArchive('b' * 64, 7).tags, metadata.tags);
@@ -227,16 +227,16 @@ void main() {
   test('largeEntries are interleaved into identity order instead of sunk to the bottom', () {
     final catalog = WorkshopCatalog.fromJson({
       ...workshopCatalogJson(entries: [
-        workshopEntryJson(metadata: workshopMeta(kind: 'companion', id: 'alpha')),
+        workshopEntryJson(metadata: workshopMeta(kind: 'pet', id: 'alpha')),
         workshopEntryJson(metadata: workshopMeta(kind: 'pet', id: 'zebra')),
       ]),
       'largeEntries': [
-        workshopEntryJson(metadata: {...workshopMeta(kind: 'companion', id: 'beta'), 'size': 30 * 1024 * 1024}),
+        workshopEntryJson(metadata: {...workshopMeta(kind: 'pet', id: 'beta'), 'size': 30 * 1024 * 1024}),
       ],
     });
     expect(
       catalog.entries.map((e) => e.metadata.identity).toList(),
-      ['companion/alpha', 'companion/beta', 'pet/zebra'],
+      ['pet/alpha', 'pet/beta', 'pet/zebra'],
     );
   });
 }

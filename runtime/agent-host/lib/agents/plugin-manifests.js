@@ -1,7 +1,6 @@
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Only metadata is shared by the client and Host. Code never crosses this boundary.
 const key = /^[a-z][a-z0-9_-]*$/;
 const kinds = ['harness', 'provider', 'panels', 'directory', 'theme', 'icons', 'markdown'];
 const ids = a => Array.isArray(a) && a.every(id => typeof id === 'string' && key.test(id)) && new Set(a).size === a.length;

@@ -23,13 +23,13 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout default branch only
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           sparse-checkout: .github
           persist-credentials: false
 
       - name: Close open pull requests from outside contributors
-        uses: actions/github-script@373c709c69115d41ff229c7e5df9f8788daa9553 # v9
+        uses: actions/github-script@373c709c69115d41ff229c7e5df9f8788daa9553
         with:
           script: |
             const { pathToFileURL } = await import('node:url')
@@ -44,7 +44,6 @@ jobs:
               state: 'open',
               per_page: 100,
             })
-            // One pull request's error must not leave the others unchecked.
             const failed = []
             for (const pull of pulls) {
               try {

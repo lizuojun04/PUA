@@ -32,11 +32,11 @@ internal class BackgroundVisualObservation private constructor(
 }
 
 internal fun backgroundVisualNote(value: Any?): String = when (value) {
-    // l10n:keep agent action protocol
+    // l10n:keep
     "changed" -> "；与最近观察相比，画面有明显变化（不表示操作成功）"
-    // l10n:keep agent action protocol
+    // l10n:keep
     "unchanged" -> "；与最近观察相比，未检测到明显画面变化（不表示操作失败，请勿据此重试）"
-    // l10n:keep agent action protocol
+    // l10n:keep
     "unavailable" -> "；无法与最近观察比较画面（不表示操作失败，请勿据此重试）"
     else -> ""
 }

@@ -1,4 +1,3 @@
-/// DSH_LIVE_URL='http://127.0.0.1:41629/?token=...' dart test test/live_plugins_test.dart
 @Tags(['live'])
 library;
 

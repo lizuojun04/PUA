@@ -1,6 +1,6 @@
 name: dsh_app
 description: "DSH — DeepSeek Harness on your phone"
-publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+publish_to: 'none'
 
 # Read more about Android versioning at https://developer.android.com/studio/publish/versioning
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
@@ -113,7 +113,6 @@ flutter:
     - assets/licenses/nerd-fonts-3.5.1.txt
     - assets/licenses/nvim-web-devicons.txt
     - assets/licenses/streaming-asr-model-APACHE-2.0.txt
-    # Full upstream WebRTC Android release notices, shown by LicenseRegistry.
     - assets/licenses/webrtc-150.7871.04.md
     - assets/licenses/unicode-15.0.txt
     - assets/licenses/jquery-3.7.1-LICENSE.txt

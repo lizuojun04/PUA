@@ -12,7 +12,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../packages/dsh_client/test/support/companion_signal_host.dart';
+import 'session_test_host.dart';
 
 class _Client extends DshClient {
   _Client(this.source) : super.withCarrier(source.carrier);
@@ -65,7 +65,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
   test('keeps only current local work, never restoring a finished turn from a late snapshot', () async {
-    final host = await CompanionSignalTestHost.start();
+    final host = await SessionTestHost.start();
     addTearDown(host.close);
     final client = _Client(await host.connect());
     final bridge = _Bridge();
@@ -119,7 +119,7 @@ void main() {
   });
 
   test('reports live local turn edges even when audio and location opt-ins are off', () async {
-    final host = await CompanionSignalTestHost.start();
+    final host = await SessionTestHost.start();
     addTearDown(host.close);
     final client = _Client(await host.connect());
     final bridge = _Bridge();

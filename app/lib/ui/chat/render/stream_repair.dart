@@ -1,5 +1,3 @@
-// * `[label](https://exa` renders as the link it is becoming; a half-written
-
 String repairStreamingMarkdown(String text, {String? cursor}) {
   if (text.isEmpty) return _placeCursor(text, cursor);
   return _repairWithScan(text, _BlockScan(text), cursor);

@@ -376,7 +376,6 @@ class FileDiffPane extends StatelessWidget {
     final charWidth = _charWidth(context, style);
     final numberWidth = '$maxNo'.length * charWidth * 11 / 12 + 10;
     final gutter = (hasOld ? numberWidth : 0) + (hasNew ? numberWidth : 0) + 18.0;
-    // The character count misses CJK, fallback glyphs and tab advances.
     final textWidth = wrap || lines.isEmpty
         ? 0.0
         : TextPainter.computeWidth(

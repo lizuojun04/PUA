@@ -1,7 +1,6 @@
 import 'package:dsh_client/dsh_client.dart';
 
 import '../l10n/l10n.dart';
-import 'generate_header.dart';
 
 double mediaAspectOf(MediaMeta meta) {
   for (final item in meta.items) {
@@ -73,20 +72,3 @@ String mediaErrorText(MediaFailure? error) {
     _ => appL10n.mediaErrorGeneric,
   };
 }
-
-String mediaParamsLine({required bool video, String? aspect, int? count, int? seconds, String? resolution}) => [
-  video ? appL10n.mediaKindVideo : appL10n.mediaKindImage,
-  if (video) ...[
-    if (seconds != null) appL10n.mediaSeconds(seconds),
-    ?resolution,
-  ] else ...[
-    ?aspect,
-    if (count != null) appL10n.mediaCount(count),
-  ],
-].join(' · ');
-
-String chatTitleShown(String title) => switch (GenerateHeader.splitTitle(title)) {
-  null => title,
-  (:final rest, kind: _) when rest.isNotEmpty => rest,
-  (:final kind, rest: _) => kind == GenerateKind.video ? appL10n.mediaTitleVideo : appL10n.mediaTitleImage,
-};

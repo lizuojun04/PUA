@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-#   CF_API_BASE   default https://api.cloudflare.com/client/v4 (tests point it elsewhere)
 set -euo pipefail
 
 usage() { echo "usage: CF_TOKEN_FILE=<file> $0 [--days N] [--dry-run]" >&2; exit 2; }
@@ -41,8 +40,8 @@ FORMAT JSON"
 SQL[usage]="SELECT blob1 AS day, blob2 AS device, blob3 AS app, blob4 AS abi, blob5 AS maker, blob6 AS lang, blob7 AS engine,
   blob8 AS model, blob9 AS rom,
   max(double1) AS build, max(double2) AS sdk, max(double3) AS turns, max(double4) AS voice, max(double5) AS phone,
-  max(double6) AS share, max(double7) AS gen, max(double8) AS plugins,
-  max(double9) AS v, max(double10) AS tavern, max(double11) AS room, max(double12) AS calls,
+  max(double6) AS share, max(double8) AS plugins,
+  max(double9) AS v, max(double10) AS tavern, max(double12) AS calls,
   max(double13) AS tok_in, max(double14) AS tok_out
 FROM dshgo_usage
 WHERE timestamp > NOW() - INTERVAL '$USAGE_SPAN' DAY

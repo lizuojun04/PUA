@@ -27,7 +27,6 @@ fn language(s: &str) -> bool {
 }
 
 impl Renderer {
-    // A definition can only target a terminal renderer, never another template.
     fn parse(name: &str) -> Option<Self> {
         let target = match name {
             "table" => Target::Visual(Kind::Table),
@@ -168,8 +167,6 @@ impl Fence {
     }
 }
 
-// Each Markdown parse keeps one snapshot, including nested quotes. Expensive
-// layout and worker rendering never hold the configuration lock.
 static REGISTRY: LazyLock<RwLock<Arc<Registry>>> =
     LazyLock::new(|| RwLock::new(Arc::new(Registry::new(&Value::Null))));
 

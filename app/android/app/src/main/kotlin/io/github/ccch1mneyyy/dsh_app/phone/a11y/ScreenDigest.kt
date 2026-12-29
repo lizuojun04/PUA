@@ -1,11 +1,11 @@
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
 internal object ScreenDigest {
-    // l10n:keep agent screen format
+    // l10n:keep
     private const val NOTE = "提示："
-    // l10n:keep agent screen format
+    // l10n:keep
     private val ZONES = setOf("顶部", "中部", "底部")
-    // l10n:keep agent screen format matcher
+    // l10n:keep
     private val ELEMENT_LINE = Regex("""^\s*(?:列表\s+|[+⚠]*)\[(\d+)\]""")
     private val ELEMENT_ID = Regex("""(?:^|\s)[+⚠]*\[(\d+)\]""")
 
@@ -27,11 +27,11 @@ internal object ScreenDigest {
             }
         }
         if (changed.isEmpty() && observationChanged) return full
-        // l10n:keep agent screen format
+        // l10n:keep
         if (changed.isEmpty()) return "${headAndNotes(current)}\n（与 $previousId 相同，编号不变）"
         val keep = keepWithAncestors(current, changed)
         val out = changedLines(current, keep)
-        // l10n:keep agent screen format
+        // l10n:keep
         out.append("（变化摘要：其余 ${elements.size - changed.size} 项与 $previousId 相同，编号不变）")
         return out.toString().takeIf { it.length < full.length } ?: full
     }
@@ -54,7 +54,7 @@ internal object ScreenDigest {
 
         val keep = keepWithAncestors(current, changed.map { it.id })
         val out = changedLines(current, keep)
-        // l10n:keep agent screen format
+        // l10n:keep
         out.append("（变化摘要：其余 ${current.elements.size - changed.size} 项与 $previousId 相同，编号不变）")
         return out.toString().takeIf { it.length < current.text.length }
     }
@@ -75,7 +75,7 @@ internal object ScreenDigest {
         val out = StringBuilder()
         var zone: String? = null
         for ((index, line) in current.text.split('\n').withIndex()) {
-            // l10n:keep a middle list is its own header, even when its row is unchanged
+            // l10n:keep
             if (line.startsWith("列表 [")) zone = null
             val id = ELEMENT_LINE.find(line)?.groupValues?.get(1)?.toIntOrNull()
             when {
@@ -85,7 +85,7 @@ internal object ScreenDigest {
                     zone = null
                     out.append(line).append('\n')
                 }
-                // l10n:keep agent screen format
+                // l10n:keep
                 line.trim() in ZONES -> zone = line
             }
         }

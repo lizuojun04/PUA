@@ -37,7 +37,6 @@ abstract final class DesktopChannels {
   };
 
   static const silentEvents = {
-    'dsh/companion_screen/state',
     'dsh/guest/events',
     'dsh/notify/actions',
     'dsh/notify/taps',

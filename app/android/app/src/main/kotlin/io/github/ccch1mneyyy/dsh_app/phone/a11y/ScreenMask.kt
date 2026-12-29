@@ -6,20 +6,20 @@ object ScreenMask {
 
     private val cardNumber = Regex("(?<![0-9A-Za-z])[0-9](?:[ -]?[0-9]){14,18}(?![0-9A-Za-z])")
 
-    // l10n:keep model masking format
+    // l10n:keep
     private val notCardContext = listOf("订单", "单号", "运单", "物流", "快递", "编号", "流水", "交易号", "条码", "序列号", "No.", "NO.")
 
     fun mask(text: String): String {
         if (text.length < 15 || text.count { it.isDigit() } < 15) return text
         val ids = idNumber.replace(text) { m ->
-            // l10n:keep model masking format
+            // l10n:keep
             if (idChecksumOk(m.value)) "«身份证 ****${m.value.takeLast(4).uppercase()}»" else m.value
         }
         return cardNumber.replace(ids) { m ->
             val digits = m.value.filter { it.isDigit() }
             val before = ids.substring(maxOf(0, m.range.first - 8), m.range.first)
             if (digits.length in 15..19 && luhnOk(digits) && notCardContext.none { before.contains(it) })
-                // l10n:keep model masking format
+                // l10n:keep
                 "«银行卡 ****${digits.takeLast(4)}»"
             else m.value
         }

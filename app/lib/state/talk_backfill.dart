@@ -4,7 +4,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../companion/companion_state.dart';
 import 'connection_state.dart';
 import 'fork_prompt_receipt.dart';
 import 'hosts_state.dart';
@@ -18,7 +17,6 @@ class TalkBackfill {
 
   final Ref _ref;
   Future<void>? _running;
-
 
   static const _pages = 2000;
 
@@ -47,23 +45,15 @@ class TalkBackfill {
     } on Object catch (_) {}
   }
 
-  Future<void> _fillHost(
-    TalkDaysController talk,
-    String source,
-    HostRef host,
-    DateTime from,
-    DateTime to,
-  ) async {
+  Future<void> _fillHost(TalkDaysController talk, String source, HostRef host, DateTime from, DateTime to) async {
     bool current() => _ref.mounted && _ref.read(activeHostProvider) == host;
     if (!current()) return;
     final client = _ref.read(activeConnectionProvider).value?.client;
     if (client == null) return;
-    final isHers = _ref.read(companionSessionFilterProvider);
     final turns = <int, int>{};
     var pages = 0;
     for (final session in await client.listSessions()) {
       if (session.blank || session.isSubagent || session.updatedAt.isBefore(from)) continue;
-      if (isHers(host, session.sessionId)) continue;
       try {
         pages += await _readSession(client, session.sessionId, from, to, turns, _pages - pages);
       } on DshRemoteException catch (error) {

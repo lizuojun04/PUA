@@ -53,7 +53,6 @@
       "plugins": "插件",
       "workshop": "创意工坊",
       "workshopPet": "像素宠物",
-      "workshopCompanion": "伙伴",
       "workshopTheme": "主题包",
       "presets": "预设",
       "skills": "技能",
@@ -114,7 +113,6 @@
       "plugins": "Plugins",
       "workshop": "Workshop",
       "workshopPet": "Pet",
-      "workshopCompanion": "Companion",
       "workshopTheme": "Theme",
       "presets": "Presets",
       "skills": "Skills",
@@ -362,7 +360,6 @@
       return w && typeof w === 'object';
     }).map(function (w) {
       var kindLabel = w.kind === 'pet' ? tr('workshopPet')
-        : w.kind === 'companion' ? tr('workshopCompanion')
         : w.kind === 'theme' ? tr('workshopTheme')
         : (str(w.kind, 24) || tr('workshop'));
       var label = str(w.title, 80) || str(w.id, 64) || tr('workshop');

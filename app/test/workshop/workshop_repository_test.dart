@@ -300,24 +300,6 @@ void main() {
     expect(packages.calls, isEmpty);
   });
 
-  test('old companion entries cannot be installed or downloaded', () async {
-    final companion = WorkshopEntry.fromJson(workshopEntryJson(metadata: workshopMeta(kind: 'companion', bytes: bytes)));
-    packages.items.add(WorkshopInstalled(localId: 'companion', receipt: WorkshopReceipt(kind: 'companion', id: 'cat',
-      version: '1.0.0', sha256: companion.metadata.sha256, origin: workshopTestOrigin)));
-    final catalogJson = workshopCatalogJson(entries: [], companion: false, withdrawn: [
-      {'kind': 'companion', 'id': 'cat', 'version': '1.0.0', 'reason': 'withdrawn', 'at': workshopTestDate},
-    ]);
-    http.route = (_, _, _, _) => workshopJsonResponse(catalogJson);
-    await expectLater(repository.install(companion), workshopError('workshop_unsupported_kind'));
-    expect(http.requests.where((r) => r.url.path.endsWith('.zip')), isEmpty);
-    expect(packages.calls, isEmpty);
-    final state = (await repository.installedStates(WorkshopCatalog.fromJson(catalogJson))).single;
-    expect(state.unavailable, 'workshop_companion_disabled');
-    expect(state.installedWithdrawn, isTrue);
-    await repository.uninstall(state.installed);
-    expect(packages.calls, ['remove']);
-  });
-
   test('withdrawal during download prevents installation of the cached bytes', () async {
     var catalogs = 0;
     http.route = (_, url, headers, _) {
@@ -501,14 +483,9 @@ void main() {
   test('non-validation and unknown codes do not become package failures by prefix', () {
     for (final code in [
       null,
-      'workshop_companion_disabled',
       'workshop_preview_png',
       'workshop_install_record',
-      'workshop_companion_storage',
-      'workshop_companion_runtime_missing',
-      'workshop_companion_export_exists',
       'workshop_pet_future',
-      'companion_bad_json',
     ]) {
       expect(workshopPackageValidationCodes.contains(code), isFalse, reason: '$code');
     }

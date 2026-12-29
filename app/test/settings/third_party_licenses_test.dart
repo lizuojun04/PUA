@@ -149,7 +149,6 @@ void main() {
       expect(textOf(font), contains('SIL OPEN FONT LICENSE Version 1.1'), reason: font);
     }
     expect(textOf('Unicode Character Database (15.0.0)'), File('tool/unicode-15.0-LICENSE.txt').readAsStringSync());
-    // Check the license texts shipped in the application.
     for (final (package, license, licenseSha) in [
       (
         'jQuery',

@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: MIT
-//
-// Android's guest reports process.platform === 'linux'. The app-only launch variable
-// plus a live, authenticated abstract socket identifies the native endpoint.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createConnection } from 'node:net'
 
@@ -12,9 +9,6 @@ const HOST_ID = new RegExp('^' + UUID + '$')
 const [IDENTIFY, LOAD, SAVE, CLEAR] = [1, 2, 3, 4]
 const SAVE_UNCONFIRMED = Symbol('save confirmation lost')
 
-// Keep the launch descriptor in this module for llm re-injection, not in the
-// environment of later children. This does not isolate untrusted same-UID
-// code (which may inspect /proc) or code running in the same Node engine.
 const launchEndpoint = (() => {
   const value = process.env.DSH_APP_SIWC_SOCKET_SECRET
   delete process.env.DSH_APP_SIWC_SOCKET_SECRET
@@ -26,8 +20,6 @@ function storeError() {
   return Object.assign(new Error('Android SIWC secure storage failed'), { code: 'siwcStoreFailed' })
 }
 
-// challenge[32] -> HMAC-SHA256[32] -> op[1] (SAVE also length[4] BE + JSON)
-// -> status[1] + payload, terminated by the server closing the socket.
 function request(address, secret, op, payload) {
   const challenge = randomBytes(32)
   const expect = createHmac('sha256', secret).update(challenge).digest()
@@ -59,7 +51,6 @@ function request(address, secret, op, payload) {
     socket.once('close', disconnected)
     socket.on('data', chunk => {
       if (proofSize < proof.length) {
-        // The legitimate peer sends nothing else until it receives the operation.
         if (chunk.length > proof.length - proofSize) return fail()
         chunk.copy(proof, proofSize)
         proofSize += chunk.length
@@ -115,7 +106,6 @@ export async function openSiwcStore() {
           if (!isRecord(grant)) throw storeError()
           return grant
         } catch {
-          // JSON syntax errors can quote the input; never propagate them.
           throw storeError()
         } finally {
           bytes.fill(0)
@@ -134,8 +124,6 @@ export async function openSiwcStore() {
           await call(SAVE, bytes)
         } catch (error) {
           if (!error?.[SAVE_UNCONFIRMED]) throw error
-          // The vault serializes requests. Read back once to confirm the exact
-          // saved bytes after losing the acknowledgement; never replay SAVE.
           let saved
           try { saved = await call(LOAD) } catch { throw error }
           try {

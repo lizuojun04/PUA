@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../companion/companion_voice_source.dart';
+import '../speech/voice_output_source.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'speech_audio.dart';
 
@@ -21,10 +21,10 @@ class SpeechVoiceSettingsController extends VoiceOutputSettingsController {
   VoiceSettingsKeys get keys => speechVoiceKeys;
 
   @override
-  CompanionVoiceSettings get defaults => const CompanionVoiceSettings(source: CompanionVoiceSource.deepseek);
+  SpeechOutputSettings get defaults => const SpeechOutputSettings(source: SpeechOutputSource.deepseek);
 }
 
-final speechVoiceSettingsProvider = NotifierProvider<SpeechVoiceSettingsController, CompanionVoiceSettings?>(
+final speechVoiceSettingsProvider = NotifierProvider<SpeechVoiceSettingsController, SpeechOutputSettings?>(
   SpeechVoiceSettingsController.new,
 );
 

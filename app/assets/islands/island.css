@@ -1,20 +1,3 @@
-/* pua web island: the official DSH Web client with everything hidden but
- * one slot (docs/design/plugin-seams.md §6.1). island.js marks the nodes; this
- * sheet only reacts to its data-pua-island marks and never to hashed class
- * names, so a DSH upgrade can make an island fail its ready gate but never
- * show the wrong page.
- *
- *   html[data-pua-island]          island mode is on
- *   [data-pua-island~=frame]       the box pinned to the viewport
- *   [data-pua-island~=path]        wrappers between the frame and the slot
- *   [data-pua-island~=off]         siblings of the path: out of the layout
- *   [data-pua-island~=chain]       ancestors of the frame: no containing
- *                                     block for a fixed box (transforms off)
- *   [data-pua-island~=shown]       the slot outlet (display: contents)
- *   [data-pua-island~=layer]       menus / popovers the island's own
- *                                     content opened (portals on <body>)
- */
-
 html[data-pua-island],
 html[data-pua-island] body {
   background: transparent !important;
@@ -26,12 +9,6 @@ html[data-pua-island] body {
   --dsh-boot-bg: transparent;
 }
 
-/* Everything outside the island off. Visibility (not display) keeps the
- * official layout and its state intact, and hidden boxes take no touches.
- * Set on every node, not just <body>'s children: sliding panels set their
- * own `visibility: visible` and would show through an inherited hide. Inside
- * the frame, the slot and the layers nothing is touched, so their own
- * hidden parts (tooltips, collapsed rows) stay hidden. */
 html[data-pua-island] body *:not(
     [data-pua-island~="frame"], [data-pua-island~="frame"] *,
     [data-pua-island~="shown"], [data-pua-island~="shown"] *,
@@ -84,15 +61,10 @@ html[data-pua-island] [data-pua-island~="frame"][data-pua-island~="block"] {
   display: block !important;
 }
 
-/* A panel island grows to its content first (size messages), so the
- * scrollbar only shows once the panel is full. */
 html[data-pua-island][data-pua-island-form="panel"] [data-pua-island~="frame"] {
   scrollbar-width: none !important;
 }
 
-/* Wrappers between the frame and the slot hold one visible child each (the
- * rest is out of the layout): plain blocks, so a grid or a centred column
- * around the slot doesn't push it sideways. */
 html[data-pua-island] [data-pua-island~="path"] {
   display: block !important;
   margin: 0 !important;
@@ -118,8 +90,6 @@ html[data-pua-island] [data-pua-island~="layer"] {
   visibility: visible !important;
 }
 
-/* An overlay island leaves the official frame where it is: only its own
- * entries show, and the WebView passes touches outside them through. */
 html[data-pua-island][data-pua-island-form="overlay"] [data-pua-island~="shown"] {
   pointer-events: auto;
 }

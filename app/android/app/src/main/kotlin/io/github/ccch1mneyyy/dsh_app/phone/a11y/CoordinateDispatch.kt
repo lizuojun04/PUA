@@ -66,5 +66,5 @@ internal class CoordinateDispatch(
 }
 
 internal fun coordinateFailureMessage(attempted: Boolean): String = if (attempted)
-    "系统未确认手势完成；可能已产生部分效果，请先读屏，不要直接重试。" // l10n:keep agent gesture result
-else "没有发出手势，请重新读屏（带截图）后再试。" // l10n:keep agent gesture result
+    "系统未确认手势完成；可能已产生部分效果，请先读屏，不要直接重试。" // l10n:keep
+else "没有发出手势，请重新读屏（带截图）后再试。" // l10n:keep

@@ -1,4 +1,3 @@
-// An example relay wraps both JSON and individual SSE payloads in a data field.
 export const provider = {
   inferenceUrl: base => base + '/predict',
   modelsUrl: base => base + '/available',

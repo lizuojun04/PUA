@@ -260,7 +260,6 @@ ChatState shareChatState() {
 
 AssistantChatItem firstReply(ChatState state) => state.items.whereType<AssistantChatItem>().first;
 
-// File and PNG export run on the real clock. pumpAndSettle alone can starve the isolate.
 Future<void> settleShare(WidgetTester tester, {bool Function()? ready}) async {
   for (var i = 0; i < 250; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));

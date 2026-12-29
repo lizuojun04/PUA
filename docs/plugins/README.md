@@ -46,4 +46,4 @@ pua 的原生界面可以显示 DSH 插件的内容：工具结果画成卡片�
 
 规格原文：[`docs/design/native-plugins-protocol.md`](../design/native-plugins-protocol.md)（协议）、[`docs/design/native-plugins-views.md`](../design/native-plugins-views.md)（视图）。
 
-想让 App 里有自己的**像素宠物**或 **Live2D 伙伴**？那不属于插件，是 App 内容：[宠物包](../pets/README.md) · [Live2D 伙伴](../live2d/README.md)。
+制作自己的像素宠物请参阅[宠物包指南](../pets/README.md)。

@@ -21,19 +21,19 @@ internal class OperatorWriteRetry(
 
     @Synchronized fun needsConfirmation(pkg: String?, word: String?): Boolean {
         val kind = when (word) {
-            "发送", "提交", "send", "submit" -> "submit" // l10n:keep native target classification
-            "付款", "支付", "pay", "payment" -> "pay" // l10n:keep native target classification
-            "删除", "delete" -> "delete" // l10n:keep native target classification
-            "发布", "publish", "post" -> "publish" // l10n:keep native target classification
-            "购买", "purchase", "buy" -> "buy" // l10n:keep native target classification
-            "下单", "place order" -> "place order" // l10n:keep native target classification
-            "转账", "transfer" -> "transfer" // l10n:keep native target classification
-            "清空", "clear all" -> "clear all" // l10n:keep native target classification
-            "卸载", "uninstall" -> "uninstall" // l10n:keep native target classification
-            "注销", "unregister" -> "unregister" // l10n:keep native target classification
-            "退出登录", "logout", "signout", "log out", "sign out" -> "logout" // l10n:keep native target classification
-            "授权", "authorize" -> "authorize" // l10n:keep native target classification
-            "拨打", "dial", "call" -> "dial" // l10n:keep native target classification
+            "发送", "提交", "send", "submit" -> "submit" // l10n:keep
+            "付款", "支付", "pay", "payment" -> "pay" // l10n:keep
+            "删除", "delete" -> "delete" // l10n:keep
+            "发布", "publish", "post" -> "publish" // l10n:keep
+            "购买", "purchase", "buy" -> "buy" // l10n:keep
+            "下单", "place order" -> "place order" // l10n:keep
+            "转账", "transfer" -> "transfer" // l10n:keep
+            "清空", "clear all" -> "clear all" // l10n:keep
+            "卸载", "uninstall" -> "uninstall" // l10n:keep
+            "注销", "unregister" -> "unregister" // l10n:keep
+            "退出登录", "logout", "signout", "log out", "sign out" -> "logout" // l10n:keep
+            "授权", "authorize" -> "authorize" // l10n:keep
+            "拨打", "dial", "call" -> "dial" // l10n:keep
             else -> word
         }
         selected = kind?.let { pkg to it }
@@ -508,7 +508,7 @@ class PhoneTasks(
                     null -> Unit
                 }
             }
-            // l10n:keep agent interruption result
+            // l10n:keep
             "原任务或本次调用已失效，本次操作没有继续执行。" to "interrupted"
         }
 
@@ -614,22 +614,22 @@ class PhoneTasks(
     }
 
     companion object {
-        // l10n:keep agent stop protocol
+        // l10n:keep
         const val STOPPED_MESSAGE = "你停止了本轮手机操作，本轮不再执行手机动作；下一轮会恢复，届时会重新向你确认"
 
-        // l10n:keep agent cancel protocol
+        // l10n:keep
         const val CANCELLED_MESSAGE = "这一条手机动作已取消，没有执行；本轮其他手机操作不受影响"
 
-        // l10n:keep agent environment-stop protocol
+        // l10n:keep
         const val ENV_STOPPED_MESSAGE = "手机操控被系统中断（熄屏或无障碍断开），本轮不再执行手机动作；恢复后下一轮会重新向你确认"
 
-        // l10n:keep agent pause timeout protocol
+        // l10n:keep
         const val PAUSE_TIMEOUT_MESSAGE = "本次手机操作等待恢复已满 10 分钟，没有继续执行。请告诉用户，恢复后可以继续。"
 
-        // l10n:keep agent run-end protocol
+        // l10n:keep
         const val RUN_ENDED_MESSAGE = "本轮已结束，这条手机动作没有执行；下一轮会恢复，届时会重新向你确认"
 
-        // l10n:keep agent no-gate protocol
+        // l10n:keep
         const val NO_CONFIRM_MESSAGE = "这一条需要你确认，但现在无法弹出确认界面，没有执行；本轮其他手机操作不受影响。请允许 DSH 发通知，或开启无障碍"
 
         fun grantKey(pkg: String?, kind: String): String = (pkg ?: "") + "\u0000" + kind

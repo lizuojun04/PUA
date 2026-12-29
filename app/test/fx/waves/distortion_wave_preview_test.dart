@@ -65,7 +65,7 @@ class _Home extends StatelessWidget {
                 borderRadius: BorderRadius.circular(29),
               ),
               alignment: Alignment.center,
-              child: const Text('进入伙伴小屋', style: TextStyle(fontSize: 17, color: Colors.white)),
+              child: const Text('进入创意工坊', style: TextStyle(fontSize: 17, color: Colors.white)),
             ),
           ],
         ),
@@ -106,7 +106,7 @@ class _Room extends StatelessWidget {
           ),
           const SizedBox(height: 28),
           Text(
-            '伙伴小屋',
+            '创意工坊',
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, color: ink),
           ),
           const SizedBox(height: 12),

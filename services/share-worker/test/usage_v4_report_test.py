@@ -47,7 +47,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual((row["output_coverage"], row["model_coverage"]), (0.666667, 0.333333))
         self.assertEqual((row["tokens_out_total"], row["max_sample_interval"]), (9, 2))
 
-        for source in ("tavern", "companion", "engine"):
+        for source in ("tavern", "engine"):
             with self.subTest(source=source):
                 unavailable = report.summarize_daily(
                     D0, self.query(report.daily_query(D0, D0, 30, source)), TODAY
@@ -62,7 +62,7 @@ class ReportTest(unittest.TestCase):
                 self.assertIsNone(unavailable["tokens_out_total"])
 
     def test_expected_or_observed_sources_are_not_classified_as_unavailable(self):
-        for source, mask in (("chat_log", 3), ("tavern", 63), ("companion", 63),
+        for source, mask in (("chat_log", 3), ("tavern", 15),
                              ("engine", 63 | (1 << 27) | (1 << 28))):
             with self.subTest(source=source):
                 self.db.execute("DELETE FROM dshgo_usage_v4")

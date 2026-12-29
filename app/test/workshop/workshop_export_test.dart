@@ -182,6 +182,6 @@ void main() {
     expect(results.whereType<File>(), hasLength(1));
     expect(results.whereType<WorkshopException>().single.code, 'workshop_export_exists');
     final members = workshopUnzip(target);
-    expect(members.containsKey('pack.json') != members.containsKey('character/character.json'), isTrue);
+    expect(members.containsKey('pack.json'), isTrue);
   });
 }

@@ -39,7 +39,6 @@ fn raster(ast: &MathNode, display: bool, table: bool) -> Option<Output> {
     };
     let layout = layout_with_em_size_pt(ast, font, style, &opts.font_size_pt).ok()?;
     let svg = render_svg(&layout, font, &opts).ok()?;
-    // The SVG consists solely of glyph outlines and rules from the math font.
     let tree = usvg::Tree::from_str(&svg, &Default::default(), &Default::default()).ok()?;
     let size = tree.size();
     let (cw, ch) = cell_size();
@@ -146,7 +145,6 @@ impl Diagram {
     }
 }
 
-// Each formula needs its own image bounds and source for scrolling and F1 preview.
 pub(super) fn frame(
     items: &mut [Diagram],
     first: usize,

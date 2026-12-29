@@ -12,7 +12,7 @@ async function openCodeEndpoint(root, session) {
       let data = '';
       for await (const chunk of connect(join(dir, name))) data += chunk;
       if (data) return JSON.parse(data);
-    } catch { /* The workspace closed during discovery. */ }
+    } catch {  }
   }))).filter(Boolean);
   const target = live.find(row => row.sessions.includes(session)) ??
     live.find(row => row.workspace === process.cwd());

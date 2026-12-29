@@ -1,4 +1,3 @@
-//   DSH_LIVE_URL='http://127.0.0.1:3297/?token=…' DSH_LIVE_CWD=/tmp/x \
 library;
 
 import 'dart:io';

@@ -19,7 +19,6 @@ export const RUNNER = join(PROGRAM_ROOT, 'run.mjs');
 
 const icon = 'lib/notifications/pua.png';
 export function notificationLogo() {
-  // A busy Host and attached terminals can outlive multiple client updates.
   if (!PACKAGE.startsWith(versions + '/')) return join(PACKAGE, icon);
   const { current } = JSON.parse(readFileSync(stateFile, 'utf8'));
   return join(versions, current.hash, icon);
@@ -70,7 +69,6 @@ function absent(failure) {
 }
 
 export async function install({ id, dataRoot }) {
-  // Verify the server module graph before publishing a new version.
   await import('../server.js');
   await mkdir(versions, { recursive: true, mode: 0o700 });
   const release = await claimInstall(join(PROGRAM_ROOT, 'install.lock'));
@@ -122,15 +120,13 @@ export async function start(dataRoot = DEFAULT_DATA_ROOT, args = []) {
   child.once('error', failure => { ended = failure.message; });
   child.once('exit', () => { ended ??= 'it ended at once'; });
   child.unref();
-  // The daemon publishes host.json atomically once it starts listening.
-  // Keep polling as a fallback on filesystems without watch support.
   await mkdir(dataRoot, { recursive: true });
   let watcher, wake;
   try {
     try {
       watcher = watch(dataRoot, (_, name) => { if (name === 'host.json') wake?.(); });
       watcher.on('error', () => watcher.close());
-    } catch { /* Poll below. */ }
+    } catch {  }
     const until = Date.now() + 45_000;
     while (!(running = await findHost(dataRoot))) {
       if (ended || Date.now() >= until) {

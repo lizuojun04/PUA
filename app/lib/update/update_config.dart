@@ -1,7 +1,3 @@
-/// - `--dart-define=DSH_BETA_CHANNEL_ORIGIN=https://example.com` moves the beta
-/// - `--dart-define=DSH_UPDATE_MIRROR=https://example.com` moves the copy of
-/// - `--dart-define=DSH_UPDATE_FEED=https://example.com/dsh/update.json`
-/// - `--dart-define=DSH_UPDATE_MIRRORS=https://a.example/,https://b.example/`
 library;
 
 const updateRepo = 'lizuojun04/PUA';
@@ -54,7 +50,6 @@ class UpdateChannel {
   String toString() => 'UpdateChannel <$origin>';
 }
 
-/// otherwise a "prefix + full URL" accelerator (`https://ghfast.top/https://github.com/…`).
 class UpdateMirror {
   const UpdateMirror({required this.id, required this.label, this.prefix, this.releases});
 

@@ -6,14 +6,6 @@ const passes = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2
 export interface PngInfo { width: number; height: number; pixels: number; rgbaSum: number }
 export interface PngRegion { x: number; y: number; width: number; height: number }
 export function validatePng(bytes: Uint8Array): PngInfo { return readPng(bytes); }
-export function validateTexture(bytes: Uint8Array): void {
-  need(bytes.length >= 33, 'png_size');
-  need([137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => bytes[i] === b), 'png_header');
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
-  need(view.getUint32(8) === 13 && String.fromCharCode(...bytes.subarray(12, 16)) === 'IHDR', 'png_header');
-  const width = view.getUint32(16), height = view.getUint32(20);
-  need(width > 0 && height > 0 && width <= 8192 && height <= 8192, 'png_decoded_size');
-}
 export function cropPng(bytes: Uint8Array, region: PngRegion, width = region.width, height = region.height): Uint8Array {
   return readPng(bytes, { region, width, height }).rgba!;
 }

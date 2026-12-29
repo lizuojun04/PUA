@@ -1,6 +1,5 @@
 import '../l10n/l10n.dart';
 
-// Localized copy and artwork only. Capabilities always come from the selected Host.
 class AgentBrand {
   const AgentBrand(this.name, this.icon, {this.mono = false, this.intro});
   final String name;

@@ -206,7 +206,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
                                          onPrepared: ((PhonePlan) -> Unit)?): Either<String, PhonePlan> {
         val runtime = RuntimeController.get(app)
         val origin = runtime.capturePhoneSkillOrigin()
-            ?: return Either.Left("当前运行时不可用，未开始技能回放。") // l10n:keep agent not-started result
+            ?: return Either.Left("当前运行时不可用，未开始技能回放。") // l10n:keep
         val worker = object : PhoneSkillPlanResolver.Worker {
             override fun prepare(work: (io.github.ccch1mneyyy.dsh_app.phone.skills.PhoneSkillStore) -> Either<String, PhonePlan>) =
                 runtime.phoneSkills(origin, work)
@@ -306,7 +306,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
             }
         } })
         fun rejected() = reply(mapOf("v" to 1, "state" to "rejected", "stepDispatch" to "not_dispatched",
-            "completedSteps" to 0, "cancelRequested" to false, "reason" to "没有匹配的本机当前路线准备，未执行。")) // l10n:keep replay result
+            "completedSteps" to 0, "cancelRequested" to false, "reason" to "没有匹配的本机当前路线准备，未执行。")) // l10n:keep
         if (call.args.keys != setOf("operation", "invocation")) return rejected()
         val operation = call.args["operation"] as? String ?: return rejected()
         if (operation !in setOf("start", "status", "cancel")) return rejected()
@@ -529,7 +529,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
             prefs.edit().putBoolean(K_ENABLED, enabled).apply()
         }
         if (!enabled) {
-            // l10n:keep agent stop reason
+            // l10n:keep
             sessions.stopAll("手机操控已关闭")
             retireSkills()
             stopBridge(stopTransport = false)
@@ -738,16 +738,16 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         fun move(): String {
             if (!record.core.mayTakeOver(owner)) {
                 answer("notMoved", reason = "ownerUnavailable")
-                throw IllegalStateException("原任务已结束或手机已锁定。") // l10n:keep agent handoff result
+                throw IllegalStateException("原任务已结束或手机已锁定。") // l10n:keep
             }
             val receipt = background.handoffToMain(owner) { record.core.mayTakeOver(owner) }
             answer(receipt.state.wire, receipt.packageName, receipt.reason)
             val pkg = receipt.packageName
             if (receipt.state != HandoffMoveState.MOVED || pkg == null) {
                 record.tasks.setPausedIfCurrent(owner, true)
-                throw IllegalStateException("尚未确认原应用位于主屏前台，请核对当前页面。") // l10n:keep agent handoff result
+                throw IllegalStateException("尚未确认原应用位于主屏前台，请核对当前页面。") // l10n:keep
             }
-            return "已把 ${label(pkg) ?: pkg} 搬到主屏。操作完点「继续」，将先重新读取主屏。" // l10n:keep agent handoff result
+            return "已把 ${label(pkg) ?: pkg} 搬到主屏。操作完点「继续」，将先重新读取主屏。" // l10n:keep
         }
         if (record.core.duringHandoff(owner, takeover) {
             if (!sessions.joinTakeover(record, owner)) {
@@ -769,7 +769,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
             return
         }
         handoffIo.execute {
-            try { sessions.run(admission, PhoneToolCatalog.HANDOFF, mapOf("reason" to "请在主屏接手当前任务。")) } // l10n:keep agent handoff result
+            try { sessions.run(admission, PhoneToolCatalog.HANDOFF, mapOf("reason" to "请在主屏接手当前任务。")) } // l10n:keep
             finally { answer("notMoved", reason = "handoffUnavailable") }
         }
     }
@@ -889,11 +889,11 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
                 val bg = existingBackground()
                 if (bg != null) {
                     bg.requestInterrupt {
-                        sessions.stopAll("熄屏", PhoneTasks.StopSource.SCREEN_OFF) // l10n:keep agent stop reason
+                        sessions.stopAll("熄屏", PhoneTasks.StopSource.SCREEN_OFF) // l10n:keep
                     }
                     cleanupIo.execute { bg.finishInterrupt() }
                 } else {
-                    sessions.stopAll("熄屏", PhoneTasks.StopSource.SCREEN_OFF) // l10n:keep agent stop reason
+                    sessions.stopAll("熄屏", PhoneTasks.StopSource.SCREEN_OFF) // l10n:keep
                 }
             }
         }
@@ -1306,8 +1306,8 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
 
     override fun beforeHandoff(screen: PhoneScreen, owner: PhoneTasks.Owner): String? {
         if (screen != PhoneScreen.BACKGROUND) return null
-        check(background.hasTask(owner)) { "原后台屏当前不可用，请核对任务状态。" } // l10n:keep agent handoff result
-        return "后台屏和应用已保留，停在刚才的页面。需要亲自操作时可点「在主屏接手」。操作完点「继续」，将先重新读取主屏。" // l10n:keep agent handoff result
+        check(background.hasTask(owner)) { "原后台屏当前不可用，请核对任务状态。" } // l10n:keep
+        return "后台屏和应用已保留，停在刚才的页面。需要亲自操作时可点「在主屏接手」。操作完点「继续」，将先重新读取主屏。" // l10n:keep
     }
 
     override fun a11yState(): A11yState = when {
@@ -1318,7 +1318,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
 
     override fun backgroundUnavailable(): String {
         val reason = (backgroundStatus()["reason"] as? String)?.let { "（$it）" } ?: ""
-        // l10n:keep agent stop reason
+        // l10n:keep
         return "不打扰模式（后台屏）用不了$reason。只能在主屏操作；要用后台屏请用户到 设置 → 手机操控 → 不打扰模式 开通。"
     }
 

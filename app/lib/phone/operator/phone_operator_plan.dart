@@ -247,7 +247,7 @@ final class PhoneOperatorPlanReader {
     }
     final normalized = value.clamp(min, max);
     if (normalized != value) {
-      // l10n:keep parser adjustment for the calling model
+      // l10n:keep
       _warnings.at(path).numbers.add('$field 从 $value 调整为 $normalized（范围 $min..$max）');
     }
     return normalized;
@@ -265,7 +265,7 @@ final class _PlanAdjustment {
   final numbers = <String>[];
   int get count => ignored + numbers.length;
 
-  // l10n:keep parser adjustment for the calling model
+  // l10n:keep
   String get message => [
     if (ignored > 0)
       '已忽略 $ignored 个未知字段（${jsonEncode(names)}${ignored > names.length ? '，另有 ${ignored - names.length} 个' : ''}）',
@@ -279,7 +279,7 @@ final class _PlanWarnings {
 
   List<String> messages() {
     final omitted = _paths.values.skip(12);
-    // l10n:keep-begin parser adjustments for the calling model
+    // l10n:keep-begin
     return List.unmodifiable([
       for (final entry in _paths.entries.take(12)) '${entry.key}：${entry.value.message}',
       if (_paths.length > 12)

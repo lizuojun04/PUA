@@ -231,7 +231,7 @@ void main() {
       final differentCall = _history();
       differentCall[3] = _replace(differentCall[3], data: {...differentCall[3].data, 'callId': 'other-call'});
       expect(phoneEngineAttempts(trace, differentCall), isNull);
-      final native = _native()..['run_id'] = 'companion-direct';
+      final native = _native()..['run_id'] = 'test-direct';
       expect(phoneEngineAttempts(PhoneTrace.fromMap(native), _history()), isNull);
       final unstarted = _native()..['task_id'] = null;
       expect(phoneEngineAttempts(PhoneTrace.fromMap(unstarted), _history()), isNull);

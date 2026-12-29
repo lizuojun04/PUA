@@ -67,7 +67,7 @@ async function effortOptions(ctx, selection) {
   return { current, levels };
 }
 
-function sessionDispatcher(ctx, skips, send) {
+function sessionDispatcher(ctx, send) {
   const live = new Map();
   const emit = (sessionId, ...events) => send({ op: 'events', sessionId, events });
   const status = status => ({ type: 'session.status', status });
@@ -146,7 +146,7 @@ function sessionDispatcher(ctx, skips, send) {
       const handle = await open(ctx, msg);
       const { agent } = handle;
       try {
-        if (skips(agent) || agent.session.header.origin === 'subagent') throw new Error('not a chat session');
+        if (agent.session.header.origin === 'subagent') throw new Error('not a chat session');
         const selection = agent.model.current();
         const model = msg.channel ? 'pua/' + selection.model : modelId(selection);
         const effort = await effortOptions(ctx, selection);
@@ -207,21 +207,20 @@ function sessionDispatcher(ctx, skips, send) {
   return dispatch;
 }
 
-// A co-located bridge can use the same adapter and event conversion without IPC.
-export function localEngine(ctx, skips = () => false) {
+export function localEngine(ctx) {
   const engine = {
     endpoint: true,
     start: async () => {},
     stop: async () => {},
     catalog: () => engine.request({ op: 'catalog' }),
   };
-  engine.request = sessionDispatcher(ctx, skips, ({ sessionId, events }) => engine.onEvents(sessionId, events));
+  engine.request = sessionDispatcher(ctx, ({ sessionId, events }) => engine.onEvents(sessionId, events));
   return engine;
 }
 
-export function mountMobileChild(ctx, skips = () => false) {
+export function mountMobileChild(ctx) {
   const send = payload => { if (process.connected) process.send(payload); };
-  const dispatch = sessionDispatcher(ctx, skips, send);
+  const dispatch = sessionDispatcher(ctx, send);
   function receive(msg) {
     if (!msg?.id) return;
     dispatch(msg).then(result => send({ op: 'response', id: msg.id, result }),

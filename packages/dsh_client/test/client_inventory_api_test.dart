@@ -600,7 +600,6 @@ class _Request {
   final String? cookie;
 }
 
-/// `dsh web` as far as these calls go: launch-token login, cookie check on
 class _FakeHost {
   _FakeHost._(this._server);
 

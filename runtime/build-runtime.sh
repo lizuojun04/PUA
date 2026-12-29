@@ -266,17 +266,6 @@ install_dsh() {
   [[ "$got" == "$DSH_VERSION" ]] || die "installed dsh $got != $DSH_VERSION"
 }
 
-install_bridge() {
-  local cpu="$1" prefix="$2" output="$3" bin; bin="$(host_npm)"
-  local source="$HERE/bridge/pua-bridge"
-  rm -rf "$prefix" "$output"; mkdir -p "$prefix"
-  cp "$source/package.json" "$source/package-lock.json" "$prefix/"
-  local -a npm_flags=(); npm_prefix_flags "$cpu" "$prefix"
-  warm_npm_cache "$bin" "$source/package-lock.json"
-  PATH="$bin:$PATH" npm ci "${npm_flags[@]}" --omit=optional
-  python3 -I "$HERE/lib/bridge_dependencies.py" --prefix "$prefix" --out "$output"
-}
-
 install_pnpm() {
   local cpu="$1" prefix="$2" bin; bin="$(host_npm)"
   local lockdir="$LOCKS/pnpm-$PNPM_VERSION"
@@ -392,7 +381,8 @@ PYEOF
   "${PY[@]}" patch-dsh --prefix "$prefix" --dsh-version "$DSH_VERSION" --target android --patches "$HERE/patches" \
     --out "$work/dsh-patches.json" --target-report "$work/dsh-patch-target.json" >&2
   local bridge="$work/pua-bridge"
-  install_bridge "$npm_cpu" "$work/bridge-prefix" "$bridge"
+  rm -rf "$bridge"
+  python3 -I "$HERE/lib/bridge_dependencies.py" --out "$bridge"
   local bridge_version
   bridge_version="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$bridge/package.json")"
   local pnpm_prefix="$work/pnpm-prefix"

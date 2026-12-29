@@ -1,5 +1,3 @@
-// (`https://go.chimneys.ai/p/<encoded name>`), and the same path coming back —
-
 import 'dart:io';
 
 import 'package:dsh_app/links/app_links.dart';

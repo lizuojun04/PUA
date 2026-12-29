@@ -1,15 +1,10 @@
 import { withAgentActivity } from "./agent-activity.mjs";
 export function withLaunchOptions(bundle) {
   let source = Buffer.from(bundle).toString('utf8');
-  // ACP load replays history and leaves the session usable on this connection.
-  // Reserve resume for peers that cannot load history.
   const replay = source.match(/if \(supportsAcpResume\(init\)\) \{\n +if \(init\.agentCapabilities\?\.loadSession === true\) \{[\s\S]*?await replay\.close\(\);\n +\}\n +\}/);
   if (!replay) throw Error('Review ACP session restoration');
   for (const [from, to] of [
-    // Antigravity emits "done" in update_steps, while ACP plan uses "completed".
     ['const status = step?.status;', 'const status = step?.status === "done" ? "completed" : step?.status;'],
-    // Resume already returns the active model. Load the optional catalog via
-    // models.list, without holding up thread history or permission handling.
     ['controls.initialize(), tasks.initialize()', 'controls.initialize(deps.target.kind !== "resume"), tasks.initialize()'],
     ['async initialize() {\n      await Promise.all([\n        models().catch',
       'async initialize(loadModels) {\n      await Promise.all([\n        loadModels && models().catch'],
@@ -149,8 +144,6 @@ async function probeCodexVersion(executable, env = process.env) {
       'const factory = deps.transportFactory ?? settings.daemonTransport?.(wrapper_default, MAX_LINE_BYTES) ?? spawnTransport;'],
     ['const rejoinNativeDaemon = target.kind !== "resume"',
       'const rejoinNativeDaemon = shared || (!host.sharedCodex && host.launchArgs?.length) || target.kind !== "resume"'],
-    // The native daemon may have started between the initial check and resume.
-    // Recheck the same provider, network and SQLite policy on a writer conflict.
     ['const daemon = acquireCodexHub({ ...settings, args: ["app-server", "proxy"], credentialMode: "codex" }, { ...deps, handshakeTimeoutMs: 5e3 });\n      const releaseDaemon = daemon.retain();',
       `const retry = await connectShared();
       if (host.sharedCodex && !retry) return void 0;
@@ -237,8 +230,6 @@ function credentialStoreFiles(home = dshHomeDir()) {
     const connect = sharedAcp && next === initialLaunch ? sharedAcp : handlers => new AcpConnection(next, handlers);
     const agent = connect({`],
     [replay[0], 'if (init.agentCapabilities?.loadSession !== true && supportsAcpResume(init)) {'],
-    // A located ACP launcher can still list and load sessions when --version
-    // times out. Build the normal catalog context for this exact launch.
     ['const resolved = located.executablePath;\n      let version;',
       'const resolved = located.executablePath;\n      let version, delayed;'],
     ['if (probe.failed === true || probe.timedOut === true || probe.errorCode !== void 0 || failedExit) {',

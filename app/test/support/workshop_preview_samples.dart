@@ -65,8 +65,7 @@ class _PreviewSampleDrafts extends PublishDrafts {
         metadata: publication.withArchive(hash, size),
         files: List.unmodifiable(source.kind == 'pet'
           ? ['pack.json', 'idle.png']
-          : ['character/character.json', 'character/model.model3.json',
-            'character/model.moc3', 'character/texture.png', 'character/preview.png']),
+          : ['theme.json', 'preview.png']),
       ),
       directoryName: probe.directoryName,
       cleanup: () async {

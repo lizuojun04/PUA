@@ -1386,7 +1386,7 @@ export function createChatScreen({ serialNo = 42, handle = 'stargazer', daysToge
   ctx.fillRect(0, 0, 384, 52);
   ctx.fillStyle = '#e8f1ff';
   ctx.font = '700 20px "Microsoft YaHei", sans-serif';
-  ctx.fillText('🐋 伙伴小屋 · Deepy', 18, 32);
+  ctx.fillText('🐋 创意工坊 · Deepy', 18, 32);
 
   const badgeLine = starLit && serialNo
     ? `★ GitHub Star #${String(serialNo).padStart(5, '0')} 已刻录`

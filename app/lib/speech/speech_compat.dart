@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
-import '../companion/companion_voice_source.dart';
+import '../speech/voice_output_source.dart';
 import '../diagnostics/diagnostics_channel.dart';
 
-extension SpeechVoiceCompatibility on CompanionVoiceSettings {
-  bool get usesDeepSeekSpeech => source == CompanionVoiceSource.deepseek;
+extension SpeechVoiceCompatibility on SpeechOutputSettings {
+  bool get usesDeepSeekSpeech => source == SpeechOutputSource.deepseek;
 }
 
 extension SpeechDiagnosticsCompatibility on DiagnosticsChannel {

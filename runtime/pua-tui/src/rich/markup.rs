@@ -64,7 +64,6 @@ fn html(src: &str) -> String {
         .unwrap_or_else(|_| src.to_string())
 }
 
-// Use Markdown token boundaries to leave literal code, math and escaped markers alone.
 pub(super) fn prepare(s: &str, options: Options) -> Cow<'_, str> {
     if !s.contains('<') && !s.contains("==") {
         return Cow::Borrowed(s);

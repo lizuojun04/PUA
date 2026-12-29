@@ -32,7 +32,6 @@ import '../../state/read_list_cache.dart';
 import '../../state/read_list_identity.dart';
 import '../../state/workspaces_state.dart';
 import '../bots/bots_page.dart' show BotsPage, UnreadBadge;
-import '../chat/media/media_format.dart' show chatTitleShown;
 import '../common/app_sheet.dart';
 import '../common/empty_view.dart';
 import '../common/pressable.dart';
@@ -75,7 +74,7 @@ export 'drawer/session_tile.dart' show SessionTile;
 
 String sessionTitle(SessionSummary s) {
   final t = s.title?.trim();
-  return t == null || t.isEmpty ? appL10n.commonUntitledChat : chatTitleShown(t);
+  return t == null || t.isEmpty ? appL10n.commonUntitledChat : t;
 }
 
 Color sessionSelectionColor(BuildContext context) {

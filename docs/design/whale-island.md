@@ -9,7 +9,7 @@
 - **Cloudflare SQLite Durable Object 权威顺序发号与全局查重。** 增量扩展现有 `services/share-worker`（`https://go.chimneys.ai`），新增 `WhaleIslandRegistry`（`v3` SQLite DO 迁移）。服务端仅对经 GitHub `GET /user/starred/lizuojun04/PUA` 返回 `204` 实锤的账号按顺序颁发全局递增 `serialNo`（`1, 2, 3, ...`）并在 `attempt = 0..63` 碰撞规避后锁定唯一 `dnaHash`；同一 `github_id` 重复认领绝对幂等（仅刷新改名后的 `github_login`，永不变号、不变房）。
 - **先预览种草、零写权限一键点 Star 转化。** 严守零 write scope 隐私底线（复用工坊零权限 GitHub OAuth App，绝不申请 `public_repo` 等仓库写权限）。未点星用户同样可在关于页预览卡片并进入 360° 盒庭自由旋转（底座铭牌为低调磨砂钛灰素体 `NO. ????? · 点亮 Star 领取专属编号`）；点击「一键前往点 Star」跳转 GitHub 后，切回前台自动复验 `204` 并领号（未登录则一步拉起零权限 Device Flow），现场触发墙面星章与底座铭牌的鎏金点亮动效。
 - **纯离线资产与 Android / 鸿蒙全端一致。** Three.js 与精选 CC0 1.0 KayKit 家具模型在构建期离线打入单个 HTML（目标体积约 `1.2–1.8 MB`，零外网 CDN 请求）；Android 与鸿蒙共用同一套 Flutter UI、`WhaleIslandServer` 与 `webview_flutter` 协议，无平台专属 hack。
-- **完全兼容既有彩蛋与勋章体系。** 向后兼容扩展 `StargazerRecord`，保留「设置 › 关于」10 连击作者行触发的深海藏品匣彩蛋与 `EasterEggBadgeId.wireId`（见 [companion-social.md](companion-social.md)）。
+- **完全兼容既有彩蛋与勋章体系。** 向后兼容扩展 `StargazerRecord`，保留「设置 › 关于」10 连击作者行触发的深海藏品匣彩蛋与 `EasterEggBadgeId.wireId`。
 
 ---
 
@@ -240,7 +240,7 @@ CREATE TABLE IF NOT EXISTS islands (
 
 ### 5.2 按需 WebView 与回环服务生命周期
 
-`app/lib/whale_island/whale_island_server.dart` 复用 `app/lib/companion/companion_server.dart` 已验证的安全范式：绑定 `127.0.0.1` 随机端口 + 每次启动 `Random.secure()` 生成 24 字节随机路径令牌，仅响应 `GET`/`HEAD`，附加 `X-Content-Type-Options: nosniff` 与 `Cache-Control: no-store`，WebView 拒绝非本回环地址导航与任何设备权限请求。
+`app/lib/whale_island/whale_island_server.dart` 采用以下权限检查。绑定 `127.0.0.1` 随机端口 + 每次启动 `Random.secure()` 生成 24 字节随机路径令牌，仅响应 `GET`/`HEAD`，附加 `X-Content-Type-Options: nosniff` 与 `Cache-Control: no-store`，WebView 拒绝非本回环地址导航与任何设备权限请求。
 
 完整生命周期闭环：
 

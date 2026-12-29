@@ -42,7 +42,7 @@ Future<PhoneOperatorStepResult> _runOne(
   PhoneOperatorScreen current,
   PhoneOperatorCancellation task,
 ) async {
-  // l10n:keep-begin operator handoff reasons
+  // l10n:keep-begin
   if (_otherRunPlane(step.json, before.id[0])) {
     return PhoneOperatorStepResult(PhoneOperatorOutcome.unknown, before, detail: '目标编号属于另一屏幕路线');
   }

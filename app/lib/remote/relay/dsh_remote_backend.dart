@@ -65,7 +65,6 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
 
   final Map<String, String> _approved = {};
 
-  /// The server's origin (`https://dsh.r2049.cn`), or a [HostLinkError] for
   static String normalizeServer(String input) {
     try {
       return remote.normalizeServerUrl(input).origin;

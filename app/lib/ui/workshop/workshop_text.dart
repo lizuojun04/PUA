@@ -44,7 +44,7 @@ String workshopErrorLine(L10n l10n, String code) => switch (code) {
   _ => l10n.workshopErrorWithCode(code.startsWith('workshop_') ? code.substring('workshop_'.length) : code),
 };
 
-final _packCode = RegExp(r'^workshop_(?:companion|pet|theme|png|sheet|pack|zip|archive|moc)_');
+final _packCode = RegExp(r'^workshop_(?:pet|theme|png|sheet|pack|zip|archive)_');
 
 String workshopExceptionText(L10n l10n, WorkshopException error) =>
     error.resultUnknown ? l10n.workshopErrorUnknownResult : workshopErrorLine(l10n, error.code);

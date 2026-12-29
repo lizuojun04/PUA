@@ -63,7 +63,6 @@ final class SharePlugin extends ShareBlock {
   final String? author;
   final String? description;
 
-  /// `https://` or `data:` image, as in the market index.
   final String? icon;
 
   final List<(String, String)> facts;
