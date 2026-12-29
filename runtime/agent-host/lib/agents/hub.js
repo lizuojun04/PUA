@@ -1885,14 +1885,6 @@ export class AgentHub {
     return (this.#live.get(key) ?? this.#closedLogs.get(key))?.sandbox?.files;
   }
 
-  async sessionImageRoot(key) {
-    const slash = key.indexOf('/');
-    const { imageRoot } = this.#registry.policy(key.slice(0, slash));
-    if (!imageRoot) return;
-    const nativeId = this.#live.get(key)?.session.ref.sessionId ?? (await this.#library.ready()).get(key)?.nativeId;
-    return imageRoot(nativeId ?? key.slice(slash + 1));
-  }
-
   async workspaceRoot(key) {
     const known = this.#live.get(key)?.session.cwd ?? this.#closedLogs.get(key)?.cwd;
     if (known) return known;

@@ -21,14 +21,14 @@ async function workspace(t) {
 }
 
 for (const base of ['bridge/pua-bridge', 'agent-host']) {
-  test(base + ' extracts only a static poster and preserves workspace boundaries', { skip }, async t => {
+  test(base + ' extracts a static poster across projects and rejects playlists', { skip }, async t => {
     const cwd = await workspace(t);
     const { workspaceFiles } = await import('../' + base + '/lib/agents/workspace.js');
     const poster = path => workspaceFiles(cwd, { action: 'poster', path });
     const answer = await poster('loop.gif');
     assert.equal(Buffer.from(answer.data, 'base64').toString('ascii', 1, 4), 'PNG');
     await symlink(gif, join(cwd, 'outside.gif'));
-    await assert.rejects(poster('outside.gif'), { code: 'workspace-file/outside-workspace' });
+    assert.equal((await poster('outside.gif')).data, answer.data);
     await writeFile(join(cwd, 'clip.mp4'), '#EXTM3U\n#EXTINF:1\nloop.gif');
     await assert.rejects(poster('clip.mp4'), { code: 'workspace-file/decode' });
   });

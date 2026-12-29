@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { AgentError } from './errors.js';
 
-export function agyImageRoot(sessionId, home = homedir()) {
+function artifactRoot(sessionId, home = homedir()) {
   if (/^[\da-f-]+$/i.test(sessionId)) return join(home, '.gemini', 'antigravity-cli', 'brain', sessionId);
 }
 
@@ -61,7 +61,7 @@ async function published(dir, select) {
 }
 
 export function agyCommands(session, home) {
-  const dir = agyImageRoot(session.ref.sessionId, home);
+  const dir = artifactRoot(session.ref.sessionId, home);
   if (!dir) return [];
   return [{
     name: 'artifact', description: 'Review session artifacts', argumentHint: '[number]',

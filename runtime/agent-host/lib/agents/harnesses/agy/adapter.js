@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { agyCommands, agyImageRoot } from '../../agy-artifacts.js';
+import { agyCommands } from '../../agy-artifacts.js';
 import { inspectAgy } from './native.js';
 import { agyHistory } from '../../agy-history.js';
 import { agyUsage, invalidateAgyUsage } from '../../agy-usage.js';
@@ -28,7 +28,7 @@ export const policy = {
     if (channel.transport === 'gateway' && !gatewayEndpoint) return base;
     return { ...base, ...resolveAcpChannelEnv({ dataRoot: root, backendId, channel, key: keys.GEMINI_API_KEY, gatewayEndpoint }) };
   },
-  commands: agyCommands, imageRoot: agyImageRoot,
+  commands: agyCommands,
   modeCommand: 'mode', apiKeyForm: 'key', featured: true,
   defaultModes: ['default', 'accept-edits', 'auto', 'plan', 'bypassPermissions'],
   environment: env => ({ ...env, AGY_ENABLE_SHARED_SERVER: '0' }),

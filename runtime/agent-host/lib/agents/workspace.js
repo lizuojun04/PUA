@@ -17,21 +17,20 @@ function metadata(absolutePath, info) {
   return { absolutePath, version, bytes: Number(info.size) };
 }
 
-async function linkedFile(root, path) {
+async function linkedFile(path) {
   try {
-    const target = await realpath(path);
-    return inside(root, target) && (await stat(target)).isFile();
+    return (await stat(path)).isFile();
   } catch (error) {
     if (['ENOENT', 'ENOTDIR', 'ELOOP', 'EACCES', 'EPERM'].includes(error.code)) return false;
     throw error;
   }
 }
 
-async function list(root, path) {
+async function list(path) {
   const entries = [];
   for await (const item of await opendir(path)) {
     if (entries.length === 2000) return { entries, truncated: true };
-    const file = item.isFile() || (item.isSymbolicLink() && await linkedFile(root, join(path, item.name)));
+    const file = item.isFile() || (item.isSymbolicLink() && await linkedFile(join(path, item.name)));
     const type = item.isDirectory() ? 'directory' : file ? 'file' : 'other';
     entries.push({ name: item.name, type });
   }
@@ -48,7 +47,7 @@ async function search(root, query) {
       const path = dir ? dir + '/' + item.name : item.name;
       if (item.isDirectory() && item.name !== 'node_modules') folders.push(path);
       if (item.name.toLowerCase().includes(query)) {
-        if (item.isSymbolicLink() && !await linkedFile(root, join(root, path))) continue;
+        if (item.isSymbolicLink() && !await linkedFile(join(root, path))) continue;
         matches.push({ path, kind: item.isDirectory() ? 'directory' : 'file' });
         if (matches.length === 100) return { matches };
       }
@@ -81,33 +80,35 @@ async function textPage(file, offset, limit) {
   return { text: lines.join('\n'), lines: lines.length, eof: true };
 }
 
-export async function workspaceFiles(cwd, { action, path = '', query, offset, length, limit }, sandboxFiles, imageRoot) {
+export async function workspaceFiles(cwd, { action, path = '', query, offset, length, limit }, sandboxFiles) {
   if (!cwd || !isAbsolute(cwd)) throw failure('not-found');
   if (typeof path !== 'string' || path.includes('\0')) throw failure('bad-request');
   try {
     const sandbox = /^sandbox:/i.test(path);
     const target = sandbox ? sandboxPath(path) : resolve(cwd, path);
-    const linked = sandbox || sandboxFiles?.has(path);
+    // Keep sandbox artifacts scoped to the reply, including absolute path requests.
+    const linked = sandbox || inside(sandboxRoot, target);
     if (linked && (!sandboxFiles?.has(target) || !['stat', 'read', 'bytes', 'poster'].includes(action))) {
       throw failure('outside-workspace');
     }
-    // Adapter directories are not extra workspaces. Grant only image reads,
-    // and never follow a link in the path to another session or account.
-    const external = !linked && !inside(cwd, target);
-    if (external && !(imageRoot && inside(imageRoot, target) && ['stat', 'bytes', 'poster'].includes(action)
-        && (mediaType(target) || /\.(png|jpe?g|webp|bmp|ico|svg)$/i.test(target)))) throw failure('outside-workspace');
-    const root = await realpath(linked ? sandboxRoot : external ? imageRoot : cwd);
-    if (action === 'search') {
-      if (typeof query !== 'string' || !query.trim()) throw failure('bad-request');
-      return await search(root, query.trim().toLowerCase());
+    // The workspace anchors directory browsing and search. A reply may link
+    // to a regular file in a different project on the same Host.
+    if (action === 'list' || action === 'search') {
+      if (!inside(cwd, target)) throw failure('outside-workspace');
+      const root = await realpath(cwd);
+      if (action === 'search') {
+        if (typeof query !== 'string' || !query.trim()) throw failure('bad-request');
+        return await search(root, query.trim().toLowerCase());
+      }
+      const directory = await realpath(target);
+      if (!inside(root, directory)) throw failure('outside-workspace');
+      return await list(directory);
     }
     const canonical = await realpath(target);
-    if (!inside(root, canonical) || ((linked || external) && canonical !== target)) throw failure('outside-workspace');
-    if (action === 'list') return await list(root, canonical);
+    if ((linked || inside(sandboxRoot, canonical)) && canonical !== target) throw failure('outside-workspace');
     const info = await stat(canonical, { bigint: true });
-    if ((linked || external) && !info.isFile()) throw failure('not-allowed');
+    if (!info.isFile() && (action !== 'stat' || linked || !inside(cwd, target))) throw failure('not-allowed');
     if (action === 'stat') return metadata(target, info);
-    if (!info.isFile()) throw failure('not-allowed');
     const file = await open(canonical, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
       const meta = metadata(target, await file.stat({ bigint: true }));
