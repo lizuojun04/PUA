@@ -22,7 +22,7 @@ import { mergeSessions, pickWorkspace, respond } from './sessions.js';
 import { sidebar, navigation } from './navigation.js';
 import { sessionOptions } from './session-options.js';
 import { refreshCatalog } from './catalog.js';
-import { commands, command, openTarget } from './commands.js';
+import { commands, command, openTarget, visibleCommands } from './commands.js';
 
 class SessionContext {
   get host() {
@@ -186,6 +186,7 @@ export class App extends SessionContext {
     this.addImage(basename(path), bytes);
   }
   addImage(name, bytes) {
+    if (this.key && !this.caps?.images) throw Error('This agent does not accept images');
     const info = dimensions(bytes);
     if (!info) throw Error('Choose PNG, JPEG, GIF or WebP');
     const imgs = this.images.get(this.id) || [];
@@ -497,7 +498,7 @@ export class App extends SessionContext {
       active.activeTurn = log.activeTurn;
       this.showRecent();
     }
-    const own = Object.entries(commands);
+    const own = Object.entries(visibleCommands(this));
     if (plugins !== this.sentPlugins) {
       head.plugins = plugins;
       this.sentPlugins = plugins;
@@ -549,7 +550,7 @@ export class App extends SessionContext {
       request = {
         op: 'open', backend, deferCatalog: !!sessionId,
         mode: defaults.mode,
-        target: sessionId ? { kind: 'resume', sessionId, cwd } : { kind: 'create', cwd },
+        target: sessionId ? { kind: 'resume', sessionId, cwd } : { kind: 'create', cwd, additionalDirectories: target.additionalDirectories },
       };
     }
     let gen;
@@ -695,14 +696,14 @@ export class App extends SessionContext {
     }
     this.defaults = {};
   }
-  async send(text, queue, imageIds, imageOffsets) {
+  async send(text, queue, imageIds, imageOffsets, attachments) {
     const draft = this.id;
     const pending = this.images.get(draft);
     const selected = imageIds ? imageIds.map(id => pending?.find(img => img.id === id)) : pending;
     if (selected?.some(img => !img)) throw Error('Attachment missing. Paste the image again.');
     if (selected?.some(img => img.loading)) throw Error('Wait for the images to load before sending.');
     if (selected?.some(img => img.unavailable)) throw Error('Image unavailable. Remove the attachment or paste it again.');
-    const signature = JSON.stringify([text, queue, selected?.map(img => img.id), imageOffsets]);
+    const signature = JSON.stringify([text, queue, selected?.map(img => img.id), imageOffsets, attachments]);
     const previous = this.uncertain.get(draft);
     if (previous?.signature === signature) {
       const receipt = await this.call('submission', { clientMessageId: previous.id });
@@ -736,7 +737,7 @@ export class App extends SessionContext {
       images?.forEach((image, i) => { image.mark = imageMarks[i]; });
       placement = this.busy ? (queue || !(images?.length ? this.caps.steerImages : this.caps.steer) ? 'followup' : 'steer') : 'turn';
       submittedTo = this.id;
-      const result = await this.call('submit', { placement, input: { clientMessageId, text, images } });
+      const result = await this.call('submit', { placement, input: { clientMessageId, text, images, attachments } });
       if (!result.accepted) throw Error(result.reason || 'Input was declined');
       if (result.review || result.panel) {
         outbox.delete(clientMessageId);

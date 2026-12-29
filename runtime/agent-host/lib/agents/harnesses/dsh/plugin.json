@@ -32,11 +32,7 @@
       ]
     },
     "policy": {
-      "peer": "dsh",
-      "defaultModes": [
-        "default",
-        "bypassPermissions"
-      ]
+      "peer": "dsh"
     },
     "entry": "adapter.js",
     "scanOrder": 8,

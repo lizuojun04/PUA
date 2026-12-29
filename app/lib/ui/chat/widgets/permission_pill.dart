@@ -7,8 +7,6 @@ import '../../features/feature_format.dart' show permissionName;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 
-export 'auto_approve_pill.dart' show AutoApprovePill;
-
 abstract final class PermissionPillMetrics {
   static const height = 34.0;
 
@@ -90,16 +88,6 @@ class StripRiskChip extends StatefulWidget {
     required this.onTap,
     this.closes = false,
   });
-
-  factory StripRiskChip.autoApprove(BuildContext context, {Key? key, required VoidCallback onDisable}) =>
-      StripRiskChip(
-        key: key,
-        icon: AppIcons.autoApprove,
-        label: context.l10n.chatAutoApproving,
-        semanticsLabel: context.l10n.chatAutoApproveCommands,
-        onTap: onDisable,
-        closes: true,
-      );
 
   factory StripRiskChip.permission(
     BuildContext context, {

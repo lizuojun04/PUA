@@ -15,7 +15,7 @@ Tap **New** and enter the name, instruction and schedule (requires an open conve
 
 With the patched bundled engine, creating a task or changing its name, instructions or timing always requires separate confirmation:
 
-- The confirmation card shows the full instruction, rule, time zone and resolved trigger time; review it, select "授权 / Authorize", and submit. **Full access**, **Auto review** and chat-wide auto-approval cannot bypass this check.
+- The confirmation card shows the full instruction, rule, time zone and resolved trigger time; review it, select "授权 / Authorize", and submit. **Full access** and **Auto review** cannot bypass this check.
 - Saving from the editor shows the card there; tasks proposed by the AI in chat are confirmed in that chat.
 - Rejection, a 2-minute timeout, an unavailable confirmation UI or a trigger time already in the past leaves the change unsaved and the existing task intact. Leaving the editor or switching hosts tries to reject pending requests (it cannot undo an operation already confirmed by another client).
 - Authorization applies only to the displayed task, does not change the target chat's permissions, and does not retroactively authorize older tasks (review and delete unrecognized tasks). Remote hosts need the same engine fix to enforce this check.

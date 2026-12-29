@@ -12,11 +12,14 @@ for (const root of ['bridge/pua-bridge','agent-host']) {
     const dir = await mkdtemp(join(tmpdir(),'pua-library-'));
     const sent = [];
     function adapter(id) {
-      const db = new Map();
+      const db = new Map(), titles = new Map(), archived = new Map();
       return {
         id, descriptor:{label:id}, bundled:true,
         catalog: {
-          list: async () => [...db.keys()].map(id=>({id,cwd:dir,title:{text:'saved'}})),
+          list: async () => [...db.keys()].map(id=>({id,cwd:dir,title:{text:titles.get(id) ?? 'saved'},archived:archived.get(id) ?? false})),
+          rename: async (id,title)=>titles.set(id,title),
+          archive: async (id,value)=>archived.set(id,value),
+          delete: async id=>db.delete(id),
           preview: async id=>({events:db.get(id),hasEarlier:false}),
         },
         async open(target) {
@@ -25,14 +28,21 @@ for (const root of ['bridge/pua-bridge','agent-host']) {
           const log = db.get(sessionId);
           let emit;
           return {
-            ref:{backendId:id,sessionId}, cwd:dir,status:'idle',capabilities:{},
+            ref:{backendId:id,sessionId}, cwd:dir,status:'idle',capabilities:{images:{},fork:{fork:async (anchor,title)=>{
+              const offset = log.findIndex(e=>e.anchor===anchor);
+              assert.notEqual(offset,-1);
+              const child = randomUUID();
+              db.set(child, log.slice(0,offset+2));
+              titles.set(child,title);
+              return {sessionId:child};
+            }} },
             history:async ()=>[...log], subscribe(f) { emit=f;return ()=>{}; },
             async submit({text,clientMessageId,images}) {
               sent.push({id,text,images});
               const events = [
                 {type:'user.message',id:clientMessageId,text,images},
                 {type:'turn.start',turn:1},
-                {type:'assistant.message',attemptId:randomUUID(),blocks:[{type:'text',text:'advice'}]},
+                {type:'assistant.message',attemptId:randomUUID(),anchor:randomUUID(),blocks:[{type:'text',text:'advice'}]},
                 {type:'turn.end',turn:1,reason:{kind:'completed'}},
               ];
               log.push(...events);
@@ -57,7 +67,7 @@ for (const root of ['bridge/pua-bridge','agent-host']) {
   test(root+' manages titles, pinned and archived rows without the vendor module', async t=>{
     const {hub,key,edit,restart,id}=await setup(t);
     await Promise.all([edit('rename','Custom'),edit('pinned',true),edit('archived',true)]);
-    assert.equal(hub.liveSessions().find(s=>s.key===key).title,'Custom');
+    assert.equal(hub.liveSessions().find(s=>s.key===key),undefined);
     const next = await restart();
     const [row] = await next.sessions('one');
     assert.equal(row.title,'Custom');
@@ -81,7 +91,7 @@ for (const root of ['bridge/pua-bridge','agent-host']) {
     await assert.rejects(edit('fork','bad',{through:'first'}),{code:'reply-unavailable'});
     await hub.close(key);
     const row=await edit('fork','images',{through,messages:[{role:'user',text:'forged'}]});
-    const stored=await readFile(join(dir,'conversations',row.id+'.json'),'utf8');
+    const stored=await readFile(join(dir,'conversations','index.json'),'utf8');
     assert.ok(!stored.includes(png) && !stored.includes('forged') && !stored.includes('excluded'));
     const next=await restart();
     const preview=await next.preview('one',row.id);
@@ -93,13 +103,13 @@ for (const root of ['bridge/pua-bridge','agent-host']) {
     assert.deepEqual(user.imageMarks,[[0,1],[3,2]]);
     assert.equal((await (await next.image(branch,user.images[1].id)).read()).toString('base64'),png);
     await next.submit(branch,{clientMessageId:'another',text:'continue'});
-    assert.ok(sent.at(-1).text.includes('[Image not found]前[Image #1]后'));
-    assert.equal(sent.at(-1).images.length,1);
-    assert.equal((await sent.at(-1).images[0].read()).toString('base64'),png);
-    assert.deepEqual(next.attach(branch,()=>{}).events.filter(e=>e.type==='user.message').map(e=>[e.text,e.images?.length]),[['前后',2],['continue',0]]);
+    assert.equal(sent.at(-1).text,'continue');
+    assert.equal(sent.at(-1).images?.length ?? 0,0);
+    await assert.rejects((await next.image(branch,user.images[0].id)).read(),/gone/);
+    assert.deepEqual(next.attach(branch,()=>{}).events.filter(e=>e.type==='user.message').map(e=>[e.text,e.images?.length ?? 0]),[['前后',2],['continue',0]]);
   });
 
-  test(root+' forks a durable dialogue and injects it once without polluting the original',async t=>{
+  test(root+' forks the native dialogue without injecting history into the next prompt',async t=>{
     const {hub,key,edit,restart,dir,sent}=await setup(t);
     await hub.submit(key,{clientMessageId:randomUUID(),text:'question'});
     const row=await edit('fork','branch');
@@ -110,7 +120,7 @@ for (const root of ['bridge/pua-bridge','agent-host']) {
     const received=[];
     hub.attach(branch,p=>received.push(...p.events??[]));
     await hub.submit(branch,{clientMessageId:randomUUID(),text:'continue'});
-    assert.ok(sent[1].text.includes('advice'));
+    assert.equal(sent[1].text,'continue');
     assert.equal(received.find(e=>e.type==='user.message').text,'continue');
     assert.equal(hub.attach(key,()=>{}).events.filter(e=>e.type==='user.message').length,1);
     const next=await restart();

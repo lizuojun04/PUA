@@ -53,7 +53,7 @@ class SafeDirectoryTest {
             assertTrue(dir.isDirectory)
             assertFalse(Files.isSymbolicLink(dir.toPath()))
             assertTrue(File(dir, "overlay.patch.yml").isFile)
-            assertTrue(File(dir, "agents/AGENTS.md").isFile)
+            assertFalse(File(dir, "agents/AGENTS.md").exists())
             assertEquals(listOf("keep.txt"), target.list()!!.sorted())
             assertEquals("unchanged", File(target, "keep.txt").readText())
         } finally {

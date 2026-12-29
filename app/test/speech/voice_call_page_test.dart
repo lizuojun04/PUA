@@ -8,7 +8,6 @@ import 'package:dsh_app/speech/speech_audio.dart';
 import 'package:dsh_app/speech/speech_settings.dart';
 import 'package:dsh_app/speech/call/voice_call.dart';
 import 'package:dsh_app/speech/voice_cloud.dart';
-import 'package:dsh_app/state/app_notes.dart';
 import 'package:dsh_app/state/voice_state.dart';
 import 'package:dsh_app/ui/speech/call/call_backdrop.dart';
 import 'package:dsh_app/ui/speech/call/call_parts.dart';
@@ -94,8 +93,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 60));
     }
     expect(find.text('这周末北京天气怎么样'), findsOneWidget);
-    expect(conversation.sent.single, endsWith('这周末北京天气怎么样'));
-    expect(withoutAppNotes(conversation.sent.single), '这周末北京天气怎么样');
+    expect(conversation.sent.single, '这周末北京天气怎么样');
 
     conversation.reply('北京晴，最高二十度。');
     for (var i = 0; i < 30; i++) {
@@ -366,7 +364,10 @@ void main() {
           children: [
             ValueListenableBuilder<bool>(
               valueListenable: reduced,
-              builder: (_, value, child) => MediaQuery(data: MediaQueryData(disableAnimations: value), child: child!),
+              builder: (_, value, child) => MediaQuery(
+                data: MediaQueryData(disableAnimations: value),
+                child: child!,
+              ),
               child: RevealText(key: stillKey, text: text, style: style),
             ),
             MediaQuery(
@@ -377,9 +378,9 @@ void main() {
         ),
       ),
     );
-    TextSpan span(Key key) => tester
-        .widget<CaptionWindow>(find.descendant(of: find.byKey(key), matching: find.byType(CaptionWindow)))
-        .span as TextSpan;
+    TextSpan span(Key key) =>
+        tester.widget<CaptionWindow>(find.descendant(of: find.byKey(key), matching: find.byType(CaptionWindow))).span
+            as TextSpan;
     await tester.pump(const Duration(milliseconds: 16));
     final still = span(stillKey);
     var moving = span(movingKey);
@@ -511,7 +512,6 @@ void main() {
     }
     expect(find.byType(VoiceCallPage), findsNothing);
   });
-
 }
 
 class _SlowVoice extends SpeechVoiceSettingsController {

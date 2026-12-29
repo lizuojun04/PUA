@@ -1859,9 +1859,18 @@
   "agentControlModeFullAccess": "不受沙箱限制，也不再请求同意，请谨慎使用",
   "agentControlModeCodexPlan": "先调研和规划，沿用当前的权限",
   "agentControlModeCustom": "沿用配置文件里的沙箱和审批设置",
-  "agentControlModeCodexPhone": "手机无沙箱，运行命令仍会询问；免确认请选「完全访问」",
   "agentControlModeAsleepHint": "当前对话休眠中，切换仅在本对话唤醒后生效",
-  "agentControlModeSyntheticNote": "当前由主机自动放行工具权限，提问与方案确认仍会由你决定。",
+  "agentExtraDirectories": "多目录新会话",
+  "agentExtraPaths": "输入 Host 上的其他工作目录，用冒号分隔",
+  "agentPluginList": "查看插件列表",
+  "agentPluginValidate": "校验插件",
+  "agentPluginImport": "导入插件",
+  "agentPluginAddMarket": "添加插件市场",
+  "agentPluginRemoveMarket": "移除插件市场",
+  "agentPluginListMarkets": "查看插件市场",
+  "agentPluginUpdateMarket": "更新插件市场",
+  "agentPluginDisable": "停用",
+  "agentNativePlugins": "原生插件",
   "agentControlModeResetBypass": "关闭全部放行",
   "agentControlCompact": "压缩上下文",
   "agentControlCompactHint": "把之前的对话总结成摘要，腾出空间",
@@ -4190,17 +4199,6 @@
   },
   "chatDecline": "拒绝",
   "chatAllowOnce": "允许本次",
-  "chatAllowSimilar": "允许此类",
-  "chatAllowSimilarRule": "允许此类 · {rule}",
-  "@chatAllowSimilarRule": {
-    "placeholders": {
-      "rule": {
-        "type": "String"
-      }
-    }
-  },
-  "chatAllowSessionBypass": "本对话全部放行",
-  "chatAllowForChat": "本对话都允许",
   "chatSaveToDownloads": "存到「下载」",
   "chatCopyPath": "复制路径",
   "chatOpenInDefaultApp": "用默认应用打开",
@@ -4282,8 +4280,6 @@
       }
     }
   },
-  "chatAutoApproveCommands": "自动允许命令",
-  "chatAutoApproving": "自动允许中",
   "chatViewMoreChanges": "查看改动，还有 {count} 个文件",
   "@chatViewMoreChanges": {
     "placeholders": {
@@ -13937,20 +13933,8 @@
   "speechCallFooter": "通话时说完一句停一下，就会发出去；回答边写边读。",
   "speechCallBargeIn": "插话打断",
   "speechCallBargeInHint": "AI 说话时你一开口，它先轻下来；「嗯」「对」它接着说，说别的它就停下听你",
-  "speechCallSpoken": "口语回答",
-  "speechCallSpokenHint": "通话的第一条消息会请 AI 简短、口语化地回答",
   "speechCallSpeaker": "默认免提",
   "speechCallSpeakerHint": "接上耳机时总用耳机",
-  "speechCallHint": "（这是语音通话，我说的话由语音识别转成文字。请用简短、口语化的中文回答，不要用 Markdown、列表、表格和代码块。）",
-  "speechCallCutNote": "（你说到「{heard}」时我打断了你，后面的我没听到。）",
-  "@speechCallCutNote": {
-    "placeholders": {
-      "heard": {
-        "type": "String"
-      }
-    }
-  },
-  "speechCallCutEarly": "（你刚开口我就打断了你，这条回答我没听到。）",
   "speechCallCue": "思考提示音",
   "speechCallCueHint": "回答一时没出声时，轻响一声表示还在想",
   "speechCallBackground": "后台保持通话",
@@ -14174,7 +14158,6 @@
   "stateChatSynchronizing": "正在同步对话",
   "stateChatSyncRetry": "重新同步",
   "stateChatSyncRequired": "对话尚未同步，请重新同步后再试",
-  "stateChatAutoApproveFailed": "自动允许失败",
   "stateCommandMissing": "没有这个指令",
   "stateCommandFailed": "指令没有执行",
   "stateChatStopSteered": "没能停下本轮，已作为插话发送",

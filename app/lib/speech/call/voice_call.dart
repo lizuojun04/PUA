@@ -8,19 +8,7 @@ import '../speech_out.dart';
 import '../voice_cloud.dart';
 import 'turn_words.dart';
 
-enum CallPhase {
-  starting,
-
-  listening,
-
-  hearing,
-
-  thinking,
-
-  speaking,
-
-  ended,
-}
+enum CallPhase { starting, listening, hearing, thinking, speaking, ended }
 
 enum CallEnd { hungUp, permission, microphone, noRecognizer, background, failed }
 
@@ -44,7 +32,7 @@ abstract class CallConversation {
   void dispose();
 }
 
-typedef CallChoices = ({bool bargeIn, bool speaker, String? spokenHint, CallPause pause});
+typedef CallChoices = ({bool bargeIn, bool speaker, CallPause pause});
 
 @immutable
 class CallTurn {
@@ -63,8 +51,6 @@ class VoiceCallController extends ChangeNotifier {
     required this.voice,
     required this.choices,
     this.permission,
-    this.cutNote,
-    this.verbatimInput,
     this.thinkingCue,
     this.keepInBackground,
     this.callTitle,
@@ -75,10 +61,6 @@ class VoiceCallController extends ChangeNotifier {
   final Duration confirmAfter;
 
   final Duration cueAfter;
-
-  final String Function(String heard)? cutNote;
-
-  final bool Function()? verbatimInput;
 
   final Future<void> Function()? thinkingCue;
 
@@ -96,8 +78,6 @@ class VoiceCallController extends ChangeNotifier {
   final Future<CallChoices> Function() choices;
   bool _bargeIn = true;
   CallPause _pause = CallPause.normal;
-
-  String? _spokenHint;
 
   final Future<bool> Function()? permission;
 
@@ -123,14 +103,13 @@ class VoiceCallController extends ChangeNotifier {
   String _heard = '';
   String _reply = '';
   Object? _error;
-  bool _hinted = false;
 
   bool _over = false;
   Timer? _overTimer;
 
   final _overFor = Stopwatch();
 
-  String? _cutAt;
+  bool _interrupted = false;
 
   String _live = '';
 
@@ -204,7 +183,6 @@ class VoiceCallController extends ChangeNotifier {
     _bargeIn = chosen.bargeIn;
     _pause = chosen.pause;
     if (!audio.requiresSpeakerAck) _speaker = chosen.speaker;
-    _spokenHint = chosen.spokenHint;
     notifyListeners();
     VoiceCloud? cloud;
     int mine;
@@ -332,7 +310,7 @@ class VoiceCallController extends ChangeNotifier {
   Future<void> _recognize(Uint8List wav, Duration duration) async {
     final cloud = _cloud;
     if (cloud == null || _muted) return;
-    final over = _over || _cutAt != null;
+    final over = _over || _interrupted;
     if (duration < const Duration(milliseconds: 350)) {
       if (_over) {
         _carryOn();
@@ -379,12 +357,8 @@ class VoiceCallController extends ChangeNotifier {
     _turn++;
     final hushed = mine == _hushed;
     _replyDone = hushed;
-    final hint = _spokenHint;
-    final cut = _cutAt;
-    _cutAt = null;
-    final note = cut == null ? null : cutNote?.call(cut.length > 30 ? '…${cut.substring(cut.length - 30)}' : cut);
-    final message = [if (!_hinted && hint != null) hint, ?note, _heard].join('\n');
-    _hinted = true;
+    _interrupted = false;
+    final message = _heard;
     _cued = false;
     _cueTimer?.cancel();
     if (hushed) {
@@ -393,7 +367,7 @@ class VoiceCallController extends ChangeNotifier {
       _cueTimer = Timer(cueAfter, _cue);
       _set(CallPhase.thinking);
     }
-    final sent = await conversation.send(verbatimInput?.call() == true ? _heard : message);
+    final sent = await conversation.send(message);
     if (_phase == CallPhase.ended) return;
     if (!sent) {
       _replyDone = true;
@@ -441,7 +415,7 @@ class VoiceCallController extends ChangeNotifier {
     _over = false;
     final out = _out;
     if (out != null) {
-      _cutAt = out.heard;
+      _interrupted = true;
       if (_turns.isNotEmpty && _turns.last.her.isNotEmpty) {
         _turns.last = CallTurn(_turns.last.you, her: out.heard, cut: true);
       }

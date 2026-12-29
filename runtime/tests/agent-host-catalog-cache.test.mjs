@@ -132,7 +132,7 @@ for (const [name, path] of [['host', '../agent-host/'], ['bridge', '../bridge/pu
     await until(() => notices(socket).length === 1);
     assert.deepEqual(socket.sent.slice(before).map(frame => frame.op ?? 'reply'), ['reply', 'sessions']);
     assert.deepEqual(notices(socket)[0], { op: 'sessions', backend: 'codex', cwd: null,
-      sessions: [{ id: 'fresh:codex:*', title: 'fresh:codex:*', cwd: '/fixture' }] });
+      sessions: [{ actions: [], id: 'fresh:codex:*', title: 'fresh:codex:*', cwd: '/fixture' }] });
   });
 
   test(`${name}: a held refresh is shared and channel close releases only that observer`, async t => {

@@ -15,7 +15,7 @@ import 'agent_backends_scan_state.dart';
 import 'agent_known_state.dart';
 import 'agent_settings_state.dart';
 import 'agent_transcript_cache.dart';
-import 'attachments.dart' show DraftAttachment, withUploadedFiles;
+import 'attachments.dart' show DraftAttachment;
 import 'chat_state.dart' show PendingPrompt, SendMode;
 import 'connection_state.dart';
 import 'host_projection.dart';
@@ -291,7 +291,6 @@ class AgentChatView {
   String? get mode => pendingMode ?? transcript.mode ?? capabilities.mode;
   String? get effort => transcript.effort ?? capabilities.effort;
   bool get isBypassMode => agentModeIsBypass(mode);
-  bool get syntheticBypass => isBypassMode && (transcript.syntheticBypass || capabilities.syntheticBypass);
 
   bool get steersWhileRunning => capabilities.steer;
 
@@ -723,7 +722,6 @@ class AgentChatController extends Notifier<AgentChatView> {
     _pendingMode = null;
     _commandsRevision = _transcript.commandsRevision;
     if (attachment.capabilities.mode case final mode?) _transcript.mode = mode;
-    _transcript.syntheticBypass = attachment.capabilities.syntheticBypass;
     _settlePending();
     final error = _deliveryError(attachment.submissions);
     state = _view(session: session, saved: null, capabilities: attachment.capabilities, connected: true, error: error);
@@ -799,8 +797,13 @@ class AgentChatController extends Notifier<AgentChatView> {
     if (pendingMode != null && state.mode != pendingMode) await setMode(pendingMode);
   }
 
-  Future<void> _create(AgentChannel channel, int generation) async {
-    final attachment = await channel.create(_backend, cwd: _cwd(), lang: _lang);
+  Future<void> _create(AgentChannel channel, int generation, {List<String> additionalDirectories = const []}) async {
+    final attachment = await channel.create(
+      _backend,
+      additionalDirectories: additionalDirectories,
+      cwd: _cwd(),
+      lang: _lang,
+    );
     if (!ref.mounted || !identical(channel, _channel)) throw const _Superseded();
     if (generation != _generation) {
       _letGo(channel, attachment);
@@ -1018,13 +1021,33 @@ class AgentChatController extends Notifier<AgentChatView> {
       final pictures = shots.isEmpty
           ? const <AgentInputImage>[]
           : await fitAgentImages(shots, state.capabilities.imageLimits);
-      final files = [
-        for (final draft in images)
-          if (!draft.isImage) await channel.putFile(key, draft.name, draft.bytes),
-      ];
+      final files = <String>[];
+      final attachments = <Map<String, Object>>[];
+      for (final draft in images.where((draft) => !draft.isImage)) {
+        final audio = state.capabilities.audio
+            ? const {
+                'wav': 'audio/wav',
+                'mp3': 'audio/mpeg',
+                'm4a': 'audio/mp4',
+                'ogg': 'audio/ogg',
+                'flac': 'audio/flac',
+              }[draft.name.split('.').last.toLowerCase()]
+            : null;
+        if (audio != null || state.capabilities.embeddedContext) {
+          attachments.add({
+            'name': draft.name,
+            'kind': audio == null ? 'file' : 'audio',
+            'mediaType': audio ?? draft.mediaType ?? 'application/octet-stream',
+            'base64': base64Encode(draft.bytes),
+          });
+        } else {
+          files.add(await channel.putFile(key, draft.name, draft.bytes));
+        }
+      }
       Future<AgentSubmitReceipt> submit(String key) => channel.submit(
         key,
-        withUploadedFiles(trimmed, files),
+        [if (trimmed.isNotEmpty) trimmed, ...files].join('\n'),
+        attachments: attachments,
         clientMessageId: id,
         placement: running ? (insert ? 'steer' : 'followup') : 'turn',
         images: pictures,
@@ -1165,31 +1188,18 @@ class AgentChatController extends Notifier<AgentChatView> {
     await _respond(request, kind, message: message);
   }
 
-  Future<void> allowAlways(ApprovalRequest request, {String? optionId}) =>
-      _respond(request, 'allow-always', optionId: optionId);
-
-  Future<String?> allowForSession(ApprovalRequest request) async {
-    final key = state.session?.key;
-    final channel = _channel;
-    if (key == null || channel == null) return null;
-    final bypassMode = agentBypassModeFor(state.capabilities.modes);
-    if (bypassMode == null) return appL10n.commonFailedTryAgain;
-    return setMode(bypassMode);
-  }
+  Future<void> respondOption(ApprovalRequest request, AgentPermissionOption option) =>
+      _respond(request, option.kind, optionId: option.id);
 
   Future<void> _respond(ApprovalRequest request, String kind, {String? optionId, String? message}) async {
     final key = state.session?.key;
     if (key == null) return;
-    final option = optionId == null
-        ? request.agentOptions.where((o) => o.kind == kind).firstOrNull
-        : request.agentOptions.where((o) => o.id == optionId).firstOrNull;
-    final fallback = kind == 'allow-always' && option == null ? 'allow-once' : kind;
     await _guard(() async {
       final already = await _channel!.respondPermission(
         key,
         request.eventId,
-        fallback,
-        optionId: option?.id,
+        kind,
+        optionId: optionId,
         message: kind == 'reject' ? message : null,
       );
       if (already == null) return;
@@ -1243,10 +1253,9 @@ class AgentChatController extends Notifier<AgentChatView> {
     try {
       final result = await channel.setMode(key, mode);
       if (!ref.mounted || state.session?.key != key) return null;
-      _transcript.mode = result.mode;
-      _transcript.syntheticBypass = result.synthetic;
+      _transcript.mode = result;
       state = _view(
-        capabilities: state.capabilities.copyWith(mode: result.mode, syntheticBypass: result.synthetic),
+        capabilities: state.capabilities.copyWith(mode: result),
         stopping: state.stopping,
       );
       return null;
@@ -1426,6 +1435,16 @@ class AgentChatController extends Notifier<AgentChatView> {
   }
 
   bool get _previewBeforeWake => ref.read(agentFeaturesProvider(_backend)).previewBeforeWake;
+
+  Future<void> newChatWithDirectories(List<String> directories) async {
+    final channel = _channel;
+    if (channel == null) return;
+    final next = _generation + 1;
+    await newChat();
+    if (ref.mounted && next == _generation && channel == _channel) {
+      await _guard(() => _create(channel, next, additionalDirectories: directories));
+    }
+  }
 
   Future<void> newChat() async {
     final key = state.session?.key;

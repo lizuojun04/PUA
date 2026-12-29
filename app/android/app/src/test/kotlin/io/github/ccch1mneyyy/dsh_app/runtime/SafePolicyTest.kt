@@ -89,7 +89,7 @@ class SafePolicyTest {
             SafeMode.prepare(root, briefing())
             assertArrayEquals(bytes, original.readBytes())
             assertTrue(File(root, "var/lib/dsh-app/safe-mode/home").isDirectory)
-            assertTrue(File(root, "var/lib/dsh-app/safe-mode/agents/AGENTS.md").isFile)
+            assertFalse(File(root, "var/lib/dsh-app/safe-mode/agents/AGENTS.md").exists())
         } finally { root.deleteRecursively() }
     }
 

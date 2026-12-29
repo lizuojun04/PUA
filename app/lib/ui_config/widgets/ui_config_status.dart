@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/hosts_state.dart';
+import '../../runtime/runtime_state.dart';
 import '../../ui/common/app_sheet.dart';
 import '../../ui/settings/settings_widgets.dart' show InfoRow, SettingsTile;
 import '../../ui/theme/app_icons.dart';
@@ -38,7 +39,7 @@ class UiConfigStatusTile extends ConsumerWidget {
     final load = state.load;
     if (load == null) {
       final installer = ref.watch(uiSkillRemoteInstallerProvider);
-      if (host.isLocal || !state.needsSkill || installer == null) return const SizedBox.shrink();
+      if (!state.needsSkill || (!host.isLocal && installer == null)) return const SizedBox.shrink();
       return SettingsTile(
         key: const ValueKey('ui-config-status'),
         icon: icon,
@@ -60,12 +61,36 @@ class UiConfigStatusTile extends ConsumerWidget {
     );
   }
 
-  Future<void> _install(BuildContext context, WidgetRef ref, HostRef host, UiSkillRemoteInstaller installer) async {
+  Future<void> _install(BuildContext context, WidgetRef ref, HostRef host, UiSkillRemoteInstaller? installer) async {
+    final status = host.isLocal ? ref.read(localRuntimeProvider).status : null;
     final agreed = await confirmUiSkillInstall(context);
-    if (agreed != true || !context.mounted) return;
-    final bundle = await ref.read(uiSkillBundleLoaderProvider)();
-    if (!context.mounted) return;
-    await installer.install(context, host, bundle);
+    if (agreed != true || !context.mounted || ref.read(activeHostProvider) != host) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l10n = context.l10n;
+    try {
+      final bundle = await ref.read(uiSkillBundleLoaderProvider)();
+      if (!context.mounted || ref.read(activeHostProvider) != host) return;
+      if (status == null) {
+        await installer!.install(context, host, bundle);
+        return;
+      }
+      final result = await installLocalUiSkill(
+        status: status,
+        resolve: ref.read(uiRootfsResolverProvider),
+        bridge: ref.read(runtimeBridgeProvider),
+        bundle: bundle,
+      );
+      if (!context.mounted) return;
+      final ok = const {
+        UiSkillInstallResult.installed,
+        UiSkillInstallResult.updated,
+        UiSkillInstallResult.unchanged,
+      }.contains(result);
+      messenger?.showBriefNotice(ok ? l10n.commonInstalled : l10n.commonFailedTryAgain);
+      if (ok) ref.invalidate(uiConfigProvider(host));
+    } on Exception {
+      if (context.mounted) messenger?.showBriefNotice(l10n.commonFailedTryAgain);
+    }
   }
 }
 

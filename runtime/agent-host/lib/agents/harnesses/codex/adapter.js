@@ -6,6 +6,13 @@ import { inspectCodex } from '../../codex-maintenance.js';
 import { codexImage, codexPreview } from '../../codex-preview.js';
 
 export const policy = {
+  nativePlugins: { prefix: ['plugin'], verbs: {
+    list: ['list'], install: ['add', '{target}'], uninstall: ['remove', '{target}'],
+    'marketplace-list': ['marketplace', 'list'],
+    'marketplace-add': ['marketplace', 'add', '{target}'],
+    'marketplace-update': ['marketplace', 'upgrade', '{target}'],
+    'marketplace-remove': ['marketplace', 'remove', '{target}'],
+  } },
   mcpTables: (data, project) => [{ project, table: data.mcp_servers }],
   mcpRemove: withoutTomlServer,
   mcpSources({ add, home, env, projects }) {

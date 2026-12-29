@@ -120,7 +120,6 @@
   "stateChatSynchronizing": "Syncing chat",
   "stateChatSyncRetry": "Sync again",
   "stateChatSyncRequired": "Chat is not synced yet. Sync again and retry.",
-  "stateChatAutoApproveFailed": "Couldn’t allow automatically",
   "stateCommandMissing": "Command not found",
   "stateCommandFailed": "Command didn’t run",
   "stateChatStopSteered": "Couldn’t stop this turn. Sent as a steer.",

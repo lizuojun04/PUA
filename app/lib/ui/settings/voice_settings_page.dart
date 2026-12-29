@@ -145,8 +145,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
               spot: SettingsIndex.entry(SettingsPageId.voiceReading),
               value: Text(speechVoiceLabel(l10n, ref.watch(speechVoiceSettingsProvider))),
               onTap: () =>
-                  Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => const SpeechOutputPage())),
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SpeechOutputPage())),
             ),
           ],
         ),
@@ -154,43 +153,44 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
           title: l10n.voiceModeSection,
           children: [
             for (final mode in VoiceMode.values)
-                  Semantics(
-                    checked: selected == mode,
-                    inMutuallyExclusiveGroup: true,
-                    child: SettingsTile(
-                      key: ValueKey('voice-mode-${mode.name}'),
-                      title: voiceModeLabel(l10n, mode),
-                      subtitle: switch (mode) {
-                        VoiceMode.auto => l10n.voiceModeAutoHint,
-                        VoiceMode.deepseek => l10n.voiceModeDeepseekHint,
-                        VoiceMode.system => l10n.voiceModeSystemHint,
-                        VoiceMode.engine => remote ? l10n.voiceRemoteHint : l10n.voiceModeEngineHint,
-                        VoiceMode.cloud => l10n.voiceModeCloudHint,
-                      },
-                      trailing: SizedBox.square(
-                        dimension: 32,
-                        child: Icon(selected == mode ? AppIcons.radioOn : AppIcons.radioOff, size: 24),
-                      ),
-                      onTap: remote && mode == VoiceMode.engine && !ready
-                          ? null
-                          : () => unawaited(settings.setMode(mode, remote: host?.client)),
-                    ),
+              Semantics(
+                checked: selected == mode,
+                inMutuallyExclusiveGroup: true,
+                child: SettingsTile(
+                  key: ValueKey('voice-mode-${mode.name}'),
+                  title: voiceModeLabel(l10n, mode),
+                  subtitle: switch (mode) {
+                    VoiceMode.auto => l10n.voiceModeAutoHint,
+                    VoiceMode.deepseek => l10n.voiceModeDeepseekHint,
+                    VoiceMode.system => l10n.voiceModeSystemHint,
+                    VoiceMode.engine => remote ? l10n.voiceRemoteHint : l10n.voiceModeEngineHint,
+                    VoiceMode.cloud => l10n.voiceModeCloudHint,
+                  },
+                  trailing: SizedBox.square(
+                    dimension: 32,
+                    child: Icon(selected == mode ? AppIcons.radioOn : AppIcons.radioOff, size: 24),
                   ),
+                  onTap: remote && mode == VoiceMode.engine && !ready
+                      ? null
+                      : () => unawaited(settings.setMode(mode, remote: host?.client)),
+                ),
+              ),
           ],
         ),
         if (selected == VoiceMode.cloud) const _CloudAsrForm(),
         if (remote)
           RemoteSpeechSettings(key: ObjectKey(host?.client), host: host)
-        else SettingsSection(
+        else
+          SettingsSection(
             title: l10n.voiceModelSection,
             footer: Text(l10n.voiceModelFooter),
             children: const [VoiceModelCard()],
           ),
         SettingsSection(
-            title: l10n.speechLiveSection,
-            footer: Text(l10n.speechLiveFooter),
-            children: [const StreamingAsrModelCard()],
-          ),
+          title: l10n.speechLiveSection,
+          footer: Text(l10n.speechLiveFooter),
+          children: [const StreamingAsrModelCard()],
+        ),
         SettingsSection(
           title: l10n.speechCallSection,
           footer: Text(l10n.speechCallFooter),
@@ -218,13 +218,6 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
               segments: callPauseSegments(l10n),
               selected: call.pause,
               onChanged: (pause) => unawaited(calls.edit((saved) => saved.copyWith(pause: pause))),
-            ),
-            SettingsSwitchTile(
-              key: const ValueKey('speech-call-spoken'),
-              title: l10n.speechCallSpoken,
-              subtitle: l10n.speechCallSpokenHint,
-              value: call.spoken,
-              onChanged: (on) => unawaited(calls.edit((saved) => saved.copyWith(spoken: on))),
             ),
             SettingsSwitchTile(
               key: const ValueKey('speech-call-speaker'),

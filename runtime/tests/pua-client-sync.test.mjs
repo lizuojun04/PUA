@@ -123,7 +123,7 @@ test('an older push cannot replace the fresh live session list when opening F2',
 test('a fork has one public catalog ID before and after its first native submission', async t => {
   const root = await workspace(t);
   const session = {
-    ref: { backendId: 'codex', sessionId: 'native' }, cwd: '/w', status: 'idle', capabilities: {},
+    ref: { backendId: 'codex', sessionId: 'native' }, cwd: '/w', status: 'idle', capabilities: {fork:{fork:async anchor=>{assert.equal(anchor,'start-id');return {sessionId:'branch'};}}},
     subscribe: () => () => {}, history: async () => [], dispose: async () => {},
     submit: async () => ({ accepted: true }),
   };
@@ -135,12 +135,14 @@ test('a fork has one public catalog ID before and after its first native submiss
     codexBackend, claudeBackend: { id: 'claude' }, ACP_PRESETS: [],
   }) });
   try {
-    session.history = async () => [{ type:'user.message', text:'start' }, { type:'assistant.message', attemptId:'answer', text:'done' }];
+    session.history = async () => [{ type:'user.message', text:'start',anchor:'start-id' }, { type:'assistant.message', attemptId:'answer', text:'done' }];
     const parent = await hub.start({ backendId: 'codex', target: { kind: 'create', cwd: '/w' } });
     const { id } = await hub.organize('codex', 'native', {
       action: 'fork', value: 'forked',
     });
     await hub.close(parent);
+    session.ref.sessionId = id;
+    codexBackend.catalog.list = async () => [{id, title:{text:'forked'}, cwd:'/w'}];
     session.history = async () => [];
     const key = await hub.start({ backendId: 'codex', target: { kind: 'resume', sessionId: id, cwd: '/w' } });
     const rows = async () => (await hub.sessions('codex')).map(row => [row.id, row.title, row.running]);

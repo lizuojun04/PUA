@@ -152,7 +152,7 @@ List<ChatRow> deriveRows({
   List<UserQuestionRequest> questions = const [],
   List<PendingPrompt> pending = const [],
   bool running = false,
-  Set<String> autoAnswered = const {},
+  Set<String> answeredApprovals = const {},
   List<CommandNotice> commands = const [],
   List<TurnTrace> turns = const [],
   bool foldTurns = false,
@@ -405,7 +405,7 @@ List<ChatRow> deriveRows({
 
   final orphans = [
     for (final request in approvals)
-      if (!attached.contains(request.eventId) && !autoAnswered.contains(request.eventId)) ApprovalRow(request),
+      if (!attached.contains(request.eventId) && !answeredApprovals.contains(request.eventId)) ApprovalRow(request),
   ];
 
   rows.addAll(orphans);

@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../speech/voice_output_source.dart';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import 'speech_audio.dart';
 
 const speechVoiceKeys = VoiceSettingsKeys(
@@ -27,7 +29,6 @@ class SpeechVoiceSettingsController extends VoiceOutputSettingsController {
 final speechVoiceSettingsProvider = NotifierProvider<SpeechVoiceSettingsController, SpeechOutputSettings?>(
   SpeechVoiceSettingsController.new,
 );
-
 
 class CloudAsrSettings {
   const CloudAsrSettings({this.base = '', this.key = '', this.model = ''});
@@ -92,7 +93,6 @@ class CloudAsrController extends Notifier<CloudAsrSettings> {
 
 final cloudAsrProvider = NotifierProvider<CloudAsrController, CloudAsrSettings>(CloudAsrController.new);
 
-
 enum CallBackdrop { sea, image }
 
 enum CallVisual { ring, mono, glass }
@@ -100,7 +100,6 @@ enum CallVisual { ring, mono, glass }
 class CallSettings {
   const CallSettings({
     this.bargeIn = true,
-    this.spoken = true,
     this.speaker = true,
     this.backdrop = CallBackdrop.sea,
     this.image = '',
@@ -111,8 +110,6 @@ class CallSettings {
   });
 
   final bool bargeIn;
-
-  final bool spoken;
 
   final bool speaker;
   final CallBackdrop backdrop;
@@ -129,7 +126,6 @@ class CallSettings {
 
   CallSettings copyWith({
     bool? bargeIn,
-    bool? spoken,
     bool? speaker,
     CallBackdrop? backdrop,
     String? image,
@@ -139,7 +135,6 @@ class CallSettings {
     bool? background,
   }) => CallSettings(
     bargeIn: bargeIn ?? this.bargeIn,
-    spoken: spoken ?? this.spoken,
     speaker: speaker ?? this.speaker,
     backdrop: backdrop ?? this.backdrop,
     image: image ?? this.image,
@@ -168,7 +163,6 @@ class CallSettingsController extends Notifier<CallSettings> {
       if (json is! Map || !ref.mounted) return;
       state = CallSettings(
         bargeIn: json['bargeIn'] != false,
-        spoken: json['spoken'] != false,
         speaker: json['speaker'] != false,
         backdrop: CallBackdrop.values.asNameMap()[json['backdrop']] ?? CallBackdrop.sea,
         image: json['image'] is String ? json['image'] as String : '',
@@ -202,7 +196,6 @@ class CallSettingsController extends Notifier<CallSettings> {
       _key,
       jsonEncode({
         'bargeIn': next.bargeIn,
-        'spoken': next.spoken,
         'speaker': next.speaker,
         'backdrop': next.backdrop.name,
         'image': next.image,

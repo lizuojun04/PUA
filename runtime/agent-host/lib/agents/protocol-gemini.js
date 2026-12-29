@@ -1,4 +1,4 @@
-import { isObj, genId, nowSec, safeParseJsonObj, effortToBudget, budgetToEffort, pushMessage, normalizeFinishReason } from './protocol-shared.js';
+import { unsupportedTranslation, isObj, genId, nowSec, safeParseJsonObj, effortToBudget, budgetToEffort, pushMessage, normalizeFinishReason } from './protocol-shared.js';
 
 const GEMINI_STRIP_KEYS = new Set([
   '$schema', '$id', '$comment', '$defs', 'definitions',
@@ -75,10 +75,12 @@ export function decodeRequest(body, opts = {}) {
     for (const part of Array.isArray(content.parts) ? content.parts : []) {
       if (!isObj(part)) continue;
       if (part.thought === true) continue;
+      if (part.fileData || part.file_data || part.executableCode || part.codeExecutionResult) unsupportedTranslation('Gemini file or execution data');
       if (typeof part.text === 'string') {
         parts.push({ type: 'text', text: part.text });
       } else if (isObj(part.inlineData ?? part.inline_data)) {
         const inline = part.inlineData ?? part.inline_data;
+        if (!(inline.mimeType ?? inline.mime_type)?.startsWith('image/')) unsupportedTranslation('non-image inline data');
         parts.push({ type: 'image', mimeType: inline.mimeType ?? inline.mime_type ?? 'image/png', data: inline.data });
       } else if (isObj(part.functionCall)) {
         const fc = part.functionCall;
@@ -129,6 +131,8 @@ export function decodeRequest(body, opts = {}) {
   const tools = [];
   if (Array.isArray(body.tools)) {
     for (const toolGroup of body.tools) {
+      if (Object.keys(toolGroup ?? {}).some(key => !['functionDeclarations','function_declarations'].includes(key)))
+        unsupportedTranslation('Gemini built-in tool');
       const decls = toolGroup?.functionDeclarations ?? toolGroup?.function_declarations;
       if (!Array.isArray(decls)) continue;
       for (const decl of decls) {

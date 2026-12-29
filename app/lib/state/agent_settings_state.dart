@@ -126,8 +126,6 @@ class AgentChatDefaults {
 bool agentModeIsBypass(String? mode) =>
     mode == 'bypassPermissions' || mode == 'full-access' || mode == 'danger-full-access';
 
-String? agentBypassModeFor(List<AgentOption> modes) => modes.where((o) => agentModeIsBypass(o.id)).firstOrNull?.id;
-
 List<AgentOption> advertisedModes(List<String> ids) {
   final l10n = appL10n;
   return [

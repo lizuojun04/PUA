@@ -1,3 +1,5 @@
+import { readFile as readAttachment } from 'node:fs/promises';
+import { basename as attachmentName, extname as attachmentExtension } from 'node:path';
 import { notificationSettings } from './notifications.js';
 import { hasBackendUsage, showUsage } from './usage.js';
 import { defaultKeys, help } from './help.js';
@@ -5,7 +7,7 @@ import { availableAgent, english, effortLabel, permissionOption, nativeCommandHi
 import { hostNetwork } from './network.js';
 import { applyChannelEffort } from './channel-effort.js';
 import { form, field } from './form.js';
-import { sessionTool, sessionTools } from './session-tools.js';
+import { offered, sessionTool, sessionTools } from './session-tools.js';
 import { changeSession, sessionOptions } from './session-options.js';
 import { pickSession } from './catalog.js';
 import { previewImage } from './images.js';
@@ -23,6 +25,7 @@ const imageDateTime = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', tim
 
 import { commands } from '../agents/command-actions.js';
 export { commands };
+export const visibleCommands = app => Object.fromEntries(Object.entries(commands).filter(([name]) => offered(app, name)));
 
 export async function openTarget(app, t, open = false) {
   if (!open) return app.open(t);
@@ -238,7 +241,7 @@ export async function command(app, name, arg) {
     case 'details':
       return ui.send({ panel: name });
     case 'help':
-      return ui.ask({ title: 'Commands and shortcuts', view: { kind: 'tables', tables: help(commands, app.settings.keys) } });
+      return ui.ask({ title: 'Commands and shortcuts', view: { kind: 'tables', tables: help(visibleCommands(app), app.settings.keys) } });
     case 'settings':
     case 'theme':
     case 'titles':
@@ -291,7 +294,12 @@ export async function command(app, name, arg) {
       return ui.menu(
         'Attachments',
         grouped(
-          [option('Paste from clipboard', -1), option('Image path', -2)],
+          [
+            ...(!app.key || app.caps?.images ? [option('Paste from clipboard', -1), option('Image path', -2)] : []),
+            ...(app.caps?.audio ? [option('Send audio with prompt', -3)] : []),
+            ...(app.caps?.embeddedContext ? [option('Send embedded file with prompt', -4)] : []),
+            ...(app.caps?.additionalDirectories ? [option('New chat with additional directories', -5)] : []),
+          ],
           gallery.map(img => {
             const time = img.time ?? log.pictures.get(img.source)?.time;
             return option('Preview · ' + (img.name || img.id), img, time > 0 ? imageDateTime.format(time) : '');
@@ -302,6 +310,21 @@ export async function command(app, name, arg) {
           if (typeof i === 'object') return previewImage(app, gallery, i);
           if (i === -1) return app.clipboard();
           if (i === -2) return app.image(await ui.prompt('Image path', '~/'));
+          if (i === -5) {
+            const paths = await ui.prompt('Additional host directories · one absolute path per line');
+            const additionalDirectories = paths.split('\n').map(s => s.trim()).filter(Boolean);
+            if (additionalDirectories.length) return app.open({ agent: app.agent, cwd: app.cwd, additionalDirectories });
+            return;
+          }
+          if (i === -3 || i === -4) {
+            const path = await ui.prompt('Local file path');
+            const kind = i === -3 ? 'audio' : 'file';
+            const ext = attachmentExtension(path).slice(1).toLowerCase();
+            const mediaType = kind === 'audio' ? 'audio/' + ({ mp3: 'mpeg', m4a: 'mp4' }[ext] ?? ext) : 'application/octet-stream';
+            const text = await ui.prompt('Send ' + attachmentName(path) + ' with prompt');
+            const base64 = (await readAttachment(path)).toString('base64');
+            return app.send(text, true, [], [], [{ kind, name: attachmentName(path), mediaType, base64 }]);
+          }
           const { id } = images[i];
           app.removeImages(app.id, [id]);
           ui.send({ removeImage: id });

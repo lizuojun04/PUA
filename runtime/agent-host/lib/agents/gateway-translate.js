@@ -1,4 +1,4 @@
-import { TranslateError } from './protocol-shared.js';
+import { TranslateError, unsupportedTranslation } from './protocol-shared.js';
 import * as openai from './protocol-openai.js';
 import * as anthropic from './protocol-anthropic.js';
 import * as responses from './protocol-responses.js';
@@ -19,6 +19,8 @@ export function decodeRequest(protocol, body, opts = {}) {
 }
 
 export function encodeRequest(protocol, ir, opts = {}) {
+  if (['anthropic','gemini'].includes(protocol) && ir.messages.some(m => m.role === 'system' || m.role === 'developer'))
+    unsupportedTranslation('developer or interleaved system messages');
   const base = codec(protocol);
   return opts.provider?.encodeRequest ? opts.provider.encodeRequest(ir, opts, base) : base.encodeRequest(ir, opts);
 }

@@ -233,15 +233,13 @@ void main() {
     expect(h.host.answers, isEmpty);
   });
 
-  testWidgets('same Host replacement preserves explicit conversation auto approval', (tester) async {
+  testWidgets('same Host replacement waits for the current permission choice', (tester) async {
     final h = await _Harness.start(tester);
-    h.chat.setAutoApprove(true);
     await h.clients.single.close();
     await h.replace(tester, alreadyReady: true);
-    expect(h.state.autoApprove, isTrue);
     h.host.ask('approval', 'current');
     await h.flush(tester);
-    expect(h.host.answers.single['eventId'], 'current');
-    expect(h.host.answers.single['outcome'], {'kind': 'result', 'value': 'allowed-once'});
+    expect(h.host.answers, isEmpty);
+    expect(h.state.openApproval?.eventId, 'current');
   });
 }

@@ -1,4 +1,4 @@
-import { isObj, genId, nowSec, safeParseJsonObj, effortToBudget, budgetToEffort, extractText, pushMessage, normalizeFinishReason } from './protocol-shared.js';
+import { unsupportedTranslation, isObj, genId, nowSec, safeParseJsonObj, effortToBudget, budgetToEffort, extractText, pushMessage, normalizeFinishReason } from './protocol-shared.js';
 
 export function decodeRequest(body, opts = {}) {
   const system = [];
@@ -43,6 +43,8 @@ export function decodeRequest(body, opts = {}) {
           callIdToName.set(id, name);
           parts.push({ type: 'tool_call', id, name, arguments: JSON.stringify(argsObj), argsObj });
         } else if (block.type === 'tool_result') {
+          if (Array.isArray(block.content) && block.content.some(part => part?.type !== 'text'))
+            unsupportedTranslation('non-text tool result');
           const id = block.tool_use_id || '';
           const name = callIdToName.get(id);
           parts.push({
@@ -52,6 +54,8 @@ export function decodeRequest(body, opts = {}) {
             content: extractText(block.content),
             isError: Boolean(block.is_error),
           });
+        } else if (block.type !== 'thinking' && block.type !== 'redacted_thinking') {
+          unsupportedTranslation('content block ' + block.type);
         }
       }
     }
@@ -61,7 +65,7 @@ export function decodeRequest(body, opts = {}) {
   const tools = [];
   if (Array.isArray(body.tools)) {
     for (const t of body.tools) {
-      if (!isObj(t) || !t.name || !isObj(t.input_schema)) continue;
+      if (!t?.name || !isObj(t.input_schema) || (t.type && t.type !== 'custom')) unsupportedTranslation('tool ' + t?.type);
       tools.push({ name: t.name, description: t.description, parameters: t.input_schema });
     }
   }

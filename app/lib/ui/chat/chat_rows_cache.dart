@@ -39,7 +39,7 @@ class ChatRowsCache {
         listEquals(state.approvals, previous.approvals) &&
         listEquals(state.questions, previous.questions) &&
         listEquals(state.pending, previous.pending) &&
-        setEquals(state.autoAnswered, previous.autoAnswered) &&
+        setEquals(state.answeredApprovals, previous.answeredApprovals) &&
         listEquals(state.commands, previous.commands) &&
         listEquals(state.turns, previous.turns)) {
       reused = _reuseTail(previous.items, state.items, running: state.running);
@@ -58,7 +58,7 @@ class ChatRowsCache {
         questions: state.questions,
         pending: state.pending,
         running: state.running,
-        autoAnswered: state.autoAnswered,
+        answeredApprovals: state.answeredApprovals,
         commands: state.commands,
         turns: state.turns,
         foldTurns: foldTurns,

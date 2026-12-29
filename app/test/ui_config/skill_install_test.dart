@@ -1,13 +1,9 @@
 import 'dart:io';
 
-import 'package:dsh_app/runtime/runtime_bridge.dart';
-import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/ui_config/ui_config.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
-import 'skill_native_support.dart';
 
 void main() {
   late UiSkillBundle bundle;
@@ -66,77 +62,5 @@ void main() {
     root = tempRootfs(withHome: false);
     expect(await installUiSkill(root, bundle), UiSkillInstallResult.noHome);
     expect(Directory('${root.path}/root').existsSync(), isFalse);
-  });
-
-  test('installs each time the engine comes up', () async {
-    late SkillRuntime runtime;
-    final c = ProviderContainer(
-      overrides: [
-        localRuntimeProvider.overrideWith(() => runtime = SkillRuntime(RuntimePhase.installed)),
-        runtimeBridgeProvider.overrideWithValue(SkillFileBridge()),
-        uiRootfsResolverProvider.overrideWithValue(() async => root),
-        uiSkillBundleLoaderProvider.overrideWithValue(() async => bundle),
-      ],
-    );
-    addTearDown(c.dispose);
-    c.listen(uiSkillAutoInstallProvider, (_, _) {});
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(skillDir(root).existsSync(), isFalse, reason: 'not before the engine runs');
-
-    runtime.setPhase(RuntimePhase.starting);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    runtime.setPhase(RuntimePhase.running);
-    await until(() => c.read(uiSkillAutoInstallProvider) != null);
-    expect(c.read(uiSkillAutoInstallProvider), UiSkillInstallResult.installed);
-    expectInstalled(skillDir(root));
-
-    skillDir(root).deleteSync(recursive: true);
-    runtime.setPhase(RuntimePhase.stopping);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    runtime.setPhase(RuntimePhase.running);
-    await until(() => skillDir(root).existsSync() && File('${skillDir(root).path}/SKILL.md').existsSync());
-    await c.read(uiSkillAutoInstallProvider.notifier).running;
-    expectInstalled(skillDir(root));
-  });
-
-  group('remote', () {
-    late Directory home;
-    setUp(() => home = Directory.systemTemp.createTempSync('ui-skill-home-'));
-    tearDown(() => home.deleteSync(recursive: true));
-
-    Future<ProcessResult> sh(String script, Map<String, String> env) =>
-        Process.run('/bin/sh', ['-c', script], environment: env, includeParentEnvironment: false);
-
-    test('the SSH script writes the skill under \$DSH_HOME, byte for byte', () async {
-      final r = await sh(uiSkillShellScript(bundle), {'DSH_HOME': '${home.path}/dsh', 'PATH': '/usr/bin:/bin'});
-      expect(r.exitCode, 0, reason: '${r.stderr}');
-      expect(r.stdout, contains('DSHAPP skill=installed'));
-      expectInstalled(Directory('${home.path}/dsh/skills/pua-ui'));
-    });
-
-    test('without DSH_HOME it uses ~/.dsh, and leaves a folder the person took over', () async {
-      final env = {'HOME': home.path, 'PATH': '/usr/bin:/bin'};
-      expect((await sh(uiSkillShellScript(bundle), env)).exitCode, 0);
-      final dir = Directory('${home.path}/.dsh/skills/pua-ui');
-      expectInstalled(dir);
-      final skill = File('${dir.path}/SKILL.md');
-      skill.writeAsStringSync(
-        skill.readAsStringSync().replaceFirst(RegExp(r'^# pua:managed.*\n', multiLine: true), ''),
-      );
-      File('${dir.path}/schema.json').writeAsStringSync('{}');
-      final r = await sh(uiSkillShellScript(bundle), env);
-      expect(r.stdout, contains('DSHAPP skill=user-owned'));
-      expect(File('${dir.path}/schema.json').readAsStringSync(), '{}');
-    });
-
-    test('the message for other hosts carries the working files', () {
-      final prompt = uiSkillInstallPrompt(bundle);
-      expect(prompt, contains(r'$DSH_HOME/skills/pua-ui/'));
-      for (final path in ['SKILL.md', 'schema.json', 'scripts/check.mjs']) {
-        expect(prompt, contains('文件 `$path`：'));
-        expect(prompt, contains(bundle.files[path]!.trimRight()));
-      }
-      expect(prompt, isNot(contains('examples/full.json')));
-    });
   });
 }

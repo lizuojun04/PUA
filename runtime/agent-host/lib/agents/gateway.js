@@ -798,7 +798,7 @@ export function createChannelGateway({
               thoughtSignatureStore,
               omitStreamOptions,
               legacyMaxTokens,
-              passReasoningEffort: Boolean(cand.channel?.passReasoningEffort),
+              passReasoningEffort: cand.channel?.passReasoningEffort,
             });
             ir = resObj.ir;
             outgoingBody = JSON.stringify(resObj.body);

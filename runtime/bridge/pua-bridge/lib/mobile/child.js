@@ -171,6 +171,11 @@ function sessionDispatcher(ctx, send) {
         controller().cancel({ sessionId });
         for (const settle of item.pending.values()) settle(null);
         return { outcome: 'confirmed' };
+      case 'fork': {
+        const result = await controller().fork({ sessionId, atSeq: msg.atSeq });
+        await controller().rename({ sessionId: result.sessionId, title: msg.title });
+        return result;
+      }
       case 'rename': return controller().rename({ sessionId, title: msg.title });
       case 'answer': return item.pending.get(msg.requestId)?.(msg.value);
       case 'models': {

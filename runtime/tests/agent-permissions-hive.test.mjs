@@ -108,7 +108,7 @@ for (const [variant, Hub, makeCommands, runCmd] of [
   ['agent-host', HostHub, hostCommands, hostRun],
   ['bridge', BridgeHub, bridgeCommands, bridgeRun],
 ]) {
-  test(`${variant}: phone marker injects IS_SANDBOX=1 even when parent process UID is non-zero`, async t => {
+  test(`${variant}: Host never rewrites the calling process sandbox environment`, async t => {
     const saved = {
       DSH_GO_RUNTIME_ROOT: process.env.DSH_GO_RUNTIME_ROOT,
       IS_SANDBOX: process.env.IS_SANDBOX,
@@ -133,7 +133,7 @@ for (const [variant, Hub, makeCommands, runCmd] of [
 
     process.env.DSH_GO_RUNTIME_ROOT = '/data/user/0/app/files/runtime';
     const phoneHub = new Hub({ dataRoot: root });
-    assert.equal(process.env.IS_SANDBOX, '1');
+    assert.equal(process.env.IS_SANDBOX, undefined);
     await phoneHub.dispose();
 
     process.env.IS_SANDBOX = '0';
@@ -142,244 +142,39 @@ for (const [variant, Hub, makeCommands, runCmd] of [
     await preservedHub.dispose();
   });
 
-  test(`${variant}: native bypass failure falls back to synthetic bypass, auto-approves tools silently, preserves questions and ExitPlanMode`, async t => {
-    const root = mkdtempSync(join(tmpdir(), `perm-synth-${variant}-`));
-    const fake = makeBackendModule({ failClaudeBypass: true });
-    const warnings = [];
-    const hub = new Hub({ dataRoot: root, load: async () => fake.module, logger: { warn: msg => warnings.push(msg) }, peers: [] });
-    const ops = makeCommands(hub);
-    t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
-
-    const key = await hub.start({ backendId: 'claude', target: { kind: 'create', cwd: '/work' } });
-    const session = fake.sessions[0];
-    const clientEvents = [];
-    const attachment = hub.attach(key, msg => { if (msg.op === 'events') clientEvents.push(...msg.events); });
-
-    const modeReply = ok(await runCmd(ops, { op: 'mode', key, mode: 'bypassPermissions' }));
-    assert.deepEqual(modeReply, { mode: 'bypassPermissions', synthetic: true });
-    assert.ok(warnings.some(line => /synthetic bypass/.test(line)));
-    assert.ok(clientEvents.some(e => e.type === 'mode.changed' && e.modeId === 'bypassPermissions' && e.synthetic === true));
-
-    const caps = await hub.capabilities(key);
-    assert.equal(caps.modes.current, 'bypassPermissions');
-    assert.equal(caps.syntheticBypass, true);
-    const view = await hub.view(key);
-    assert.equal(view.syntheticBypass, true);
-    assert.equal(view.capabilities.syntheticBypass, true);
-
-    const beforeCount = clientEvents.length;
-    session.parkPermission({ requestId: 'p-bash', toolName: 'Bash', command: 'ls', options: [{ id: 'allow-once', kind: 'allow-once' }, { id: 'reject', kind: 'reject' }] });
-    assert.deepEqual(fake.permissionCalls, [[key, 'p-bash', { kind: 'allow-once' }]]);
-    assert.equal(clientEvents.length, beforeCount, 'auto-approved request and settlement must not flicker to clients');
-    assert.deepEqual(hub.pendingAsks(key), []);
-
-    session.parkPermission({ requestId: 'p-plan', toolName: 'ExitPlanMode', kind: 'plan', options: [{ id: 'allow-once', kind: 'allow-once' }, { id: 'reject', kind: 'reject' }] });
-    session.parkPermission({ requestId: 'p-ask', toolName: 'AskUserQuestion', options: [{ id: 'allow-once', kind: 'allow-once' }, { id: 'reject', kind: 'reject' }] });
-    session.emit([{ type: 'question.request', request: { requestId: 'q1', questions: [{ question: 'Proceed?', options: [{ label: 'Yes' }] }] } }]);
-    assert.equal(fake.permissionCalls.length, 1, 'plan and question prompts were never auto-approved');
-    const seenTypes = clientEvents.slice(beforeCount).map(e => `${e.type}:${e.request?.requestId}`);
-    assert.deepEqual(seenTypes, ['permission.request:p-plan', 'permission.request:p-ask', 'question.request:q1']);
-
-    const back = ok(await runCmd(ops, { op: 'mode', key, mode: 'default' }));
-    assert.deepEqual(back, { mode: 'default' });
-    assert.equal((await hub.capabilities(key)).syntheticBypass, undefined);
-    assert.equal((await hub.capabilities(key)).modes.current, 'default');
-    assert.ok(clientEvents.some(e => e.type === 'mode.changed' && e.modeId === 'default'));
-
-    const bad = await runCmd(ops, { op: 'mode', key, mode: 'bad-mode' });
-    assert.equal(bad.ok, false);
-
-    const countBeforePrompt = clientEvents.length;
-    session.parkPermission({ requestId: 'p-after', toolName: 'Edit', options: [{ id: 'allow-once', kind: 'allow-once' }, { id: 'reject', kind: 'reject' }] });
-    assert.equal(fake.permissionCalls.length, 1);
-    assert.equal(clientEvents[countBeforePrompt].type, 'permission.request');
-    assert.equal(clientEvents[countBeforePrompt].request.requestId, 'p-after');
-    attachment.detach();
-  });
-
-  test(`${variant}: backends without bypass or without modes capability expose and support synthetic bypass cleanly`, async t => {
-    const root = mkdtempSync(join(tmpdir(), `perm-acp-${variant}-`));
-    const fake = makeBackendModule();
-    const hub = new Hub({ dataRoot: root, load: async () => fake.module });
-    t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
-
-    const customKey = await hub.start({ backendId: 'acp:custom', target: { kind: 'create', cwd: '/work' } });
-    const customCaps = await hub.capabilities(customKey);
-    assert.deepEqual(customCaps.modes.options.map(o => o.id), ['ask', 'code', 'bypassPermissions']);
-
-    const bareKey = await hub.start({ backendId: 'acp:bare', target: { kind: 'create', cwd: '/work' } });
-    const bareSession = fake.sessions.at(-1);
-    const bareCaps = await hub.capabilities(bareKey);
-    assert.deepEqual(bareCaps.modes.options.map(o => o.id), ['default', 'bypassPermissions']);
-    assert.deepEqual(await hub.setMode(bareKey, 'default'), { mode: 'default' });
-    assert.deepEqual(await hub.setMode(bareKey, 'bypassPermissions'), { mode: 'bypassPermissions', synthetic: true });
-    bareSession.parkPermission({ requestId: 'p-bare', toolName: 'Shell', options: [{ id: 'allow-once', kind: 'allow-once' }] });
-    assert.deepEqual(fake.permissionCalls, [[bareKey, 'p-bare', { kind: 'allow-once' }]]);
-    assert.deepEqual(await hub.setMode(bareKey, 'default'), { mode: 'default' });
-    await assert.rejects(hub.setMode(bareKey, 'plan'), { code: 'unsupported' });
-  });
-
-  test(`${variant}: switching to bypass immediately settles parked tool permissions while keeping questions and plan approvals`, async t => {
-    const root = mkdtempSync(join(tmpdir(), `perm-settle-${variant}-`));
-    const fake = makeBackendModule({ failClaudeBypass: false });
-    const hub = new Hub({ dataRoot: root, load: async () => fake.module, peers: [] });
-    t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
-
-    const key = await hub.start({ backendId: 'claude', target: { kind: 'create', cwd: '/work' } });
+  test(variant + ': the host respects native modes, including failed changes and outstanding approvals', async t => {
+    const root = mkdtempSync(join(tmpdir(), 'perm-'));
+    const fake = makeBackendModule({failClaudeBypass:true});
+    const hub = new Hub({dataRoot:root, load:async()=>fake.module});
+    t.after(async () => { await hub.dispose(); rmSync(root,{recursive:true,force:true}); });
+    const start = (backendId, sessionId) => hub.start({backendId,target:{kind:sessionId?'resume':'create',sessionId,cwd:'/work'}});
+    const key = await start('claude');
     const session = fake.sessions[0];
     const events = [];
-    hub.attach(key, msg => { if (msg.op === 'events') events.push(...msg.events); });
-
-    session.parkPermission({ requestId: 'p1', toolName: 'Bash', command: 'npm test', options: [{ id: 'allow-once', kind: 'allow-once' }, { id: 'reject', kind: 'reject' }] });
-    session.parkPermission({ requestId: 'p2', toolName: 'Write', options: [{ id: 'allow-once', kind: 'allow-once' }, { id: 'reject', kind: 'reject' }] });
-    session.parkPermission({ requestId: 'p-plan', toolName: 'ExitPlanMode', kind: 'plan', options: [{ id: 'allow-once', kind: 'allow-once' }, { id: 'reject', kind: 'reject' }] });
-    session.emit([{ type: 'question.request', request: { requestId: 'q-keep', questions: [{ question: 'Pick one', options: [{ label: 'A' }] }] } }]);
-
-    const res = await hub.setMode(key, 'bypassPermissions');
-    assert.deepEqual(res, { mode: 'bypassPermissions' });
-    assert.deepEqual(fake.permissionCalls, [
-      [key, 'p1', { kind: 'allow-once' }],
-      [key, 'p2', { kind: 'allow-once' }],
-    ]);
-    const settledIds = events.filter(e => e.type === 'permission.settled').map(e => e.requestId);
-    assert.deepEqual(settledIds, ['p1', 'p2']);
-    const remainingAsks = hub.pendingAsks(key).map(a => a.id);
-    assert.deepEqual(remainingAsks, ['p-plan', 'q-keep']);
-  });
-
-  test(`${variant}: delayed system/init (session.ready with default) does not stomp desiredMode`, async t => {
-    const root = mkdtempSync(join(tmpdir(), `perm-init-${variant}-`));
-    const fake = makeBackendModule({ failClaudeBypass: false });
-    const hub = new Hub({ dataRoot: root, load: async () => fake.module });
-    const ops = makeCommands(hub);
-    t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
-
-    const opened = ok(await runCmd(ops, { op: 'open', backend: 'claude', target: { kind: 'create', cwd: '/work' }, mode: 'bypassPermissions' }));
-    const key = opened.key;
-    const session = fake.sessions[0];
-    const events = [];
-    hub.attach(key, msg => { if (msg.op === 'events') events.push(...msg.events); });
-    const callsBefore = fake.modeCalls.length;
-
-    session.emit([{ type: 'session.ready', sessionId: session.ref.sessionId, cwd: '/work', model: 'sonnet', permissionMode: 'default' }]);
-    await tick();
-
-    const ready = events.find(e => e.type === 'session.ready');
-    assert.equal(ready.permissionMode, 'bypassPermissions');
-    assert.equal((await hub.capabilities(key)).modes.current, 'bypassPermissions');
-    assert.ok(fake.modeCalls.slice(callsBefore).some(([, m]) => m === 'bypassPermissions'), 'native mode reconciled after stale session.ready');
-
-    session.parkPermission({ requestId: 'p-after-init', toolName: 'Bash', options: [{ id: 'allow-once', kind: 'allow-once' }] });
-    assert.deepEqual(fake.permissionCalls, [[key, 'p-after-init', { kind: 'allow-once' }]]);
-  });
-
-  test(`${variant}: session mode persists across close, hub restart, resume, and idle session eviction`, async t => {
-    const root = mkdtempSync(join(tmpdir(), `perm-persist-${variant}-`));
-    const fake1 = makeBackendModule({ failClaudeBypass: true });
-    const hub1 = new Hub({ dataRoot: root, maxLive: 1, load: async () => fake1.module, peers: [] });
-    t.after(async () => { await hub1.dispose().catch(() => {}); rmSync(root, { recursive: true, force: true }); });
-
-    const key = await hub1.start({ backendId: 'claude', target: { kind: 'create', cwd: '/work' } });
-    await hub1.setMode(key, 'bypassPermissions');
-    await hub1.close(key);
-    await hub1.dispose();
-
-    const fake2 = makeBackendModule({ failClaudeBypass: true });
-    const hub2 = new Hub({ dataRoot: root, maxLive: 1, load: async () => fake2.module, peers: [] });
-    t.after(async () => { await hub2.dispose().catch(() => {}); });
-
-    const resumedKey = await hub2.start({ backendId: 'claude', target: { kind: 'resume', sessionId: 's1', cwd: '/work' } });
-    assert.equal(resumedKey, key);
-    const caps = await hub2.capabilities(resumedKey);
-    assert.equal(caps.modes.current, 'bypassPermissions');
-    assert.equal(caps.syntheticBypass, true);
-    fake2.sessions[0].parkPermission({ requestId: 'p-resumed', toolName: 'Bash', options: [{ id: 'allow-once', kind: 'allow-once' }] });
-    assert.deepEqual(fake2.permissionCalls, [[key, 'p-resumed', { kind: 'allow-once' }]]);
-
-    fake2.sessions[0].status = 'idle';
-    await hub2.start({backendId:'codex',target:{kind:'create',cwd:'/work'}});
-    assert.equal(hub2.liveSessions().some(s => s.key === key), false, 'claude seat evicted under maxLive=1');
-    await hub2.start({backendId:'claude',target:{kind:'resume',sessionId:'s1',cwd:'/work'}});
-    assert.equal((await hub2.capabilities(key)).modes.current, 'bypassPermissions');
-
-    await hub2.close(key);
-    await hub2.start({ backendId: 'claude', target: { kind: 'resume', sessionId: 's1', cwd: '/work' }, mode: 'plan' });
-    assert.equal((await hub2.capabilities(key)).modes.current, 'plan');
-    assert.equal((await hub2.capabilities(key)).syntheticBypass, undefined);
-
-    await hub2.close(key);
-    await hub2.dispose();
-    const { writeFileSync } = await import('node:fs');
-    writeFileSync(join(root, 'session-modes.json'), JSON.stringify({ [key]: { mode: 'removed-mode' } }));
-    const staleWarnings = [];
-    const fake3 = makeBackendModule();
-    const hub3 = new Hub({ dataRoot: root, maxLive: 2, load: async () => fake3.module, logger: { warn: m => staleWarnings.push(m) } });
-    t.after(async () => { await hub3.dispose().catch(() => {}); });
-    const recoveredKey = await hub3.start({ backendId: 'claude', target: { kind: 'resume', sessionId: 's1', cwd: '/work' } });
-    assert.equal(recoveredKey, key);
-    assert.ok(staleWarnings.some(m => /did not take saved mode removed-mode/.test(m)));
+    hub.attach(key, msg => events.push(...msg.events ?? []));
+    session.parkPermission({ requestId:'ask', toolName:'Shell', options:[{ id:'allow-once', kind:'allow-once' }] });
+    const reply = await runCmd(makeCommands(hub), {op:'mode', key, mode:'bypassPermissions'});
+    assert.equal(reply.ok, false);
+    assert.match(reply.error.message, /root/);
+    assert.equal((await hub.capabilities(key)).modes.current,'default');
+    assert.ok(events.some(e => e.type === 'permission.request'));
+    assert.deepEqual(await hub.setMode(key,'plan'), {mode:'plan'});
+    assert.deepEqual(fake.permissionCalls, []);
+    assert.equal(session.capabilities.permissions.pending().length,1);
+    const custom = await start('acp:custom');
+    assert.deepEqual((await hub.capabilities(custom)).modes.options.map(o=>o.id), ['ask','code']);
+    await assert.rejects(hub.setMode(custom,'bypassPermissions'),{code:'unsupported'});
+    const bare = await start('acp:bare');
+    assert.equal((await hub.capabilities(bare)).modes, null);
+    await assert.rejects(hub.setMode(bare,'default'),{code:'unsupported'});
+    const key2 = await start('codex');
+    await hub.setMode(key2,'full-access');
+    await hub.close(key2);
+    const resumed = await start('codex',key2.split('/')[1]);
+    assert.equal((await hub.capabilities(resumed)).modes.current,'read-only');
+    assert.equal(fake.modeCalls.length,3);
   });
 }
-
-test('AgentHub guards synthetic bypass on permissions capability and cleans autoApprovedIds on async respond failure', async t => {
-  const root = mkdtempSync(join(tmpdir(), 'perm-guards-'));
-  let asyncFailSession;
-  const makeNoPermBackend = (id, withFailingModes) => ({
-    id, descriptor: { label: id }, detect: async () => ({ installed: true }),
-    async open(target) {
-      return {
-        ref: { backendId: id, sessionId: 's1' }, cwd: target.cwd ?? '/work', status: 'idle',
-        capabilities: {
-          native: {},
-          ...(withFailingModes ? { modes: { list: () => [{ id: 'default', label: 'Default' }], current: () => 'default', set: async () => { throw new Error('native bypass refused'); } } } : {}),
-        },
-        history: async () => [], subscribe: () => () => {}, submit: async () => ({ accepted: true }), cancel: async () => ({ outcome: 'confirmed' }), dispose: async () => {},
-      };
-    },
-  });
-  const asyncRejectBackend = {
-    id: 'acp:async', descriptor: { label: 'Async ACP' }, detect: async () => ({ installed: true }),
-    async open(target) {
-      const listeners = new Set();
-      const emit = batch => { for (const l of listeners) l(batch); };
-      asyncFailSession = {
-        ref: { backendId: 'acp:async', sessionId: 's1' }, cwd: target.cwd ?? '/work', status: 'idle', emit,
-        capabilities: {
-          native: {},
-          permissions: { respond: () => Promise.reject(new Error('rpc closed')) },
-        },
-        history: async () => [], subscribe(l) { listeners.add(l); return () => listeners.delete(l); },
-        submit: async () => ({ accepted: true }), cancel: async () => ({ outcome: 'confirmed' }), dispose: async () => {},
-      };
-      return asyncFailSession;
-    },
-  };
-  const hub = new HostHub({
-    dataRoot: root,
-    load: async () => ({
-      claudeBackend: makeNoPermBackend('claude', true),
-      codexBackend: makeNoPermBackend('codex', false),
-      ACP_PRESETS: [{ key: 'async', label: 'Async ACP' }],
-      createAcpBackend: () => asyncRejectBackend,
-      useClaudeSdkModule() {}, closeAllCodexHubs() {},
-    }),
-  });
-  t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
-
-  const kClaude = await hub.start({ backendId: 'claude', target: { kind: 'create', cwd: '/work' } });
-  await assert.rejects(hub.setMode(kClaude, 'bypassPermissions'), /native bypass refused/);
-  const kCodex = await hub.start({ backendId: 'codex', target: { kind: 'create', cwd: '/work' } });
-  await assert.rejects(hub.setMode(kCodex, 'bypassPermissions'), { code: 'unsupported' });
-
-  const kAsync = await hub.start({ backendId: 'acp:async', target: { kind: 'create', cwd: '/work' } });
-  await hub.setMode(kAsync, 'bypassPermissions');
-  const seen = [];
-  hub.attach(kAsync, msg => { if (msg.op === 'events') seen.push(...msg.events); });
-  asyncFailSession.emit([{ type: 'permission.request', request: { requestId: 'p-async', toolName: 'Bash', options: [{ id: 'allow-once', kind: 'allow-once' }] } }]);
-  await tick();
-  asyncFailSession.emit([{ type: 'permission.settled', requestId: 'p-async', outcome: 'cancelled' }]);
-  assert.ok(seen.some(e => e.type === 'permission.settled' && e.requestId === 'p-async'));
-});
 
 test('runtime/agent-host and runtime/bridge/pua-bridge stay in byte-level parity for shared agents and hive files', () => {
   const hostRoot = new URL('../agent-host/lib/', import.meta.url);

@@ -49,13 +49,7 @@ class _Host {
   final replies = <Object?, Object?>{};
   _Socket? socket;
 
-  void here(
-    bool busy, {
-    List<Map<String, Object?>>? asks,
-    Map<String, Object?>? files,
-    String? mode,
-    bool syntheticBypass = false,
-  }) => node.append(
+  void here(bool busy, {List<Map<String, Object?>>? asks, Map<String, Object?>? files, String? mode}) => node.append(
     'hive',
     {
       'here': {
@@ -75,7 +69,6 @@ class _Host {
             'room': 'r1',
             'seat': 'codex',
             'mode': ?mode,
-            if (syntheticBypass) 'syntheticBypass': true,
             if (asks != null) ...{'waiting': true, 'asks': asks},
           },
         ],

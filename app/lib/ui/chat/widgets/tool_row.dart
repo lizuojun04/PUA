@@ -56,10 +56,8 @@ class ToolRow extends StatefulWidget {
     super.key,
     required this.item,
     required this.onRespond,
-    this.onAllowAll,
-    this.onAllowAlways,
-    this.onAllowForSession,
-    this.autoAnswered = const {},
+    this.onOption,
+    this.answeredApprovals = const {},
     this.onOpenSubagent,
     this.loadDetail,
     this.card = ToolCardPlacement.inline,
@@ -70,13 +68,9 @@ class ToolRow extends StatefulWidget {
 
   final ToolCardPlacement card;
 
-  final ApprovalAllowAll? onAllowAll;
+  final ApprovalOptionResponder? onOption;
 
-  final ApprovalAllowAll? onAllowAlways;
-
-  final ApprovalAllowForSession? onAllowForSession;
-
-  final Set<String> autoAnswered;
+  final Set<String> answeredApprovals;
 
   final SubagentOpener? onOpenSubagent;
   final Future<ToolChatItem> Function(String, String)? loadDetail;
@@ -149,8 +143,8 @@ class _ToolRowState extends State<ToolRow> {
     }
     final expanded = _expandedFor(v);
     final request = widget.item.pendingApproval;
-    final auto = request != null && widget.autoAnswered.contains(request.eventId);
-    final pending = auto ? null : request;
+    final answering = request != null && widget.answeredApprovals.contains(request.eventId);
+    final pending = answering ? null : request;
     final opener = widget.onOpenSubagent;
     final child = opener == null ? null : subagentIdOf(widget.item, v);
     _onHeaderTap = () {
@@ -166,7 +160,7 @@ class _ToolRowState extends State<ToolRow> {
     final title = expanded && widget.card == ToolCardPlacement.inline && v.pluginView is DshUiParsed
         ? null
         : v.pluginTitle;
-    final kind = _trailKind(v, auto);
+    final kind = _trailKind(v, answering);
     final phone = v.phoneResult;
     final heading = (
       name: v.name,
@@ -219,14 +213,7 @@ class _ToolRowState extends State<ToolRow> {
             padding: const EdgeInsets.only(top: 4, bottom: 4),
             child: StreamFadeIn(
               key: ValueKey(pending.eventId),
-              child: ApprovalCard(
-                request: pending,
-                view: v,
-                onRespond: widget.onRespond,
-                onAllowAll: widget.onAllowAll,
-                onAllowAlways: pending.offersAllowAlways ? widget.onAllowAlways : null,
-                onAllowForSession: widget.onAllowForSession,
-              ),
+              child: ApprovalCard(request: pending, view: v, onRespond: widget.onRespond, onOption: widget.onOption),
             ),
           ),
       ],
@@ -387,10 +374,10 @@ class _FluidTrailState extends State<_FluidTrail> {
   }
 }
 
-String _trailKind(ToolView view, bool autoAllowing) => switch (view.item.status) {
+String _trailKind(ToolView view, bool responding) => switch (view.item.status) {
   _ when view.phoneResult != null => 'phone',
   ToolStatus.streaming || ToolStatus.running => 'spinner',
-  ToolStatus.awaitingApproval when autoAllowing => 'spinner',
+  ToolStatus.awaitingApproval when responding => 'spinner',
   ToolStatus.failed when view.sandboxBlocked => 'empty',
   ToolStatus.succeeded when view.diffCounts == null => 'empty',
   final status => status.name,
@@ -706,10 +693,8 @@ class ToolGroup extends StatefulWidget {
     super.key,
     required this.tools,
     required this.onRespond,
-    this.onAllowAll,
-    this.onAllowAlways,
-    this.onAllowForSession,
-    this.autoAnswered = const {},
+    this.onOption,
+    this.answeredApprovals = const {},
     this.onOpenSubagent,
     this.loadDetail,
     this.live = false,
@@ -718,10 +703,8 @@ class ToolGroup extends StatefulWidget {
   final List<ToolChatItem> tools;
   final bool live;
   final ApprovalResponder onRespond;
-  final ApprovalAllowAll? onAllowAll;
-  final ApprovalAllowAll? onAllowAlways;
-  final ApprovalAllowForSession? onAllowForSession;
-  final Set<String> autoAnswered;
+  final ApprovalOptionResponder? onOption;
+  final Set<String> answeredApprovals;
   final SubagentOpener? onOpenSubagent;
   final Future<ToolChatItem> Function(String, String)? loadDetail;
 
@@ -765,10 +748,8 @@ class _ToolGroupState extends State<ToolGroup> {
     key: ValueKey(tool.key),
     item: tool,
     onRespond: widget.onRespond,
-    onAllowAll: widget.onAllowAll,
-    onAllowAlways: tool.pendingApproval?.offersAllowAlways == true ? widget.onAllowAlways : null,
-    onAllowForSession: widget.onAllowForSession,
-    autoAnswered: widget.autoAnswered,
+    onOption: widget.onOption,
+    answeredApprovals: widget.answeredApprovals,
     onOpenSubagent: widget.onOpenSubagent,
     loadDetail: widget.loadDetail,
   );

@@ -19,7 +19,7 @@ export function trackMaintenance(backend, job, events) {
 
 export function resting(live) {
   return live.session.status === 'idle' && !live.commands.busy && !live.activeTurn && !live.cancellation &&
-    !live.queue.length && !live.nativePending && !live.asks.list().length && !live.pendingPermissions.size && !live.autoApprovedIds.size &&
+    !live.queue.length && !live.nativePending && !live.asks.list().length && !live.pendingPermissions.size &&
     ![...live.submissions.values()].some(s => s.receipt.state === 'received');
 }
 
@@ -40,26 +40,22 @@ async function resume(live, current, receive, restore) {
     if (!live.created || live.firstInput || live.submissions.size ||
         !bundledPlugins.get(live.backendId)?.services.canRecreate?.(error)) throw error;
     next = await live.reopen({ kind: 'create', cwd });
-    live.branch.rebound = true;
+    live.rebound = true;
   }
   try {
-    if (!live.branch.rebound && next.ref.sessionId !== sessionId) throw new Error('The agent returned a different session');
+    if (!live.rebound && next.ref.sessionId !== sessionId) throw new Error('The agent returned a different session');
     if (!current(live)) return await next.dispose();
     let buffered = [];
     const off = next.subscribe(batch => buffered ? buffered.push(batch) : receive(live, batch));
     const history = await next.history();
     if (!current(live)) { off(); return await next.dispose(); }
     const last = history.reduce((max, event) => Math.max(max, event.seq ?? -Infinity), -Infinity);
-    live.titles.close();
     live.commands.close();
     live.session = next;
     live.unsubscribe = off;
     live.instructionFiles.clear();
     live.tellsContext = false;
     live.contextReads++;
-    live.autoApprove = false;
-    live.syntheticBypass = false;
-    live.desiredMode = undefined;
     for (const batch of buffered) {
       const fresh = batch.filter(e => e.seq === undefined || e.seq > last);
       if (fresh.length) receive(live, fresh);
@@ -80,7 +76,7 @@ export async function replaceSessions({ lives, current, receive, restore, retire
     for (const live of lives) {
       if (!current(live)) continue;
       const { effort, models } = live.session.capabilities;
-      saved.set(live, { mode: live.desiredMode, model: models?.current().model, effort: effort?.current() });
+      saved.set(live, { mode: live.session.capabilities.modes?.current(), model: models?.current().model, effort: effort?.current() });
       live.unsubscribe();
       live.unsubscribe = undefined;
       await live.session.dispose();

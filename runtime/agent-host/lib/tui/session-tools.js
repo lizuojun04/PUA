@@ -7,6 +7,28 @@ import { Transcript } from './transcript.js';
 
 export { sessionTools } from '../agents/command-actions.js';
 
+export function offered(app, name) {
+  const caps = app.caps;
+  if (name === 'fork' || name === 'rename') return !!caps?.actions?.includes(name);
+  if (!caps) return !['init', 'compact', 'goal', 'account'].includes(name);
+  switch (name) {
+    case 'init':
+    case 'compact':
+    case 'account': return !!caps[name];
+    case 'goal': return !!caps.goals;
+    case 'workers': return caps.tasks || caps.subagents || app.log?.workers?.size > 0;
+    case 'permissions': return !!caps.modes?.options?.length;
+    case 'effort': return !!(caps.effort?.levels?.length ||
+      (app.current?.activeChannel && app.current?.features?.channelEffortLevels?.length));
+    case 'model': return !!(caps.models?.options?.length || caps.catalogPending || offered(app, 'effort'));
+    case 'servers':
+    case 'skills':
+    case 'instructions': return !!caps.inventory;
+    default: return true;
+  }
+}
+
+
 async function uploadFile(app, input) {
   const path = resolve(homedir(), input.replace(/^~\//, ''));
   const file = await open(path, 'r');

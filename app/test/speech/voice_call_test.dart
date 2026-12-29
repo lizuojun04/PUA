@@ -29,7 +29,6 @@ class _Rig {
     FakeCloud? cloud,
     FakeOut Function()? makeVoice,
     bool noRecognizer = false,
-    bool verbatim = false,
     CallStart start = CallStart.ok,
     bool bargeIn = true,
     Duration confirmAfter = const Duration(milliseconds: 60),
@@ -42,17 +41,15 @@ class _Rig {
     call = VoiceCallController(
       audio: audio,
       conversation: conversation,
-      verbatimInput: () => verbatim,
       recognizer: () async => noRecognizer ? null : (pick != null ? await pick!() : (next ?? this.cloud)),
       voice: () {
         final out = makeVoice?.call() ?? FakeOut();
         outs.add(out);
         return out;
       },
-      choices: () async => (bargeIn: bargeIn, speaker: true, spokenHint: '（语音通话）', pause: pause),
+      choices: () async => (bargeIn: bargeIn, speaker: true, pause: pause),
       keepInBackground: () async => background,
       callTitle: title,
-      cutNote: (heard) => '（被打断在：$heard）',
       thinkingCue: () async => cues++,
       confirmAfter: confirmAfter,
       cueAfter: cueAfter,
@@ -125,7 +122,7 @@ void main() {
     rig.call.dispose();
   });
 
-  test('a turn: heard, sent with the hint once, the reply read as it grows', () async {
+  test('a turn: heard, sent verbatim, the reply read as it grows', () async {
     final rig = _Rig();
     await rig.call.start();
     expect(rig.call.phase, CallPhase.listening);
@@ -137,7 +134,7 @@ void main() {
     await pumpEventQueue();
     expect(rig.call.phase, CallPhase.thinking);
     expect(rig.call.heard, '今天天气怎么样');
-    expect(rig.conversation.sent, ['（语音通话）\n今天天气怎么样']);
+    expect(rig.conversation.sent, ['今天天气怎么样']);
 
     rig.conversation.reply('北京晴，');
     expect(rig.outs, hasLength(1));
@@ -157,10 +154,9 @@ void main() {
 
   Future<_Rig> speaking({
     Duration confirmAfter = const Duration(milliseconds: 60),
-    bool verbatim = false,
     FakeOut Function()? makeVoice,
   }) async {
-    final rig = _Rig(confirmAfter: confirmAfter, verbatim: verbatim, makeVoice: makeVoice);
+    final rig = _Rig(confirmAfter: confirmAfter, makeVoice: makeVoice);
     await rig.call.start();
     await rig.say();
     rig.conversation.reply('好的，我来详细说一说。');
@@ -170,7 +166,7 @@ void main() {
   }
 
   test('an authoritative correction replaces queued speech and the call transcript', () async {
-    final rig = await speaking(verbatim: true);
+    final rig = await speaking();
     addTearDown(rig.call.dispose);
     final old = rig.outs.single;
     rig.conversation.reply('改在明天。');
@@ -188,7 +184,7 @@ void main() {
   });
 
   test('an empty final correction retires the voice and clears the old turn text', () async {
-    final rig = await speaking(verbatim: true);
+    final rig = await speaking();
     addTearDown(rig.call.dispose);
     rig.conversation.reply('', done: true);
     expect(rig.outs.single.stopped, isTrue);
@@ -264,16 +260,16 @@ void main() {
     expect(rig.call.phase, CallPhase.speaking);
   });
 
-  test('words over her: she stops, the turn too, and the next message says where she was cut off', () async {
+  test('words over her: she stops, the turn too, and the next message contains only the new speech', () async {
     final rig = await speaking();
     await over(rig, '换个话题吧');
     expect(rig.outs.single.stopped, isTrue);
     expect(rig.conversation.interrupts, 1);
-    expect(rig.conversation.sent.last, '（被打断在：好的，）\n换个话题吧');
+    expect(rig.conversation.sent.last, '换个话题吧');
   });
 
   test('verbatim voice call keeps app hint and cut-off assistant words out of the human prompt', () async {
-    final rig = await speaking(verbatim: true);
+    final rig = await speaking();
     expect(rig.conversation.sent.single, '今天天气怎么样');
     await over(rig, '换个话题吧');
     expect(rig.conversation.interrupts, 1);
@@ -356,7 +352,7 @@ void main() {
     rig.call.hangUp();
   });
 
-  test('停 over her: she stops and nothing is sent; the next message still says where', () async {
+  test('停 over her: she stops and nothing is sent; the next message has no hidden context', () async {
     final rig = await speaking();
     await over(rig, '等一下！');
     expect(rig.outs.single.stopped, isTrue);
@@ -368,7 +364,7 @@ void main() {
 
     rig.cloud.text = '我想问别的';
     await rig.say();
-    expect(rig.conversation.sent.last, '（被打断在：好的，）\n我想问别的');
+    expect(rig.conversation.sent.last, '我想问别的');
   });
 
   test('talking on over her takes the turn before the words are known', () async {

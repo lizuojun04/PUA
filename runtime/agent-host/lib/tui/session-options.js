@@ -1,5 +1,5 @@
 import { grouped, items, option } from './ui.js';
-import { sessionTools } from './session-tools.js';
+import { offered, sessionTools } from './session-tools.js';
 import { handoff, target as sessionTarget } from './sessions.js';
 
 const more = grouped(items({
@@ -22,27 +22,30 @@ export async function sessionOptions(app, target) {
   const row = app.recent.find((s) => s.backendId === target.agent && s.sessionId === target.session);
   if (!row || (target.host !== undefined && target.host !== app.link.alias)) throw Error('Session no longer available');
   const selected = { ...sessionTarget(row), title: row.title, pinned: row.pinned, archived: row.archived };
+  const actions = row.actions ?? [];
+  const visible = name => !app.key || app.key !== selected.key || offered(app, name);
+
   const title = row.title || 'Untitled';
   const configure = (action) => sessionAction(app, selected, action);
   return app.ui.menu(
     title,
     grouped([
-      option('󰚩  Model & effort', 'model'),
-      option('󰒃  Permission mode', 'permissions'),
+      ...(visible('model') ? [option('󰚩  Model & effort', 'model')] : []),
+      ...(visible('permissions') ? [option('󰒃  Permission mode', 'permissions')] : []),
       option('󰋽  More', 'more', '›'),
     ], [
-      option('󰏫  Rename', 'rename'),
+      ...(actions.includes('rename') ? [option('󰏫  Rename', 'rename')] : []),
       option(row.pinned ? '󰐄  Unpin' : '󰐃  Pin', 'pinned'),
-      option('  Fork conversation', 'fork'),
+      ...(actions.includes('fork') ? [option('  Fork conversation', 'fork')] : []),
       option('󰁯  Move to another agent', 'handoff'),
       ...(row.key && row.status === 'idle' && !row.activeTurn
         ? [option('󰓛  Close idle session', 'release')]
         : []),
-      option(row.archived ? '󰀼  Unarchive' : '󰀻  Archive', 'archived'),
-      option('󰆴  Delete', 'delete'),
+      ...(actions.includes('archived') ? [option(row.archived ? '󰀼  Unarchive' : '󰀻  Archive', 'archived')] : []),
+      ...(actions.includes('delete') ? [option('󰆴  Delete', 'delete')] : []),
     ]),
     (action) => {
-      if (action === 'more') return app.ui.menu('More · ' + title, more, configure);
+      if (action === 'more') return app.ui.menu('More · ' + title, more.filter(item => visible(item.value)), configure);
       if (action === 'model' || action === 'permissions') return configure(action);
       if (action === 'release') return releaseIdle(app, row);
       return changeSession(app, selected, action);

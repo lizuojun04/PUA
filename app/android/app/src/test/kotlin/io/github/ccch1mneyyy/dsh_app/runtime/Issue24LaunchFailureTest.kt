@@ -66,15 +66,4 @@ class Issue24LaunchFailureTest {
         }
     }
 
-    @Test fun repairBriefingDoesNotTurnRecentPluginChangesIntoLaunchEvidence() {
-        val failure = classify().copy(recent = listOf("unrelated-plugin"), requiredRows = listOf("unrelated-row"))
-        val briefing = SafeMode.renderBriefing(SafeMode.Briefing(
-            failure = failure, reason = SafePolicy.REASON_MANUAL, moved = emptyList(),
-            lkgAt = null, lkgBundles = emptyList(), lkgVersions = emptyMap(), failureLog = reported,
-        ))
-        assertTrue(briefing.contains("本机运行环境未能执行 DSH"))
-        assertTrue(briefing.contains(execError))
-        assertFalse(briefing.contains("unrelated-plugin"))
-        assertFalse(briefing.contains("unrelated-row"))
-    }
 }

@@ -95,7 +95,6 @@ class _ScriptedAgentChat extends AgentChatController {
   String? setModeError;
   final setModeCalls = <String>[];
   final pendingModeCalls = <String?>[];
-  final allowForSessionCalls = <String>[];
 
   @override
   AgentChatView build() {
@@ -125,12 +124,6 @@ class _ScriptedAgentChat extends AgentChatController {
       capabilities: state.capabilities,
     );
   }
-
-  @override
-  Future<String?> allowForSession(ApprovalRequest request) async {
-    allowForSessionCalls.add(request.eventId);
-    return setModeError;
-  }
 }
 
 ApprovalRequest _extApproval(
@@ -148,12 +141,13 @@ ApprovalRequest _extApproval(
     'options': [
       {'id': 'once', 'kind': 'allow-once', 'label': 'Allow once'},
       if (allowAlways) {'id': 'always', 'kind': 'allow-always', 'label': allowAlwaysLabel},
+      if (allowAlways) {'id': 'session', 'kind': 'allow-always', 'label': 'Allow for session'},
       {'id': 'reject', 'kind': 'reject', 'label': 'Reject'},
     ],
   },
 );
 
-AgentChatView _liveView(String backendId, {String mode = 'default', bool syntheticBypass = false}) => AgentChatView(
+AgentChatView _liveView(String backendId, {String mode = 'default'}) => AgentChatView(
   backendId: backendId,
   session: AgentLiveSession(
     key: '$backendId/s1',
@@ -164,9 +158,16 @@ AgentChatView _liveView(String backendId, {String mode = 'default', bool synthet
   ),
   capabilities: AgentSessionCapabilities(
     mode: mode,
+    imageLimits: const AgentImageLimits(
+      mediaTypes: ['image/png'],
+      maxImageBytes: 4096,
+      maxMessageImageBytes: 8192,
+      maxImagesPerMessage: 2,
+      maxImageDimension: 1024,
+      maxImagePixels: 1048576,
+    ),
     modeCommand: backendId == 'codex' ? 'approvals' : 'permissions',
     modes: fixtureModes(backendId),
-    syntheticBypass: syntheticBypass,
   ),
 );
 
@@ -184,28 +185,20 @@ void main() {
   testWidgets('ApprovalCard preserves DSH native behavior and splits external actions honestly', (tester) async {
     usePhoneView(tester);
 
-    var nativeAllowAll = 0;
     const dshReq = ApprovalRequest(eventId: 'd1', sessionId: 's1', toolName: 'bash');
     await tester.pumpWidget(
       testApp(
         overrides: [riskNoticeStoreProvider.overrideWithValue(_TestRiskStore())],
         Scaffold(
-          body: ApprovalCard(request: dshReq, onRespond: (_, _) async {}, onAllowAll: (_) async => nativeAllowAll++),
+          body: ApprovalCard(request: dshReq, onRespond: (_, _) async {}),
         ),
       ),
     );
     expect(find.text('允许本次'), findsOneWidget);
-    expect(find.text('本对话都允许'), findsOneWidget);
+    expect(find.text('本对话都允许'), findsNothing);
     expect(find.text('本对话全部放行'), findsNothing);
-    expect(find.byKey(const ValueKey('approval-allow-always')), findsNothing);
-    await tester.tap(find.text('本对话都允许'));
-    await pumpFrames(tester);
-    await tester.tap(find.byKey(const ValueKey('risk-confirm')));
-    await pumpFrames(tester);
-    expect(nativeAllowAll, 1);
 
-    var alwaysCount = 0;
-    var sessionCount = 0;
+    final choices = <String>[];
     final extReq = _extApproval('e1', allowAlways: true, allowAlwaysLabel: 'Always allow git status');
     final toolView = ToolView.of(
       const ToolChatItem(
@@ -223,53 +216,33 @@ void main() {
             request: extReq,
             view: toolView,
             onRespond: (_, _) async {},
-            onAllowAlways: (_) async => alwaysCount++,
-            onAllowForSession: (_) async {
-              sessionCount++;
-              return 'sandbox policy refused';
-            },
+            onOption: (_, option) async => choices.add(option.id),
           ),
         ),
       ),
     );
-    expect(find.text('允许本次'), findsOneWidget);
-    expect(find.text('允许此类 · git status'), findsOneWidget);
-    expect(find.text('本对话全部放行'), findsOneWidget);
-    expect(find.text('本对话都允许'), findsNothing);
-
-    await tester.tap(find.text('允许此类 · git status'));
+    expect(find.text('Allow once'), findsOneWidget);
+    expect(find.text('Always allow git status'), findsOneWidget);
+    expect(find.text('本对话全部放行'), findsNothing);
+    await tester.tap(find.text('Allow for session'));
     await pumpFrames(tester);
-    expect(alwaysCount, 1);
-    expect(find.byKey(const ValueKey('risk-confirm')), findsNothing);
-
-    await tester.tap(find.text('本对话全部放行'));
-    await pumpFrames(tester);
-    expect(find.byKey(const ValueKey('risk-confirm')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('risk-confirm')));
-    await pumpFrames(tester);
-    expect(sessionCount, 1);
-    expect(find.text('sandbox policy refused'), findsOneWidget);
+    expect(choices, ['session']);
 
     final noAlwaysReq = _extApproval('e2', allowAlways: false);
     await tester.pumpWidget(
       testApp(
         overrides: [riskNoticeStoreProvider.overrideWithValue(_TestRiskStore())],
         Scaffold(
-          body: ApprovalCard(
-            request: noAlwaysReq,
-            onRespond: (_, _) async {},
-            onAllowAlways: (_) async {},
-            onAllowForSession: (_) async => null,
-          ),
+          body: ApprovalCard(request: noAlwaysReq, onRespond: (_, _) async {}, onOption: (_, _) async {}),
         ),
       ),
     );
-    expect(find.byKey(const ValueKey('approval-allow-always')), findsNothing);
-    expect(find.text('允许本次'), findsOneWidget);
-    expect(find.text('本对话全部放行'), findsOneWidget);
+    expect(find.text('Allow for session'), findsNothing);
+    expect(find.text('Allow once'), findsOneWidget);
+    expect(find.text('本对话全部放行'), findsNothing);
   });
 
-  testWidgets('ToolGroupRow gates onAllowAlways per request on offersAllowAlways', (tester) async {
+  testWidgets('ToolGroupRow shows the native options for each request', (tester) async {
     usePhoneView(tester);
     final reqNoAlways = _extApproval('p1', callId: 'c1', allowAlways: false);
     final reqWithAlways = _extApproval(
@@ -313,8 +286,7 @@ void main() {
             turns: const [],
             running: true,
             onRespond: (_, _) async {},
-            onAllowAlways: (_) async {},
-            onAllowForSession: (_) async => null,
+            onOption: (_, _) async {},
           ),
         ),
       ),
@@ -322,9 +294,9 @@ void main() {
     await pumpFrames(tester);
 
     expect(find.byType(ApprovalCard), findsNWidgets(2));
-    expect(find.byKey(const ValueKey('approval-allow-always')), findsOneWidget);
-    expect(find.text('允许此类 · npm test'), findsOneWidget);
-    expect(find.byKey(const ValueKey('approval-allow-session')), findsNWidgets(2));
+    expect(find.text('Allow once'), findsNWidgets(2));
+    expect(find.text('Always allow npm test'), findsOneWidget);
+    expect(find.text('Allow for session'), findsOneWidget);
   });
 
   testWidgets('AGY keeps unfinished steps in Progress, opens its trajectory and routes image links to its workspace', (
@@ -520,7 +492,7 @@ void main() {
   });
 
   testWidgets(
-    'Linux paste and picker show removable thumbnails even for file-only agents',
+    'Linux paste and picker show removable thumbnails for agents with native image support',
     (tester) async {
       debugDesktop = true;
       final controller = _ScriptedAgentChat(_liveView('codex'));
@@ -618,7 +590,7 @@ void main() {
     expect(find.descendant(of: capsule, matching: find.text('默认')), findsOneWidget);
     expect(find.byKey(const ValueKey('agent-mode-quick-reset')), findsNothing);
 
-    controller.emit(_liveView('claude', mode: 'bypassPermissions', syntheticBypass: true));
+    controller.emit(_liveView('claude', mode: 'bypassPermissions'));
     await pumpFrames(tester);
     expect(find.descendant(of: capsule, matching: find.text('跳过权限')), findsOneWidget);
     expect(find.byKey(const ValueKey('agent-mode-quick-reset')), findsOneWidget);
@@ -629,51 +601,52 @@ void main() {
     expect(find.byKey(const ValueKey('agent-mode-quick-reset')), findsNothing);
   });
 
-  testWidgets('_ModeSheet shows inline error on failure, auto-closes on success, and renders phone/synthetic hints', (
-    tester,
-  ) async {
-    usePhoneView(tester);
-    debugDesktop = false;
+  testWidgets(
+    '_ModeSheet shows inline error on failure, auto-closes on success, and uses the same native hints on all devices',
+    (tester) async {
+      usePhoneView(tester);
+      debugDesktop = false;
 
-    final codexController = _ScriptedAgentChat(
-      _liveView('codex', mode: 'full-access', syntheticBypass: true),
-      setModeError: 'agent refused mode switch',
-    );
-    await tester.pumpWidget(
-      testApp(
-        overrides: [
-          activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
-          agentBackendsProvider.overrideWith((ref) async => null),
-          agentChatProvider.overrideWith(() => codexController),
-          riskNoticeStoreProvider.overrideWithValue(_TestRiskStore()),
-        ],
-        Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: FilledButton(onPressed: () => unawaited(showAgentModeSheet(context)), child: const Text('open')),
+      final codexController = _ScriptedAgentChat(
+        _liveView('codex', mode: 'full-access'),
+        setModeError: 'agent refused mode switch',
+      );
+      await tester.pumpWidget(
+        testApp(
+          overrides: [
+            activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
+            agentBackendsProvider.overrideWith((ref) async => null),
+            agentChatProvider.overrideWith(() => codexController),
+            riskNoticeStoreProvider.overrideWithValue(_TestRiskStore()),
+          ],
+          Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: FilledButton(onPressed: () => unawaited(showAgentModeSheet(context)), child: const Text('open')),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await pumpFrames(tester);
+      );
+      await tester.tap(find.text('open'));
+      await pumpFrames(tester);
 
-    expect(find.text('手机无沙箱，运行命令仍会询问；免确认请选「完全访问」'), findsOneWidget);
-    expect(find.byKey(const ValueKey('agent-mode-synthetic-note')), findsOneWidget);
+      expect(find.text('手机无沙箱，运行命令仍会询问；免确认请选「完全访问」'), findsNothing);
+      expect(find.byKey(const ValueKey('agent-mode-synthetic-note')), findsNothing);
 
-    await tester.tap(find.text('只读'));
-    await pumpFrames(tester);
-    expect(find.byKey(const ValueKey('agent-mode-error')), findsOneWidget);
-    expect(find.text('agent refused mode switch'), findsOneWidget);
+      await tester.tap(find.text('只读'));
+      await pumpFrames(tester);
+      expect(find.byKey(const ValueKey('agent-mode-error')), findsOneWidget);
+      expect(find.text('agent refused mode switch'), findsOneWidget);
 
-    codexController.setModeError = null;
-    await tester.tap(find.text('只读'));
-    await pumpFrames(tester);
-    expect(find.byKey(const ValueKey('agent-mode-error')), findsNothing);
-    expect(find.text('手机无沙箱，运行命令仍会询问；免确认请选「完全访问」'), findsNothing);
-    expect(codexController.setModeCalls, ['read-only', 'read-only']);
-  });
+      codexController.setModeError = null;
+      await tester.tap(find.text('只读'));
+      await pumpFrames(tester);
+      expect(find.byKey(const ValueKey('agent-mode-error')), findsNothing);
+      expect(find.text('手机无沙箱，运行命令仍会询问；免确认请选「完全访问」'), findsNothing);
+      expect(codexController.setModeCalls, ['read-only', 'read-only']);
+    },
+  );
 
   testWidgets('_ModeSheet clarifies asleep-chat scope and confirms risky default save', (tester) async {
     usePhoneView(tester);

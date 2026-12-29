@@ -4,7 +4,6 @@ import 'package:dsh_client/dsh_client.dart' show AgentOption;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../desktop/platform.dart';
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/agent_backend_state.dart';
@@ -19,17 +18,17 @@ import '../../theme/theme.dart';
 
 bool agentModeRisky(String mode) => agentModeIsBypass(mode);
 
-String agentSafeDefaultMode(String backendId, [List<AgentOption> modes = const []]) {
+String? agentSafeDefaultMode(List<AgentOption> modes) {
   final preferred = modes.any((o) => o.id == 'default') ? 'default' : 'auto';
   if (modes.any((o) => o.id == preferred)) return preferred;
   final nonBypass = modes.where((o) => !agentModeIsBypass(o.id)).firstOrNull;
-  return nonBypass?.id ?? preferred;
+  return nonBypass?.id;
 }
 
 AgentOption? agentActiveModeOption(AgentChatView view) {
   final modes = view.capabilities.modes;
-  if (modes.isEmpty && view.mode == null) return null;
-  final target = view.mode ?? agentSafeDefaultMode(view.backendId, modes);
+  final target = view.mode;
+  if (target == null || target.isEmpty) return null;
   return modes.where((o) => o.id == target).firstOrNull ?? AgentOption(id: target, label: target);
 }
 
@@ -41,7 +40,7 @@ String? agentModeHint(L10n l10n, String? command, String mode) => switch ((comma
   ('permissions', 'dontAsk') => l10n.agentControlModeDontAsk,
   ('permissions', 'bypassPermissions') => l10n.agentControlModeBypass,
   ('approvals', 'read-only') => l10n.agentControlModeReadOnly,
-  ('approvals', 'auto') => !isDesktop ? l10n.agentControlModeCodexPhone : l10n.agentControlModeWorkspace,
+  ('approvals', 'auto') => l10n.agentControlModeWorkspace,
   ('approvals', 'full-access' || 'danger-full-access') => l10n.agentControlModeFullAccess,
   ('approvals', 'plan') => l10n.agentControlModeCodexPlan,
   ('approvals', 'custom') => l10n.agentControlModeCustom,
@@ -56,7 +55,6 @@ String? agentModeHint(L10n l10n, String? command, String mode) => switch ((comma
 };
 
 String? agentModeSubtitle(L10n l10n, String? command, AgentOption option) {
-  if (!isDesktop && command == 'approvals' && option.id == 'auto') return l10n.agentControlModeCodexPhone;
   final desc = option.description?.trim();
   if (desc != null && desc.isNotEmpty) return desc;
   return agentModeHint(l10n, command, option.id);
@@ -78,7 +76,8 @@ class _AgentPermissionRowState extends ConsumerState<AgentPermissionRow> {
   Future<void> _resetBypass() async {
     if (_resetting) return;
     Feel.tick();
-    final safe = agentSafeDefaultMode(widget.view.backendId, widget.view.capabilities.modes);
+    final safe = agentSafeDefaultMode(widget.view.capabilities.modes);
+    if (safe == null) return;
     setState(() => _resetting = true);
     final error = await pickAgentMode(ref, safe);
     if (!mounted) return;
@@ -173,7 +172,7 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
     final view = ref.watch(agentChatControlsProvider).view;
     final modes = view.capabilities.modes;
     final asleep = !view.started && view.saved != null;
-    final current = _picked ?? view.mode ?? (asleep ? null : agentSafeDefaultMode(view.backendId, modes));
+    final current = _picked ?? view.mode;
     final agent =
         ref.watch(
           agentBackendsProvider.select(
@@ -262,16 +261,6 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
                   ),
               ],
             ),
-            if (view.syntheticBypass)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(kSheetGutter, 10, kSheetGutter, 0),
-                child: Text(
-                  l10n.agentControlModeSyntheticNote,
-                  key: const ValueKey('agent-mode-synthetic-note'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(color: dsh.textTertiary),
-                ),
-              ),
             const SizedBox(height: 8),
             Text(
               l10n.nearbyNewChatDefault(startsOn),

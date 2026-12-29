@@ -171,17 +171,3 @@ ChatState streamingState() {
     model: const ModelSelection(provider: 'deepseek-official', model: 'deepseek-flash', reasoningEffort: 'low'),
   );
 }
-
-ChatState autoApproveState() {
-  final base = conversationState();
-  return ChatState(
-    items: base.items,
-    running: true,
-    title: base.title,
-    approvals: base.approvals,
-    loading: false,
-    model: base.model,
-    autoApprove: true,
-    autoAnswered: {approval.eventId},
-  );
-}

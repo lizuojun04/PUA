@@ -98,7 +98,10 @@ void main() {
   test('host controls management capabilities and account logout never sends a key', () async {
     final (socket, channel) = fixture();
     final agent = AgentBackendInfo.fromJson({
-      'id': 'other', 'enabled': false, 'installed': true, 'status': 'disabled',
+      'id': 'other',
+      'enabled': false,
+      'installed': true,
+      'status': 'disabled',
       'features': {'logout': 'provider', 'channelBinding': true, 'hostLogin': true},
     });
     final cached = AgentBackendInfo.fromJson(agent.toSummaryJson());
@@ -820,16 +823,16 @@ void main() {
     expect(socket.sent.length, 2);
   });
 
-  test('setMode returns effective mode and synthetic flag, defaulting safely for older Hosts', () async {
+  test('setMode returns effective mode reported by the native session', () async {
     final (socket, channel) = fixture();
-    socket.result = {'mode': 'bypassPermissions', 'synthetic': true};
-    expect(await channel.setMode('claude/s1', 'bypassPermissions'), (mode: 'bypassPermissions', synthetic: true));
+    socket.result = {'mode': 'bypassPermissions'};
+    expect(await channel.setMode('claude/s1', 'bypassPermissions'), 'bypassPermissions');
 
     socket.result = {'mode': 'acceptEdits'};
-    expect(await channel.setMode('claude/s1', 'acceptEdits'), (mode: 'acceptEdits', synthetic: false));
+    expect(await channel.setMode('claude/s1', 'acceptEdits'), 'acceptEdits');
 
-    socket.result = <String, Object?>{};
-    expect(await channel.setMode('claude/s1', 'plan'), (mode: 'plan', synthetic: false));
+    socket.result = {'mode': 'plan'};
+    expect(await channel.setMode('claude/s1', 'plan'), 'plan');
 
     expect(socket.sent.map((r) => (r['op'], r['key'], r['mode'])), [
       ('mode', 'claude/s1', 'bypassPermissions'),
@@ -838,7 +841,7 @@ void main() {
     ]);
   });
 
-  test('create and resume pass optional mode and parse syntheticBypass capabilities', () async {
+  test('create and resume pass optional mode and parse native capabilities', () async {
     final (socket, channel) = fixture();
     socket.handle = (r) {
       if (r['op'] == 'link') {
@@ -864,23 +867,23 @@ void main() {
               {'id': 'bypassPermissions', 'label': 'Bypass'},
             ],
           },
-          'syntheticBypass': true,
+          'audio': true,
+          'embeddedContext': true,
+          'additionalDirectories': true,
         },
         'events': <Object?>[],
       });
     };
     final created = await channel.create('claude', cwd: '/w', mode: 'bypassPermissions');
-    expect((created.capabilities.mode, created.capabilities.syntheticBypass), ('bypassPermissions', true));
-    expect(created.capabilities.copyWith(mode: 'default', syntheticBypass: false).syntheticBypass, isFalse);
+    expect(created.capabilities.mode, 'bypassPermissions');
+    expect(created.capabilities.copyWith(mode: 'default').audio, isTrue);
 
     final resumed = await channel.resume('claude', 's1', cwd: '/w', mode: 'acceptEdits');
-    expect(resumed.capabilities.syntheticBypass, isTrue);
+    expect(resumed.capabilities.embeddedContext, isTrue);
+    expect(resumed.capabilities.additionalDirectories, isTrue);
 
     final opens = socket.sent.where((r) => r['op'] == 'open').toList();
     expect(opens.map((r) => r['mode']), ['bypassPermissions', 'acceptEdits']);
-
-    final fromTop = AgentAttachment.fromJson({'key': 'claude/s2', 'syntheticBypass': true, 'capabilities': {}});
-    expect(fromTop.capabilities.syntheticBypass, isTrue);
   });
 
   test('respondPermission includes non-empty reject message and omits blank ones', () async {
@@ -894,9 +897,9 @@ void main() {
     ]);
   });
 
-  test('setMode over remote carrier returns {mode, synthetic} and falls back cleanly on {}', () async {
+  test('setMode over remote carrier returns the effective native mode', () async {
     final calls = <Map<String, Object?>>[];
-    Object? nextResult = {'mode': 'bypassPermissions', 'synthetic': true};
+    Object? nextResult = {'mode': 'bypassPermissions'};
     final carrier = _RemoteCarrier((endpoint, args) {
       expect(endpoint, agentBackendsCallEndpoint);
       final req = (args['request']! as Map).cast<String, Object?>();
@@ -908,9 +911,9 @@ void main() {
     final channel = client.openAgentChannel();
     addTearDown(channel.dispose);
 
-    expect(await channel.setMode('claude/s1', 'bypassPermissions'), (mode: 'bypassPermissions', synthetic: true));
-    nextResult = <String, Object?>{};
-    expect(await channel.setMode('claude/s1', 'default'), (mode: 'default', synthetic: false));
+    expect(await channel.setMode('claude/s1', 'bypassPermissions'), 'bypassPermissions');
+    nextResult = {'mode': 'default'};
+    expect(await channel.setMode('claude/s1', 'default'), 'default');
     expect(calls, [
       {'op': 'mode', 'key': 'claude/s1', 'mode': 'bypassPermissions'},
       {'op': 'mode', 'key': 'claude/s1', 'mode': 'default'},

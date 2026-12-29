@@ -1,3 +1,4 @@
+import { pluginManager } from './native-plugins.js';
 import { MAX_LOG, logOf, notesOf, retain, recovery } from './session-history.js';
 import { SessionTitle } from './session-title.js';
 import { CommandRegistry } from './command-registry.js';
@@ -9,7 +10,7 @@ import { HarnessUpdates, versionTarget } from './harness-updates.js';
 import { GatewaySessions } from './gateway-sessions.js';
 import { SessionCatalogs } from './session-catalogs.js';
 import { probeHealth } from './probe-health.js';
-import { branchInput, forkMessages, replyBoundary } from './fork.js';
+import { replyBoundary } from './fork.js';
 import { SessionLibrary, titleEvent } from './session-library.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, accessSync, constants, existsSync, mkdirSync, statSync } from 'node:fs';
@@ -37,7 +38,6 @@ import { Presence } from './presence.js';
 import { PeerServer } from './peer-server.js';
 import { activeChannelSummary, listChannelModels, ModelChannels, targetIdsOf } from './channels.js';
 import { SessionCost } from './session-cost.js';
-import { DEFAULT_MODE_OPTION, isAutoApprovablePermission, isBypassMode, SessionModes, SYNTHETIC_BYPASS_OPTION } from './session-modes.js';
 import { SessionActivity } from './session-activity.js';
 import { HostState } from './host-state.js';
 import { SessionSettings } from './session-settings.js';
@@ -57,13 +57,24 @@ const PHONE_ACP_DETECT_TIMEOUT_MS = 45_000;
 const ENV_REFRESH_DEBOUNCE_MS = 2_000;
 const TIMED_OUT = Symbol('timed-out');
 const CLOSED_LOGS = 16;
+function sessionActions(backend, caps) {
+  const catalog = backend?.catalog;
+  const available = catalog?.actions?.() ?? {};
+  return [
+    ...(caps?.rename || catalog?.rename || available.rename ? ['rename'] : []),
+    ...(caps?.fork || caps?.forkSession || available.fork ? ['fork'] : []),
+    ...(caps?.archiveSession || catalog?.archive || available.archive ? ['archived'] : []),
+    ...(caps?.deleteSession || catalog?.delete || available.delete ? ['delete'] : []),
+  ];
+}
+
 const MAX_IMAGES = 200;
 const MAX_QUEUED = 20;
 const CONTEXT_MOVES = new Set(['turn.end', 'compaction.end', 'model.changed']);
 const textOf = event => (event.blocks ?? []).filter(block => block.type === 'text').map(block => block.text).join('');
 const FOLLOW_GRACE_MS = 15_000;
 const IMAGE_EVENTS = new Set(['user.message', 'assistant.message', 'tool.result']);
-const FLAGS = ['permissions', 'questions', 'compact', 'init', 'context', 'tasks', 'account', 'fork', 'rewind', 'goals', 'subagents', 'rename'];
+const FLAGS = ['inventory', 'permissions', 'questions', 'compact', 'init', 'context', 'tasks', 'account', 'fork', 'rewind', 'goals', 'subagents', 'rename'];
 const METHODS = { subagentHistory: ['subagents', 'history'], mcpReconnect: ['mcp', 'reconnect'], mcpToggle: ['mcp', 'toggle'] };
 
 const withTimeout = (promise, ms, fallback) => {
@@ -114,7 +125,6 @@ export class AgentHub {
   #cliEnv;
   #network;
   #applyingNetwork = false;
-  #sessionModes;
   #detected = new Map();
   #detecting = new Set();
   #detectPending = new Map();
@@ -215,7 +225,6 @@ export class AgentHub {
 
   constructor({ dataRoot, logger, appVersion, maxLive, idleMs, installTimeoutMs, load, gatewayFactory, mcpServers, mcpAccess, adapters = [], onExtensionChange, peers, cliEnv } = {}) {
     this.#phone = phoneRuntime();
-    if (this.#phone) process.env.IS_SANDBOX ??= '1';
     this.#dataRoot = dataRoot;
     this.node = this.#node(dataRoot);
     this.#library = new SessionLibrary(dataRoot);
@@ -234,7 +243,6 @@ export class AgentHub {
     this.#maxLive = maxLive ?? (this.#phone ? 2 : 4);
     this.#idleMs = idleMs ?? (this.#phone ? 10 : 30) * 60_000;
     this.#settings = new SessionSettings(dataRoot, { idleMinutes: this.#idleMs / 60_000, maxLive: this.#maxLive });
-    this.#sessionModes = new SessionModes(dataRoot);
     this.#load = load ?? bundledHarnesses;
     this.#gatewayFactory = gatewayFactory ?? (() => import('./gateway.js'));
     this.#mcpServers = mcpServers;
@@ -407,7 +415,6 @@ export class AgentHub {
         root: this.#dataRoot,
         routed: () => this.#channels?.resolveForBackend(backendId),
       })),
-      ...(this.#phone ? { sandboxAvailable: false } : {}),
       dataDir: this.#dataDir(backendId),
       appVersion: this.#appVersion,
       locale: () => (locale === 'zh' ? 'zh' : 'en'),
@@ -610,7 +617,9 @@ export class AgentHub {
       }, this.#registry.policy(backend.id)).status;
       const overridePath = this.#cliPaths.getSync(backend.id);
       return {
-        id: backend.id, features,
+        id: backend.id, features: { ...features, ...optional('nativePlugins', enabled && detection?.installed
+          ? pluginManager(this.#registry.policy(backend.id).nativePlugins, detection.executablePath, this.#cliEnv.cachedEnv())?.actions
+          : undefined) },
         label: backend.descriptor.label,
         ...optional('maintenance', this.#installing.get(backend.id)?.kind),
         ...optional('settingsPage', backend.descriptor.settingsPage),
@@ -640,6 +649,17 @@ export class AgentHub {
   async list(options = {}) {
     const { backends } = await this.listSnapshot(options);
     return backends;
+  }
+
+  async nativePlugin(id, action, target) {
+    this.#checkEnabled(id);
+    this.#available(id);
+    const row = (await this.list({only:[id]})).find(row => row.id === id);
+    if (!row?.features.nativePlugins?.some(item => item.id === action)) throw new AgentError('unsupported', 'Unsupported plugin action');
+    const manager = pluginManager(this.#registry.policy(id).nativePlugins, row.executablePath,
+      this.#privateEnv(id, this.#cliEnv.cachedEnv()));
+    if (!manager) throw new AgentError('not-installed', 'Plugin manager unavailable');
+    return manager.execute(action, target);
   }
 
   async launchArgs(backendId, args) {
@@ -1344,19 +1364,9 @@ export class AgentHub {
     if (!key?.includes('/')) throw new AgentError('not-live', 'Invalid session key');
     if (typeof id !== 'string' || !id || /#missing-\d+$/.test(id)) throw new AgentError('not-found', 'Image not found');
     const source = (await this.#library.ready()).get(key);
-    if (source?.id && id.startsWith(source.id + '-')) {
-      const branch = await this.#library.open(key, (origin, signal) => this.#readOrigin(origin, signal));
-      const image = branch.images.find(img => img.id === id);
-      if (image) return image;
-    }
     const cwd = live?.session.cwd ?? source?.cwd ?? await this.workspaceRoot(key);
     if (!cwd) throw new AgentError('not-found', 'Image not found');
     return this.#catalogImage(key, id, source, cwd);
-  }
-
-  async #readOrigin({ key, id }, signal) {
-    const image = await this.image(key, id);
-    return image.read(signal);
   }
 
   async #catalogImage(key, id, source, cwd) {
@@ -1392,34 +1402,60 @@ export class AgentHub {
         await this.start({ backendId, target: { kind: 'resume', sessionId, cwd } });
       }
       const live = this.#require(key);
-      const { forkAnchor, matchesReply } = this.#registry.policy(backendId);
-      const { user, reply, events } = replyBoundary(logOf(live), through, matchesReply);
-      const native = live.session.capabilities.fork;
-      const anchor = forkAnchor ? forkAnchor(user, reply) : reply.anchor;
+      const caps = live.session.capabilities;
+      if (!sessionResting(live)) throw new AgentError('session-active', 'Finish this turn before branching');
       const cwd = live.session.cwd;
-      let fork;
-      if (native && anchor && !live.branch.prefix) {
-        const { sessionId: id } = await native.fork(anchor, value);
-        fork = { id, cwd, title: value };
-        const layouts = Object.fromEntries(events.filter(e => e.type === 'user.message' && e.images?.length)
-          .map(e => [e.id, { marks: e.imageMarks ?? e.images.map((_, i) => [Buffer.byteLength(e.text), i + 1]), ids: e.images.map(img => img.id) }]));
-        await this.#library.update(backendId + '/' + id, row => ({ ...row, forkTitle: value, layouts }));
-      } else {
-        fork = await this.#library.fork(backendId, forkMessages(live, events), cwd, value);
-      }
+      let created, events;
+      if (caps.fork) {
+        const { forkAnchor, matchesReply } = this.#registry.policy(backendId);
+        const boundary = replyBoundary(logOf(live), through, matchesReply);
+        const anchor = forkAnchor ? forkAnchor(boundary.user, boundary.reply) : boundary.reply.anchor;
+        if (!anchor) throw new AgentError('reply-unavailable', 'This reply has no native fork anchor');
+        created = await caps.fork.fork(anchor, value);
+        events = boundary.events;
+      } else if (caps.forkSession && through === undefined) {
+        created = await caps.forkSession(value);
+        events = logOf(live);
+      } else throw new AgentError('unsupported', 'Agent does not support this fork operation');
+      const id = created.sessionId;
+      const fork = { id, cwd, title: value };
+      const layouts = Object.fromEntries(events.filter(e => e.type === 'user.message' && e.images?.length)
+        .map(e => [e.id, { marks: e.imageMarks ?? e.images.map((_, i) => [Buffer.byteLength(e.text), i + 1]), ids: e.images.map(img => img.id) }]));
+      await this.#library.update(backendId + '/' + id, row => ({ ...row, forkTitle: value, layouts }));
       this.#invalidateCatalog(backendId);
       this.#changed(backendId, true);
       return fork;
     }
+    if (!this.#live.has(key) && backend.catalog?.actions?.()[action === 'archived' ? 'archive' : action] &&
+        !backend.catalog[action === 'archived' ? 'archive' : action] && action !== 'pinned') {
+      const cwd = await this.workspaceRoot(key);
+      if (!cwd) throw new AgentError('not-found', 'Source session not found');
+      await this.start({ backendId, target: { kind: 'resume', sessionId, cwd } });
+    }
     const edit = async () => {
       const live = this.#live.get(key);
+      const catalog = backend.catalog;
+      const caps = live?.session.capabilities;
+      const id = live?.session.ref.sessionId ?? this.#library.get(key)?.nativeId ?? sessionId;
+      const unsupported = () => { throw new AgentError('unsupported', 'Agent does not support ' + action); };
+      const idle = () => {
+        if (live && !sessionResting(live)) throw new AgentError('session-active','Finish or stop the current turn first');
+      };
       const row = await this.#library.edit(key, action, value, {
-        rename: live?.session.capabilities.rename ? title => live.session.capabilities.rename.rename(title) : undefined,
-        remove: async record => {
-          if (live && !sessionResting(live))
-            throw new AgentError('session-active','Finish or stop the turn before deleting');
-          await this.close(key);
-          if (!record.id || record.nativeId) await backend.catalog?.delete?.(record.nativeId ?? sessionId);
+        rename: title => caps?.rename ? caps.rename.rename(title) : catalog?.rename ? catalog.rename(id, title, live?.session.cwd) : unsupported(),
+        archive: async archived => {
+          idle();
+          if (caps?.archiveSession) await caps.archiveSession(archived);
+          else if (catalog?.archive) await catalog.archive(id, archived, live?.session.cwd);
+          else unsupported();
+          if (archived && live) await this.close(key);
+        },
+        remove: async () => {
+          idle();
+          if (caps?.deleteSession) await caps.deleteSession();
+          else if (catalog?.delete) await catalog.delete(id, live?.session.cwd);
+          else unsupported();
+          if (live) await this.close(key);
           this.#closedLogs.delete(key);
           this.#mcpKeys.delete(key);
         },
@@ -1472,15 +1508,13 @@ export class AgentHub {
     if (backend === undefined) throw new AgentError('unknown-backend', `unknown backend ${backendId}`);
     const key = backendId + '/' + sessionId;
     const record = (await this.#library.ready()).get(key);
-    const branch = await this.#library.open(key);
-    if (record?.id && !record.nativeId) return { events: this.#library.project(key, branch, [], { history: true }).map(e => e.images ? { ...e, images: e.images.map(imageOf) } : e), hasEarlier:false };
-    if (backend.catalog?.preview === undefined) throw new AgentError('unsupported', `${backendId} cannot preview a saved session`);
+    if (!backend.catalog?.preview) throw new AgentError('unsupported', 'Cannot preview this session');
     const nativeId = record?.nativeId ?? sessionId;
     const load = () => backend.catalog.preview(nativeId, { cwd, limit: limit ?? Number.MAX_SAFE_INTEGER });
     const { preview: read } = this.#registry.policy(backendId);
     const preview = await (read ? read(nativeId, { limit, before }, load) : load());
     if (preview === undefined) return null;
-    const events = this.#library.project(key, branch, preview.events, { history: true, first: !preview.next })
+    const events = this.#library.project(key, preview.events, { history: true, first: !preview.next })
       .map(event => (IMAGE_EVENTS.has(event.type) && event.images?.length ? { ...event, images: event.images.map(imageOf) } : event));
     if (preview.paginated) return { events, hasEarlier: preview.hasEarlier, next: preview.next };
     if (before > events.length) throw new AgentError('bad-request', 'stale preview cursor');
@@ -1518,7 +1552,8 @@ export class AgentHub {
           titleSource: preferSaved || !live.title ? saved?.titleSource : live.titleSource,
           updatedAt: running ? live.lastActive : saved?.updatedAt ?? live.lastActive, running });
       }
-      return this.#library.list(backendId, cwd, [...active.sort((a,b) => b.updatedAt - a.updatedAt), ...present.values()]);
+      return this.#library.list(backendId, cwd, [...active.sort((a,b) => b.updatedAt - a.updatedAt), ...present.values()])
+        .map(row => ({ ...row, actions: sessionActions(backend, this.#live.get(backendId + '/' + row.id)?.session.capabilities) }));
     };
     const scope = cwd || null;
     let scopes = this.#catalogs.get(backendId);
@@ -1541,11 +1576,20 @@ export class AgentHub {
         await this.#channelOp(channels =>
           channels.syncGatewayForBackend(backendId, target => this.#ensureGateway(target)));
       }
-      const query = backend.catalog.list(cwd ? { cwd } : { allProjects: true });
+      const scope = cwd ? { cwd } : { allProjects: true };
+      const query = backend.catalog.list(scope);
       const querying = query.catch(() => {}).finally(() => this.#querying.delete(querying));
       this.#querying.add(querying);
       const policy = this.#registry.policy(backendId);
-      const summaries = (await query).map(row => ({
+      const listed = [...await query];
+      if (backend.catalog.listArchived) {
+        const archived = await backend.catalog.listArchived(scope);
+        for (const [i,row] of listed.entries()) listed[i] = { ...row, archived:false };
+        const currentIds = new Set(listed.map(row => row.id));
+        listed.push(...archived.filter(row => !currentIds.has(row.id)).map(row => ({ ...row, archived: true })));
+      }
+      const summaries = listed.map(row => ({
+        ...(row.archived !== undefined && { archived: row.archived }),
         id: row.id,
         title: policy.title?.(row) ?? row.title?.text ?? '',
         titleSource: row.title?.source,
@@ -1621,22 +1665,22 @@ export class AgentHub {
           !sessionResting(live)) {
         throw new AgentError('agent-busy', 'Retry /effort when this chat is idle and open in only one window');
       }
-      mode = live.desiredMode;
+      mode = live.session.capabilities.modes?.current();
       previousModel = live.route?.current ?? live.session.capabilities.models?.current().model;
       await this.close(requestedKey);
     }
     if (this.#live.has(requestedKey)) {
-      if (mode) await this.#applyStartMode(requestedKey, mode, true);
+      if (mode) await this.setMode(requestedKey, mode);
       return requestedKey;
     }
     await this.settings();
     await this.#library.ready();
     const record = requestedKey && this.#library.get(requestedKey);
-    const branch = record?.id ? await this.#library.open(requestedKey, (origin, signal) => this.#readOrigin(origin, signal)) : {};
-    if (record?.id || record?.nativeId) target = record.nativeId
-      ? {kind:'resume', sessionId:record.nativeId, cwd:record.cwd ?? target.cwd} : {kind:'create',cwd:record.cwd};
+    if (record?.nativeId) target = {kind:'resume', sessionId:record.nativeId, cwd:record.cwd ?? target.cwd};
     const backend = (await this.#backends()).backends.get(backendId);
     if (backend === undefined) throw new AgentError('unknown-backend', `unknown backend ${backendId}`);
+    if (target.additionalDirectories?.length && !backend.negotiatesDirectories)
+      throw new AgentError('unsupported', 'This agent does not support additional directories');
     for (;;) {
       if (this.#closing.size > 0) {
         await Promise.all(this.#closing);
@@ -1669,29 +1713,29 @@ export class AgentHub {
     let session;
     try { session = await launch(target, envSnapshot); }
     catch (error) { route?.close(); lent?.end(); throw error; }
-    const key = record?.id || record?.nativeId ? requestedKey : `${backendId}/${session.ref.sessionId}`;
+    const key = record?.nativeId ? requestedKey : `${backendId}/${session.ref.sessionId}`;
     if (this.#live.has(key)) {
       route?.close();
       lent?.end();
       await this.#disposeSession(key, session);
-      if (mode) await this.#applyStartMode(key, mode, true);
+      if (mode) await this.setMode(key, mode);
       return key;
     }
     const startedAt = Date.now();
     const live = {
       created: target.kind === 'create',
       reopen: async next => launch(next, await this.#cliEnv.resolve().catch(() => undefined)),
-      route, branch, key, backendId, label: backend.descriptor?.label ?? backendId, session, viaGateway, feed: this.node.feed(`s/${key}`, { maxEntries: MAX_LOG + 1 }), awaited: 0, attaching: 0, retained: new Map(), settled: new Map(), lent, images: new Map(), submissions: new Map(), clients: new Set(), lastActive: startedAt, startedAt,
+      route, key, backendId, label: backend.descriptor?.label ?? backendId, session, viaGateway, feed: this.node.feed(`s/${key}`, { maxEntries: MAX_LOG + 1 }), awaited: 0, attaching: 0, retained: new Map(), settled: new Map(), lent, images: new Map(), submissions: new Map(), clients: new Set(), lastActive: startedAt, startedAt,
       staged: new StagedImages(), inputImages: new Map(), cost: new SessionCost(), asks: new Asks(() => this.hive?.look()),
       instructionFiles: new Map(),
       queue: [],
       model: null, title: null,
-      desiredMode: undefined, autoApprove: false, syntheticBypass: false, autoApprovedIds: new Set(), pendingPermissions: new Map(), modeEvents: 0,
+      pendingPermissions: new Map(),
       activity: new SessionActivity(),
       instanceId: randomUUID(), turnToken: 0, activeTurn: null, openTurns: new Map(), cancellation: undefined,
       tellsContext: false, contextReads: 0,
     };
-    live.titles = new SessionTitle(live, this.#library, event => this.#receive(live, [event]),
+    live.titles = new SessionTitle(live, this.#library,
       error => this.#logger?.warn?.('Could not save session title: ' + error.code));
     live.commands = new CommandRegistry(live, this.#registry.policy(backendId), event => {
       if (this.#live.get(key) === live) this.#publish(live, [event]);
@@ -1715,7 +1759,7 @@ export class AgentHub {
           buffered = buffered.map(append);
         }
       }
-      history = this.#library.project(key, branch, this.#registry.normalize(backendId, seed), { history: true });
+      history = this.#library.project(key, this.#registry.normalize(backendId, seed), { history: true });
       if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     } catch (error) {
       live.unsubscribe?.();
@@ -1744,9 +1788,11 @@ export class AgentHub {
     }
     buffered = null;
     this.#readContext(live);
-    const savedMode = mode === undefined && target.kind === 'resume' ? await this.#sessionModes.get(key) : undefined;
-    const targetMode = mode ?? savedMode ?? defaults?.mode;
-    if (targetMode) await this.#applyStartMode(key, targetMode, mode !== undefined);
+    const targetMode = mode ?? defaults?.mode;
+    if (targetMode) {
+      try { await this.setMode(key, targetMode); }
+      catch (error) { await this.close(key); throw error; }
+    }
     if (previousModel && (await this.capabilities(key)).models?.current !== previousModel) {
       await this.setModel(key, previousModel);
     }
@@ -1765,13 +1811,6 @@ export class AgentHub {
     }
     if (!this.#idleMs || this.#live.size > this.#maxLive) this.#reap();
     return key;
-  }
-
-  async #applyStartMode(key, mode, explicit) {
-    try { await this.setMode(key, mode); }
-    catch (error) {
-      this.#logger?.warn?.(`agents: ${key} did not take ${explicit ? 'initial' : 'saved'} mode ${mode} (${cleanAgentDiagnostic(error?.message ?? error)})`);
-    }
   }
 
   attach(key, listener) {
@@ -1844,33 +1883,26 @@ export class AgentHub {
       live.route || !capabilities.models ? [] : capabilities.models.list().catch(() => []),
       live.commands.discover().catch(() => live.commands.list()),
     ]);
-    let modes = null;
-    if (capabilities.modes !== undefined) {
-      const options = [...capabilities.modes.list()];
-      if (capabilities.permissions !== undefined && !options.some(option => isBypassMode(option.id))) {
-        options.push(SYNTHETIC_BYPASS_OPTION);
-      }
-      modes = { current: live.desiredMode ?? capabilities.modes.current(), options };
-    } else if (capabilities.permissions !== undefined) {
-      modes = { current: live.desiredMode ?? 'default', options: [DEFAULT_MODE_OPTION, SYNTHETIC_BYPASS_OPTION] };
-    }
+    const modes = capabilities.modes ? { current: capabilities.modes.current(), options: capabilities.modes.list() } : null;
     const delivery = this.#registry.delivery(live.backendId, capabilities);
     return {
       ...(pending && { catalogPending: true }),
       ...Object.fromEntries(FLAGS.map(name => [name, capabilities[name] !== undefined])),
       ...Object.fromEntries(Object.entries(METHODS).map(([flag, [name, method]]) => [flag, typeof capabilities[name]?.[method] === 'function'])),
       queues: true,
-      steer: delivery.direct || !!delivery.steerText,
+      steer: !!delivery.direct,
       steerImages: delivery.images,
       instructionFile: policy.instructionFile ?? 'AGENTS.md',
       modeCommand: policy.modeCommand, usage: !!policy.usage && !live.route,
-      images: imageLimits(capabilities.images?.limits),
+      images: capabilities.images ? imageLimits(capabilities.images.limits) : null,
+      actions: sessionActions(this.#registry.backends.get(live.backendId), capabilities),
+      audio: !!capabilities.audio, embeddedContext: !!capabilities.embeddedContext,
+      additionalDirectories: !!capabilities.additionalDirectories,
       models: live.route ? { current: live.route.current, options: live.route.options } : capabilities.models === undefined ? null : {
         current: capabilities.models.current().model,
         options: modelOptions,
       },
       modes,
-      ...(live.syntheticBypass ? { syntheticBypass: true } : {}),
       effort: capabilities.effort === undefined ? null : { current: capabilities.effort.current() ?? null, levels: capabilities.effort.levels().map(levelOf) },
       ...this.#usage(live),
       commands,
@@ -1926,7 +1958,7 @@ export class AgentHub {
   async submit(key, input, placement = 'turn') {
     const live = this.#require(key);
     live.lastActive = Date.now();
-    const fingerprint = createHash('sha256').update(JSON.stringify([placement, input.text, input.images])).digest('hex');
+    const fingerprint = createHash('sha256').update(JSON.stringify([placement, input.text, input.images, input.attachments])).digest('hex');
     const previous = live.submissions.get(input.clientMessageId);
     if (previous) {
       if (previous.fingerprint !== fingerprint) throw new AgentError('input-id-conflict', 'clientMessageId already belongs to a different input');
@@ -1934,6 +1966,19 @@ export class AgentHub {
     }
     if (this.#applyingNetwork) throw new AgentError('agent-busy', 'Applying Host network settings.');
     this.#available(live.backendId);
+    if (input.attachments !== undefined) {
+      if (!Array.isArray(input.attachments) || !input.attachments.length || input.text.trimStart().startsWith('/'))
+        throw new AgentError('bad-request', 'Attach files to a regular prompt');
+      for (const file of input.attachments) {
+        if (!file || !['audio','file'].includes(file.kind) || typeof file.name !== 'string' || !file.name ||
+            typeof file.mediaType !== 'string' || (file.kind === 'audio' && !file.mediaType.startsWith('audio/')) ||
+            typeof file.base64 !== 'string' || Buffer.from(file.base64, 'base64').toString('base64') !== file.base64)
+          throw new AgentError('bad-request', 'Invalid attachment');
+        if (!(file.kind === 'audio' ? live.session.capabilities.audio : live.session.capabilities.embeddedContext))
+          throw new AgentError('unsupported', 'Agent does not accept this attachment');
+      }
+    }
+    if (input.images?.length && !live.session.capabilities.images) throw new AgentError('unsupported', 'Agent does not accept images');
     const images = input.images === undefined ? [] : decodeImages(input.images, live.session.capabilities.images?.limits);
     const entry = { fingerprint, placement };
     const record = (state, detail = {}) => {
@@ -1977,16 +2022,6 @@ export class AgentHub {
     const delivery = this.#registry.delivery(live.backendId, live.session.capabilities);
     const canSteer = staged ? delivery.images : delivery.direct;
     if (input.nativeCommand && placement === 'steer') placement = entry.placement = 'followup';
-    if (placement === 'steer' && delivery.steerText && live.activeTurn && !staged) {
-      const turn = live.activeTurn.turn;
-      const result = await delivery.steerText(live.session.ref.sessionId, input.text);
-      if (result === 'refused') return refuse('The agent rejected the input');
-      if (result === 'ok') {
-        const id = input.clientMessageId;
-        this.#receive(live, [{ type: 'user.message', id, anchor: id, turn, source: 'user', text: input.text, time: Date.now() }]);
-        return { accepted: true };
-      }
-    }
     if (placement === 'steer' && !canSteer) {
       placement = 'followup';
       entry.placement = placement;
@@ -2000,7 +2035,6 @@ export class AgentHub {
       }
       placement = 'followup';
     }
-    if (live.branch.seeding) return refuse('The fork is still loading its history', staged);
     return this.#send(live, input, staged, placement);
   }
 
@@ -2017,29 +2051,16 @@ export class AgentHub {
       layout = { marks: marked ? marks : staged.refs.map((_, i) => [Buffer.byteLength(input.text), i + 1]) };
       live.inputImages.set(input.clientMessageId, { refs: staged.refs, layout });
     }
-    const seed = live.branch.first && !input.nativeCommand;
-    let result;
-    if (seed) live.branch.seeding = true;
-    try {
-      const inherited = seed ? await branchInput(live.branch) : [];
-      const images = inherited.concat(staged?.refs ?? []);
-      result = await live.session.submit({ text: seed ? live.branch.prefix + input.text : input.text,
-        clientMessageId: input.clientMessageId, ...(images.length ? { images } : {}) }, placement);
-    } finally {
-      if (seed) {
-        live.branch.seeding = false;
-        live.branch.first = !result || result.accepted === false;
-      }
-    }
-    const binding = live.branch.prefix || live.branch.rebound;
+    const result = await live.session.submit({ text: input.text, clientMessageId: input.clientMessageId,
+      ...(staged && { images: staged.refs }), ...(input.attachments && { attachments: input.attachments }) }, placement);
+    const binding = live.rebound;
     if ((binding || layout) && result.accepted !== false) {
       await this.#library.update(live.key, row => ({
         ...row,
         ...(binding && { nativeId: live.session.ref.sessionId, updatedAt: Date.now() }),
-        ...(seed && { missing: live.branch.missing }),
         ...(layout && { layouts: { ...row.layouts, [input.clientMessageId]: layout } }),
       }));
-      live.branch.rebound = false;
+      live.rebound = false;
     }
     if (result.accepted === false && result.dropped !== true) {
       throw new Error(result.reason ?? 'the backend did not confirm input delivery');
@@ -2157,8 +2178,11 @@ export class AgentHub {
   respondPermission(key, requestId, decision) {
     const permissions = this.#capability(key, 'permissions', 'has no permission prompts'), live = this.#require(key);
     if (live.settled.has(requestId)) return { already: live.settled.get(requestId) };
-    live.pendingPermissions.delete(requestId);
+    const request = live.pendingPermissions.get(requestId);
+    if (decision.optionId && request && !request.options?.some(o => o.id === decision.optionId && o.kind === decision.kind))
+      throw new AgentError('bad-request', 'The selected permission option was not offered');
     permissions.respond(requestId, decision);
+    live.pendingPermissions.delete(requestId);
     return {};
   }
 
@@ -2177,7 +2201,7 @@ export class AgentHub {
     if (!taken) return { already: true };
     if (taken.option) {
       const { kind, id } = taken.option;
-      this.respondPermission(key, taken.id, kind === 'reject' ? { kind, ...(taken.text ? { message: taken.text } : {}) } : kind === 'allow-always' ? { kind, optionId: id } : { kind });
+      this.respondPermission(key, taken.id, { kind, optionId: id, ...(taken.text && { message: taken.text }) });
     } else if (taken.answers) this.answerQuestion(key, taken.id, { answers: taken.answers });
     return {};
   }
@@ -2195,66 +2219,12 @@ export class AgentHub {
 
   async setMode(key, mode) {
     const live = this.#require(key);
-    const modes = live.session.capabilities.modes;
-    const canSyntheticBypass = live.session.capabilities.permissions !== undefined;
-    const bypass = isBypassMode(mode);
-    const wasSynthetic = live.syntheticBypass;
-    const beforeEvents = live.modeEvents;
-    if (bypass) {
-      let synthetic = false;
-      if (modes !== undefined) {
-        try { await modes.set(mode); }
-        catch (error) {
-          if (this.#live.get(key) !== live) throw new AgentError('not-live', 'this session is no longer running on the host');
-          if (!canSyntheticBypass) throw error;
-          synthetic = true;
-          this.#logger?.warn?.(`agents: ${key} native bypass (${mode}) failed (${cleanAgentDiagnostic(error?.message ?? error)}); using synthetic bypass`);
-        }
-      } else if (canSyntheticBypass) {
-        synthetic = true;
-      } else {
-        throw new AgentError('unsupported', 'this session has no modes');
-      }
-      if (this.#live.get(key) !== live) throw new AgentError('not-live', 'this session is no longer running on the host');
-      live.autoApprove = true;
-      live.syntheticBypass = synthetic;
-      live.desiredMode = mode;
-      if (synthetic) this.#publish(live, [{ type: 'mode.changed', modeId: mode, synthetic: true }]);
-      this.#settlePendingPermissions(live);
-    } else {
-      if (modes !== undefined) {
-        await modes.set(mode);
-      } else if (!(canSyntheticBypass && mode === 'default')) {
-        throw new AgentError('unsupported', 'this session has no modes');
-      }
-      if (this.#live.get(key) !== live) throw new AgentError('not-live', 'this session is no longer running on the host');
-      live.autoApprove = false;
-      live.syntheticBypass = false;
-      live.desiredMode = mode;
-      if (wasSynthetic && live.modeEvents === beforeEvents) {
-        this.#publish(live, [{ type: 'mode.changed', modeId: mode }]);
-      }
-    }
-    await this.#sessionModes.set(key, mode);
+    const modes = this.#capability(key, 'modes', 'has no permission modes');
+    if (!modes.list().some(option => option.id === mode)) throw new AgentError('unsupported', 'Mode not offered by this agent');
+    await modes.set(mode);
+    if (this.#live.get(key) !== live) throw new AgentError('not-live', 'This session is no longer running');
     this.hive?.look();
-    return { mode: live.desiredMode, ...(live.syntheticBypass ? { synthetic: true } : {}) };
-  }
-
-  #settlePendingPermissions(live) {
-    const permissions = live.session.capabilities.permissions;
-    if (!permissions) return;
-    const pending = new Map(live.pendingPermissions);
-    for (const req of permissions.pending?.() ?? []) {
-      if (req?.requestId && !pending.has(req.requestId) && !live.settled.has(req.requestId)) {
-        pending.set(req.requestId, req);
-      }
-    }
-    for (const req of pending.values()) {
-      if (!isAutoApprovablePermission(req)) continue;
-      live.pendingPermissions.delete(req.requestId);
-      try { this.respondPermission(live.key, req.requestId, { kind: 'allow-once' }); }
-      catch (error) { this.#logger?.warn?.(`agents: ${live.key} failed to settle parked permission ${req.requestId} (${cleanAgentDiagnostic(error?.message ?? error)})`); }
-    }
+    return { mode: modes.current() };
   }
 
   #usage(live) {
@@ -2520,7 +2490,7 @@ export class AgentHub {
     clearInterval(this.#usageTimer);
     this.hive?.dispose();
     this.#stopInstall.abort();
-    await Promise.all([this.#drainOperations(), this.#channelOps, this.#settings.pending, this.#cliPaths.pending, this.#launchArgs.pending, this.#sessionModes.pending, ...this.#detecting, ...this.#querying, ...[...this.#installing.values()].map(job => job.promise.catch(() => {})), this.#login.dispose(), ...[...this.#live.keys()].map(key => this.close(key))]);
+    await Promise.all([this.#drainOperations(), this.#channelOps, this.#settings.pending, this.#cliPaths.pending, this.#launchArgs.pending, ...this.#detecting, ...this.#querying, ...[...this.#installing.values()].map(job => job.promise.catch(() => {})), this.#login.dispose(), ...[...this.#live.keys()].map(key => this.close(key))]);
     await Promise.all(this.#closing);
     await this.#library.pending;
     await this.#gateway?.close().catch(() => {});
@@ -2538,6 +2508,7 @@ export class AgentHub {
     return {
       backendId: live.backendId,
       sessionId: live.key.slice(live.backendId.length + 1),
+      actions: sessionActions(this.#registry.backends.get(live.backendId), live.session.capabilities),
       instanceId: live.instanceId,
       activeTurn: live.activeTurn,
       activity: live.activity.current,
@@ -2546,14 +2517,13 @@ export class AgentHub {
       status: live.session.status === 'disposed' && this.#installing.has(live.backendId) ? 'idle' : live.session.status,
       model: live.model,
       title: live.title,
-      ...(live.syntheticBypass ? { syntheticBypass: true } : {}),
     };
   }
 
   #receive(live, batch) {
     if (this.#live.get(live.key) !== live) return;
     batch = this.#registry.normalize(live.backendId, batch);
-    batch = this.#filterModeEvents(live, this.#library.project(live.key, live.branch, batch));
+    this.#trackPermissions(live, batch);
     const disposed = live.session.status === 'disposed' || batch.some(event => event.type === 'session.status' && event.status === 'disposed');
     if (batch.length === 0 && !disposed) return;
     this.#updateTurns(live, batch);
@@ -2579,9 +2549,6 @@ export class AgentHub {
     if (batch.length > 0) {
       if (batch.some(e => e.type === 'commands.changed')) batch = batch.map(e => live.commands.update(e));
       this.#publish(live, this.#withContext(live, batch));
-      if (!disposed && batch.some(e => e.type === 'turn.end' && !e.parentCallId && e.reason?.kind === 'completed')) {
-        void live.titles.complete();
-      }
       this.hive?.look();
       if (batch.some(event => CONTEXT_MOVES.has(event.type))) this.#readContext(live);
       if (!disposed && batch.some(e => e.type === 'turn.end' && !e.parentCallId)) this.#refreshUsage(live);
@@ -2596,86 +2563,9 @@ export class AgentHub {
     }
   }
 
-  #filterModeEvents(live, batch) {
-    const out = [];
-    for (const event of batch) {
-      if (event.type === 'permission.request') {
-        if (live.autoApprove && isAutoApprovablePermission(event.request) && live.session.capabilities.permissions) {
-          const { requestId } = event.request;
-          live.autoApprovedIds.add(requestId);
-          try {
-            const result = live.session.capabilities.permissions.respond(requestId, { kind: 'allow-once' });
-            Promise.resolve(result).catch(error => {
-              live.autoApprovedIds.delete(requestId);
-              this.#logger?.warn?.(`agents: ${live.key} auto-approve failed (${cleanAgentDiagnostic(error?.message ?? error)})`);
-            });
-            continue;
-          } catch (error) {
-            live.autoApprovedIds.delete(requestId);
-            this.#logger?.warn?.(`agents: ${live.key} auto-approve failed (${cleanAgentDiagnostic(error?.message ?? error)})`);
-          }
-        }
-        if (isAutoApprovablePermission(event.request)) live.pendingPermissions.set(event.request.requestId, event.request);
-        out.push(event);
-        continue;
-      }
-      if (event.type === 'permission.settled') {
-        live.pendingPermissions.delete(event.requestId);
-        if (live.autoApprovedIds.delete(event.requestId)) {
-          live.settled.set(event.requestId, event.outcome);
-          continue;
-        }
-        out.push(event);
-        continue;
-      }
-      if (event.type === 'turn.end' && event.parentCallId === undefined) {
-        live.pendingPermissions.clear();
-        out.push(event);
-        continue;
-      }
-      if (event.type === 'session.ready' && live.desiredMode !== undefined) {
-        const reported = event.permissionMode ?? event.mode;
-        if (reported !== live.desiredMode) {
-          if (!live.syntheticBypass && reported !== undefined) this.#reconcileMode(live, live.desiredMode);
-          out.push({ ...event, permissionMode: live.desiredMode, ...('mode' in event ? { mode: live.desiredMode } : {}) });
-          continue;
-        }
-      }
-      if (event.type === 'mode.changed') {
-        const modeId = event.modeId ?? event.mode;
-        if (live.syntheticBypass && modeId !== live.desiredMode) continue;
-        live.modeEvents += 1;
-        if (!live.syntheticBypass && typeof modeId === 'string' && modeId) {
-          live.desiredMode = modeId;
-          live.autoApprove = isBypassMode(modeId);
-          this.hive?.look();
-        }
-      }
-      out.push(event);
-    }
-    return out;
-  }
-
-  #reconcileMode(live, mode) {
-    const modes = live.session.capabilities.modes;
-    if (!modes) return;
-    Promise.resolve().then(() => modes.set(mode)).catch(error => {
-      if (this.#live.get(live.key) !== live || live.desiredMode !== mode) return;
-      if (isBypassMode(mode) && live.session.capabilities.permissions !== undefined) {
-        live.syntheticBypass = true;
-        live.autoApprove = true;
-        this.#logger?.warn?.(`agents: ${live.key} re-applying ${mode} failed (${cleanAgentDiagnostic(error?.message ?? error)}); using synthetic bypass`);
-        this.#publish(live, [{ type: 'mode.changed', modeId: mode, synthetic: true }]);
-        this.hive?.look();
-      } else {
-        this.#logger?.warn?.(`agents: ${live.key} re-applying ${mode} failed (${cleanAgentDiagnostic(error?.message ?? error)})`);
-      }
-    });
-  }
-
   #trackPermissions(live, events) {
     for (const event of events) {
-      if (event.type === 'permission.request' && isAutoApprovablePermission(event.request)) {
+      if (event.type === 'permission.request') {
         live.pendingPermissions.set(event.request.requestId, event.request);
       } else if (event.type === 'permission.settled') {
         live.pendingPermissions.delete(event.requestId);
@@ -2724,7 +2614,6 @@ export class AgentHub {
   }
 
   #retire(live, disposeBackend) {
-    live.titles.close();
     live.commands.close();
     const closing = (async () => {
       if (disposeBackend) await this.#disposeSession(live.key, live.session);

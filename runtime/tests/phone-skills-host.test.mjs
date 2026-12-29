@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { attachPhoneSkills, inject, guestPhoneNames, selectSkills, nativeBridge } from
-  '../../app/android/app/src/main/assets/phone/skills.mjs';
+  '../../sdk/phone-skills/skills.mjs';
 import { createPaths } from '../direct/paths.mjs';
 
 if (!process.env.DSH_PREFIX) throw new Error('Set DSH_PREFIX to the prepared patched runtime');

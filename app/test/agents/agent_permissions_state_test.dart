@@ -92,7 +92,6 @@ Map<String, Object?> _attachment(
   String backend,
   String sessionId, {
   String mode = 'default',
-  bool syntheticBypass = false,
   List<Map<String, Object?>> events = const [],
 }) => {
   'key': '$backend/$sessionId',
@@ -108,7 +107,6 @@ Map<String, Object?> _attachment(
         for (final m in fixtureModes(backend)) {'id': m.id, 'label': m.label},
       ],
     },
-    if (syntheticBypass) 'syntheticBypass': true,
   },
   'events': events,
 };
@@ -124,11 +122,8 @@ void main() {
     addTearDown(cache.flush);
     SharedPreferences.setMockInitialValues({});
     final server = _FakeAgentServer();
-    server.handlers['open'] = (request, socket) => socket.push({
-      'id': request['id'],
-      'ok': true,
-      'result': _attachment('claude', 's1'),
-    });
+    server.handlers['open'] = (request, socket) =>
+        socket.push({'id': request['id'], 'ok': true, 'result': _attachment('claude', 's1')});
     server.handlers['submit'] = (request, socket) => socket.push({
       'id': request['id'],
       'ok': true,
@@ -192,18 +187,6 @@ void main() {
     expect(agentModeIsBypass('default'), isFalse);
     expect(agentModeIsBypass('acceptEdits'), isFalse);
     expect(agentModeIsBypass(null), isFalse);
-    expect(agentBypassModeFor(const []), isNull);
-
-    expect(agentBypassModeFor(fixtureModes('codex')), 'full-access');
-    expect(agentBypassModeFor(fixtureModes('claude')), 'bypassPermissions');
-    expect(agentBypassModeFor(fixtureModes('dsh')), 'bypassPermissions');
-    expect(
-      agentBypassModeFor(const [
-        AgentOption(id: 'auto', label: 'Auto'),
-        AgentOption(id: 'danger-full-access', label: 'Full'),
-      ]),
-      'danger-full-access',
-    );
   });
 
   test('leaving during creation detaches the late attachment without closing a shared session', () async {
@@ -408,12 +391,7 @@ void main() {
     server.handlers['open'] = (req, s) => s.push({
       'id': req['id'],
       'ok': true,
-      'result': _attachment(
-        'claude',
-        's-old',
-        mode: (req['mode'] as String?) ?? 'default',
-        syntheticBypass: req['mode'] == 'bypassPermissions',
-      ),
+      'result': _attachment('claude', 's-old', mode: (req['mode'] as String?) ?? 'default'),
     });
     server.handlers['submit'] = (req, s) => s.push({
       'id': req['id'],
@@ -474,7 +452,7 @@ void main() {
     expect(server.requests.where((r) => r['op'] == 'mode'), isEmpty);
 
     final view = container.read(agentChatProvider);
-    expect((view.started, view.mode, view.syntheticBypass, view.isBypassMode), (true, 'bypassPermissions', true, true));
+    expect((view.started, view.mode, view.isBypassMode), (true, 'bypassPermissions', true));
     expect(container.read(agentChatDefaultsProvider('claude')).mode, 'default');
   });
 
@@ -518,7 +496,7 @@ void main() {
     expect(server.requests.where((r) => r['op'] == 'submit'), isEmpty);
   });
 
-  test('create defers default mode to the Host, setMode surfaces errors, and allowForSession switches to bypass through the Host', () async {
+  test('create defers default mode to the Host, setMode surfaces errors, and approval keeps the option and leaves the mode unchanged', () async {
     const host = HostRef.ssh('pc-live');
     final tempDir = await Directory.systemTemp.createTemp('agent_perm_live_');
     addTearDown(() => tempDir.delete(recursive: true));
@@ -549,19 +527,10 @@ void main() {
         return;
       }
       final mode = req['mode']! as String;
-      if (mode == 'bypassPermissions') {
-        s.push({
-          'op': 'events',
-          'key': 'claude/s1',
-          'events': [
-            {'type': 'permission.settled', 'requestId': 'p-new', 'outcome': 'allowed-once'},
-          ],
-        });
-      }
       s.push({
         'id': req['id'],
         'ok': true,
-        "result": {"mode": mode, if (mode == "bypassPermissions") "synthetic": true},
+        "result": {"mode": mode},
       });
     };
 
@@ -618,11 +587,13 @@ void main() {
     });
     await Future<void>.delayed(const Duration(milliseconds: 20));
     final reqNew = container.read(agentChatProvider).approvals.single;
-    expect(await container.read(agentChatProvider.notifier).allowForSession(reqNew), isNull);
-    expect(
-      (container.read(agentChatProvider).mode, container.read(agentChatProvider).syntheticBypass),
-      ('bypassPermissions', true),
-    );
-    expect(server.requests.where((r) => r['op'] == 'permission'), isEmpty);
+    final mode = container.read(agentChatProvider).mode;
+    server.handlers['permission'] = (req, s) => s.push({'id': req['id'], 'ok': true, 'result': {}});
+    await container.read(agentChatProvider.notifier).respondOption(reqNew, reqNew.agentOptions.last);
+    expect(container.read(agentChatProvider).mode, mode);
+    expect(server.requests.singleWhere((r) => r['op'] == 'permission')['decision'], {
+      'kind': 'reject',
+      'optionId': 'o2',
+    });
   });
 }

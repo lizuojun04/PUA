@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
-import { agyCommands } from '../agent-host/lib/agents/agy-artifacts.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
 
 async function temporary(t) {
@@ -128,61 +127,18 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     assert.deepEqual(f.events.filter(e => e.type === 'commands.changed').at(-1).commands, [{ name: 'third' }]);
   });
 
-  test(root + ' side requests stay out of running turns, deduplicate, fan out and replay', async t => {
-    const pending = Promise.withResolvers();
-    const questions = [];
-    const f = await fixture(t, { sideQuery: { ask(prompt) { questions.push(prompt); return pending.promise; } } });
-    const { hub, key, session, send, sent, events, mirror, next } = f;
-    session.status = 'working';
-    assert.deepEqual((await hub.capabilities(key)).commands.map(c => c.name), ['side', 'btw']);
-    const done = next('command.result');
-    assert.deepEqual(await send('/btw hello', 'q', 'steer'), { accepted: true, command: true });
-    await send('/btw hello', 'q', 'steer');
-    assert.equal((await send('/side other')).code, 'command-busy');
-    pending.resolve({ answer: '**answer**' });
-    assert.match((await done).text, /answer/);
-    assert.deepEqual(questions, ['hello']);
-    assert.deepEqual(mirror, events);
-    const transcript = new Transcript();
-    transcript.apply(hub.attach(key, () => {}));
-    assert.deepEqual(transcript.rows, [{ kind: 'command', text: '/btw\n\n> hello\n\n**answer**' }]);
-    const again = next('command.result');
-    await send('/side continue');
-    await again;
-    assert.match(questions[1], /hello[\s\S]*answer[\s\S]*continue/);
-    assert.deepEqual(sent, []);
-  });
-
-  test(root + ' native aliases take precedence and an outstanding side request is aborted on close', async t => {
-    let signal;
-    const f = await fixture(t, {
-      commands: { list: async () => [{ name: 'native', aliases: ['btw'] }] },
-      sideQuery: { ask(_, options) { signal = options.signal; return new Promise(() => {}); } },
-    });
-    await f.send('/btw q');
-    assert.deepEqual(f.sent, [['/native q', 'turn']]);
-    await f.send('/side x');
-    await f.hub.close(f.key);
-    assert.ok(signal.aborted);
-  });
-
-  test(root + ' titles are generated once after success, replayed, and superseded by native and manual titles', async t => {
-    let calls = 0;
-    const f = await fixture(t, { sideQuery: { async ask() { calls++; return { answer: 'Generated' }; } } });
-    const { key, hub, turn, next, sessionId } = f;
-    turn(1, 'failed');
-    assert.equal(calls, 0);
-    const result = next('session.title');
-    turn(2);
-    assert.equal((await result).title, 'Generated');
-    turn(3);
-    assert.equal(calls, 1);
-    assert.equal((await hub.sessions('peer'))[0].title, 'Generated');
-    await hub.close(key);
-    await hub.start({ backendId: 'peer', target: { kind: 'resume', sessionId } });
-    assert.equal(hub.attach(key, () => {}).title, 'Generated');
-    await hub.organize('peer', sessionId, { action: 'rename', value: 'User' });
-    assert.equal((await hub.sessions('peer'))[0].title, 'User');
+  test(root + ' only advertised side commands run, and no auxiliary model call follows a turn', async t => {
+    let requests = 0;
+    const f = await fixture(t, { sideQuery: { ask() { requests++; } },
+      commands: { list: async () => [{name:'btw', aliases:['side']}] } });
+    await f.send('/side hello');
+    assert.deepEqual(f.sent.map(([text])=>text), ['/btw hello']);
+    f.turn(1);
+    await setImmediate();
+    assert.equal(requests, 0);
+    assert.equal((await f.send('/artifact')).code, 'unknown-command');
+    await assert.rejects(f.hub.organize('peer', f.sessionId, { action:'fork', value:'Clone' }), {code:'unsupported'});
+    assert.equal(f.sent.length, 1);
   });
 
   test(root + ' native titles persist when the catalog has only a prompt, and suppress title queries', async t => {
@@ -193,14 +149,6 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     assert.equal(calls, 0);
     await f.hub.close(f.key);
     assert.equal((await f.hub.sessions('peer'))[0].title, 'Native');
-  });
-
-  test(root + ' naming failures use the first request without failing the turn', async t => {
-    const f = await fixture(t, { sideQuery: { ask: async () => { throw Error('No quota'); } } });
-    const title = f.next('session.title');
-    f.turn(1);
-    assert.equal((await title).title, 'Check an issue');
-    assert.deepEqual(f.sent, []);
   });
 
   test(root + ' disabled and stale queued commands never become ordinary messages', async t => {
@@ -218,45 +166,7 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     assert.deepEqual(f.sent, []);
   });
 
-  test(root + ' delayed generation cannot override a native rename or a user edit', async t => {
-    const deferred = Promise.withResolvers();
-    const f = await fixture(t, { generateTitle: () => deferred.promise });
-    f.turn(1);
-    f.emit([{ type: 'session.title', title: 'From harness' }]);
-    deferred.resolve('Too late');
-    await setImmediate();
-    assert.equal((await f.hub.sessions('peer'))[0].title, 'From harness');
-    await f.hub.organize('peer', f.sessionId, { action: 'rename', value: 'Manual' });
-    f.emit([{ type: 'session.title', title: 'Native retry' }]);
-    assert.equal(f.hub.attach(f.key, () => {}).title, 'Manual');
-    assert.equal(f.mirror.filter(e => e.type === 'session.title').at(-1).title, 'Manual');
-  });
 }
-
-test('artifact reader scopes numbered choices to published regular files of the active session', async t => {
-  const home = await temporary(t);
-  const sessionId = randomUUID();
-  const dir = join(home, '.gemini', 'antigravity-cli', 'brain', sessionId);
-  assert.deepEqual(agyCommands({ ref: { sessionId: '../x' } }, home), []);
-  const [artifact] = agyCommands({ ref: { sessionId } }, home);
-  assert.deepEqual(await artifact.review.list(), []);
-  await mkdir(dir, { recursive: true });
-  for (const name of ['notes.md', 'task.md', 'task.md.metadata.json', 'plan.md', 'plan.md.metadata.json', 'private.md.metadata.json'])
-    await writeFile(join(dir, name), name.endsWith('.json') ? '{"requestFeedback":true}' : name + ' content');
-  await symlink('notes.md', join(dir, 'private.md'));
-  await writeFile(join(dir, 'hidden.md'), 'private');
-  await writeFile(join(dir, 'hidden.md.metadata.json'), '{"userFacing":false}');
-  const choices = await artifact.review.list();
-  assert.deepEqual(choices.map(i => i.id), ['plan.md','task.md']);
-  assert.equal(choices[0].requested, true);
-  const item = await artifact.review.read('task.md');
-  assert.equal(item.text, 'task.md content');
-  assert.match(artifact.review.feedback(item, 'approve', ''), /approve this artifact/);
-  assert.match(artifact.review.feedback(item, 'reject', '不要执行'), /reject this artifact[\s\S]*不要执行/);
-  await assert.rejects(artifact.review.read('../notes.md'), {code:'review-stale'});
-  await writeFile(join(dir, 'task.md'), 'different');
-  assert.notEqual((await artifact.review.read('task.md')).version, item.version);
-});
 
 test('a side command can span a main turn boundary in the TUI', () => {
   const transcript = new Transcript();

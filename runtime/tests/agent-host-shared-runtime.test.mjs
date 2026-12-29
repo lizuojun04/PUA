@@ -94,7 +94,7 @@ class Connection {
     this.calls.push([method, params?.sessionId]);
     if (method === 'initialize') return { agentCapabilities: { sessionCapabilities: { close: {} } } };
     if (method === 'session/load') this.update(params.sessionId);
-    const value = method === 'session/new' ? { sessionId: 'first' } : {};
+    const value = method === 'session/new' ? { sessionId: 'first' } : method === 'session/fork' ? { sessionId: 'child' } : {};
     receive?.(value);
     return value;
   }
@@ -133,6 +133,20 @@ test('one ACP handshake, separate history, notifications, cancellation and permi
   wire.close();
   assert.deepEqual(events.slice(-3), ['a closed', ['b', 'second'], 'b closed']);
   assert.equal(b.alive, false);
+});
+
+test('shared ACP restricts fork setup to its creator and releases it after close', async () => {
+  const { attach } = multiplex({}, Connection);
+  const a = attach({ exit() {} }), b = attach({ exit() {} });
+  await a.request('initialize', {});
+  await a.request('session/new', {});
+  const child = await a.request('session/fork', { sessionId: 'first' });
+  await assert.rejects(b.request('session/set_title', child), /Wrong ACP session/);
+  await assert.rejects(a.request('session/prompt', child), /Wrong ACP session/);
+  await a.request('session/set_title', { ...child, title: 'Fork' });
+  await a.request('session/close', child);
+  await assert.rejects(a.request('session/set_title', child), /Wrong ACP session/);
+  await Promise.all([a.close(), b.close()]);
 });
 
 test('shared ACP does not close a rejected load and waits for the previous close before reopening', async () => {

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { isObj, genId, nowSec, safeParseJsonObj, stringifyArgs, parseDataUri, effortToBudget, extractText, pushMessage, normalizeFinishReason } from './protocol-shared.js';
+import { unsupportedTranslation, isObj, genId, nowSec, safeParseJsonObj, stringifyArgs, parseDataUri, effortToBudget, extractText, pushMessage, normalizeFinishReason } from './protocol-shared.js';
 
 export function decodeRequest(body, opts = {}) {
   const system = [];
@@ -8,9 +8,15 @@ export function decodeRequest(body, opts = {}) {
 
   for (const msg of Array.isArray(body.messages) ? body.messages : []) {
     if (!isObj(msg)) continue;
+    if (!['developer','system','assistant','user','tool'].includes(msg.role)) unsupportedTranslation('message role');
+    if (Array.isArray(msg.content)) for (const part of msg.content) {
+      if (typeof part !== 'string' && part?.type !== 'text' && !(part?.type === 'image_url' && msg.role === 'user'))
+        unsupportedTranslation('message content ' + part?.type);
+    }
     if (msg.role === 'system' || msg.role === 'developer') {
       const text = extractText(msg.content);
-      if (text) system.push(text);
+      if (text && msg.role === 'system' && messages.length === 0) system.push(text);
+      else if (text) messages.push({ role: msg.role, parts: [{ type: 'text', text }] });
       continue;
     }
     if (msg.role === 'tool') {
@@ -75,7 +81,7 @@ export function decodeRequest(body, opts = {}) {
   const tools = [];
   if (Array.isArray(body.tools)) {
     for (const t of body.tools) {
-      if (!isObj(t) || t.type !== 'function' || !t.function?.name) continue;
+      if (t?.type !== 'function' || !t.function?.name) unsupportedTranslation('tool ' + t?.type);
       tools.push({
         name: t.function.name,
         description: t.function.description,
@@ -125,6 +131,10 @@ export function encodeRequest(ir, opts = {}) {
   }
 
   for (const msg of ir.messages) {
+    if (msg.role === 'developer' || msg.role === 'system') {
+      messages.push({ role: msg.role, content: msg.parts[0].text });
+      continue;
+    }
     if (msg.role === 'user') {
       const toolResults = msg.parts.filter(p => p.type === 'tool_result');
       const otherParts = msg.parts.filter(p => p.type === 'text' || p.type === 'image');
@@ -201,7 +211,8 @@ export function encodeRequest(ir, opts = {}) {
   if (ir.temperature !== undefined) out.temperature = ir.temperature;
   if (ir.topP !== undefined) out.top_p = ir.topP;
   if (ir.stopSequences?.length) out.stop = ir.stopSequences;
-  if (ir.reasoning?.effort && opts.passReasoningEffort) {
+  if (ir.reasoning?.effort) {
+    if (opts.passReasoningEffort === false) unsupportedTranslation('reasoning_effort');
     out.reasoning_effort = ir.reasoning.effort;
   }
   return out;

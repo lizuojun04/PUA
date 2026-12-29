@@ -46,6 +46,10 @@ final class CallChoice extends PlusChoice {
   const CallChoice();
 }
 
+final class DirectoriesChoice extends PlusChoice {
+  const DirectoriesChoice();
+}
+
 final class ContextChoice extends PlusChoice {
   const ContextChoice();
 }
@@ -122,10 +126,13 @@ class _PlusRoot extends ConsumerWidget {
     final agent = dsh ? null : ref.watch(agentChatControlsProvider).view;
     final permission = agent != null && agentShowsMode(agent) ? AgentPermissionRow(view: agent) : null;
     final phoneOn = dsh && ref.watch(phoneProvider.select((s) => s.status.enabled));
+    final images = agent?.session == null || agent!.capabilities.images;
     final tiles = [
-      (AttachChoice(AttachSource.gallery), AppIcons.gallery, l10n.chatGallery, 0),
-      if (!isDesktop) (AttachChoice(AttachSource.camera), AppIcons.camera, l10n.chatTakePhoto, 2),
+      if (images) (AttachChoice(AttachSource.gallery), AppIcons.gallery, l10n.chatGallery, 0),
+      if (images && !isDesktop) (AttachChoice(AttachSource.camera), AppIcons.camera, l10n.chatTakePhoto, 2),
       if (files) (AttachChoice(AttachSource.files), AppIcons.files, l10n.chatFile, 4),
+      if (agent?.capabilities.additionalDirectories == true)
+        (const DirectoriesChoice(), AppIcons.files, l10n.agentExtraDirectories, 3),
       if (call) (const CallChoice(), AppIcons.call, l10n.speechCallTile, 1),
     ];
     return Column(

@@ -1,16 +1,10 @@
-import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { channelHomeDir } from '../../acp-env.js';
 import { ANTHROPIC_DEFAULT, GOOGLE_GEMINI_DEFAULT, OPENAI_DEFAULT, primaryModelOf, writeJson, MODEL_APIS } from '../../channel-files.js';
 
-export function resolveDshArgs(baseArgs, dataRoot, channel, gatewayEndpoint, dir) {
+export function resolveDshArgs(baseArgs, dataRoot, channel, gatewayEndpoint) {
   if (channel?.transport === 'gateway' && !gatewayEndpoint) return [...baseArgs];
   const args = [...baseArgs];
-  if (dir) {
-    const control = join(dir, 'steer.yml');
-    writeJson(control, [{ insert: [{ id: 'pua-steer', name: fileURLToPath(new URL('../../dsh-steer.js', import.meta.url)), config: { dir } }] }]);
-    args.push('--patch', control);
-  }
   if (!channel) return args;
   const { provider, model } = dshChannelProfile(channel, gatewayEndpoint);
   const file = join(channelHomeDir(dataRoot, 'acp:dsh'), 'channel.yml');
@@ -30,7 +24,6 @@ export function dshChannelProfile(channel, gatewayEndpoint) {
   const baseURL = gatewayEndpoint?.v1Url || channel.endpoints[protocol] || defaults[protocol] || OPENAI_DEFAULT;
   const provider = {
     displayName: channel.name,
-    defaultInput: ['text', 'image'],
     apiKeyEnv: 'PUA_DSH_API_KEY',
     api: MODEL_APIS[protocol],
     baseURL,

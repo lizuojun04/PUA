@@ -74,47 +74,17 @@ void main() {
     await settle();
     expect(state().approvals.single.eventId, 'a');
     expect(client.answered, isEmpty);
-    expect(state().autoApprove, isFalse);
   });
 
-  test('allowAll answers the request and every later one, once each', () async {
+  test('approving once never approves a second request or a replay', () async {
     client.events.add(ApprovalRequestedEvent(request('a')));
     await settle();
-
-    await chat.allowAll(request('a'));
-    expect(state().autoApprove, isTrue);
+    await chat.respond(request('a'), ApprovalDecision.allowOnce);
+    await chat.respond(request('a'), ApprovalDecision.allowOnce);
+    client.events.add(ApprovalRequestedEvent(request('b')));
+    await settle();
+    expect(state().openApproval?.eventId, 'b');
     expect(client.answered, [('a', ApprovalDecision.allowOnce)]);
-    expect(state().autoAnswered, contains('a'));
-
-    client.events.add(ApprovalRequestedEvent(request('b')));
-    await settle();
-    client.events.add(ApprovalRequestedEvent(request('b')));
-    await settle();
-    expect(client.answered, [('a', ApprovalDecision.allowOnce), ('b', ApprovalDecision.allowOnce)]);
-    expect(state().autoAnswered, {'a', 'b'});
-
-    client.events.add(const HostRequestCancelledEvent('a'));
-    client.events.add(const HostRequestCancelledEvent('b'));
-    await settle();
-    expect(state().autoAnswered, isEmpty);
-    expect(state().approvals, isEmpty);
-  });
-
-  test('turning it off stops auto answers', () async {
-    chat.setAutoApprove(true);
-    chat.setAutoApprove(false);
-    client.events.add(ApprovalRequestedEvent(request('c')));
-    await settle();
-    expect(client.answered, isEmpty);
-    expect(state().approvals.single.eventId, 'c');
-  });
-
-  test('turning it on answers what is already pending', () async {
-    client.events.add(ApprovalRequestedEvent(request('d')));
-    await settle();
-    chat.setAutoApprove(true);
-    await settle();
-    expect(client.answered, [('d', ApprovalDecision.allowOnce)]);
   });
 
   test('auto approval never answers or suppresses schedule authorization questions', () async {
@@ -133,32 +103,32 @@ void main() {
     });
     client.events.add(UserQuestionRequestedEvent(question));
     await settle();
-    chat.setAutoApprove(true);
     await settle();
     expect(state().questions.single.eventId, 'schedule-consent');
     expect(client.questionAnswers, isEmpty);
-    expect(state().autoAnswered, isEmpty);
+    expect(state().answeredApprovals, isEmpty);
     client.events.add(UserQuestionRequestedEvent(question));
     client.events.add(ApprovalRequestedEvent(request('ordinary-command')));
     await settle();
     expect(state().questions.single.eventId, 'schedule-consent', reason: 'redelivery keeps one manual card');
     expect(client.questionAnswers, isEmpty);
-    expect(client.answered, [('ordinary-command', ApprovalDecision.allowOnce)]);
-    expect(state().autoAnswered, {'ordinary-command'});
+    expect(client.answered, isEmpty);
+    expect(state().openApproval?.eventId, 'ordinary-command');
     client.events.add(const HostRequestCancelledEvent('schedule-consent'));
     await settle();
     expect(state().questions, isEmpty);
     expect(client.questionAnswers, isEmpty);
   });
 
-  test('a failed auto answer puts the card back with an error', () async {
+  test('a failed answer puts the card back with an error', () async {
     client.failing.add('e');
-    chat.setAutoApprove(true);
     client.events.add(ApprovalRequestedEvent(request('e')));
     await settle();
+    await chat.respond(request('e'), ApprovalDecision.allowOnce);
+    await settle();
     expect(client.answered, isEmpty);
-    expect(state().autoAnswered, isEmpty);
+    expect(state().answeredApprovals, isEmpty);
     expect(state().approvals.single.eventId, 'e');
-    expect(state().error, '自动允许失败');
+    expect(state().error, isNotEmpty);
   });
 }

@@ -20,7 +20,7 @@ export function sessionEvent({ type, time, seq, data: d }, attempt) {
         .map(({ type, text }) => ({ type, text }));
       const u = d.usage;
       const usage = u && { input: u.inputTokens, output: u.outputTokens, cacheRead: u.cacheReadTokens, cacheWrite: u.cacheWriteTokens };
-      return { ...at, type: 'assistant.message', canonical: true, attemptId: attempt ?? String(seq),
+      return { ...at, type: 'assistant.message', anchor: String(seq), canonical: true, attemptId: attempt ?? String(seq),
         usage, blocks };
     }
     case 'tool/call': return { ...at, type: 'tool.call', callId: d.callId, name: d.name, argsJson: d.arguments };

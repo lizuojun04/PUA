@@ -1,7 +1,3 @@
-import { mkdtempSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { HostExtensions } from './host-extensions.js';
 import { SharedAcp } from './shared-acp.js';
 import { adapterPolicy } from './harness-policy.js';
@@ -12,7 +8,7 @@ export { loginOptions, multiProviderRoute } from './harness-policy.js';
 
 export function presetCommand(spec, options) {
   const backendId = 'acp:' + spec.key;
-  const { inbox, env, channelEnv, channels, gateway, module, root } = options;
+  const { env, channelEnv, channels, gateway, module, root } = options;
   const policy = adapterPolicy(backendId);
   const resolveEnv = () => {
     const base = env();
@@ -25,7 +21,7 @@ export function presetCommand(spec, options) {
     const channel = channels().resolveForBackend(backendId)?.channel;
     const endpoint = channel?.transport === 'gateway' ? gateway() : undefined;
     if (channel?.transport === 'gateway' && !endpoint) return [...args];
-    return policy.resolveArgs(args, root, channel, endpoint, inbox?.());
+    return policy.resolveArgs(args, root, channel, endpoint);
   };
   return attachPresetAcpChannel(spec, { resolveEnv, ...(policy.resolveArgs && { resolveArgs }) });
 }
@@ -43,13 +39,9 @@ export class HarnessRegistry {
   backends = new Map();
   #policies = new Map();
   #pool = new SharedAcp();
-  #inbox;
 
   preset(spec, options) {
-    return presetCommand(spec, {
-      ...options,
-      inbox: () => process.platform === 'linux' ? this.#inbox ??= mkdtempSync(join(tmpdir(), 'pua-')) : undefined,
-    });
+    return presetCommand(spec, options);
   }
   normalize(id, events) {
     const { startupDiagnostic } = this.policy(id);
@@ -59,14 +51,12 @@ export class HarnessRegistry {
   }
   async history(id, sessionId, events) {
     const { history } = this.policy(id);
-    return history ? history(events, sessionId, this.#inbox) : { events };
+    return history ? history(events, sessionId) : { events };
   }
   delivery(id, capabilities) {
     const policy = this.policy(id);
     const direct = capabilities.steer ?? policy.steer;
-    const steerText = capabilities.steer !== false && policy.steerText && this.#inbox
-      ? policy.steerText.bind(null, this.#inbox) : undefined;
-    return { direct, steerText, images: capabilities.steerImages ?? direct };
+    return { direct, images: capabilities.steerImages ?? direct };
   }
 
   launch(id, options) {
@@ -129,7 +119,6 @@ export class HarnessRegistry {
   async dispose() {
     this.extensions.abort();
     await this.#pool.dispose();
-    if (this.#inbox) await rm(this.#inbox, { recursive: true, force: true });
     try {
       await Promise.all(this.all().map(adapter => adapter.dispose?.()));
       for (const policy of this.#policies.values()) await policy.disposeModule?.(this.module);

@@ -20,7 +20,6 @@ import 'support/harness.dart';
 import 'support/sample_chat.dart';
 
 Future<void> _noRespond(ApprovalRequest r, ApprovalDecision d) async {}
-Future<void> _noAllowAll(ApprovalRequest r) async {}
 Future<void> _noAnswer(UserQuestionRequest r, List<QuestionAnswer> a) async {}
 
 const _column = Key('column');
@@ -138,12 +137,12 @@ void main() {
     _near(inner.left, column.left + 32, 'grouped rows at the text column');
   });
 
-  testWidgets('approval card: equal, mirrored buttons; centred allow-all', (tester) async {
-    await _pump(tester, [ApprovalCard(request: approval, onRespond: _noRespond, onAllowAll: _noAllowAll)]);
+  testWidgets('approval card: equal, mirrored buttons', (tester) async {
+    await _pump(tester, [ApprovalCard(request: approval, onRespond: _noRespond)]);
     final card = _rect(tester, find.byType(ApprovalCard));
     final reject = _rect(tester, find.byType(OutlinedButton));
     final allow = _rect(tester, find.byType(FilledButton));
-    final allowAll = _rect(tester, find.byType(TextButton));
+    expect(find.byType(TextButton), findsNothing);
     final icon = _rect(tester, find.byIcon(AppIcons.approval));
 
     _near(reject.width, allow.width, 'buttons are the same width');
@@ -153,7 +152,6 @@ void main() {
     _near(reject.left - card.left, 16, 'left inset 16');
     _near(card.right - allow.right, 16, 'right inset mirrors the left');
     _near(allow.left - reject.right, 12, 'gap between the buttons');
-    _near(allowAll.center.dx, card.center.dx, 'allow-all is centred');
     _near(icon.left - card.left, 16, 'title icon at the inset');
     _near(icon.top - card.top, 16, 'title row at the top inset');
   });

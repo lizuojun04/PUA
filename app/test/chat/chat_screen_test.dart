@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show SemanticsAction;
 
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/remote/link_status.dart' show RelayPath;
@@ -19,18 +18,13 @@ import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/composer.dart';
 import 'package:dsh_app/ui/chat/empty_actions.dart';
 import 'package:dsh_app/ui/chat/empty_state.dart';
-import 'package:dsh_app/ui/chat/widgets/activity_strip.dart';
 import 'package:dsh_app/ui/chat/widgets/attachments.dart';
-import 'package:dsh_app/ui/chat/dock/dock_stack.dart' show DockStackMetrics;
-import 'package:dsh_app/ui/chat/widgets/auto_approve_pill.dart';
-import 'package:dsh_app/ui/chat/widgets/permission_pill.dart' show StripRiskChip;
 import 'package:dsh_app/ui/shell/sessions_drawer.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/harness.dart';
 import 'support/sample_chat.dart';
@@ -461,39 +455,6 @@ void main() {
     expect(find.byKey(const ValueKey('chat-new-chat')), findsNothing);
   });
 
-  testWidgets('while a reply generates, auto-approve sits beside the activity strip, not on a row of its own', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    final harness = ChatHarness(
-      session: 's1',
-      states: {'s1': const ChatState(running: true, autoApprove: true, loading: false)},
-    );
-    await pumpScreen(tester, harness);
-    expect(find.byType(AutoApprovePill), findsNothing);
-    final strip = tester.getRect(find.byType(ActivityStrip));
-    final chip = tester.getRect(find.byType(StripRiskChip));
-    final composer = tester.getRect(find.byType(Composer));
-    expect(strip.left, 12);
-    expect(composer.left, 12);
-    expect(chip.top, strip.top);
-    expect(chip.height, strip.height);
-    expect(chip.left - strip.right, DockStackMetrics.accessoryGap);
-    expect(chip.right, moreOrLessEquals(composer.right, epsilon: 0.01));
-    expect(find.text('自动允许中'), findsOneWidget);
-    await tester.pump(StripRiskChip.wordsFor);
-    await pumpFrames(tester);
-    expect(find.text('自动允许中'), findsNothing);
-    final auto = tester.getSemantics(find.bySemanticsLabel('自动允许命令')).getSemanticsData();
-    expect(auto.hasAction(SemanticsAction.tap), isTrue);
-    final activity = tester.getSemantics(find.byType(ActivityStrip)).getSemanticsData();
-    expect(activity.hasAction(SemanticsAction.tap), isTrue);
-    await tester.tap(find.byType(StripRiskChip));
-    await pumpFrames(tester, 4);
-    expect(harness.controllers['s1']!.autoApproveToggles, [false]);
-    semantics.dispose();
-  });
-
   group('new chat', () {
     testWidgets('greets and fills the composer from a suggestion', (tester) async {
       await pumpScreen(tester, ChatHarness());
@@ -588,49 +549,7 @@ void main() {
       expect(harness.controllers['s1']!.responses.single.$2, ApprovalDecision.reject);
     });
 
-    testWidgets('本对话都允许 allows this request and turns on auto mode', (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final harness = ChatHarness(session: 's1', states: {'s1': conversationState()});
-      await pumpScreen(tester, harness);
-      expect(find.text('自动允许中'), findsNothing);
-
-      await tester.tap(find.text('本对话都允许'));
-      await pumpFrames(tester, 4);
-      final chat = harness.controllers['s1']!;
-      expect(find.text('本对话都允许？'), findsOneWidget);
-      expect(chat.allowAllRequests, isEmpty);
-      await tester.tap(find.byKey(const ValueKey('risk-confirm')));
-      await pumpFrames(tester, 4);
-      expect(chat.allowAllRequests.single.eventId, approval.eventId);
-      expect(chat.responses, isEmpty);
-      expect(find.text('允许运行这条命令？'), findsNothing);
-      expect(find.text('等待确认'), findsNothing);
-      expect(find.text('自动允许中'), findsOneWidget);
-
-      await tester.tap(find.text('自动允许中'));
-      await pumpFrames(tester, 4);
-      expect(chat.autoApproveToggles, [true, false]);
-      expect(find.text('自动允许中'), findsNothing);
-    });
-
-    testWidgets('本对话都允许 › 问 AI leaves the request waiting and asks in a new chat', (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final harness = ChatHarness(session: 's1', states: {'s1': conversationState()});
-      await pumpScreen(tester, harness);
-      await tester.tap(find.text('本对话都允许'));
-      await pumpFrames(tester, 4);
-      await tester.tap(find.text('不确定？问 AI'));
-      await pumpFrames(tester, 8);
-      expect(harness.controllers['s1']!.allowAllRequests, isEmpty);
-      expect(containerOf(tester).read(currentSessionProvider), isNull, reason: 'a new conversation');
-      final field = tester.widget<TextField>(
-        find.descendant(of: find.byType(Composer), matching: find.byType(TextField)),
-      );
-      expect(field.controller!.text, '/pua-guide 「本对话都允许」会放行哪些操作？怎么关掉？');
-      expect(harness.sessions.creates, 0);
-    });
-
-    testWidgets('a new request in auto mode never shows a card', (tester) async {
+    testWidgets('a request awaiting an explicit response acknowledgement hides the card', (tester) async {
       final base = conversationState();
       final harness = ChatHarness(
         session: 's1',
@@ -641,15 +560,14 @@ void main() {
             running: true,
             approvals: base.approvals,
             loading: false,
-            autoApprove: true,
-            autoAnswered: {approval.eventId},
+            answeredApprovals: {approval.eventId},
           ),
         },
       );
       await pumpScreen(tester, harness);
       expect(find.text('允许运行这条命令？'), findsNothing);
       expect(find.text('本对话都允许'), findsNothing);
-      expect(find.text('自动允许中'), findsOneWidget);
+      expect(find.text('自动允许中'), findsNothing);
       expect(find.descendant(of: find.byType(ChatHeader), matching: find.text('等你确认')), findsNothing);
       expect(find.text('生成中'), findsOneWidget);
     });

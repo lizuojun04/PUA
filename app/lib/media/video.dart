@@ -1,4 +1,7 @@
 import 'dart:io';
+
+import '../desktop/linux_process.dart';
+
 import 'dart:typed_data' show BytesBuilder;
 
 import 'package:dsh_client/dsh_client.dart';
@@ -54,7 +57,7 @@ class MediaVideoChannel {
   Future<ClipPoster> streamPoster(ClipSource source) {
     final next = _posterTail.then((_) async {
       if (Platform.isLinux) {
-        final process = await Process.start(
+        final process = await LinuxProcess.start(
           'ffmpeg',
           [
             '-nostdin',

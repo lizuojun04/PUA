@@ -37,8 +37,7 @@ class AgentChatList extends ConsumerStatefulWidget {
     this.questions = const [],
     this.pending,
     this.onRespond,
-    this.onAllowAlways,
-    this.onAllowForSession,
+    this.onOption,
     this.onAnswer,
     this.onDismissQuestion,
     this.onOpenSubagent,
@@ -62,8 +61,7 @@ class AgentChatList extends ConsumerStatefulWidget {
   final List<UserQuestionRequest> questions;
   final PendingPrompt? pending;
   final ApprovalResponder? onRespond;
-  final ApprovalAllowAll? onAllowAlways;
-  final ApprovalAllowForSession? onAllowForSession;
+  final ApprovalOptionResponder? onOption;
   final QuestionResponder? onAnswer;
   final Future<void> Function(UserQuestionRequest request)? onDismissQuestion;
   final SubagentOpener? onOpenSubagent;
@@ -352,10 +350,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
           loadDetail: _loadDetail,
           card: card,
           onRespond: respond,
-          onAllowAlways: widget.readOnly || !(item.pendingApproval?.offersAllowAlways ?? false)
-              ? null
-              : widget.onAllowAlways,
-          onAllowForSession: widget.readOnly ? null : widget.onAllowForSession,
+          onOption: widget.readOnly ? null : widget.onOption,
           onOpenSubagent: widget.onOpenSubagent,
         ),
         item.key,
@@ -365,8 +360,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
         loadDetail: _loadDetail,
         live: live,
         onRespond: respond,
-        onAllowAlways: widget.readOnly ? null : widget.onAllowAlways,
-        onAllowForSession: widget.readOnly ? null : widget.onAllowForSession,
+        onOption: widget.readOnly ? null : widget.onOption,
         onOpenSubagent: widget.onOpenSubagent,
       ),
       TurnProcessRow() => const SizedBox.shrink(),
@@ -377,8 +371,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       ApprovalRow(:final request) => ApprovalCard(
         request: request,
         onRespond: respond,
-        onAllowAlways: widget.readOnly || !request.offersAllowAlways ? null : widget.onAllowAlways,
-        onAllowForSession: widget.readOnly ? null : widget.onAllowForSession,
+        onOption: widget.readOnly ? null : widget.onOption,
       ),
       QuestionRow(:final request) => agentQuestionCard(
         request: request,

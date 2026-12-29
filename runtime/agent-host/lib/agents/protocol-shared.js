@@ -90,6 +90,10 @@ export function extractText(content) {
   }).filter(Boolean).join('\n');
 }
 
+export function unsupportedTranslation(feature) {
+  throw new TranslateError(400, 'unsupported_translation', 'Cannot translate ' + feature + ' without losing native behavior');
+}
+
 export function pushMessage(messages, role, parts) {
   if (!parts || parts.length === 0) return;
   const prev = messages[messages.length - 1];

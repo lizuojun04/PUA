@@ -64,7 +64,7 @@ List<ChatRow> check(
     questions: state.questions,
     pending: state.pending,
     running: state.running,
-    autoAnswered: state.autoAnswered,
+    answeredApprovals: state.answeredApprovals,
     commands: state.commands,
     turns: state.turns,
     foldTurns: foldTurns,
@@ -283,7 +283,7 @@ void main() {
     final cases = [
       ChatState(items: items, running: true),
       ChatState(items: items, running: true, approvals: [approval]),
-      ChatState(items: items, running: true, approvals: [approval], autoAnswered: {approval.eventId}),
+      ChatState(items: items, running: true, approvals: [approval], answeredApprovals: {approval.eventId}),
       ChatState(items: items, running: true, questions: const [question]),
       ChatState(items: items, running: true, pending: [pending]),
       ChatState(

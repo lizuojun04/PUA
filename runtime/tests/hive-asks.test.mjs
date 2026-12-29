@@ -77,7 +77,7 @@ test('allowing once, refusing with a word, and an option the agent did not give'
   assert.equal((await runAgentCommand(f.commands, { op: 'ask-answer', key })).error.code, 'bad-request');
   await f.hub.answerAsk(key, 'p1', { option: 'accept' });
   await f.hub.answerAsk(key, 'p2', { option: 'no', text: 'use the other folder' });
-  assert.deepEqual(f.told, [['permission', 'p1', { kind: 'allow-once' }], ['permission', 'p2', { kind: 'reject', message: 'use the other folder' }]]);
+  assert.deepEqual(f.told, [['permission', 'p1', { kind: 'allow-once', optionId: 'accept' }], ['permission', 'p2', { kind: 'reject', optionId: 'no', message: 'use the other folder' }]]);
 });
 
 test('a question with parts is asked one part at a time, and may take the person\'s own words', async t => {

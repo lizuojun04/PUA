@@ -126,7 +126,7 @@ void main() {
     chat.emit(const ChatState(approvals: [approval]));
     await tester.pump();
     expect(find.text('web overlay'), findsNothing);
-    chat.emit(const ChatState(approvals: [approval], autoAnswered: {'a'}));
+    chat.emit(const ChatState(approvals: [approval], answeredApprovals: {'a'}));
     await tester.pump();
     expect(find.text('web overlay'), findsOneWidget);
     chat.emit(

@@ -55,6 +55,14 @@ function harnessEntry({ module, preset }, context, harness, hooks) {
     if (adapter.id !== backend || !adapter.descriptor?.label || typeof adapter.open !== 'function' ||
         typeof adapter.detect !== 'function') throw Error();
     const policy = { defaultModes, loginHint, ...adapter.policy, ...hooks.policy };
+    if (policy.nativePlugins !== undefined) {
+      const { program, prefix, verbs } = policy.nativePlugins;
+      if (!strings(prefix) || (program !== undefined && (!strings([program]) || !program)) ||
+          !verbs || typeof verbs !== 'object' || Array.isArray(verbs) ||
+          Object.entries(verbs).some(([id, argv]) => !id.trim() || !strings(argv) || !argv.length)) {
+        throw new Error('invalid plugin manager');
+      }
+    }
     if (hooks.auth) {
       policy.authenticate = request => hooks.auth({ ...context, ...request });
       policy.managedLogin = true;

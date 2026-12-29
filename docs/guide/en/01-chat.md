@@ -72,8 +72,8 @@ On DSH 0.3.0 or newer hosts, multi-step work shows a **Timeline** bar above the 
 ## Answer questions and approvals
 
 - Question cards: choose an option or tap **Other answer**, then **Submit**. When exactly one question is waiting and there is no pending approval, attachment, quote or create mode, you can reply directly in the composer (**Send text as an answer** stays shown); with attachments, a quote, create mode or another hold-Send mode it sends a normal message. An **Answered** receipt stays in the chat.
-- Approval cards: review the command, files and reason, then tap **Allow once** or **Decline**. **Allow for chat** approves waiting and future ordinary tool approvals in this chat and shows **Auto-approving** above the composer (tap to turn off; resets on app restart). Chats in **Full access** or **Auto review** also show a permission pill above the composer; new-chat defaults live in [Settings](10-settings.md).
-- Scheduled-task authorization: creating or editing a scheduled task on the patched engine always asks for a separate "授权 / Authorize" confirmation — **Full access**, **Auto review** and chat auto-approval do not bypass it. See [Automations](18-schedules.md).
+- Review the command, files and reason on each approval card, then choose one of the actions offered by the engine, such as **Allow once** or **Decline**. See [Settings](10-settings.md) for new-chat defaults.
+- Scheduled-task authorization: creating or editing a scheduled task on the patched engine always asks for a separate "授权 / Authorize" confirmation — **Full access** and **Auto review** do not bypass it. See [Automations](18-schedules.md).
 
 ## Copy, quote and regenerate
 

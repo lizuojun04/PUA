@@ -3129,15 +3129,40 @@ class L10nEn extends L10n {
   String get agentControlModeCustom => 'Uses the sandbox and approval settings from its config';
 
   @override
-  String get agentControlModeCodexPhone =>
-      'No sandbox on phone, so commands still ask; pick Full access to skip prompts';
-
-  @override
   String get agentControlModeAsleepHint => 'This chat is asleep — applies to this chat when it resumes';
 
   @override
-  String get agentControlModeSyntheticNote =>
-      'Host-side auto-approval is active; questions and plan reviews still ask you.';
+  String get agentExtraDirectories => 'Multi-folder chat';
+
+  @override
+  String get agentExtraPaths => 'Additional working directories on the Host, separated by colons';
+
+  @override
+  String get agentPluginList => 'List plugins';
+
+  @override
+  String get agentPluginValidate => 'Validate plugin';
+
+  @override
+  String get agentPluginImport => 'Import plugins';
+
+  @override
+  String get agentPluginAddMarket => 'Add marketplace';
+
+  @override
+  String get agentPluginRemoveMarket => 'Remove marketplace';
+
+  @override
+  String get agentPluginListMarkets => 'List marketplaces';
+
+  @override
+  String get agentPluginUpdateMarket => 'Update marketplace';
+
+  @override
+  String get agentPluginDisable => 'Disable';
+
+  @override
+  String get agentNativePlugins => 'Native plugins';
 
   @override
   String get agentControlModeResetBypass => 'Turn off bypass';
@@ -7252,20 +7277,6 @@ class L10nEn extends L10n {
   String get chatAllowOnce => 'Allow once';
 
   @override
-  String get chatAllowSimilar => 'Allow similar';
-
-  @override
-  String chatAllowSimilarRule(String rule) {
-    return 'Allow similar · $rule';
-  }
-
-  @override
-  String get chatAllowSessionBypass => 'Allow all in this chat';
-
-  @override
-  String get chatAllowForChat => 'Allow for chat';
-
-  @override
   String get chatSaveToDownloads => 'Save to Downloads';
 
   @override
@@ -7374,12 +7385,6 @@ class L10nEn extends L10n {
   String chatRemoveAttachment(String name) {
     return 'Remove “$name”';
   }
-
-  @override
-  String get chatAutoApproveCommands => 'Allow commands automatically';
-
-  @override
-  String get chatAutoApproving => 'Auto-approving';
 
   @override
   String chatViewMoreChanges(int count) {
@@ -24021,28 +24026,10 @@ class L10nEn extends L10n {
       'When you speak over the AI it goes quiet; a “yeah” lets it go on, anything else stops it';
 
   @override
-  String get speechCallSpoken => 'Spoken answers';
-
-  @override
-  String get speechCallSpokenHint => 'The call\'s first message asks for short, conversational answers';
-
-  @override
   String get speechCallSpeaker => 'Speakerphone by default';
 
   @override
   String get speechCallSpeakerHint => 'Headphones always win when connected';
-
-  @override
-  String get speechCallHint =>
-      '(This is a voice call; what I say comes through speech recognition. Please answer briefly and conversationally, without Markdown, lists, tables or code blocks.)';
-
-  @override
-  String speechCallCutNote(String heard) {
-    return '(I cut you off at “$heard”; I didn\'t hear the rest.)';
-  }
-
-  @override
-  String get speechCallCutEarly => '(I cut you off before you said anything; I didn\'t hear that answer.)';
 
   @override
   String get speechCallCue => 'Thinking sound';
@@ -24624,9 +24611,6 @@ class L10nEn extends L10n {
 
   @override
   String get stateChatSyncRequired => 'Chat is not synced yet. Sync again and retry.';
-
-  @override
-  String get stateChatAutoApproveFailed => 'Couldn’t allow automatically';
 
   @override
   String get stateCommandMissing => 'Command not found';

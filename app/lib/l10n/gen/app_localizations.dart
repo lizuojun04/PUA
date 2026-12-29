@@ -5630,23 +5630,77 @@ abstract class L10n {
   /// **'沿用配置文件里的沙箱和审批设置'**
   String get agentControlModeCustom;
 
-  /// No description provided for @agentControlModeCodexPhone.
-  ///
-  /// In zh, this message translates to:
-  /// **'手机无沙箱，运行命令仍会询问；免确认请选「完全访问」'**
-  String get agentControlModeCodexPhone;
-
   /// No description provided for @agentControlModeAsleepHint.
   ///
   /// In zh, this message translates to:
   /// **'当前对话休眠中，切换仅在本对话唤醒后生效'**
   String get agentControlModeAsleepHint;
 
-  /// No description provided for @agentControlModeSyntheticNote.
+  /// No description provided for @agentExtraDirectories.
   ///
   /// In zh, this message translates to:
-  /// **'当前由主机自动放行工具权限，提问与方案确认仍会由你决定。'**
-  String get agentControlModeSyntheticNote;
+  /// **'多目录新会话'**
+  String get agentExtraDirectories;
+
+  /// No description provided for @agentExtraPaths.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入 Host 上的其他工作目录，用冒号分隔'**
+  String get agentExtraPaths;
+
+  /// No description provided for @agentPluginList.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看插件列表'**
+  String get agentPluginList;
+
+  /// No description provided for @agentPluginValidate.
+  ///
+  /// In zh, this message translates to:
+  /// **'校验插件'**
+  String get agentPluginValidate;
+
+  /// No description provided for @agentPluginImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入插件'**
+  String get agentPluginImport;
+
+  /// No description provided for @agentPluginAddMarket.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加插件市场'**
+  String get agentPluginAddMarket;
+
+  /// No description provided for @agentPluginRemoveMarket.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除插件市场'**
+  String get agentPluginRemoveMarket;
+
+  /// No description provided for @agentPluginListMarkets.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看插件市场'**
+  String get agentPluginListMarkets;
+
+  /// No description provided for @agentPluginUpdateMarket.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新插件市场'**
+  String get agentPluginUpdateMarket;
+
+  /// No description provided for @agentPluginDisable.
+  ///
+  /// In zh, this message translates to:
+  /// **'停用'**
+  String get agentPluginDisable;
+
+  /// No description provided for @agentNativePlugins.
+  ///
+  /// In zh, this message translates to:
+  /// **'原生插件'**
+  String get agentNativePlugins;
 
   /// No description provided for @agentControlModeResetBypass.
   ///
@@ -12824,30 +12878,6 @@ abstract class L10n {
   /// **'允许本次'**
   String get chatAllowOnce;
 
-  /// No description provided for @chatAllowSimilar.
-  ///
-  /// In zh, this message translates to:
-  /// **'允许此类'**
-  String get chatAllowSimilar;
-
-  /// No description provided for @chatAllowSimilarRule.
-  ///
-  /// In zh, this message translates to:
-  /// **'允许此类 · {rule}'**
-  String chatAllowSimilarRule(String rule);
-
-  /// No description provided for @chatAllowSessionBypass.
-  ///
-  /// In zh, this message translates to:
-  /// **'本对话全部放行'**
-  String get chatAllowSessionBypass;
-
-  /// No description provided for @chatAllowForChat.
-  ///
-  /// In zh, this message translates to:
-  /// **'本对话都允许'**
-  String get chatAllowForChat;
-
   /// No description provided for @chatSaveToDownloads.
   ///
   /// In zh, this message translates to:
@@ -12997,18 +13027,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'移除「{name}」'**
   String chatRemoveAttachment(String name);
-
-  /// No description provided for @chatAutoApproveCommands.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动允许命令'**
-  String get chatAutoApproveCommands;
-
-  /// No description provided for @chatAutoApproving.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动允许中'**
-  String get chatAutoApproving;
 
   /// No description provided for @chatViewMoreChanges.
   ///
@@ -41756,18 +41774,6 @@ abstract class L10n {
   /// **'AI 说话时你一开口，它先轻下来；「嗯」「对」它接着说，说别的它就停下听你'**
   String get speechCallBargeInHint;
 
-  /// No description provided for @speechCallSpoken.
-  ///
-  /// In zh, this message translates to:
-  /// **'口语回答'**
-  String get speechCallSpoken;
-
-  /// No description provided for @speechCallSpokenHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'通话的第一条消息会请 AI 简短、口语化地回答'**
-  String get speechCallSpokenHint;
-
   /// No description provided for @speechCallSpeaker.
   ///
   /// In zh, this message translates to:
@@ -41779,24 +41785,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'接上耳机时总用耳机'**
   String get speechCallSpeakerHint;
-
-  /// No description provided for @speechCallHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'（这是语音通话，我说的话由语音识别转成文字。请用简短、口语化的中文回答，不要用 Markdown、列表、表格和代码块。）'**
-  String get speechCallHint;
-
-  /// No description provided for @speechCallCutNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'（你说到「{heard}」时我打断了你，后面的我没听到。）'**
-  String speechCallCutNote(String heard);
-
-  /// No description provided for @speechCallCutEarly.
-  ///
-  /// In zh, this message translates to:
-  /// **'（你刚开口我就打断了你，这条回答我没听到。）'**
-  String get speechCallCutEarly;
 
   /// No description provided for @speechCallCue.
   ///
@@ -42925,12 +42913,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'对话尚未同步，请重新同步后再试'**
   String get stateChatSyncRequired;
-
-  /// No description provided for @stateChatAutoApproveFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动允许失败'**
-  String get stateChatAutoApproveFailed;
 
   /// No description provided for @stateCommandMissing.
   ///

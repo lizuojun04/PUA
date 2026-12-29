@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:dsh_client/dsh_client.dart';
 
 import '../l10n/l10n.dart';
-import '../state/app_notes.dart';
 import '../state/chat_state.dart' show CommandNotice;
 import '../ui/chat/dsh_ui/dsh_ui_model.dart' show dshUiPlainText;
 import '../ui/chat/tool_view.dart';
@@ -152,7 +151,7 @@ class ConversationExport {
             for (final file in item.files)
               FileRef(name: redactPaths(file.name ?? appL10n.pluginsFile), size: file.bytes),
           ];
-          final text = redactText(withoutAppNotes(item.text));
+          final text = redactText(item.text);
           timed.add((
             seq: seq,
             at: item.time,
@@ -370,7 +369,7 @@ class ConversationExport {
       for (final s in turnStarts) {
         if (s < user.seq && (previous == null || s > previous)) start = s;
       }
-      out.add(ExportRound(index: i + 1, startSeq: start, prompt: _oneLine(withoutAppNotes(user.text))));
+      out.add(ExportRound(index: i + 1, startSeq: start, prompt: _oneLine(user.text)));
       previous = user.seq;
     }
     return out;

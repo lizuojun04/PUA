@@ -2,31 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dsh_app/runtime/runtime_bridge.dart';
-import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/ui_config/ui_config.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart' show tempRootfs;
 
 UiSkillBundle bundle([String name = uiSkillName]) =>
     UiSkillBundle({'SKILL.md': '---\n# pua:managed\nname: $name\n---\nfixture\n'}, name: name);
-
-class Runtime extends LocalRuntimeController {
-  @override
-  LocalRuntimeState build() => const LocalRuntimeState(loaded: true);
-  void emit(RuntimePhase phase, {String? token = 'one', int generation = 1}) => state = LocalRuntimeState(
-    loaded: true,
-    status: RuntimeStatus(
-      phase: phase,
-      baseUrl: 'http://127.0.0.1:1',
-      token: token,
-      managedSkillGeneration: generation,
-    ),
-  );
-}
 
 class Request {
   Request(this.id, this.token, this.name, this.root, this.generation);
@@ -65,281 +48,53 @@ class Bridge extends RuntimeBridge {
   Future<void> cancelManagedSkill(String requestId) async => cancelled.add(requestId);
 }
 
-class Harness {
-  Harness({
-    Future<Directory?> Function()? resolve,
-    UiSkillBundleLoader? load,
-    List<UiSkillBundleLoader> extras = const [],
-    RuntimeBridge? bridgeOverride,
-  }) {
-    c = ProviderContainer(
-      overrides: [
-        localRuntimeProvider.overrideWith(() => runtime),
-        runtimeBridgeProvider.overrideWithValue(bridgeOverride ?? bridge),
-        uiRootfsResolverProvider.overrideWithValue(resolve ?? () async => root),
-        uiSkillBundleLoaderProvider.overrideWithValue(() async {
-          loads++;
-          return load == null ? bundle() : await load();
-        }),
-        extraSkillLoadersProvider.overrideWithValue(extras),
-      ],
-    );
-    c.listen(uiSkillAutoInstallProvider, (_, _) {});
-  }
-  final root = tempRootfs();
-  final runtime = Runtime();
-  final bridge = Bridge();
-  late final ProviderContainer c;
-  int loads = 0;
-  Future<void>? get running => c.read(uiSkillAutoInstallProvider.notifier).running;
-  Future<void> flush() async {
-    await c.pump();
-    await Future<void>.delayed(Duration.zero);
-    await c.pump();
-  }
-
-  void close() {
-    c.dispose();
-    root.deleteSync(recursive: true);
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  test('running without a verified token has no local write fallback', () async {
-    final h = Harness();
-    try {
-      h.runtime.emit(RuntimePhase.running, token: null);
-      await h.flush();
-      expect(h.loads, 0);
-      expect(h.bridge.requests, isEmpty);
-      expect(Directory('${h.root.path}/root/.dsh/skills').existsSync(), isFalse);
-    } finally {
-      h.close();
-    }
+  late Directory root;
+  late Bridge bridge;
+  const ready = RuntimeStatus(
+    phase: RuntimePhase.running,
+    baseUrl: 'http://127.0.0.1:1',
+    token: 'fixture',
+    managedSkillGeneration: 7,
+  );
+  setUp(() {
+    root = tempRootfs();
+    bridge = Bridge();
   });
+  tearDown(() => root.deleteSync(recursive: true));
+  Future<UiSkillInstallResult?> install({RuntimeStatus status = ready, UiRootfsResolver? resolve}) =>
+      installLocalUiSkill(status: status, bridge: bridge, resolve: resolve ?? () async => root, bundle: bundle());
 
-  test('late root resolver is retired before loading or submitting assets', () async {
-    final held = Completer<Directory?>();
-    final h = Harness(resolve: () => held.future);
-    try {
-      h.runtime.emit(RuntimePhase.running);
-      await h.flush();
-      final running = h.running;
-      h.runtime.emit(RuntimePhase.installing);
-      await h.flush();
-      held.complete(h.root);
-      await running;
-      expect(h.loads, 0);
-      expect(h.bridge.requests, isEmpty);
-    } finally {
-      if (!held.isCompleted) held.complete(null);
-      h.close();
-    }
+  test('an explicit request installs just the selected skill for the confirmed engine generation', () async {
+    bridge.onRequest = (request) => request.complete();
+    expect(await install(), UiSkillInstallResult.installed);
+    final request = bridge.requests.single;
+    expect(request.name, uiSkillName);
+    expect(request.root, root.path);
+    expect(request.generation, 7);
+    expect(request.token, ready.token);
   });
-
-  test('native cancellation keeps one newest ready and ignores old success', () async {
-    final h = Harness();
-    try {
-      h.runtime.emit(RuntimePhase.running);
-      await h.flush();
-      final running = h.running;
-      final old = h.bridge.requests.single;
-      for (final token in ['two', 'three', 'four']) {
-        h.runtime.emit(RuntimePhase.installed);
-        await h.flush();
-        h.runtime.emit(RuntimePhase.running, token: token);
-        await h.flush();
-      }
-      expect(h.bridge.cancelled, [old.id]);
-      expect(h.bridge.requests.length, 1);
-      old.complete();
-      await h.flush();
-      expect(h.c.read(uiSkillAutoInstallProvider), isNull);
-      expect(h.bridge.requests.map((r) => r.token), ['one', 'four']);
-      h.bridge.requests.last.complete(result: 'updated');
-      await running;
-      expect(h.c.read(uiSkillAutoInstallProvider), UiSkillInstallResult.updated);
-      expect(h.loads, 2);
-    } finally {
-      h.close();
+  test('an unverified or stopped engine cannot receive files', () async {
+    for (final status in [
+      const RuntimeStatus(phase: RuntimePhase.running, baseUrl: 'http://127.0.0.1:1'),
+      const RuntimeStatus(phase: RuntimePhase.running, baseUrl: 'http://127.0.0.1:1', token: ''),
+      const RuntimeStatus(phase: RuntimePhase.starting),
+    ]) {
+      expect(await install(status: status), isNull);
     }
+    expect(await install(resolve: () async => null), UiSkillInstallResult.noHome);
+    expect(bridge.requests, isEmpty);
   });
-
-  test('build replacement publishes only its own native result', () async {
-    final h = Harness();
-    try {
-      h.runtime.emit(RuntimePhase.running);
-      await h.flush();
-      final old = h.bridge.requests.single;
-      final oldRunning = h.running;
-      h.c.invalidate(uiSkillAutoInstallProvider);
-      await h.flush();
-      expect(h.bridge.requests.length, 2);
-      final next = h.bridge.requests.last;
-      expect(next.id, isNot(old.id));
-      next.complete(result: 'unchanged');
-      await h.running;
-      old.complete(result: 'updated');
-      await oldRunning;
-      expect(h.c.read(uiSkillAutoInstallProvider), UiSkillInstallResult.unchanged);
-      expect(h.bridge.cancelled, contains(old.id));
-    } finally {
-      h.close();
-    }
+  test('an old response cannot report success or retry on a replacement engine', () async {
+    bridge.onRequest = (request) => request.complete(current: false);
+    expect(await install(), isNull);
+    expect(bridge.requests, hasLength(1));
   });
-
-  test('same token and base URL in a later native generation retire the old batch', () async {
-    final h = Harness();
-    try {
-      h.runtime.emit(RuntimePhase.running);
-      await h.flush();
-      final old = h.bridge.requests.single;
-      final running = h.running;
-      h.runtime.emit(RuntimePhase.running, generation: 2);
-      await h.flush();
-      expect(h.bridge.cancelled, [old.id]);
-      old.complete();
-      await h.flush();
-      expect(h.c.read(uiSkillAutoInstallProvider), isNull);
-      expect(h.bridge.requests.map((r) => r.generation), [1, 2]);
-      h.bridge.requests.last.complete(result: 'unchanged');
-      await running;
-      expect(h.c.read(uiSkillAutoInstallProvider), UiSkillInstallResult.unchanged);
-    } finally {
-      h.close();
-    }
-  });
-
-  test('native retired response prevents loading the remaining bundles', () async {
-    var extraLoads = 0;
-    final h = Harness(
-      extras: [
-        () async {
-          extraLoads++;
-          return bundle(guideSkillName);
-        },
-      ],
-    );
-    try {
-      h.runtime.emit(RuntimePhase.running);
-      await h.flush();
-      h.bridge.requests.single.complete(current: false);
-      await h.running;
-      expect(h.c.read(uiSkillAutoInstallProvider), isNull);
-      expect(extraLoads, 0);
-    } finally {
-      h.close();
-    }
-  });
-
-  test('a ready triggered while a completed batch publishes is not lost', () async {
-    final h = Harness();
-    h.bridge.onRequest = (r) => r.complete();
-    var restarted = false;
-    final sub = h.c.listen(uiSkillAutoInstallProvider, (_, value) {
-      if (value != null && !restarted) {
-        restarted = true;
-        scheduleMicrotask(() => h.runtime.emit(RuntimePhase.running, generation: 2));
-      }
-    });
-    try {
-      h.runtime.emit(RuntimePhase.running);
-      await h.flush();
-      await h.running;
-      await h.flush();
-      await h.running;
-      expect(h.bridge.requests.map((r) => r.generation), [1, 2]);
-    } finally {
-      sub.close();
-      h.close();
-    }
-  });
-
-  test('failed extra asset does not prevent the next bundled skill', () async {
-    final h = Harness(extras: [() async => throw StateError('fixture'), () async => bundle(guideSkillName)]);
-    h.bridge.onRequest = (r) => r.complete();
-    try {
-      h.runtime.emit(RuntimePhase.running);
-      await h.flush();
-      await h.running;
-      expect(h.bridge.requests.map((r) => r.name), [uiSkillName, guideSkillName]);
-      expect(h.c.read(uiSkillAutoInstallProvider), UiSkillInstallResult.installed);
-    } finally {
-      h.close();
-    }
-  });
-
-  test('failed extra native transaction does not prevent the next bundled skill', () async {
-    final h = Harness(extras: [() async => bundle(pluginSkillName), () async => bundle(guideSkillName)]);
-    h.bridge.onRequest = (r) {
-      if (r.name == pluginSkillName) {
-        r.completion.completeError(PlatformException(code: 'fixture-io'));
-      } else {
-        r.complete();
-      }
-    };
-    try {
-      h.runtime.emit(RuntimePhase.running);
-      await h.flush();
-      await h.running;
-      expect(h.bridge.requests.map((r) => r.name), [uiSkillName, pluginSkillName, guideSkillName]);
-    } finally {
-      h.close();
-    }
-  });
-
-  test('missing Android bridge never falls back to synchronous live-root writes', () async {
-    final h = Harness(bridgeOverride: RuntimeBridge(methods: const MethodChannel('missing-phase2-runtime')));
-    try {
-      h.runtime.emit(RuntimePhase.running);
-      await h.flush();
-      await h.running;
-      expect(h.loads, 1);
-      expect(h.c.read(uiSkillAutoInstallProvider), isNull);
-      expect(Directory('${h.root.path}/root/.dsh/skills').existsSync(), isFalse);
-    } finally {
-      h.close();
-    }
-  });
-
-  testWidgets('a real button handles input while the native file transaction is still pending', (tester) async {
-    final h = Harness();
-    var presses = 0;
-    try {
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: h.c,
-          child: MaterialApp(
-            home: Scaffold(
-              body: StatefulBuilder(
-                builder: (context, setState) => Column(
-                  children: [
-                    Text('presses:$presses'),
-                    OutlinedButton(onPressed: () => setState(() => presses++), child: const Text('respond')),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      h.runtime.emit(RuntimePhase.running);
-      await tester.pump();
-      expect(h.bridge.requests.length, 1);
-      expect(h.bridge.requests.single.completion.isCompleted, isFalse);
-      await tester.tap(find.text('respond'));
-      await tester.pump();
-      expect(find.text('presses:1'), findsOneWidget);
-      expect(h.bridge.requests.single.completion.isCompleted, isFalse);
-      h.bridge.requests.single.complete();
-      await tester.pump();
-      expect(h.c.read(uiSkillAutoInstallProvider), UiSkillInstallResult.installed);
-      await tester.pumpWidget(const SizedBox());
-    } finally {
-      h.close();
-    }
+  test('native bridge errors do not fall back to direct filesystem writes', () async {
+    bridge.onRequest = (request) => request.completion.completeError(MissingPluginException());
+    await expectLater(install(), throwsA(isA<MissingPluginException>()));
+    expect(File('${root.path}/root/.dsh/skills/$uiSkillName/SKILL.md').existsSync(), isFalse);
   });
 
   test('private MethodChannel preserves request identity and decodes current', () async {

@@ -8,20 +8,6 @@ export function withLaunchOptions(bundle) {
     ['controls.initialize(), tasks.initialize()', 'controls.initialize(deps.target.kind !== "resume"), tasks.initialize()'],
     ['async initialize() {\n      await Promise.all([\n        models().catch',
       'async initialize(loadModels) {\n      await Promise.all([\n        loadModels && models().catch'],
-    ['  const images = init.agentCapabilities?.promptCapabilities?.image === true;\n', ''],
-    ['    ...images ? { images: { limits: IMAGE_LIMITS } } : {},', '    images: { limits: IMAGE_LIMITS },'],
-    [`    if (images) {
-      for (const image of input.images ?? []) {
-        const bytes = await image.read(signal);
-        signal.throwIfAborted();
-        blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: image.mediaType ?? "image/png" });
-      }
-    }`,
-      `    for (const image of input.images ?? []) {
-      const bytes = await image.read(signal);
-      signal.throwIfAborted();
-      blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: image.mediaType ?? "image/png" });
-    }`],
     ['const settings = { model: opened.model, effort: opened.effort,',
       'const settings = { serviceTier: response.serviceTier, model: opened.model, effort: opened.effort,'],
     ['const acknowledge = (applied) => {',
@@ -113,10 +99,6 @@ export function withLaunchOptions(bundle) {
       switch (name) {
         case "review": {`],
     ['    capability: { list },\n    changed,', '    capability: { list, refresh: () => { skills = void 0; return list(); } },\n    changed,'],
-    ...[[5, 20], [20, 20], [5, 8]].map(([mb, count]) => {
-      const field = `maxImageBytes: ${mb} * 1024 * 1024,\n  maxImagesPerMessage: `;
-      return [field + count + ',', field + 'Number.MAX_SAFE_INTEGER,'];
-    }),
     ['args: ["app-server", ...launch.args]', 'args: [...host.launchArgs ?? [], "app-server", ...launch.args]'],
     ['function probeCodexVersion(executable, env = process.env) {',
       `// Even --version runs Codex's arg0 cleanup. Read the manifest of the

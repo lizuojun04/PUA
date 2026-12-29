@@ -7,7 +7,7 @@ export function multiplex(launch, Connection, onExit, onIdle) {
   const clients = new Set();
   const owners = new Map();
   const closing = new Map();
-  let init, canClose;
+  let init, canClose, canRename;
   const connection = new Connection(launch, {
     notification(method, params) {
       owners.get(params?.sessionId)?.notification(method, params);
@@ -30,6 +30,7 @@ export function multiplex(launch, Connection, onExit, onIdle) {
     clients.add(handlers);
     let id;
     let attached = false;
+    const forks = new Set();
     function claim(sessionId) {
       if (!sessionId) return;
       if (owners.has(sessionId) && owners.get(sessionId) !== handlers)
@@ -56,6 +57,7 @@ export function multiplex(launch, Connection, onExit, onIdle) {
         if (!this.alive) throw new Error('ACP session is closed');
         if (method === 'initialize') {
           init ??= connection.request(method, params, undefined, undefined, AbortSignal.timeout(15000)).then(value => {
+            canRename = !!value.agentCapabilities?.sessionCapabilities?.title;
             canClose = !!value.agentCapabilities?.sessionCapabilities?.close;
             return value;
           }).catch(error => {
@@ -73,9 +75,15 @@ export function multiplex(launch, Connection, onExit, onIdle) {
           if (!this.alive) throw new Error('ACP session is closed');
           claim(params.sessionId);
         }
+        if (forks.has(params?.sessionId) && (method === 'session/set_title' || method === 'session/close')) {
+          if (method === 'session/close' || !canClose) forks.delete(params.sessionId);
+          if (!owners.has(params.sessionId)) return connection.request(method, params, receive, error, signal);
+        }
         if (params?.sessionId && id !== params.sessionId) throw new Error('Wrong ACP session');
         return connection.request(method, params, value => {
           if (!this.alive) return;
+          if (method === 'session/fork' && (canClose || canRename) && value.sessionId && !owners.has(value.sessionId)) forks.add(value.sessionId);
+          if (method === 'session/delete') attached = false;
           if (method === 'session/new') claim(value.sessionId);
           if (restoring || method === 'session/new') attached = true;
           receive?.(value);

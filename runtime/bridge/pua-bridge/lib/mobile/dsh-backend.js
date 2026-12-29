@@ -16,7 +16,15 @@ export class DshBackend {
   constructor(engine, distribution) {
     this.distribution = distribution;
     this.#engine = engine;
-    engine.onEvents = (id, events) => this.#sessions.get(id)?.receive(events);
+    engine.onEvents = (id, events) => {
+      const session = this.#sessions.get(id);
+      if (!session) return;
+      session.receive(events);
+      if (session.status === 'disposed' && this.#sessions.get(id) === session) {
+        this.#sessions.delete(id);
+        void this.#release();
+      }
+    };
     engine.onChange = () => {
       if (!engine.endpoint) {
         for (const session of this.#sessions.values()) session.ended();
@@ -50,6 +58,7 @@ export class DshBackend {
   }
 
   catalog = {
+    actions: () => ({ fork: true }),
     delete: async sessionId => {
       this.#opening++;
       try {
@@ -117,6 +126,7 @@ class DshSession {
         maxImagesPerMessage: 20, maxImageBytes: 2097152, maxMessageImageBytes: 2097152 } },
       permissions: { respond: answer },
       questions: { respond: answer, cancel: id => answer(id, null) },
+      fork: { fork: (anchor, title) => request({ op:'fork', atSeq:Number(anchor), title }) },
       rename: { rename: title => request({ op: 'rename', title }) },
       effort: {
         current: () => this.#effort.current,

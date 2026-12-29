@@ -3031,13 +3031,40 @@ class L10nZh extends L10n {
   String get agentControlModeCustom => '沿用配置文件里的沙箱和审批设置';
 
   @override
-  String get agentControlModeCodexPhone => '手机无沙箱，运行命令仍会询问；免确认请选「完全访问」';
-
-  @override
   String get agentControlModeAsleepHint => '当前对话休眠中，切换仅在本对话唤醒后生效';
 
   @override
-  String get agentControlModeSyntheticNote => '当前由主机自动放行工具权限，提问与方案确认仍会由你决定。';
+  String get agentExtraDirectories => '多目录新会话';
+
+  @override
+  String get agentExtraPaths => '输入 Host 上的其他工作目录，用冒号分隔';
+
+  @override
+  String get agentPluginList => '查看插件列表';
+
+  @override
+  String get agentPluginValidate => '校验插件';
+
+  @override
+  String get agentPluginImport => '导入插件';
+
+  @override
+  String get agentPluginAddMarket => '添加插件市场';
+
+  @override
+  String get agentPluginRemoveMarket => '移除插件市场';
+
+  @override
+  String get agentPluginListMarkets => '查看插件市场';
+
+  @override
+  String get agentPluginUpdateMarket => '更新插件市场';
+
+  @override
+  String get agentPluginDisable => '停用';
+
+  @override
+  String get agentNativePlugins => '原生插件';
 
   @override
   String get agentControlModeResetBypass => '关闭全部放行';
@@ -6943,20 +6970,6 @@ class L10nZh extends L10n {
   String get chatAllowOnce => '允许本次';
 
   @override
-  String get chatAllowSimilar => '允许此类';
-
-  @override
-  String chatAllowSimilarRule(String rule) {
-    return '允许此类 · $rule';
-  }
-
-  @override
-  String get chatAllowSessionBypass => '本对话全部放行';
-
-  @override
-  String get chatAllowForChat => '本对话都允许';
-
-  @override
   String get chatSaveToDownloads => '存到「下载」';
 
   @override
@@ -7046,12 +7059,6 @@ class L10nZh extends L10n {
   String chatRemoveAttachment(String name) {
     return '移除「$name」';
   }
-
-  @override
-  String get chatAutoApproveCommands => '自动允许命令';
-
-  @override
-  String get chatAutoApproving => '自动允许中';
 
   @override
   String chatViewMoreChanges(int count) {
@@ -22826,27 +22833,10 @@ class L10nZh extends L10n {
   String get speechCallBargeInHint => 'AI 说话时你一开口，它先轻下来；「嗯」「对」它接着说，说别的它就停下听你';
 
   @override
-  String get speechCallSpoken => '口语回答';
-
-  @override
-  String get speechCallSpokenHint => '通话的第一条消息会请 AI 简短、口语化地回答';
-
-  @override
   String get speechCallSpeaker => '默认免提';
 
   @override
   String get speechCallSpeakerHint => '接上耳机时总用耳机';
-
-  @override
-  String get speechCallHint => '（这是语音通话，我说的话由语音识别转成文字。请用简短、口语化的中文回答，不要用 Markdown、列表、表格和代码块。）';
-
-  @override
-  String speechCallCutNote(String heard) {
-    return '（你说到「$heard」时我打断了你，后面的我没听到。）';
-  }
-
-  @override
-  String get speechCallCutEarly => '（你刚开口我就打断了你，这条回答我没听到。）';
 
   @override
   String get speechCallCue => '思考提示音';
@@ -23422,9 +23412,6 @@ class L10nZh extends L10n {
 
   @override
   String get stateChatSyncRequired => '对话尚未同步，请重新同步后再试';
-
-  @override
-  String get stateChatAutoApproveFailed => '自动允许失败';
 
   @override
   String get stateCommandMissing => '没有这个指令';

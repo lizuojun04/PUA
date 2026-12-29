@@ -18,6 +18,15 @@ function locateClaude(root, located, version) {
 
 export const loginOptions = root => ({ fallbacks: { claude: () => bundledClaude(root()) } });
 export const policy = {
+  nativePlugins: { prefix: ['plugin'], verbs: {
+    list: ['list'], install: ['install', '{target}'], uninstall: ['uninstall', '{target}'],
+    enable: ['enable', '{target}'], disable: ['disable', '{target}'], validate: ['validate', '{target}'],
+    update: ['update', '{target}'],
+    'marketplace-list': ['marketplace', 'list'],
+    'marketplace-add': ['marketplace', 'add', '{target}'],
+    'marketplace-update': ['marketplace', 'update', '{target}'],
+    'marketplace-remove': ['marketplace', 'remove', '{target}'],
+  } },
   mcpTables(data, project) {
     return [{ project, table: data.mcpServers }, ...Object.entries(data.projects ?? {})
       .map(([path, item]) => ({ project: path, table: item?.mcpServers }))];
@@ -49,7 +58,7 @@ export const policy = {
   steer: true,
   startupDiagnostic: ({ text }) => /^Claude (?:CLI|Agent SDK) \S+ (?:is not validated|differs from the validated)/u.test(text),
   instructionFile: 'CLAUDE.md', apiKeyForm: 'anthropic', loginCode: 'paired', modeCommand: 'permissions',
-  defaultModes: ['default', 'acceptEdits', 'plan', 'bypassPermissions'],
+  defaultModes: ['default', 'acceptEdits', 'plan', 'dontAsk', 'bypassPermissions'],
   modelLabel: raw => raw,
 };
 

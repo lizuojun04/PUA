@@ -5,7 +5,7 @@ import childProcess from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { syncBuiltinESMExports } from 'node:module';
 import { PassThrough, Writable } from 'node:stream';
-import { nativeBridge } from '../../app/android/app/src/main/assets/phone/skills.mjs';
+import { nativeBridge } from '../../sdk/phone-skills/skills.mjs';
 
 const LIMIT = 2 * 1024 * 1024;
 const CHUNK = 16 * 1024;

@@ -23,7 +23,6 @@ import '../../state/notify_state.dart';
 import '../../state/onboarding_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/ui_mode_state.dart';
-import '../../ui_config/ui_skill.dart';
 import '../../usage/usage_stats.dart';
 import '../common/usage_privacy_notice.dart';
 import '../onboarding/onboarding_flow.dart';
@@ -323,7 +322,6 @@ class _RootGateState extends ConsumerState<RootGate> {
         _startEngineBeside();
       }
     });
-    ref.listen(uiSkillAutoInstallProvider, (_, _) {});
     ref.listen(localRuntimeProvider.select((s) => s.status.installedVersion), (prev, next) {
       if (prev != next) ref.invalidate(guestFsProvider);
     });

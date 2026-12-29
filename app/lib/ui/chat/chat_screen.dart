@@ -106,7 +106,6 @@ import 'voice/voice_controller.dart';
 import 'widgets/activity_strip.dart';
 import 'widgets/attachments.dart';
 import 'widgets/notice_row.dart';
-import 'widgets/permission_pill.dart';
 import 'widgets/plus_panel.dart';
 import 'widgets/quote_chip.dart';
 import 'widgets/send_mode.dart';
@@ -1395,7 +1394,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                 syncError: s.syncError,
                 defaultModelSaveFailed: s.defaultModelSaveFailed,
                 notice: s.notice,
-                autoApprove: s.autoApprove,
               ),
             ),
           );
@@ -1546,9 +1544,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final notice = error == null && sessionId != null ? chat?.notice : null;
     final typing = ChatChrome.typingOf(context);
     final running = chat?.running ?? false;
-    final pillsBesideStrip = sessionId != null && running && !typing;
-    final pillsInCapsules = !readOnly && !running && !typing;
-    final composerPills = _composerPills(sessionId, autoApprove: chat?.autoApprove ?? false, risk: !pillsBesideStrip);
     final headerHeight = ChatChrome.headerHeightOf(context, typing: typing);
 
     Widget backdrop(Widget child) {
@@ -1800,21 +1795,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                         ? PhoneSkillBanner(sessionId: sessionId, padding: const EdgeInsets.only(bottom: 8))
                         : const SizedBox(width: double.infinity),
                   ),
-                  SmoothSize(
-                    duration: AppMotion.of(context, AppMotion.standard),
-                    curve: AppMotion.std,
-                    alignment: Alignment.bottomLeft,
-                    child: switch (pillsInCapsules ? null : composerPills) {
-                      final pill? => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: PetPerch(kind: PerchKind.banner, child: pill),
-                        ),
-                      ),
-                      null => const SizedBox(width: double.infinity),
-                    },
-                  ),
                   DockAside(
                     aside: typing,
                     child: BackdropGroup(
@@ -1832,24 +1812,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                           ],
                           if (!readOnly) ComposerStripSlot(sessionId: sessionId, visible: !running),
                         ],
-                        accessory: pillsBesideStrip && (chat?.autoApprove ?? false)
-                            ? StripRiskChip.autoApprove(
-                                context,
-                                onDisable: () => ref.read(chatProvider(sessionId).notifier).setAutoApprove(false),
-                              )
-                            : null,
                       ),
                     ),
                   ),
                   if (!readOnly)
                     DockAside(
                       aside: typing,
-                      child: NativeComposerBar(
-                        sessionId: sessionId,
-                        visible: !running,
-                        leading: pillsInCapsules ? composerPills : null,
-                        strip: false,
-                      ),
+                      child: NativeComposerBar(sessionId: sessionId, visible: !running, strip: false),
                     ),
                   if (_preparedPhoneSkill case final prepared?)
                     Padding(
@@ -1980,11 +1949,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
       ),
     );
     return UiTrace(scope: 'chat', child: screen);
-  }
-
-  Widget? _composerPills(String? sessionId, {required bool autoApprove, bool risk = true}) {
-    if (!risk || sessionId == null || !autoApprove) return null;
-    return AutoApprovePill(onDisable: () => ref.read(chatProvider(sessionId).notifier).setAutoApprove(false));
   }
 
   void _insertText(String text) {

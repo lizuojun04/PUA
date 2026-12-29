@@ -11,6 +11,9 @@ export function multiProviderRoute(channels, slug, slugOf) {
 }
 
 export const policy = {
+  nativePlugins: { program: 'pi', prefix: [], verbs: {
+    list: ['list'], install: ['install', '{target}'], uninstall: ['remove', '{target}'],
+  } },
   mcpSources({ add, home, env, workspaces }) {
     add(join(env.PI_CODING_AGENT_DIR || join(home, '.pi/agent'), 'mcp.json'));
     for (const cwd of workspaces) add(join(cwd, '.pi/mcp.json'), cwd);

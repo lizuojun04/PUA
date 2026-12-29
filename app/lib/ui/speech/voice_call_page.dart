@@ -22,7 +22,6 @@ import '../../speech/speech_out.dart';
 import '../../speech/speech_settings.dart';
 import '../../speech/voice_cloud.dart';
 import '../../state/account_state.dart';
-import '../../state/app_notes.dart';
 import '../../state/notify_state.dart';
 import '../../state/voice_settings.dart';
 import '../../state/voice_state.dart';
@@ -161,15 +160,9 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
       ),
       choices: () async {
         final saved = await callSettings.ready();
-        return (
-          bargeIn: saved.bargeIn,
-          speaker: saved.speaker,
-          spokenHint: saved.spoken ? appNote(appL10n.speechCallHint) : null,
-          pause: saved.pause,
-        );
+        return (bargeIn: saved.bargeIn, speaker: saved.speaker, pause: saved.pause);
       },
       permission: () async => await bridge.requestPermission() == VoicePermission.granted,
-      cutNote: (heard) => appNote(heard.isEmpty ? appL10n.speechCallCutEarly : appL10n.speechCallCutNote(heard)),
       thinkingCue: () async {
         if ((await callSettings.ready()).cue && _call.cueStill) await playThinkingCue(audio);
       },
@@ -262,10 +255,8 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
   }
 
   Future<void> _start() async {
-    final found = liveWordsModel(ref).then<({StreamingAsrModel model, NativeTrial? trial})?>(
-      (v) => v,
-      onError: (Object _) => null,
-    );
+    final found = liveWordsModel(ref)
+        .then<({StreamingAsrModel model, NativeTrial? trial})?>((v) => v, onError: (Object _) => null);
     _callConnect = ref.read(usageStatsProvider.notifier).beginOperation(UsageOperation.callConnect);
     await _call.start();
     await _startLiveWords(pending: found);
@@ -381,8 +372,8 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
           CallEnd.microphone => l10n.speechCallEndMicrophone,
           CallEnd.noRecognizer =>
             (ref.read(accountProvider).signedIn
-                      ? l10n.speechCallEndNoRecognizerSignedIn
-                      : l10n.speechCallEndNoRecognizer),
+                ? l10n.speechCallEndNoRecognizerSignedIn
+                : l10n.speechCallEndNoRecognizer),
           CallEnd.background => l10n.speechCallEndBackground,
           CallEnd.failed => l10n.speechCallEndFailed,
           CallEnd.hungUp || null => l10n.speechCallEnded,
@@ -557,18 +548,18 @@ class _VoiceCallPageState extends ConsumerState<VoiceCallPage> with WidgetsBindi
                         distance: -14,
                       ),
                       Expanded(
-                            child: LayoutBuilder(
-                                builder: (context, box) => Center(
-                                  child: Transform.scale(
-                                    scale: (box.maxHeight / (lightSize * 1.04)).clamp(0.56, 1.0),
-                                    child: OverflowBox(
-                                      maxWidth: lightSize,
-                                      maxHeight: lightSize,
-                                      child: _lightKey(l10n, status, settings.visual, palette, dark, lightSize),
-                                    ),
-                                  ),
-                                ),
+                        child: LayoutBuilder(
+                          builder: (context, box) => Center(
+                            child: Transform.scale(
+                              scale: (box.maxHeight / (lightSize * 1.04)).clamp(0.56, 1.0),
+                              child: OverflowBox(
+                                maxWidth: lightSize,
+                                maxHeight: lightSize,
+                                child: _lightKey(l10n, status, settings.visual, palette, dark, lightSize),
                               ),
+                            ),
+                          ),
+                        ),
                       ),
                       _rise(
                         0.3,

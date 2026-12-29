@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 
 import '../../l10n/l10n.dart';
 import '../../share_code/conversation_redact.dart' show redactText;
-import '../../state/app_notes.dart';
 import '../../state/chat_state.dart';
 import '../../update/update_config.dart' show updateRepo;
 import '../chat/dsh_ui/dsh_ui.dart';
@@ -67,7 +66,6 @@ final class SharePlugin extends ShareBlock {
 
   final List<(String, String)> facts;
 }
-
 
 @immutable
 sealed class ShareImage {
@@ -145,7 +143,6 @@ abstract final class ShareGalleryLayout {
   }
 }
 
-
 @immutable
 class ShareProcessItem {
   const ShareProcessItem(this.label, this.count, {required this.tool});
@@ -212,7 +209,6 @@ class ShareContent {
     sessionId: sessionId ?? this.sessionId,
   );
 }
-
 
 String shareQuestionText(String text) => redactText(text).replaceAll(RegExp(r'\n\s*\n+'), '\n').trim();
 
@@ -388,7 +384,6 @@ List<_Chunk> _chunks(String markdown) {
   return chunks;
 }
 
-
 String? shareStats(TurnTrace? trace) {
   if (trace == null) return null;
   final parts = [
@@ -480,7 +475,7 @@ UserChatItem? questionFor(List<ChatItem> items, ChatItem reply) {
 }
 
 ShareQuestion shareQuestionOf(UserChatItem item, {bool images = true}) => ShareQuestion(
-  shareQuestionText(withoutAppNotes(item.text)),
+  shareQuestionText(item.text),
   images: [
     if (images)
       for (final image in item.images)

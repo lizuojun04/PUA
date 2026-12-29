@@ -13,7 +13,7 @@ function fixture() {
   app.key = 'codex/a';
   app.session = 'a';
   app.log.apply({ events: [{ type: 'user.message', text: 'foreground' }] });
-  const row = { backendId: 'codex', sessionId: 'b', cwd: '/chosen', title: 'Chosen' };
+  const row = { actions:['rename','fork','archived','delete'], backendId: 'codex', sessionId: 'b', cwd: '/chosen', title: 'Chosen' };
   app.live = [
     { ...row, key: 'codex/b', instanceId: 'idle-instance', status: 'idle' },
     { backendId: 'codex', sessionId: 'a', key: 'codex/a', title: 'Open', status: 'running', lastActive: 5 },
@@ -22,7 +22,7 @@ function fixture() {
     alias: 'lab',
     catalog: [
       { ...row, pinned: true },
-      { backendId: 'codex', sessionId: 'c', title: 'Sleeping' },
+      { ...row, sessionId: 'c', title: 'Sleeping' },
     ],
     async call(request) {
       calls.push(request);

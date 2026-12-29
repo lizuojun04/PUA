@@ -13,13 +13,13 @@ class PhoneCallerGuestTest {
             info.parentFile.mkdirs()
             for (patch in listOf(PhoneGuest.CALLER_PATCH, "dsh-mcp-client.diff", PhoneGuest.CALLER_PATCH)) {
                 info.writeText(Json.write(mapOf("dshPatches" to listOf(patch))))
-                PhoneGuest.writeFiles(root, "export const name = 'skills';")
+                PhoneGuest.writeFiles(root)
                 val overlay = PhoneGuest.guestFile(root, PhoneGuest.PATCH).readText()
                 assertTrue(patch, overlay.contains("        dshGoPhoneCaller: true\n"))
-                assertTrue(patch, overlay.contains("    - id: dsh-app-phone-skills\n"))
+                assertFalse(patch, overlay.contains("    - id: dsh-app-phone-skills\n"))
             }
             info.writeText("{\"dshPatches\":[]}")
-            PhoneGuest.writeFiles(root, "export const name = 'skills';")
+            PhoneGuest.writeFiles(root)
             val overlay = PhoneGuest.guestFile(root, PhoneGuest.PATCH).readText()
             assertFalse(overlay.contains("dshGoPhoneCaller"))
             assertFalse(overlay.contains("dsh-app-phone-skills"))
@@ -77,15 +77,13 @@ class PhoneCallerGuestTest {
                 assertEquals(PhoneGuest.PATCH_YAML + PhoneGuest.DIAGNOSTICS_PRESET_YAML, PhoneGuest.patchYaml(root))
             }
             info.writeText(Json.write(mapOf("dshPatches" to listOf(PhoneGuest.CALLER_PATCH))))
-            PhoneGuest.writeFiles(root, "export const name = 'phone-skills-test';")
+            PhoneGuest.writeFiles(root)
             val overlay = PhoneGuest.guestFile(root, PhoneGuest.PATCH).readText()
             assertEquals(PhoneGuest.PATCH_YAML + "        dshGoPhoneCaller: true\n" +
-                "    - id: dsh-app-phone-skills\n      name: '" + PhoneGuest.SKILLS + "'\n" +
                 PhoneGuest.DIAGNOSTICS_PRESET_YAML, overlay)
             assertTrue(overlay.indexOf("dshGoPhoneCaller: true") < overlay.indexOf("    - id: preset-pua-diagnostics"))
             assertEquals(PhoneGuest.RELAY_JS, PhoneGuest.guestFile(root, PhoneGuest.RELAY).readText())
             assertEquals(PhoneGuest.DIAGNOSTICS_POLICY_JS, PhoneGuest.guestFile(root, PhoneGuest.DIAGNOSTICS_POLICY).readText())
-            assertEquals("export const name = 'phone-skills-test';", PhoneGuest.guestFile(root, PhoneGuest.SKILLS).readText())
         } finally {
             root.deleteRecursively()
         }
@@ -96,20 +94,16 @@ class PhoneCallerGuestTest {
         assertTrue(PhoneGuest.PATCH_YAML.contains("proot-dns.mjs"))
         val root = Files.createTempDirectory("phone-guest-unchanged").toFile()
         try {
-            PhoneGuest.writeFiles(root, "export const v = 1;")
+            PhoneGuest.writeFiles(root)
             val relay = PhoneGuest.guestFile(root, PhoneGuest.RELAY)
-            val skills = PhoneGuest.guestFile(root, PhoneGuest.SKILLS)
             val sentinelTime = 1_700_000_000_000L
             assertTrue(relay.setLastModified(sentinelTime))
-            assertTrue(skills.setLastModified(sentinelTime))
 
-            PhoneGuest.writeFiles(root, "export const v = 1;")
+            PhoneGuest.writeFiles(root)
             assertEquals(sentinelTime, relay.lastModified())
-            assertEquals(sentinelTime, skills.lastModified())
 
-            PhoneGuest.writeFiles(root, "export const v = 2;")
+            PhoneGuest.writeFiles(root)
             assertEquals(sentinelTime, relay.lastModified())
-            assertEquals("export const v = 2;", skills.readText())
         } finally {
             root.deleteRecursively()
         }
@@ -145,7 +139,7 @@ class PhoneCallerGuestTest {
             val info = File(root, "etc/dsh-app/runtime.json")
             info.parentFile.mkdirs()
             info.writeText("""{"dshVersion":"0.3.0-alpha.1"}""")
-            PhoneGuest.writeFiles(root, "export const name = 'skills';")
+            PhoneGuest.writeFiles(root)
             val overlay = PhoneGuest.guestFile(root, PhoneGuest.PATCH)
             val old = overlay.readText()
             assertTrue(old.contains("name: '@deepseek-ai/dsh-tool-executor-native'"))
@@ -153,13 +147,13 @@ class PhoneCallerGuestTest {
             val registry = File(root, "opt/dsh/node_modules/@deepseek-ai/dsh-tool-registry-native/package.json")
             registry.parentFile.mkdirs()
             registry.writeText("""{"name":"@deepseek-ai/dsh-tool-registry-native","version":"0.3.0-alpha.1"}""")
-            PhoneGuest.writeFiles(root, "export const name = 'skills';")
+            PhoneGuest.writeFiles(root)
             assertTrue(overlay.readText().contains("name: '@deepseek-ai/dsh-tool-registry-native'"))
             assertFalse(overlay.readText().contains("dsh-tool-executor-native"))
             assertEquals(PhoneGuest.DIAGNOSTICS_POLICY_JS, PhoneGuest.guestFile(root, PhoneGuest.DIAGNOSTICS_POLICY).readText())
 
             assertTrue(registry.delete())
-            PhoneGuest.writeFiles(root, "export const name = 'skills';")
+            PhoneGuest.writeFiles(root)
             assertEquals(old, overlay.readText())
         } finally {
             root.deleteRecursively()
@@ -177,7 +171,7 @@ class PhoneCallerGuestTest {
             registry.writeText("""{"name":"@deepseek-ai/dsh-tool-registry-native","version":"0.3.0-alpha.1"}""")
             val overlay = PhoneGuest.patchYaml(root)
             assertTrue(overlay.contains("        dshGoPhoneCaller: true\n"))
-            assertTrue(overlay.contains("    - id: dsh-app-phone-skills\n"))
+            assertFalse(overlay.contains("    - id: dsh-app-phone-skills\n"))
             assertTrue(overlay.contains("name: '@deepseek-ai/dsh-tool-registry-native'"))
             assertFalse(overlay.contains("dsh-tool-executor-native"))
         } finally {

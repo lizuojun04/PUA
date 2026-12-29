@@ -99,63 +99,53 @@ class _ShareChat extends ChatController {
 }
 
 void main() {
-  testWidgets(
-    'only a live interaction lease permits activation; preview and background stay passive',
-    (tester) async {
-      final client = _Client();
-      final container = _container(client);
-      final sub = container.listen(chatProvider('a'), (_, _) {});
-      final chat = container.read(chatProvider('a').notifier);
-      client.watches.single.add(_snapshot('内容'));
-      await tester.pump();
-      expect(client.optionsSeen.single.activationAllowed!(), isFalse);
-      var foreground = true;
-      final leave = chat.beginInteraction(() => foreground);
-      expect(client.optionsSeen.last.activate, isTrue);
-      expect(client.optionsSeen.last.activationAllowed!(), isTrue);
-      expect(
-        client.optionsSeen.length,
-        1,
-        reason: 'interaction never replaces the main follow',
-      );
-      foreground = false;
-      expect(client.optionsSeen.last.activationAllowed!(), isFalse);
-      foreground = true;
-      expect(client.optionsSeen.last.activationAllowed!(), isTrue);
-      leave();
-      expect(client.optionsSeen.last.activationAllowed!(), isFalse);
-      sub.close();
-      container.dispose();
-      await tester.pump();
-    },
-  );
+  testWidgets('only a live interaction lease permits activation; preview and background stay passive', (tester) async {
+    final client = _Client();
+    final container = _container(client);
+    final sub = container.listen(chatProvider('a'), (_, _) {});
+    final chat = container.read(chatProvider('a').notifier);
+    client.watches.single.add(_snapshot('内容'));
+    await tester.pump();
+    expect(client.optionsSeen.single.activationAllowed!(), isFalse);
+    var foreground = true;
+    final leave = chat.beginInteraction(() => foreground);
+    expect(client.optionsSeen.last.activate, isTrue);
+    expect(client.optionsSeen.last.activationAllowed!(), isTrue);
+    expect(client.optionsSeen.length, 1, reason: 'interaction never replaces the main follow');
+    foreground = false;
+    expect(client.optionsSeen.last.activationAllowed!(), isFalse);
+    foreground = true;
+    expect(client.optionsSeen.last.activationAllowed!(), isTrue);
+    leave();
+    expect(client.optionsSeen.last.activationAllowed!(), isFalse);
+    sub.close();
+    container.dispose();
+    await tester.pump();
+  });
 
-  testWidgets(
-    'regaining a lease never replaces either pending or ready primary follow',
-    (tester) async {
-      final client = _Client();
-      final container = _container(client);
-      final sub = container.listen(chatProvider('a'), (_, _) {});
-      final chat = container.read(chatProvider('a').notifier);
-      for (final ready in [false, true]) {
-        if (ready) {
-          client.watches.single.add(_snapshot('内容'));
-          await tester.pump();
-        }
-        for (var i = 0; i < 3; i++) {
-          final leave = chat.beginInteraction(() => true);
-          expect(client.optionsSeen.single.activationAllowed!(), isTrue);
-          leave();
-          expect(client.optionsSeen.single.activationAllowed!(), isFalse);
-        }
-        expect(client.optionsSeen.length, 1);
-        expect(client.cancellations, 0);
+  testWidgets('regaining a lease never replaces either pending or ready primary follow', (tester) async {
+    final client = _Client();
+    final container = _container(client);
+    final sub = container.listen(chatProvider('a'), (_, _) {});
+    final chat = container.read(chatProvider('a').notifier);
+    for (final ready in [false, true]) {
+      if (ready) {
+        client.watches.single.add(_snapshot('内容'));
+        await tester.pump();
       }
-      sub.close();
-      container.dispose();
-      await tester.pump();
-    },
-  );
+      for (var i = 0; i < 3; i++) {
+        final leave = chat.beginInteraction(() => true);
+        expect(client.optionsSeen.single.activationAllowed!(), isTrue);
+        leave();
+        expect(client.optionsSeen.single.activationAllowed!(), isFalse);
+      }
+      expect(client.optionsSeen.length, 1);
+      expect(client.cancellations, 0);
+    }
+    sub.close();
+    container.dispose();
+    await tester.pump();
+  });
 
   testWidgets('sharing an unopened conversation retains it while the panel is up', (tester) async {
     var disposed = 0;
@@ -270,7 +260,7 @@ void main() {
     container.dispose();
   });
 
-  for (final condition in ['running', 'pending', 'autoApprove']) {
+  for (final condition in ['running', 'pending']) {
     testWidgets('$condition keeps an unwatched conversation until idle', (tester) async {
       final client = _Client();
       final container = _container(client);
@@ -283,8 +273,6 @@ void main() {
           client.watches.single.add(SessionSnapshotEvent.fromJson('a', {'cursor': -1, 'records': <Object?>[]}));
           await tester.pump(const Duration(milliseconds: 40));
           unawaited(chat.send('待回显'));
-        default:
-          chat.setAutoApprove(true);
       }
       await tester.pump(const Duration(milliseconds: 40));
       sub.close();
@@ -295,8 +283,6 @@ void main() {
           client.watches.single.add(const SessionStatusEvent('a', false));
         case 'pending':
           client.watches.single.add(_snapshot('待回显', requestId: client.requestId));
-        default:
-          chat.setAutoApprove(false);
       }
       await tester.pump(const Duration(seconds: 61));
       expect(client.cancellations, 1);

@@ -103,6 +103,7 @@ function agentActions(b, app) {
   const sessionLogin = app.key && app.agent === b.id && app.caps.auth?.login;
   if (availableAgent(b)) {
     actions.default = 'Set as default';
+    if (features.nativePlugins?.length) actions.plugins = 'Native plugins';
     if (features.hostLogin || sessionLogin) actions.login = 'Login';
     else if (features.loginHint) actions.loginHelp = 'Login · Host CLI';
     if (features.logout) actions.logout = 'Logout';
@@ -154,6 +155,18 @@ async function agentAction(app, b, list, choice) {
   switch (choice) {
     case 'keys':
       return apiKeys(app, backend, b.features.apiKeyForm);
+    case 'plugins':
+      return ui.menu(b.label + ' · Native plugins', Object.fromEntries(
+        b.features.nativePlugins.map(({ id }) => [id, id[0].toUpperCase() + id.slice(1).replaceAll('-', ' ')])), async action => {
+        let target;
+        if (b.features.nativePlugins.find(item => item.id === action).needsTarget) {
+          target = (await ui.prompt(b.label + ' · ' + action + ' · Target', '')).trim();
+          if (!target) return;
+          await ui.confirm(b.label + ' · ' + action + ' ' + target + ' on ' + app.host + '?');
+        }
+        const { output } = await app.call('backend-plugin', { backend, action, target });
+        return ui.view(b.label + ' · ' + action, output || 'Done', 'text');
+      });
     case 'args':
       return launchArgs(app, backend);
     case 'default':

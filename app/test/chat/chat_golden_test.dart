@@ -63,14 +63,6 @@ void main() {
       await expectLater(find.byType(ChatScreen), matchesGoldenFile('goldens/conversation_full_$suffix.png'));
     });
 
-    testWidgets('auto-approve mode ($suffix)', (tester) async {
-      usePhoneView(tester);
-      final harness = ChatHarness(session: 's1', states: {'s1': autoApproveState()});
-      await tester.pumpWidget(testApp(const ChatScreen(), brightness: brightness, overrides: harness.overrides));
-      await pumpFrames(tester, 10);
-      await expectLater(find.byType(ChatScreen), matchesGoldenFile('goldens/auto_approve_$suffix.png'));
-    });
-
     testWidgets('streaming answer ($suffix)', (tester) async {
       usePhoneView(tester);
       final harness = ChatHarness(session: 's2', states: {'s2': streamingState()});

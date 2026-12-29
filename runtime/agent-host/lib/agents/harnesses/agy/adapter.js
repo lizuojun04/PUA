@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { agyCommands } from '../../agy-artifacts.js';
 import { inspectAgy } from './native.js';
 import { agyHistory } from '../../agy-history.js';
 import { agyUsage, invalidateAgyUsage } from '../../agy-usage.js';
@@ -7,6 +6,11 @@ import { apiKeyEnv } from '../../api-keys.js';
 import { resolveAcpChannelEnv } from '../../acp-env.js';
 
 export const policy = {
+  nativePlugins: { prefix: ['plugin'], verbs: {
+    list: ['list'], install: ['install', '{target}'], uninstall: ['uninstall', '{target}'],
+    enable: ['enable', '{target}'], disable: ['disable', '{target}'], validate: ['validate', '{target}'],
+    import: ['import', '{target}'],
+  } },
   mcpUrlField: 'serverUrl',
   mcpSources({ add, home, workspaces }) {
     for (const folder of ['config', 'antigravity', 'antigravity-cli'])
@@ -28,9 +32,7 @@ export const policy = {
     if (channel.transport === 'gateway' && !gatewayEndpoint) return base;
     return { ...base, ...resolveAcpChannelEnv({ dataRoot: root, backendId, channel, key: keys.GEMINI_API_KEY, gatewayEndpoint }) };
   },
-  commands: agyCommands,
   modeCommand: 'mode', apiKeyForm: 'key', featured: true,
-  defaultModes: ['default', 'accept-edits', 'auto', 'plan', 'bypassPermissions'],
   environment: env => ({ ...env, AGY_ENABLE_SHARED_SERVER: '0' }),
   inspect: ({ login, row, env, locate, phone, kind }) =>
     !phone && (login || kind === 'reload' || kind === 'update') ? inspectAgy(row?.executablePath ?? locate(), env) : undefined,

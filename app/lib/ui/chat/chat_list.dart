@@ -15,7 +15,6 @@ import '../../l10n/l10n.dart';
 import '../../pets/pet_signals.dart' show petHeadroomProvider;
 import '../../plugins/native/native_surface.dart' show nativeTurnNoteProvider;
 import '../../state/agents_state.dart' show hostSessionsProvider, selectConversation;
-import '../../state/app_notes.dart';
 import '../../state/artifacts.dart';
 import '../../state/attachments.dart' show DraftAttachment;
 import '../../state/chat_reveal.dart';
@@ -144,7 +143,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
   }
 
   _JumpToBottom _jumpButton(ChatState state) => _jumpButtonFor(
-    state.questions.length + state.approvals.where((a) => !state.autoAnswered.contains(a.eventId)).length,
+    state.questions.length + state.approvals.where((a) => !state.answeredApprovals.contains(a.eventId)).length,
   );
 
   String? _splitKey;
@@ -159,7 +158,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
   @override
   Map<String, int> _index = const {};
   Object? _rowsInputs;
-  Set<String> _autoAnswered = const {};
+  Set<String> _answeredApprovals = const {};
 
   static const _maxBuiltRows = 128;
   final Map<String, ({ChatRow row, double gap, bool divided, int? slot, Widget widget})> _built = {};
@@ -194,9 +193,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
 
   Future<void> _respond(ApprovalRequest request, ApprovalDecision decision) =>
       ref.read(chatProvider(widget.sessionId).notifier).respond(request, decision);
-
-  Future<void> _allowAll(ApprovalRequest request) =>
-      ref.read(chatProvider(widget.sessionId).notifier).allowAll(request);
 
   Future<void> _answer(UserQuestionRequest request, List<QuestionAnswer> answers) =>
       ref.read(chatProvider(widget.sessionId).notifier).answer(request, answers);
@@ -265,7 +261,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
 
   void _switchModel() => widget.onSwitchModel?.call();
 
-
   @override
   Object? get _shownList => widget.sessionId;
 
@@ -302,7 +297,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     }
   }
 
-
   void _deriveRows(
     ChatState s, {
     required bool foldTurns,
@@ -327,7 +321,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
       s.questions,
       s.pending,
       s.running,
-      s.autoAnswered,
+      s.answeredApprovals,
       s.commands,
       s.turns,
       cwd,
@@ -374,7 +368,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     }
     _draftSays = draftSays;
     if (_settling.isNotEmpty) _settlePieces(_settling, _rows, _index, _afterFrame);
-    _autoAnswered = s.autoAnswered;
+    _answeredApprovals = s.answeredApprovals;
     if (!identical(previousKeys, _index)) {
       _markFresh(previousKeys, hadPending: hadPending, loading: s.loading);
     }
@@ -742,7 +736,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     return 0;
   }
 
-
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(chatProvider(widget.sessionId));
@@ -998,7 +991,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     };
     final canAct = prompt.inboxId != null;
     return UserBubble(
-      text: withoutAppNotes(prompt.text),
+      text: prompt.text,
       attachments: prompt.attachments.isEmpty ? null : SentAttachments.pending(prompt.attachments),
       pendingLabel: prompt.failed ? appL10n.chatFailedSubmission : label,
       pendingIcon: prompt.failed ? AppIcons.error : icon,
@@ -1022,7 +1015,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     final connection = ref.listenManual(activeConnectionProvider.select((c) => c.value?.client), (_, next) {
       if (!identical(next, client)) retired = true;
     });
-    var text = withoutAppNotes(prompt.text);
+    var text = prompt.text;
     try {
       final edited = await showAppDialog<String>(
         context: context,
@@ -1059,13 +1052,11 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
           client?.mux.lastReadyGenerationNumber != readyNumber) {
         return;
       }
-      final retry = edited.trim().isEmpty ? edited : withAppNotesOf(prompt.text, edited);
-      await ref.read(chatProvider(sessionId).notifier).retryFailed(prompt, retry);
+      await ref.read(chatProvider(sessionId).notifier).retryFailed(prompt, edited);
     } finally {
       connection.close();
     }
   }
-
 
   Widget _reply(AssistantChatItem item, bool showActions, TurnTrace? footnote) {
     if (item.text.contains('![')) {
@@ -1184,7 +1175,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
       if (!current()) return;
       if (outcome.queueStateUnknown) {
         _openFork(outcome, messenger, appL10n.chatRegenerateQueueUnknown);
-        unawaited(resend(outcome.sessionId, withoutAppNotes(prompt.text), images, send: false));
+        unawaited(resend(outcome.sessionId, prompt.text, images, send: false));
         return;
       }
       _openFork(outcome, messenger, appL10n.chatRegeneratedInNewChat);
@@ -1215,7 +1206,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
       if (!current()) return;
       final attached = item.images.isNotEmpty || item.files.isNotEmpty;
       _openFork(outcome, messenger, attached ? appL10n.chatOpenedInNewChatReattach : appL10n.chatOpenedInNewChat);
-      compose?.call(withoutAppNotes(item.text));
+      compose?.call(item.text);
     } finally {
       if (mounted) _clearBuiltRows(() => _forkingId = null);
     }
@@ -1370,7 +1361,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
   Widget _userBubble(String key, UserChatItem item) {
     final bubble = UserBubble(
       item: item,
-      text: withoutAppNotes(item.text),
+      text: item.text,
       attachments: item.images.isEmpty && item.files.isEmpty
           ? null
           : SentAttachments.echoed(sessionId: widget.sessionId, images: item.images, files: item.files),
@@ -1409,16 +1400,14 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
         item: item,
         card: card,
         onRespond: _respond,
-        onAllowAll: _allowAll,
-        autoAnswered: _autoAnswered,
+        answeredApprovals: _answeredApprovals,
         onOpenSubagent: _openSubagent,
       ),
       ToolGroupRow(:final tools, :final live) => ToolGroup(
         tools: tools,
         live: live,
         onRespond: _respond,
-        onAllowAll: _allowAll,
-        autoAnswered: _autoAnswered,
+        answeredApprovals: _answeredApprovals,
         onOpenSubagent: _openSubagent,
       ),
       final TurnProcessRow row => TurnProcess(
@@ -1431,7 +1420,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
       ChangeCardRow(:final files) => ChangeCard(files: files),
       ArtifactCardRow(:final group) => ArtifactCard(sessionId: widget.sessionId, group: group),
       CommandNoticeRow(:final notice) => CommandRow(notice: notice),
-      ApprovalRow(:final request) => ApprovalCard(request: request, onRespond: _respond, onAllowAll: _allowAll),
+      ApprovalRow(:final request) => ApprovalCard(request: request, onRespond: _respond),
       QuestionRow(:final request) => _InlineEditorReveal(
         onShow: _revealInlineEditor,
         child: QuestionCard(request: request, onAnswer: _answer, onReject: _rejectQuestion),

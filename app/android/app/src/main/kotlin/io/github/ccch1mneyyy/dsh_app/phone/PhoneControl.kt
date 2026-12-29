@@ -601,7 +601,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
             return false
         }
         return try {
-            PhoneGuest.writeFiles(rootfs, app.assets.open("phone/skills.mjs").bufferedReader().use { it.readText() })
+            PhoneGuest.writeFiles(rootfs)
             tasks.clearStop()
             val withTcp = prefs.getBoolean(K_TCP_FALLBACK, false)
             synchronized(bridge) {

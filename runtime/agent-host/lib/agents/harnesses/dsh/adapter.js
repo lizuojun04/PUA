@@ -1,14 +1,16 @@
 import { join } from 'node:path';
-import { dshReplay, steerDsh } from '../../dsh-steer.js';
 import { dshHistory } from '../../dsh-history.js';
 import { CHANNEL_EFFORT_LEVELS } from '../../channels.js';
 import { resolveDshArgs } from './channel.js';
 
 export const peerPolicy = {
-  steer: true, defaultModes: ['default', 'bypassPermissions'],
+  steer: true,
   modelId: label => 'pua/' + label, bundled: true,
 };
 export const policy = {
+  nativePlugins: { prefix: ['plugin', '--profile', 'acp'], verbs: {
+    list: ['list'], install: ['add', '{target}'], uninstall: ['remove', '{target}'],
+  } },
   mcpDocument(raw, require) {
     const doc = require('yaml').parseDocument(raw);
     if (doc.errors.length) throw doc.errors[0];
@@ -46,10 +48,4 @@ export const policy = {
   modelId: label => JSON.stringify(['pua', label]),
   title: row => row.title?.source === 'fallback' ? '' : row.title?.text,
   summaries: dshHistory,
-  history: async (events, id, inbox) => {
-    if (!inbox || events.some(event => event.type === 'user.message')) return { events };
-    const replay = await dshReplay(inbox, id);
-    return { events: events.concat(replay.events), append: replay.append };
-  },
-  steerText: steerDsh,
 };

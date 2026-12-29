@@ -33,29 +33,6 @@ int _expectCleanCards(String text, String where) {
   return count;
 }
 
-List<String> _kotlinSection(String name) {
-  final source = File(_kotlin).readAsStringSync();
-  final start = source.indexOf('private val $name = ');
-  final end = source.indexOf('.trimMargin()', start);
-  expect(start, greaterThanOrEqualTo(0), reason: name);
-  final margin = RegExp(r'^\s*(?:""")?\s*\|(.*?)(?:"""\)?)?$');
-  return _trimBlank([
-    for (final line in source.substring(start, end).split('\n'))
-      if (margin.firstMatch(line) case final m?) m.group(1)!,
-  ]);
-}
-
-List<String> _trimBlank(List<String> lines) {
-  final out = [...lines];
-  while (out.isNotEmpty && out.first.trim().isEmpty) {
-    out.removeAt(0);
-  }
-  while (out.isNotEmpty && out.last.trim().isEmpty) {
-    out.removeLast();
-  }
-  return out;
-}
-
 void main() {
   group('the pua-visual skill', () {
     test('ships every file in its manifest as a managed skill', () async {
@@ -106,22 +83,9 @@ void main() {
     });
   });
 
-  group('the always-on section', () {
-    test('introduces the Android visual response format', () {
-      final kotlin = _kotlinSection('DSH_UI_SECTION');
-      expect(kotlin.first, '## 可视化回复（dsh-ui）');
-    });
-
-    test('stays short, sends the model to the skill and its example parses', () {
-      for (final (name, lines) in [
-        ('DSH_UI_SECTION', _kotlinSection('DSH_UI_SECTION')),
-        ('DSH_UI_SECTION_EN', _kotlinSection('DSH_UI_SECTION_EN')),
-      ]) {
-        final text = lines.join('\n');
-        expect(text, contains('`pua-visual`'), reason: name);
-        expect(_expectCleanCards(text, name), 1, reason: name);
-        expect(text.length, lessThan(name.endsWith('EN') ? 3200 : 1600), reason: '$name: ${text.length}');
-      }
-    });
+  test('Android startup leaves the visual skill opt-in', () {
+    final source = File(_kotlin).readAsStringSync();
+    expect(source, isNot(contains('DSH_UI_SECTION')));
+    expect(source, isNot(contains('AGENTS.md')));
   });
 }

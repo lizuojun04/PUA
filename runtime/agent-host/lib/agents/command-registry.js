@@ -1,6 +1,5 @@
 import { InteractionPanels } from './interaction-panels.js';
 import { isDeepStrictEqual } from 'node:util';
-import { sideConversation } from './side-conversation.js';
 import { ArtifactReview } from './artifact-review.js';
 import { AgentError } from './errors.js';
 import { invocation } from './command-actions.js';
@@ -18,7 +17,6 @@ export class CommandRegistry {
   #ready = false;
   #loading;
   #pending = new Map();
-  #side;
   #reviews;
   #panels;
   #extensions;
@@ -39,7 +37,6 @@ export class CommandRegistry {
     ++this.#revision;
     for (const controller of this.#pending.values()) controller.abort();
     this.#pending.clear();
-    this.#side = undefined;
     this.#ready = false;
     this.#loading = undefined;
     this.#entries.clear();
@@ -62,7 +59,6 @@ export class CommandRegistry {
     };
     const extensions = [...(this.#policy.commands?.(session) ?? [])];
     if (this.#extensions) extensions.push(...this.#extensions.panels.values());
-    if (capabilities.sideQuery?.ask) extensions.push(this.#side ??= sideConversation(capabilities.sideQuery));
     for (const rows of [commands, extensions]) {
       for (const row of rows) add(row, nameOf(row.name));
       for (const row of rows) {

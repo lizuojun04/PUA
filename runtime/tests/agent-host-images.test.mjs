@@ -123,12 +123,11 @@ test('wire image validation rejects malformed data before any submission', async
   assert.equal(session.submitted.length, 0);
 });
 
-test('image-only prompts survive missing capability metadata in the TUI and Host', async t => {
+test('unknown image support does not grant image input', async t => {
   const { hub, key, session } = await setup(t, { imageLimits: null });
   const images = await prepareImages([wireImage()], null);
-  const receipt = await hub.submit(key, { text: '', clientMessageId: 'none', images });
-  assert.equal(receipt.accepted, true);
-  assert.deepEqual(await session.submitted[0].images[0].read(), pngBytes);
+  await assert.rejects(hub.submit(key, { text:'', clientMessageId:'none', images }), /does not accept images/);
+  assert.equal(session.submitted.length,0);
 });
 
 test('refused input is cleaned immediately, but unknown delivery keeps its files until close', async t => {
@@ -219,7 +218,7 @@ test('closing during asynchronous staging prevents a late backend invocation', a
 });
 
 for (const image of [true, false, undefined]) {
-  test('ACP forwards images and displays rejection when promptCapabilities.image is ' + image, async t => {
+  test('ACP respects negotiated support when promptCapabilities.image is ' + image, async t => {
     const directory = mkdtempSync(join(tmpdir(), 'agent-image-acp-'));
     const agent = join(directory, 'agent.cjs');
     writeFileSync(agent, `
@@ -232,7 +231,7 @@ for (const image of [true, false, undefined]) {
     if (m.method === 'session/prompt') {
       const images = m.params.prompt.filter(block => block.type === 'image');
       if (images.length === 1) return send({ id: m.id, error: { code: -32602, message: 'Provider refused the image' } });
-      if (images.length !== 25 || images.some(image => image.data !== ${JSON.stringify(PNG)} || image.mimeType !== 'image/png')) return send({ id: m.id, error: { code: -32602, message: 'wrong image bytes' } });
+      if (images.length !== 2 || images.some(image => image.data !== ${JSON.stringify(PNG)} || image.mimeType !== 'image/png')) return send({ id: m.id, error: { code: -32602, message: 'wrong image bytes' } });
       send({ method: 'session/update', params: { sessionId: 'picture', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'image received' } } } });
       return send({ id: m.id, result: { stopReason: 'end_turn' } });
     }
@@ -246,19 +245,24 @@ for (const image of [true, false, undefined]) {
     }) });
     t.after(async () => { await hub.dispose(); rmSync(directory, { recursive: true, force: true }); });
     const key = await hub.start({ backendId: 'acp:image', target: { kind: 'create', cwd: directory } });
+    if (!image) {
+      assert.equal((await hub.capabilities(key)).images,null);
+      await assert.rejects(hub.submit(key,{text:'look', clientMessageId:'refuse',images:[wireImage()]}),/does not accept images/);
+      return;
+    }
     let settle;
     const ended = new Promise(resolve => { settle = resolve; });
     const timer = setTimeout(() => settle(false), 2000);
     hub.attach(key, message => {
       if (message.events?.some(event => event.type === 'turn.end')) settle(true);
     });
-    const receipt = await hub.submit(key, { text: 'look', clientMessageId: 'image-1', images: Array.from({ length: 25 }, () => wireImage()) });
+    const receipt = await hub.submit(key, { text: 'look', clientMessageId: 'image-1', images: Array.from({ length: 2 }, () => wireImage()) });
     assert.equal(receipt.accepted, true);
     try { assert.equal(await ended, true); } finally { clearTimeout(timer); }
     const events = hub.attach(key, () => {}).events;
     const user = events.find(event => event.type === 'user.message');
     assert.equal(user.id, 'image-1');
-    assert.equal(user.images?.length, 25);
+    assert.equal(user.images?.length, 2);
     assert.deepEqual(Buffer.from(await (await hub.image(key, user.images[0].id)).read()), pngBytes);
     assert.equal(JSON.stringify(events).includes(PNG), false);
     assert.ok(events.some(event => event.type === 'assistant.message' && event.blocks.some(block => block.text === 'image received')));

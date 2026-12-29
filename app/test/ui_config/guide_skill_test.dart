@@ -1,14 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dsh_app/runtime/runtime_bridge.dart';
-import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/ui_config/ui_config.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
-import 'skill_native_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -28,9 +24,7 @@ void main() {
     final manifest = jsonDecode(File('${assets.path}/manifest.json').readAsStringSync()) as Map;
     expect(manifest['name'], guideSkillName);
     final files = (manifest['files'] as Map).cast<String, String>();
-    expect({
-      ...files.keys,
-    }, {for (final f in assets.listSync()) f.uri.pathSegments.last}..remove('manifest.json'));
+    expect({...files.keys}, {for (final f in assets.listSync()) f.uri.pathSegments.last}..remove('manifest.json'));
 
     expect(guide.name, guideSkillName);
     expect(guide.files.keys.toSet(), files.values.toSet());
@@ -75,9 +69,7 @@ void main() {
     expect(page.readAsStringSync(), guide.files['zh/04-phone-control.md']);
 
     final skill = File('${installed().path}/SKILL.md');
-    skill.writeAsStringSync(
-      skill.readAsStringSync().replaceFirst(RegExp(r'^# pua:managed.*\n', multiLine: true), ''),
-    );
+    skill.writeAsStringSync(skill.readAsStringSync().replaceFirst(RegExp(r'^# pua:managed.*\n', multiLine: true), ''));
     page.writeAsStringSync('my notes');
     expect(await installUiSkill(root, guide), UiSkillInstallResult.userOwned);
     expect(page.readAsStringSync(), 'my notes');
@@ -90,29 +82,5 @@ void main() {
     root = tempRootfs(withHome: false);
     expect(await installUiSkill(root, guide), UiSkillInstallResult.noHome);
     expect(installed().existsSync(), isFalse);
-  });
-
-  test('the default loaders bring the guide in from the app bundle on engine start', () async {
-    late SkillRuntime runtime;
-    final c = ProviderContainer(
-      overrides: [
-        localRuntimeProvider.overrideWith(() => runtime = SkillRuntime(RuntimePhase.installed)),
-        runtimeBridgeProvider.overrideWithValue(SkillFileBridge()),
-        uiRootfsResolverProvider.overrideWithValue(() async => root),
-      ],
-    );
-    addTearDown(c.dispose);
-    c.listen(uiSkillAutoInstallProvider, (_, _) {});
-    expect(installed().existsSync(), isFalse);
-
-    runtime.setPhase(RuntimePhase.running);
-    await until(() => c.read(uiSkillAutoInstallProvider) != null);
-    await c.read(uiSkillAutoInstallProvider.notifier).running;
-    for (final name in [uiSkillName, pluginSkillName, guideSkillName]) {
-      expect(File('${root.path}/root/.dsh/skills/$name/SKILL.md').existsSync(), isTrue, reason: name);
-    }
-    for (final MapEntry(key: path, value: text) in guide.files.entries) {
-      expect(File('${installed().path}/$path').readAsStringSync(), text, reason: path);
-    }
   });
 }

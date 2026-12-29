@@ -24,21 +24,9 @@ import 'talk_days_state.dart';
 
 part 'chat_compaction.dart';
 
-enum SendMode {
-  now,
+enum SendMode { now, steer, queue, interrupt }
 
-  steer,
-
-  queue,
-
-  interrupt,
-}
-
-enum InboxSlot {
-  nextStep,
-
-  nextTurn,
-}
+enum InboxSlot { nextStep, nextTurn }
 
 const engineNoteSources = {
   'user-approval',
@@ -250,8 +238,7 @@ class ChatState {
     this.connection,
     this.model,
     this.pending = const [],
-    this.autoApprove = false,
-    this.autoAnswered = const {},
+    this.answeredApprovals = const {},
     this.commands = const [],
     this.turns = const [],
     this.todos,
@@ -291,9 +278,7 @@ class ChatState {
 
   final List<PendingPrompt> pending;
 
-  final bool autoApprove;
-
-  final Set<String> autoAnswered;
+  final Set<String> answeredApprovals;
 
   final List<CommandNotice> commands;
 
@@ -312,7 +297,7 @@ class ChatState {
     return running && last != null && last.running ? last : null;
   }
 
-  ApprovalRequest? get openApproval => approvals.where((a) => !autoAnswered.contains(a.eventId)).firstOrNull;
+  ApprovalRequest? get openApproval => approvals.where((a) => !answeredApprovals.contains(a.eventId)).firstOrNull;
 
   UserQuestionRequest? get singleQuestion => switch (questions) {
     [final request] when request.questions.length == 1 => request,
@@ -336,8 +321,7 @@ class ChatState {
     bool clearNotice = false,
     ModelSelection? model,
     List<PendingPrompt>? pending,
-    bool? autoApprove,
-    Set<String>? autoAnswered,
+    Set<String>? answeredApprovals,
     List<CommandNotice>? commands,
     int? conversationContinuation,
     bool clearConversationContinuation = false,
@@ -362,8 +346,7 @@ class ChatState {
     connection: connection,
     model: model ?? this.model,
     pending: pending ?? this.pending,
-    autoApprove: autoApprove ?? this.autoApprove,
-    autoAnswered: autoAnswered ?? this.autoAnswered,
+    answeredApprovals: answeredApprovals ?? this.answeredApprovals,
     commands: commands ?? this.commands,
     turns: turns,
     todos: todos,
@@ -448,8 +431,7 @@ class ChatController extends Notifier<ChatState> {
   Completer<bool> _syncReady = Completer<bool>();
   Future<bool>? _resyncFuture;
   Object? _resyncOwner;
-  bool _autoApprove = false;
-  Set<String> _autoAnswered = const {};
+  Set<String> _answeredApprovals = const {};
   HostRef? _approvalHost;
   Object _approvalScope = Object();
   final _commands = CommandLog();
@@ -508,8 +490,7 @@ class ChatController extends Notifier<ChatState> {
       _approvalHost = host;
       _defaultModelSaveFailed = false;
       _approvalScope = Object();
-      _autoApprove = false;
-      _autoAnswered = const {};
+      _answeredApprovals = const {};
     }
     _modelChange = null;
     _conversationContinuation = null;
@@ -525,7 +506,7 @@ class ChatController extends Notifier<ChatState> {
     void releaseLater() {
       release?.cancel();
       release = Timer(const Duration(seconds: 60), () {
-        if (_transcript.running || _pending.isNotEmpty || _autoApprove) {
+        if (_transcript.running || _pending.isNotEmpty) {
           releaseLater();
         } else {
           link.close();
@@ -648,8 +629,7 @@ class ChatController extends Notifier<ChatState> {
     model: _model,
     defaultModelSaveFailed: _defaultModelSaveFailed,
     pending: _placePending(),
-    autoApprove: _autoApprove,
-    autoAnswered: _autoAnswered,
+    answeredApprovals: _answeredApprovals,
     clockSkew: _skew ?? Duration.zero,
   );
 
@@ -812,10 +792,7 @@ class ChatController extends Notifier<ChatState> {
                   : inbox.keys.toSet();
               _pending = List.unmodifiable([
                 for (final prompt in _pending)
-                  if (prompt.failed && restored.contains(prompt.requestId))
-                    prompt.placed(null, null)
-                  else
-                    prompt,
+                  if (prompt.failed && restored.contains(prompt.requestId)) prompt.placed(null, null) else prompt,
               ]);
             }
             final endings = switch (event) {
@@ -944,43 +921,10 @@ class ChatController extends Notifier<ChatState> {
   }
 
   void _trackApprovals(DshEvent event) {
-    switch (event) {
-      case ApprovalRequestedEvent(:final request) when _autoApprove:
-        unawaited(_autoAllow(request));
-      case HostRequestCancelledEvent(:final eventId) when _autoAnswered.contains(eventId):
-        _autoAnswered = Set.unmodifiable({..._autoAnswered}..remove(eventId));
-      default:
-        break;
-    }
-  }
-
-  Future<void> _autoAllow(ApprovalRequest request) async {
-    final client = _client;
-    if (client == null || _autoAnswered.contains(request.eventId)) return;
-    final scope = _approvalScope;
-    _autoAnswered = Set.unmodifiable({..._autoAnswered, request.eventId});
-    state = state.copyWith(autoAnswered: _autoAnswered);
-    try {
-      await client.respondApproval(request, ApprovalDecision.allowOnce);
-    } catch (e) {
-      if (!ref.mounted || !identical(scope, _approvalScope)) return;
-      _autoAnswered = Set.unmodifiable({..._autoAnswered}..remove(request.eventId));
-      final failure = chatError(e, action: appL10n.stateChatAutoApproveFailed);
-      state = state.copyWith(autoAnswered: _autoAnswered, error: failure.text, errorDetail: failure.detail);
-    }
-  }
-
-  Future<void> allowAll(ApprovalRequest request) async {
-    setAutoApprove(true);
-    await _autoAllow(request);
-  }
-
-  void setAutoApprove(bool enabled) {
-    _autoApprove = enabled;
-    state = state.copyWith(autoApprove: enabled);
-    if (!enabled) return;
-    for (final pending in _transcript.pendingApprovals.values) {
-      unawaited(_autoAllow(pending));
+    if (event case HostRequestCancelledEvent(:final eventId)) {
+      if (_answeredApprovals.contains(eventId)) {
+        _answeredApprovals = Set.unmodifiable({..._answeredApprovals}..remove(eventId));
+      }
     }
   }
 
@@ -1146,8 +1090,7 @@ class ChatController extends Notifier<ChatState> {
       connection: _transcript.connectionState,
       model: _model,
       pending: pending,
-      autoApprove: _autoApprove,
-      autoAnswered: _autoAnswered,
+      answeredApprovals: _answeredApprovals,
       commands: _commandList(),
       turns: _transcript.turns,
       todos: _transcript.todos,
@@ -1266,11 +1209,7 @@ class ChatController extends Notifier<ChatState> {
     ]);
     _delivering.add(requestId);
     if (retrying) _dropEchoed(_transcript.events);
-    state = state.copyWith(
-      pending: _placePending(),
-      clearError: !state.streamLost,
-      clearNotice: true,
-    );
+    state = state.copyWith(pending: _placePending(), clearError: !state.streamLost, clearNotice: true);
     try {
       if (beforeDeliver != null) {
         final go = await beforeDeliver(requestId);
@@ -1436,7 +1375,7 @@ class ChatController extends Notifier<ChatState> {
   void _sent() {
     if (!ref.mounted) return;
     ref.read(usageStatsProvider.notifier).count(UsageCount.turns);
-      ref.read(talkDaysProvider.notifier).count();
+    ref.read(talkDaysProvider.notifier).count();
   }
 
   void _finishUsageTurn(UsageOutcome outcome) {
@@ -1954,11 +1893,17 @@ class ChatController extends Notifier<ChatState> {
   }
 
   Future<void> respond(ApprovalRequest request, ApprovalDecision decision) async {
+    final client = _client;
+    if (client == null || _answeredApprovals.contains(request.eventId)) return;
     final scope = _approvalScope;
+    _answeredApprovals = Set.unmodifiable({..._answeredApprovals, request.eventId});
+    state = state.copyWith(answeredApprovals: _answeredApprovals);
     try {
-      await _client?.respondApproval(request, decision);
+      await client.respondApproval(request, decision);
     } catch (e) {
       if (!ref.mounted || !identical(scope, _approvalScope)) return;
+      _answeredApprovals = Set.unmodifiable({..._answeredApprovals}..remove(request.eventId));
+      state = state.copyWith(answeredApprovals: _answeredApprovals);
       _showError(chatError(e, action: appL10n.stateChatApprovalFailed));
     }
   }
@@ -2056,8 +2001,7 @@ class ChatController extends Notifier<ChatState> {
         connection: state.connection,
         model: previous,
         pending: state.pending,
-        autoApprove: state.autoApprove,
-        autoAnswered: state.autoAnswered,
+        answeredApprovals: state.answeredApprovals,
         commands: state.commands,
         turns: state.turns,
         todos: state.todos,
@@ -2115,7 +2059,6 @@ class ChatController extends Notifier<ChatState> {
     _defaultModelSaveFailed = false;
     state = state.copyWith(defaultModelSaveFailed: false);
   }
-
 
   void reportError(String message) => state = state.copyWith(error: message);
 

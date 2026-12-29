@@ -74,7 +74,8 @@ import 'voice/voice_controller.dart';
 import 'widgets/activity_strip.dart';
 import 'widgets/attachments.dart';
 import 'widgets/notice_row.dart' show ErrorBanner;
-import 'widgets/plus_panel.dart' show AttachChoice, ContextChoice, showPlusPanel;
+import '../workspace/text_prompt.dart';
+import 'widgets/plus_panel.dart' show AttachChoice, DirectoriesChoice, ContextChoice, showPlusPanel;
 import '../common/app_dialog.dart';
 import '../theme/app_icons.dart';
 import 'agent/agent_cards.dart';
@@ -142,9 +143,8 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     if (isDesktop) HardwareKeyboard.instance.addHandler(_questionShortcut);
     _panels = ref.read(agentChatProvider.notifier).panels.listen((panel) async {
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) return panel.close();
-      final notice = await Navigator.of(context).push<String>(
-        MaterialPageRoute(builder: (_) => InteractionPanel(session: panel), fullscreenDialog: true),
-      );
+      final notice = await Navigator.of(context)
+          .push<String>(MaterialPageRoute(builder: (_) => InteractionPanel(session: panel), fullscreenDialog: true));
       if (notice != null && notice.isNotEmpty && mounted) showBriefNotice(context, notice);
     });
     _reviews = ref.read(agentChatProvider.notifier).reviews.listen((review) async {
@@ -501,8 +501,10 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     if (open) _focus.requestFocus();
   }
 
-  int _maxPictures(AgentChatView view) =>
-      min(maxAttachments, view.capabilities.imageLimits?.maxImagesPerMessage ?? maxAttachments);
+  int _maxPictures(AgentChatView view) => min(
+    maxAttachments,
+    view.capabilities.imageLimits?.maxImagesPerMessage ?? (view.session == null ? maxAttachments : 0),
+  );
 
   Future<void> _attach() async {
     final key = _draftKey;
@@ -516,6 +518,18 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
       ),
       dsh: false,
     );
+    if (choice is DirectoriesChoice && mounted && key == _draftKey) {
+      final paths = await showTextPrompt(
+        context,
+        title: appL10n.agentExtraDirectories,
+        caption: appL10n.agentExtraPaths,
+        mono: true,
+      );
+      if (paths == null || !mounted || key != _draftKey) return;
+      final directories = paths.split(':').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+      if (directories.isNotEmpty) await ref.read(agentChatProvider.notifier).newChatWithDirectories(directories);
+      return;
+    }
     if (choice is ContextChoice && mounted && key == _draftKey) return showAgentUsageSheet(context);
     if (choice is! AttachChoice || !mounted || key != _draftKey) return;
     final room = maxAttachments - _drafts.length;
@@ -882,13 +896,12 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                             questions: view.questions,
                             pending: view.pending,
                             onRespond: controller.respond,
-                            onAllowAlways: controller.allowAlways,
-                            onAllowForSession: controller.allowForSession,
+                            onOption: controller.respondOption,
                             onAnswer: controller.answer,
                             onDismissQuestion: controller.dismissQuestion,
                             onOpenSubagent: _openLane,
                             onQuote: _quote,
-                            onFork: (item) => unawaited(_fork(item)),
+                            onFork: view.capabilities.fork ? (item) => unawaited(_fork(item)) : null,
                             onOpenTurn: _openTurn,
                             toTop: _toTop,
                             topPadding: headerHeight,

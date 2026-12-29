@@ -1,5 +1,4 @@
 import 'package:dsh_app/l10n/l10n.dart';
-import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/features_state.dart';
 import 'package:dsh_app/state/risk_notice_store.dart';
 import 'package:dsh_app/state/session_modes.dart';
@@ -244,27 +243,6 @@ void main() {
         expect(find.text('本对话的权限'), findsOneWidget);
       });
     }
-
-    testWidgets('自动允许中 wins while this client allows everything', (tester) async {
-      usePhoneView(tester);
-      final harness = ChatHarness(
-        newChatCatalogs: true,
-        session: 's1',
-        states: {'s1': const ChatState(loading: false, autoApprove: true)},
-      );
-      await tester.pumpWidget(
-        testApp(
-          const ChatScreen(),
-          overrides: [
-            ...harness.overrides,
-            ..._extra(modes: const SessionModes(preset: 'danger-full-access')),
-          ],
-        ),
-      );
-      await pumpFrames(tester);
-      expect(find.byType(AutoApprovePill), findsOneWidget);
-      expect(find.byType(PermissionPill), findsNothing);
-    });
   });
 
   goldens();

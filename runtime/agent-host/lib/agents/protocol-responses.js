@@ -1,3 +1,4 @@
+import { unsupportedTranslation } from './protocol-shared.js';
 import { TranslateError, isObj, genId, nowSec, safeParseJsonObj, stringifyArgs, parseDataUri, effortToBudget, extractText, pushMessage, normalizeFinishReason } from './protocol-shared.js';
 
 function normalizeResponsesInputItems(input) {
@@ -33,11 +34,20 @@ export function decodeRequest(body, opts = {}) {
     if (!isObj(item)) continue;
     const type = item.type ?? (item.role ? 'message' : undefined);
 
+    if (!['message','function_call','function_call_output','reasoning'].includes(type))
+      unsupportedTranslation('input item ' + type);
     if (type === 'message') {
+      if (Array.isArray(item.content)) for (const part of item.content) {
+        if (typeof part === 'string') continue;
+        if (!['input_text','output_text','text','refusal','input_image'].includes(part?.type) ||
+            (part.type === 'input_image' && (!part.image_url || item.role !== 'user')))
+          unsupportedTranslation('input block ' + part?.type);
+      }
       const role = item.role ?? 'user';
       if (role === 'system' || role === 'developer') {
         const text = extractText(item.content);
-        if (text) system.push(text);
+        if (text && role === 'system' && messages.length === 0) system.push(text);
+      else if (text) messages.push({ role: role, parts: [{ type: 'text', text }] });
         continue;
       }
       const normRole = role === 'assistant' ? 'assistant' : 'user';
@@ -112,7 +122,8 @@ export function decodeRequest(body, opts = {}) {
   if (Array.isArray(body.tools)) {
     for (const t of body.tools) {
       if (!isObj(t)) continue;
-      if (t.type === 'function') {
+      if (t.type !== 'function') unsupportedTranslation('tool ' + t.type);
+      {
         const name = t.name || t.function?.name;
         if (!name) continue;
         tools.push({
@@ -159,6 +170,10 @@ export function decodeRequest(body, opts = {}) {
 export function encodeRequest(ir, opts = {}) {
   const input = [];
   for (const msg of ir.messages) {
+    if (msg.role === 'developer' || msg.role === 'system') {
+      input.push({ role: msg.role, content: msg.parts[0].text });
+      continue;
+    }
     if (msg.role === 'user') {
       const toolResults = msg.parts.filter(p => p.type === 'tool_result');
       const otherParts = msg.parts.filter(p => p.type === 'text' || p.type === 'image');

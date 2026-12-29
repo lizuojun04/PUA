@@ -208,7 +208,6 @@ class AgentTranscript {
   String? model;
   String? title;
   String? mode;
-  bool syntheticBypass = false;
   String? effort;
   String? cwd;
   String? backendVersion;
@@ -278,7 +277,6 @@ class AgentTranscript {
     _clear();
     status = 'idle';
     model = title = mode = effort = cwd = backendVersion = null;
-    syntheticBypass = false;
     contextUsed = contextMax = null;
     todos = const [];
     goal = null;
@@ -329,7 +327,6 @@ class AgentTranscript {
 
   AgentLane _lane(String callId) => _lanes.putIfAbsent(callId, () => AgentLane(callId, language: language));
 
-
   int _at(Object? seq) {
     final backend = asInt(seq);
     if (backend == null) return ++_cursor;
@@ -365,16 +362,12 @@ class AgentTranscript {
 
   DateTime _time(JsonMap event) => asEpochMs(event['time']) ?? DateTime.now();
 
-
   void _apply(JsonMap event) {
     switch (asString(event['type'])) {
       case 'session.ready':
         model = asString(event['model']) ?? model;
         cwd = asString(event['cwd']) ?? cwd;
         mode = asString(event['permissionMode']) ?? asString(event['mode']) ?? mode;
-        if (event.containsKey('syntheticBypass') || event.containsKey('synthetic')) {
-          syntheticBypass = (event['syntheticBypass'] ?? event['synthetic']) == true;
-        }
         effort = asString(event['effort']) ?? effort;
         backendVersion = asString(event['backendVersion']) ?? backendVersion;
         contextMax = asInt(event['contextWindow']) ?? contextMax;
@@ -398,11 +391,6 @@ class AgentTranscript {
         effort = asString(event['effort']);
       case 'mode.changed':
         mode = asString(event['modeId']) ?? asString(event['mode']) ?? mode;
-        if (event.containsKey('syntheticBypass') || event.containsKey('synthetic')) {
-          syntheticBypass = (event['syntheticBypass'] ?? event['synthetic']) == true;
-        } else if (mode != null && !const {'bypassPermissions', 'full-access', 'danger-full-access'}.contains(mode)) {
-          syntheticBypass = false;
-        }
       case 'command.started':
       case 'command.result':
         final id = asString(event['id']);
@@ -477,7 +465,10 @@ class AgentTranscript {
       case 'tool.progress':
         _setTool(asString(event['callId']), (tool) {
           if (tool.status != ToolStatus.running) return tool;
-          return _tool(tool, meta: {...?asMap(tool.meta), 'elapsedMs': event['elapsedMs'], 'progress': event['message']});
+          return _tool(
+            tool,
+            meta: {...?asMap(tool.meta), 'elapsedMs': event['elapsedMs'], 'progress': event['message']},
+          );
         });
       case 'tool.output':
         _toolOutput(event);
@@ -558,7 +549,10 @@ class AgentTranscript {
           if (!live.contains(task.id) && task.live) task.status = 'completed';
         }
       case 'compaction.start':
-        _compactions.add(AgentCompaction(++_cursor, trigger: asString(event['trigger']) ?? 'auto')..preTokens = asInt(event['preTokens']));
+        _compactions.add(
+          AgentCompaction(++_cursor, trigger: asString(event['trigger']) ?? 'auto')
+            ..preTokens = asInt(event['preTokens']),
+        );
       case 'compaction.end':
         var compaction = compacting;
         if (compaction == null) _compactions.add(compaction = AgentCompaction(++_cursor, trigger: 'auto'));
@@ -623,7 +617,6 @@ class AgentTranscript {
     }
   }
 
-
   void clearRequests() {
     for (final id in _approvals.keys.toList()) {
       _apply({'type': 'permission.settled', 'requestId': id, 'outcome': 'cancelled'});
@@ -671,7 +664,6 @@ class AgentTranscript {
     }
     turn?.close(++_cursor, _time(event), TurnEndReason(kind == 'aborted' ? 'interrupted' : kind, raw: reason));
   }
-
 
   void _userMessage(JsonMap event) {
     final source = asString(event['source']) ?? 'user';
@@ -772,7 +764,6 @@ class AgentTranscript {
     if (images.isNotEmpty) _images[key] = images;
     if (usage != null) _turnOf(event)?.span(seq: seq, time: _time(event), usage: usage, model: model ?? this.model);
   }
-
 
   void _streamingTool(String? callId, String? name, String? partial) {
     if (callId == null || name == null) return;
@@ -902,7 +893,6 @@ class AgentTranscript {
     if (tool is ToolChatItem) _put(key!, change(tool));
   }
 
-
   void _permission(JsonMap request) {
     final requestId = asString(request['requestId']) ?? '';
     final callId = asString(request['callId']);
@@ -968,7 +958,6 @@ class AgentTranscript {
     relay.time ??= at == null ? null : DateTime.fromMillisecondsSinceEpoch(at);
   }
 
-
   AgentLane? _laneOfAgent(String? agentId) {
     if (agentId == null) return null;
     return _lanes[_laneByAgent[agentId] ?? agentId];
@@ -996,7 +985,6 @@ class AgentTranscript {
     lane.toolUses = asInt(map['toolUses']) ?? lane.toolUses;
     lane.durationMs = asInt(map['durationMs']) ?? lane.durationMs;
   }
-
 
   static TokenUsage? _usage(Object? json) {
     final map = asMap(json);

@@ -47,6 +47,23 @@ class _RemoteCarrier extends DshCarrier {
 }
 
 void main() {
+  test('native plugin targets are declared per action by the connected Host', () {
+    final backend = AgentBackendInfo.fromJson({
+      'id': 'custom',
+      'features': {
+        'nativePlugins': [
+          {'id': 'marketplace-list', 'needsTarget': false},
+          {'id': 'validate', 'needsTarget': true},
+        ],
+      },
+    });
+    expect(AgentBackendInfo.fromJson(backend.toSummaryJson()).features.nativePlugins, [
+      (id: 'marketplace-list', needsTarget: false),
+      (id: 'validate', needsTarget: true),
+    ]);
+    expect(AgentBackendInfo.fromJson({'id': 'custom'}).features.nativePlugins, isEmpty);
+  });
+
   test('AgentBackendInfo parses v1 scan fields, getters and summary roundtrip', () {
     final full = AgentBackendInfo.fromJson({
       'id': 'claude',

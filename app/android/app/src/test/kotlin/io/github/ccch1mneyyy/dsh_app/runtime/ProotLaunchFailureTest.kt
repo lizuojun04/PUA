@@ -107,14 +107,6 @@ class ProotLaunchFailureTest {
                 }
                 assertNull(SafePolicy.autoRestartDelay(failure.kind, failure.exitCode, null, emptyList(), 180_000L))
                 assertNull(SafePolicy.autoRestartDelay(failure.kind, failure.exitCode, 90_000L, emptyList(), 180_000L))
-                val briefing = SafeMode.renderBriefing(SafeMode.Briefing(
-                    failure = failure.copy(recent = listOf("unrelated-plugin"), requiredRows = listOf("unrelated-row")),
-                    reason = SafePolicy.REASON_MANUAL, moved = emptyList(), lkgAt = null,
-                    lkgBundles = emptyList(), lkgVersions = emptyMap(), failureLog = listOf(error),
-                ))
-                assertTrue(briefing.contains(error))
-                assertFalse(briefing.contains("unrelated-plugin"))
-                assertFalse(briefing.contains("unrelated-row"))
             }
         }
     }

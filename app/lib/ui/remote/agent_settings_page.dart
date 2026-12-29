@@ -32,6 +32,7 @@ import 'agent_api_keys_page.dart';
 import 'agent_update_card.dart';
 import 'agent_logout.dart';
 import 'agent_launch_args_sheet.dart';
+import 'native_plugins.dart';
 import 'agent_inventory_pages.dart';
 import 'agent_scan_widgets.dart';
 import 'host_name.dart';
@@ -386,6 +387,20 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
               if (!providers) AgentCliDetailsSection(backend: backend, allowOverride: allowOverride),
             ] else if (backend.available && accountRows.isNotEmpty)
               ListPageCard(title: l10n.agentSettingsSignInGroup, children: accountRows),
+            if (backend.features.nativePlugins.isNotEmpty &&
+                connection != null &&
+                connection.client.canReachAgentBackends) ...[
+              gap,
+              ListPageCard(
+                children: [
+                  ListPageRow(
+                    icon: AppIcons.terminal,
+                    title: l10n.agentNativePlugins,
+                    onTap: () => showNativePlugins(context, connection.client, backend),
+                  ),
+                ],
+              ),
+            ],
             if (backend.enabled != false &&
                 !backend.features.bundled &&
                 connection != null &&

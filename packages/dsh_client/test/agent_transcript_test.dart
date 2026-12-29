@@ -57,8 +57,14 @@ T only<T>(AgentTranscript transcript) => transcript.items.whereType<T>().single;
 void main() {
   test('host command metadata, aliases and refusals survive the wire and the display cache', () {
     final row = {
-      'name': 'ask', 'invocation': 'agent:ask', 'aliasOf': 'side', 'execution': 'host',
-      'argumentHint': '<question>', 'enabled': false, 'disabledReason': 'Not ready', 'active': true,
+      'name': 'ask',
+      'invocation': 'agent:ask',
+      'aliasOf': 'side',
+      'execution': 'host',
+      'argumentHint': '<question>',
+      'enabled': false,
+      'disabledReason': 'Not ready',
+      'active': true,
     };
     expect(AgentCommand.fromJson(row).toJson(), row);
     expect(AgentSubmitReceipt.fromJson({'accepted': true, 'command': true}).command, isTrue);
@@ -84,13 +90,20 @@ void main() {
     expect(log.commandsRevision, 0);
     log.reset(events);
     expect(log.outputs.single.label, '/side');
-    log.reset([{'type': 'command.result', 'id': 'e', 'name': 'side', 'error': true, 'text': 'Declined'}]);
+    log.reset([
+      {'type': 'command.result', 'id': 'e', 'name': 'side', 'error': true, 'text': 'Declined'},
+    ]);
     expect(log.outputs.single.success, isFalse);
   });
 
   test('the same replay renders notices in each viewport language and preserves raw text', () {
     final events = [
-      {'type': 'notice', 'level': 'warning', 'text': 'Retrying', 'localizedText': {'zh': '正在重试'}},
+      {
+        'type': 'notice',
+        'level': 'warning',
+        'text': 'Retrying',
+        'localizedText': {'zh': '正在重试'},
+      },
       {'type': 'notice', 'level': 'info', 'text': '原始消息'},
     ];
     for (final lang in ['en', 'zh', 'en']) {
@@ -712,29 +725,29 @@ void main() {
     expect(p2.allowAlwaysLabel, isNull);
   });
 
-  test('transcript tracks syntheticBypass across session.ready, mode.changed, and reset', () {
+  test('transcript tracks mode across session.ready, mode.changed, and reset', () {
     final transcript = AgentTranscript()
       ..reset([
-        {'type': 'session.ready', 'permissionMode': 'bypassPermissions', 'syntheticBypass': true},
+        {'type': 'session.ready', 'permissionMode': 'bypassPermissions'},
       ]);
-    expect((transcript.mode, transcript.syntheticBypass), ('bypassPermissions', true));
+    expect(transcript.mode, 'bypassPermissions');
 
     transcript.apply([
       {'type': 'mode.changed', 'modeId': 'default'},
     ]);
-    expect((transcript.mode, transcript.syntheticBypass), ('default', false));
+    expect(transcript.mode, 'default');
 
     transcript.apply([
-      {'type': 'mode.changed', 'modeId': 'bypassPermissions', 'synthetic': true},
+      {'type': 'mode.changed', 'modeId': 'bypassPermissions'},
     ]);
-    expect((transcript.mode, transcript.syntheticBypass), ('bypassPermissions', true));
+    expect(transcript.mode, 'bypassPermissions');
 
     transcript.apply([
       {'type': 'mode.changed', 'mode': 'plan'},
     ]);
-    expect((transcript.mode, transcript.syntheticBypass), ('plan', false));
+    expect(transcript.mode, 'plan');
 
     transcript.reset(const []);
-    expect((transcript.mode, transcript.syntheticBypass), (null, false));
+    expect(transcript.mode, null);
   });
 }

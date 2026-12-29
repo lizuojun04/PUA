@@ -1,3 +1,4 @@
+import { imageLimits } from '../agent-host/lib/agents/image-input.js';
 import { createAgentCommands } from '../agent-host/lib/agents/commands.js';
 import { HarnessRegistry } from '../agent-host/lib/agents/harness-registry.js';
 import { agyUsage } from '../agent-host/lib/agents/agy-usage.js';
@@ -1200,7 +1201,7 @@ test('F2 controls the current session MCP server, goal and worker by unique iden
       if (request.op === 'inventory') return { mcpServers: [{ name: 'docs' }] };
     },
   );
-  app.caps = { mcpToggle: true };
+  app.caps = { inventory: true, goals: true, tasks: true, mcpToggle: true };
   app.log.workers.set('background', { taskId: 'job-1', description: 'Build', status: 'running' });
   app.ui.prompt = async () => '1500';
   await sessionOptions(app, app.target);
@@ -1429,6 +1430,7 @@ test('deleting or reordering image marks changes the actual submit payload', asy
   const app = new App((v) => frames.push(v));
   app.link = { alias: 'box' };
   app.agent = 'codex';
+  app.caps = { images:imageLimits() };
   app.key = 'chat';
   const bytes = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',

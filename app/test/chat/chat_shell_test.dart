@@ -163,7 +163,7 @@ void main() {
       chat.emit(chat.state.copyWith(error: '发送失败：连接已断开'));
       await pumpFrames(tester, 2);
       expect(tester.takeException(), isNull);
-      chat.emit(const ChatState(loading: false, title: '修复登录重复提交', autoApprove: true, notice: '图片已作为文件发送'));
+      chat.emit(const ChatState(loading: false, title: '修复登录重复提交', notice: '图片已作为文件发送'));
       await pumpFrames(tester, 2);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byTooltip('关闭').first);

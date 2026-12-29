@@ -1,13 +1,9 @@
 import 'dart:io';
 
-import 'package:dsh_app/runtime/runtime_bridge.dart';
-import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/ui_config/ui_config.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
-import 'skill_native_support.dart';
 
 void main() {
   late UiSkillBundle ui;
@@ -55,9 +51,7 @@ void main() {
     expect(await installUiSkill(root, plugin), UiSkillInstallResult.unchanged);
 
     final skill = File('${dirOf(pluginSkillName).path}/SKILL.md');
-    skill.writeAsStringSync(
-      skill.readAsStringSync().replaceFirst(RegExp(r'^# pua:managed.*\n', multiLine: true), ''),
-    );
+    skill.writeAsStringSync(skill.readAsStringSync().replaceFirst(RegExp(r'^# pua:managed.*\n', multiLine: true), ''));
     expect(await installUiSkill(root, plugin), UiSkillInstallResult.userOwned);
   });
 
@@ -65,27 +59,5 @@ void main() {
     final script = uiSkillShellScript(plugin);
     expect(script, contains('/skills/pua-plugin"'));
     expect(script, contains('"\$d/kit/lib/bridge"'));
-  });
-
-  test('engine start installs both skills', () async {
-    late SkillRuntime runtime;
-    final c = ProviderContainer(
-      overrides: [
-        localRuntimeProvider.overrideWith(() => runtime = SkillRuntime(RuntimePhase.installed)),
-        runtimeBridgeProvider.overrideWithValue(SkillFileBridge()),
-        uiRootfsResolverProvider.overrideWithValue(() async => root),
-        uiSkillBundleLoaderProvider.overrideWithValue(() async => ui),
-        extraSkillLoadersProvider.overrideWithValue([() async => plugin]),
-      ],
-    );
-    addTearDown(c.dispose);
-    c.listen(uiSkillAutoInstallProvider, (_, _) {});
-    runtime.setPhase(RuntimePhase.running);
-    await until(() => c.read(uiSkillAutoInstallProvider) != null);
-    await c.read(uiSkillAutoInstallProvider.notifier).running;
-    expect(c.read(uiSkillAutoInstallProvider), UiSkillInstallResult.installed);
-    expect(File('${dirOf(uiSkillName).path}/SKILL.md').existsSync(), isTrue);
-    expect(File('${dirOf(pluginSkillName).path}/SKILL.md').existsSync(), isTrue);
-    expect(File('${dirOf(pluginSkillName).path}/kit/bin/check.mjs').existsSync(), isTrue);
   });
 }

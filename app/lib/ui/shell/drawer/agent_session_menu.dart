@@ -35,22 +35,24 @@ Future<SessionAction?> showSessionActions(BuildContext context, AgentSessionSumm
               SheetHeader(session.title.isEmpty ? l.commonNewChat : session.title),
               SheetGroup(
                 children: [
-                  row(SessionAction.rename, AppIcons.rename, l.commonRename),
+                  if (session.actions.contains('rename')) row(SessionAction.rename, AppIcons.rename, l.commonRename),
                   row(
                     SessionAction.pin,
                     session.pinned ? AppIcons.pinActive : AppIcons.pin,
                     session.pinned ? l.shellUnpin : l.commonPin,
                   ),
-                  row(SessionAction.fork, AppIcons.fork, l.agentForkChat),
+                  if (session.actions.contains('fork')) row(SessionAction.fork, AppIcons.fork, l.agentForkChat),
                   row(SessionAction.migrate, AppIcons.swap, l.agentMigrate),
-                  row(
-                    SessionAction.archive,
-                    session.archived ? AppIcons.unarchive : AppIcons.archive,
-                    session.archived ? l.agentUnarchive : l.shellArchive,
-                  ),
+                  if (session.actions.contains('archived'))
+                    row(
+                      SessionAction.archive,
+                      session.archived ? AppIcons.unarchive : AppIcons.archive,
+                      session.archived ? l.agentUnarchive : l.shellArchive,
+                    ),
                 ],
               ),
-              SheetGroup(children: [row(SessionAction.delete, AppIcons.delete, l.commonDelete)]),
+              if (session.actions.contains('delete'))
+                SheetGroup(children: [row(SessionAction.delete, AppIcons.delete, l.commonDelete)]),
               const SizedBox(height: 12),
             ],
           ),

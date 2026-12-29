@@ -6,7 +6,6 @@ import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/shell/root_gate.dart';
 import 'package:dsh_app/ui_config/ui_config.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../safe_mode/support.dart';
@@ -58,7 +57,6 @@ void main() {
           ),
           uiRootfsResolverProvider.overrideWithValue(() async => root),
           uiSkillBundleLoaderProvider.overrideWithValue(() async => ui),
-          extraSkillLoadersProvider.overrideWithValue([() async => plugin]),
         ],
       ),
     );
@@ -66,15 +64,8 @@ void main() {
     return runtime;
   }
 
-  Future<void> settleInstall(WidgetTester tester) async {
-    final container = ProviderScope.containerOf(tester.element(find.byType(RootGate)));
-    await tester.runAsync(() async => container.read(uiSkillAutoInstallProvider.notifier).running);
-    await tester.pump();
-  }
-
-  testWidgets('nothing is written until the engine runs; then both skills are in place', (tester) async {
+  testWidgets('starting the engine never installs bundled skills', (tester) async {
     final runtime = await pumpRoot(tester, RuntimePhase.installed);
-    await settleInstall(tester);
     expect(find.text('home'), findsOneWidget);
     expect(skillMd(uiSkillName).existsSync(), isFalse);
     expect(skillMd(pluginSkillName).existsSync(), isFalse);
@@ -83,15 +74,12 @@ void main() {
     await tester.pump();
     runtime.emit(state(RuntimePhase.running));
     await tester.pump();
-    await settleInstall(tester);
-    expect(skillMd(uiSkillName).readAsStringSync(), ui.skillMd);
-    expect(skillMd(pluginSkillName).readAsStringSync(), plugin.skillMd);
-    expect(File('${root.path}/root/.dsh/skills/$pluginSkillName/kit/bin/check.mjs').existsSync(), isTrue);
+    expect(skillMd(uiSkillName).existsSync(), isFalse);
+    expect(skillMd(pluginSkillName).existsSync(), isFalse);
+    expect(File('${root.path}/root/.dsh/skills/$pluginSkillName/kit/bin/check.mjs').existsSync(), isFalse);
   });
 
-  testWidgets('an engine already running at launch gets them too, and a folder the person took over is left alone', (
-    tester,
-  ) async {
+  testWidgets('running engines preserve user-managed skills without installing others', (tester) async {
     await installUiSkill(root, plugin);
     final mine = skillMd(pluginSkillName)
         .readAsStringSync()
@@ -99,8 +87,7 @@ void main() {
     skillMd(pluginSkillName).writeAsStringSync('$mine\n我的补充\n');
 
     await pumpRoot(tester, RuntimePhase.running);
-    await settleInstall(tester);
-    expect(skillMd(uiSkillName).readAsStringSync(), ui.skillMd);
+    expect(skillMd(uiSkillName).existsSync(), isFalse);
     expect(skillMd(pluginSkillName).readAsStringSync(), endsWith('我的补充\n'));
   });
 }

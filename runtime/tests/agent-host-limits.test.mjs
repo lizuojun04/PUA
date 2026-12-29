@@ -68,12 +68,12 @@ test('a phone retires an unobserved idle session after ten minutes, a computer a
   }
 });
 
-test('a phone tells the backend its command sandbox is unavailable, a computer leaves it unknown', async t => {
+test('phone and computer both leave the native sandbox policy intact', async t => {
   for (const phone of [true, false]) {
     await t.test(phone ? 'phone' : 'computer', async t => {
       const { hub, hosts } = fixture(t, { phone });
       await hub.start(create);
-      assert.equal(hosts[0].sandboxAvailable, phone ? false : undefined);
+      assert.equal(hosts[0].sandboxAvailable, undefined);
     });
   }
 });

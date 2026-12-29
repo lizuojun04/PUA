@@ -8,7 +8,6 @@ import '../../../feel/feel.dart';
 import '../../../l10n/host_text.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/fluid_bits.dart';
-import '../../common/risk_notice.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../tool_view.dart';
@@ -16,44 +15,15 @@ import 'chat_card.dart';
 
 typedef ApprovalResponder = Future<void> Function(ApprovalRequest request, ApprovalDecision decision);
 
-typedef ApprovalAllowAll = Future<void> Function(ApprovalRequest request);
-
-typedef ApprovalAllowForSession = Future<String?> Function(ApprovalRequest request);
-
-final _allowAlwaysPrefix = RegExp(
-  r'^(?:always\s+allow|allow\s+always|always|总是允许|始终允许)[\s:：·\-]*',
-  caseSensitive: false,
-);
-
-String formatAllowAlwaysLabel(L10n l10n, String? rawLabel) {
-  final trimmed = rawLabel?.trim() ?? '';
-  if (trimmed.isEmpty) return l10n.chatAllowSimilar;
-  final scope = trimmed.replaceFirst(_allowAlwaysPrefix, '').trim();
-  if (scope.isEmpty) return l10n.chatAllowSimilar;
-  return l10n.chatAllowSimilarRule(scope);
-}
+typedef ApprovalOptionResponder = Future<void> Function(ApprovalRequest request, AgentPermissionOption option);
 
 class ApprovalCard extends StatefulWidget {
-  const ApprovalCard({
-    super.key,
-    required this.request,
-    required this.onRespond,
-    this.onAllowAll,
-    this.onAllowAlways,
-    this.onAllowForSession,
-    this.view,
-    this.onRiskRouteChanged,
-  });
+  const ApprovalCard({super.key, required this.request, required this.onRespond, this.onOption, this.view});
 
   final ApprovalRequest request;
   final ApprovalResponder onRespond;
 
-  final ApprovalAllowAll? onAllowAll;
-
-  final ApprovalAllowAll? onAllowAlways;
-
-  final ApprovalAllowForSession? onAllowForSession;
-  final ValueChanged<ModalRoute<Object?>>? onRiskRouteChanged;
+  final ApprovalOptionResponder? onOption;
 
   final ToolView? view;
 
@@ -61,7 +31,7 @@ class ApprovalCard extends StatefulWidget {
   State<ApprovalCard> createState() => _ApprovalCardState();
 }
 
-enum _ApprovalBusy { reject, allowOnce, allowAlways, allowForSession }
+enum _ApprovalBusy { reject, allowOnce, option }
 
 class _ApprovalCardState extends State<ApprovalCard> {
   _ApprovalBusy? _busy;
@@ -74,40 +44,14 @@ class _ApprovalCardState extends State<ApprovalCard> {
     if (mounted) setState(() => _busy = null);
   }
 
-  Future<void> _allowAll() async {
-    final allowAll = widget.onAllowAll;
-    if (_busy != null || allowAll == null) return;
+  Future<void> _select(AgentPermissionOption option) async {
+    if (_busy != null) return;
     Feel.tap();
-    if (!await confirmRisk(context, RiskNotices.allowForChat, onRouteChanged: widget.onRiskRouteChanged) || !mounted) {
-      return;
-    }
-    setState(() => _busy = _ApprovalBusy.allowOnce);
-    await allowAll(widget.request);
-    if (mounted) setState(() => _busy = null);
-  }
-
-  Future<void> _allowAlways() async {
-    final allowAlways = widget.onAllowAlways;
-    if (_busy != null || allowAlways == null || !widget.request.offersAllowAlways) return;
-    Feel.tap();
-    setState(() => _busy = _ApprovalBusy.allowAlways);
-    await allowAlways(widget.request);
-    if (mounted) setState(() => _busy = null);
-  }
-
-  Future<void> _allowForSession() async {
-    final allowForSession = widget.onAllowForSession;
-    if (_busy != null || allowForSession == null) return;
-    Feel.tap();
-    if (!await confirmRisk(context, RiskNotices.allowForChat, onRouteChanged: widget.onRiskRouteChanged) || !mounted) {
-      return;
-    }
-    setState(() => _busy = _ApprovalBusy.allowForSession);
-    final error = await allowForSession(widget.request);
-    if (!mounted) return;
-    setState(() => _busy = null);
-    if (error != null && error.trim().isNotEmpty) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(error.trim())));
+    setState(() => _busy = _ApprovalBusy.option);
+    try {
+      await widget.onOption!(widget.request, option);
+    } finally {
+      if (mounted) setState(() => _busy = null);
     }
   }
 
@@ -136,6 +80,7 @@ class _ApprovalCardState extends State<ApprovalCard> {
     final code = view?.command ?? (view?.path == null ? null : view!.path);
     final description = view?.arg('description')?.trim();
     final reason = _reason(l10n.localeName);
+    final options = widget.request.agentOptions;
     const button = Size(0, 44);
 
     return ChatCard(
@@ -167,96 +112,49 @@ class _ApprovalCardState extends State<ApprovalCard> {
                 ),
               ],
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _busy == null ? () => _respond(ApprovalDecision.reject) : null,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: button,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        side: BorderSide(color: colors.outline.withValues(alpha: 0.5)),
-                      ),
-                      child: _BusySwap(busy: _busy == _ApprovalBusy.reject, child: Text(l10n.chatDecline)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _busy == null ? () => _respond(ApprovalDecision.allowOnce) : null,
-                      style: FilledButton.styleFrom(
-                        minimumSize: button,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: _BusySwap(
-                        busy: _busy == _ApprovalBusy.allowOnce,
-                        color: colors.onPrimary,
-                        child: Text(l10n.chatAllowOnce),
+              if (options.isNotEmpty && widget.onOption != null)
+                for (final option in options)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonal(
+                        key: ValueKey('approval-option-${option.id}'),
+                        onPressed: _busy == null ? () => _select(option) : null,
+                        child: Text(option.label.isEmpty ? option.id : option.label),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              if (widget.onAllowAlways != null && widget.request.offersAllowAlways) ...[
-                const SizedBox(height: 8),
-                Tooltip(
-                  message: widget.request.allowAlwaysLabel ?? '',
-                  child: FilledButton.tonal(
-                    key: const ValueKey('approval-allow-always'),
-                    onPressed: _busy == null ? _allowAlways : null,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 40),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                    ),
-                    child: _BusySwap(
-                      busy: _busy == _ApprovalBusy.allowAlways,
-                      color: colors.onSecondaryContainer,
-                      child: Text(
-                        formatAllowAlwaysLabel(l10n, widget.request.allowAlwaysLabel),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                  )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _busy == null ? () => _respond(ApprovalDecision.reject) : null,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: button,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          side: BorderSide(color: colors.outline.withValues(alpha: 0.5)),
+                        ),
+                        child: _BusySwap(busy: _busy == _ApprovalBusy.reject, child: Text(l10n.chatDecline)),
                       ),
                     ),
-                  ),
-                ),
-              ],
-              if (widget.onAllowForSession != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Center(
-                    child: TextButton(
-                      key: const ValueKey('approval-allow-session'),
-                      onPressed: _busy == null ? _allowForSession : null,
-                      style: TextButton.styleFrom(
-                        foregroundColor: dsh.warning,
-                        minimumSize: const Size(0, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        textStyle: theme.textTheme.labelMedium?.copyWith(fontSize: 13),
-                      ),
-                      child: _BusySwap(
-                        busy: _busy == _ApprovalBusy.allowForSession,
-                        color: dsh.warning,
-                        child: Text(l10n.chatAllowSessionBypass),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _busy == null ? () => _respond(ApprovalDecision.allowOnce) : null,
+                        style: FilledButton.styleFrom(
+                          minimumSize: button,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: _BusySwap(
+                          busy: _busy == _ApprovalBusy.allowOnce,
+                          color: colors.onPrimary,
+                          child: Text(l10n.chatAllowOnce),
+                        ),
                       ),
                     ),
-                  ),
-                )
-              else if (widget.onAllowAll != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Center(
-                    child: TextButton(
-                      onPressed: _busy == null ? _allowAll : null,
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.onSurfaceVariant,
-                        minimumSize: const Size(0, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        textStyle: theme.textTheme.labelMedium?.copyWith(fontSize: 13),
-                      ),
-                      child: Text(l10n.chatAllowForChat),
-                    ),
-                  ),
+                  ],
                 ),
             ],
           ),

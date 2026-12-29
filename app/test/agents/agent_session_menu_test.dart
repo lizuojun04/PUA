@@ -41,7 +41,12 @@ void main() {
 
   testWidgets('long press opens all six session actions without switching', (tester) async {
     usePhoneView(tester);
-    const session = AgentSessionSummary(id: 'one', title: '搜索小红书具身智能帖子', cwd: '/root/workspace');
+    const session = AgentSessionSummary(
+      actions: ['fork', 'rename', 'delete', 'archived'],
+      id: 'one',
+      title: '搜索小红书具身智能帖子',
+      cwd: '/root/workspace',
+    );
     SessionAction? picked;
     await tester.pumpWidget(
       testApp(

@@ -16,11 +16,10 @@ import 'voice_backdrop.dart' show speechOutputCardGlass;
 typedef SpeechOutputApprovalTarget = ({String eventId, String? callId, bool Function() isCurrent});
 
 class SpeechOutputAsk extends ConsumerStatefulWidget {
-  const SpeechOutputAsk({super.key, required this.sessionId, this.approvalTarget, this.onApprovalRiskRouteChanged});
+  const SpeechOutputAsk({super.key, required this.sessionId, this.approvalTarget});
 
   final String sessionId;
   final SpeechOutputApprovalTarget? approvalTarget;
-  final void Function(ApprovalRequest request, ModalRoute<Object?> route)? onApprovalRiskRouteChanged;
 
   static const detailWait = Duration(seconds: 3);
 
@@ -48,7 +47,7 @@ class _SpeechOutputAskState extends ConsumerState<SpeechOutputAsk> {
               request.sessionId == widget.sessionId &&
               request.eventId == target.eventId &&
               (target.callId == null || request.callId == target.callId) &&
-              !state.autoAnswered.contains(request.eventId),
+              !state.answeredApprovals.contains(request.eventId),
         )
         .firstOrNull;
   }
@@ -67,12 +66,6 @@ class _SpeechOutputAskState extends ConsumerState<SpeechOutputAsk> {
     }
   }
 
-  Future<void> _allowAll(ApprovalRequest request) async {
-    if (_pending(request)) {
-      await ref.read(chatProvider(widget.sessionId).notifier).allowAll(request);
-    }
-  }
-
   @override
   void dispose() {
     _wait?.cancel();
@@ -88,7 +81,6 @@ class _SpeechOutputAskState extends ConsumerState<SpeechOutputAsk> {
           approval: approval,
           tool: approval == null ? null : _toolFor(s.items, approval),
           question: widget.approvalTarget == null ? s.questions.firstOrNull : null,
-          autoApprove: s.autoApprove,
         );
       }),
     );
@@ -119,10 +111,6 @@ class _SpeechOutputAskState extends ConsumerState<SpeechOutputAsk> {
         request: approval,
         view: tool == null ? null : ToolView.of(tool),
         onRespond: _respond,
-        onAllowAll: asking.autoApprove ? null : _allowAll,
-        onRiskRouteChanged: widget.onApprovalRiskRouteChanged == null
-            ? null
-            : (route) => widget.onApprovalRiskRouteChanged!(approval, route),
       );
     } else if (approval == null && question != null) {
       card = QuestionCard(

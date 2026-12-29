@@ -5,7 +5,8 @@ import { withPuaIdentity } from './agent-identity.mjs';
 import { withLaunchOptions } from './agent-launch-options.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { cpSync, mkdtempSync, rmSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -29,6 +30,10 @@ const dirty = git('status', '--porcelain', '--', 'src') !== '';
 const version = JSON.parse(readFileSync(join(tui, 'package.json'), 'utf8')).version;
 
 const esbuild = await import(pathToFileURL(createRequire(join(tui, 'package.json')).resolve('esbuild')).href);
+const patched = mkdtempSync(join(tmpdir(), 'pua-backends-'));
+process.on('exit', () => rmSync(patched, { recursive: true, force: true }));
+cpSync(join(tui, 'src'), join(patched, 'src'), { recursive: true });
+execFileSync('patch', ['--batch', '--fuzz=0', '-p1', '-i', join(ROOT, 'runtime/lib/native-backends.patch')], { cwd: patched });
 const result = await esbuild.build({
   absWorkingDir: tui,
   entryPoints: [join(tui, 'src/agent-backends.ts')],
@@ -43,6 +48,11 @@ const result = await esbuild.build({
           return !key || supported.has(key);
         }).join('\n');
         return { contents, loader: 'ts' };
+      });
+      build.onLoad({ filter: /\/src\/backends\/.*\.ts$/ }, ({ path }) => {
+        if (path.startsWith(join(tui, 'src') + '/')) {
+          return { contents: readFileSync(join(patched, path.slice(tui.length)), 'utf8'), loader: 'ts' };
+        }
       });
     },
   }],

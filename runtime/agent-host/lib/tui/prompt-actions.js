@@ -70,7 +70,7 @@ export async function promptAction(app, { draft, prompt, choice }) {
   choice ??= await ui.choose('Prompt actions', [
     option('󰆏  Copy prompt', 'prompt', count ? count + (count === 1 ? ' image' : ' images') : ''),
     ...(reply ? [option('󰆏  Copy reply', 'reply')] : []),
-    ...(reply?.attemptId ? [option('  Fork after reply', 'fork')] : []),
+    ...(app.caps?.fork && reply?.attemptId ? [option('  Fork after reply', 'fork')] : []),
     ...(count ? [option('󰋩  View images', 'images', count)] : []),
   ]);
   ui.finish();

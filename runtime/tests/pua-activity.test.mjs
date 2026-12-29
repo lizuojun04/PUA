@@ -1,3 +1,4 @@
+import { imageLimits } from '../agent-host/lib/agents/image-input.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SessionActivity } from '../agent-host/lib/agents/session-activity.js';
@@ -245,6 +246,7 @@ test('history reuses the harness reference and submits the recalled attachment w
   const frames = [], calls = [];
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
   const app = new App(frame => frames.push(frame));
+  app.caps = { images:imageLimits() };
   app.key = 'codex/thread';
   app.link = { alias: 'qh01', call: async m => {
     calls.push(m);

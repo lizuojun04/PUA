@@ -12,7 +12,6 @@ import 'turn_summary.dart';
 
 export '../../state/run_activity.dart';
 
-
 String formatSpan(Duration d) {
   final ms = d.inMilliseconds;
   if (ms < 0) return appL10n.activitySpanZero;
@@ -93,7 +92,6 @@ String? speedText(double? speed) {
 }
 
 String? turnSpeedLabel(TurnTrace trace) => speedText(turnTokensPerSecond(trace));
-
 
 typedef SpanLabel = ({String title, String detail, bool detailIsCode});
 
@@ -211,7 +209,6 @@ Map<String, ToolChatItem> toolsById(List<ChatItem> items) => {
     if (item is ToolChatItem) item.callId: item,
 };
 
-
 final runActivityProvider = Provider.autoDispose.family<RunActivity?, String>(
   (ref, sessionId) => ref.watch(chatProvider(sessionId).select(runActivityOf)),
 );
@@ -280,7 +277,7 @@ RunActivity? runActivityOf(ChatState s) {
 
   final asking = [
     for (final a in s.approvals)
-      if (!s.autoAnswered.contains(a.eventId)) a,
+      if (!s.answeredApprovals.contains(a.eventId)) a,
   ];
   if (asking.isNotEmpty) {
     final request = asking.first;

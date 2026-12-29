@@ -49,6 +49,15 @@ pua plugins reload
 
 自有协议使用 `harness.entry` 指定 `adapter.mjs`，注册为 `plugin:<id>`。导出 `create({id, name, root})`，返回包含原样的 `id`、`descriptor.label`、`detect` 和 `open` 的适配器。示例演示了订阅、提交和销毁。可导出 `policy` 提供命令、用量等能力，或导出 `auth` 处理认证。ACP 包也可加入口文件提供钩子，仍由 Host 创建 ACP 连接。参见[双端契约测试](../../runtime/tests/pua-plugins.test.mjs)。
 
+### Harness 原生能力
+
+`open` 返回的会话通过 `capabilities` 声明实际可执行的操作。Host 不会推测权限模式、补写系统提示词或用历史重放模拟分支。审批的 `options` 要提供原生选项 ID、类型和标签，同类选项可以有多个。模式切换失败需要向调用方返回错误。会话级变更不应覆盖其他会话的默认设置。
+
+- `fork.fork(anchor, title)` 从指定回复创建分支，`forkSession(title)` 从会话末尾创建分支。只支持后者的客户端入口位于会话菜单。归档与删除分别使用独立方法。
+- `catalog.actions()` 可发布冷会话能执行的原生操作。会话内的能力和目录方法共同决定会话列表的 `actions`。
+- `policy.nativePlugins` 用 `prefix` 和 `verbs` 将插件管理动作映射到当前 CLI。比如 `{prefix: ['plugin'], verbs: {list: ['list'], install: ['add', '{target}'], 'marketplace-list': ['marketplace', 'list']}}`。Host 只向客户端发布动作 ID 和是否需要输入目标，将用户填写的目标作为单个参数传入，原样保留 CLI 对标识格式和安装来源的要求。此接口管理 Harness 自己的插件，PUA 插件仍按本文的插件目录加载。
+- ACP 使用初始化响应和会话事件声明模式、附件类型、额外目录与会话管理能力。只有协议实际提供的命令和显式安装的扩展会进入命令注册表。参见[协议回归测试](../../runtime/tests/native-fidelity.test.mjs)。
+
 ### 生命周期与故障处理
 
 `entry` 可指定 `plugin.mjs` 或 `adapter.mjs`。同一个插件可以提供多种能力。Host 校验声明和冲突后调用可选的 `activate(context)`，可返回清理函数。上下文包含 `apiVersion`、`id`、`pluginId`、`name`、`root`、`capabilities`、`dependencies` 和 `signal`。其中 `id` 对 Harness 为注册后的后端 ID。激活失败会跳过依赖方，其他包可继续启动。关闭 Host 时发出取消信号，再按依赖逆序调用清理函数和可选的 `deactivate(context)`。

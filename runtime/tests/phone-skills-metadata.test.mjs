@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { indexText, selectSkills, skillContent } from
-  '../../app/android/app/src/main/assets/phone/skills.mjs';
+  '../../sdk/phone-skills/skills.mjs';
 
 const body = '## Entry\nOpen the app.\n\n## Steps\nSearch and verify.';
 const item = overrides => ({

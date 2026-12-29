@@ -32,6 +32,10 @@ const agentBackendsImageEndpoint = 'agentBackends/image';
 
 class AgentFeatures {
   const AgentFeatures([this._data = const {}]);
+  List<({String id, bool needsTarget})> get nativePlugins => [
+    for (final item in asListOrEmpty(_data['nativePlugins']))
+      if (item case {'id': final String id, 'needsTarget': final bool target}) (id: id, needsTarget: target),
+  ];
   final Map<String, dynamic> _data;
   bool get steer => _data['steer'] == true;
   bool get hostLogin => _data['hostLogin'] == true;
@@ -364,6 +368,7 @@ class AgentHostSettings {
 
 class AgentSessionSummary {
   const AgentSessionSummary({
+    this.actions = const [],
     required this.id,
     required this.title,
     required this.cwd,
@@ -377,6 +382,7 @@ class AgentSessionSummary {
   factory AgentSessionSummary.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
     return AgentSessionSummary(
+      actions: asListOrEmpty(map['actions']).whereType<String>().toList(),
       pinned: map['pinned'] == true,
       running: map['running'] == true,
       archived: map['archived'] == true,
@@ -388,6 +394,7 @@ class AgentSessionSummary {
     );
   }
 
+  final List<String> actions;
   final bool pinned;
   final bool running;
   final bool archived;
@@ -510,12 +517,14 @@ class AgentSessionCapabilities {
   const AgentSessionCapabilities({
     this.permissions = false,
     this.questions = false,
+    this.audio = false,
+    this.embeddedContext = false,
+    this.additionalDirectories = false,
     this.imageLimits,
     this.model,
     this.models = const [],
     this.mode,
     this.modes = const [],
-    this.syntheticBypass = false,
     this.effort,
     this.efforts = const [],
     this.weeklyLeft,
@@ -553,12 +562,14 @@ class AgentSessionCapabilities {
     return AgentSessionCapabilities(
       permissions: asBool(map['permissions']) ?? false,
       questions: asBool(map['questions']) ?? false,
+      audio: map['audio'] == true,
+      embeddedContext: map['embeddedContext'] == true,
+      additionalDirectories: map['additionalDirectories'] == true,
       imageLimits: AgentImageLimits.fromJson(map['images']),
       model: asString(models?['current']),
       models: asListOrEmpty(models?['options']).map(AgentOption.fromJson).toList(growable: false),
       mode: asString(modes?['current']) ?? asString(map['mode']),
       modes: asListOrEmpty(modes?['options']).map(AgentOption.fromJson).toList(growable: false),
-      syntheticBypass: asBool(map['syntheticBypass']) ?? asBool(modes?['syntheticBypass']) ?? false,
       effort: asString(effort?['current']),
       weeklyLeft: asInt(asMap(map['weekly'])?['left']),
       weeklyReset: asInt(asMap(map['weekly'])?['resetsAt']),
@@ -592,6 +603,9 @@ class AgentSessionCapabilities {
   final bool permissions;
   final bool questions;
 
+  final bool audio;
+  final bool embeddedContext;
+  final bool additionalDirectories;
   final AgentImageLimits? imageLimits;
   bool get images => imageLimits != null;
 
@@ -599,8 +613,6 @@ class AgentSessionCapabilities {
   final List<AgentOption> models;
   final String? mode;
   final List<AgentOption> modes;
-
-  final bool syntheticBypass;
 
   final String? effort;
   final List<AgentOption> efforts;
@@ -639,7 +651,6 @@ class AgentSessionCapabilities {
   AgentSessionCapabilities copyWith({
     String? model,
     String? mode,
-    bool? syntheticBypass,
     Object? effort = _keep,
     List<AgentCommand>? commands,
     int? weeklyLeft,
@@ -647,12 +658,14 @@ class AgentSessionCapabilities {
   }) => AgentSessionCapabilities(
     permissions: permissions,
     questions: questions,
+    audio: audio,
+    embeddedContext: embeddedContext,
+    additionalDirectories: additionalDirectories,
     imageLimits: imageLimits,
     model: model ?? this.model,
     models: models,
     mode: mode ?? this.mode,
     modes: modes,
-    syntheticBypass: syntheticBypass ?? this.syntheticBypass,
     effort: identical(effort, _keep) ? this.effort : effort as String?,
     efforts: efforts,
     commands: commands ?? this.commands,
@@ -748,9 +761,7 @@ class AgentAttachment {
       catalogPending: asMap(map['capabilities'])?['catalogPending'] == true,
       submissions: asListOrEmpty(map['submissions']).map(asMapOrEmpty).toList(growable: false),
       session: AgentLiveSession.fromJson(map),
-      capabilities: asBool(map['syntheticBypass']) == true && !caps.syntheticBypass
-          ? caps.copyWith(syntheticBypass: true)
-          : caps,
+      capabilities: caps,
       events: asListOrEmpty(map['events']).map(asMapOrEmpty).toList(growable: false),
     );
   }
@@ -886,13 +897,22 @@ class AgentChannel {
     }),
   );
 
-  Future<AgentAttachment> create(String backend, {String? cwd, String lang = 'zh', String? mode}) =>
-      _attachment('open', {
-        'backend': backend,
-        'target': {'kind': 'create', 'cwd': ?cwd},
-        'lang': lang,
-        'mode': ?mode,
-      });
+  Future<AgentAttachment> create(
+    String backend, {
+    List<String> additionalDirectories = const [],
+    String? cwd,
+    String lang = 'zh',
+    String? mode,
+  }) => _attachment('open', {
+    'backend': backend,
+    'target': {
+      'kind': 'create',
+      'cwd': ?cwd,
+      if (additionalDirectories.isNotEmpty) 'additionalDirectories': additionalDirectories,
+    },
+    'lang': lang,
+    'mode': ?mode,
+  });
 
   Future<AgentAttachment> resume(
     String backend,
@@ -1017,6 +1037,7 @@ class AgentChannel {
     String text, {
     required String clientMessageId,
     String placement = 'turn',
+    List<Map<String, Object>> attachments = const [],
     List<AgentInputImage> images = const [],
   }) async => AgentSubmitReceipt.fromJson(
     await request('submit', {
@@ -1024,6 +1045,7 @@ class AgentChannel {
       'input': {
         'text': text,
         'clientMessageId': clientMessageId,
+        if (attachments.isNotEmpty) 'attachments': attachments,
         if (images.isNotEmpty)
           'images': [
             for (final image in images)
@@ -1086,12 +1108,9 @@ class AgentChannel {
   Future<bool> setModel(String key, String model) async =>
       asMapOrEmpty(await request('model', {'key': key, 'model': model}))['kind'] == 'switched';
 
-  Future<({String mode, bool synthetic})> setMode(String key, String mode) async {
+  Future<String> setMode(String key, String mode) async {
     final reply = asMap(await request('mode', {'key': key, 'mode': mode}));
-    return (
-      mode: asString(reply?['mode']) ?? mode,
-      synthetic: asBool(reply?['synthetic']) ?? asBool(reply?['syntheticBypass']) ?? false,
-    );
+    return asString(reply?['mode'])!;
   }
 
   Future<AgentSessionCapabilities> capabilities(String key) async =>
@@ -1215,10 +1234,9 @@ class AgentChannel {
     }),
   );
 
-  Future<AgentBackendAuthView> logoutBackend(String backend, {String? provider}) async =>
-      AgentBackendAuthView.fromJson(
-        await request('auth', {'backend': backend, 'action': 'logout', 'provider': ?provider}),
-      );
+  Future<AgentBackendAuthView> logoutBackend(String backend, {String? provider}) async => AgentBackendAuthView.fromJson(
+    await request('auth', {'backend': backend, 'action': 'logout', 'provider': ?provider}),
+  );
 
   Future<AgentBackendAuthView> cancelBackendLogin(String backend, String loginId) async =>
       AgentBackendAuthView.fromJson(
@@ -1471,6 +1489,16 @@ extension AgentBackendsApi on DshClient {
       timeout: const Duration(seconds: 45),
     );
     return AgentBackendsSnapshot.fromJson(_agentJson(agentBackendsPath, response));
+  }
+
+  Future<String> nativePlugin(String backend, String action, {String? target}) async {
+    final channel = openAgentChannel();
+    try {
+      final result = await channel.request('backend-plugin', {'backend': backend, 'action': action, 'target': ?target});
+      return asMapOrEmpty(result)['output'] as String;
+    } finally {
+      unawaited(channel.dispose());
+    }
   }
 
   Future<String> agentLaunchArgs(String backendId, {String? args}) async {

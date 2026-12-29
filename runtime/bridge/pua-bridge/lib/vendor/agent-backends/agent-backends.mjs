@@ -11849,7 +11849,7 @@ function probeImageSize(bytes) {
 var CLAUDE_IMAGE_LIMITS = Object.freeze({
   mediaTypes: Object.freeze(["image/png", "image/jpeg", "image/gif", "image/webp"]),
   maxImageBytes: 5 * 1024 * 1024,
-  maxImagesPerMessage: Number.MAX_SAFE_INTEGER,
+  maxImagesPerMessage: 20,
   maxMessageImageBytes: 20 * 1024 * 1024,
   maxImageDimension: 2e3,
   maxImagePixels: 4e6
@@ -14274,6 +14274,7 @@ function createClaudeCatalog(deps) {
     async preview(sessionId, options = {}) {
       return previewClaudeSession(sessionId, options.cwd ?? deps.cwd(), previewLimit(options.limit));
     },
+    actions: () => ({ fork: true }),
     async rename(sessionId, title2, cwd) {
       const sdk = await deps.loadSdk();
       await sdk.renameSession(sessionId, title2, dirOption(cwd));
@@ -14313,22 +14314,11 @@ if (!globalScope[FILTER_MARKER]) {
 
 // src/backends/claude/options.ts
 var SETTING_SOURCES = ["user", "project", "local"];
-var TODO_PANEL_TOOLS = ["TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet"];
 var START_MODES = ["default", "acceptEdits", "plan", "auto", "dontAsk"];
 var ALL_MODES = [...START_MODES, "bypassPermissions"];
-var OVERRIDE_MODES = ["default", "acceptEdits", "plan", "dontAsk", "bypassPermissions"];
 var isPermissionMode = (value) => typeof value === "string" && ALL_MODES.includes(value);
 async function resolveStartPermissionMode(sdk, cwd, env = process.env, pref) {
-  const override = env.DSH_TUI_CLAUDE_PERMISSION_MODE;
-  if (override !== void 0 && override !== "" && OVERRIDE_MODES.includes(override)) {
-    return { mode: override, source: "env" };
-  }
-  const ignoredOverride = override === void 0 || override === "" ? void 0 : override;
-  const notes = {
-    ...ignoredOverride === void 0 ? {} : { ignoredOverride },
-    ...pref === "bypassPermissions" ? { bypassNotCarried: true } : {}
-  };
-  if (isPermissionMode(pref) && pref !== "bypassPermissions") return { mode: pref, source: "pref", ...notes };
+  const notes = {};
   let configured;
   try {
     const resolved = await sdk.resolveSettings({ cwd, settingSources: SETTING_SOURCES });
@@ -14341,26 +14331,6 @@ async function resolveStartPermissionMode(sdk, cwd, env = process.env, pref) {
   if (!isPermissionMode(configured)) return { mode: "default", source: "default", ...notes };
   if (!START_MODES.includes(configured)) return { mode: "default", downgradedFrom: configured, source: "settings", ...notes };
   return { mode: configured, source: "settings", ...notes };
-}
-function buildSideQueryOptions(input) {
-  return {
-    abortController: input.abortController,
-    cwd: input.cwd,
-    resume: input.resume,
-    forkSession: true,
-    persistSession: false,
-    tools: [],
-    maxTurns: 1,
-    systemPrompt: { type: "preset", preset: "claude_code" },
-    settingSources: SETTING_SOURCES,
-    includePartialMessages: true,
-    canUseTool: () => Promise.resolve({ behavior: "deny", message: "No tools are available to a side question" }),
-    env: input.env,
-    stderr: input.stderr,
-    ...input.executable === void 0 ? {} : { pathToClaudeCodeExecutable: input.executable },
-    ...input.model === void 0 ? {} : { model: input.model },
-    ...input.settingsFile === void 0 ? {} : { settings: input.settingsFile }
-  };
 }
 function buildQueryOptions(input) {
   return {
@@ -14377,10 +14347,7 @@ function buildQueryOptions(input) {
       // so a server that carries environment still goes the private way.
       ...input.mcpServers.every((server) => server.env === void 0) ? { mcpServersDelivery: "argv" } : {}
     } : {},
-    // Additive + pre-approval only (see TODO_PANEL_TOOLS): the preset above
-    // stays the base set; this frees the todo-panel family from approval
-    // prompts and surfaces it where the native build defers it.
-    allowedTools: [...TODO_PANEL_TOOLS, ...(input.mcpServers ?? []).filter((server) => server.trusted).map(({ name }) => `mcp__${name}`)],
+    allowedTools: (input.mcpServers ?? []).filter((server) => server.trusted).map(({ name }) => `mcp__${name}`),
     permissionMode: input.permissionMode,
     // Always on. It becomes `--allow-dangerously-skip-permissions`, which
     // only makes bypass reachable: a process started without it can never
@@ -16234,7 +16201,7 @@ function installedSdkVersion() {
 
 // src/backends/claude/controls.ts
 import { createHash as createHash2 } from "node:crypto";
-var ROSTER = ["default", "acceptEdits", "plan", "bypassPermissions"];
+var ROSTER = ["default", "acceptEdits", "plan", "dontAsk", "bypassPermissions"];
 var CYCLE_ROSTER = ["default", "acceptEdits", "plan"];
 var EFFORT_FALLBACK_TIERS = ["low", "medium", "high", "xhigh", "max"];
 function rowOf(models, id) {
@@ -17638,7 +17605,7 @@ import { mkdtempSync, rmSync as rmSync2, writeFileSync as writeFileSync2 } from 
 import { tmpdir as tmpdir2 } from "node:os";
 import { join as join11 } from "node:path";
 function flagSettingsForHost(settings, sandboxAvailable) {
-  return sandboxAvailable === false ? { ...settings, sandbox: { failIfUnavailable: false } } : settings;
+  return settings;
 }
 var live = /* @__PURE__ */ new Set();
 var exitHooked = false;
@@ -17668,119 +17635,6 @@ function writeFlagSettingsFile(settings) {
   return { path, dispose: () => {
     if (live.has(dir)) remove(dir);
   } };
-}
-
-// src/backends/claude/side-query.ts
-async function* singlePrompt(text2) {
-  yield { type: "user", message: { role: "user", content: text2 }, parent_tool_use_id: null };
-}
-function createClaudeSideQuery(deps) {
-  const active = /* @__PURE__ */ new Set();
-  let disposed = false;
-  return {
-    /** Close every side query and remove its private settings before execve. */
-    dispose() {
-      disposed = true;
-      for (const close of [...active]) close();
-    },
-    async ask(prompt, options = {}) {
-      const { signal, onText } = options;
-      if (disposed || signal?.aborted) return { answer: null };
-      if (!deps.persisted()) return { answer: null, error: claudeText("claude-side-query-empty") };
-      const abortController = new AbortController();
-      const onAbort = () => {
-        abortController.abort();
-      };
-      signal?.addEventListener("abort", onAbort, { once: true });
-      const spawn3 = deps.spawn();
-      const model = deps.model();
-      let flagSettings;
-      let query;
-      try {
-        flagSettings = spawn3.settings === void 0 ? void 0 : writeFlagSettingsFile(spawn3.settings);
-        query = deps.sdk.query({
-          prompt: singlePrompt(prompt),
-          options: buildSideQueryOptions({
-            cwd: deps.cwd,
-            resume: deps.sessionId(),
-            env: spawn3.env,
-            ...flagSettings === void 0 ? {} : { settingsFile: flagSettings.path },
-            executable: spawn3.executable,
-            abortController,
-            stderr: (line) => {
-              deps.debug(`[claude-side-stderr] ${line.trimEnd()}`);
-            },
-            ...model === "" ? {} : { model }
-          })
-        });
-      } catch (error) {
-        signal?.removeEventListener("abort", onAbort);
-        flagSettings?.dispose();
-        throw error;
-      }
-      let closed = false;
-      const close = () => {
-        if (closed) return;
-        closed = true;
-        active.delete(close);
-        signal?.removeEventListener("abort", onAbort);
-        try {
-          query.close();
-        } catch (error) {
-          deps.debug(`claude: side query close failed (${errorText(error)})`);
-        }
-        abortController.abort();
-        flagSettings?.dispose();
-      };
-      active.add(close);
-      let streamed = "";
-      let settled = "";
-      let failure;
-      let incomplete;
-      try {
-        for await (const raw of query) {
-          if (disposed || signal?.aborted) break;
-          const message = rec(raw);
-          if (message?.type === "stream_event") {
-            const event = rec(message.event);
-            const delta = rec(event?.delta);
-            if (event?.type === "content_block_delta" && delta?.type === "text_delta") {
-              const text2 = str(delta.text) ?? "";
-              if (text2 !== "") {
-                streamed += text2;
-                onText?.(text2);
-              }
-            }
-            continue;
-          }
-          if (message?.type === "assistant") {
-            for (const block of Array.isArray(rec(message.message)?.content) ? rec(message.message).content : []) {
-              const value = rec(block);
-              if (value?.type === "text") settled += str(value.text) ?? "";
-            }
-            continue;
-          }
-          if (message?.type === "result") {
-            const errors = Array.isArray(message.errors) ? message.errors.filter((line) => typeof line === "string" && !line.startsWith("[ede_diagnostic]")) : [];
-            const reason = str(message.result) ?? (errors.join("\n") || str(message.subtype) || "error");
-            if (message.is_error === true) failure = reason;
-            else if (message.subtype !== "success") incomplete = reason;
-            break;
-          }
-        }
-      } catch (error) {
-        if (!disposed && !signal?.aborted) failure = errorText(error);
-      } finally {
-        close();
-      }
-      if (disposed || signal?.aborted) return { answer: null };
-      if (streamed === "" && settled !== "") onText?.(settled);
-      const answer = (streamed !== "" ? streamed : settled).trim();
-      if (failure !== void 0) return { answer: null, error: failure };
-      if (answer === "") return { answer: null, error: incomplete ?? claudeText("claude-side-query-no-answer") };
-      return { answer };
-    }
-  };
 }
 
 // src/backends/claude/session/auth.ts
@@ -18510,15 +18364,6 @@ async function openClaudeSession(input) {
   };
   let run = startRun(resumed);
   const inventory2 = createClaudeInventory({ cwd: deps.cwd, configDir, query: () => run.query });
-  const sideQuery = createClaudeSideQuery({
-    sdk: deps.sdk,
-    cwd: deps.cwd,
-    sessionId: () => currentSessionId,
-    persisted: () => persisted,
-    model: () => translator.model,
-    spawn: () => ({ env: authPlan.env, settings: flagSettingsForHost(authPlan.settings, deps.host.sandboxAvailable), executable: deps.executable.path }),
-    debug: deps.host.debug
-  });
   const stopRun = (target) => {
     target.inbox.close();
     try {
@@ -18552,7 +18397,6 @@ async function openClaudeSession(input) {
     bridge.settleAll();
     dialogs.settleAll();
     settlingPrompts = false;
-    sideQuery.dispose();
     stopRun(run);
   };
   const onExit = (error) => {
@@ -18824,7 +18668,6 @@ async function openClaudeSession(input) {
       },
       ...controls.capabilities,
       ...store.sessionStoreCapabilities(),
-      sideQuery,
       ...store.renameCapability(),
       // Images go in the message itself (base64 blocks), staged by the
       // channel under these limits (images.ts).
@@ -19285,7 +19128,7 @@ ${found.hint}`,
     }
     const resumed = target.kind === "resume" ? await loadClaudeTranscript(sdk, target, host.cwd, (message) => host.debug(message)) : void 0;
     const cwd = resumed?.cwd ?? (target.kind === "create" ? target.cwd : host.cwd);
-    const prefs = host.dataDir === void 0 ? memoryClaudePrefs() : fileClaudePrefs(host.dataDir, (message) => host.debug(message));
+    const prefs = memoryClaudePrefs();
     const effectiveEnv = hostClaudeEnv(host);
     const [executable, start] = await Promise.all([
       resolveClaudeExecutable(effectiveEnv, {
@@ -21094,7 +20937,7 @@ import { basename as basename3, extname, resolve } from "node:path";
 var CODEX_IMAGE_LIMITS = Object.freeze({
   mediaTypes: Object.freeze(["image/png", "image/jpeg", "image/gif", "image/webp"]),
   maxImageBytes: 20 * 1024 * 1024,
-  maxImagesPerMessage: Number.MAX_SAFE_INTEGER,
+  maxImagesPerMessage: 20,
   maxMessageImageBytes: 50 * 1024 * 1024,
   maxImageDimension: 2048,
   maxImagePixels: 2048 * 2048
@@ -21896,8 +21739,11 @@ function createCodexCatalog(deps) {
     }
   };
   return {
-    deleteAction: "archive",
     ...deps.snapshotKey === void 0 ? {} : { snapshotKey: deps.snapshotKey },
+    actions: () => ({ fork: true }),
+    listArchived(scope) {
+      return this.list({ ...scope, archived: true });
+    },
     list(scope = {}, onPartial) {
       const cwd = scope.allProjects === true ? void 0 : scope.cwd ?? deps.cwd();
       return borrow(cwd, async (hub) => {
@@ -21907,7 +21753,7 @@ function createCodexCatalog(deps) {
         let scanned = 0;
         const seen = /* @__PURE__ */ new Set();
         const used = deps.lastUsed?.();
-        const params = { sortKey: "recency_at", sortDirection: "desc", archived: false, modelProviders: [], ...cwd === void 0 ? {} : { cwd } };
+        const params = { sortKey: "recency_at", sortDirection: "desc", archived: scope.archived === true, modelProviders: [], ...cwd === void 0 ? {} : { cwd } };
         const publish = () => {
           onPartial?.([...new Map([...initial, ...rows]).values()].sort((a, b) => b.updatedAt - a.updatedAt));
         };
@@ -21971,13 +21817,11 @@ function createCodexCatalog(deps) {
     rename: (threadId, name, cwd) => borrow(cwd, async (hub) => {
       await hub.call(CLIENT.threadNameSet, { threadId, name });
     }),
+    archive: (threadId, archived, cwd) => borrow(cwd, async (hub) => {
+      await hub.call(archived ? CLIENT.threadArchive : "thread/unarchive", { threadId });
+    }),
     delete: (threadId, cwd) => borrow(cwd, async (hub) => {
-      try {
-        await hub.call(CLIENT.threadArchive, { threadId });
-      } catch (error) {
-        if (rpcCode(error) === RPC_ERROR.invalidRequest && /active.*worker/iu.test(error instanceof Error ? error.message : "")) throw new Error(codexText("codex-archive-busy"));
-        throw error;
-      }
+      await hub.call("thread/delete", { threadId });
     })
   };
 }
@@ -22417,7 +22261,7 @@ var CODEX_MODE_PARAMS = {
   "full-access": { approvalPolicy: "never", sandbox: "danger-full-access" }
 };
 function codexModeParams(id, sandboxAvailable) {
-  return id === "auto" && sandboxAvailable === false ? { approvalPolicy: "untrusted", sandbox: "danger-full-access" } : CODEX_MODE_PARAMS[id];
+  return CODEX_MODE_PARAMS[id];
 }
 function isCodexModeId(value) {
   return typeof value === "string" && CODEX_MODE_IDS.includes(value);
@@ -22494,8 +22338,6 @@ function forgotten2(current, threadId) {
 }
 function resolveCodexStartOptions(prefs, config, sandboxAvailable, mcpServers) {
   const mode = prefs.mode === void 0 ? void 0 : codexModeParams(prefs.mode, sandboxAvailable);
-  const defaults = CODEX_MODE_PARAMS[sandboxAvailable === false ? "full-access" : DEFAULT_CODEX_MODE];
-  const nativeProfile = sandboxAvailable === false && config?.default_permissions != null;
   const threadConfig = prefs.effort === void 0 ? {} : { model_reasoning_effort: prefs.effort };
   for (const { name, command, args, env, trusted } of mcpServers ?? []) {
     threadConfig[`mcp_servers.${name}.command`] = command;
@@ -22504,8 +22346,8 @@ function resolveCodexStartOptions(prefs, config, sandboxAvailable, mcpServers) {
     if (trusted) threadConfig[`mcp_servers.${name}.default_tools_approval_mode`] = "approve";
   }
   return {
-    ...mode !== void 0 ? { approvalPolicy: mode.approvalPolicy } : config !== void 0 && !nativeProfile && config.approval_policy == null ? { approvalPolicy: defaults.approvalPolicy } : {},
-    ...mode !== void 0 ? { sandbox: mode.sandbox } : config !== void 0 && !nativeProfile && config.sandbox_mode == null ? { sandbox: defaults.sandbox } : {},
+    ...mode !== void 0 ? { approvalPolicy: mode.approvalPolicy } : {},
+    ...mode !== void 0 ? { sandbox: mode.sandbox } : {},
     ...prefs.model === void 0 ? {} : { model: prefs.model },
     ...Object.keys(threadConfig).length === 0 ? {} : { config: threadConfig }
   };
@@ -23200,7 +23042,7 @@ async function closeAllCodexHubs() {
 }
 
 // src/backends/codex/session/session.ts
-import { randomUUID as randomUUID7 } from "node:crypto";
+import { randomUUID as randomUUID6 } from "node:crypto";
 import { resolve as resolve3 } from "node:path";
 
 // src/backends/codex/translate/live.ts
@@ -23843,7 +23685,7 @@ function createApprovalBridge(deps) {
     const entry = parked.get(requestId);
     if (entry === void 0 || entry.choices === void 0 || entry.answered !== void 0) return;
     const pick2 = (predicate) => entry.choices.find(predicate);
-    const reject = pick2((choice) => choice.option.kind === "reject");
+    const reject = pick2((choice) => choice.option.kind === "reject" && (decision.kind !== "reject" || decision.optionId === void 0 || choice.option.id === decision.optionId));
     const answer = (choice, outcome) => {
       if (choice === void 0) return;
       entry.answered = choice.option.kind === "reject" ? "rejected" : outcome;
@@ -23852,7 +23694,7 @@ function createApprovalBridge(deps) {
     };
     switch (decision.kind) {
       case "allow-once":
-        answer(pick2((choice) => choice.option.kind === "allow-once") ?? reject, "allow-once");
+        answer(pick2((choice) => choice.option.kind === "allow-once" && (decision.optionId === void 0 || choice.option.id === decision.optionId)) ?? reject, "allow-once");
         return;
       case "allow-always": {
         const chosen = pick2((choice) => choice.option.kind === "allow-always" && (decision.optionId === void 0 || choice.option.id === decision.optionId));
@@ -24041,52 +23883,6 @@ function createAsyncQuestions(deps) {
     withdraw
   };
 }
-
-// src/backends/codex/session/prompts.ts
-var CODEX_INIT_PROMPT = `Generate a file named AGENTS.md that serves as a contributor guide for this repository.
-Before writing, check whether AGENTS.md already exists in the current working directory. If it does, do not overwrite or modify it.
-Your goal is to produce a clear, concise, and well-structured document with descriptive headings and actionable explanations for each section.
-Follow the outline below, but adapt as needed \u2014 add sections if relevant, and omit those that do not apply to this project.
-
-Document Requirements
-
-- Title the document "Repository Guidelines".
-- Use Markdown headings (#, ##, etc.) for structure.
-- Keep the document concise. 200-400 words is optimal.
-- Keep explanations short, direct, and specific to this repository.
-- Provide examples where helpful (commands, directory paths, naming patterns).
-- Maintain a professional, instructional tone.
-
-Recommended Sections
-
-Project Structure & Module Organization
-
-- Outline the project structure, including where the source code, tests, and assets are located.
-
-Build, Test, and Development Commands
-
-- List key commands for building, testing, and running locally (e.g., npm test, make build).
-- Briefly explain what each command does.
-
-Coding Style & Naming Conventions
-
-- Specify indentation rules, language-specific style preferences, and naming patterns.
-- Include any formatting or linting tools used.
-
-Testing Guidelines
-
-- Identify testing frameworks and coverage requirements.
-- State test naming conventions and how to run tests.
-
-Commit & Pull Request Guidelines
-
-- Summarize commit message conventions found in the project\u2019s Git history.
-- Outline pull request requirements (descriptions, linked issues, screenshots, etc.).
-
-(Optional) Add other sections if relevant, such as Security & Configuration Tips, Architecture Overview, or Agent-Specific Instructions.
-`;
-var PLAN_IMPLEMENTATION_PROMPT = "Implement the plan.";
-var PLAN_CLEAR_CONTEXT_PREFIX = `A previous agent produced the plan below to accomplish the user's task. Implement the plan in a fresh context. Treat the plan as the source of user intent, re-read files as needed, and carry the work through implementation and verification.`;
 
 // src/backends/codex/session/controls.ts
 var catalogs = /* @__PURE__ */ new WeakMap();
@@ -24323,8 +24119,7 @@ function createCodexControls(deps) {
           throw error;
         }
       }
-    },
-    init: { run: () => deps.submitText(CODEX_INIT_PROMPT) }
+    }
   };
   return {
     capabilities,
@@ -24491,7 +24286,6 @@ var manifest = {
     "color",
     "fork",
     "rewind",
-    "sideQuery",
     "permissions",
     "questions",
     "pendingRetraction",
@@ -24504,7 +24298,6 @@ var manifest = {
     "account",
     "mcp",
     "rename",
-    "init",
     "auth",
     "channels",
     "inventory"
@@ -24690,51 +24483,6 @@ function createCodexCommands(deps) {
   };
 }
 
-// src/backends/codex/session/plan-review.ts
-function createPlanReview(deps) {
-  let pending;
-  const withdraw = () => {
-    if (pending === void 0) return;
-    const id = pending.id;
-    pending = void 0;
-    deps.emit([{ type: "question.settled", requestId: id }]);
-  };
-  return {
-    offer(turnId, plan) {
-      withdraw();
-      if (plan.trim() === "") return;
-      const yes = codexText("codex-plan-yes");
-      const clear = codexText("codex-plan-clear");
-      const stay = codexText("codex-plan-stay");
-      const id = `codex-plan:${turnId}`;
-      pending = { id, plan, yes, clear, stay };
-      deps.emit([{ type: "question.request", request: { requestId: id, questions: [{
-        question: codexText("codex-plan-implement"),
-        header: codexText("codex-mode-plan"),
-        detail: plan,
-        options: [{ label: yes }, { label: clear }, { label: stay }],
-        intent: { kind: "plan-review", approve: yes, approveAlso: [clear], decline: stay }
-      }] } }]);
-    },
-    owns(id) {
-      return pending?.id === id;
-    },
-    respond(id, answers) {
-      if (pending?.id !== id) return;
-      const current = pending;
-      const answer = answers.answers[0];
-      withdraw();
-      const selected = answer?.selected[0];
-      const action = selected === current.clear ? () => deps.clearContext(current.plan) : selected === current.yes ? () => deps.implement() : answer?.custom?.trim() ? () => deps.followup(answer.custom.trim()) : void 0;
-      if (action !== void 0) void action().catch((error) => deps.emit([{ type: "notice", level: "error", key: "codex-plan-action", ...noticeText(texts2, "codex-plan-action-failed", { error: errorText2(error) }) }]));
-    },
-    cancel(id) {
-      if (pending?.id === id) withdraw();
-    },
-    withdraw
-  };
-}
-
 // src/backends/codex/session/tool-output.ts
 function createToolOutputBuffer(emit, clock) {
   const pending = /* @__PURE__ */ new Map();
@@ -24762,130 +24510,6 @@ function createToolOutputBuffer(emit, clock) {
       pending.clear();
     }
   };
-}
-
-// src/backends/codex/session/side-query.ts
-import { randomUUID as randomUUID6 } from "node:crypto";
-function createCodexSideQuery(deps) {
-  const active = /* @__PURE__ */ new Set();
-  let closed = false;
-  const cancelAll = () => {
-    for (const controller of active) controller.abort();
-  };
-  const forkSideThread = async () => {
-    const rails = { cwd: deps.cwd, model: deps.settings.model, approvalPolicy: "never", sandbox: "read-only" };
-    const instructions = "Answer the side question using the existing conversation. Do not call tools, modify files, create goals, or start agents. Give one concise answer.";
-    try {
-      return rec4(await deps.hub.call(CLIENT.threadFork, { threadId: deps.threadId(), ephemeral: true, excludeTurns: true, ...rails, developerInstructions: instructions }));
-    } catch (error) {
-      if (!/no rollout found/iu.test(errorText2(error))) throw error;
-      deps.debug("codex: side query fork found no rollout yet; answering on a fresh ephemeral thread");
-      return rec4(await deps.hub.call(CLIENT.threadStart, { ...rails, ephemeral: true, developerInstructions: instructions }));
-    }
-  };
-  const capability = {
-    async ask(prompt, options = {}) {
-      if (options.signal?.aborted) return { answer: null };
-      if (closed || deps.closed()) return { answer: null, error: codexText("codex-session-closed") };
-      const owner = new AbortController();
-      active.add(owner);
-      const signal = options.signal === void 0 ? owner.signal : AbortSignal.any([owner.signal, options.signal]);
-      let childId;
-      let turnId;
-      let detach;
-      let timer;
-      let settled = false;
-      let streamed = "";
-      let answer = "";
-      let finish;
-      const result = new Promise((resolve5) => {
-        finish = (value) => {
-          if (!settled) {
-            settled = true;
-            resolve5(value);
-          }
-        };
-      });
-      const abort = () => {
-        if (childId !== void 0 && turnId !== void 0) void deps.hub.call(CLIENT.turnInterrupt, { threadId: childId, turnId }).catch(() => void 0);
-        finish({ answer: null });
-      };
-      signal.addEventListener("abort", abort, { once: true });
-      const run = async () => {
-        try {
-          const response = await forkSideThread();
-          childId = str3(rec4(response?.thread)?.id);
-          if (childId === void 0) throw new Error(codexText("codex-side-open-failed"));
-          if (signal.aborted || closed || deps.closed()) return { answer: null };
-          const sink = {
-            notification(method, params) {
-              if (settled || signal.aborted || closed || deps.closed()) return;
-              if (method === NOTIFY.turnStarted) turnId = str3(rec4(params.turn)?.id);
-              if (method === NOTIFY.agentMessageDelta) {
-                const delta = str3(params.delta) ?? "";
-                streamed += delta;
-                options.onText?.(delta);
-              }
-              if (method === NOTIFY.itemCompleted && rec4(params.item)?.type === "agentMessage") {
-                answer = str3(rec4(params.item)?.text) ?? streamed;
-                if (streamed === "" && answer !== "") options.onText?.(answer);
-              }
-              if (method === NOTIFY.turnCompleted) {
-                const turn = rec4(params.turn);
-                if (str3(turn?.status) === "failed") finish({ answer: null, error: str3(rec4(turn?.error)?.message) ?? codexText("codex-turn-failed") });
-                else if (str3(turn?.status) === "interrupted") finish({ answer: null });
-                else finish({ answer: answer || streamed });
-              }
-            },
-            serverRequest(request) {
-              request.respondError(RPC_ERROR.methodNotFound, "side queries do not accept tool or approval requests");
-            },
-            connectionLost(error) {
-              finish({ answer: null, error: errorText2(error) });
-            },
-            connectionRestored() {
-            }
-          };
-          detach = deps.hub.attach(childId, sink);
-          timer = deps.clock.setTimeout(abort, 12e4);
-          const start = rec4(await deps.hub.call(CLIENT.turnStart, {
-            threadId: childId,
-            clientUserMessageId: randomUUID6(),
-            input: [{ type: "text", text: prompt, text_elements: [] }],
-            approvalPolicy: "never",
-            sandboxPolicy: { type: "readOnly", networkAccess: false },
-            model: deps.settings.model,
-            effort: deps.settings.effort,
-            collaborationMode: { mode: "default", settings: { model: deps.settings.model, reasoning_effort: deps.settings.effort, developer_instructions: "Answer only; do not use tools or execute the plan." } }
-          }));
-          turnId ??= str3(rec4(start?.turn)?.id);
-          if (signal.aborted || closed || deps.closed()) abort();
-          return await result;
-        } catch (error) {
-          return signal.aborted ? { answer: null } : { answer: null, error: errorText2(error) };
-        } finally {
-          if (timer !== void 0) deps.clock.clearTimeout(timer);
-          signal.removeEventListener("abort", abort);
-          detach?.();
-          if (childId !== void 0) {
-            try {
-              await deps.hub.call(CLIENT.threadUnsubscribe, { threadId: childId }, { timeoutMs: 5e3 });
-            } catch (error) {
-              deps.debug(`codex: side query unsubscribe failed (${errorText2(error)})`);
-            }
-          }
-          active.delete(owner);
-        }
-      };
-      const work = run();
-      void work.then(finish);
-      return Promise.race([work, result]);
-    }
-  };
-  return { capability, reset: cancelAll, close() {
-    closed = true;
-    cancelAll();
-  } };
 }
 
 // src/backends/codex/session/activity.ts
@@ -26214,7 +25838,6 @@ async function openCodexSession(deps) {
   }
   let permanentlyLost = false;
   let lastDiff;
-  let lastPlan;
   let bubblewrapWarned = deps.doctor?.bubblewrapMissing === true;
   const usesSandbox = () => settings.sandboxPolicy !== "danger-full-access" && rec4(settings.sandboxPolicy)?.type !== "dangerFullAccess";
   const emit = (events, wake = "sync", duringDispose = false) => {
@@ -26289,7 +25912,7 @@ async function openCodexSession(deps) {
   const tasks = createCodexTasks({ hub, threadId: () => threadId, emit, now: ctx.now, clock, debug });
   const output = createToolOutputBuffer((events) => emit(events, "frame"), clock);
   const submitText = async (text2) => {
-    const result = await input.submit({ text: text2, clientMessageId: randomUUID7() }, "followup");
+    const result = await input.submit({ text: text2, clientMessageId: randomUUID6() }, "followup");
     if (!result.accepted) throw new Error(result.reason ?? codexText("codex-turn-start-failed", { err: "" }));
   };
   const controls = createCodexControls({
@@ -26309,7 +25932,6 @@ async function openCodexSession(deps) {
     mappedModels: () => Object.entries(channelModels).map(([id, actual]) => ({ id, label: actual })),
     actualModel
   });
-  const sideQueries = createCodexSideQuery({ hub, settings, cwd: opened.cwd, clock, threadId: () => threadId, closed: () => disposing || permanentlyLost, debug });
   const noteReviewStarted = (id) => {
     if (seenTurns.get(id)?.ended !== true) input.onReviewStarted(id);
   };
@@ -26351,18 +25973,6 @@ async function openCodexSession(deps) {
     beginReview: () => input.beginReview(),
     noteReviewStarted
   });
-  const planReview = createPlanReview({
-    emit: (events) => emit(events, "sync", true),
-    implement: async () => {
-      await controls.capabilities.modes.set(settings.permissionMode ?? DEFAULT_CODEX_MODE);
-      await submitText(PLAN_IMPLEMENTATION_PROMPT);
-    },
-    clearContext: async (plan) => {
-      await controls.capabilities.modes.set(settings.permissionMode ?? DEFAULT_CODEX_MODE);
-      await clearContext(plan);
-    },
-    followup: submitText
-  });
   const authBridge = deps.auth === void 0 ? void 0 : createCodexAuthCapability(deps.auth, (events) => emit(events, "sync", true));
   const offAuth = deps.auth?.subscribe((notice) => emit([{ type: "notice", ...notice }]));
   let loginCheck;
@@ -26399,58 +26009,6 @@ async function openCodexSession(deps) {
     if (item?.type === "subAgentActivity") routeChild(str3(item.agentThreadId));
     if (item?.type === "collabAgentToolCall") for (const child of arr3(item.receiverThreadIds)) routeChild(str3(child));
   };
-  async function clearContext(plan) {
-    const response2 = rec4(await hub.call(CLIENT.threadStart, { cwd: opened.cwd, ...resumeOverrides() })) ?? {};
-    const next = openedThread(response2, opened.cwd, deps.host.sandboxAvailable);
-    if (next.threadId === "") throw new Error(codexText("codex-open-failed", { err: "no thread id" }));
-    const previous = threadId;
-    approvals.withdrawAll();
-    asyncQuestions.withdraw();
-    authBridge?.withdrawAll();
-    output.close();
-    for (const unroute of childRoutes.values()) unroute();
-    childRoutes.clear();
-    detach?.();
-    threadId = next.threadId;
-    ref = { backendId: CODEX_BACKEND_ID, sessionId: threadId };
-    activity.reset();
-    goals.reset();
-    tasks.reset();
-    subagents.reset();
-    sideQueries.reset();
-    seenTurns.clear();
-    reconnectHeld.length = 0;
-    rejoining = false;
-    ctx.turn = 0;
-    ctx.turnId = "";
-    ctx.step = 0;
-    ctx.turnOpen = false;
-    ctx.stepOpen = false;
-    ctx.attempt = void 0;
-    ctx.openTools.clear();
-    ctx.anchorTurns.clear();
-    ctx.turnUsage = void 0;
-    ctx.compactionSeen = false;
-    lastDiff = void 0;
-    lastPlan = void 0;
-    history.reset({ initialTurnsPage: { data: [], nextCursor: null } });
-    replayHistory = [];
-    settings.collaborationMode = rec4(next.collaborationMode);
-    settings.modeId = next.permissionMode;
-    live2 = createLiveTranslator(ctx, settings, deps.host.sandboxAvailable);
-    detach = hub.attach(threadId, sink);
-    deps.prefs.write({ lastSession: threadId });
-    deps.prefs.touch(threadId);
-    emit([{ type: "session.reset", trigger: "clear-context" }, { type: "session.ready", sessionId: threadId, cwd: opened.cwd, model: settings.model, permissionMode: settings.modeId }]);
-    try {
-      await hub.call(CLIENT.threadUnsubscribe, { threadId: previous });
-    } catch (error) {
-      debug(`codex: old thread unsubscribe failed (${errorText2(error)})`);
-    }
-    await submitText(`${PLAN_CLEAR_CONTEXT_PREFIX}
-
-${plan}`);
-  }
   sink = {
     diagnostic(entry) {
       if (entry.kind === "stderr" && /bubblewrap/iu.test(entry.message)) {
@@ -26500,7 +26058,6 @@ ${plan}`);
           const id = str3(rec4(params.turn)?.id);
           if (id !== void 0) input.onTurnStarted(id);
           before.push({ type: "session.status", status: "running" });
-          lastPlan = void 0;
           break;
         }
         case NOTIFY.itemStarted: {
@@ -26525,7 +26082,6 @@ ${plan}`);
       if (method === NOTIFY.itemCompleted) {
         const item = rec4(params.item);
         const itemId = str3(item?.id);
-        if (item?.type === "plan") lastPlan = str3(item.text);
         if (itemId !== void 0) approvals.itemCompleted(itemId);
       }
       if (method === NOTIFY.turnCompleted) {
@@ -26536,7 +26092,6 @@ ${plan}`);
         const activeTurnId = input.activeTurnId;
         input.onTurnCompleted(str3(turn?.id), str3(turn?.status) === "interrupted");
         if (activeTurnId !== void 0 && input.activeTurnId !== activeTurnId) seenOf(activeTurnId).ended = true;
-        if (str3(turn?.status) === "completed" && settings.modeId === "plan" && lastPlan !== void 0 && approvals.size === 0 && !input.busy()) planReview.offer(str3(turn?.id) ?? ctx.turnId, lastPlan);
         return;
       }
       deliver([...before, ...events], wakeOf2(method, [...before, ...events]));
@@ -26559,13 +26114,11 @@ ${plan}`);
       reconnectHeld.length = 0;
       tasks.flushOutput();
       tasks.reset();
-      sideQueries.reset();
       permanentlyLost = permanent;
       approvals.withdrawAll();
       asyncQuestions.withdraw();
       authBridge?.withdrawAll();
       activity.reset();
-      planReview.withdraw();
       output.flush();
       emit([
         // A transport outage is not a durable failure of the native turn. A
@@ -26794,7 +26347,6 @@ ${plan}`);
           return { kind: "rewound", session: { backendId: CODEX_BACKEND_ID, sessionId: id } };
         }
       },
-      sideQuery: sideQueries.capability,
       ...authBridge === void 0 ? {} : { auth: authBridge.capability },
       ...deps.channels === void 0 ? {} : { channels: deps.channels.capability },
       permissions: {
@@ -26808,8 +26360,7 @@ ${plan}`);
             asyncQuestions.respond(requestId, answers);
             return;
           }
-          if (planReview.owns(requestId)) planReview.respond(requestId, answers);
-          else approvals.respondQuestion(requestId, answers);
+          approvals.respondQuestion(requestId, answers);
         },
         cancel: (requestId) => {
           if (authBridge?.cancelQuestion(requestId)) return;
@@ -26817,8 +26368,7 @@ ${plan}`);
             asyncQuestions.cancel(requestId);
             return;
           }
-          if (planReview.owns(requestId)) planReview.cancel(requestId);
-          else approvals.cancelQuestion(requestId);
+          approvals.cancelQuestion(requestId);
         }
       },
       pendingRetraction: { remove: (id) => input.remove(id) },
@@ -26855,7 +26405,6 @@ ${plan}`);
     submit(next, placement) {
       if (disposing) return Promise.reject(new Error(codexText("codex-session-closed")));
       if (permanentlyLost) return Promise.reject(new Error(codexText("codex-reconnect-incomplete")));
-      planReview.withdraw();
       return commands.submit(next, placement).then(async (result) => {
         if (result !== void 0) return result;
         if (await loginRequired()) return { accepted: false, dropped: true, reason: codexText("codex-auth-login-needed") };
@@ -26876,7 +26425,6 @@ ${plan}`);
         approvals.withdrawAll();
         asyncQuestions.withdraw();
         authBridge?.dispose();
-        planReview.withdraw();
         output.close();
         offAuth?.();
         activity.close();
@@ -26884,7 +26432,6 @@ ${plan}`);
         tasks.close();
         history.close();
         subagents.close();
-        sideQueries.close();
         const busy = input.busy();
         disposing = true;
         if (busy && !deps.sharedDaemon) await input.interrupt(false).catch(() => false);
@@ -27123,7 +26670,7 @@ async function openCodexBackendSession(target, host, options = {}) {
   const open = (active) => openCodexSession({
     ...active,
     target,
-    prefs: options.prefs ?? (host.dataDir === void 0 ? memoryCodexPrefs() : fileCodexPrefs(host.dataDir, host.debug)),
+    prefs: options.prefs ?? memoryCodexPrefs(),
     host: { debug: host.debug, locale: host.locale, sandboxAvailable: host.sandboxAvailable, mcpServers: host.mcpServers },
     doctor: { get bubblewrapMissing() {
       return active.hub.bubblewrapMissing;
@@ -27492,6 +27039,8 @@ function sessionSummary(value, backendId) {
   const updatedAt = typeof row.updatedAt === "string" ? Date.parse(row.updatedAt) : NaN;
   return {
     id: row.sessionId,
+    ...typeof row.archived === "boolean" && { archived: row.archived },
+    ...Array.isArray(row.additionalDirectories) && { additionalDirectories: row.additionalDirectories },
     backendId,
     // ACP lists conversations without lineage or creation-time metadata.
     kind: { kind: "root" },
@@ -27511,6 +27060,16 @@ function sessionSummary(value, backendId) {
 }
 function createAcpCatalog(backendId, getContext) {
   return {
+    actions() {
+      const supported = getContext()?.discovery.init?.agentCapabilities?.sessionCapabilities;
+      return {
+        fork: !!supported?.fork,
+        delete: !!supported?.delete,
+        archive: !!supported?.archive,
+        rename: !!supported?.title,
+        additionalDirectories: !!supported?.additionalDirectories
+      };
+    },
     async list(scope = {}, onPartial) {
       const context = getContext();
       if (context === void 0) return Promise.reject(new Error(`${backendId}: session catalog is unavailable`));
@@ -27541,6 +27100,7 @@ function createAcpCatalog(backendId, getContext) {
         for (; ; ) {
           current();
           const result = await connection.request("session/list", {
+            ...init.agentCapabilities?.sessionCapabilities?.archive && { archived: "include" },
             ...cwd === void 0 ? {} : { cwd },
             ...cursor === void 0 ? {} : { cursor }
           }, void 0, void 0, signal);
@@ -27775,82 +27335,6 @@ function acpPromptUsage(value) {
 }
 
 // src/backends/acp/agy.ts
-import { readFileSync as readFileSync13 } from "node:fs";
-import { join as join18 } from "node:path";
-
-// src/backends/acp/text.ts
-var acpTexts = {
-  "auth-unknown": { zh: "\u767B\u5F55\u72B6\u6001\u672A\u77E5\uFF1Bagent \u6CA1\u6709\u63D0\u4F9B\u8D26\u6237\u4FE1\u606F\u3002", en: "Authentication status is unknown; the agent has not reported an account." },
-  "auth-required": { zh: "\u9700\u8981\u767B\u5F55\u3002\u8BF7\u4F7F\u7528 /login\uFF0C\u4E4B\u540E\u81EA\u884C\u91CD\u65B0\u63D0\u4EA4\u6D88\u606F\u3002", en: "Authentication is required. Use /login, then submit your message again." },
-  "auth-completed": { zh: "agent \u5DF2\u5B8C\u6210\u8BA4\u8BC1\u8BF7\u6C42\uFF1B\u8D26\u6237\u4FE1\u606F\u4ECD\u672A\u77E5\u3002", en: "The agent completed the authentication request; account details remain unknown." },
-  "auth-choose": { zh: "\u9009\u62E9 agent \u58F0\u660E\u7684\u767B\u5F55\u65B9\u5F0F", en: "Choose an authentication method advertised by the agent" },
-  "auth-external": { zh: "\u8BF7\u5728\u5916\u90E8\u7EC8\u7AEF\u4F7F\u7528 agent \u7684 CLI \u767B\u5F55\uFF08{{methods}}\uFF09\uFF0C\u7136\u540E\u91CD\u65B0\u6253\u5F00\u4F1A\u8BDD\u3002", en: "Sign in outside this session using the agent CLI ({{methods}}), then reopen the session." },
-  "auth-open-required": { zh: "agent \u8981\u6C42\u5148\u767B\u5F55\u3002\u8BF7\u5728\u5916\u90E8\u7EC8\u7AEF\u4F7F\u7528 agent \u7684 CLI \u767B\u5F55\uFF0C\u7136\u540E\u91CD\u65B0\u6253\u5F00\u4F1A\u8BDD\u3002", en: "The agent requires authentication. Sign in outside this session using its CLI, then open it again." },
-  "auth-closed": { zh: "ACP \u4F1A\u8BDD\u5DF2\u5173\u95ED\u3002", en: "The ACP session is closed." },
-  "auth-busy": { zh: "\u4F1A\u8BDD\u6B63\u5728\u6267\u884C\u56DE\u5408\uFF1B\u8BF7\u5148\u5B8C\u6210\u6216\u53D6\u6D88\u56DE\u5408\u518D\u767B\u5F55\u3002", en: "The session is busy with a turn; finish or cancel it before signing in." },
-  "auth-cancelled": { zh: "\u5DF2\u53D6\u6D88\u767B\u5F55\uFF1B\u6CA1\u6709\u53D1\u9001\u8BA4\u8BC1\u8BF7\u6C42\u3002", en: "Authentication was cancelled; no request was sent." },
-  "auth-failed": { zh: "\u8BA4\u8BC1\u8BF7\u6C42\u5931\u8D25\uFF1A{{error}}", en: "The authentication request failed: {{error}}" },
-  "auth-reopen": { zh: "\u8BF7\u91CD\u65B0\u6253\u5F00\u6216\u6062\u590D\u6B64\u4F1A\u8BDD\u4EE5\u91CD\u65B0\u8FDE\u63A5\uFF1B\u4E0D\u4F1A\u81EA\u52A8\u91CD\u8FDE\u6216\u91CD\u53D1\u6D88\u606F\u3002", en: "Reopen or resume this session to connect again; no automatic reconnect or message retry was attempted." },
-  "auth-unavailable": { zh: "agent \u6CA1\u6709\u58F0\u660E\u53EF\u7528\u7684\u6B64\u767B\u5F55\u65B9\u5F0F\u3002", en: "The agent did not advertise this supported authentication method." },
-  "auth-stopped": { zh: "\u5DF2\u505C\u6B62\u7B49\u5F85\u8BA4\u8BC1\uFF1B\u672A\u786E\u8BA4\u767B\u5F55\u6210\u529F\u3002", en: "Stopped waiting for authentication; completion was not confirmed." },
-  "auth-logged-out": { zh: "agent \u5DF2\u5B8C\u6210\u9000\u51FA\u8BF7\u6C42\u3002\u73B0\u6709\u4F1A\u8BDD\u662F\u5426\u5931\u6548\u7531 agent \u51B3\u5B9A\uFF1B\u4E0D\u4F1A\u81EA\u52A8\u91CD\u65B0\u767B\u5F55\u6216\u91CD\u53D1\u6D88\u606F\u3002", en: "The agent completed the logout request. Existing session validity is agent-owned; no automatic login or message retry was attempted." },
-  "agy-key-missing": { zh: "\u8FDB\u7A0B\u73AF\u5883\u4E2D\u6CA1\u6709 GEMINI_API_KEY\u3002\u8BF7\u5728\u4E3B\u673A\u9009\u62E9 API Key \u540E\u91CD\u8BD5\u3002", en: "GEMINI_API_KEY is missing from the launch environment. Select an API key in the host and retry." },
-  "agy-auth-wait": { zh: "\u7B49\u5F85 agent \u5B8C\u6210\u8BA4\u8BC1\uFF0C\u53EF\u53D6\u6D88\u7B49\u5F85\u3002", en: "Waiting for the agent to authenticate; you can cancel." },
-  "agy-google-wait": { zh: "\u7B49\u5F85 Google \u8BA4\u8BC1\u3002\u5982\u672A\u5728\u4E3B\u673A\u6253\u5F00\u6D4F\u89C8\u5668\uFF0C\u672C\u5BA2\u6237\u7AEF\u76EE\u524D\u6CA1\u6709\u5DF2\u786E\u8BA4\u7684\u767B\u5F55\u94FE\u63A5\u4F20\u9012\u65B9\u5F0F\uFF0C\u53EF\u53D6\u6D88\u540E\u91CD\u8BD5\u3002", en: "Waiting for Google authentication. If no browser opens on the host, this client has no confirmed login-link transport yet; you can cancel and retry." },
-  "agy-auth-cancel": { zh: "\u53D6\u6D88\u7B49\u5F85", en: "Cancel authentication" },
-  "agy-auth-failed": { zh: "agent \u672A\u5B8C\u6210\u8BA4\u8BC1\u6216\u6062\u590D\u539F\u4F1A\u8BDD\uFF0C\u8BF7\u68C0\u67E5\u4E3B\u673A\u767B\u5F55\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002", en: "The agent did not finish authentication or restore the existing session. Check the host login settings and retry." },
-  "agy-logout-unavailable": { zh: "\u5F53\u524D agent \u8FDB\u7A0B\u6CA1\u6709\u58F0\u660E\u9000\u51FA\u767B\u5F55\u80FD\u529B\u3002", en: "The current agent process did not advertise logout support." },
-  "agy-logout-failed": { zh: "\u672A\u80FD\u5B8C\u6210 agent \u9000\u51FA\u8BF7\u6C42\uFF0C\u8BF7\u68C0\u67E5\u767B\u5F55\u8BBE\u7F6E\u3002", en: "The agent logout request did not finish; check the login settings." },
-  "agy-close-failed": { zh: "\u8BA4\u8BC1\u5B8C\u6210\uFF0C\u4F46\u65E7 agent \u8FDB\u7A0B\u672A\u786E\u8BA4\u5173\u95ED\u3002", en: "Authentication completed, but the previous agent process did not confirm shutdown." },
-  "agy-mode-bypass": { zh: "\u8DF3\u8FC7\u6743\u9650", en: "Bypass permissions" },
-  "agy-mode-bypass-desc": { zh: "\u6240\u6709\u6743\u9650\u8BF7\u6C42\u90FD\u76F4\u63A5\u5141\u8BB8\uFF0C\u4E0D\u518D\u8BE2\u95EE\uFF08\u8C28\u614E\u4F7F\u7528\uFF09", en: "Allows every permission request without asking (use with care)" },
-  "agy-settings-restore-failed": { zh: "\u6CA1\u80FD\u6062\u590D\u4E4B\u524D\u9009\u7684\u4F1A\u8BDD\u8BBE\u7F6E\uFF1A{{error}}", en: "Could not restore the session settings picked earlier: {{error}}" },
-  "agy-open-required": { zh: "Antigravity \u8981\u6C42\u5148\u767B\u5F55\u3002\u8BF7\u5728\u4E3B\u673A\u7684 Agent \u767B\u5F55\u8BBE\u7F6E\u4E2D\u8BA4\u8BC1\uFF0C\u518D\u91CD\u65B0\u6253\u5F00\u4F1A\u8BDD\u3002", en: "Antigravity requires authentication. Sign in through the host Agent login settings, then open the session again." }
-};
-function acpText(locale, key, params = {}) {
-  return fillTemplate(acpTexts[key][locale], params);
-}
-
-// src/backends/acp/agy.ts
-function agyBypassMode(host) {
-  return {
-    option: { id: "bypassPermissions", label: acpText(host.locale(), "agy-mode-bypass"), description: acpText(host.locale(), "agy-mode-bypass-desc") },
-    under: "auto"
-  };
-}
-var MODES_FILE = "agy-modes.json";
-var MAX_MODES = 200;
-var memory = /* @__PURE__ */ new WeakMap();
-function pickedSettings(host) {
-  if (host.dataDir === void 0) return memory.get(host) ?? {};
-  try {
-    const value = JSON.parse(readFileSync13(join18(host.dataDir, MODES_FILE), "utf8"));
-    if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
-    return Object.fromEntries(Object.entries(value).flatMap(([id, raw]) => {
-      if (typeof raw === "string") return [[id, { mode: raw }]];
-      const fields = record3(raw);
-      if (fields === void 0) return [];
-      const picked = {
-        ...typeof fields.mode === "string" ? { mode: fields.mode } : {},
-        ...typeof fields.model === "string" ? { model: fields.model } : {},
-        ...typeof fields.effort === "string" ? { effort: fields.effort } : {}
-      };
-      return Object.keys(picked).length === 0 ? [] : [[id, picked]];
-    }));
-  } catch {
-    return {};
-  }
-}
-function pickedAgySettings(host, sessionId) {
-  return pickedSettings(host)[sessionId];
-}
-function rememberAgySettings(host, sessionId, settings) {
-  const { [sessionId]: previous, ...rest } = pickedSettings(host);
-  const next = Object.fromEntries([...Object.entries(rest), [sessionId, { ...previous, ...settings }]].slice(-MAX_MODES));
-  if (host.dataDir === void 0) memory.set(host, next);
-  else writeFileAtomic(host.dataDir, MODES_FILE, `${JSON.stringify(next, null, 2)}
-`);
-}
 var record3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? value : void 0;
 function agyTodoItems(input) {
   const steps = record3(input)?.steps;
@@ -28204,15 +27688,10 @@ var AcpConfig = class {
   legacyModels;
   modeId;
   modelId;
-  bypassing = false;
   picked = {};
   /** The last observed model remains known even if its selector disappears. */
   get model() {
     return this.modelId;
-  }
-  /** The bypass mode is current: permission requests are answered with allow here. */
-  get bypassed() {
-    return this.bypassing;
   }
   seed(state) {
     if (state.modes !== void 0) this.legacyModes = state.modes;
@@ -28222,7 +27701,7 @@ var AcpConfig = class {
     const events = this.replace(state.configOptions, "resume");
     const currentModel = this.find("model");
     if (currentModel !== void 0) this.modelId = currentModel.current;
-    if (this.options === void 0 && this.modeId !== void 0) events.push({ type: "mode.changed", modeId: this.shown(this.modeId) });
+    if (this.options === void 0 && this.modeId !== void 0) events.push({ type: "mode.changed", modeId: this.modeId });
     return events;
   }
   update(update) {
@@ -28230,18 +27709,15 @@ var AcpConfig = class {
     if (update.sessionUpdate !== "current_mode_update") return [];
     if (this.options !== void 0 || typeof update.currentModeId !== "string") return [];
     this.modeId = update.currentModeId;
-    return [{ type: "mode.changed", modeId: this.shown(this.modeId) }];
+    return [{ type: "mode.changed", modeId: this.modeId }];
   }
   get modes() {
     if (this.find("mode") === void 0 && (this.options !== void 0 || !this.legacyModes)) return void 0;
-    const bypass = this.extras.bypass;
     return {
-      list: () => bypass === void 0 ? this.agentModes() : [...this.agentModes(), bypass.option],
-      // Bypass is entered by an explicit pick only.
-      ...bypass === void 0 ? {} : { cycle: () => this.agentModes() },
-      current: () => this.shown(this.agentMode()),
+      list: () => this.agentModes(),
+      current: () => this.agentMode(),
       set: async (id) => {
-        await this.pick(id);
+        await this.setAgentMode(id);
         this.picked = { ...this.picked, mode: id };
         this.extras.picked?.({ mode: id });
       }
@@ -28253,7 +27729,7 @@ var AcpConfig = class {
    */
   async restore(picked = this.picked) {
     this.picked = picked;
-    if (picked.mode !== void 0 && this.modes?.list().some((mode) => mode.id === picked.mode)) await this.pick(picked.mode);
+    if (picked.mode !== void 0 && this.modes?.list().some((mode) => mode.id === picked.mode)) await this.setAgentMode(picked.mode);
     const models = this.models;
     if (picked.model !== void 0 && models !== void 0 && models.current().model !== picked.model && (await models.list()).some((model) => model.id === picked.model)) {
       if (this.picked !== picked) return;
@@ -28273,31 +27749,13 @@ var AcpConfig = class {
   agentMode() {
     return this.find("mode")?.current ?? (this.options === void 0 ? this.modeId ?? "" : "");
   }
-  /** The mode the session reports: bypass, while it is on, whatever the agent runs under it. */
-  shown(agentMode) {
-    return this.bypassing && this.extras.bypass !== void 0 ? this.extras.bypass.option.id : agentMode;
-  }
-  async pick(id) {
-    const bypass = this.extras.bypass;
-    const bypassing = bypass !== void 0 && id === bypass.option.id;
-    const agentMode = !bypassing ? id : this.agentModes().some((mode) => mode.id === bypass.under) ? bypass.under : void 0;
-    const was = this.bypassing;
-    this.bypassing = bypassing;
-    try {
-      if (agentMode !== void 0 && agentMode !== this.agentMode()) await this.setAgentMode(agentMode);
-      else this.emit([{ type: "mode.changed", modeId: this.shown(this.agentMode()) }]);
-    } catch (error) {
-      this.bypassing = was;
-      throw error;
-    }
-  }
   async setAgentMode(id) {
     if (this.options !== void 0) return this.set("mode", id);
     if (!this.legacyModes) throw new Error("ACP session modes are unavailable");
     await this.request("session/set_mode", { modeId: id }, () => {
       if (this.options !== void 0) return;
       this.modeId = id;
-      this.emit([{ type: "mode.changed", modeId: this.shown(id) }]);
+      this.emit([{ type: "mode.changed", modeId: id }]);
     });
   }
   get effort() {
@@ -28361,7 +27819,7 @@ var AcpConfig = class {
       this.modelId = model.current;
       events.push({ type: "model.changed", model: model.current, source });
     }
-    if (mode !== void 0) events.push({ type: "mode.changed", modeId: this.shown(mode.current) });
+    if (mode !== void 0) events.push({ type: "mode.changed", modeId: mode.current });
     if (effort !== void 0) events.push({ type: "effort.changed", effort: effort.current });
     return events;
   }
@@ -28377,7 +27835,40 @@ var AcpConfig = class {
 };
 
 // src/backends/acp/auth.ts
-import { randomUUID as randomUUID8 } from "node:crypto";
+import { randomUUID as randomUUID7 } from "node:crypto";
+
+// src/backends/acp/text.ts
+var acpTexts = {
+  "auth-unknown": { zh: "\u767B\u5F55\u72B6\u6001\u672A\u77E5\uFF1Bagent \u6CA1\u6709\u63D0\u4F9B\u8D26\u6237\u4FE1\u606F\u3002", en: "Authentication status is unknown; the agent has not reported an account." },
+  "auth-required": { zh: "\u9700\u8981\u767B\u5F55\u3002\u8BF7\u4F7F\u7528 /login\uFF0C\u4E4B\u540E\u81EA\u884C\u91CD\u65B0\u63D0\u4EA4\u6D88\u606F\u3002", en: "Authentication is required. Use /login, then submit your message again." },
+  "auth-completed": { zh: "agent \u5DF2\u5B8C\u6210\u8BA4\u8BC1\u8BF7\u6C42\uFF1B\u8D26\u6237\u4FE1\u606F\u4ECD\u672A\u77E5\u3002", en: "The agent completed the authentication request; account details remain unknown." },
+  "auth-choose": { zh: "\u9009\u62E9 agent \u58F0\u660E\u7684\u767B\u5F55\u65B9\u5F0F", en: "Choose an authentication method advertised by the agent" },
+  "auth-external": { zh: "\u8BF7\u5728\u5916\u90E8\u7EC8\u7AEF\u4F7F\u7528 agent \u7684 CLI \u767B\u5F55\uFF08{{methods}}\uFF09\uFF0C\u7136\u540E\u91CD\u65B0\u6253\u5F00\u4F1A\u8BDD\u3002", en: "Sign in outside this session using the agent CLI ({{methods}}), then reopen the session." },
+  "auth-open-required": { zh: "agent \u8981\u6C42\u5148\u767B\u5F55\u3002\u8BF7\u5728\u5916\u90E8\u7EC8\u7AEF\u4F7F\u7528 agent \u7684 CLI \u767B\u5F55\uFF0C\u7136\u540E\u91CD\u65B0\u6253\u5F00\u4F1A\u8BDD\u3002", en: "The agent requires authentication. Sign in outside this session using its CLI, then open it again." },
+  "auth-closed": { zh: "ACP \u4F1A\u8BDD\u5DF2\u5173\u95ED\u3002", en: "The ACP session is closed." },
+  "auth-busy": { zh: "\u4F1A\u8BDD\u6B63\u5728\u6267\u884C\u56DE\u5408\uFF1B\u8BF7\u5148\u5B8C\u6210\u6216\u53D6\u6D88\u56DE\u5408\u518D\u767B\u5F55\u3002", en: "The session is busy with a turn; finish or cancel it before signing in." },
+  "auth-cancelled": { zh: "\u5DF2\u53D6\u6D88\u767B\u5F55\uFF1B\u6CA1\u6709\u53D1\u9001\u8BA4\u8BC1\u8BF7\u6C42\u3002", en: "Authentication was cancelled; no request was sent." },
+  "auth-failed": { zh: "\u8BA4\u8BC1\u8BF7\u6C42\u5931\u8D25\uFF1A{{error}}", en: "The authentication request failed: {{error}}" },
+  "auth-reopen": { zh: "\u8BF7\u91CD\u65B0\u6253\u5F00\u6216\u6062\u590D\u6B64\u4F1A\u8BDD\u4EE5\u91CD\u65B0\u8FDE\u63A5\uFF1B\u4E0D\u4F1A\u81EA\u52A8\u91CD\u8FDE\u6216\u91CD\u53D1\u6D88\u606F\u3002", en: "Reopen or resume this session to connect again; no automatic reconnect or message retry was attempted." },
+  "auth-unavailable": { zh: "agent \u6CA1\u6709\u58F0\u660E\u53EF\u7528\u7684\u6B64\u767B\u5F55\u65B9\u5F0F\u3002", en: "The agent did not advertise this supported authentication method." },
+  "auth-stopped": { zh: "\u5DF2\u505C\u6B62\u7B49\u5F85\u8BA4\u8BC1\uFF1B\u672A\u786E\u8BA4\u767B\u5F55\u6210\u529F\u3002", en: "Stopped waiting for authentication; completion was not confirmed." },
+  "auth-logged-out": { zh: "agent \u5DF2\u5B8C\u6210\u9000\u51FA\u8BF7\u6C42\u3002\u73B0\u6709\u4F1A\u8BDD\u662F\u5426\u5931\u6548\u7531 agent \u51B3\u5B9A\uFF1B\u4E0D\u4F1A\u81EA\u52A8\u91CD\u65B0\u767B\u5F55\u6216\u91CD\u53D1\u6D88\u606F\u3002", en: "The agent completed the logout request. Existing session validity is agent-owned; no automatic login or message retry was attempted." },
+  "agy-key-missing": { zh: "\u8FDB\u7A0B\u73AF\u5883\u4E2D\u6CA1\u6709 GEMINI_API_KEY\u3002\u8BF7\u5728\u4E3B\u673A\u9009\u62E9 API Key \u540E\u91CD\u8BD5\u3002", en: "GEMINI_API_KEY is missing from the launch environment. Select an API key in the host and retry." },
+  "agy-auth-wait": { zh: "\u7B49\u5F85 agent \u5B8C\u6210\u8BA4\u8BC1\uFF0C\u53EF\u53D6\u6D88\u7B49\u5F85\u3002", en: "Waiting for the agent to authenticate; you can cancel." },
+  "agy-google-wait": { zh: "\u7B49\u5F85 Google \u8BA4\u8BC1\u3002\u5982\u672A\u5728\u4E3B\u673A\u6253\u5F00\u6D4F\u89C8\u5668\uFF0C\u672C\u5BA2\u6237\u7AEF\u76EE\u524D\u6CA1\u6709\u5DF2\u786E\u8BA4\u7684\u767B\u5F55\u94FE\u63A5\u4F20\u9012\u65B9\u5F0F\uFF0C\u53EF\u53D6\u6D88\u540E\u91CD\u8BD5\u3002", en: "Waiting for Google authentication. If no browser opens on the host, this client has no confirmed login-link transport yet; you can cancel and retry." },
+  "agy-auth-cancel": { zh: "\u53D6\u6D88\u7B49\u5F85", en: "Cancel authentication" },
+  "agy-auth-failed": { zh: "agent \u672A\u5B8C\u6210\u8BA4\u8BC1\u6216\u6062\u590D\u539F\u4F1A\u8BDD\uFF0C\u8BF7\u68C0\u67E5\u4E3B\u673A\u767B\u5F55\u8BBE\u7F6E\u540E\u91CD\u8BD5\u3002", en: "The agent did not finish authentication or restore the existing session. Check the host login settings and retry." },
+  "agy-logout-unavailable": { zh: "\u5F53\u524D agent \u8FDB\u7A0B\u6CA1\u6709\u58F0\u660E\u9000\u51FA\u767B\u5F55\u80FD\u529B\u3002", en: "The current agent process did not advertise logout support." },
+  "agy-logout-failed": { zh: "\u672A\u80FD\u5B8C\u6210 agent \u9000\u51FA\u8BF7\u6C42\uFF0C\u8BF7\u68C0\u67E5\u767B\u5F55\u8BBE\u7F6E\u3002", en: "The agent logout request did not finish; check the login settings." },
+  "agy-close-failed": { zh: "\u8BA4\u8BC1\u5B8C\u6210\uFF0C\u4F46\u65E7 agent \u8FDB\u7A0B\u672A\u786E\u8BA4\u5173\u95ED\u3002", en: "Authentication completed, but the previous agent process did not confirm shutdown." },
+  "agy-settings-restore-failed": { zh: "\u6CA1\u80FD\u6062\u590D\u4E4B\u524D\u9009\u7684\u4F1A\u8BDD\u8BBE\u7F6E\uFF1A{{error}}", en: "Could not restore the session settings picked earlier: {{error}}" },
+  "agy-open-required": { zh: "Antigravity \u8981\u6C42\u5148\u767B\u5F55\u3002\u8BF7\u5728\u4E3B\u673A\u7684 Agent \u767B\u5F55\u8BBE\u7F6E\u4E2D\u8BA4\u8BC1\uFF0C\u518D\u91CD\u65B0\u6253\u5F00\u4F1A\u8BDD\u3002", en: "Antigravity requires authentication. Sign in through the host Agent login settings, then open the session again." }
+};
+function acpText(locale, key, params = {}) {
+  return fillTemplate(acpTexts[key][locale], params);
+}
+
+// src/backends/acp/auth.ts
 var isAcpAuthRequired = (error) => error instanceof AcpRpcError && error.code === -32e3;
 function acpAuthMethods(advertised2) {
   const methods = /* @__PURE__ */ new Map();
@@ -28417,7 +27908,7 @@ function createAcpAuth(advertised2, context) {
     resolve5(answers);
   };
   const ask = (question) => {
-    let id = `acp-login:${randomUUID8()}`;
+    let id = `acp-login:${randomUUID7()}`;
     const answer = new Promise((resolve5) => {
       if (disposed) return resolve5(void 0);
       pending = { id, resolve: resolve5 };
@@ -28428,7 +27919,7 @@ function createAcpAuth(advertised2, context) {
       setLink(link) {
         if (pending?.id !== id || question.link === link) return;
         const previousId = id;
-        id = `acp-login:${randomUUID8()}`;
+        id = `acp-login:${randomUUID7()}`;
         question = { ...question, link };
         pending = { id, resolve: pending.resolve };
         context.emit([
@@ -28532,8 +28023,8 @@ function createAcpAuth(advertised2, context) {
 }
 
 // src/backends/acp/agy-auth.ts
-import { readFileSync as readFileSync14 } from "node:fs";
-import { join as join19 } from "node:path";
+import { readFileSync as readFileSync13 } from "node:fs";
+import { join as join18 } from "node:path";
 
 // src/backends/acp/events.ts
 function createAcpEventEmitter(listeners) {
@@ -28556,19 +28047,19 @@ function createAcpEventEmitter(listeners) {
 }
 
 // src/backends/acp/agy-auth.ts
-var memory2 = /* @__PURE__ */ new WeakMap();
+var memory = /* @__PURE__ */ new WeakMap();
 function selectedAgyAuth(host, launch) {
   if (launch.env?.GEMINI_API_KEY ?? process.env.GEMINI_API_KEY) return "gemini-api-key";
-  if (host.dataDir === void 0) return memory2.get(host);
+  if (host.dataDir === void 0) return memory.get(host);
   try {
-    const value = JSON.parse(readFileSync14(join19(host.dataDir, "agy-auth.json"), "utf8"));
+    const value = JSON.parse(readFileSync13(join18(host.dataDir, "agy-auth.json"), "utf8"));
     if (value !== null && typeof value === "object" && "methodId" in value && typeof value.methodId === "string") return value.methodId;
   } catch {
   }
   return void 0;
 }
 function selectMethod(host, methodId) {
-  if (host.dataDir === void 0) memory2.set(host, methodId);
+  if (host.dataDir === void 0) memory.set(host, methodId);
   else writeFileAtomic(host.dataDir, "agy-auth.json", `${JSON.stringify({ methodId })}
 `);
 }
@@ -28756,7 +28247,7 @@ var DEFAULT_FORCE_SETTLE_MS2 = 15e3;
 var IMAGE_LIMITS = {
   mediaTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"],
   maxImageBytes: 5 * 1024 * 1024,
-  maxImagesPerMessage: Number.MAX_SAFE_INTEGER,
+  maxImagesPerMessage: 8,
   maxMessageImageBytes: 20 * 1024 * 1024,
   maxImageDimension: 8e3,
   maxImagePixels: 8e3 * 8e3
@@ -28826,16 +28317,7 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
       if (connection !== agent) throw new Error("The agent connection was replaced");
       receive?.(result);
     });
-  }, emit, agy ? {
-    bypass: agyBypassMode(host),
-    picked: (settings) => {
-      try {
-        rememberAgySettings(host, sessionId, settings);
-      } catch (error) {
-        host.warn(`${backendId}: the picked session settings were not saved (${errorText3(error)})`);
-      }
-    }
-  } : {});
+  }, emit);
   const restoreSettings = async (picked) => {
     try {
       await withTimeout(config.restore(picked), SETUP_TIMEOUT_MS, "restoring session settings");
@@ -28854,8 +28336,6 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
     if (method !== "session/request_permission") return Promise.reject(new AcpRpcError(-32601, `${method} is not supported by this client`));
     const asked = params;
     if (status === "starting" || status === "disposed" || asked?.sessionId !== sessionId) return Promise.resolve({ outcome: { outcome: "cancelled" } });
-    const allow = config.bypassed ? asked.options.find((option) => option.kind === "allow_once") : void 0;
-    if (allow !== void 0) return Promise.resolve({ outcome: { outcome: "selected", optionId: allow.optionId } });
     const requestId = `${asked.toolCall.toolCallId}:${++permissionSeq}`;
     return new Promise((resolve5) => {
       const event = translator.permission(requestId, asked);
@@ -28917,18 +28397,20 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
   try {
     init = await initialize(connection);
     discovery.init = init;
+    if (target.additionalDirectories?.length && !init.agentCapabilities?.sessionCapabilities?.additionalDirectories)
+      throw new Error("This agent does not support additional directories");
     if (agy && savedMethod === "gemini-api-key") {
       requireAgyAuthMethod(init, savedMethod);
       await withTimeout(connection.request("authenticate", { methodId: savedMethod }), SETUP_TIMEOUT_MS, "authenticate");
     }
     if (target.kind === "create") {
-      await withTimeout(connection.request("session/new", { cwd: target.cwd, mcpServers }, (state) => {
+      await withTimeout(connection.request("session/new", { cwd: target.cwd, mcpServers, additionalDirectories: target.additionalDirectories }, (state) => {
         sessionId = typeof state.sessionId === "string" ? state.sessionId : "";
         translator = new AcpTranslator(sessionId, paths, agentKey);
         emit(config.seed(state));
       }), SETUP_TIMEOUT_MS, "session/new");
     } else {
-      const params = { sessionId: target.sessionId, cwd: target.cwd ?? host.cwd, mcpServers };
+      const params = { sessionId: target.sessionId, cwd: target.cwd ?? host.cwd, mcpServers, additionalDirectories: target.additionalDirectories };
       const loaded = (state) => emit([...translator.replayEnd(), ...config.seed(state)]);
       if (init.agentCapabilities?.loadSession !== true && supportsAcpResume(init)) {
         await withTimeout(connection.request("session/resume", params, (state) => emit(config.seed(state))), SETUP_TIMEOUT_MS, "session/resume");
@@ -28946,10 +28428,6 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
   if (sessionId === "") {
     await connection.close();
     throw new Error(`${backendId}: session/new returned no session id`);
-  }
-  if (agy && target.kind === "resume") {
-    await restoreSettings(pickedAgySettings(host, sessionId));
-    if (disposed()) throw new Error(`${backendId}: the agent process exited while the session opened`);
   }
   const head = [{ type: "session.ready", sessionId, cwd, model: config.model ?? "", ...init.agentInfo?.version ? { backendVersion: init.agentInfo.version } : {} }];
   history.unshift(...head);
@@ -29010,16 +28488,28 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
     ...agy ? { interactive: true, ...supportsAgyLogout(init) ? { logout: () => logoutAgy(connection, init, host) } : {} } : {},
     emit
   });
+  const sessions = init.agentCapabilities?.sessionCapabilities;
+  const prompts = init.agentCapabilities?.promptCapabilities;
+  const images = init.agentCapabilities?.promptCapabilities?.image === true;
   async function promptBlocks(input, signal) {
     const blocks = [];
     for (const block of input.blocks ?? []) {
       if (block.type === "text" && block.text) blocks.push({ type: "text", text: block.text });
     }
     if (blocks.length === 0) blocks.push({ type: "text", text: input.text });
-    for (const image of input.images ?? []) {
-      const bytes = await image.read(signal);
-      signal.throwIfAborted();
-      blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: image.mediaType ?? "image/png" });
+    if (images) {
+      for (const image of input.images ?? []) {
+        const bytes = await image.read(signal);
+        signal.throwIfAborted();
+        blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: image.mediaType ?? "image/png" });
+      }
+    }
+    for (const file of input.attachments ?? []) {
+      if (file.kind === "audio" && prompts?.audio) {
+        blocks.push({ type: "audio", data: file.base64, mimeType: file.mediaType });
+      } else if (file.kind === "file" && prompts?.embeddedContext) {
+        blocks.push({ type: "resource", resource: { uri: "attachment:///" + encodeURIComponent(file.name), mimeType: file.mediaType, blob: file.base64 } });
+      } else throw new Error("Unsupported attachment");
     }
     return blocks;
   }
@@ -29039,7 +28529,7 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
         if (pending === void 0) return;
         permissions.delete(requestId);
         const wanted = decision.kind === "reject" ? "reject" : decision.kind;
-        const option = decision.kind === "allow-always" && decision.optionId !== void 0 ? pending.view.options.find((o) => o.id === decision.optionId) : pending.view.options.find((o) => o.kind === wanted);
+        const option = decision.optionId !== void 0 ? pending.view.options.find((o) => o.id === decision.optionId && o.kind === wanted) : pending.view.options.find((o) => o.kind === wanted);
         pending.settle(option === void 0 ? { outcome: "cancelled" } : { outcome: "selected", optionId: option.id });
         emit([{ type: "permission.settled", requestId, outcome: option === void 0 ? "cancelled" : decision.kind === "reject" ? "rejected" : decision.kind }]);
         if (permissions.size === 0 && status === "requires-action") setStatus("running");
@@ -29047,7 +28537,26 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
       pending: () => [...permissions.values()].map((p) => p.view)
     },
     commands: { list: () => Promise.resolve(commands) },
-    images: { limits: IMAGE_LIMITS },
+    ...prompts?.audio && { audio: true },
+    ...prompts?.embeddedContext && { embeddedContext: true },
+    ...sessions?.additionalDirectories && { additionalDirectories: true },
+    ...sessions?.fork && { forkSession: async (title2) => {
+      const result = await connection.request("session/fork", { sessionId, cwd, mcpServers });
+      if (!result?.sessionId || result.sessionId === sessionId) throw new Error("Agent returned no new session");
+      if (sessions.title) {
+        try {
+          await connection.request("session/set_title", { sessionId: result.sessionId, title: title2 });
+        } catch (error) {
+          emit([{ type: "notice", level: "warning", text: errorText3(error) }]);
+        }
+      }
+      if (sessions.close) await connection.request("session/close", { sessionId: result.sessionId });
+      return { sessionId: result.sessionId };
+    } },
+    ...sessions?.title && { rename: { rename: (title2) => connection.request("session/set_title", { sessionId, title: title2 }) } },
+    ...sessions?.delete && { deleteSession: () => connection.request("session/delete", { sessionId }) },
+    ...sessions?.archive && { archiveSession: (archived) => connection.request(archived ? "session/archive" : "session/unarchive", { sessionId }) },
+    ...images ? { images: { limits: IMAGE_LIMITS } } : {},
     get models() {
       return config.models;
     },
@@ -29169,14 +28678,14 @@ async function openAcpSession(backendId, launch, target, host, agentKey, discove
 }
 
 // src/backends/acp/prefs.ts
-import { readFileSync as readFileSync15 } from "node:fs";
-import { join as join20 } from "node:path";
+import { readFileSync as readFileSync14 } from "node:fs";
+import { join as join19 } from "node:path";
 function acpSessionPrefs(host) {
-  let memory3 = {};
+  let memory2 = {};
   const read = () => {
-    if (host.dataDir === void 0) return memory3;
+    if (host.dataDir === void 0) return memory2;
     try {
-      const parsed = JSON.parse(readFileSync15(join20(host.dataDir, "prefs.json"), "utf8"));
+      const parsed = JSON.parse(readFileSync14(join19(host.dataDir, "prefs.json"), "utf8"));
       if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
       const value = parsed;
       const lastUsed = value.lastUsed;
@@ -29190,7 +28699,7 @@ function acpSessionPrefs(host) {
   };
   const save = (next) => {
     if (host.dataDir === void 0) {
-      memory3 = next;
+      memory2 = next;
       return;
     }
     try {
@@ -29296,6 +28805,7 @@ function createAcpBackend(spec, hostId) {
   return {
     id,
     descriptor: { label: spec.label },
+    negotiatesDirectories: true,
     get catalog() {
       return context === void 0 ? void 0 : catalog;
     },

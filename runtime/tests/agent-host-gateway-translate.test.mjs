@@ -42,7 +42,7 @@ test('Responses -> OpenAI Chat / Anthropic / Gemini request mapping covers tools
     reasoning: { effort: 'high' },
     parallel_tool_calls: false,
     input: [
-      { type: 'message', role: 'developer', content: 'Follow strict JSON.' },
+      { type: 'message', role: 'system', content: 'Follow strict JSON.' },
       {
         type: 'message',
         role: 'user',
@@ -73,8 +73,6 @@ test('Responses -> OpenAI Chat / Anthropic / Gemini request mapping covers tools
           required: ['path', 'missing_field'],
         },
       },
-      { type: 'web_search', search_context_size: 'medium' },
-      { type: 'custom', name: 'internal_patch' },
     ],
     tool_choice: { type: 'function', name: 'read_file' },
     stream: true,
@@ -86,7 +84,7 @@ test('Responses -> OpenAI Chat / Anthropic / Gemini request mapping covers tools
   assert.equal(chat.include, undefined);
   assert.equal(chat.prompt_cache_key, undefined);
   assert.equal(chat.truncation, undefined);
-  assert.equal(chat.reasoning_effort, undefined);
+  assert.equal(chat.reasoning_effort, 'high');
   assert.deepEqual(chat.stream_options, { include_usage: true });
   assert.equal(chat.max_completion_tokens, 1024);
   assert.equal(chat.parallel_tool_calls, false);
@@ -208,7 +206,6 @@ test('Anthropic -> OpenAI Chat / Responses / Gemini strips cache_control, thinki
     ],
     tools: [
       { name: 'bash', description: 'Run command', input_schema: { type: 'object', properties: { cmd: { type: 'string' } } } },
-      { type: 'web_search_20250305', name: 'web_search' },
     ],
     tool_choice: { type: 'any', disable_parallel_tool_use: true },
     stream: true,
@@ -504,4 +501,20 @@ test('Anthropic SSE encoder preserves complete JSON when 3 parallel tools finish
   const byName = Object.fromEntries([...tools.values()].map(t => [t.name, JSON.parse(t.json)]));
   assert.deepEqual(byName, { t0: { k: 0 }, t1: { partial: 1 }, t2: { k: 2 } });
   assert.equal(events.find(e => e.type === 'message_delta').delta.stop_reason, 'tool_use');
+});
+
+test('cross-protocol requests preserve role order and reject unsupported capabilities before sending', () => {
+  const messages = [{role:'user',content:'first'}, {role:'developer',content:'second'}, {role:'system',content:'third'}];
+  assert.deepEqual(translateRequest('responses','openai',{input:messages}).body.messages, messages);
+  assert.deepEqual(translateRequest('openai','responses',{messages}).body.input.slice(1),messages.slice(1));
+  for (const [from,to,body,opts] of [
+    ['responses','anthropic',{input:messages}],
+    ['responses','openai',{tools:[{type:'web_search'}]}],
+    ['responses','openai',{tools:[{type:'custom',name:'diff'}]}],
+    ['responses','openai',{input:[{role:'user',content:[{type:'input_file',file_id:'a'}]}]}],
+    ['openai','anthropic',{messages:[{role:'user',content:[{type:'input_audio'}]}]}],
+    ['anthropic','openai',{tools:[{type:'web_search_20250305',name:'web_search'}]}],
+    ['gemini','responses',{tools:[{googleSearch:{}}]}],
+    ['responses','openai',{reasoning:{effort:'high'}},{passReasoningEffort:false}],
+  ]) assert.throws(()=>translateRequest(from,to,body,opts), {code:'unsupported_translation',status:400});
 });

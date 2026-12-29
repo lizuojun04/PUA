@@ -84,13 +84,15 @@ for (const base of [desktop, embedded]) {
     install(root, 'bad', { entry: 'adapter.mjs' }, "throw Error('private data')");
     install(root, 'unsafe', { entry: '../bad/adapter.mjs' });
     install(root, 'invalid', { acp: { command: 'x', args: [1] } });
+    install(root, 'bad-manager', { acp, entry: 'adapter.mjs' },
+      "export const policy = { nativePlugins: { prefix: [], verbs: { list: 21 } } };");
     const other = install(root, 'future', { acp });
     writeFileSync(join(other, 'plugin.json'), '{"id":"future","name":"Future","apiVersion":2}');
     const warnings = [];
     const hub = new AgentHub({ dataRoot: root, logger: { warn: msg => warnings.push(msg) } });
     const id = 'acp:plugin-clinic';
     try {
-      const rows = await hub.list({ only: [id] });
+      const rows = await hub.list({ only: [id, 'acp:plugin-bad-manager'] });
       assert.deepEqual(rows.filter(b => b.id.includes('plugin-')).map(b => b.id), [id]);
       const row = rows.find(b => b.id === id);
       assert.equal(row.install.version, '1.2.3');
@@ -117,11 +119,12 @@ for (const base of [desktop, embedded]) {
         return { backend: id, state: 'completed', auth: signed ? 'ok' : 'missing' };
       }
       export const policy = {
+        nativePlugins: { prefix: [], verbs: { list: ['--version'] } },
         logout: 'account', defaultModes: ['review'], usage: async () => [{label:'Day',remaining:2}],
         commands: () => [{ name:'report', aliases:['r'], execute: async args => 'report ' + args }],
       };
       export function create({ id, name }) {
-        return { id, descriptor: { label: name }, detect: async () => ({ installed: true }),
+        return { id, descriptor: { label: name }, detect: async () => ({ installed: true, executablePath: process.execPath }),
           async open({ cwd }) {
             return { ref: { backendId:id, sessionId:'first' }, cwd, status:'idle',
               capabilities:{ models:{ current:()=>({model:'lab-1'}), list:async()=>[{id:'lab-1'}] } },
@@ -132,9 +135,12 @@ for (const base of [desktop, embedded]) {
     const hub = new AgentHub({ dataRoot: root, load: async () => ({}) });
     t.after(() => hub.dispose());
     const id = 'plugin:lab';
+    const [row] = await hub.list();
+    assert.deepEqual(row.features.nativePlugins, [{ id: 'list', needsTarget: false }]);
+    assert.equal((await hub.nativePlugin(id, 'list')).output, process.version);
+    await assert.rejects(hub.nativePlugin(id, 'install', 'some-plugin'), {code: 'unsupported'});
     assert.equal((await hub.authBackend(id, 'status')).auth, 'missing');
     assert.equal((await hub.authBackend(id, 'login')).auth, 'ok');
-    const [row] = await hub.list();
     assert.equal(row.id, id);
     assert.ok(row.features.hostLogin && row.features.supportsUsage);
     const key = await hub.start({ backendId: id, target: { kind: 'create', cwd: root } });

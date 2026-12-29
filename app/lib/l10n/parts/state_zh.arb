@@ -120,7 +120,6 @@
   "stateChatSynchronizing": "正在同步对话",
   "stateChatSyncRetry": "重新同步",
   "stateChatSyncRequired": "对话尚未同步，请重新同步后再试",
-  "stateChatAutoApproveFailed": "自动允许失败",
   "stateCommandMissing": "没有这个指令",
   "stateCommandFailed": "指令没有执行",
   "stateChatStopSteered": "没能停下本轮，已作为插话发送",

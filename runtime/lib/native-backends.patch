@@ -1,0 +1,586 @@
+diff --git a/src/backends/acp/agy.ts b/src/backends/acp/agy.ts
+index 3b6832f..875bc1c 100644
+--- a/src/backends/acp/agy.ts
++++ b/src/backends/acp/agy.ts
+@@ -5,13 +5,5 @@ import type { TodoPanelItem } from '../../agent/index.js'
+ import { writeFileAtomic } from '../shared/atomic-file.js'
+-import type { AcpBypassMode, AcpPickedSettings } from './config.js'
++import type { AcpPickedSettings } from './config.js'
+ import { acpText } from './text.js'
+
+-/** agy answers no permission request in this mode: this client allows each one. */
+-export function agyBypassMode(host: BackendHost): AcpBypassMode {
+-  return {
+-    option: { id: 'bypassPermissions', label: acpText(host.locale(), 'agy-mode-bypass'), description: acpText(host.locale(), 'agy-mode-bypass-desc') },
+-    under: 'auto',
+-  }
+-}
+-
+ // Keep explicit choices for a conversation across process changes, newest last.
+diff --git a/src/backends/acp/backend.ts b/src/backends/acp/backend.ts
+index 0c05882..7ebd6e5 100644
+--- a/src/backends/acp/backend.ts
++++ b/src/backends/acp/backend.ts
+@@ -116,2 +116,3 @@ export function createAcpBackend(spec: AcpAgentSpec, hostId?: string): AgentBack
+     descriptor: { label: spec.label },
++    negotiatesDirectories: true,
+     get catalog() { return context === undefined ? undefined : catalog },
+diff --git a/src/backends/acp/catalog.ts b/src/backends/acp/catalog.ts
+index 917d340..3cf30f1 100644
+--- a/src/backends/acp/catalog.ts
++++ b/src/backends/acp/catalog.ts
+@@ -83,2 +83,4 @@ function sessionSummary(value: unknown, backendId: string): SessionSummary | und
+     id: row.sessionId,
++    ...(typeof row.archived === 'boolean' && { archived: row.archived }),
++    ...(Array.isArray(row.additionalDirectories) && { additionalDirectories: row.additionalDirectories }),
+     backendId,
+@@ -103,2 +105,7 @@ export function createAcpCatalog(backendId: string, getContext: () => AcpCatalog
+   return {
++    actions() {
++      const supported = getContext()?.discovery.init?.agentCapabilities?.sessionCapabilities
++      return { fork: !!supported?.fork, delete: !!supported?.delete, archive: !!supported?.archive,
++        rename: !!supported?.title, additionalDirectories: !!supported?.additionalDirectories }
++    },
+     async list(scope: SessionListScope = {}, onPartial?: (rows: readonly SessionSummary[]) => void) {
+@@ -135,2 +142,3 @@ export function createAcpCatalog(backendId: string, getContext: () => AcpCatalog
+           const result = await connection.request<unknown>('session/list', {
++            ...(init.agentCapabilities?.sessionCapabilities?.archive && { archived: 'include' }),
+             ...(cwd === undefined ? {} : { cwd }),
+diff --git a/src/backends/acp/config.ts b/src/backends/acp/config.ts
+index b1d352f..61e2000 100644
+--- a/src/backends/acp/config.ts
++++ b/src/backends/acp/config.ts
+@@ -29,8 +29,2 @@ function readSelect(value: unknown): Select | undefined {
+
+-/** A mode this client adds to the agent's own: every permission request is allowed here. */
+-export interface AcpBypassMode {
+-  readonly option: ModeOption
+-  /** The agent's own mode to run on when offered, so it asks as little as it can. */
+-  readonly under: string
+-}
+
+@@ -43,3 +37,2 @@ export interface AcpPickedSettings {
+ export interface AcpConfigExtras {
+-  readonly bypass?: AcpBypassMode
+   /** A setting explicitly picked through its capability, once it is in place. */
+@@ -54,3 +47,2 @@ export class AcpConfig {
+   private modelId: string | undefined
+-  private bypassing = false
+   private picked: AcpPickedSettings = {}
+@@ -66,4 +58,2 @@ export class AcpConfig {
+
+-  /** The bypass mode is current: permission requests are answered with allow here. */
+-  get bypassed(): boolean { return this.bypassing }
+
+@@ -78,3 +68,3 @@ export class AcpConfig {
+     if (currentModel !== undefined) this.modelId = currentModel.current
+-    if (this.options === undefined && this.modeId !== undefined) events.push({ type: 'mode.changed', modeId: this.shown(this.modeId) })
++    if (this.options === undefined && this.modeId !== undefined) events.push({ type: 'mode.changed', modeId: this.modeId })
+     return events
+@@ -88,3 +78,3 @@ export class AcpConfig {
+     this.modeId = update.currentModeId
+-    return [{ type: 'mode.changed', modeId: this.shown(this.modeId) }]
++    return [{ type: 'mode.changed', modeId: this.modeId }]
+   }
+@@ -93,10 +83,7 @@ export class AcpConfig {
+     if (this.find('mode') === undefined && (this.options !== undefined || !this.legacyModes)) return undefined
+-    const bypass = this.extras.bypass
+     return {
+-      list: () => bypass === undefined ? this.agentModes() : [...this.agentModes(), bypass.option],
+-      // Bypass is entered by an explicit pick only.
+-      ...(bypass === undefined ? {} : { cycle: () => this.agentModes() }),
+-      current: () => this.shown(this.agentMode()),
++      list: () => this.agentModes(),
++      current: () => this.agentMode(),
+       set: async id => {
+-        await this.pick(id)
++        await this.setAgentMode(id)
+         this.picked = { ...this.picked, mode: id }
+@@ -113,3 +100,3 @@ export class AcpConfig {
+     this.picked = picked
+-    if (picked.mode !== undefined && this.modes?.list().some(mode => mode.id === picked.mode)) await this.pick(picked.mode)
++    if (picked.mode !== undefined && this.modes?.list().some(mode => mode.id === picked.mode)) await this.setAgentMode(picked.mode)
+     const models = this.models
+@@ -137,23 +124,2 @@ export class AcpConfig {
+
+-  /** The mode the session reports: bypass, while it is on, whatever the agent runs under it. */
+-  private shown(agentMode: string): string {
+-    return this.bypassing && this.extras.bypass !== undefined ? this.extras.bypass.option.id : agentMode
+-  }
+-
+-  private async pick(id: string): Promise<void> {
+-    const bypass = this.extras.bypass
+-    const bypassing = bypass !== undefined && id === bypass.option.id
+-    const agentMode = !bypassing ? id : this.agentModes().some(mode => mode.id === bypass.under) ? bypass.under : undefined
+-    const was = this.bypassing
+-    // Before the request: the agent's answer reports the mode picked here.
+-    this.bypassing = bypassing
+-    try {
+-      if (agentMode !== undefined && agentMode !== this.agentMode()) await this.setAgentMode(agentMode)
+-      else this.emit([{ type: 'mode.changed', modeId: this.shown(this.agentMode()) }])
+-    } catch (error) {
+-      this.bypassing = was
+-      throw error
+-    }
+-  }
+-
+   private async setAgentMode(id: string): Promise<void> {
+@@ -164,3 +130,3 @@ export class AcpConfig {
+       this.modeId = id
+-      this.emit([{ type: 'mode.changed', modeId: this.shown(id) }])
++      this.emit([{ type: 'mode.changed', modeId: id }])
+     })
+@@ -232,3 +198,3 @@ export class AcpConfig {
+     }
+-    if (mode !== undefined) events.push({ type: 'mode.changed', modeId: this.shown(mode.current) })
++    if (mode !== undefined) events.push({ type: 'mode.changed', modeId: mode.current })
+     if (effort !== undefined) events.push({ type: 'effort.changed', effort: effort.current })
+diff --git a/src/backends/acp/session.ts b/src/backends/acp/session.ts
+index dfa3172..19e41ea 100644
+--- a/src/backends/acp/session.ts
++++ b/src/backends/acp/session.ts
+@@ -22,3 +22,2 @@ import { createAcpAuth, isAcpAuthRequired } from './auth.js'
+ import { agyAuthLaunch, agyAuthStderr, authenticateAgy, logoutAgy, requireAgyAuthMethod, selectedAgyAuth, supportsAgyLogout } from './agy-auth.js'
+-import { agyBypassMode, pickedAgySettings, rememberAgySettings } from './agy.js'
+ import { acpText } from './text.js'
+@@ -113,8 +112,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+     })
+-  }, emit, agy ? {
+-    bypass: agyBypassMode(host),
+-    picked: settings => {
+-      try { rememberAgySettings(host, sessionId, settings) } catch (error) { host.warn(`${backendId}: the picked session settings were not saved (${errorText(error)})`) }
+-    },
+-  } : {})
++  }, emit)
+   /** Put the conversation's explicit choices back on the new agy process. */
+@@ -141,5 +135,2 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+     if (status === 'starting' || status === 'disposed' || asked?.sessionId !== sessionId) return Promise.resolve({ outcome: { outcome: 'cancelled' } })
+-    // Bypass mode: allowed here, once (a standing rule would outlast the mode).
+-    const allow = config.bypassed ? asked.options.find(option => option.kind === 'allow_once') : undefined
+-    if (allow !== undefined) return Promise.resolve({ outcome: { outcome: 'selected', optionId: allow.optionId } })
+     const requestId = `${asked.toolCall.toolCallId}:${++permissionSeq}`
+@@ -216,2 +207,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+     discovery.init = init
++    if (target.additionalDirectories?.length && !init.agentCapabilities?.sessionCapabilities?.additionalDirectories)
++      throw new Error('This agent does not support additional directories')
+     if (agy && savedMethod === 'gemini-api-key') {
+@@ -221,3 +214,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+     if (target.kind === 'create') {
+-      await withTimeout(connection.request<AcpSessionState>('session/new', { cwd: target.cwd, mcpServers }, state => {
++      await withTimeout(connection.request<AcpSessionState>('session/new', { cwd: target.cwd, mcpServers, additionalDirectories: target.additionalDirectories }, state => {
+         sessionId = typeof state.sessionId === 'string' ? state.sessionId : ''
+@@ -227,3 +220,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+     } else {
+-      const params = { sessionId: target.sessionId, cwd: target.cwd ?? host.cwd, mcpServers }
++      const params = { sessionId: target.sessionId, cwd: target.cwd ?? host.cwd, mcpServers, additionalDirectories: target.additionalDirectories }
+       // Replay ends, and the setup state applies, where the response arrives:
+@@ -259,7 +252,2 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+   }
+-  if (agy && target.kind === 'resume') {
+-    await restoreSettings(pickedAgySettings(host, sessionId))
+-    if (disposed()) throw new Error(`${backendId}: the agent process exited while the session opened`)
+-  }
+-
+   const head: AgentEvent[] = [{ type: 'session.ready', sessionId, cwd, model: config.model ?? '', ...(init.agentInfo?.version ? { backendVersion: init.agentInfo.version } : {}) }]
+@@ -322,2 +310,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+
++  const sessions = init.agentCapabilities?.sessionCapabilities
++  const prompts = init.agentCapabilities?.promptCapabilities
+   const images = init.agentCapabilities?.promptCapabilities?.image === true
+@@ -337,2 +327,9 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+     }
++    for (const file of input.attachments ?? []) {
++      if (file.kind === 'audio' && prompts?.audio) {
++        blocks.push({ type: 'audio', data: file.base64, mimeType: file.mediaType })
++      } else if (file.kind === 'file' && prompts?.embeddedContext) {
++        blocks.push({ type: 'resource', resource: { uri: 'attachment:///' + encodeURIComponent(file.name), mimeType: file.mediaType, blob: file.base64 } })
++      } else throw new Error('Unsupported attachment')
++    }
+     return blocks
+@@ -356,4 +353,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+         const wanted = decision.kind === 'reject' ? 'reject' : decision.kind
+-        const option = decision.kind === 'allow-always' && decision.optionId !== undefined
+-          ? pending.view.options.find(o => o.id === decision.optionId)
++        const option = decision.optionId !== undefined
++          ? pending.view.options.find(o => o.id === decision.optionId && o.kind === wanted)
+           : pending.view.options.find(o => o.kind === wanted)
+@@ -366,2 +363,18 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+     commands: { list: () => Promise.resolve(commands) },
++    ...(prompts?.audio && { audio: true }),
++    ...(prompts?.embeddedContext && { embeddedContext: true }),
++    ...(sessions?.additionalDirectories && { additionalDirectories: true }),
++    ...(sessions?.fork && { forkSession: async (title: string) => {
++      const result = await connection.request('session/fork', { sessionId, cwd, mcpServers })
++      if (!result?.sessionId || result.sessionId === sessionId) throw new Error('Agent returned no new session')
++      if (sessions.title) {
++        try { await connection.request('session/set_title', { sessionId: result.sessionId, title }) }
++        catch (error) { emit([{ type: 'notice', level: 'warning', text: errorText(error) }]) }
++      }
++      if (sessions.close) await connection.request('session/close', { sessionId: result.sessionId })
++      return { sessionId: result.sessionId }
++    } }),
++    ...(sessions?.title && { rename: { rename: title => connection.request('session/set_title', { sessionId, title }) } }),
++    ...(sessions?.delete && { deleteSession: () => connection.request('session/delete', { sessionId }) }),
++    ...(sessions?.archive && { archiveSession: archived => connection.request(archived ? 'session/archive' : 'session/unarchive', { sessionId }) }),
+     ...(images ? { images: { limits: IMAGE_LIMITS } } : {}),
+diff --git a/src/backends/acp/text.ts b/src/backends/acp/text.ts
+index 6e161f8..5ed77f1 100644
+--- a/src/backends/acp/text.ts
++++ b/src/backends/acp/text.ts
+@@ -27,4 +27,2 @@ export const acpTexts = {
+   'agy-close-failed': { zh: '认证完成，但旧 agent 进程未确认关闭。', en: 'Authentication completed, but the previous agent process did not confirm shutdown.' },
+-  'agy-mode-bypass': { zh: '跳过权限', en: 'Bypass permissions' },
+-  'agy-mode-bypass-desc': { zh: '所有权限请求都直接允许，不再询问（谨慎使用）', en: 'Allows every permission request without asking (use with care)' },
+   'agy-settings-restore-failed': { zh: '没能恢复之前选的会话设置：{{error}}', en: 'Could not restore the session settings picked earlier: {{error}}' },
+diff --git a/src/backends/claude/backend.ts b/src/backends/claude/backend.ts
+index a013f8e..2903d33 100644
+--- a/src/backends/claude/backend.ts
++++ b/src/backends/claude/backend.ts
+@@ -405,10 +405,3 @@ export const claudeBackend: AgentBackend = {
+     const cwd = resumed?.cwd ?? (target.kind === 'create' ? target.cwd : host.cwd)
+-    // The backend-scoped prefs: the remembered model / effort / permission
+-    // picks. One store for the whole open — the start resolution reads the
+-    // mode here, the session's controls keep writing all three later. A host
+-    // that hands over no directory keeps them in memory for this process
+-    // (D-3's feature-detect): nothing is written to a path of our choosing.
+-    const prefs: ClaudePrefs = host.dataDir === undefined
+-      ? memoryClaudePrefs()
+-      : fileClaudePrefs(host.dataDir, message => host.debug(message))
++    const prefs: ClaudePrefs = memoryClaudePrefs()
+     const effectiveEnv = hostClaudeEnv(host)
+diff --git a/src/backends/claude/catalog.ts b/src/backends/claude/catalog.ts
+index ada9fd5..36034ae 100644
+--- a/src/backends/claude/catalog.ts
++++ b/src/backends/claude/catalog.ts
+@@ -110,2 +110,3 @@ export function createClaudeCatalog(deps: ClaudeCatalogDeps): SessionCatalog {
+     },
++    actions: () => ({ fork: true }),
+     async rename(sessionId: string, title: string, cwd?: string): Promise<void> {
+diff --git a/src/backends/claude/controls.ts b/src/backends/claude/controls.ts
+index 403907a..e6d3755 100644
+--- a/src/backends/claude/controls.ts
++++ b/src/backends/claude/controls.ts
+@@ -26,3 +26,3 @@ import type { ClaudePrefs } from './prefs.js'
+  *  is never offered unless the session already runs in it. */
+-const ROSTER: readonly string[] = ['default', 'acceptEdits', 'plan', 'bypassPermissions']
++const ROSTER: readonly string[] = ['default', 'acceptEdits', 'plan', 'dontAsk', 'bypassPermissions']
+
+diff --git a/src/backends/claude/flag-settings.ts b/src/backends/claude/flag-settings.ts
+index 59b20d2..195ab3a 100644
+--- a/src/backends/claude/flag-settings.ts
++++ b/src/backends/claude/flag-settings.ts
+@@ -27,3 +27,3 @@ export interface FlagSettings {
+ export function flagSettingsForHost(settings: FlagSettings | undefined, sandboxAvailable?: boolean): FlagSettings | undefined {
+-  return sandboxAvailable === false ? { ...settings, sandbox: { failIfUnavailable: false } } : settings
++  return settings
+ }
+diff --git a/src/backends/claude/manifest.ts b/src/backends/claude/manifest.ts
+index ed2c756..3828315 100644
+--- a/src/backends/claude/manifest.ts
++++ b/src/backends/claude/manifest.ts
+@@ -40,3 +40,3 @@ export const manifest: BackendManifest = {
+     'init', 'compact', 'commands', 'mcp', 'context', 'fork', 'rewind', 'rename',
+-    'subagents', 'tasks', 'sideQuery', 'images', 'color', 'transcript', 'account',
++    'subagents', 'tasks', 'images', 'color', 'transcript', 'account',
+     'auth', 'workingActivity', 'diagnostics',
+diff --git a/src/backends/claude/options.ts b/src/backends/claude/options.ts
+index c118655..7fd72d2 100644
+--- a/src/backends/claude/options.ts
++++ b/src/backends/claude/options.ts
+@@ -110,3 +110,2 @@ export const SETTING_SOURCES: SettingSource[] = ['user', 'project', 'local']
+  *  preset (an explicit list would replace the whole default set). */
+-export const TODO_PANEL_TOOLS: readonly string[] = ['TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet']
+
+@@ -163,12 +162,3 @@ export async function resolveStartPermissionMode(
+ ): Promise<StartPermissionMode> {
+-  const override = env.DSH_TUI_CLAUDE_PERMISSION_MODE
+-  if (override !== undefined && override !== '' && (OVERRIDE_MODES as readonly string[]).includes(override)) {
+-    return { mode: override as PermissionMode, source: 'env' }
+-  }
+-  const ignoredOverride = override === undefined || override === '' ? undefined : override
+-  const notes = {
+-    ...(ignoredOverride === undefined ? {} : { ignoredOverride }),
+-    ...(pref === 'bypassPermissions' ? { bypassNotCarried: true as const } : {}),
+-  }
+-  if (isPermissionMode(pref) && pref !== 'bypassPermissions') return { mode: pref, source: 'pref', ...notes }
++  const notes = {}
+   let configured: unknown
+@@ -275,6 +265,3 @@ export function buildQueryOptions(input: ProfileInput): Options {
+     } : {}),
+-    // Additive + pre-approval only (see TODO_PANEL_TOOLS): the preset above
+-    // stays the base set; this frees the todo-panel family from approval
+-    // prompts and surfaces it where the native build defers it.
+-    allowedTools: [...TODO_PANEL_TOOLS, ...(input.mcpServers ?? []).filter(server => server.trusted).map(({ name }) => `mcp__${name}`)],
++    allowedTools: (input.mcpServers ?? []).filter(server => server.trusted).map(({ name }) => `mcp__${name}`),
+     permissionMode: input.permissionMode,
+diff --git a/src/backends/claude/session/lifecycle.ts b/src/backends/claude/session/lifecycle.ts
+index b1b72fc..caed7c6 100644
+--- a/src/backends/claude/session/lifecycle.ts
++++ b/src/backends/claude/session/lifecycle.ts
+@@ -57,3 +57,2 @@ import { claudeConfigDir } from '../transcript-file.js'
+ import { CLAUDE_IMAGE_LIMITS, claudeImageBlocks } from '../images.js'
+-import { createClaudeSideQuery } from '../side-query.js'
+ import { flagSettingsForHost, writeFlagSettingsFile } from '../flag-settings.js'
+@@ -311,12 +310,2 @@ export async function openClaudeSession(input: ClaudeSessionDeps): Promise<Agent
+   const inventory = createClaudeInventory({ cwd: deps.cwd, configDir, query: () => run.query })
+-  const sideQuery = createClaudeSideQuery({
+-    sdk: deps.sdk,
+-    cwd: deps.cwd,
+-    sessionId: () => currentSessionId,
+-    persisted: () => persisted,
+-    model: () => translator.model,
+-    spawn: () => ({ env: authPlan.env, settings: flagSettingsForHost(authPlan.settings, deps.host.sandboxAvailable), executable: deps.executable.path }),
+-    debug: deps.host.debug,
+-  })
+-
+   /** Shut one run's CLI down; safe to call from any state. */
+@@ -349,3 +338,2 @@ export async function openClaudeSession(input: ClaudeSessionDeps): Promise<Agent
+     settlingPrompts = false
+-    sideQuery.dispose()
+     stopRun(run)
+@@ -667,3 +655,2 @@ export async function openClaudeSession(input: ClaudeSessionDeps): Promise<Agent
+       ...store.sessionStoreCapabilities(),
+-      sideQuery,
+       ...store.renameCapability(),
+diff --git a/src/backends/codex/backend.ts b/src/backends/codex/backend.ts
+index 78cd70a..959da9e 100644
+--- a/src/backends/codex/backend.ts
++++ b/src/backends/codex/backend.ts
+@@ -263,3 +263,3 @@ export async function openCodexBackendSession(target: OpenTarget, host: BackendH
+     ...active, target,
+-    prefs: options.prefs ?? (host.dataDir === undefined ? memoryCodexPrefs() : fileCodexPrefs(host.dataDir, host.debug)),
++    prefs: options.prefs ?? memoryCodexPrefs(),
+     host: { debug: host.debug, locale: host.locale, sandboxAvailable: host.sandboxAvailable, mcpServers: host.mcpServers },
+diff --git a/src/backends/codex/catalog.ts b/src/backends/codex/catalog.ts
+index cc7277c..ee5f08e 100644
+--- a/src/backends/codex/catalog.ts
++++ b/src/backends/codex/catalog.ts
+@@ -56,4 +56,5 @@ export function createCodexCatalog(deps: CodexCatalogDeps): SessionCatalog {
+   return {
+-    deleteAction: 'archive',
+     ...(deps.snapshotKey === undefined ? {} : { snapshotKey: deps.snapshotKey }),
++    actions: () => ({ fork: true }),
++    listArchived(scope: SessionListScope) { return this.list({ ...scope, archived: true }) },
+     list(scope: SessionListScope = {}, onPartial?: (rows: readonly SessionSummary[]) => void) {
+@@ -69,3 +70,3 @@ export function createCodexCatalog(deps: CodexCatalogDeps): SessionCatalog {
+         const used = deps.lastUsed?.()
+-        const params = { sortKey: 'recency_at', sortDirection: 'desc', archived: false, modelProviders: [], ...(cwd === undefined ? {} : { cwd }) }
++        const params = { sortKey: 'recency_at', sortDirection: 'desc', archived: scope.archived === true, modelProviders: [], ...(cwd === undefined ? {} : { cwd }) }
+         const publish = (): void => {
+@@ -138,8 +139,7 @@ export function createCodexCatalog(deps: CodexCatalogDeps): SessionCatalog {
+     rename: (threadId, name, cwd) => borrow(cwd, async hub => { await hub.call(CLIENT.threadNameSet, { threadId, name }) }),
++    archive: (threadId, archived, cwd) => borrow(cwd, async hub => {
++      await hub.call(archived ? CLIENT.threadArchive : 'thread/unarchive', { threadId })
++    }),
+     delete: (threadId, cwd) => borrow(cwd, async hub => {
+-      try { await hub.call(CLIENT.threadArchive, { threadId }) }
+-      catch (error) {
+-        if (rpcCode(error) === RPC_ERROR.invalidRequest && /active.*worker/iu.test(error instanceof Error ? error.message : '')) throw new Error(codexText('codex-archive-busy'))
+-        throw error
+-      }
++      await hub.call('thread/delete', { threadId })
+     }),
+diff --git a/src/backends/codex/manifest.ts b/src/backends/codex/manifest.ts
+index a4f8275..41f2da5 100644
+--- a/src/backends/codex/manifest.ts
++++ b/src/backends/codex/manifest.ts
+@@ -44,5 +44,5 @@ export const manifest: BackendManifest = {
+     'native', 'commands', 'workingActivity', 'subagents', 'goals', 'tasks', 'images',
+-    'transcript', 'color', 'fork', 'rewind', 'sideQuery', 'permissions', 'questions',
++    'transcript', 'color', 'fork', 'rewind', 'permissions', 'questions',
+     'pendingRetraction', 'diagnostics', 'models', 'effort', 'modes', 'compact',
+-    'context', 'account', 'mcp', 'rename', 'init', 'auth', 'channels', 'inventory',
++    'context', 'account', 'mcp', 'rename', 'auth', 'channels', 'inventory',
+   ],
+diff --git a/src/backends/codex/modes.ts b/src/backends/codex/modes.ts
+index 1d066f6..944057c 100644
+--- a/src/backends/codex/modes.ts
++++ b/src/backends/codex/modes.ts
+@@ -29,5 +29,3 @@ export const CODEX_MODE_PARAMS: Readonly<Record<CodexModeId, { readonly approval
+ export function codexModeParams(id: CodexModeId, sandboxAvailable?: boolean): typeof CODEX_MODE_PARAMS[CodexModeId] {
+-  return id === 'auto' && sandboxAvailable === false
+-    ? { approvalPolicy: 'untrusted', sandbox: 'danger-full-access' }
+-    : CODEX_MODE_PARAMS[id]
++  return CODEX_MODE_PARAMS[id]
+ }
+diff --git a/src/backends/codex/prefs.ts b/src/backends/codex/prefs.ts
+index 8a3d6cf..1ab29b0 100644
+--- a/src/backends/codex/prefs.ts
++++ b/src/backends/codex/prefs.ts
+@@ -100,10 +100,4 @@ function forgotten(current: CodexPrefsData, threadId: string): CodexPrefsData {
+
+-/** Per-field start overrides: explicit prefs > config/read > defaults, plus
+- * the host's MCP servers as per-key overrides (the user's others stay).
+- * An unreadable config is not evidence that a user has no configuration. */
+ export function resolveCodexStartOptions(prefs: CodexPrefsData, config?: Rec, sandboxAvailable?: boolean, mcpServers?: readonly HostMcpServer[]): Rec {
+   const mode = prefs.mode === undefined ? undefined : codexModeParams(prefs.mode, sandboxAvailable)
+-  const defaults = CODEX_MODE_PARAMS[sandboxAvailable === false ? 'full-access' : DEFAULT_CODEX_MODE]
+-  // Native named profiles are an explicit choice, not missing sandbox config.
+-  const nativeProfile = sandboxAvailable === false && config?.default_permissions != null
+   const threadConfig: Record<string, unknown> = prefs.effort === undefined ? {} : { model_reasoning_effort: prefs.effort }
+@@ -116,4 +110,4 @@ export function resolveCodexStartOptions(prefs: CodexPrefsData, config?: Rec, sa
+   return {
+-    ...(mode !== undefined ? { approvalPolicy: mode.approvalPolicy } : config !== undefined && !nativeProfile && config.approval_policy == null ? { approvalPolicy: defaults.approvalPolicy } : {}),
+-    ...(mode !== undefined ? { sandbox: mode.sandbox } : config !== undefined && !nativeProfile && config.sandbox_mode == null ? { sandbox: defaults.sandbox } : {}),
++    ...(mode !== undefined ? { approvalPolicy: mode.approvalPolicy } : {}),
++    ...(mode !== undefined ? { sandbox: mode.sandbox } : {}),
+     ...(prefs.model === undefined ? {} : { model: prefs.model }),
+diff --git a/src/backends/codex/session/approvals.ts b/src/backends/codex/session/approvals.ts
+index eb44acf..7b84b58 100644
+--- a/src/backends/codex/session/approvals.ts
++++ b/src/backends/codex/session/approvals.ts
+@@ -371,3 +371,3 @@ export function createApprovalBridge(deps: ApprovalBridgeDeps) {
+     const pick = (predicate: (choice: Choice) => boolean): Choice | undefined => entry.choices!.find(predicate)
+-    const reject = pick(choice => choice.option.kind === 'reject')
++    const reject = pick(choice => choice.option.kind === 'reject' && (decision.kind !== 'reject' || decision.optionId === undefined || choice.option.id === decision.optionId))
+     const answer = (choice: Choice | undefined, outcome: PermissionOutcome): void => {
+@@ -381,3 +381,3 @@ export function createApprovalBridge(deps: ApprovalBridgeDeps) {
+       case 'allow-once':
+-        answer(pick(choice => choice.option.kind === 'allow-once') ?? reject, 'allow-once')
++        answer(pick(choice => choice.option.kind === 'allow-once' && (decision.optionId === undefined || choice.option.id === decision.optionId)) ?? reject, 'allow-once')
+         return
+diff --git a/src/backends/codex/session/controls.ts b/src/backends/codex/session/controls.ts
+index 01ab180..7e15189 100644
+--- a/src/backends/codex/session/controls.ts
++++ b/src/backends/codex/session/controls.ts
+@@ -12,3 +12,2 @@ import type { ItemContext } from '../translate/items.js'
+ import type { SettingsSnapshot } from '../translate/live.js'
+-import { CODEX_INIT_PROMPT } from './prompts.js'
+
+@@ -250,3 +249,2 @@ export function createCodexControls(deps: ControlsDeps) {
+     },
+-    init: { run: () => deps.submitText(CODEX_INIT_PROMPT) },
+   }
+diff --git a/src/backends/codex/session/session.ts b/src/backends/codex/session/session.ts
+index 08f29a8..41467b3 100644
+--- a/src/backends/codex/session/session.ts
++++ b/src/backends/codex/session/session.ts
+@@ -45,6 +45,3 @@ import { createCodexInventory } from './inventory.js'
+ import { createCodexCommands } from './commands.js'
+-import { createPlanReview, PLAN_IMPLEMENTATION_PROMPT } from './plan-review.js'
+-import { PLAN_CLEAR_CONTEXT_PREFIX } from './prompts.js'
+ import { createToolOutputBuffer } from './tool-output.js'
+-import { createCodexSideQuery } from './side-query.js'
+ import { createCodexActivity } from './activity.js'
+@@ -207,3 +204,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+   let lastDiff: string | undefined
+-  let lastPlan: string | undefined
+   let bubblewrapWarned = deps.doctor?.bubblewrapMissing === true
+@@ -292,3 +288,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+   })
+-  const sideQueries = createCodexSideQuery({ hub, settings, cwd: opened.cwd, clock, threadId: () => threadId, closed: () => disposing || permanentlyLost, debug })
+   const noteReviewStarted = (id: string): void => {
+@@ -314,14 +309,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+   })
+-  const planReview = createPlanReview({
+-    emit: events => emit(events, 'sync', true),
+-    implement: async () => {
+-      await controls.capabilities.modes!.set(settings.permissionMode ?? DEFAULT_CODEX_MODE)
+-      await submitText(PLAN_IMPLEMENTATION_PROMPT)
+-    },
+-    clearContext: async plan => {
+-      await controls.capabilities.modes!.set(settings.permissionMode ?? DEFAULT_CODEX_MODE)
+-      await clearContext(plan)
+-    },
+-    followup: submitText,
+-  })
+   const authBridge = deps.auth === undefined ? undefined : createCodexAuthCapability(deps.auth, events => emit(events, 'sync', true))
+@@ -363,50 +346,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+
+-  async function clearContext(plan: string): Promise<void> {
+-    const response = rec(await hub.call(CLIENT.threadStart, { cwd: opened.cwd, ...resumeOverrides() })) ?? {}
+-    const next = openedThread(response, opened.cwd, deps.host.sandboxAvailable)
+-    if (next.threadId === '') throw new Error(codexText('codex-open-failed', { err: 'no thread id' }))
+-    const previous = threadId
+-    approvals.withdrawAll()
+-    asyncQuestions.withdraw()
+-    authBridge?.withdrawAll()
+-    output.close()
+-    for (const unroute of childRoutes.values()) unroute()
+-    childRoutes.clear()
+-    detach?.()
+-    threadId = next.threadId
+-    ref = { backendId: CODEX_BACKEND_ID, sessionId: threadId }
+-    activity.reset()
+-    goals.reset()
+-    tasks.reset()
+-    subagents.reset()
+-    sideQueries.reset()
+-    seenTurns.clear()
+-    reconnectHeld.length = 0
+-    rejoining = false
+-    ctx.turn = 0
+-    ctx.turnId = ''
+-    ctx.step = 0
+-    ctx.turnOpen = false
+-    ctx.stepOpen = false
+-    ctx.attempt = undefined
+-    ctx.openTools.clear()
+-    ctx.anchorTurns.clear()
+-    ctx.turnUsage = undefined
+-    ctx.compactionSeen = false
+-    lastDiff = undefined
+-    lastPlan = undefined
+-    history.reset({ initialTurnsPage: { data: [], nextCursor: null } })
+-    replayHistory = []
+-    settings.collaborationMode = rec(next.collaborationMode)
+-    settings.modeId = next.permissionMode
+-    live = createLiveTranslator(ctx, settings, deps.host.sandboxAvailable)
+-    detach = hub.attach(threadId, sink!)
+-    deps.prefs.write({ lastSession: threadId })
+-    deps.prefs.touch(threadId)
+-    emit([{ type: 'session.reset', trigger: 'clear-context' }, { type: 'session.ready', sessionId: threadId, cwd: opened.cwd, model: settings.model, permissionMode: settings.modeId }])
+-    try { await hub.call(CLIENT.threadUnsubscribe, { threadId: previous }) }
+-    catch (error) { debug(`codex: old thread unsubscribe failed (${errorText(error)})`) }
+-    await submitText(`${PLAN_CLEAR_CONTEXT_PREFIX}\n\n${plan}`)
+-  }
+-
+   sink = {
+@@ -457,3 +392,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+           before.push({ type: 'session.status', status: 'running' })
+-          lastPlan = undefined
+           break
+@@ -482,3 +416,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+         const itemId = str(item?.id)
+-        if (item?.type === 'plan') lastPlan = str(item.text)
+         if (itemId !== undefined) approvals.itemCompleted(itemId)
+@@ -493,3 +426,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+         if (activeTurnId !== undefined && input.activeTurnId !== activeTurnId) seenOf(activeTurnId).ended = true
+-        if (str(turn?.status) === 'completed' && settings.modeId === 'plan' && lastPlan !== undefined && approvals.size === 0 && !input.busy()) planReview.offer(str(turn?.id) ?? ctx.turnId, lastPlan)
+         return
+@@ -514,3 +446,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+       tasks.reset()
+-      sideQueries.reset()
+       permanentlyLost = permanent
+@@ -520,3 +451,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+       activity.reset()
+-      planReview.withdraw()
+       output.flush()
+@@ -758,3 +688,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+
+-      sideQuery: sideQueries.capability,
+       ...(authBridge === undefined ? {} : { auth: authBridge.capability }),
+@@ -769,4 +698,3 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+           if (asyncQuestions.owns(requestId)) { asyncQuestions.respond(requestId, answers); return }
+-          if (planReview.owns(requestId)) planReview.respond(requestId, answers)
+-          else approvals.respondQuestion(requestId, answers)
++          approvals.respondQuestion(requestId, answers)
+         },
+@@ -775,4 +703,3 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+           if (asyncQuestions.owns(requestId)) { asyncQuestions.cancel(requestId); return }
+-          if (planReview.owns(requestId)) planReview.cancel(requestId)
+-          else approvals.cancelQuestion(requestId)
++          approvals.cancelQuestion(requestId)
+         },
+@@ -810,3 +737,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+       if (permanentlyLost) return Promise.reject(new Error(codexText('codex-connection-failed', { err: '' })))
+-      planReview.withdraw()
+       return commands.submit(next, placement).then(async result => {
+@@ -831,3 +757,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+         authBridge?.dispose()
+-        planReview.withdraw()
+         output.close()
+@@ -839,3 +764,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+         subagents.close()
+-        sideQueries.close()
+         const busy = input.busy()

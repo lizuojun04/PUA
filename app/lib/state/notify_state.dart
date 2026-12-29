@@ -14,7 +14,6 @@ import '../phone/phone_approval.dart';
 import '../pets/pet_signals.dart' show petHearAlert, petOnScreenProvider;
 import 'app_info.dart';
 import 'bots_state.dart';
-import 'chat_state.dart';
 import 'connection_state.dart';
 import 'hosts_state.dart';
 import 'phone_turn_end.dart';
@@ -25,7 +24,6 @@ export '../notify/chat_alerts.dart';
 export '../notify/notify_channel.dart';
 
 final notifyChannelProvider = Provider<NotifyChannel>((ref) => NotifyChannel());
-
 
 class NotifyPrefs {
   const NotifyPrefs({
@@ -119,8 +117,7 @@ class NotifyPrefsController extends Notifier<NotifyPrefs> {
     state = apply(state);
     try {
       await (await SharedPreferences.getInstance()).setBool(key, value);
-    } catch (_) {
-    }
+    } catch (_) {}
   }
 
   Future<void> setEnabled(bool v) => _save(_keys.enabled, v, (s) => s.copyWith(enabled: v));
@@ -136,7 +133,6 @@ final notifyPrefsProvider = NotifierProvider<NotifyPrefsController, NotifyPrefs>
 final notifySystemStatusProvider = FutureProvider<NotifySystemStatus>(
   (ref) => ref.watch(notifyChannelProvider).status(),
 );
-
 
 class FlagController extends Notifier<bool> {
   FlagController(this._initial);
@@ -176,7 +172,6 @@ final viewedChatProvider = Provider<ChatTarget?>((ref) {
   if (session == null) return null;
   return (host: ref.watch(activeHostProvider), sessionId: session);
 });
-
 
 final alertSourceFactoryProvider = Provider<AlertSource Function(HostConnection connection)>(
   (ref) =>
@@ -449,9 +444,7 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
   void _attach(HostRef host, HostConnection? connection) {
     final current = _trackers[host];
     if (current != null && identical(current.$1, connection)) return;
-    if (current != null &&
-        connection != null &&
-        identical(current.$1.client, connection.client)) {
+    if (current != null && connection != null && identical(current.$1.client, connection.client)) {
       _trackers[host] = (connection, current.$2);
       return;
     }
@@ -487,8 +480,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       onRequestEpochChanged: (host) {
         if (attached()) _cancelPhonePrompt(host: host);
       },
-      skipApproval: (sessionId) =>
-          attached() && scope.exists(chatProvider(sessionId)) && scope.read(chatProvider(sessionId)).autoApprove,
       announceDelay: timing.announce,
       reconcileDelay: timing.reconcile,
     );

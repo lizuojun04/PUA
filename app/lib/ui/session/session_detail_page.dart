@@ -9,7 +9,6 @@ import '../../l10n/l10n.dart';
 import '../../state/adaptive_layout_state.dart';
 import '../../state/agents_state.dart';
 import '../../state/agent_workspace.dart';
-import '../../state/app_notes.dart';
 import '../../state/chat_reveal.dart';
 import '../../state/chat_state.dart';
 import '../../state/session_hub.dart';
@@ -56,13 +55,7 @@ import 'session_tab.dart';
 
 export 'session_tab.dart';
 
-enum SessionDetailMode {
-  page,
-
-  panel,
-
-  sheet,
-}
+enum SessionDetailMode { page, panel, sheet }
 
 class _DetailItems<T extends ChatItem> {
   _DetailItems(Iterable<T> source) : items = List.unmodifiable(source);
@@ -700,7 +693,6 @@ class GlassSegments extends StatelessWidget {
   }
 }
 
-
 class _Empty extends StatelessWidget {
   const _Empty(this.title, {this.icon = AppIcons.empty, this.tile, this.message});
 
@@ -745,7 +737,6 @@ class _Note extends StatelessWidget {
 
 EdgeInsets _listPadding(BuildContext context) =>
     EdgeInsets.fromLTRB(0, 4, 0, MediaQuery.paddingOf(context).bottom + 24);
-
 
 class TrajectoryTab extends ConsumerWidget {
   const TrajectoryTab({super.key, required this.sessionId});
@@ -798,7 +789,7 @@ class TrajectoryTab extends ConsumerWidget {
                 final prompt => _TurnCard(
                   sessionId: sessionId,
                   trace: trace,
-                  prompt: prompt == null ? null : withoutAppNotes(prompt.text),
+                  prompt: prompt?.text,
                   onOpen: openingPrompts != null || prompt == null ? null : () => open(prompt),
                   tools: tools,
                   skew: skew,
@@ -1024,7 +1015,6 @@ class _TurnCardState extends State<_TurnCard> {
   }
 }
 
-
 class ChangesTab extends ConsumerStatefulWidget {
   const ChangesTab({super.key, required this.sessionId});
 
@@ -1128,7 +1118,6 @@ class ChangesList extends StatelessWidget {
     );
   }
 }
-
 
 IconData goalIcon(SessionGoal goal) => goalPhaseIcon(goal.phase);
 
@@ -1336,7 +1325,6 @@ class _TodoRow extends StatelessWidget {
   }
 }
 
-
 class ContextTab extends ConsumerWidget {
   const ContextTab({super.key, required this.sessionId});
 
@@ -1436,7 +1424,6 @@ class ContextTab extends ConsumerWidget {
   }
 }
 
-
 class JobsTab extends ConsumerWidget {
   const JobsTab({super.key, required this.sessionId});
 
@@ -1460,7 +1447,6 @@ class JobsTab extends ConsumerWidget {
     };
   }
 }
-
 
 class SubagentsTab extends ConsumerWidget {
   const SubagentsTab({super.key, required this.sessionId});

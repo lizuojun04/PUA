@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { workspaceFiles } from './workspace.js';
 import { BadAnswer } from './asks.js';
 import { AgentError } from './hub.js';
@@ -18,7 +18,12 @@ const folderOf = cwd => (cwd === '~' ? homedir() : cwd?.startsWith('~/') ? join(
 
 function targetOf(raw) {
   if (!raw || !TARGET_KINDS.has(raw.kind)) throw bad('target.kind must be create or resume');
-  if (raw.kind === 'create') return { kind: 'create', cwd: folderOf(str(raw.cwd)) || homedir() };
+  if (raw.kind === 'create') {
+    const dirs = raw.additionalDirectories;
+    if (dirs !== undefined && (!Array.isArray(dirs) || !dirs.every(value => typeof value === 'string' && isAbsolute(value) && !value.includes('\0'))))
+      throw bad('Additional directories must be absolute paths on this host');
+    return { kind: 'create', cwd: folderOf(str(raw.cwd)) || homedir(), ...(dirs?.length && { additionalDirectories: dirs }) };
+  }
   const sessionId = str(raw.sessionId, 512);
   if (!sessionId) throw bad('target.sessionId is required');
   const cwd = folderOf(str(raw.cwd));
@@ -27,9 +32,11 @@ function targetOf(raw) {
 
 function decisionOf(raw) {
   if (!raw || !DECISIONS.has(raw.kind)) throw bad('decision.kind must be allow-once, allow-always or reject');
-  if (raw.kind === 'reject') return { kind: 'reject', ...(str(raw.message) ? { message: raw.message } : {}) };
-  if (raw.kind === 'allow-always') return { kind: 'allow-always', ...(str(raw.optionId, 512) ? { optionId: raw.optionId } : {}) };
-  return { kind: 'allow-once' };
+  return {
+    kind: raw.kind,
+    ...(str(raw.optionId, 512) && { optionId: raw.optionId }),
+    ...(raw.kind === 'reject' && str(raw.message) && { message: raw.message }),
+  };
 }
 
 function taskIdOf(message) {
@@ -200,6 +207,11 @@ export function createAgentCommands(hub, {
         live: hub.liveSessions(),
       };
     },
+    'backend-plugin'(message) {
+      const backend = str(message.backend, 128);
+      if (!backend) throw bad('backend is required');
+      return hub.nativePlugin(backend, message.action, message.target);
+    },
     'backend-launch-args'(message) {
       const backend = str(message.backend, 128);
       if (!backend) throw bad('backend is required');
@@ -329,7 +341,7 @@ export function createAgentCommands(hub, {
       if (text === undefined || !clientMessageId) throw bad('input.text and input.clientMessageId are required');
       const placement = PLACEMENTS.has(message.placement) ? message.placement : 'turn';
       const images = message.input.images;
-      return hub.submit(str(message.key, 1024) ?? '', { text, clientMessageId, ...(images === undefined ? {} : { images }) }, placement);
+      return hub.submit(str(message.key, 1024) ?? '', { text, clientMessageId, ...(message.input.attachments !== undefined && { attachments: message.input.attachments }), ...(images === undefined ? {} : { images }) }, placement);
     },
     async cancel(message) {
       return hub.cancel(str(message.key, 1024) ?? '', message.cause === 'interrupt' ? 'interrupt' : 'user', cancelTargetOf(message.target));

@@ -37,7 +37,7 @@ async function fixture(t, submit) {
     async dispose() { session.status = 'disposed'; },
   };
   const hub = new AgentHub({ dataRoot: root, load: async () => ({
-    claudeBackend: { id: 'claude' }, codexBackend: { id: 'codex', open: async () => session }, ACP_PRESETS: [],
+    claudeBackend: { id: 'claude' }, codexBackend: { id: 'codex', catalog:{async rename(){},async delete(){}}, open: async () => session }, ACP_PRESETS: [],
   }) });
   t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
   const key = await hub.start({ backendId: 'codex', target: { kind: 'create', cwd: '/w' } });
