@@ -889,7 +889,8 @@ test(
     await send('%0', 'l');
     await expect('%0', 'Move to another agent');
     await expect('%0', 'Model & effort');
-    await expect('%0', 'Permission mode');
+    await expect('%0', 'Session mode');
+    assert.doesNotMatch(await screen('%0'), /Permission mode/);
     await send('%0', 'jjl');
     await expect('%0', 'Search this conversation');
     await send('%0', 'h');
