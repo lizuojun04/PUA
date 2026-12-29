@@ -4,9 +4,10 @@ import { expandTilde, readJsonQuiet, isRecord, readTextQuiet } from '../../oauth
 import { sharedCodex, daemonEnv } from '../../codex-runtime.js';
 import { inspectCodex } from '../../codex-maintenance.js';
 import { codexImage, codexPreview } from '../../codex-preview.js';
+import { catalog } from './plugins.js';
 
 export const policy = {
-  nativePlugins: { prefix: ['plugin'], verbs: {
+  nativePlugins: { prefix: ['plugin'], catalog, verbs: {
     list: ['list'], install: ['add', '{target}'], uninstall: ['remove', '{target}'],
     'marketplace-list': ['marketplace', 'list'],
     'marketplace-add': ['marketplace', 'add', '{target}'],

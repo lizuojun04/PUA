@@ -74,6 +74,36 @@ test('each bundled harness owns its catalog, channels, installation and MCP entr
 for (const base of [desktop, embedded]) {
   const { AgentHub } = await import(join(base, 'lib/agents/hub.js'));
   const label = base === desktop ? 'desktop' : 'embedded';
+  test(label + ' only shares in-flight catalogs for the requested adapter and scope', async t => {
+    const root = fixture(t);
+    install(root, 'books', { entry: 'adapter.mjs' }, `
+      let count = 0;
+      export const policy = {
+        nativePlugins: { prefix: [], verbs: { list: ['--version'] }, catalog: {
+          all: async read => {
+            const version = ++count;
+            await read(['-p', 'true']);
+            return { rows: [{ value: 'all-' + version }] };
+          },
+          local: async () => ({ rows: [{ value: 'local' }] }),
+        } },
+      };
+      export function create({ id, name }) {
+        return { id, descriptor: { label: name },
+          detect: async () => ({ installed:true, executablePath:process.execPath }),
+          open() {} };
+      }`);
+    const hub = new AgentHub({ dataRoot: root, load: async () => ({}) });
+    t.after(() => hub.dispose());
+    const id = 'plugin:books';
+    const [row] = await hub.list();
+    assert.deepEqual(row.features.nativePlugins[0].catalog, ['all', 'local']);
+    const list = async scope => (await hub.nativePlugin(id, 'list', undefined, scope)).rows[0].value;
+    await assert.rejects(list('constructor'), { code:'unsupported' });
+    assert.deepEqual(await Promise.all(['all', 'local', 'all'].map(list)), ['all-1', 'local', 'all-1']);
+    assert.equal(await list('all'), 'all-2');
+  });
+
   test(label + ' discovers an ACP distribution and isolates incompatible, duplicate and broken entries', async t => {
     const root = fixture(t);
     const acp = { command: 'fixture-command-not-installed', args: ['acp'] };

@@ -7,7 +7,7 @@ import { AgentError } from './errors.js';
 import { launchableFromFile } from './login-process.js';
 
 const run = promisify(execFile);
-const outputMiB = 16;
+const plain = text => cleanAgentDiagnostic(stripVTControlCharacters(text)).trim();
 
 export function pluginManager(spec, path, env) {
   if (!spec || !path) return;
@@ -16,8 +16,35 @@ export function pluginManager(spec, path, env) {
       launchableFromFile(fallbackLocateExecutable(spec.program, {env})?.executablePath)
     : launchableFromFile(path);
   if (!command) return;
+  async function invoke(argv, { structured, fullCatalog }) {
+    const maxMiB = structured ? 32 : 16;
+    const args = [...command.slice(1), ...spec.prefix, ...argv];
+    try {
+      return await run(command[0], args, {
+        env: spec.extraBin ? { ...env, PATH: [env.PATH, spec.extraBin].filter(Boolean).join(':') } : env,
+        cwd: env.HOME,
+        timeout: fullCatalog ? 10 * 60_000 : 120_000,
+        maxBuffer: maxMiB * 1024 * 1024,
+      });
+    } catch (error) {
+      if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
+        throw new AgentError('plugin-failed', `Plugin command output exceeds ${maxMiB} MiB`);
+      if (error.killed) throw new AgentError('plugin-failed', 'Plugin command timed out');
+      throw new AgentError('plugin-failed', plain(error.stderr || (!structured && error.stdout) || 'Plugin command failed'));
+    }
+  }
   return {
-    actions: Object.entries(spec.verbs).map(([id, argv]) => ({ id, needsTarget: argv.includes('{target}') })),
+    actions: Object.entries(spec.verbs).map(([id, argv]) => ({
+      id, needsTarget: argv.includes('{target}'),
+      ...(id === 'list' && spec.catalog && { catalog: spec.catalog.local ? ['all', 'local'] : ['all'] }),
+    })),
+    async catalog(scope) {
+      return spec.catalog[scope](async argv => {
+        const { stdout, stderr } = await invoke(argv, { structured: true, fullCatalog: scope === 'all' });
+        try { return { data: JSON.parse(stdout), stderr }; }
+        catch { throw new AgentError('plugin-failed', 'Invalid plugin catalog'); }
+      });
+    },
     async execute(action, target) {
       if (!Object.hasOwn(spec.verbs, action)) throw new AgentError('unsupported', 'Unsupported plugin action');
       const argv = spec.verbs[action];
@@ -25,21 +52,9 @@ export function pluginManager(spec, path, env) {
         if (typeof target !== 'string' || !target.trim() || /^-|\p{Cc}/u.test(target.trim()))
           throw new AgentError('bad-request', 'A valid target is required');
       }
-      const args = [...command.slice(1), ...spec.prefix, ...argv.map(arg => arg === '{target}' ? target.trim() : arg)];
-      try {
-        const { stdout, stderr } = await run(command[0], args, {
-          env: spec.extraBin ? { ...env, PATH: [env.PATH, spec.extraBin].filter(Boolean).join(':') } : env,
-          cwd: env.HOME,
-          timeout: 120_000,
-          maxBuffer: outputMiB * 1024 * 1024,
-        });
-        return {output: cleanAgentDiagnostic(stripVTControlCharacters(stdout || stderr)).trim()};
-      } catch (error) {
-        if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
-          throw new AgentError('plugin-failed', `Plugin command output exceeds ${outputMiB} MiB`);
-        throw new AgentError('plugin-failed', cleanAgentDiagnostic(stripVTControlCharacters(
-          error.stderr || error.stdout || 'Plugin command failed')).trim());
-      }
+      const args = argv.map(arg => arg === '{target}' ? target.trim() : arg);
+      const { stdout, stderr } = await invoke(args, { fullCatalog: action === 'list' && !!spec.catalog });
+      return { output: plain(stdout || stderr) };
     },
   };
 }

@@ -8,6 +8,7 @@ import { apiKeys, mcpService, mcpForm } from './provider-tools.js';
 import { connectorIds } from '../managed/connector-packages.js';
 import { grouped, cancel, items, option } from './ui.js';
 import { update } from './config.js';
+import { pluginCatalog } from './plugin-catalog.js';
 import { installation } from './installation.js';
 
 export async function launchArgs(app, backend) {
@@ -158,7 +159,8 @@ async function agentAction(app, b, list, choice) {
     case 'plugins': {
       const rows = b.features.nativePlugins.map(verb =>
         option(verb.id[0].toUpperCase() + verb.id.slice(1).replaceAll('-', ' '), verb));
-      return ui.menu(b.label + ' · Native plugins', rows, async ({ id: action, needsTarget }) => {
+      return ui.menu(b.label + ' · Native plugins', rows, async ({ id: action, needsTarget, catalog }) => {
+        if (catalog) return pluginCatalog(app, b, catalog);
         let target;
         if (needsTarget) {
           target = await ui.prompt(b.label + ' · ' + action + ' · Target');

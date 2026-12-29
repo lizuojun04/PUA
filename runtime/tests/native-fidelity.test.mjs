@@ -36,6 +36,41 @@ test('native plugin verbs are adapter-owned and arguments stay literal', async t
   await assert.rejects(manager.execute('install', '--help'), { code: 'bad-request' });
 });
 
+test('Codex plugin catalogs keep native IDs, recognize partial results and query local markets separately', async t => {
+  const dir = fixture(t);
+  const path = join(dir, 'codex');
+  const { policy } = await import('../agent-host/lib/agents/harnesses/codex/adapter.js');
+  const opaque = 'app-' + 'a'.repeat(32);
+  writeFileSync(path, `#!/usr/bin/env node
+    const args = process.argv.slice(2).join(' ');
+    const entry = {pluginId:'mail@work',name:'mail',installed:true,enabled:true,
+      marketplaceName:'work',version:'1.0',source:{id:'app-mail'}};
+    if (args === 'plugin marketplace list --json') {
+      console.log(JSON.stringify({marketplaces:[{name:'work'}]}));
+    } else if (args === 'plugin list --json --available --marketplace work') {
+      console.error('failed to clean up stale arg0 dirs');
+      console.log(JSON.stringify({installed:[entry],available:[]}));
+    } else if (args === 'plugin list --json --available') {
+      console.error('Warning: failed to list remote marketplace plugins');
+      console.log(JSON.stringify({installed:[{...entry,enabled:false}],
+        available:[{name:'${opaque}',pluginId:'${opaque}@work',marketplaceName:'work'}]}));
+    } else process.exit(1);
+  `, { mode: 0o755 });
+  const manager = pluginManager(policy.nativePlugins, path, { ...process.env, HOME: dir });
+  assert.deepEqual(manager.actions.find(a => a.id === 'list').catalog, ['all', 'local']);
+  const full = await manager.catalog('all');
+  assert.match(full.warning, /partial/);
+  assert.deepEqual(full.rows.map(r => r.status), ['disabled', 'available']);
+  assert.equal(full.rows[1].label, 'app-aaaaaaaa…aaaa');
+  assert.equal(full.rows[1].value, opaque + '@work');
+  const local = await manager.catalog('local');
+  assert.equal(local.warning, undefined);
+  assert.deepEqual(local.rows, [{ label:'mail', value:'mail@work', status:'enabled',
+    marketplace:'work', version:'1.0', source:'app-mail' }]);
+  writeFileSync(path, '#!/bin/sh\necho not-json');
+  await assert.rejects(manager.catalog('all'), { code: 'plugin-failed', message: /Invalid plugin catalog/ });
+});
+
 test('native plugin lists preserve large multiline catalogs and report output overflow separately', async t => {
   const dir = fixture(t);
   const path = join(dir, 'catalog');

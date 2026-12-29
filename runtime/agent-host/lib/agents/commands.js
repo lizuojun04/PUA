@@ -210,7 +210,7 @@ export function createAgentCommands(hub, {
     'backend-plugin'(message) {
       const backend = str(message.backend, 128);
       if (!backend) throw bad('backend is required');
-      return hub.nativePlugin(backend, message.action, message.target);
+      return hub.nativePlugin(backend, message.action, message.target, message.catalog);
     },
     'backend-launch-args'(message) {
       const backend = str(message.backend, 128);

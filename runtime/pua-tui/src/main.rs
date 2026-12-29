@@ -13,6 +13,7 @@ mod interrupt;
 mod palette;
 mod panel_rows;
 mod panels;
+mod plugin_catalog;
 mod previews;
 mod progress;
 mod reading;

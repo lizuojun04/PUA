@@ -52,6 +52,11 @@ impl Menu {
         } else {
             self.edit.text.to_lowercase()
         };
+        if self.data["pluginCatalog"].is_object() {
+            self.matches = crate::plugin_catalog::matches(&self.data["rows"], &query);
+            self.select = 0;
+            return;
+        }
         self.matches = self.data["rows"]
             .as_array()
             .into_iter()
@@ -87,10 +92,11 @@ impl Menu {
         out.push(json!({"action":"menuSearch","menu":self.data["id"],"query":self.edit.text}));
     }
     fn update_rows(&mut self, v: &mut Value) {
-        let selected = self
-            .matches
-            .get(self.select)
-            .map(|&i| self.data["rows"][i]["value"].clone());
+        let catalog = self.data["pluginCatalog"].is_object();
+        let selected = self.matches.get(self.select).map(|&i| {
+            let row = &self.data["rows"][i];
+            (row["value"].clone(), catalog.then(|| row["source"].clone()))
+        });
         if self.data["remoteSearch"] == true {
             if v["query"] != self.edit.text {
                 return;
@@ -100,16 +106,19 @@ impl Menu {
             self.data["detail"] = v["detail"].take();
             self.detail = Default::default();
         } else {
+            if v["pluginCatalog"].is_object() {
+                self.data["pluginCatalog"] = v["pluginCatalog"].take();
+            }
             self.data["rows"] = v["sessionRows"].take();
         }
         self.data["loading"] = v["loading"].take();
         self.data["error"] = v["error"].take();
         self.filter();
-        if let Some(value) = selected
-            && let Some(pos) = self
-                .matches
-                .iter()
-                .position(|&i| self.data["rows"][i]["value"] == value)
+        if let Some((value, source)) = selected
+            && let Some(pos) = self.matches.iter().position(|&i| {
+                let row = &self.data["rows"][i];
+                row["value"] == value && source.as_ref().is_none_or(|s| row["source"] == *s)
+            })
         {
             self.select = pos;
         } else if let Some(index) = v["selected"].as_u64() {
@@ -569,6 +578,12 @@ impl State {
             if m.data["hive"].is_object() {
                 return;
             }
+            if m.data["pluginCatalog"].is_object() {
+                self.out.push(
+                    json!({"id": id, "plugin": m.data["rows"][index], "filter": m.edit.text}),
+                );
+                return;
+            }
             if m.data["sessions"] == true
                 || m.data["directory"] == true
                 || m.data["remoteSearch"] == true
@@ -745,6 +760,14 @@ impl State {
                     m.scroll = 0;
                     return;
                 }
+                Char('g' | 'G') if m.data["pluginCatalog"].is_object() => {
+                    m.select = if k.code == Char('g') {
+                        0
+                    } else {
+                        m.matches.len().saturating_sub(1)
+                    };
+                    return;
+                }
                 Char('g' | 'G') if m.view.is_some() => {
                     m.scroll = if k.code == Char('g') {
                         0
@@ -812,6 +835,9 @@ impl State {
             match k.code {
                 Char('c') if ctrl && self.head["status"] == "Waiting" => {
                     self.out.push(json!({"action":"stop"}))
+                }
+                Esc if m.data["pluginCatalog"].is_object() && !m.vim => {
+                    m.vim = true;
                 }
                 Esc if m.data["remoteSearch"] == true && !m.edit.text.is_empty() => {
                     m.edit = Edit::default();

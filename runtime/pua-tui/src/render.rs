@@ -617,6 +617,11 @@ impl State {
         let m = self.menu.as_mut().unwrap();
         self.hit.clear();
         self.placements.clear();
+        if m.data["pluginCatalog"].is_object() {
+            self.max_scroll = 0;
+            self.page = crate::plugin_catalog::draw(f, m, accent, &mut self.hit);
+            return;
+        }
         if m.data["hive"].is_object() {
             self.max_scroll = crate::hive::draw(f, m, accent, &mut self.hit);
             return;

@@ -255,6 +255,79 @@ fn menu_refresh_keeps_the_selected_filtered_row_and_vim_keys() {
 }
 
 #[test]
+fn plugin_catalog_search_tracks_ids_across_refresh_and_resize() {
+    let mut s = home();
+    let first = json!({"value":"日历@store","label":"日历","status":"enabled","version":"1.0",
+        "source":"private-long-source-id","marketplace":"store"});
+    let last = json!({"value":"mail@store","label":"Mail","status":"available","version":"2.0",
+        "source":"mail-source","marketplace":"store"});
+    s.receive(
+        json!({"menu":{"id":3,"title":"Sample · Plugins","loading":true,
+        "pluginCatalog":{"scope":"local","market":"store","installed":1},"rows":[first,last]}}),
+    )
+    .unwrap();
+    let text = rows(&screen(&mut s, 100, 15));
+    for field in [
+        "日",
+        "历",
+        "Mail",
+        "Enabled",
+        "Available",
+        "2.0",
+        "Local only",
+        "Loading full",
+    ] {
+        assert!(text.contains(field), "{text}");
+    }
+    assert!(!text.contains("@store") && !text.contains("private-long-source-id"));
+    assert_eq!(text.matches("store").count(), 1);
+    press(&mut s, Char('G'));
+    assert_eq!(s.menu.as_ref().unwrap().select, 1);
+    for c in "/STORE souRce".chars() {
+        press(&mut s, Char(c));
+    }
+    press(&mut s, Down);
+    press(&mut s, Esc);
+    let mut other = last.clone();
+    other["source"] = json!("other-source");
+    s.receive(
+        json!({"update":3,"loading":false,"pluginCatalog":{"scope":"all","installed":1},
+        "sessionRows":[other,first,last]}),
+    )
+    .unwrap();
+    assert_eq!(s.menu.as_ref().unwrap().select, 2);
+    assert!(rows(&screen(&mut s, 40, 9)).contains("h back"));
+    for width in [20, 34, 50, 83, 180] {
+        let layout = rows(&screen(&mut s, width, 6));
+        assert!(
+            layout.contains("Mail") && !layout.contains("Loading"),
+            "{layout}"
+        );
+    }
+    press(&mut s, Enter);
+    let result = s.out.last().unwrap();
+    assert_eq!(result["plugin"], last);
+    assert_eq!(result["filter"], "STORE souRce");
+}
+
+#[test]
+fn plugin_catalog_distinguishes_loading_errors_and_empty_search() {
+    let mut s = home();
+    s.receive(json!({"menu":{"id":5,"pluginCatalog":{},"loading":true,"rows":[]}}))
+        .unwrap();
+    assert!(rows(&screen(&mut s, 80, 10)).contains("Loading plugin catalog"));
+    press(&mut s, Char('/'));
+    press(&mut s, Char('z'));
+    s.receive(json!({"update":5,"pluginCatalog":{"scope":"local","installed":1},"loading":false,
+        "error":"Remote unavailable","sessionRows":[{"value":"a","label":"A","status":"disabled"}]}))
+        .unwrap();
+    let layout = rows(&screen(&mut s, 80, 10));
+    assert!(layout.contains("No matching plugins") && layout.contains("Remote unavailable"));
+    press(&mut s, Backspace);
+    assert!(rows(&screen(&mut s, 80, 10)).contains("Disabled"));
+}
+
+#[test]
 fn confirmation_tables_reflow_and_scroll_without_changing_the_default_choice() {
     let mut s = home();
     s.receive(json!({"menu":{

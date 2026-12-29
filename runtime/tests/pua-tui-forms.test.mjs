@@ -868,6 +868,86 @@ test('Host name in Settings edits the selected Host and leaves the SSH alias int
   assert.equal(app.link.alias, 'lab');
 });
 
+async function openCatalog(t, request) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const ui = fixture(request);
+  ui.app.agents[0].features = { nativePlugins: [{ id:'list', needsTarget:false, catalog:['all','local'] }] };
+  const run = agents(ui.app, 'codex').catch(e => e);
+  await ui.choose('Native plugins');
+  await ui.choose('List');
+  const dialog = ui.frames.find(frame => frame.menu?.pluginCatalog).menu;
+  assert.equal(dialog.loading, true);
+  return { ...ui, run, id: dialog.id };
+}
+
+test('slow plugin catalogs show local results, preserve the filter and refresh while inspecting details', async t => {
+  const full = Promise.withResolvers();
+  const requests = [];
+  const plugin = { label:'Mail', value:'mail@work', status:'enabled', marketplace:'work', version:'1', source:'a-long-id' };
+  const { app, frames, id, current, back, run } = await openCatalog(t, async req => {
+    requests.push(req.catalog);
+    return req.catalog === 'local' ? { rows:[plugin] } : full.promise;
+  });
+  assert.deepEqual(requests, ['all']);
+  t.mock.timers.tick(2500);
+  await tick();
+  assert.deepEqual(requests, ['all','local']);
+  assert.deepEqual(frames.at(-1).pluginCatalog, { scope:'local', installed:1, market:'work' });
+  assert.equal(frames.at(-1).loading, true);
+  await app.input({ id, plugin, filter:'mail' });
+  await tick();
+  assert.equal(current().title, 'Mail');
+  assert.deepEqual(current().detailTable.at(-1), ['Source','a-long-id']);
+  full.resolve({ rows:[{ ...plugin, source:'second', status:'available' }, plugin] });
+  await tick();
+  assert.equal(current().title, 'Mail');
+  await back();
+  assert.equal(current().selected, 1);
+  assert.equal(current().value, 'mail');
+  assert.equal(current().loading, false);
+  assert.deepEqual(current().pluginCatalog, { scope:'all', installed:1, market:'work' });
+  assert.deepEqual(current().rows.map(r => r.label), ['Mail · second', 'Mail · ong-id']);
+  await back();
+  await back();
+  await back();
+  assert.equal(await run, cancel);
+});
+
+test('full plugin results win over late local data and closed catalogs cannot update the next menu', async t => {
+  const full = Promise.withResolvers();
+  const local = Promise.withResolvers();
+  const { app, frames, id, current, choose, back } = await openCatalog(t, req =>
+    req.catalog === 'all' ? full.promise : local.promise);
+  t.mock.timers.tick(2500);
+  full.resolve({ rows:[], warning:'Partial results' });
+  await tick();
+  local.resolve({ rows:[{label:'late'}] });
+  await tick();
+  assert.equal(frames.at(-1).pluginCatalog.scope,'all');
+  assert.equal(frames.at(-1).error,'Partial results');
+  await app.input({ id, cancel:true });
+  await tick();
+  const next = Promise.withResolvers();
+  app.link.call = () => next.promise;
+  await choose('List');
+  await back();
+  next.resolve({ rows:[] });
+  await tick();
+  assert.equal(current().title, 'Codex · Native plugins');
+});
+
+test('plugin request failures keep local rows and surface the remote error', async t => {
+  const { frames } = await openCatalog(t, async req => {
+    if (req.catalog === 'all') throw Error('Remote failed');
+    return { rows:[{label:'local',status:'disabled'}] };
+  });
+  const update = frames.at(-1);
+  assert.equal(update.loading,false);
+  assert.equal(update.error,'Remote failed');
+  assert.equal(update.pluginCatalog.scope,'local');
+  assert.equal(update.sessionRows[0].label,'local');
+});
+
 test('native plugin actions keep Host order and ids, and only submit confirmed targets', async () => {
   const calls = [];
   const { app, current, choose, answer, back } = fixture(async request => {

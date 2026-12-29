@@ -131,6 +131,7 @@ export class AgentHub {
   #detectSeq = new Map();
   #querying = new Set();
   #catalogs = new Map();
+  #pluginLists = new Map();
   catalogs = new SessionCatalogs((backend, cwd, onCached) =>
     this.sessions(backend, { cwd, cached: true, onCached }));
   #listeners = new Set();
@@ -651,7 +652,7 @@ export class AgentHub {
     return backends;
   }
 
-  async nativePlugin(id, action, target) {
+  async nativePlugin(id, action, target, catalog) {
     this.#checkEnabled(id);
     this.#available(id);
     const row = (await this.list({only:[id]})).find(row => row.id === id);
@@ -659,7 +660,15 @@ export class AgentHub {
     const manager = pluginManager(this.#registry.policy(id).nativePlugins, row.executablePath,
       this.#privateEnv(id, this.#cliEnv.cachedEnv()));
     if (!manager) throw new AgentError('not-installed', 'Plugin manager unavailable');
-    return manager.execute(action, target);
+    if (catalog === undefined) return manager.execute(action, target);
+    if (action !== 'list' || !manager.actions.find(item => item.id === action)?.catalog?.includes(catalog))
+      throw new AgentError('unsupported', 'Unsupported plugin catalog');
+    const key = id + '/' + catalog;
+    if (!this.#pluginLists.has(key)) {
+      const pending = manager.catalog(catalog).finally(() => this.#pluginLists.delete(key));
+      this.#pluginLists.set(key, pending);
+    }
+    return this.#pluginLists.get(key);
   }
 
   async launchArgs(backendId, args) {
