@@ -83,7 +83,6 @@ function shellSummary(text) {
       finishCommand(';');
       if (row) rows.push(row);
       row = '';
-      if (rows.length > 3) break;
       for (const delimiter of documents) {
         while (i < text.length) {
           const start = i + 1,

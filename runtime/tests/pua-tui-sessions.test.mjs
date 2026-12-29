@@ -573,6 +573,10 @@ test('shell trees hide arguments, redirections, embedded scripts and comments', 
     ],
     ["python -c 'one;\ntwo' | sed 's/x/y/'\ncat <<-END\n\tprivate\n\tEND\nls", ['python | sed', 'cat', 'ls']],
     ['git add file && git commit -m "do not show" ; cargo build', ['git add && git commit ; cargo build']],
+    [
+      "git status && git diff | head\ncargo check\nnpm test\npwd\ncat <<'END'\nprivate\nEND\nls | sort\n",
+      ['git status && git diff | head', 'cargo check', 'npm test', 'pwd', 'cat', 'ls | sort'],
+    ],
   ]) {
     const callId = String(log.rows.length);
     log.apply({ events: [{ type: 'tool.call', name: 'shell', argsJson: JSON.stringify({ command }), callId }] });
