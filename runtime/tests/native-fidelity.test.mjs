@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -34,6 +34,36 @@ test('native plugin verbs are adapter-owned and arguments stay literal', async t
   await assert.rejects(manager.execute('install'), { code: 'bad-request' });
   await assert.rejects(manager.execute('uninstall', id), { code: 'unsupported' });
   await assert.rejects(manager.execute('install', '--help'), { code: 'bad-request' });
+});
+
+test('native plugin lists preserve large multiline catalogs and report output overflow separately', async t => {
+  const dir = fixture(t);
+  const path = join(dir, 'catalog');
+  writeFileSync(path, `#!/usr/bin/env node
+    process.stdout.write(process.argv[2] === 'large' ? 'x'.repeat(17 * 1024 * 1024)
+      : 'plugin entry\\n'.repeat(100000) + 'last entry\\n');
+  `, { mode: 0o755 });
+  const manager = pluginManager({ prefix: [], verbs: { list: ['list'], large: ['large'] } }, path, { ...process.env, HOME: dir });
+  const { output } = await manager.execute('list');
+  assert.equal(output.split('\n').length, 100001);
+  assert.ok(output.endsWith('\nlast entry'));
+  await assert.rejects(manager.execute('large'), { code: 'plugin-failed', message: /output exceeds 16 MiB/ });
+});
+
+test('a plugin manager can supply pnpm without overriding the user PATH or changing other commands', async t => {
+  const dir = fixture(t);
+  const bundled = join(dir, 'tools');
+  mkdirSync(bundled);
+  const cli = join(dir, 'agent');
+  writeFileSync(cli, '#!/bin/sh\nexec pnpm "$@"', { mode: 0o755 });
+  writeFileSync(join(bundled, 'pnpm'), '#!/bin/sh\necho bundled "$@"', { mode: 0o755 });
+  const env = { HOME: dir, PATH: dir };
+  const { policy } = await import('../agent-host/lib/agents/harnesses/dsh/adapter.js');
+  const manager = pluginManager({ ...policy.nativePlugins, extraBin: bundled }, cli, env);
+  assert.equal((await manager.execute('list')).output, 'bundled plugin --profile acp list');
+  assert.equal(env.PATH, dir);
+  writeFileSync(join(dir, 'pnpm'), '#!/bin/sh\necho user "$@"', { mode: 0o755 });
+  assert.equal((await manager.execute('list')).output, 'user plugin --profile acp list');
 });
 
 test('bundled ACP sends only negotiated attachments, directories and native session operations', { timeout: 15000 }, async t => {

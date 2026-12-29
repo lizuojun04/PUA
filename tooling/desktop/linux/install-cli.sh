@@ -17,6 +17,7 @@ if [ ! -x "$base/runtime/bin/node" ]; then
 else
   tools="$base/runtime/pua-tools"
   mkdir -p "$tools"
+  tar -xJf tools.tar.xz -C "$tools" ./pnpm
   renderer=$(mktemp "$tools/.pua-tui.XXXXXXXX")
   trap 'rm -f "$renderer"' EXIT
   tar -xOJf tools.tar.xz ./pua-tui > "$renderer"

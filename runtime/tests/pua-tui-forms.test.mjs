@@ -868,6 +868,44 @@ test('Host name in Settings edits the selected Host and leaves the SSH alias int
   assert.equal(app.link.alias, 'lab');
 });
 
+test('native plugin actions keep Host order and ids, and only submit confirmed targets', async () => {
+  const calls = [];
+  const { app, current, choose, answer, back } = fixture(async request => {
+    calls.push(request);
+    return { output: request.action === 'list' ? 'one\ntwo' : '' };
+  });
+  const backend = 'acp:sample';
+  app.agents.push({ id: backend, label: 'Sample', installed: true, features: {
+    nativePlugins: [{ id: 'marketplace-add', needsTarget: true }, { id: 'list', needsTarget: false }],
+  } });
+  const run = agents(app, backend);
+  await choose('Native plugins');
+  assert.equal(current().title, 'Sample · Native plugins');
+  assert.deepEqual(current().rows.map(row => row.label), ['Marketplace add', 'List']);
+  await choose('List');
+  assert.deepEqual(calls, [{ op: 'backend-plugin', backend, action: 'list', target: undefined }]);
+  assert.deepEqual(current().view, { kind: 'text', text: 'one\ntwo' });
+  await back();
+  assert.equal(current().selected, 1);
+  await choose('Marketplace add');
+  assert.equal(current().input, true);
+  await answer({ text: '   ' });
+  assert.equal(current().title, 'Sample · Native plugins');
+  await choose('Marketplace add');
+  await answer({ text: '  team plugins  ' });
+  assert.match(current().title, /team plugins on lab/);
+  await choose('Cancel');
+  assert.equal(calls.length, 1);
+  await choose('Marketplace add');
+  await answer({ text: '  team plugins  ' });
+  await choose('Confirm');
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1], { op: 'backend-plugin', backend, action: 'marketplace-add', target: 'team plugins' });
+  assert.deepEqual(current().view, { kind: 'text', text: 'Done' });
+  await answer({});
+  await run;
+});
+
 test('agent management follows Host capabilities, separates accounts from keys and confirms the selected provider', async () => {
   const calls = [];
   const agent = { id:'other', label:'Other', installed:true, enabled:true, uninstallTarget:'managed',

@@ -904,6 +904,10 @@ impl Row {
                     &mut self.snippets,
                 ),
                 "markdown" => markdown(&text, width, cwd),
+                "text" => text
+                    .lines()
+                    .map(|line| Line::from(line.to_owned()))
+                    .collect(),
                 "tables" => text_tables(&self.tables, width),
                 "plan" => todo::lines(&self.items, width, expanded),
                 "completion" => vec![Line::from(text).gray()],
@@ -961,6 +965,20 @@ impl Row {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn plain_views_keep_cli_lines_blank_rows_and_literal_markup() {
+        let mut row = Row {
+            kind: "text".into(),
+            text: "Plugins\n\n  **local**\nremote".into(),
+            ..Default::default()
+        };
+        let lines = row.lines(30, false, "");
+        assert_eq!(
+            lines.iter().map(Line::to_string).collect::<Vec<_>>(),
+            ["Plugins", "", "  **local**", "remote", ""]
+        );
+    }
+
     #[test]
     fn user_frame_wraps_literal_text_and_preserves_indentation() {
         let mut row = Row {

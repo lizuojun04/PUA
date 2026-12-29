@@ -57,8 +57,9 @@ mkdir "$hostAssets"
 cp -r runtime/agent-host/{bin,lib,package.json} "$hostAssets/"
 cp "$archive" "$dir/usr/data/node.tar.xz"
 sdk=tooling/desktop/linux/mcp
+pnpm=runtime/locks/pnpm-11.28.5
 connectorPatches=(runtime/patches/{dsh-cli-account,dsh-mcp-client}.diff)
-sdkId=$(cat "$sdk/package-lock.json" "${connectorPatches[@]}" | sha256sum | cut -c1-16)
+sdkId=$(cat "$sdk/package-lock.json" "$pnpm"/package*.json "${connectorPatches[@]}" | sha256sum | cut -c1-16)
 if [[ ! -f $cache/tools-$sdkId.tar.gz ]]; then
   mkdir -p "$temp/tools"
   cp "$sdk"/package*.json "$temp/tools/"
@@ -66,7 +67,13 @@ if [[ ! -f $cache/tools-$sdkId.tar.gz ]]; then
   for diff in "${connectorPatches[@]}"; do
     patch -d "$temp/tools" -p1 --batch --fuzz=0 < "$diff"
   done
-  tar -C "$temp/tools" -czf "$cache/tools-$sdkId.tar.gz" .
+  mkdir "$temp/pnpm"
+  cp "$pnpm"/package*.json "$temp/pnpm/"
+  npm ci --prefix "$temp/pnpm" --ignore-scripts --no-audit --no-fund --prefer-offline
+  mv "$temp/pnpm/node_modules/pnpm" "$temp/tools/pnpm"
+  ln "$temp/tools/pnpm/bin/pnpm.mjs" "$temp/tools/pnpm/bin/pnpm"
+  tar -C "$temp/tools" --exclude='pnpm/dist/vendor/*.exe' --exclude='@reflink/reflink-darwin-*' \
+    --exclude='@reflink/reflink-win32-*' -czf "$cache/tools-$sdkId.tar.gz" .
 fi
 tui=runtime/pua-tui
 target=x86_64-unknown-linux-musl

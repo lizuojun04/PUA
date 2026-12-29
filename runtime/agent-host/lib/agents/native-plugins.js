@@ -7,6 +7,7 @@ import { AgentError } from './errors.js';
 import { launchableFromFile } from './login-process.js';
 
 const run = promisify(execFile);
+const outputMiB = 16;
 
 export function pluginManager(spec, path, env) {
   if (!spec || !path) return;
@@ -26,9 +27,16 @@ export function pluginManager(spec, path, env) {
       }
       const args = [...command.slice(1), ...spec.prefix, ...argv.map(arg => arg === '{target}' ? target.trim() : arg)];
       try {
-        const {stdout, stderr} = await run(command[0], args, { env, cwd: env.HOME, timeout: 120_000 });
+        const { stdout, stderr } = await run(command[0], args, {
+          env: spec.extraBin ? { ...env, PATH: [env.PATH, spec.extraBin].filter(Boolean).join(':') } : env,
+          cwd: env.HOME,
+          timeout: 120_000,
+          maxBuffer: outputMiB * 1024 * 1024,
+        });
         return {output: cleanAgentDiagnostic(stripVTControlCharacters(stdout || stderr)).trim()};
       } catch (error) {
+        if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
+          throw new AgentError('plugin-failed', `Plugin command output exceeds ${outputMiB} MiB`);
         throw new AgentError('plugin-failed', cleanAgentDiagnostic(stripVTControlCharacters(
           error.stderr || error.stdout || 'Plugin command failed')).trim());
       }

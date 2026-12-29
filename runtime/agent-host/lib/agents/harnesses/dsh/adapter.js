@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { dshHistory } from '../../dsh-history.js';
+import { managedPrefix } from '../../managed-prefix.js';
 import { CHANNEL_EFFORT_LEVELS } from '../../channels.js';
 import { resolveDshArgs } from './channel.js';
 
@@ -8,9 +9,11 @@ export const peerPolicy = {
   modelId: label => 'pua/' + label, bundled: true,
 };
 export const policy = {
-  nativePlugins: { prefix: ['plugin', '--profile', 'acp'], verbs: {
-    list: ['list'], install: ['add', '{target}'], uninstall: ['remove', '{target}'],
-  } },
+  nativePlugins: {
+    prefix: ['plugin', '--profile', 'acp'],
+    extraBin: managedPrefix && join(managedPrefix, 'pua-tools/pnpm/bin'),
+    verbs: { list: ['list'], install: ['add', '{target}'], uninstall: ['remove', '{target}'] },
+  },
   mcpDocument(raw, require) {
     const doc = require('yaml').parseDocument(raw);
     if (doc.errors.length) throw doc.errors[0];

@@ -56,8 +56,9 @@ function harnessEntry({ module, preset }, context, harness, hooks) {
         typeof adapter.detect !== 'function') throw Error();
     const policy = { defaultModes, loginHint, ...adapter.policy, ...hooks.policy };
     if (policy.nativePlugins !== undefined) {
-      const { program, prefix, verbs } = policy.nativePlugins;
+      const { program, prefix, verbs, extraBin } = policy.nativePlugins;
       if (!strings(prefix) || (program !== undefined && (!strings([program]) || !program)) ||
+          (extraBin !== undefined && (!strings([extraBin]) || !extraBin || extraBin.includes(':'))) ||
           !verbs || typeof verbs !== 'object' || Array.isArray(verbs) ||
           Object.entries(verbs).some(([id, argv]) => !id.trim() || !strings(argv) || !argv.length)) {
         throw new Error('invalid plugin manager');
