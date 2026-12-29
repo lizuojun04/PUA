@@ -96,3 +96,55 @@ test('a dormant Codex branch reads parent pictures only before the native fork b
   assert.equal((await (await codexImage(branch,'前#1',home)).read()).toString('base64'),png);
   assert.equal(await codexImage(branch,'excluded#1',home),undefined);
 });
+
+test('goal replay restores the original objective at its own turn, including an older page and late state', async t => {
+  const { codexHistory } = await import('../agent-host/lib/agents/codex-preview.js');
+  const home = await mkdtemp(join(tmpdir(), 'pua-goals-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const id = 'c8e85a8a-74e8-477a-ae5a-42b40ced7015';
+  await mkdir(join(home, 'sessions'));
+  const entry = (time, payload, type = 'event_msg') => JSON.stringify({ timestamp: new Date(time * 1000).toISOString(), type, payload }) + '\n';
+  const goal = { threadId: id, objective: 'First objective\nsecond line', status: 'active', createdAt: 10, updatedAt: 10 };
+  const record = { type: 'thread_goal_updated', threadId: id, goal };
+  await writeFile(join(home, 'sessions', 'rollout-2026-12-18-' + id + '.jsonl'),
+    entry(1, { id, history_mode: 'paginated' }, 'session_meta') +
+    entry(4, { type: 'item_completed', thread_id: id, item: { type: 'UserMessage', id: 'first', content: [{ type: 'text', text: 'Earlier' }] } }) +
+    entry(10, { type: 'message', role: 'user', content: 'internal context' }, 'response_item') +
+    entry(10, record) + entry(11, { ...record, threadId: 'other' }) +
+    entry(12, { type: 'item_completed', thread_id: id, item: { type: 'AgentMessage', id: 'reply', content: [{ type: 'Text', text: 'Working' }] } }) +
+    entry(13, { ...record, goal: { ...goal, updatedAt: 13, objective: 'Later update' } }) +
+    entry(20, { type: 'task_started' }));
+  const preview = await largeCodexPreview(id, 3, home);
+  assert.deepEqual(preview.events.map(e => e.type), ['goal.message', 'assistant.message', 'goal.message']);
+  assert.equal(preview.events[2].goal.objective, 'Later update');
+  assert.equal(preview.events[0].goal.objective, goal.objective);
+  assert.equal((await largeCodexPreview(id, 2, home, preview.next)).events[0].text, 'Earlier');
+  const start = time => ({ type: 'turn.start', origin: 'system', time: time * 1000 });
+  const replay = await codexHistory([start(20)], id, home);
+  assert.deepEqual(replay.events, [start(20)]);
+  const [snapshot] = replay.append([{ type: 'goal.change', operation: 'update', goal: { id: preview.events[0].goal.id } }]);
+  assert.equal(snapshot.historical, true);
+  const page = await replay.older([start(4), start(10), start(13)]);
+  assert.deepEqual(page, [start(4), preview.events[0], start(10), preview.events[2], start(13)]);
+  assert.deepEqual(await replay.older([start(1)]), [start(1)]);
+});
+
+test('a goal cleared on a newer page stays cleared when older turns are fetched', async t => {
+  const { codexHistory } = await import('../agent-host/lib/agents/codex-preview.js');
+  const home = await mkdtemp(join(tmpdir(), 'pua-closed-goal-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const id = 'c8e85a8a-74e8-477a-ae5a-42b40ced7015';
+  await mkdir(join(home, 'sessions'));
+  const line = (time, payload, type = 'event_msg') => JSON.stringify({ type, timestamp: new Date(time * 1000), payload }) + '\n';
+  const update = updatedAt => line(updatedAt, { type: 'thread_goal_updated', threadId: id,
+    goal: { objective: 'Work', createdAt: 4, updatedAt, status: 'active' } });
+  await writeFile(join(home, 'sessions', 'rollout-2026-12-18-' + id + '.jsonl'),
+    line(1, { id, history_mode: 'paginated' }, 'session_meta') + update(4) + update(5) +
+    line(12, { type: 'thread_goal_cleared', threadId: id }));
+  const start = time => ({ type: 'turn.start', time: time * 1000 });
+  const replay = await codexHistory([start(10)], id, home);
+  const page = await replay.older([start(4)]);
+  assert.equal(page.length, 2);
+  assert.equal(page[0].goal.phase, 'cleared');
+  assert.equal(page[0].time, 4000);
+});

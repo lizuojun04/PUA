@@ -28,8 +28,8 @@ function open(items, number, fail) {
     } };
 }
 
-const a = { id: 'plan.md', text: '# Plan', revision: 'rev1' };
-const b = { id: 'shot.png', image: 'imageBytes', revision: 'rev2' };
+const a = { id: 'plan.md', text: '# Plan', revision: 'rev1', canComment:true, canDecide:true };
+const b = { id: 'shot.png', image: 'imageBytes', revision: 'rev2', canComment:true, canDecide:true };
 
 test('full-screen artifact list, switch, cancel, then approve with an optional note', async () => {
   const { frames, writes, done, menu, input } = open([a, b]);
@@ -46,7 +46,7 @@ test('full-screen artifact list, switch, cancel, then approve with an optional n
   await input({step:'approve'});
   await input({index:1});
   await input({text:' looks good '});
-  assert.match(menu().detail, /starts a new turn/);
+  assert.match(menu().detail, /review service/);
   await input({index:2});
   await done;
   assert.equal(writes.length, 1);

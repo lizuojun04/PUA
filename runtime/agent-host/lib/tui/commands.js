@@ -70,7 +70,7 @@ async function switcher(app, name, arg) {
               .call('preview', { sessionId: row.sessionId, backend: row.backendId, cwd: row.cwd, before })
               .catch(() => null);
         events = page?.events || [];
-        if (events.some((e) => (e.text || e.blocks?.map((b) => b.text).join('') || '').toLowerCase().includes(query))) {
+        if (events.some((e) => (e.text || e.goal?.objective || e.blocks?.map((b) => b.text).join('') || '').toLowerCase().includes(query))) {
           matches.push(row);
           break;
         }
@@ -178,6 +178,7 @@ async function tune(app, name, arg) {
   const rows = (options || []).map((o) => {
     const id = o.id ?? o.model ?? o;
     if (kind === 'mode') {
+      if (o.label) return option(o.label, id, o.description);
       const [label, detail] = permissionOption(id, o.label, o.description);
       return option(label, id, detail);
     }
@@ -386,7 +387,7 @@ export async function command(app, name, arg) {
     case 'answer':
       return respond(app);
     case 'queue':
-      return ui.view('Queued messages', log.queued.map((r) => r.text).join('\n\n'));
+      return ui.view(app.queueLabel + 'Queued messages', log.queued.map((r) => r.text).join('\n\n'));
     case 'stop':
       return app.stop();
     case 'compact':
@@ -428,6 +429,7 @@ export async function command(app, name, arg) {
     case 'instructions': {
       const inventory = await app.call('inventory');
       const files = inventory.instructionFiles;
+      if (!files) return ui.notice('Instruction files not reported by this session');
       return ui.menu(
         'Instruction files',
         files.map((f) => option(f.path, f.path, f.scope)),

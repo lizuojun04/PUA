@@ -987,6 +987,8 @@ class UserQuestion {
     this.header,
     this.options = const [],
     this.multiSelect = false,
+    this.optional = false,
+    this.hideCustomInput = false,
     this.intent,
   });
 
@@ -1004,6 +1006,8 @@ class UserQuestion {
           })
           .toList(growable: false),
       multiSelect: map['multiSelect'] == true,
+      optional: map['optional'] == true,
+      hideCustomInput: map['hideCustomInput'] == true,
       intent: asMap(map['intent']),
     );
   }
@@ -1015,6 +1019,8 @@ class UserQuestion {
   final String? header;
   final List<QuestionOption> options;
   final bool multiSelect;
+  final bool optional;
+  final bool hideCustomInput;
 
   final Map<String, Object?>? intent;
 }

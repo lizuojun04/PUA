@@ -3,6 +3,14 @@ use crossterm::event::{Event, KeyCode::*, KeyEventKind, KeyModifiers as M, Mouse
 use serde_json::json;
 
 impl State {
+    pub fn request_older(&mut self) {
+        if self.head["older"] == true && !self.fetching_history {
+            self.fetching_history = true;
+            self.out
+                .push(json!({"action":"olderHistory", "draft":self.head["id"]}));
+        }
+    }
+
     pub fn reading_event(&mut self, event: &Event) -> bool {
         if self.menu.is_some() || self.head["session"] != true {
             return false;
@@ -51,6 +59,11 @@ impl State {
                     if let Some(row) = self.transcript.prompt(top, k.code == Char(']')) {
                         self.transcript.clear_block();
                         self.draft.scroll = Some(row);
+                        if row == 0 && k.code == Char('[') {
+                            self.request_older();
+                        }
+                    } else if k.code == Char('[') {
+                        self.request_older();
                     }
                     return true;
                 }
@@ -64,6 +77,9 @@ impl State {
                     if let Some(start) = self.transcript.step_block(anchor, next) {
                         self.draft.scroll = Some(start);
                     } else {
+                        if !next {
+                            self.request_older();
+                        }
                         self.notice = if next {
                             "No next code block"
                         } else {
@@ -130,6 +146,9 @@ impl State {
             .min(top.max(self.max_scroll));
         self.transcript.follow_scroll(target);
         self.draft.scroll = Some(target);
+        if delta < 0 && target == 0 {
+            self.request_older();
+        }
         true
     }
 }

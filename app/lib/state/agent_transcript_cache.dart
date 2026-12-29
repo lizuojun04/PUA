@@ -68,6 +68,8 @@ List<AgentEvent> _dialogue(Iterable<AgentEvent> events) {
       if (inTurn && lastReply != null) lastReply['phase'] = 'commentary';
       lastReply = null;
       rows.add({...e}..remove('turn'));
+    } else if (e['type'] == 'native.message' || e['type'] == 'goal.message' || e['type'] == 'goal.change') {
+      rows.add({...e}..remove('turn'));
     } else if (e['type'] == 'assistant.message' && e['parentCallId'] == null && e['blocks'] is List) {
       final blocks = (e['blocks'] as List).whereType<Map>().where((b) => b['type'] == 'text').toList();
       if (blocks.isNotEmpty) {
@@ -92,7 +94,6 @@ const _standing = {
   'context.capacity',
   'context.usage',
   'todo.write',
-  'goal.change',
   'rate-limit',
 };
 
@@ -225,8 +226,7 @@ class AgentTranscriptCache {
           await part.rename(file.path);
         }
         await _prune(dir);
-      } catch (_) {
-      }
+      } catch (_) {}
     });
   }
 

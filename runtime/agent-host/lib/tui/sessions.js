@@ -232,7 +232,7 @@ export async function respond(app) {
             option((picked.has(o.label) ? '✓ ' : '') + o.label, o.label, o.description),
           );
           const choices = grouped(
-            picked.size ? [option('Submit selection', false)] : [],
+            picked.size ? [option('Submit selection', false)] : part.optional ? [option('Skip', false)] : [],
             rows,
             !rows.length || !part.hideCustomInput ? [option('Type an answer', null)] : [],
           );

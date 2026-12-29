@@ -1,5 +1,6 @@
 # Refresh the requested checkpoint before cold reads; upstream exposes only the already loaded record (title-projection-refresh.test.mjs).
 # Session deletion: Forget checkpoints and fence stale reads/writes; upstream has no delete lifecycle (session-deletion-core, live).
+# Order checkpoints per session so a delayed create cannot replace a newer title (title-projection-refresh.test.mjs).
 --- a/node_modules/@deepseek-ai/dsh-session-projection-cache/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-session-projection-cache/lib/index.js
 @@ -159,6 +159,10 @@
@@ -29,10 +30,26 @@
  		const record = this.requireTable().get(header.id);
  		if (record === void 0) return void 0;
  		const expected = lifecycleIdentityOf(header);
-@@ -295,7 +301,20 @@
+@@ -239,2 +245,12 @@
+-		if (this.ctx.sessions.get(session.id) === session) await this.ctx.sessions.flush(session);
+-		await this.put(session.id, identityOf(session.header, session.inheritedEventCount), rows);
++		const persist = async () => {
++			if (this.ctx.sessions.get(session.id) === session) await this.ctx.sessions.flush(session);
++			await this.put(session.id, identityOf(session.header, session.inheritedEventCount), rows);
++		};
++		const previous = this.dshGoWrites.get(session.id);
++		const current = previous ? previous.then(persist, persist) : persist();
++		this.dshGoWrites.set(session.id, current);
++		try {
++			await current;
++		} finally {
++			if (this.dshGoWrites.get(session.id) === current) this.dshGoWrites.delete(session.id);
++		}
+@@ -295,7 +311,21 @@
  		}
  	}
  	/** Replace one session's stored record with its log identity and a detached snapshot of `rows`. */
++	dshGoWrites = new Map();
 +	dshGoDeletionVersion = 1;
 +	async dshGoForget(id) {
 +		for (const session of this.dirty.keys()) if (session.id === id) {

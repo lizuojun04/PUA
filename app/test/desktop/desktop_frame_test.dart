@@ -57,7 +57,7 @@ Future<ProviderContainer> _pump(WidgetTester tester, {FakeComputer? fake, bool f
             loaded: true,
             sessions: [
               AgentSessionSummary(id: 's1', title: '修复登录重复提交', cwd: '/test'),
-              AgentSessionSummary(id: 's2', title: '给设置页加深色模式', cwd: '/test'),
+              AgentSessionSummary(id: 's2', title: '给设置页加深色模式', cwd: '/test', actions: ['rename']),
             ],
           ),
         ),

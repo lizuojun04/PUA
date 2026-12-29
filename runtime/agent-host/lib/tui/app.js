@@ -37,6 +37,9 @@ class SessionContext {
   get target() {
     return { host: this.link.alias, agent: this.agent, cwd: this.cwd, key: this.key, session: this.session };
   }
+  get queueLabel() {
+    return { host: 'PUA Host · ', adapter: 'PUA Adapter · ' }[this.caps?.queueOwner] ?? '';
+  }
   get busy() {
     return !!this.log.activeTurn || ['running', 'requires-action'].includes(this.log.status);
   }
@@ -57,6 +60,7 @@ class SessionContext {
       [
         'result-image',
         'tool-detail',
+        'history-older',
         'submit',
         'submission',
         'cancel',
@@ -64,6 +68,7 @@ class SessionContext {
         'question',
         'ask-answer',
         'capabilities',
+        'configure',
         'mode',
         'model',
         'effort',
@@ -444,6 +449,7 @@ export class App extends SessionContext {
     else this.since = undefined;
     const head = {
       id: this.id,
+      older: log.cursor != null,
       version: this.version,
       host: this.host,
       agentId: this.agent,
@@ -479,7 +485,7 @@ export class App extends SessionContext {
       waiting: this.live.filter((s) => s.status === 'requires-action').length,
     };
     this.windowTitle?.update(this, head, edits);
-    const signature = JSON.stringify([head, native]);
+    const signature = JSON.stringify([head, native, this.caps?.configuration]);
     const plugins = clientPlugins();
     if (!rows && plugins === this.sentPlugins && signature === this.lastHeader) {
       if (edits?.length) ui.send({ edits });
@@ -498,7 +504,9 @@ export class App extends SessionContext {
       active.activeTurn = log.activeTurn;
       this.showRecent();
     }
-    const own = Object.entries(visibleCommands(this));
+    const own = Object.entries(visibleCommands(this)).map(([name, label]) => [
+      this.caps?.commands?.some(c => c.name === name) ? 'pua:' + name : name, label,
+    ]);
     if (plugins !== this.sentPlugins) {
       head.plugins = plugins;
       this.sentPlugins = plugins;
@@ -523,6 +531,22 @@ export class App extends SessionContext {
     if (this.log.pending.size && !this.ui.active) {
       this.offered = this.log.pending.values().next().value;
       await respond(this);
+    }
+  }
+  async refreshCapabilities() {
+    const { generation, caps } = this;
+    const { commands } = caps;
+    const request = this.capabilityRequest = Symbol();
+    const current = () => generation === this.generation && request === this.capabilityRequest && this.caps === caps;
+    try {
+      const next = await this.call('capabilities');
+      if (!current()) return;
+      if (commands !== caps.commands) next.commands = caps.commands;
+      this.caps = next;
+      this.log.metrics.effort = next.effort?.current;
+      this.header();
+    } catch (error) {
+      if (current()) this.ui.notice(error.message);
     }
   }
   async attach(target, outbox) {
@@ -618,6 +642,7 @@ export class App extends SessionContext {
           this.cwd = frame.cwd;
           (link.lastChats ??= new Map()).set(this.agent, this.target);
           this.caps = frame.capabilities;
+          if (this.caps?.olderHistory) this.log.cursor = 0;
           this.git = undefined;
           this.showRecent();
         }
@@ -627,6 +652,7 @@ export class App extends SessionContext {
         if (!initial) for (const event of frame.events || []) {
           if (event.type === 'review.changed' && this.ui.active?.review)
             this.ui.answer({ id: this.ui.active.id, step: 'refresh' });
+          if (event.type === 'configuration.changed' && !event.parentCallId) void this.refreshCapabilities();
           if (event.type === 'commands.changed' && !event.parentCallId) this.caps.commands = event.commands;
         }
         if (initial && this.caps?.effort) this.log.metrics.effort = this.caps.effort.current;
@@ -664,18 +690,7 @@ export class App extends SessionContext {
       }
       throw e;
     }
-    if (this.caps?.catalogPending) {
-      const pending = this.caps;
-      const commands = pending.commands;
-      void this.call('capabilities').then(caps => {
-        if (this.generation !== gen || this.caps !== pending) return;
-        if (commands !== pending.commands) caps.commands = pending.commands;
-        this.caps = caps;
-        this.header();
-      }).catch(error => {
-        if (this.generation === gen) this.ui.notice(error.message);
-      });
-    }
+    if (this.caps?.catalogPending) void this.refreshCapabilities();
     if (this.cwd) {
       if (link.preferences) void link.call({ op: 'preferences', changes: { folder: this.cwd, remember: true } })
         .catch(e => this.ui.notice(e.message));
@@ -753,7 +768,9 @@ export class App extends SessionContext {
       throw e;
     }
     if (selected) this.removeImages(this.id, selected.map(img => img.id));
-    if (placement === 'followup') this.ui.notice('Queued for next turn');
+    if (placement === 'followup') {
+      this.ui.notice(this.queueLabel + 'Queued for next turn');
+    }
   }
   get stopTarget() {
     const { activeTurn, instanceId } = this.log;
@@ -816,6 +833,25 @@ export class App extends SessionContext {
       return this.showRecent();
     }
     if (event.action === 'hiveLayout') return cycleHiveLayout(this, event.menu);
+    if (event.action === 'olderHistory') {
+      const { log } = this;
+      if (event.draft !== this.id || log.loading || log.cursor == null) return;
+      log.loading = true;
+      try {
+        const page = await this.call('history-older', { instanceId: log.instanceId, cursor: log.cursor });
+        if (this.log !== log) return;
+        const prepend = log.prepend(page.events);
+        log.cursor = page.next;
+        this.ui.send({ prepend, older: log.cursor != null });
+        this.header();
+      } catch (error) {
+        if (log === this.log) {
+          this.ui.send({ older: true });
+          this.ui.notice(error.message);
+        }
+      } finally { log.loading = false; }
+      return;
+    }
     if (event.action === 'toolDetail') {
       const { log } = this, row = log.rows[event.row];
       if (event.draft !== this.id || !row?.detailRef || event.instance !== row.detailRef) return;
@@ -823,9 +859,10 @@ export class App extends SessionContext {
         const full = new Transcript();
         full.apply(await this.call('tool-detail', { instanceId: row.detailRef, callId: row.callId }));
         const tool = full.rows[full.tools.get(row.callId)];
-        if (tool && log === this.log && log.rows[event.row] === row) {
-          log.rows[event.row] = tool;
-          this.header([[event.row, tool]]);
+        const at = log.rows.indexOf(row);
+        if (tool && log === this.log && at >= 0) {
+          log.rows[at] = tool;
+          this.header([[at, tool]]);
         }
       } catch (error) {
         if (log === this.log) this.ui.notice(error.message);
@@ -891,9 +928,18 @@ export class App extends SessionContext {
       }
       const match = text.match(/^\/(\S+)\s*([\s\S]*)$/);
       if (match) {
-        if (Object.hasOwn(commands, match[1])) {
+        const explicit = match[1].startsWith('pua:');
+        const name = explicit ? match[1].slice(4) : match[1];
+        if (!explicit && this.caps?.catalogPending && Object.hasOwn(commands, name)) {
+          const { generation, caps } = this;
+          const existing = caps.commands;
+          const catalog = await this.call('commands');
+          if (generation !== this.generation) throw Error('Session changed while resolving the command.');
+          if (existing === this.caps.commands) this.caps.commands = catalog.commands;
+        }
+        if (Object.hasOwn(commands, name) && (explicit || !this.caps?.commands?.some(c => c.name === name))) {
           this.ui.send({ accepted: event.ticket });
-          return this.command(match[1], match[2]);
+          return this.command(name, match[2]);
         }
         const review = await this.send(text, queue, imageIds);
         this.ui.send({ accepted: event.ticket });

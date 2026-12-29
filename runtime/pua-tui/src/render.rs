@@ -463,7 +463,9 @@ impl State {
                     Line::from(vec![
                         "PUA  ".fg(accent).bold(),
                         title.bold(),
-                        if self.draft.scroll.is_some() {
+                        if self.fetching_history {
+                            "   ↑ Loading earlier messages…".fg(palette::SUBTEXT0)
+                        } else if self.draft.scroll.is_some() {
                             "   ↑ reading · Esc to follow".fg(palette::READING_HINT)
                         } else {
                             "".into()

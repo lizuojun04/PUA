@@ -11,6 +11,7 @@ class ChatRowList extends ConsumerStatefulWidget {
     this.turns = const [],
     this.waiting = 0,
     this.topInset = 0,
+    this.earlier,
     this.bottomInset = 0,
     this.scrolledUnder,
     this.scrollable = true,
@@ -25,6 +26,7 @@ class ChatRowList extends ConsumerStatefulWidget {
   final int waiting;
 
   final double topInset;
+  final Widget? earlier;
 
   final double bottomInset;
 
@@ -71,7 +73,11 @@ class _ChatRowListState extends ConsumerState<ChatRowList> with TickerProviderSt
     if (before is! RenderSliver) return null;
     final rows = before.geometry?.scrollExtent;
     if (rows == null) return null;
-    return _anchorPixels - rows - widget.topInset - AppSpace.sm;
+    return _anchorPixels -
+        rows -
+        widget.topInset -
+        AppSpace.sm -
+        (widget.earlier == null ? 0 : kMinInteractiveDimension);
   }
 
   void _goToTop() => unawaited(_runToTop());
@@ -267,6 +273,13 @@ class _ChatRowListState extends ConsumerState<ChatRowList> with TickerProviderSt
                     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
                     slivers: [
                       SliverToBoxAdapter(child: SizedBox(height: widget.topInset + AppSpace.sm)),
+                      if (widget.earlier != null)
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: kMinInteractiveDimension,
+                            child: Center(child: widget.earlier),
+                          ),
+                        ),
                       SliverList(
                         key: _beforeKey,
                         delegate: SliverChildBuilderDelegate(

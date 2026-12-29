@@ -24,7 +24,7 @@ import '../../theme/theme.dart';
 import '../dock/dock_pill.dart';
 import '../dock/dock_stack.dart';
 import '../dock/goal_bar.dart' show goalHeadline;
-import '../dock/goal_sheet.dart' show showGoalEditor;
+import '../dock/goal_sheet.dart' show showGoalEditor, confirmClearGoal;
 import '../dock/todo_bar.dart';
 import '../render/ansi_text.dart' show AnsiText;
 import '../run_info.dart' show formatClock, formatSpan;
@@ -70,7 +70,7 @@ class AgentDocks extends ConsumerWidget {
         ),
         DockSlot(
           key: const ValueKey('agent-goal'),
-          child: goal == null ? null : _GoalStrip(goal: goal, controls: view.capabilities.goals),
+          child: goal == null ? null : _GoalStrip(goal: goal, controls: view.capabilities.goalActions),
         ),
         DockSlot(
           key: const ValueKey('agent-tasks'),
@@ -103,6 +103,7 @@ class AgentQueuedSlot extends ConsumerWidget {
           ? null
           : _QueuedList(
               items: queued,
+              owner: view.capabilities.queueOwner,
               onResend: (item) {
                 Feel.tick();
                 unawaited(ref.read(agentChatProvider.notifier).send(item.text, steer: item.placement == 'steer'));
@@ -126,11 +127,91 @@ class _Fade extends StatelessWidget {
   );
 }
 
-Future<void> editAgentGoal(BuildContext context, WidgetRef ref) async {
+Future<void> editAgentGoal(BuildContext context, WidgetRef ref, {String argument = ''}) async {
   final controller = ref.read(agentChatProvider.notifier);
-  final current = ref.read(agentChatProvider).transcript.goal;
-  final text = await showGoalEditor(context, initial: current?.phase == 'complete' ? '' : current?.objective ?? '');
-  if (text != null && text.trim().isNotEmpty) await controller.setGoal(text.trim());
+  final view = ref.read(agentChatProvider);
+  final current = view.transcript.goal;
+  final caps = view.capabilities;
+  final actions = caps.goalActions;
+  final l10n = context.l10n;
+  final labels = {
+    'set': l10n.chatEditGoal,
+    'replace': l10n.agentGoalReplace,
+    'next': l10n.agentGoalNext,
+    'pause': l10n.agentGoalPause,
+    'resume': l10n.commonContinue,
+    'clear': l10n.commonClear,
+    'cancel': l10n.agentGoalCancel,
+    'get': l10n.agentGoalRefresh,
+  };
+  final edit = current != null && actions.contains('replace') ? 'replace' : 'set';
+  String? action;
+  String? objective;
+  if (argument.isEmpty) {
+    final choices = actions
+        .where(
+          (a) => switch (a) {
+            'clear' || 'cancel' || 'replace' => current != null,
+            'pause' => current?.phase == 'active',
+            'resume' => current?.phase == 'paused' || current?.phase == 'blocked',
+            _ => true,
+          },
+        )
+        .toList();
+    if (choices.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.agentGoalUnavailable)));
+      return;
+    }
+    action = choices.length == 1
+        ? choices.first
+        : await showAppSheet<String>(
+            context,
+            builder: (ctx) => SafeArea(
+              top: false,
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final choice in choices)
+                    ListTile(title: Text(labels[choice] ?? choice), onTap: () => Navigator.pop(ctx, choice)),
+                ],
+              ),
+            ),
+          );
+  } else if (argument == 'edit') {
+    action = edit;
+  } else if (labels.containsKey(argument)) {
+    action = argument;
+  } else {
+    final match = RegExp(r'^(replace|next)\s+([\s\S]+)$').firstMatch(argument);
+    action = match?.group(1) ?? 'set';
+    objective = match?.group(2) ?? argument;
+  }
+  bool currentSession() => context.mounted && ref.read(agentChatProvider).session?.key == view.session?.key;
+  if (action == null || !context.mounted || !currentSession()) return;
+  if (!actions.contains(action)) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.agentGoalUnavailable)));
+    return;
+  }
+  if (action == 'clear' || action == 'cancel') {
+    if (!await confirmClearGoal(context, current?.objective ?? '') || !currentSession()) return;
+  }
+  if (!{'set', 'next', 'replace'}.contains(action)) {
+    await controller.goalAction(action);
+    return;
+  }
+  if (!context.mounted) return;
+  int? tokenBudget;
+  final fresh = action == 'next' || current?.phase == 'complete';
+  objective ??= await showGoalEditor(
+    context,
+    initial: fresh ? '' : current?.objective ?? '',
+    budget: caps.goalBudget && action == 'set',
+    initialBudget: fresh ? null : current?.tokenBudget,
+    onBudget: (value) => tokenBudget = value,
+  );
+  if (objective != null && currentSession()) {
+    await controller.setGoal(objective, action: action, tokenBudget: tokenBudget);
+  }
 }
 
 class _GoalStrip extends ConsumerStatefulWidget {
@@ -138,7 +219,7 @@ class _GoalStrip extends ConsumerStatefulWidget {
 
   final AgentGoal goal;
 
-  final bool controls;
+  final List<String> controls;
 
   @override
   ConsumerState<_GoalStrip> createState() => _GoalStripState();
@@ -264,20 +345,26 @@ class _GoalStripState extends ConsumerState<_GoalStrip> {
                       const SizedBox(height: 6),
                       Text(meta.join(' · '), style: AppType.tabular(small.copyWith(color: dsh.textTertiary))),
                     ],
-                    if (widget.controls)
+                    if (widget.controls.isNotEmpty)
                       Transform.translate(
                         offset: const Offset(-8, 0),
                         child: Wrap(
                           children: [
-                            FormSmallButton(
-                              label: l10n.commonEdit,
-                              onPressed: () => unawaited(editAgentGoal(context, ref)),
-                            ),
-                            if (goal.phase == 'paused' || goal.phase == 'blocked')
+                            if (widget.controls.contains('set') || widget.controls.contains('replace'))
+                              FormSmallButton(
+                                label: l10n.commonEdit,
+                                onPressed: () => unawaited(editAgentGoal(context, ref, argument: 'edit')),
+                              ),
+                            if (widget.controls.contains('resume') &&
+                                (goal.phase == 'paused' || goal.phase == 'blocked'))
                               FormSmallButton(label: l10n.commonContinue, onPressed: () => _tell((c) => c.resumeGoal()))
-                            else if (goal.phase != 'complete')
+                            else if (widget.controls.contains('pause') && goal.phase == 'active')
                               FormSmallButton(label: l10n.agentGoalPause, onPressed: () => _tell((c) => c.pauseGoal())),
-                            FormSmallButton(label: l10n.commonClear, onPressed: () => _tell((c) => c.clearGoal())),
+                            if (widget.controls.contains('clear'))
+                              FormSmallButton(
+                                label: l10n.commonClear,
+                                onPressed: () => unawaited(editAgentGoal(context, ref, argument: 'clear')),
+                              ),
                           ],
                         ),
                       ),
@@ -459,7 +546,9 @@ class _QueuedSlotState extends State<_QueuedSlot> {
 }
 
 class _QueuedList extends StatelessWidget {
-  const _QueuedList({required this.items, required this.onResend});
+  const _QueuedList({required this.items, required this.onResend, this.owner});
+
+  final String? owner;
 
   final List<AgentQueued> items;
   final ValueChanged<AgentQueued> onResend;
@@ -471,14 +560,21 @@ class _QueuedList extends StatelessWidget {
     children: [
       for (final (index, item) in items.indexed) ...[
         if (index > 0) const SizedBox(height: 6),
-        _QueuedRow(key: ValueKey(item.id), item: item, onResend: item.dropped ? () => onResend(item) : null),
+        _QueuedRow(
+          key: ValueKey(item.id),
+          item: item,
+          owner: owner,
+          onResend: item.dropped ? () => onResend(item) : null,
+        ),
       ],
     ],
   );
 }
 
 class _QueuedRow extends StatelessWidget {
-  const _QueuedRow({super.key, required this.item, this.onResend});
+  const _QueuedRow({super.key, required this.item, this.onResend, this.owner});
+
+  final String? owner;
 
   final AgentQueued item;
   final VoidCallback? onResend;
@@ -494,7 +590,14 @@ class _QueuedRow extends StatelessWidget {
         ? (AppIcons.error, l10n.agentControlQueuedDropped)
         : item.placement == 'steer'
         ? (AppIcons.steer, l10n.chatSteerNextStep)
-        : (AppIcons.queued, l10n.chatQueuedAfterTurn);
+        : (
+            AppIcons.queued,
+            switch (owner) {
+              'host' => 'PUA Host · ${l10n.chatQueuedAfterTurn}',
+              'adapter' => 'PUA Adapter · ${l10n.chatQueuedAfterTurn}',
+              _ => l10n.chatQueuedAfterTurn,
+            },
+          );
     final onResend = this.onResend;
     return FractionallySizedBox(
       widthFactor: 0.82,

@@ -4,6 +4,7 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../theme/app_icons.dart';
 import '../render/markdown_body.dart';
 
 class ArtifactReviewPage extends StatefulWidget {
@@ -121,24 +122,25 @@ class _ArtifactReviewPageState extends State<ArtifactReviewPage> {
             alignment: WrapAlignment.center,
             spacing: 8,
             children: [
-              if (item.decision == null) ...[
+              if (item.canDecide && item.decision == null) ...[
                 FilledButton.icon(
-                  icon: const Icon(Icons.check),
+                  icon: const Icon(AppIcons.selected),
                   label: Text(l.reviewApprove),
                   onPressed: () => _review(item, AgentReviewAction.approve, l.reviewApprove),
                 ),
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(AppIcons.close),
                   label: Text(l.reviewReject),
                   style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
                   onPressed: () => _review(item, AgentReviewAction.reject, l.reviewReject),
                 ),
               ],
-              TextButton.icon(
-                icon: const Icon(Icons.add_comment_outlined),
-                label: Text(l.reviewComment),
-                onPressed: () => _review(item, AgentReviewAction.comment, l.reviewComment),
-              ),
+              if (item.canComment)
+                TextButton.icon(
+                  icon: const Icon(AppIcons.feedback),
+                  label: Text(l.reviewComment),
+                  onPressed: () => _review(item, AgentReviewAction.comment, l.reviewComment),
+                ),
             ],
           ),
         ),
@@ -173,7 +175,7 @@ class _ArtifactReviewPageState extends State<ArtifactReviewPage> {
         actions: [
           IconButton(
             onPressed: _load,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(AppIcons.refresh),
             tooltip: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
           ),
         ],
@@ -282,7 +284,11 @@ class _SendReviewState extends State<_SendReview> {
           children: [
             Text(widget.item.id, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            Text(l.reviewNotice),
+            Text(
+              widget.action == AgentReviewAction.comment && widget.item.commentMessage
+                  ? l.reviewMessageNotice
+                  : l.reviewNotice,
+            ),
             const SizedBox(height: 16),
             TextField(
               autofocus: commentOnly,

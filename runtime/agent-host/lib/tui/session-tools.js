@@ -10,20 +10,21 @@ export { sessionTools } from '../agents/command-actions.js';
 export function offered(app, name) {
   const caps = app.caps;
   if (name === 'fork' || name === 'rename') return !!caps?.actions?.includes(name);
-  if (!caps) return !['init', 'compact', 'goal', 'account'].includes(name);
+  if (!caps) return !['init', 'compact', 'goal', 'account', 'configure'].includes(name);
   switch (name) {
     case 'init':
     case 'compact':
     case 'account': return !!caps[name];
-    case 'goal': return !!caps.goals;
+    case 'configure': return !!caps.configuration?.some(c => !c.primary);
+    case 'goal': return !!caps.goalActions?.length;
     case 'workers': return caps.tasks || caps.subagents || app.log?.workers?.size > 0;
     case 'permissions': return !!caps.modes?.options?.length;
     case 'effort': return !!(caps.effort?.levels?.length ||
       (app.current?.activeChannel && app.current?.features?.channelEffortLevels?.length));
     case 'model': return !!(caps.models?.options?.length || caps.catalogPending || offered(app, 'effort'));
-    case 'servers':
-    case 'skills':
-    case 'instructions': return !!caps.inventory;
+    case 'servers': return !!caps.inventory && (!caps.inventorySections || caps.inventorySections.includes('mcpServers'));
+    case 'skills': return !!caps.inventory && (!caps.inventorySections || caps.inventorySections.some(s => s === 'skills' || s === 'subagents'));
+    case 'instructions': return !!caps.inventory && (!caps.inventorySections || caps.inventorySections.includes('instructionFiles'));
     default: return true;
   }
 }
@@ -68,27 +69,19 @@ export async function sessionTool(app, name, arg) {
       return app.call('init');
     case 'account':
       return ui.view('Account & limits', await app.call('account'), 'code:json');
-    case 'goal': {
-      const budget = String(log.goal?.tokenBudget || '');
-      const set = (objective, budget) =>
-        app.call('goal', { action: 'set', objective, tokenBudget: budget ? Number(budget) : undefined });
-      if (arg) return set(arg, await ui.prompt('Token budget · optional', budget));
-      return ui.menu(
-        'Session goal',
-        items({ set: 'Set goal', pause: 'Pause', resume: 'Resume', clear: 'Clear goal' }),
-        async (action) => {
-          if (action === 'clear') await ui.confirm('Clear goal?');
-          if (action !== 'set') return app.call('goal', { action });
-          return form(ui, {
-            title: 'Set goal',
-            values: { objective: log.goal?.objective || '', budget },
-            fields: [field('objective', 'Goal', '', { multiline: true }), field('budget', 'Token budget', 'Optional')],
-            submit: (v) => set(v.objective, v.budget),
-          });
-        },
-        log.goal?.objective || '',
-      );
+    case 'configure': {
+      const fields = app.caps.configuration?.filter(c => !c.primary) ?? [];
+      if (!fields.length) return ui.notice('No additional session options reported');
+      return ui.menu('Session configuration', fields.map(f =>
+        option(f.label, f, f.options?.find(o => o.id === f.current)?.label ?? String(f.current))), async field => {
+        const options = field.options ?? [{ id: true, label: 'On' }, { id: false, label: 'Off' }];
+        const value = await ui.choose(field.label, options.map(o =>
+          option((o.id === field.current ? '✓ ' : '  ') + o.label, o.id,
+            [o.group, o.description].filter(Boolean).join(' · '))), field.description);
+        if (value !== field.current) await app.call('configure', { option: field.id, value });
+      });
     }
+    case 'goal': return sessionGoal(app, arg.trim());
     case 'servers': {
       const { mcpServers = [] } = await app.call('inventory');
       return ui.menu(
@@ -192,4 +185,42 @@ function workerActions(app, row) {
       }
     },
   );
+}
+
+const goalLabels = { get: 'Refresh goal', set: 'Set goal', replace: 'Replace goal', next: 'Queue goal',
+  pause: 'Pause', resume: 'Resume', cancel: 'Cancel goal', clear: 'Clear goal' };
+
+async function sessionGoal(app, arg) {
+  const { ui, log, caps } = app;
+  const actions = caps?.goalActions ?? [];
+  if (!actions.length) throw Error('No goal controls reported by this session.');
+  const edit = log.goal && actions.includes('replace') ? 'replace' : 'set';
+  const run = async (action, objective) => {
+    if (!actions.includes(action)) throw Error('Goal action unavailable: ' + action);
+    if (action === 'clear' || action === 'cancel') await ui.confirm(goalLabels[action] + '?');
+    if (!['set', 'replace', 'next'].includes(action)) return app.call('goal', { action });
+    if (objective) return app.call('goal', { action, objective });
+    const budget = caps.goalBudget && action === 'set';
+    return form(ui, {
+      title: goalLabels[action],
+      values: { objective: action === 'next' ? '' : log.goal?.objective || '', budget: String(log.goal?.budget?.tokenBudget ?? '') },
+      fields: [field('objective', 'Goal', '', { multiline: true }), ...(budget ? [field('budget', 'Token budget', 'Optional')] : [])],
+      submit: v => app.call('goal', { action, objective: v.objective, ...(budget && v.budget && { tokenBudget: Number(v.budget) }) }),
+    });
+  };
+  if (!arg) {
+    const choices = actions.filter(action => {
+      if (['clear', 'cancel', 'replace'].includes(action)) return !!log.goal;
+      if (action === 'pause') return log.goal?.phase === 'active';
+      if (action === 'resume') return ['paused', 'blocked'].includes(log.goal?.phase);
+      return true;
+    });
+    if (!choices.length) return ui.notice('No goal actions available');
+    return ui.menu('Session goal', items(Object.fromEntries(choices.map(k => [k, goalLabels[k]]))),
+      action => run(action), log.goal?.objective || '');
+  }
+  if (arg === 'edit') return run(edit);
+  if (Object.hasOwn(goalLabels, arg)) return run(arg);
+  const match = /^(replace|next)\s+([\s\S]+)$/.exec(arg);
+  return match ? run(match[1], match[2]) : run('set', arg);
 }

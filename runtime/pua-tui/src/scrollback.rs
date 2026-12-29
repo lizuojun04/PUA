@@ -44,6 +44,7 @@ pub struct Media {
 pub struct Transcript {
     width: usize,
     dirty: bool,
+    prepended: usize,
     cwd: String,
     expanded: bool,
     working: bool,
@@ -58,6 +59,7 @@ pub struct Transcript {
 impl Transcript {
     pub fn reset(&mut self) {
         self.lines.clear();
+        self.prepended = 0;
         self.width = 0;
         self.prompts.clear();
         self.blocks.clear();
@@ -161,6 +163,14 @@ impl Transcript {
             .rposition(|entry| matches!(entry, Entry::Text(i, 0) if *i == row))
     }
 
+    pub fn prepend(&mut self, count: usize) {
+        self.prepended += count;
+        for item in &mut self.media {
+            item.row += count;
+        }
+        self.invalidate();
+    }
+
     pub fn invalidate(&mut self) {
         self.dirty = true;
     }
@@ -200,7 +210,10 @@ impl Transcript {
         if self.dirty || reflow || self.working != working {
             self.dirty = false;
             self.working = working;
-            let top = reading.and_then(|i| self.anchor(i));
+            let added = std::mem::take(&mut self.prepended);
+            let top = reading
+                .and_then(|i| self.anchor(i))
+                .map(|(row, offset, height)| (row + added, offset, height));
             let on_gap =
                 reading.is_some_and(|i| matches!(self.lines.get(i), Some(Entry::ToolGap(_))));
             self.width = width;
@@ -209,7 +222,10 @@ impl Transcript {
             self.prompts.clear();
             let focus = self.selected.take().map(|i| {
                 let b = &self.blocks[i];
-                (b.id, reading.unwrap_or(0).saturating_sub(b.start))
+                (
+                    (b.id.0 + added, b.id.1),
+                    reading.unwrap_or(0).saturating_sub(b.start),
+                )
             });
             self.blocks.clear();
             self.media.clear();
@@ -275,7 +291,7 @@ impl Transcript {
                     };
                     *reading = Some(self.lines.len() + anchor.min(height.saturating_sub(1)));
                 }
-                if row.kind == "user" {
+                if matches!(row.kind.as_str(), "user" | "goal") {
                     self.prompts.push(self.lines.len());
                 }
                 for (slot, diagram) in row.diagrams.iter().enumerate() {

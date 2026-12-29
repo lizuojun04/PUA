@@ -3064,6 +3064,49 @@ class L10nEn extends L10n {
   String get agentAlreadyRefused => 'Already declined on another device';
 
   @override
+  String get agentRenameCli => 'Rename in CLI';
+
+  @override
+  String get agentRenameCliHelp =>
+      'Close the idle session in PUA. Run the first command on the session host. Then enter the second command followed by the new title. Reopen in PUA to refresh.';
+
+  @override
+  String get agentFieldOptional => 'Optional';
+
+  @override
+  String get agentGoalUnavailable => 'This goal action is unavailable in this session.';
+
+  @override
+  String get agentSessionOptions => 'Session options';
+
+  @override
+  String get agentSessionOptionsHint => 'Configure options supplied by this session';
+
+  @override
+  String get agentGoalActive => 'Active';
+
+  @override
+  String get agentGoalCleared => 'Cleared';
+
+  @override
+  String get agentGoalBudget => 'Token budget (optional)';
+
+  @override
+  String get agentGoalReplace => 'Replace goal';
+
+  @override
+  String get agentGoalNext => 'Queue goal';
+
+  @override
+  String get agentGoalRefresh => 'Refresh goal';
+
+  @override
+  String get agentGoalCancel => 'Cancel goal';
+
+  @override
+  String get agentSessionMode => 'Session mode';
+
+  @override
   String get hostNetworkTitle => 'Host network';
 
   @override
@@ -3605,8 +3648,10 @@ class L10nEn extends L10n {
   String get reviewNote => 'Review comment';
 
   @override
-  String get reviewNotice =>
-      'Sending this review starts a new turn in this conversation. It grants no tool permissions.';
+  String get reviewNotice => 'Send this review directly to the agent’s review service.';
+
+  @override
+  String get reviewMessageNotice => 'Send a comment as a new message. This does not change approval.';
 
   @override
   String get reviewApproved => 'Approval sent';

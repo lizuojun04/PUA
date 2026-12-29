@@ -61,10 +61,19 @@ void main() {
     final css = File('assets/web/dsh_web_phone.css').readAsStringSync();
     expect(
       css,
-      isNot(contains(':root[data-dsh-app-layout="drawer"] [data-slot="root"] > [class*="_frame"] > [class*="_sidebarCol"]')),
+      isNot(
+        contains(':root[data-dsh-app-layout="drawer"] [data-slot="root"] > [class*="_frame"] > [class*="_sidebarCol"]'),
+      ),
       reason: 'sliding the column fights the official transform',
     );
-    final settings = css.substring(css.indexOf('settings as a full-screen sheet'), css.indexOf('Desktop layout:'));
-    expect(RegExp(r':root\[data-dsh-app-layout="drawer"\](?!:not\(:has\(\[data-sidebar-drawer\]\)\))').hasMatch(settings), false);
+    final settings = css.substring(
+      css.indexOf('@media (max-width: 760px)'),
+      css.indexOf(':root[data-dsh-app-layout="desktop"]'),
+    );
+    expect(settings, contains('[data-slot="settings.section"]'));
+    expect(
+      RegExp(r':root\[data-dsh-app-layout="drawer"\](?!:not\(:has\(\[data-sidebar-drawer\]\)\))').hasMatch(settings),
+      false,
+    );
   });
 }

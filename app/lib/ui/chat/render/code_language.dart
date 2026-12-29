@@ -5,6 +5,7 @@ import '../../theme/theme.dart';
 
 typedef _Mark = ({String glyph, Color color});
 
+Map<String, _Mark>? _loadedMarks;
 final _marks = rootBundle.loadString('assets/code-icons.txt').then((source) {
   final marks = <String, _Mark>{};
   for (final line in source.trim().split('\n')) {
@@ -14,11 +15,15 @@ final _marks = rootBundle.loadString('assets/code-icons.txt').then((source) {
       marks[alias] = mark;
     }
   }
-  return marks;
+  return _loadedMarks = marks;
 });
 
 class CodeLanguage extends StatelessWidget {
   const CodeLanguage(this.label, {super.key, required this.style, required this.background});
+
+  static Future<void> preload() async {
+    await _marks;
+  }
 
   final String label;
   final TextStyle style;
@@ -27,6 +32,7 @@ class CodeLanguage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: _marks,
+    initialData: _loadedMarks,
     builder: (context, snapshot) {
       final marks = snapshot.data;
       final key = label.toLowerCase().split(RegExp(r'\s+')).first;

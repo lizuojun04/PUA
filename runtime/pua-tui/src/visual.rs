@@ -353,6 +353,14 @@ pub struct Session {
     pub preview: Option<preview::Preview>,
 }
 impl Session {
+    pub fn prepend(&mut self, count: usize) {
+        if let Some(job) = &mut self.job
+            && let Some(row) = &mut job.row
+        {
+            *row += count;
+        }
+    }
+
     fn start_job(
         &mut self,
         row: Option<usize>,

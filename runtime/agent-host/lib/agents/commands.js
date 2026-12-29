@@ -8,7 +8,7 @@ const MAX_MESSAGE = 4 * 1024 * 1024;
 const TARGET_KINDS = new Set(['create', 'resume']);
 const PLACEMENTS = new Set(['turn', 'steer', 'followup', 'now']);
 const DECISIONS = new Set(['allow-once', 'allow-always', 'reject']);
-const GOAL_ACTIONS = new Set(['set', 'pause', 'resume', 'clear']);
+const GOAL_ACTIONS = new Set(['get', 'set', 'replace', 'pause', 'resume', 'clear', 'cancel', 'next']);
 const CONTEXT_DETAILS = new Set(['summary', 'full']);
 export const agentString = (value, max = 4096) => (typeof value === 'string' && value.length <= max ? value : undefined);
 const str = agentString;
@@ -318,6 +318,11 @@ export function createAgentCommands(hub, {
       if (message.backend !== undefined && !backend) throw bad('backend must be a nonempty backend id');
       return hub.closeAll(backend);
     },
+    'history-older'(message) {
+      const key = str(message.key, 1024), instance = str(message.instanceId, 128);
+      if (!key || !instance || !Number.isSafeInteger(message.cursor) || message.cursor < 0) throw bad('invalid history cursor');
+      return hub.olderHistory(key, instance, message.cursor);
+    },
     'tool-detail'(message) {
       const key = str(message.key, 1024), instance = str(message.instanceId, 128), call = str(message.callId);
       if (!key || !instance || !call) throw bad('key, instanceId and callId are required');
@@ -392,9 +397,14 @@ export function createAgentCommands(hub, {
       if (message.detail !== undefined && !CONTEXT_DETAILS.has(message.detail)) throw bad('detail must be summary or full');
       return hub.contextUsage(str(message.key, 1024) ?? '', message.detail);
     },
+    async configure(message) {
+      const id = str(message.option, 512);
+      if (!id || !['boolean', 'string'].includes(typeof message.value)) throw bad('Invalid session option');
+      return hub.configure(str(message.key, 1024) ?? '', id, message.value);
+    },
     async goal(message) {
-      if (!GOAL_ACTIONS.has(message.action)) throw bad('action must be set, pause, resume or clear');
-      if (message.action !== 'set') {
+      if (!GOAL_ACTIONS.has(message.action)) throw bad('Unknown goal action');
+      if (!['set', 'replace', 'next'].includes(message.action)) {
         await hub.goal(str(message.key, 1024) ?? '', message.action);
         return {};
       }
@@ -402,7 +412,7 @@ export function createAgentCommands(hub, {
       if (!objective?.trim()) throw bad('objective is required');
       const { tokenBudget } = message;
       if (tokenBudget !== undefined && !(Number.isSafeInteger(tokenBudget) && tokenBudget > 0)) throw bad('tokenBudget must be a positive integer');
-      await hub.goal(str(message.key, 1024) ?? '', 'set', objective, tokenBudget);
+      await hub.goal(str(message.key, 1024) ?? '', message.action, objective, tokenBudget);
       return {};
     },
     async 'subagent-stop'(message) {

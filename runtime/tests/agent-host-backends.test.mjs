@@ -292,7 +292,7 @@ test('capabilities report effort levels, commands and which session controls exi
     serve(socket, hub);
     const native = (await socket.request({ id: 1, op: 'open', backend: 'codex', target: { kind: 'create', cwd: '/w' } })).result.capabilities;
     assert.deepEqual(native.effort, { current: 'low', levels: [{ id: 'low', label: 'Low' }, { id: 'high', label: 'High', description: 'Thinks longer' }] });
-    assert.deepEqual(native.commands, [{ name: 'review', description: 'Review a diff', argumentHint: '<pr>' }, { name: 'init', invocation: 'agent:init' }]);
+    assert.deepEqual(native.commands, [{ name: 'review', description: 'Review a diff', argumentHint: '<pr>' }, { name: 'init' }]);
     for (const name of ['compact', 'init', 'context', 'tasks', 'account']) assert.equal(native[name], true, name);
     for (const name of ['fork', 'rewind']) assert.equal(native[name], false, name);
 

@@ -5504,6 +5504,90 @@ abstract class L10n {
   /// **'已经在另一台设备上拒绝了'**
   String get agentAlreadyRefused;
 
+  /// No description provided for @agentRenameCli.
+  ///
+  /// In zh, this message translates to:
+  /// **'在 CLI 中重命名'**
+  String get agentRenameCli;
+
+  /// No description provided for @agentRenameCliHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话空闲后，先在 PUA 中关闭会话。在所属主机执行第一行命令，再输入第二行命令和新标题。返回 PUA 重新打开会话即可刷新。'**
+  String get agentRenameCliHelp;
+
+  /// No description provided for @agentFieldOptional.
+  ///
+  /// In zh, this message translates to:
+  /// **'可选'**
+  String get agentFieldOptional;
+
+  /// No description provided for @agentGoalUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前会话不支持此目标操作'**
+  String get agentGoalUnavailable;
+
+  /// No description provided for @agentSessionOptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话选项'**
+  String get agentSessionOptions;
+
+  /// No description provided for @agentSessionOptionsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整当前会话提供的设置'**
+  String get agentSessionOptionsHint;
+
+  /// No description provided for @agentGoalActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'进行中'**
+  String get agentGoalActive;
+
+  /// No description provided for @agentGoalCleared.
+  ///
+  /// In zh, this message translates to:
+  /// **'已清除'**
+  String get agentGoalCleared;
+
+  /// No description provided for @agentGoalBudget.
+  ///
+  /// In zh, this message translates to:
+  /// **'Token 预算（可选）'**
+  String get agentGoalBudget;
+
+  /// No description provided for @agentGoalReplace.
+  ///
+  /// In zh, this message translates to:
+  /// **'替换目标'**
+  String get agentGoalReplace;
+
+  /// No description provided for @agentGoalNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'排队添加目标'**
+  String get agentGoalNext;
+
+  /// No description provided for @agentGoalRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新目标'**
+  String get agentGoalRefresh;
+
+  /// No description provided for @agentGoalCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消目标'**
+  String get agentGoalCancel;
+
+  /// No description provided for @agentSessionMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话模式'**
+  String get agentSessionMode;
+
   /// No description provided for @hostNetworkTitle.
   ///
   /// In zh, this message translates to:
@@ -6467,8 +6551,14 @@ abstract class L10n {
   /// No description provided for @reviewNotice.
   ///
   /// In zh, this message translates to:
-  /// **'发送后将在当前会话启动新一轮对话，不会授予工具权限。'**
+  /// **'将这次审阅直接提交给智能体的审阅服务。'**
   String get reviewNotice;
+
+  /// No description provided for @reviewMessageNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'以新消息发送评论，不会改变审批状态。'**
+  String get reviewMessageNotice;
 
   /// No description provided for @reviewApproved.
   ///

@@ -48,11 +48,13 @@ class AgentChatList extends ConsumerStatefulWidget {
     this.readOnly = false,
     this.scrollable = true,
     this.topPadding = 0,
+    this.earlier,
     this.bottomPadding = 0,
     this.scrolledUnder,
   });
 
   final List<ChatItem> items;
+  final Widget? earlier;
   final List<TurnTrace> turns;
   final bool running;
 
@@ -140,6 +142,8 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
           done: o.done,
           success: o.success,
           markdown: o.id != null,
+          nativeKind: o.nativeKind,
+          phase: o.phase,
           text: o.text,
         ),
     ];
@@ -170,6 +174,8 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       a.seq == b.seq &&
       a.done == b.done &&
       a.success == b.success &&
+      a.nativeKind == b.nativeKind &&
+      a.phase == b.phase &&
       a.text == b.text;
 
   static bool _sameTurn(TurnTrace a, TurnTrace b) =>
@@ -235,6 +241,7 @@ class _AgentChatListState extends ConsumerState<AgentChatList> {
       turns: widget.turns,
       waiting: widget.readOnly ? 0 : widget.approvals.length + widget.questions.length,
       topInset: widget.topPadding,
+      earlier: widget.earlier,
       bottomInset: widget.bottomPadding,
       scrolledUnder: widget.scrolledUnder,
       toTop: widget.toTop,

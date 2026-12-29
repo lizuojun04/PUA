@@ -41,6 +41,10 @@ const result = await esbuild.build({
   plugins: [{
     name: 'pua-acp-presets',
     setup(build) {
+      build.onLoad({ filter: /\/src\/agent-backends\.ts$/ }, ({ path }) => ({
+        loader: 'ts',
+        contents: readFileSync(path, 'utf8') + "\nexport { acpAuthentication as agyAuthentication } from './backends/acp/agy-auth.js'\nexport { agyTodoItems } from './backends/acp/agy.js'\n",
+      }));
       build.onLoad({ filter: /backends\/acp\/manifest\.ts$/ }, ({ path }) => {
         const supported = new Set(['agy', 'opencode', 'pi']);
         const contents = readFileSync(path, 'utf8').split('\n').filter(line => {

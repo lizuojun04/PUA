@@ -369,6 +369,7 @@ class AgentHostSettings {
 class AgentSessionSummary {
   const AgentSessionSummary({
     this.actions = const [],
+    this.renameInCli,
     required this.id,
     required this.title,
     required this.cwd,
@@ -383,6 +384,10 @@ class AgentSessionSummary {
     final map = asMapOrEmpty(json);
     return AgentSessionSummary(
       actions: asListOrEmpty(map['actions']).whereType<String>().toList(),
+      renameInCli: switch (map['renameInCli']) {
+        {'resume': final String resume, 'command': final String command} => (resume: resume, command: command),
+        _ => null,
+      },
       pinned: map['pinned'] == true,
       running: map['running'] == true,
       archived: map['archived'] == true,
@@ -395,6 +400,7 @@ class AgentSessionSummary {
   }
 
   final List<String> actions;
+  final ({String resume, String command})? renameInCli;
   final bool pinned;
   final bool running;
   final bool archived;
@@ -406,17 +412,40 @@ class AgentSessionSummary {
 }
 
 class AgentOption {
-  const AgentOption({required this.id, required this.label, this.description});
+  const AgentOption({required this.id, required this.label, this.description, this.group});
 
   factory AgentOption.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
     final id = asString(map['id']) ?? '';
-    return AgentOption(id: id, label: asString(map['label']) ?? id, description: asString(map['description']));
+    return AgentOption(
+      id: id,
+      label: asString(map['label']) ?? id,
+      group: asString(map['group']),
+      description: asString(map['description']),
+    );
   }
 
   final String id;
   final String label;
   final String? description;
+  final String? group;
+}
+
+class AgentConfigField {
+  AgentConfigField.fromJson(Object? json) : this._(asMapOrEmpty(json));
+  AgentConfigField._(JsonMap field)
+    : id = asString(field['id'])!,
+      label = asString(field['label'])!,
+      description = asString(field['description']),
+      category = asString(field['category']),
+      primary = field['primary'] == true,
+      current = field['current']!,
+      options = asListOrEmpty(field['options']).map(AgentOption.fromJson).toList(growable: false);
+  final String id, label;
+  final String? category, description;
+  final bool primary;
+  final Object current;
+  final List<AgentOption> options;
 }
 
 class AgentCommand {
@@ -545,6 +574,11 @@ class AgentSessionCapabilities {
     this.modeCommand,
     this.steer = false,
     this.goals = false,
+    this.goalActions = const [],
+    this.goalBudget = false,
+    this.configuration = const [],
+    this.inventorySections,
+    this.queueOwner,
     this.subagents = false,
     this.subagentHistory = false,
     this.mcpReconnect = false,
@@ -590,6 +624,11 @@ class AgentSessionCapabilities {
       modeCommand: asString(map['modeCommand']),
       steer: asBool(map['steer']) ?? false,
       goals: asBool(map['goals']) ?? false,
+      goalActions: asStringList(map['goalActions']),
+      goalBudget: map['goalBudget'] == true,
+      configuration: asListOrEmpty(map['configuration']).map(AgentConfigField.fromJson).toList(growable: false),
+      inventorySections: map['inventorySections'] == null ? null : asStringList(map['inventorySections']),
+      queueOwner: asString(map['queueOwner']),
       subagents: asBool(map['subagents']) ?? false,
       subagentHistory: asBool(map['subagentHistory']) ?? false,
       mcpReconnect: asBool(map['mcpReconnect']) ?? false,
@@ -634,6 +673,15 @@ class AgentSessionCapabilities {
   final bool steer;
 
   final bool goals;
+  final List<String> goalActions;
+  final bool goalBudget;
+  final List<AgentConfigField> configuration;
+  final List<String>? inventorySections;
+  final String? queueOwner;
+
+  Iterable<AgentConfigField> get extraOptions => configuration.where((field) => !field.primary);
+  String? primaryLabel(String category) =>
+      configuration.where((f) => f.primary && f.category == category).firstOrNull?.label;
 
   final bool subagents;
   final bool subagentHistory;
@@ -686,6 +734,11 @@ class AgentSessionCapabilities {
     modeCommand: modeCommand,
     steer: steer,
     goals: goals,
+    goalActions: goalActions,
+    goalBudget: goalBudget,
+    configuration: configuration,
+    inventorySections: inventorySections,
+    queueOwner: queueOwner,
     subagents: subagents,
     subagentHistory: subagentHistory,
     mcpReconnect: mcpReconnect,
@@ -749,15 +802,18 @@ class AgentAttachment {
     required this.events,
     this.submissions = const [],
     this.catalogPending = false,
+    this.historyInstance,
   });
 
   final List<JsonMap> submissions;
   final bool catalogPending;
+  final String? historyInstance;
 
   factory AgentAttachment.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
     final caps = AgentSessionCapabilities.fromJson(map['capabilities']);
     return AgentAttachment(
+      historyInstance: asMap(map['capabilities'])?['olderHistory'] == true ? asString(map['instanceId']) : null,
       catalogPending: asMap(map['capabilities'])?['catalogPending'] == true,
       submissions: asListOrEmpty(map['submissions']).map(asMapOrEmpty).toList(growable: false),
       session: AgentLiveSession.fromJson(map),
@@ -1140,8 +1196,16 @@ class AgentChannel {
   Future<AgentContextUsage> contextUsage(String key, {bool full = false}) async =>
       AgentContextUsage.fromJson(await request('context', {'key': key, if (full) 'detail': 'full'}));
 
-  Future<void> setGoal(String key, String objective, {int? tokenBudget}) =>
-      request('goal', {'key': key, 'action': 'set', 'objective': objective, 'tokenBudget': ?tokenBudget});
+  Future<({List<JsonMap> events, int? next})> olderHistory(String key, String instanceId, int cursor) async {
+    final page = asMapOrEmpty(await request('history-older', {'key': key, 'instanceId': instanceId, 'cursor': cursor}));
+    return (events: asListOrEmpty(page['events']).map(asMapOrEmpty).toList(), next: asInt(page['next']));
+  }
+
+  Future<void> configure(String key, String option, Object value) =>
+      request('configure', {'key': key, 'option': option, 'value': value});
+
+  Future<void> setGoal(String key, String objective, {int? tokenBudget, String action = 'set'}) =>
+      request('goal', {'key': key, 'action': action, 'objective': objective, 'tokenBudget': ?tokenBudget});
 
   Future<void> pauseGoal(String key) => request('goal', {'key': key, 'action': 'pause'});
 

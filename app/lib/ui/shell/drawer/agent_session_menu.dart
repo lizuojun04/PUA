@@ -1,5 +1,6 @@
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../common/app_dialog.dart';
@@ -35,7 +36,40 @@ Future<SessionAction?> showSessionActions(BuildContext context, AgentSessionSumm
               SheetHeader(session.title.isEmpty ? l.commonNewChat : session.title),
               SheetGroup(
                 children: [
-                  if (session.actions.contains('rename')) row(SessionAction.rename, AppIcons.rename, l.commonRename),
+                  if (session.actions.contains('rename'))
+                    row(SessionAction.rename, AppIcons.rename, l.commonRename)
+                  else if (session.renameInCli case final cli?)
+                    ListTile(
+                      key: const ValueKey('session-cli-rename'),
+                      leading: const Icon(AppIcons.rename, size: 22),
+                      title: Text(l.agentRenameCli),
+                      onTap: () => showAppDialog<void>(
+                        context: sheet,
+                        builder: (ctx) => AlertDialog(
+                          title: Text(l.agentRenameCli),
+                          scrollable: true,
+                          content: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(l.agentRenameCliHelp),
+                              for (final line in [cli.resume, cli.command])
+                                Row(
+                                  children: [
+                                    Expanded(child: SelectableText(line)),
+                                    IconButton(
+                                      tooltip: l.commonCopy,
+                                      icon: const Icon(AppIcons.copy),
+                                      onPressed: () => Clipboard.setData(ClipboardData(text: line)),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.commonClose))],
+                        ),
+                      ),
+                    ),
                   row(
                     SessionAction.pin,
                     session.pinned ? AppIcons.pinActive : AppIcons.pin,

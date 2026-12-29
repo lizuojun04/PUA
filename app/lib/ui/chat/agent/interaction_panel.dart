@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 
+import '../../theme/app_icons.dart';
 import '../render/markdown_body.dart';
 
 class InteractionPanel extends StatefulWidget {
@@ -123,7 +124,7 @@ class _InteractionPanelState extends State<InteractionPanel> {
           'image' => Image.memory(
             base64Decode(text),
             fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
+            errorBuilder: (_, _, _) => const Icon(AppIcons.imageBroken),
           ),
           'diff' => SelectableText(text, style: const TextStyle(fontFamily: 'monospace')),
           'progress' => LinearProgressIndicator(value: (c['value'] as num).toDouble()),

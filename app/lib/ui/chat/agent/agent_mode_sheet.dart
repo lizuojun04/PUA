@@ -97,7 +97,7 @@ class _AgentPermissionRowState extends ConsumerState<AgentPermissionRow> {
     return ListPageRow(
       key: const ValueKey('plus-agent-mode'),
       icon: risky ? AppIcons.permissionRisky : AppIcons.permissions,
-      title: l10n.agentControlMode,
+      title: _modeLabel(l10n, view),
       value: option.label,
       onTap: view.capabilities.modes.isEmpty ? null : () => unawaited(showAgentModeSheet(context)),
       trailing: risky && view.capabilities.modes.any((m) => !agentModeIsBypass(m.id))
@@ -202,7 +202,7 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SheetTitleBar(l10n.agentControlMode),
+            SheetTitleBar(_modeLabel(l10n, view)),
             if (asleep)
               Padding(
                 padding: const EdgeInsets.fromLTRB(kSheetGutter, 0, kSheetGutter, 10),
@@ -246,7 +246,7 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
                     selected: option.id == current,
                     inMutuallyExclusiveGroup: true,
                     child: ListPageRow(
-                      title: option.label,
+                      title: option.group == null ? option.label : '${option.group} · ${option.label}',
                       subtitle: agentModeSubtitle(l10n, view.capabilities.modeCommand, option),
                       subtitleMaxLines: 2,
                       onTap: _picked == null ? () => unawaited(_pick(option.id, current)) : null,
@@ -289,3 +289,61 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
     );
   }
 }
+
+String _modeLabel(L10n l10n, AgentChatView view) =>
+    view.capabilities.primaryLabel('mode') ??
+    (view.capabilities.modeCommand == 'mode' ? l10n.agentSessionMode : l10n.agentControlMode);
+
+Future<void> showAgentConfigSheet(BuildContext context) => showAppSheet<void>(
+  context,
+  isScrollControlled: true,
+  builder: (_) => Consumer(
+    builder: (context, ref, _) {
+      final view = ref.watch(agentChatProvider);
+      return SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SheetTitleBar(context.l10n.agentSessionOptions),
+              for (final field in view.capabilities.extraOptions)
+                if (field.current case final bool enabled)
+                  SwitchListTile(
+                    title: Text(field.label),
+                    subtitle: field.description == null ? null : Text(field.description!),
+                    value: enabled,
+                    onChanged: (value) => ref.read(agentChatProvider.notifier).configure(field.id, value),
+                  )
+                else
+                  ExpansionTile(
+                    key: ValueKey(field.id),
+                    title: Text(field.label),
+                    subtitle: Text(
+                      [
+                        ?field.description,
+                        field.options.where((o) => o.id == field.current).firstOrNull?.label ??
+                            field.current.toString(),
+                      ].join(' · '),
+                    ),
+                    children: [
+                      for (final option in field.options)
+                        ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 32),
+                          title: Text(option.group == null ? option.label : '${option.group} · ${option.label}'),
+                          subtitle: option.description == null ? null : Text(option.description!),
+                          selected: option.id == field.current,
+                          trailing: option.id == field.current ? const Icon(AppIcons.selected) : null,
+                          onTap: option.id == field.current
+                              ? null
+                              : () => ref.read(agentChatProvider.notifier).configure(field.id, option.id),
+                        ),
+                    ],
+                  ),
+            ],
+          ),
+        ),
+      );
+    },
+  ),
+);

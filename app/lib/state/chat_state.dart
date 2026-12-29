@@ -181,6 +181,8 @@ class CommandNotice {
     this.done = false,
     this.success = true,
     this.markdown = false,
+    this.nativeKind,
+    this.phase,
     this.text,
   });
 
@@ -194,6 +196,7 @@ class CommandNotice {
   final bool done;
   final bool success;
   final bool markdown;
+  final String? nativeKind, phase;
 
   final String? text;
 
@@ -212,6 +215,9 @@ class CommandNotice {
         seq: seq ?? this.seq,
         done: done ?? this.done,
         success: success ?? this.success,
+        markdown: markdown,
+        nativeKind: nativeKind,
+        phase: phase,
         text: text ?? this.text,
       );
 }

@@ -1,3 +1,5 @@
+import { acpForms } from './acp-forms.js';
+import { HistoryPages } from './history-pages.js';
 import { pluginManager } from './native-plugins.js';
 import { MAX_LOG, logOf, notesOf, retain, recovery } from './session-history.js';
 import { SessionTitle } from './session-title.js';
@@ -407,6 +409,7 @@ export class AgentHub {
     }
     return {
       cwd,
+      acp: { forms: acpForms, ...this.#registry.policy(backendId).acpExtension?.(this.#vendor) },
       mcpServers,
       ...(env ? { env } : {}),
       ...(envSnapshot?.loginPath !== undefined ? { loginPath: envSnapshot.loginPath } : {}),
@@ -1562,7 +1565,12 @@ export class AgentHub {
           updatedAt: running ? live.lastActive : saved?.updatedAt ?? live.lastActive, running });
       }
       return this.#library.list(backendId, cwd, [...active.sort((a,b) => b.updatedAt - a.updatedAt), ...present.values()])
-        .map(row => ({ ...row, actions: sessionActions(backend, this.#live.get(backendId + '/' + row.id)?.session.capabilities) }));
+        .map(row => {
+          const key = backendId + '/' + row.id;
+          const live = this.#live.get(key);
+          const native = live?.session.ref.sessionId ?? this.#library.get(key)?.nativeId ?? row.id;
+          return { ...row, ...this.#sessionActions(backendId, native, live?.session.capabilities) };
+        });
     };
     const scope = cwd || null;
     let scopes = this.#catalogs.get(backendId);
@@ -1757,16 +1765,25 @@ export class AgentHub {
     let buffered = [];
     let history;
     try {
-      let append = batch => batch;
+      let append = batch => batch, older = batch => batch;
       live.unsubscribe = session.subscribe(batch => (buffered ? buffered.push(batch) : this.#receive(live, append(batch))));
       let seed = await session.history();
       if (target.kind === 'resume') {
         const replay = await this.#registry.history(backendId, session.ref.sessionId, seed);
         seed = replay.events;
+        if (replay.older) older = replay.older;
         if (replay.append) {
           append = replay.append;
           buffered = buffered.map(append);
         }
+      }
+      const transcript = session.capabilities?.transcript;
+      if (transcript?.hasOlder?.() && transcript.older) {
+        live.older = new HistoryPages(transcript, async batch => {
+          const normalized = this.#registry.normalize(backendId, await older(batch));
+          return this.#library.project(key, normalized, { history: true, first: false })
+            .map(event => this.#relay(live, event));
+        }, live.instanceId);
       }
       history = this.#library.project(key, this.#registry.normalize(backendId, seed), { history: true });
       if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
@@ -1852,6 +1869,14 @@ export class AgentHub {
     } finally { live.attaching--; }
   }
 
+  async olderHistory(key, instanceId, cursor) {
+    const live = this.#require(key);
+    if (live.instanceId !== instanceId) throw new AgentError('not-live', 'Session has changed');
+    const page = live.older ? await live.older.read(cursor) : { events: [] };
+    if (this.#live.get(key) !== live) throw new AgentError('not-live', 'Session has changed');
+    return page;
+  }
+
   toolDetail(key, instanceId, callId) {
     const live = this.#require(key);
     const events = [];
@@ -1862,6 +1887,7 @@ export class AgentHub {
       }
     }
     if (events.length !== 2 || events[0].type !== 'tool.call' || events[1].type !== 'tool.result') {
+      if (!events.length && live.instanceId === instanceId && live.older) return live.older.detail(callId);
       throw new AgentError('tool-detail-unavailable', 'Tool detail is no longer available');
     }
     return { events };
@@ -1895,10 +1921,15 @@ export class AgentHub {
     const modes = capabilities.modes ? { current: capabilities.modes.current(), options: capabilities.modes.list() } : null;
     const delivery = this.#registry.delivery(live.backendId, capabilities);
     return {
+      ...(live.older && { olderHistory: true }),
       ...(pending && { catalogPending: true }),
       ...Object.fromEntries(FLAGS.map(name => [name, capabilities[name] !== undefined])),
       ...Object.fromEntries(Object.entries(METHODS).map(([flag, [name, method]]) => [flag, typeof capabilities[name]?.[method] === 'function'])),
-      queues: true,
+      ...(capabilities.goals && {
+        goalActions: Object.keys(capabilities.goals).filter(k => typeof capabilities.goals[k] === 'function'),
+        goalBudget: !!capabilities.goals.tokenBudget,
+      }),
+      queues: true, queueOwner: policy.queueInHub || live.session.queueInHub ? 'host' : policy.queueOwner ?? 'harness',
       steer: !!delivery.direct,
       steerImages: delivery.images,
       instructionFile: policy.instructionFile ?? 'AGENTS.md',
@@ -1912,6 +1943,8 @@ export class AgentHub {
         options: modelOptions,
       },
       modes,
+      configuration: capabilities.configuration?.list(),
+      inventorySections: capabilities.inventorySections,
       effort: capabilities.effort === undefined ? null : { current: capabilities.effort.current() ?? null, levels: capabilities.effort.levels().map(levelOf) },
       ...this.#usage(live),
       commands,
@@ -2299,10 +2332,18 @@ export class AgentHub {
     return this.#capability(key, 'context', 'does not report context usage').usage(detail);
   }
 
+  async configure(key, id, value) {
+    const config = this.#capability(key, 'configuration', 'has no session options');
+    await config.set(id, value);
+    return { fields: config.list() };
+  }
+
   async goal(key, action, objective, tokenBudget) {
     const goals = this.#capability(key, 'goals', 'has no goal');
-    if (action === 'set') await goals.set(objective, tokenBudget === undefined ? undefined : { tokenBudget });
-    else await goals[action]();
+    if (typeof goals[action] !== 'function') throw new AgentError('unsupported', 'Goal action unavailable');
+    if (tokenBudget !== undefined && !goals.tokenBudget) throw new AgentError('unsupported', 'Goal budget unavailable');
+    if (objective === undefined) await goals[action]();
+    else await goals[action](objective, tokenBudget === undefined ? undefined : { tokenBudget });
   }
 
   async stopSubagent(key, agentId) {
@@ -2361,8 +2402,9 @@ export class AgentHub {
     const live = this.#require(key);
     const result = await this.#vendor.inventory(live.session);
     if (this.#live.get(key) !== live) throw new AgentError('not-live', 'this session is no longer running on the host');
-    live.instructionFiles = new Map(result.instructionFiles.map(file => [file.path, file.scope]));
-    return result;
+    live.instructionFiles = new Map((result.instructionFiles ?? []).map(file => [file.path, file.scope]));
+    const sections = live.session.capabilities.inventorySections;
+    return sections ? { ...result, sections } : result;
   }
 
   instructionFile(key, path) {
@@ -2513,11 +2555,23 @@ export class AgentHub {
     this.#network?.dispose();
   }
 
+  #sessionActions(backendId, native, caps) {
+    const actions = sessionActions(this.#registry.backends.get(backendId), caps);
+    const { renameInCli } = this.#registry.policy(backendId);
+    if (!actions.includes('rename') && renameInCli) {
+      const { executable, args, command } = renameInCli(native);
+      const cli = this.#detected.get(backendId)?.detection.executablePath || executable;
+      const quote = word => /^[a-zA-Z0-9./_-]+$/.test(word) ? word : "'" + word.replaceAll("'", "'\\''") + "'";
+      return { actions, renameInCli: { resume: [cli, ...args].map(quote).join(' '), command } };
+    }
+    return { actions };
+  }
+
   #describe(live) {
     return {
       backendId: live.backendId,
       sessionId: live.key.slice(live.backendId.length + 1),
-      actions: sessionActions(this.#registry.backends.get(live.backendId), live.session.capabilities),
+      ...this.#sessionActions(live.backendId, live.session.ref.sessionId, live.session.capabilities),
       instanceId: live.instanceId,
       activeTurn: live.activeTurn,
       activity: live.activity.current,

@@ -17,9 +17,9 @@ pub fn handle(event: &Event, menu: &Value, out: &mut Vec<Value>) -> bool {
         }
         Char('R') => "refresh",
         _ if mode == "empty" => return true,
-        Char('a') if mode == "open" => "approve",
-        Char('r') if mode == "open" => "reject",
-        Char('c') if mode != "empty" => "comment",
+        Char('a') if matches!(mode, "open" | "decide") => "approve",
+        Char('r') if matches!(mode, "open" | "decide") => "reject",
+        Char('c') if matches!(mode, "open" | "sent") => "comment",
         Char('n') => "next",
         Char('p') => "previous",
         Char('t') | Enter => "list",
@@ -39,6 +39,8 @@ pub fn handle(event: &Event, menu: &Value, out: &mut Vec<Value>) -> bool {
 pub fn hint(mode: &str, width: u16) -> &'static str {
     match mode {
         "empty" => "R refresh  q back",
+        "read" => "p/n switch  t list  R refresh  q back",
+        "decide" => "a approve  r reject  p/n switch  t list  q back",
         "sent" => "c comment  p/n switch  t list  R refresh  q back",
         _ if width < 62 => "a approve  r reject  c comment  p/n switch  q back",
         _ if width < 78 => "a approve  r reject  c comment  p/n switch  t list  q back",

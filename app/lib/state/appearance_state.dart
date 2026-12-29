@@ -81,6 +81,7 @@ class AppearanceController extends Notifier<AppearanceSettings> {
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (!ref.mounted) return;
       final source = AccentSource.values.asNameMap()[prefs.getString(_sourceKey)] ?? AccentSource.preset;
       state = AppearanceSettings(
         source: source,
@@ -91,12 +92,13 @@ class AppearanceController extends Notifier<AppearanceSettings> {
         loaded: true,
       );
     } catch (_) {
-      state = state.copyWith(loaded: true);
+      if (ref.mounted) state = state.copyWith(loaded: true);
     }
   }
 
   Future<void> _save(AppearanceSettings next, Future<void> Function(SharedPreferences prefs) write) async {
     await _loaded;
+    if (!ref.mounted) return;
     state = next.copyWith(loaded: true);
     try {
       await write(await SharedPreferences.getInstance());

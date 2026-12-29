@@ -2,7 +2,6 @@ import { InteractionPanels } from './interaction-panels.js';
 import { isDeepStrictEqual } from 'node:util';
 import { ArtifactReview } from './artifact-review.js';
 import { AgentError } from './errors.js';
-import { invocation } from './command-actions.js';
 
 const slash = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/u;
 const nameOf = name => name.replace(/^\//, '');
@@ -45,25 +44,23 @@ export class CommandRegistry {
   #install(commands) {
     this.#ready = true;
     const { session } = this.#live;
-    const { capabilities } = session;
     const entries = new Map();
     const add = (row, name, aliasOf) => {
       if (!name || /[\s/]/u.test(name) || entries.has(name)) return;
       const { description, argumentHint, active, enabled, disabledReason, execute, review, panel } = row;
-      const spelling = invocation(name);
-      const info = { name, ...(name !== spelling && { invocation: spelling }), ...(aliasOf && { aliasOf }),
+      const info = { name, ...(aliasOf && { aliasOf }),
         ...(description && { description }), ...(argumentHint && { argumentHint }),
         ...(active !== undefined && { active }), ...(enabled === false && { enabled, disabledReason }),
         ...((execute || review || panel) && { execution: 'host' }), ...(review && { panel: 'review' }), ...(panel && { panel: 'form' }) };
       entries.set(name, { info, execute, review, panel });
+      return true;
     };
     const extensions = [...(this.#policy.commands?.(session) ?? [])];
     if (this.#extensions) extensions.push(...this.#extensions.panels.values());
     for (const rows of [commands, extensions]) {
-      for (const row of rows) add(row, nameOf(row.name));
-      for (const row of rows) {
+      const installed = rows.filter(row => add(row, nameOf(row.name)));
+      for (const row of installed) {
         const target = nameOf(row.name);
-        if (entries.get(target)?.execute !== row.execute) continue;
         for (const alias of row.aliases ?? []) add(row, nameOf(alias), target);
       }
     }
@@ -131,7 +128,7 @@ export class CommandRegistry {
   async dispatch(input) {
     const match = slash.exec(input.text.trim());
     if (!match) return;
-    const name = match[1].replace(/^agent:/, '');
+    const name = match[1];
     if (!this.#ready) {
       try { await this.discover(); }
       catch (error) { if (!this.#entries.has(name)) throw error; }

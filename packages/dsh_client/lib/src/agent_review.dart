@@ -9,6 +9,9 @@ class AgentArtifact {
     : id = json['id'] as String,
       revision = json['revision'] as String,
       requested = json['requested'] == true,
+      canDecide = json['canDecide'] == true,
+      canComment = json['canComment'] == true,
+      commentMessage = json['commentMessage'] == true,
       decision = asString(json['decision']),
       comments = asInt(json['comments']) ?? 0,
       text = asString(json['text']),
@@ -19,6 +22,9 @@ class AgentArtifact {
   final String id;
   final String revision;
   final bool requested;
+  final bool canDecide;
+  final bool canComment;
+  final bool commentMessage;
   final String? decision;
   final int comments;
   final String? text;

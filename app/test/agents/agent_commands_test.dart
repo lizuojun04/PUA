@@ -8,6 +8,44 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('goal controls, native goal and additional session options follow the live catalog', () {
+    final caps = AgentSessionCapabilities.fromJson({
+      'commands': [
+        {'name': 'goal', 'description': 'Native goal'},
+      ],
+      'goalActions': ['get', 'set'],
+      'goalBudget': true,
+      'queueOwner': 'host',
+      'inventorySections': ['mcpServers'],
+      'configuration': [
+        {'id': 'mode', 'category': 'mode', 'primary': true, 'label': 'Persona', 'current': 'a'},
+        {'id': 'flag', 'label': 'Enabled', 'current': false},
+        {
+          'id': 'tool',
+          'label': 'Tool',
+          'current': 'a',
+          'options': [
+            {'id': 'a', 'group': 'Style'},
+          ],
+        },
+      ],
+    }).copyWith(model: 'other');
+    final rows = agentSlashCommands(
+      appL10n,
+      AgentChatView(backendId: 'peer', capabilities: caps),
+      agent: 'Peer',
+    );
+    expect(rows.singleWhere((r) => r.name == 'goal').kind, SlashCommandKind.host);
+    expect(rows.singleWhere((r) => r.name == 'pua:goal').kind, SlashCommandKind.app);
+    expect(rows.singleWhere((r) => r.name == 'configure').kind, SlashCommandKind.app);
+    expect(caps.goalBudget, true);
+    expect(caps.queueOwner, 'host');
+    expect(caps.inventorySections, ['mcpServers']);
+    expect(caps.primaryLabel('mode'), 'Persona');
+    expect(caps.extraOptions.first.current, false);
+    expect(caps.extraOptions.last.options.single.group, 'Style');
+  });
+
   test('native slash commands coexist with app actions and disappear on refresh', () {
     List<SlashCommand> menu(List<AgentCommand> commands) => agentSlashCommands(
       appL10n,
@@ -18,19 +56,19 @@ void main() {
       agent: 'Claude',
     );
     final rows = menu(const [
-      AgentCommand(name: 'usage', invocation: 'agent:usage'),
+      AgentCommand(name: 'usage'),
       AgentCommand(name: 'off', enabled: false),
-      AgentCommand(name: 'new', invocation: 'agent:new', argumentHint: '<name>'),
+      AgentCommand(name: 'new', argumentHint: '<name>'),
       AgentCommand(name: 'review'),
       AgentCommand(name: r'$review'),
     ]);
     SlashCommand find(String name) => rows.singleWhere((row) => row.name == name);
     for (final name in ['usage', 'new']) {
-      expect(find(name).kind, SlashCommandKind.app);
-      expect(find('agent:$name').kind, SlashCommandKind.host);
+      expect(find('pua:$name').kind, SlashCommandKind.app);
+      expect(find(name).kind, SlashCommandKind.host);
     }
     expect(rows.any((row) => row.name == 'off'), isFalse);
-    expect(find('agent:new').takesInput, isTrue);
+    expect(find('new').takesInput, isTrue);
     expect(find('review').kind, SlashCommandKind.host);
     expect(find(r'$review').kind, SlashCommandKind.skill);
     const draft = TextEditingValue(text: r'请 $rev 检查', selection: TextSelection.collapsed(offset: 6));

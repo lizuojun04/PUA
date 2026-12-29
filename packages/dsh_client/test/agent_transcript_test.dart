@@ -55,6 +55,65 @@ Event turnEnd(String kind, [int turn = 1]) => {
 T only<T>(AgentTranscript transcript) => transcript.items.whereType<T>().single;
 
 void main() {
+  test('paged goals keep their position, updates replace state and clearing does not remove history', () {
+    final transcript = AgentTranscript();
+    final goal = {'id': 'g', 'objective': 'Original', 'phase': 'active'};
+    transcript.reset([
+      user(-5, 'first'),
+      {'type': 'goal.message', 'seq': -4, 'goal': goal},
+      user(1, 'second', id: 'u2'),
+      {
+        'type': 'goal.change',
+        'seq': 2,
+        'historical': true,
+        'goal': {...goal, 'phase': 'paused'},
+      },
+    ]);
+    final original = transcript.outputs.single;
+    expect(original.seq, lessThan(0));
+    expect(original.phase, 'paused');
+    expect(transcript.goal?.phase, 'paused');
+    transcript.apply([
+      {
+        'type': 'goal.change',
+        'seq': 3,
+        'goal': {...goal, 'objective': 'Different'},
+      },
+      {'type': 'goal.change', 'seq': 4, 'operation': 'clear'},
+    ]);
+    expect(transcript.outputs.map((o) => (o.text, o.phase)), [('Original', 'paused'), ('Different', 'cleared')]);
+    expect(transcript.goal, isNull);
+    expect(transcript.items.whereType<UserChatItem>().map((u) => u.text), ['first', 'second']);
+  });
+
+  test('native plan replaces the streamed draft and hooks are not user prompts', () {
+    final transcript = AgentTranscript()
+      ..reset([
+        turnStart(),
+        user(1, 'start'),
+        {'type': 'assistant.attempt.start', 'attemptId': 'a1', 'turn': 1, 'step': 1, 'time': 2},
+        {
+          'type': 'assistant.delta',
+          'attemptId': 'a1',
+          'index': 0,
+          'delta': {'kind': 'text', 'text': 'Draft'},
+        },
+        {
+          'type': 'native.message',
+          'nativeKind': 'plan',
+          'label': 'Plan',
+          'attemptId': 'a1',
+          'blocks': [
+            {'type': 'text', 'text': 'One step'},
+          ],
+        },
+        {'type': 'native.message', 'nativeKind': 'injected', 'label': 'Hook', 'text': 'Workspace'},
+      ]);
+    expect(transcript.items.whereType<AssistantChatItem>(), isEmpty);
+    expect(transcript.items.whereType<UserChatItem>(), hasLength(1));
+    expect(transcript.outputs.map((o) => (o.label, o.text)), [('Plan', 'One step'), ('Hook', 'Workspace')]);
+  });
+
   test('host command metadata, aliases and refusals survive the wire and the display cache', () {
     final row = {
       'name': 'ask',

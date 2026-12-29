@@ -234,6 +234,13 @@ Libraries.dev metal-fx, translated to Flutter GLSL.
 
 ## 二、素材
 
+### Nerd Fonts 与 nvim-web-devicons
+
+| 项目 | 上游声明 | 随包文件 |
+|---|---|---|
+| [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) 3.5.1 | Copyright (c) 2014 Ryan L McIntyre | `app/assets/fonts/SymbolsNerdFontMono-Regular.ttf`，各字形许可见 `app/assets/licenses/nerd-fonts-3.5.1.txt` |
+| [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) | Copyright (c) 2023 nvim-tree | 代码语言图标和颜色映射，MIT 许可见 `app/assets/licenses/nvim-web-devicons.txt` |
+
 ### Phosphor Icons（MIT）
 
 | 项 | 内容 |

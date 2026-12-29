@@ -244,6 +244,11 @@ pub(crate) fn framed_block(
     if width < 7 {
         return body;
     }
+    let hint = if width >= 6 + label.width() + hint.width() {
+        hint
+    } else {
+        ""
+    };
     let label = crate::sessions::clip(label.to_owned(), (width - 6 - hint.width()) as u16, false);
     let inner = width - 4;
     let rule = "─".repeat(inner - label.width() - hint.width() - 1);
@@ -875,7 +880,7 @@ impl Row {
                 self.cache = Some((width, false, self.tool_tree(width)));
                 return &self.cache.as_ref().unwrap().2;
             }
-            let text = if matches!(self.kind.as_str(), "assistant" | "command")
+            let text = if matches!(self.kind.as_str(), "assistant" | "command" | "native")
                 || (self.kind == "markdown"
                     && self.text.contains('\t')
                     && fences::registry().needs_tabs())
@@ -885,6 +890,38 @@ impl Row {
                 clean(&self.text)
             };
             let mut raw = match self.kind.as_str() {
+                "native" => {
+                    let label = clean(&self.name);
+                    let phase = self
+                        .progress
+                        .as_deref()
+                        .map_or(String::new(), |s| format!(" · {}", clean(s)));
+                    let mut lines = vec![Line::from(vec![
+                        Span::styled(label, Style::default().fg(palette::TEAL).bold()),
+                        Span::styled(phase, Style::default().fg(palette::SUBTEXT0)),
+                    ])];
+                    lines.extend(markdown_body(
+                        &text,
+                        width,
+                        cwd,
+                        Some(&mut self.diagrams),
+                        &mut self.snippets,
+                    ));
+                    lines
+                }
+                "goal" => {
+                    let (hint, color) = match self.progress.as_deref() {
+                        Some("active") => (" · Active", palette::MINT),
+                        Some("complete" | "completed") => (" · Completed", palette::GREEN),
+                        Some("paused") => (" · Paused", palette::PEACH),
+                        Some("blocked") => (" · Blocked", palette::CORAL),
+                        Some("previous") => (" · Previous", palette::SUBTEXT0),
+                        Some("cleared") => (" · Cleared", palette::SUBTEXT0),
+                        _ => ("", palette::TEAL),
+                    };
+                    let content = text.split('\n').map(|s| Line::from(s.to_owned())).collect();
+                    framed_block(content, "◎ Goal", hint, width, palette::OVERLAY1, color)
+                }
                 "user" => {
                     let body = if self.image_marks.is_empty() {
                         text.split('\n').map(|s| Line::from(s.to_owned())).collect()
@@ -934,7 +971,9 @@ impl Row {
                     }
                 }
             };
-            if let Some(progress) = &self.progress {
+            if !matches!(self.kind.as_str(), "goal" | "native")
+                && let Some(progress) = &self.progress
+            {
                 raw.push(Line::from(clean(progress)).fg(palette::SAPPHIRE));
             }
             if expanded {

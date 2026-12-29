@@ -1143,7 +1143,10 @@ fn progress_fill_matches_bytes_and_does_not_bounce() {
     s.receive(json!({"update":1,"progress":{"stage":"Reloaded","percent":100,"done":true,"durationMs":65999}}))
         .unwrap();
     let done = rows(&screen(&mut s, 66, 15));
-    assert!(done.contains("Reloaded  01:05") && done.contains("━]"), "{done}");
+    assert!(
+        done.contains("Reloaded  01:05") && done.contains("━]"),
+        "{done}"
+    );
     assert!(rows(&screen(&mut s, 90, 17)).contains("Reloaded  01:05"));
     s.receive(json!({"update":1,"progress":{"stage":"Reload failed","failed":true,"done":true,"durationMs":11200}}))
         .unwrap();
@@ -2930,5 +2933,70 @@ fn online_directory_fetches_once_at_the_bottom_and_keeps_the_selected_entry() {
         press(&mut s, Enter);
         assert_eq!(s.out.pop().unwrap()["value"], "c");
         assert_eq!(s.out.len(), 1);
+    }
+}
+
+#[test]
+fn older_history_is_requested_once_and_keeps_the_reading_anchor() {
+    let mut s = home();
+    s.receive(
+        json!({"head":{"session":true,"id":"chat","older":true},"commands":[],"rows":[
+            {"kind":"user","text":"Current prompt"},
+            {"kind":"assistant","text":"A\n\nB\n\nC\n\nD\n\nE\n\nF\n\nG\n\nH"}
+        ]}),
+    )
+    .unwrap();
+    screen(&mut s, 100, 15);
+    press(&mut s, F(1));
+    press(&mut s, Home);
+    press(&mut s, PageUp);
+    assert_eq!(
+        s.out
+            .iter()
+            .filter(|m| m["action"] == "olderHistory")
+            .count(),
+        1
+    );
+    assert!(rows(&screen(&mut s, 100, 15)).contains("Current prompt"));
+    s.receive(json!({"older":false,"prepend":[
+        {"kind":"goal","text":"验证历史\n多行目标","progress":"complete"},
+        {"kind":"assistant","text":"old reply"}
+    ]}))
+    .unwrap();
+    let page = rows(&screen(&mut s, 100, 15));
+    assert!(page.contains("Current prompt"));
+    assert!(!page.contains("old reply"));
+    assert_eq!(s.draft.scroll, s.transcript.row_start(2));
+    press(&mut s, Char('['));
+    let page = rows(&screen(&mut s, 100, 15));
+    assert!(page.contains("Goal · Completed"));
+    assert!(page.replace(' ', "").contains("验证历史"), "{page}");
+    assert!(!page.contains("\ncomplete"));
+    assert_eq!(s.transcript.prompt_row(s.draft.scroll.unwrap()), Some(0));
+    press(&mut s, Char('C'));
+    assert!(
+        s.out
+            .iter()
+            .any(|m| m["action"] == "promptAction" && m["prompt"] == 0)
+    );
+    press(&mut s, Home);
+    assert_eq!(
+        s.out
+            .iter()
+            .filter(|m| m["action"] == "olderHistory")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn goals_fit_narrow_terminals_without_losing_the_objective() {
+    let mut row: crate::rich::Row =
+        serde_json::from_value(json!({"kind":"goal","progress":"active","text":"试验 goal"}))
+            .unwrap();
+    for width in 7..42 {
+        let lines = row.lines(width, false, "");
+        assert!(lines.iter().all(|l| l.width() <= width));
+        assert!(lines.iter().any(|l| l.to_string().contains("试")));
     }
 }

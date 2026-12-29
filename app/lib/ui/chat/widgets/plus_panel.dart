@@ -152,6 +152,12 @@ class _PlusRoot extends ConsumerWidget {
           ),
         ),
         if (dsh) const _PluginTools(),
+        if (agent?.capabilities.extraOptions.isNotEmpty == true)
+          ListTile(
+            leading: const Icon(AppIcons.settings),
+            title: Text(l10n.agentSessionOptions),
+            onTap: () => showAgentConfigSheet(context),
+          ),
         if (permission != null || sessionId != null || contextUse.fraction != null) ...[
           const SizedBox(height: 16),
           _ThisChatCard(sessionId: sessionId, contextUse: contextUse, permission: permission),

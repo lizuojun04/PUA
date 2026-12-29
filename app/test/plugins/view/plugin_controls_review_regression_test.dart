@@ -276,7 +276,10 @@ void main() {
       }
       expectAllButtonsTappable();
       final toggle = find.semantics.byPredicate(
-        (node) => !node.isMergedIntoParent && node.getSemanticsData().flagsCollection.isToggled != ui.Tristate.none,
+        (node) =>
+            !node.isMergedIntoParent &&
+            node.label == 'Enabled' &&
+            node.getSemanticsData().flagsCollection.isToggled != ui.Tristate.none,
       );
       expect(toggle, findsOneWidget);
       final toggleNode = toggle.evaluate().single;

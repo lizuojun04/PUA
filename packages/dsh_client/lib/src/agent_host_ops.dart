@@ -574,6 +574,7 @@ class AgentHandoff {
 
 class AgentInventory {
   const AgentInventory({
+    this.sections,
     this.mcpServers = const [],
     this.skills = const [],
     this.subagents = const [],
@@ -587,6 +588,7 @@ class AgentInventory {
         if (asString(row[id]) case final value? when value.isNotEmpty) read(row, value),
     ];
     return AgentInventory(
+      sections: map['sections'] == null ? null : asStringList(map['sections']),
       mcpServers: rows('mcpServers', 'name', (row, name) => (
         name: name,
         status: asString(row['status']) ?? 'pending',
@@ -607,6 +609,7 @@ class AgentInventory {
     );
   }
 
+  final List<String>? sections;
   final List<({String name, String status, int? toolCount, String? scope})> mcpServers;
   final List<({String name, String? description, String? scope})> skills;
   final List<({String name, String? description})> subagents;

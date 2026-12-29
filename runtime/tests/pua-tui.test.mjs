@@ -664,12 +664,34 @@ test(
       require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
         const {id,method,params}=JSON.parse(line);
         function reply(result){console.log(JSON.stringify({jsonrpc:'2.0',id,result}));}
-        if(method==='initialize')return reply({protocolVersion:1,agentCapabilities:{loadSession:true},authMethods:[]});
-        if(method==='session/new')return reply({sessionId:'t-'+process.pid});
+        if(method==='initialize')return reply({protocolVersion:1,agentCapabilities:{
+          loadSession:true,sessionCapabilities:{list:{},title:{},archive:{},fork:{},close:{}}
+        },authMethods:[]});
+        const fs=require('node:fs'), file=process.env.HOME+'/echo-sessions';
+        const sessions=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
+        if(method==='session/list')return reply({sessions:Object.values(sessions)});
+        function save(sessionId,fields){
+          sessions[sessionId]={...sessions[sessionId],sessionId,...fields,updatedAt:new Date().toISOString()};
+          fs.writeFileSync(file,JSON.stringify(sessions));
+        }
+        if(method==='session/set_title'){save(params.sessionId,{title:params.title});return reply({});}
+        if(method==='session/archive'||method==='session/unarchive'){
+          save(params.sessionId,{archived:method==='session/archive'});return reply({});
+        }
+        const controls={
+          models:{currentModelId:'m',availableModels:[{modelId:'m',name:'Model'}]},
+          modes:{currentModeId:'normal',availableModes:[{id:'normal',name:'Normal'}]}
+        };
+        if(method==='session/new'||method==='session/fork'){
+          const sessionId=(method==='session/new'?'t-':'fork-')+process.pid;
+          save(sessionId,{cwd:params.cwd});
+          return reply({sessionId,...controls});
+        }
         if(method==='session/load') {
-          const update={sessionUpdate:'agent_message_chunk',content:{type:'text',text:'restored '+params.sessionId}};
+          const text=[(fs.existsSync(process.env.HOME+'/restarted')?'restored ':'loaded ')+params.sessionId,sessions[params.sessionId]?.answer].filter(Boolean).join('\\n');
+          const update={sessionUpdate:'agent_message_chunk',content:{type:'text',text}};
           console.log(JSON.stringify({jsonrpc:'2.0',method:'session/update',params:{sessionId:params.sessionId,update}}));
-          return reply({});
+          return reply(controls);
         }
         if(method==='session/prompt'){
           const answer=params.prompt.at(-1).text==='scroll-test'?Array.from({length:80},(_,i)=>'scrollback-row-'+i).join('\\n'):'echo '+params.prompt.at(-1).text;
@@ -691,6 +713,7 @@ test(
             }, 50);
             return;
           }
+          save(params.sessionId,{answer});
           chunk('agent_message_chunk', answer);
           return reply({stopReason:'end_turn'});
         }
@@ -884,17 +907,18 @@ test(
     await expect('%0', 'Close idle session');
     await send('%0', 'jjjjjjjj', 'Enter');
     await expect('%0', 'Archived · 1');
+    assert.deepEqual((await rpc({ op: 'sessions', backend: agent.id })).sessions.map(s => [s.title,s.archived]), [['first-chat',true]]);
     assert.doesNotMatch(await screen('%0'), /󰐃 first-chat/);
     await send('%0', 'G', 'Enter');
     await expect('%0', '󰐃 first-chat');
     await send('%0', 'G', 'l');
     await expect('%0', 'Unarchive');
-    await send('%0', 'jjjjjjjj', 'Enter');
+    await send('%0', '/unarchive', 'Enter');
     await expect('%0', 'Recent · 1');
     await send('%0', 'G', 'l');
     await expect('%0', 'Unpin');
-    await send('%0', 'jjjj', 'Enter');
-    await expect('%0', '󰸳 first-chat');
+    await send('%0', '/unpin', 'Enter');
+    await expect('%0', ' first-chat');
     await send('%0', 'h', 'F2', 'C-r');
     await expect('%0', 'Resume session');
     await expect('%0', 'Example Project');
@@ -1020,7 +1044,7 @@ test(
     assert.equal(await tm('save-buffer', '-'), 'echo slow-turn');
     await send('%1', 'Enter');
     await expect('%1', 'Prompt actions');
-    await expect('%1', 'Fork after reply');
+    assert.doesNotMatch(await screen('%1'), /Fork after reply/);
     await send('%1', 'Escape');
     await expect('%1', 'b/f page');
     await send('%1', 'C');
@@ -1072,6 +1096,7 @@ test(
     await expect(shell, 'echo 第一轮');
     await send(shell, 'draft-kept');
     await expect(shell, 'draft-kept');
+    await writeFile(join(home, 'restarted'), '');
     const restart = await callHost(host, '/pua/v1/agent-host', {
       method: 'POST', body: JSON.stringify({ action: 'restart' }),
     });
@@ -1201,7 +1226,7 @@ test('F2 controls the current session MCP server, goal and worker by unique iden
       if (request.op === 'inventory') return { mcpServers: [{ name: 'docs' }] };
     },
   );
-  app.caps = { inventory: true, goals: true, tasks: true, mcpToggle: true };
+  app.caps = { inventory: true, goals: true, goalActions: ['set'], tasks: true, mcpToggle: true };
   app.log.workers.set('background', { taskId: 'job-1', description: 'Build', status: 'running' });
   app.ui.prompt = async () => '1500';
   await sessionOptions(app, app.target);
@@ -1210,7 +1235,7 @@ test('F2 controls the current session MCP server, goal and worker by unique iden
   assert.deepEqual(calls, [
     { op: 'inventory', key: 'active' },
     { op: 'mcp-toggle', key: 'active', server: 'docs', enabled: false },
-    { op: 'goal', key: 'active', action: 'set', objective: 'Review', tokenBudget: 1500 },
+    { op: 'goal', key: 'active', action: 'set', objective: 'Review' },
     { op: 'task-stop', key: 'active', taskId: 'job-1' },
   ]);
 });
@@ -1660,4 +1685,40 @@ test('a resume preview is provisional, including when the Host replies late or r
     assert.equal(app.caps.models.current, 'm');
     assert.equal(app.caps.commands[0].name, 'new');
   }
+});
+
+test('session options send typed values to the selected key and refresh clears withdrawn controls', async () => {
+  const field = { id: 'flag', label: 'Enable', type: 'boolean', current: true };
+  const sent = [];
+  const app = terminalMenu([field, false], async request => { sent.push(request); });
+  app.caps = { configuration: [field], commands: [] };
+  await command(app, 'configure');
+  assert.deepEqual(sent, [{ op: 'configure', key: 'active', option: 'flag', value: false }]);
+  app.header = () => {};
+  const older = Promise.withResolvers();
+  const latest = Promise.withResolvers();
+  app.link.call = () => older.promise;
+  const loading = app.refreshCapabilities();
+  app.link.call = () => latest.promise;
+  const refreshing = app.refreshCapabilities();
+  app.caps.commands = [{ name: 'usage' }];
+  latest.resolve({ commands: [], configuration: [] });
+  await refreshing;
+  older.resolve({ commands: [], configuration: [field] });
+  await loading;
+  assert.deepEqual(app.caps.configuration, []);
+  assert.equal(app.caps.commands[0].name, 'usage');
+});
+
+test('goal controls use supported actions, confirm clear and never turn an unsupported action into an objective', async () => {
+  const sent = [];
+  const app = terminalMenu(['pause'], async request => { sent.push(request); });
+  app.caps = { goalActions: ['set', 'pause', 'resume', 'clear'] };
+  app.log.goal = { objective: 'Saved', phase: 'active' };
+  app.ui.confirm = async title => sent.push(title);
+  await command(app, 'goal', '');
+  await command(app, 'goal', 'clear');
+  await assert.rejects(command(app, 'goal', 'next not-supported'), /unavailable/);
+  assert.deepEqual(sent, [{ op: 'goal', key: 'active', action: 'pause' }, 'Clear goal?',
+    { op: 'goal', key: 'active', action: 'clear' }]);
 });

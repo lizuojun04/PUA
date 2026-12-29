@@ -141,7 +141,7 @@ class MotionPreview extends ConsumerWidget {
                     left: 0,
                     top: 0,
                     child: IconButton(
-                      icon: const Icon(Icons.refresh),
+                      icon: const Icon(AppIcons.refresh),
                       tooltip: context.l10n.commonRetry,
                       onPressed: () {
                         if (clip.web && clip.gif) retryPictureDownload(ref, clip.path);

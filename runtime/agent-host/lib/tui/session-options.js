@@ -1,3 +1,4 @@
+import { copyText } from './clipboard.js';
 import { grouped, items, option } from './ui.js';
 import { offered, sessionTools } from './session-tools.js';
 import { handoff, target as sessionTarget } from './sessions.js';
@@ -21,8 +22,9 @@ const more = grouped(items({
 export async function sessionOptions(app, target) {
   const row = app.recent.find((s) => s.backendId === target.agent && s.sessionId === target.session);
   if (!row || (target.host !== undefined && target.host !== app.link.alias)) throw Error('Session no longer available');
-  const selected = { ...sessionTarget(row), title: row.title, pinned: row.pinned, archived: row.archived };
   const actions = row.actions ?? [];
+  const selected = { ...sessionTarget(row), title: row.title, pinned: row.pinned, archived: row.archived,
+    actions, renameInCli: row.renameInCli };
   const visible = name => !app.key || app.key !== selected.key || offered(app, name);
 
   const title = row.title || 'Untitled';
@@ -31,10 +33,12 @@ export async function sessionOptions(app, target) {
     title,
     grouped([
       ...(visible('model') ? [option('󰚩  Model & effort', 'model')] : []),
-      ...(visible('permissions') ? [option('󰒃  Permission mode', 'permissions')] : []),
+      ...(visible('permissions') ? [option('󰒃  ' + (app.caps?.configuration?.find(c => c.primary && c.category === 'mode')?.label ??
+        (app.caps?.modeCommand && app.caps.modeCommand !== 'mode' ? 'Permission mode' : 'Session mode')), 'permissions')] : []),
       option('󰋽  More', 'more', '›'),
     ], [
-      ...(actions.includes('rename') ? [option('󰏫  Rename', 'rename')] : []),
+      ...(actions.includes('rename') ? [option('󰏫  Rename', 'rename')]
+        : row.renameInCli ? [option('󰏫  Rename in CLI', 'rename-cli', row.renameInCli.command)] : []),
       option(row.pinned ? '󰐄  Unpin' : '󰐃  Pin', 'pinned'),
       ...(actions.includes('fork') ? [option('  Fork conversation', 'fork')] : []),
       option('󰁯  Move to another agent', 'handoff'),
@@ -47,10 +51,28 @@ export async function sessionOptions(app, target) {
     (action) => {
       if (action === 'more') return app.ui.menu('More · ' + title, more.filter(item => visible(item.value)), configure);
       if (action === 'model' || action === 'permissions') return configure(action);
+      if (action === 'rename-cli') return renameInCli(app, row);
       if (action === 'release') return releaseIdle(app, row);
       return changeSession(app, selected, action);
     },
   );
+}
+
+async function renameInCli(app, row) {
+  const { resume, command } = row.renameInCli;
+  const detail = [
+    'Close the idle session in PUA before reopening it on ' + app.host + '.',
+    resume,
+    'In the interactive CLI, enter ' + command + ' <new title>. Reopen in PUA to refresh.',
+  ].join('\n');
+  const choice = await app.ui.choose('Rename in CLI', [
+    option('Copy resume command', 'resume'),
+    option('Prepare rename command', 'rename'),
+  ], detail);
+  const text = choice === 'resume' ? resume : command + ' ' + (await app.ui.prompt('New title', row.title)).trim();
+  if (text.includes('\n') || text.includes('\r')) throw Error('Expected a single line');
+  app.ui.finish();
+  app.ui.notice(await copyText(app.ui, text, choice + ' command'));
 }
 
 async function sessionAction(app, target, action) {
@@ -125,7 +147,8 @@ export async function changeSession(app, target, action, value, through) {
     app.live = link.live = app.live.filter((s) => s.key !== key);
     if (app.key === key) return app.home();
   } else {
-    const saved = { ...catalog[index], backendId: backend, sessionId, cwd, ...result, title: result.title ?? title };
+    const saved = { actions: target.actions, renameInCli: target.renameInCli, ...catalog[index],
+      backendId: backend, sessionId, cwd, ...result, title: result.title ?? title };
     if (index >= 0) catalog[index] = saved;
     else catalog.push(saved);
     if (action === 'rename') {

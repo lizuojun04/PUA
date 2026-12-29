@@ -60,6 +60,13 @@ const manifest = {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('closing settings during a theme load retires the pending state update', () async {
+    final container = ProviderContainer();
+    container.read(appearanceProvider);
+    container.dispose();
+    await Future<void>.delayed(Duration.zero);
+  });
+
   group('Local manifest store', () {
     late Directory sandbox;
     late Directory parent;

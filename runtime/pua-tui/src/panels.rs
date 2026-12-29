@@ -301,10 +301,7 @@ impl State {
                         self.panels.panel(side).selected = i;
                         if options
                             && side == Sessions
-                            && matches!(
-                                self.recent[i]["value"]["action"].as_str(),
-                                Some("agent")
-                            )
+                            && matches!(self.recent[i]["value"]["action"].as_str(), Some("agent"))
                         {
                             self.open_options(side);
                         } else {

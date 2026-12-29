@@ -19,6 +19,51 @@ class CommandRow extends StatelessWidget {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final dsh = DshColors.of(context);
+    if (notice.nativeKind != null) {
+      final goal = notice.nativeKind == 'goal';
+      final label = goal ? l10n.chatGoal : notice.name;
+      final phase = switch (notice.phase) {
+        'complete' || 'completed' => l10n.commonCompleted,
+        'paused' => l10n.commonPaused,
+        'blocked' => l10n.chatGoalBlocked,
+        'cleared' => l10n.agentGoalCleared,
+        'active' => l10n.agentGoalActive,
+        _ => notice.phase,
+      };
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: colors.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(goal ? AppIcons.goal : AppIcons.instructions, size: 17, color: colors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(label, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: colors.primary)),
+                ),
+                if (phase != null)
+                  Flexible(
+                    child: Text(
+                      phase,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(color: dsh.textTertiary),
+                    ),
+                  ),
+              ],
+            ),
+            if (notice.text?.isNotEmpty == true) ...[
+              const SizedBox(height: 6),
+              if (goal) SelectableText(notice.text!) else MarkdownBody(text: notice.text!),
+            ],
+          ],
+        ),
+      );
+    }
     final (tileBg, tileFg) = dsh.tool(ToolTone.neutral);
     final compact = switch (notice) {
       final CompactNotice tracked => tracked,

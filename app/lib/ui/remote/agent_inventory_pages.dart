@@ -33,6 +33,7 @@ class AgentInventoryCard extends ConsumerWidget {
     final l10n = context.l10n;
     final async = ref.watch(agentInventoryProvider(backendId));
     final inventory = async.value;
+    final sections = inventory?.sections;
     Widget card(List<Widget> rows) => Padding(
       padding: const EdgeInsets.only(bottom: 24),
       child: ListPageCard(title: l10n.agentInventoryGroup, children: rows),
@@ -60,24 +61,27 @@ class AgentInventoryCard extends ConsumerWidget {
     void open(AgentInventoryPart part) =>
         unawaited(Navigator.of(context).push(AgentInventoryPage.route(backendId, part)));
     return card([
-      ListPageRow(
-        icon: AppIcons.pluginInventory,
-        title: l10n.agentInventoryMcp,
-        value: count(inventory?.mcpServers.length),
-        onTap: () => open(AgentInventoryPart.mcp),
-      ),
-      ListPageRow(
-        icon: AppIcons.skill,
-        title: l10n.agentInventorySkills,
-        value: count(inventory == null ? null : inventory.skills.length + inventory.subagents.length),
-        onTap: () => open(AgentInventoryPart.skills),
-      ),
-      ListPageRow(
-        icon: AppIcons.instructions,
-        title: l10n.agentInventoryInstructions,
-        value: count(inventory?.instructionFiles.where((f) => f.exists).length),
-        onTap: () => open(AgentInventoryPart.instructions),
-      ),
+      if (sections == null || sections.contains('mcpServers'))
+        ListPageRow(
+          icon: AppIcons.pluginInventory,
+          title: l10n.agentInventoryMcp,
+          value: count(inventory?.mcpServers.length),
+          onTap: () => open(AgentInventoryPart.mcp),
+        ),
+      if (sections == null || sections.contains('skills') || sections.contains('subagents'))
+        ListPageRow(
+          icon: AppIcons.skill,
+          title: l10n.agentInventorySkills,
+          value: count(inventory == null ? null : inventory.skills.length + inventory.subagents.length),
+          onTap: () => open(AgentInventoryPart.skills),
+        ),
+      if (sections == null || sections.contains('instructionFiles'))
+        ListPageRow(
+          icon: AppIcons.instructions,
+          title: l10n.agentInventoryInstructions,
+          value: count(inventory?.instructionFiles.where((f) => f.exists).length),
+          onTap: () => open(AgentInventoryPart.instructions),
+        ),
     ]);
   }
 }
@@ -161,11 +165,8 @@ class AgentInventoryPage extends ConsumerWidget {
                 icon: AppIcons.plugin,
                 title: l10n.connectorsTitle,
                 subtitle: l10n.connectorsEntrySubtitle,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ConnectorsPage(),
-                  ),
-                ),
+                onTap: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ConnectorsPage())),
               ),
             ],
           ),

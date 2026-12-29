@@ -38,6 +38,7 @@ export const policy = {
   detectOAuth: detectClaude,
   launchOptions(launchArgs) {
     return {
+      allowBypass: launchArgs.includes('--allow-dangerously-skip-permissions') || launchArgs.includes('--dangerously-skip-permissions'),
       configureClaudeSdk: sdk => ({
         ...sdk,
         query: input => sdk.query({
@@ -58,7 +59,7 @@ export const policy = {
   steer: true,
   startupDiagnostic: ({ text }) => /^Claude (?:CLI|Agent SDK) \S+ (?:is not validated|differs from the validated)/u.test(text),
   instructionFile: 'CLAUDE.md', apiKeyForm: 'anthropic', loginCode: 'paired', modeCommand: 'permissions',
-  defaultModes: ['default', 'acceptEdits', 'plan', 'dontAsk', 'bypassPermissions'],
+  defaultModes: ['default', 'acceptEdits', 'plan', 'dontAsk'],
   modelLabel: raw => raw,
 };
 

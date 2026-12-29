@@ -90,10 +90,13 @@ class AgentCommandOutput {
     required this.seq,
     required this.label,
     required this.text,
+    this.nativeKind,
+    this.phase,
     this.id,
     this.done = true,
     this.success = true,
   });
+  final String? nativeKind, phase;
   final String? id;
   final bool done;
   final bool success;
@@ -196,6 +199,8 @@ class AgentTranscript {
   final _plans = <String, AgentPlan>{};
   final _compactions = <AgentCompaction>[];
   final _outputs = <AgentCommandOutput>[];
+  final _goalRows = <(String?, String), int>{};
+  String? _goalId;
   final _images = <String, List<AgentImage>>{};
   final _toasts = <AgentToast>[];
   var _queued = <AgentQueued>[];
@@ -275,6 +280,8 @@ class AgentTranscript {
 
   void reset(List<JsonMap> events) {
     _clear();
+    final start = asInt(events.firstOrNull?['seq']);
+    if (start != null && start < 0) _cursor = (start - 1) * _gap;
     status = 'idle';
     model = title = mode = effort = cwd = backendVersion = null;
     contextUsed = contextMax = null;
@@ -306,6 +313,8 @@ class AgentTranscript {
     _plans.clear();
     _compactions.clear();
     _outputs.clear();
+    _goalRows.clear();
+    _goalId = null;
     _images.clear();
     _queued = [];
     _cursor = 0;
@@ -575,8 +584,35 @@ class AgentTranscript {
           for (final item in asListOrEmpty(event['items']).map(asMapOrEmpty))
             (content: asString(item['content']) ?? '', status: asString(item['status']) ?? 'pending'),
         ];
+      case 'native.message':
+        _nativeMessage(event);
+      case 'goal.message':
       case 'goal.change':
         final next = asMap(event['goal']);
+        final clear = event['operation'] == 'clear';
+        final objective = clear ? goal?.objective : asString(next?['objective']);
+        final id = clear ? _goalId : asString(next?['id']);
+        if (objective != null && objective.isNotEmpty) {
+          final key = (id, objective);
+          final index = _goalRows[key];
+          if (index != null || (!clear && event['historical'] != true)) {
+            final row = AgentCommandOutput(
+              seq: index == null ? _at(event['seq']) : _outputs[index].seq,
+              nativeKind: 'goal',
+              label: 'Goal',
+              text: objective,
+              phase: clear ? 'cleared' : asString(next?['phase']),
+            );
+            if (index == null) {
+              _goalRows[key] = _outputs.length;
+              _outputs.add(row);
+            } else {
+              _outputs[index] = row;
+            }
+          }
+        }
+        if (event['type'] == 'goal.message') break;
+        _goalId = clear ? null : id;
         if (event['operation'] == 'clear') {
           goal = null;
         } else if (next != null) {
@@ -665,13 +701,35 @@ class AgentTranscript {
     turn?.close(++_cursor, _time(event), TurnEndReason(kind == 'aborted' ? 'interrupted' : kind, raw: reason));
   }
 
+  void _nativeMessage(JsonMap event) {
+    final attempt = asString(event['attemptId']);
+    final row = attempt == null ? null : _attemptRow.remove(attempt);
+    if (row != null) _remove(row);
+    final text =
+        asString(event['text']) ??
+        asListOrEmpty(event['blocks']).map(asMapOrEmpty).where((b) => b['type'] == 'text').map((b) => b['text']).join();
+    _outputs.add(
+      AgentCommandOutput(
+        seq: _at(event['seq']),
+        label: asString(event['label']) ?? 'Injected',
+        text: text,
+        nativeKind: asString(event['nativeKind']) ?? 'injected',
+        phase: asString(event['phase']),
+      ),
+    );
+    _open?.hasContent = true;
+  }
+
   void _userMessage(JsonMap event) {
     final source = asString(event['source']) ?? 'user';
     final seq = _at(event['seq']);
     final text = asString(event['text']) ?? '';
     _queued.removeWhere((item) => item.dropped && item.text.trim() == text.trim());
     switch (source) {
-      case 'injected' || 'goal' || 'notification':
+      case 'injected':
+        _nativeMessage(event);
+        return;
+      case 'goal' || 'notification':
         return;
       case 'compaction':
         var compaction = _compactions.lastOrNull;
@@ -930,6 +988,8 @@ class AgentTranscript {
                 QuestionOption(asString(option['label']) ?? '', asString(option['description'])),
             ],
             multiSelect: question['multiSelect'] == true,
+            optional: question['optional'] == true,
+            hideCustomInput: question['hideCustomInput'] == true,
             intent: asMap(question['intent']),
           ),
       ],

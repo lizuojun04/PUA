@@ -28,6 +28,34 @@ test('an external atomic checkpoint replacement refreshes an already loaded titl
   assert.equal(observe.mock.callCount(), 0);
 });
 
+test('a slow creation checkpoint cannot overwrite a later rename', async t => {
+  const f = await fixture(t), writer = await f.open();
+  const cache = writer.ctx.sessionProjectionCache, put = cache.put.bind(cache);
+  const entered = gate(), release = gate(), completed = gate();
+  let first = true;
+  t.mock.method(cache, 'put', async (...args) => {
+    if (!first) return put(...args);
+    first = false;
+    entered.release();
+    await release.promise;
+    try { return await put(...args); }
+    finally { completed.release(); }
+  });
+  const { agent } = await writer.create();
+  await entered.promise;
+  await writer.title(agent.session, 'renamed before initial write', { checkpoint: false });
+  const flush = t.mock.method(writer.ctx.sessions, 'flush', async () => {});
+  const latest = cache.write(agent.session);
+  await new Promise(resolve => setImmediate(resolve));
+  flush.mock.restore();
+  const concurrent = cache.put.mock.callCount();
+  release.release();
+  await Promise.all([completed.promise, latest]);
+  assert.equal(concurrent, 1);
+  const reader = await f.open();
+  assert.equal(titleOf((await reader.list.list())[0]), 'renamed before initial write');
+});
+
 test('missing or malformed cache uses read-only log observations and revision reuse', async t => {
   const f = await fixture(t), writer = await f.open();
   const { agent } = await writer.create();

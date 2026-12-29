@@ -339,6 +339,50 @@ class AgentChatController extends Notifier<AgentChatView> {
   late AgentTranscriptCache _cache;
 
   List<AgentEvent> _events = [];
+  String? _historyInstance;
+  int? _olderCursor;
+  Object? _pageRequest;
+  int _catalogGeneration = 0;
+  Future<void>? _catalogRequest;
+  Future<void>? get catalogRequest => _catalogRequest;
+
+  bool get hasOlder => state.session != null && _olderCursor != null;
+  bool get loadingOlder => _pageRequest != null;
+
+  Future<void> loadOlder() async {
+    if (!hasOlder || loadingOlder) return;
+    final channel = _channel!;
+    final session = state.session!;
+    final generation = _generation;
+    final request = _pageRequest = Object();
+    bool current() =>
+        ref.mounted && generation == _generation && _pageRequest == request && state.session?.key == session.key;
+    void refresh() => state = _view(stopping: state.stopping, error: state.error, retryable: state.retryable);
+    refresh();
+    try {
+      final page = await channel.olderHistory(session.key, _historyInstance!, _olderCursor!);
+      if (!current()) return;
+      _olderCursor = page.next;
+      if (page.events.isEmpty) return;
+      _events = [...page.events, ..._events];
+      _settledAt += page.events.length;
+      final activity = _transcript.activity;
+      _transcript.reset(_events);
+      _transcript.activity = activity;
+      _transcript.takeToasts();
+      _commandsRevision = _transcript.commandsRevision;
+      _unsaved = true;
+      _save();
+    } catch (error) {
+      if (current()) _toasts.add(_describe(error));
+    } finally {
+      if (current()) {
+        _pageRequest = null;
+        refresh();
+      }
+    }
+  }
+
   String? _key;
 
   var _unsaved = false;
@@ -403,6 +447,10 @@ class AgentChatController extends Notifier<AgentChatView> {
     _cancelFlush();
     _transcript.reset(const []);
     _events = [];
+    _pageRequest = null;
+    _historyInstance = null;
+    _olderCursor = null;
+    _catalogRequest = null;
     _key = null;
     _unsaved = false;
     _settledAt = 0;
@@ -708,7 +756,12 @@ class AgentChatController extends Notifier<AgentChatView> {
   void _adopt(AgentAttachment attachment) {
     final session = attachment.session;
     _turn = session.turn;
-    final events = _key == session.key ? joinAgentHistory(_events, attachment.events) : List.of(attachment.events);
+    _pageRequest = null;
+    _historyInstance = attachment.historyInstance;
+    _olderCursor = _historyInstance == null ? null : 0;
+    final events = _historyInstance == null && _key == session.key
+        ? joinAgentHistory(_events, attachment.events)
+        : List.of(attachment.events);
     if (_touched || _key != session.key || !_sameLog(_events, events)) {
       _transcript.reset(events);
       _touched = false;
@@ -727,8 +780,9 @@ class AgentChatController extends Notifier<AgentChatView> {
     state = _view(session: session, saved: null, capabilities: attachment.capabilities, connected: true, error: error);
     unawaited(_remember(_conversationOf(session)));
     _save();
+    _catalogRequest = null;
     if (attachment.catalogPending) {
-      unawaited(_loadCatalog(session));
+      _catalogRequest = _loadCatalog(session);
     } else {
       unawaited(ref.read(agentChatDefaultsProvider(_backend).notifier).learn(attachment.capabilities));
     }
@@ -737,14 +791,20 @@ class AgentChatController extends Notifier<AgentChatView> {
   Future<void> _loadCatalog(AgentLiveSession session) async {
     final channel = _channel!;
     final commandsRevision = _commandsRevision;
+    final catalog = ++_catalogGeneration;
     try {
       var caps = await channel.capabilities(session.key);
+      if (catalog != _catalogGeneration) return;
       if (!ref.mounted || !identical(channel, _channel) || !identical(state.session, session)) return;
       if (_commandsRevision != commandsRevision) caps = caps.copyWith(commands: state.capabilities.commands);
       state = state.withCapabilities(caps);
       unawaited(ref.read(agentChatDefaultsProvider(_backend).notifier).learn(caps));
     } catch (error) {
-      if (ref.mounted && identical(state.session, session)) _toasts.add(_describe(error));
+      if (ref.mounted && identical(state.session, session) && catalog == _catalogGeneration) {
+        _toasts.add(_describe(error));
+      }
+    } finally {
+      if (catalog == _catalogGeneration) _catalogRequest = null;
     }
   }
 
@@ -862,6 +922,9 @@ class AgentChatController extends Notifier<AgentChatView> {
   void _onPush(AgentChannelPush push) {
     switch (push) {
       case AgentEventsPush(:final key, :final events, :final turn, :final reset) when key == state.session?.key:
+        if (events.any((event) => event['type'] == 'configuration.changed' && event['parentCallId'] == null)) {
+          _catalogRequest = _loadCatalog(state.session!);
+        }
         final sameTurn = _turn == turn;
         _turn = turn;
         if (reset) {
@@ -1302,7 +1365,11 @@ class AgentChatController extends Notifier<AgentChatView> {
     }
   }
 
-  Future<void> setGoal(String objective) => _control((key) => _channel!.setGoal(key, objective));
+  Future<void> configure(String option, Object value) => _control((key) => _channel!.configure(key, option, value));
+  Future<void> setGoal(String objective, {int? tokenBudget, String action = 'set'}) =>
+      _control((key) => _channel!.setGoal(key, objective, tokenBudget: tokenBudget, action: action));
+  Future<void> goalAction(String action) =>
+      _control((key) => _channel!.request('goal', {'key': key, 'action': action}));
   Future<void> pauseGoal() => _control(_channel!.pauseGoal);
   Future<void> resumeGoal() => _control(_channel!.resumeGoal);
   Future<void> clearGoal() => _control(_channel!.clearGoal);

@@ -10,7 +10,9 @@ const labels = { approve: 'Approve', reject: 'Reject', comment: 'Comment' };
 
 async function send(ui, call, item, action) {
   const title = labels[action] + ' · ' + item.id;
-  const detail = 'This sends your review to the agent and starts a new turn.';
+  const detail = action === 'comment' && item.commentMessage
+    ? 'Send a comment as a new message. This does not change approval.'
+    : 'Submit this review directly to the agent’s review service.';
   let comment = '';
   let edit = action === 'comment';
   for (;;) {
@@ -60,7 +62,8 @@ export async function reviewArtifacts(app, ticket) {
       text: item.text ?? [item.summary, item.path ? 'File on Host · ' + item.path : null].filter(Boolean).join('\n\n') };
     const { step } = await ui.ask({
       title: 'Artifact review · ' + (index + 1) + '/' + items.length + ' · ' + status(item) + ' · ' + item.id,
-      review: item.decision ? 'sent' : 'open', view,
+      review: item.canDecide && !item.decision ? (item.canComment ? 'open' : 'decide')
+        : item.canComment ? 'sent' : 'read', view,
     });
     if (step === 'list') list = true;
     else if (step === 'next' || step === 'previous') {

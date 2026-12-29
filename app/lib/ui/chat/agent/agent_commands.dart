@@ -15,6 +15,7 @@ enum AgentSlashAction {
   mode,
   usage,
   goal,
+  configure,
   compact,
   init,
   details,
@@ -33,6 +34,7 @@ AgentSlashAction? agentSlashAction(String name) => switch (name) {
   'mode' || 'permissions' || 'approvals' => AgentSlashAction.mode,
   'context' || 'usage' || 'cost' => AgentSlashAction.usage,
   'goal' => AgentSlashAction.goal,
+  'configure' => AgentSlashAction.configure,
   'compact' => AgentSlashAction.compact,
   'init' => AgentSlashAction.init,
   'status' => AgentSlashAction.details,
@@ -59,7 +61,8 @@ List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required S
         transcript.contextMax != null ||
         transcript.rateLimits.isNotEmpty)
       'context',
-    if (caps.goals) 'goal',
+    if (caps.goalActions.isNotEmpty) 'goal',
+    if (caps.extraOptions.isNotEmpty) 'configure',
     if (caps.compact) 'compact',
     if (caps.init) 'init',
     'status',
@@ -78,33 +81,37 @@ List<SlashCommand> agentSlashCommands(L10n l10n, AgentChatView view, {required S
         command.name,
   };
   final group = l10n.agentSlashGroupApp;
-  final preferLocalized = !l10n.localeName.startsWith('en');
   return [
     for (final name in own)
       if (_faceOf(l10n, name) case final face?)
-        SlashCommand(name: name, label: face.label, description: face.hint, kind: SlashCommandKind.app, group: group),
+        SlashCommand(
+          name: caps.commands.any((command) => command.name == name) ? 'pua:$name' : name,
+          label: name == mode && mode == 'mode' ? caps.primaryLabel('mode') ?? l10n.agentSessionMode : face.label,
+          description: face.hint,
+          kind: SlashCommandKind.app,
+          group: group,
+        ),
     for (final command in caps.commands)
-      if (command.enabled) _agentRow(l10n, command, group: agent, preferLocalized: preferLocalized),
+      if (command.enabled) _agentRow(l10n, command, group: agent),
   ];
 }
 
-SlashCommand _agentRow(L10n l10n, AgentCommand command, {required String group, required bool preferLocalized}) {
+SlashCommand _agentRow(L10n l10n, AgentCommand command, {required String group}) {
   final face = _faceOf(l10n, command.name);
   final native = command.description?.trim() ?? '';
   final hint = command.panel == 'review' ? null : command.argumentHint?.trim();
   return SlashCommand(
     name: command.invocation ?? command.name,
     label: face?.label ?? command.name,
-    description: face != null && (native.isEmpty || (preferLocalized && !_cjk.hasMatch(native))) ? face.hint : native,
+    description: native.isEmpty ? face?.hint ?? '' : native,
     hint: hint == null || hint.isEmpty ? null : hint,
     kind: command.name.startsWith(r'$') ? SlashCommandKind.skill : SlashCommandKind.host,
     group: group,
   );
 }
 
-final _cjk = RegExp(r'[㐀-鿿]');
-
-IconData agentSlashIcon(SlashCommand command) => _faceOf(appL10n, command.name)?.icon ?? slashIcon(command);
+IconData agentSlashIcon(SlashCommand command) =>
+    _faceOf(appL10n, command.name.replaceFirst(RegExp('^pua:'), ''))?.icon ?? slashIcon(command);
 
 ({String label, String hint, IconData icon})? _faceOf(L10n l10n, String name) => switch (name) {
   'new' => (label: l10n.commonNewChat, hint: l10n.agentSlashNewHint, icon: AppIcons.newChat),
@@ -143,6 +150,7 @@ IconData agentSlashIcon(SlashCommand command) => _faceOf(appL10n, command.name)?
   'plan' => (label: l10n.agentCmdPlan, hint: l10n.agentCmdPlanHint, icon: AppIcons.planMode),
   'mention' => (label: l10n.agentCmdMention, hint: l10n.agentCmdMentionHint, icon: AppIcons.mention),
   'undo' => (label: l10n.agentCmdUndo, hint: l10n.agentCmdUndoHint, icon: AppIcons.replay),
+  'configure' => (label: l10n.agentSessionOptions, hint: l10n.agentSessionOptionsHint, icon: AppIcons.settings),
   'goal' => (label: l10n.agentCmdGoal, hint: l10n.agentCmdGoalHint, icon: AppIcons.goal),
   'schedule' => (label: l10n.agentCmdSchedule, hint: l10n.agentCmdScheduleHint, icon: AppIcons.scheduled),
   'browser' => (label: l10n.agentCmdBrowser, hint: l10n.agentCmdBrowserHint, icon: AppIcons.browser),

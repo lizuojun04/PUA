@@ -1,4 +1,5 @@
 import 'package:dsh_app/forum/forum_models.dart';
+import 'package:dsh_app/ui/chat/render/code_language.dart';
 import 'package:dsh_app/ui/forum/forum_account_sheet.dart';
 import 'package:dsh_app/ui/forum/forum_composer_sheet.dart';
 import 'package:dsh_app/ui/forum/forum_home_page.dart';
@@ -12,6 +13,10 @@ import '../shell/golden_harness.dart';
 import 'support.dart';
 
 void main() {
+  setUpAll(() async {
+    await CodeLanguage.preload();
+  });
+
   goldenBoth(
     'forum_home',
     () => const ForumHomePage(),

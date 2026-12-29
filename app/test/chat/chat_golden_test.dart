@@ -1,5 +1,6 @@
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/empty_state.dart';
+import 'package:dsh_app/ui/chat/render/code_language.dart';
 import 'package:dsh_app/ui/chat/widgets/live_clock.dart';
 import 'package:dsh_app/ui/chat/widgets/whale_tail.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'support/sample_chat.dart';
 void main() {
   setUpAll(() async {
     await loadTestFonts();
+    await CodeLanguage.preload();
     await WhaleSprites.load();
     chatClock = () => DateTime(2026, 10, 23, 15, 20);
     runClock = () => DateTime(2026, 10, 23, 15, 20);

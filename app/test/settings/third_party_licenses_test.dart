@@ -34,6 +34,8 @@ const _expected = <String, String>{
   'flutter_webrtc': 'Copyright (c) 2015 Howard Yang',
   'WebRTC': 'Copyright (c) 2011, The WebRTC project authors',
   'AudioSwitch': 'Copyright 2020 Twilio, inc.',
+  'Nerd Fonts': 'Copyright (c) 2014 Ryan L McIntyre',
+  'nvim-web-devicons': 'Copyright (c) 2023 nvim-tree',
   'Phosphor Icons': 'Copyright (c) 2023 Phosphor Icons',
   'Material Icons': 'Google',
   'discourse-emojis': 'Joffrey Jaffeux',
@@ -117,6 +119,7 @@ void main() {
       'ds-harness-remote',
       'DSHA',
       'Shizuku-API',
+      'nvim-web-devicons',
       'Phosphor Icons',
       'discourse-emojis',
       'Lobe Icons',
@@ -145,7 +148,7 @@ void main() {
     expect(textOf('flutter_webrtc'), contains(_mit));
     expect(textOf('WebRTC'), allOf(contains('Neither the name of Google'), contains('Additional IP Rights Grant')));
     expect(textOf('XZ for Java'), contains('Permission to use, copy, modify, and/or distribute'));
-    for (final font in ['JetBrains Mono', 'Noto Serif SC', 'Cormorant Garamond']) {
+    for (final font in ['Nerd Fonts', 'JetBrains Mono', 'Noto Serif SC', 'Cormorant Garamond']) {
       expect(textOf(font), contains('SIL OPEN FONT LICENSE Version 1.1'), reason: font);
     }
     expect(textOf('Unicode Character Database (15.0.0)'), File('tool/unicode-15.0-LICENSE.txt').readAsStringSync());

@@ -24,8 +24,8 @@ class _Host extends Fake implements AgentChannel {
     expect(args['command'], 'artifact');
     expect(args['key'], 'peer/session');
     final items = [
-      {'id': 'a.md', 'revision': 'v1', 'text': '# Plan', 'decision': decision},
-      {'id': 'b.txt', 'revision': 'v2', 'text': 'Details'},
+      {'id': 'a.md', 'revision': 'v1', 'canComment': true, 'canDecide': true, 'text': '# Plan', 'decision': decision},
+      {'id': 'b.txt', 'revision': 'v2', 'canComment': true, 'canDecide': true, 'text': 'Details'},
     ];
     if (args['action'] == 'list') return {'items': empty ? [] : items};
     if (args['action'] == 'read') return {'item': items.firstWhere((e) => e['id'] == args['artifact'])};

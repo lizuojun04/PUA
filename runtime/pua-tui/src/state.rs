@@ -142,6 +142,7 @@ pub struct State {
     pub head: Value,
     pub plugins: Value,
     pub rows: Vec<Row>,
+    pub fetching_history: bool,
     pub sending: Vec<Row>,
     pub recent: Vec<Value>,
     pub recent_loading: Option<std::time::Instant>,
@@ -329,7 +330,25 @@ impl State {
             self.draft.recall = None;
             self.transcript.reset();
             self.visual.reset();
+            self.fetching_history = false;
             self.rows = serde_json::from_value(v["rows"].take())?;
+        }
+        if let Some(older) = v["older"].as_bool() {
+            self.fetching_history = false;
+            self.head["older"] = json!(older);
+        }
+        if v["prepend"].is_array() {
+            let mut rows: Vec<Row> = serde_json::from_value(v["prepend"].take())?;
+            self.transcript.prepend(rows.len());
+            self.visual.prepend(rows.len());
+            if let Some(index) = &mut self.draft.recall {
+                *index += rows.len();
+            }
+            if let Some(row) = &mut self.reveal_command {
+                *row += rows.len();
+            }
+            rows.append(&mut self.rows);
+            self.rows = rows;
         }
         if v["recent"].is_array() {
             let rows: Vec<Value> = serde_json::from_value(v["recent"].take())?;
@@ -559,6 +578,9 @@ impl State {
                 .saturating_add_signed(dy)
                 .min(max);
             self.draft.scroll = (next < max).then_some(next);
+            if dy < 0 && next == 0 {
+                self.request_older();
+            }
         }
     }
     pub(crate) fn open_recent(&mut self, index: usize, open: bool) {

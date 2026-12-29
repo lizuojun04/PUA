@@ -498,7 +498,7 @@ class _ComputersSection extends ConsumerWidget {
                 },
                 value: view == null ? null : _HostState(view),
                 trailing: _EdgeIconButton(
-                  icon: const Icon(Icons.link_off, size: 20),
+                  icon: const Icon(AppIcons.disconnected, size: 20),
                   tooltip: l10n.computerRemove,
                   onPressed: () => unawaited(_removeComputer(context, ref, computer)),
                 ),

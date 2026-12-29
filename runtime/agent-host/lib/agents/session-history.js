@@ -74,7 +74,7 @@ export function retain(live, pos, event) {
     case 'command.started': live.retained.set('command/' + event.id, { pos, event }); break;
     case 'command.result': live.retained.delete('command/' + event.id); break;
     case 'rate-limit': case 'context.usage': case 'context.capacity':
-    case 'effort.changed': case 'mode.changed': case 'commands.changed':
+    case 'goal.change': case 'effort.changed': case 'mode.changed': case 'commands.changed':
       if (!event.parentCallId) live.retained.set(type, { pos, event });
   }
 }

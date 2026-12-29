@@ -14349,12 +14349,6 @@ function buildQueryOptions(input) {
     } : {},
     allowedTools: (input.mcpServers ?? []).filter((server) => server.trusted).map(({ name }) => `mcp__${name}`),
     permissionMode: input.permissionMode,
-    // Always on. It becomes `--allow-dangerously-skip-permissions`, which
-    // only makes bypass reachable: a process started without it can never
-    // enter `bypassPermissions` later. It does not start in bypass; the
-    // session starts in `input.permissionMode`, and bypass is entered only by
-    // an explicit `setPermissionMode` from the /permission picker.
-    allowDangerouslySkipPermissions: true,
     canUseTool: input.canUseTool,
     ...input.onElicitation === void 0 ? {} : { onElicitation: input.onElicitation },
     // The SDK refuses declared kinds without the callback.
@@ -16335,10 +16329,11 @@ function createClaudeControls(deps) {
       }
     },
     modes: {
-      list: () => modeOptions(ROSTER),
+      list: () => modeOptions(deps.allowBypass ? ROSTER : ROSTER.filter((id) => id !== "bypassPermissions")),
       cycle: () => modeOptions(CYCLE_ROSTER),
       current: () => deps.currentMode(),
       async set(id) {
+        if (id === "bypassPermissions" && !deps.allowBypass) throw new Error("Bypass requires explicit launch permission");
         const mode = (await deps.query().setPermissionMode(id))?.mode ?? id;
         deps.prefs.write({ permissionMode: mode });
         deps.emit(deps.noteMode(mode));
@@ -17827,6 +17822,7 @@ function createSessionControls(context) {
   const { deps, prefs, channels, channelTokens, translator, configDir, emit } = context;
   const injectedEnvKeys = () => new Set(Object.keys(context.authPlan.settings?.env ?? {}));
   const controls = createClaudeControls({
+    allowBypass: deps.host.allowBypass,
     query: () => context.run.query,
     emit: (events) => emit(events),
     submitText: async (text2) => {
@@ -21131,6 +21127,7 @@ function settleAttempt(ctx, out, time, interrupted = false) {
   if (replyText !== "") blocks.push({ type: "text", text: replyText });
   out.push({
     type: "assistant.message",
+    ...open.nativeKind && { nativeKind: open.nativeKind },
     seq: ctx.nextSeq(),
     anchor: open.id,
     turn: ctx.turn,
@@ -21266,6 +21263,7 @@ ${reasoning}`;
     case "plan": {
       const attempt = ensureAttempt(ctx, out, phase === "started" ? time : void 0);
       if (phase === "completed") {
+        if (type === "plan") attempt.nativeKind = "plan";
         attempt.text = str3(item.text) ?? "";
         settleAttempt(ctx, out, time);
       }
@@ -21313,13 +21311,14 @@ ${reasoning}`;
     case "enteredReviewMode": {
       if (phase !== "started") return out;
       settleAttempt(ctx, out, time);
-      out.push({ type: "notice", level: "info", key: `review:${id}`, ...noticeText(texts2, "codex-review-start", { review: str3(item.review) ?? "" }) });
+      out.push({ type: "notice", nativeKind: "review.start", level: "info", key: `review:${id}`, ...noticeText(texts2, "codex-review-start", { review: str3(item.review) ?? "" }) });
       return out;
     }
     case "exitedReviewMode": {
       if (phase !== "completed") return out;
       settleAttempt(ctx, out, time);
       const attempt = ensureAttempt(ctx, out);
+      attempt.nativeKind = "review.result";
       attempt.text = str3(item.review) ?? "";
       settleAttempt(ctx, out, time);
       return out;
@@ -24684,6 +24683,7 @@ function createCodexGoals(deps) {
     if (!closed && epoch === generation && root === deps.threadId()) publish(response?.goal, operation);
   };
   const capability = {
+    tokenBudget: true,
     set: (objective, options) => update({ objective, status: "active", ...options?.tokenBudget === void 0 ? {} : { tokenBudget: options.tokenBudget } }, "set"),
     pause: () => update({ status: "paused" }, "pause"),
     resume: () => update({ status: "active" }, "resume"),
@@ -27334,21 +27334,6 @@ function acpPromptUsage(value) {
   return Object.keys(usage).length === 0 ? void 0 : usage;
 }
 
-// src/backends/acp/agy.ts
-var record3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? value : void 0;
-function agyTodoItems(input) {
-  const steps = record3(input)?.steps;
-  if (!Array.isArray(steps)) return void 0;
-  const items = [];
-  for (const value of steps) {
-    const step = record3(value);
-    const status = step?.status === "done" ? "completed" : step?.status;
-    if (typeof step?.title !== "string" || status !== "pending" && status !== "in_progress" && status !== "completed") return void 0;
-    items.push({ content: step.title, status });
-  }
-  return items;
-}
-
 // src/backends/acp/translate.ts
 var now = () => Date.now();
 function blockText(block) {
@@ -27397,14 +27382,14 @@ function stopReason(reason) {
 }
 var isTerminal = (call) => call.status === "completed" || call.status === "failed";
 var AcpTranslator = class {
-  constructor(sessionId, paths, agentKey) {
+  constructor(sessionId, paths, todo) {
     this.sessionId = sessionId;
     this.paths = paths;
-    this.agentKey = agentKey;
+    this.todo = todo;
   }
   sessionId;
   paths;
-  agentKey;
+  todo;
   seq = 0;
   turn = 0;
   step = 0;
@@ -27423,6 +27408,19 @@ var AcpTranslator = class {
   cost;
   get currentTurn() {
     return this.turn;
+  }
+  steered(input, turn) {
+    return {
+      type: "user.message",
+      id: input.clientMessageId,
+      seq: ++this.seq,
+      turn,
+      time: now(),
+      source: "user",
+      text: input.text,
+      blocks: input.blocks ?? [{ type: "text", text: input.text }],
+      ...input.images?.length && { images: input.images }
+    };
   }
   /** A live user prompt opens a turn. */
   userPrompt(id, text2, blocks, images = [], live2 = true) {
@@ -27585,8 +27583,8 @@ var AcpTranslator = class {
       events.push({ type: "step.start", turn: this.turn, step: this.step });
     }
     this.afterTool = true;
-    const todo = this.agentKey === "agy" && call.name === "update_steps";
-    const name = todo ? "update_steps" : acpToolName(call);
+    const todo = this.todo !== void 0 && call.name === this.todo.name;
+    const name = todo ? this.todo.name : acpToolName(call);
     this.tools.set(call.toolCallId, { step: this.step, name, todo, call: { toolCallId: call.toolCallId }, output: "" });
     events.push({ type: "tool.call", seq: ++this.seq, turn: this.turn, step: this.step, callId: call.toolCallId, name, argsJson: JSON.stringify(acpToolInput(call)), presentation: todo ? { card: "todo" } : acpCallPresentation(call, this.paths), time: now() });
     events.push(...this.toolUpdate(call));
@@ -27639,7 +27637,7 @@ var AcpTranslator = class {
       ...images.length === 0 ? {} : { images },
       presentation: acpResultPresentation(call, text2, isError, this.paths)
     };
-    const items = tool.todo && !isError ? agyTodoItems(call.rawInput) : void 0;
+    const items = tool.todo && !isError ? this.todo.read(call.rawInput) : void 0;
     return items === void 0 ? [result] : [result, { type: "todo.write", items }];
   }
   closeTurn(reason, usage) {
@@ -27662,17 +27660,16 @@ var AcpTranslator = class {
 };
 
 // src/backends/acp/config.ts
-var record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var record3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function readSelect(value) {
-  if (!record4(value) || value.type !== "select" || typeof value.id !== "string" || typeof value.currentValue !== "string" || !Array.isArray(value.options)) return void 0;
-  if (value.category !== "mode" && value.category !== "model" && value.category !== "thought_level") return void 0;
-  const values = value.options.flatMap((option) => record4(option) && Array.isArray(option.options) ? option.options : [option]);
+  if (!record3(value) || value.type !== "select" || typeof value.id !== "string" || typeof value.currentValue !== "string" || !Array.isArray(value.options)) return void 0;
+  const values = value.options.flatMap((option) => record3(option) && Array.isArray(option.options) ? option.options.map((row) => ({ ...row, group: option.name })) : [option]);
   const options = [];
   for (const option of values) {
-    if (!record4(option) || typeof option.value !== "string" || typeof option.name !== "string") continue;
-    options.push({ id: option.value, label: option.name, ...typeof option.description === "string" ? { description: option.description } : {} });
+    if (!record3(option) || typeof option.value !== "string" || typeof option.name !== "string") continue;
+    options.push({ id: option.value, label: option.name, ...option.group ? { group: option.group } : {}, ...typeof option.description === "string" ? { description: option.description } : {} });
   }
-  return { id: value.id, category: value.category, current: value.currentValue, options };
+  return { id: value.id, category: value.category ?? "other", label: value.name ?? value.id, description: value.description, current: value.currentValue, options };
 }
 var AcpConfig = class {
   constructor(request, emit, extras = {}) {
@@ -27684,6 +27681,16 @@ var AcpConfig = class {
   emit;
   extras;
   options;
+  fields = [];
+  configuration = {
+    list: () => this.fields,
+    set: async (id, value) => {
+      const field = this.fields.find((item) => item.id === id);
+      if (!field || (field.type === "boolean" ? typeof value !== "boolean" : !field.options.some((o) => o.id === value)))
+        throw new Error("Unavailable session option or value");
+      await this.write(id, value);
+    }
+  };
   legacyModes;
   legacyModels;
   modeId;
@@ -27812,6 +27819,24 @@ var AcpConfig = class {
       return select === void 0 ? [] : [select];
     });
     const events = [];
+    this.fields = value.flatMap((raw) => {
+      if (!record3(raw) || typeof raw.id !== "string") return [];
+      if (raw.type === "boolean" && typeof raw.currentValue === "boolean") {
+        return [{
+          id: raw.id,
+          type: raw.type,
+          label: raw.name ?? raw.id,
+          category: raw.category ?? "other",
+          description: raw.description,
+          current: raw.currentValue
+        }];
+      }
+      const option = this.options.find((item) => item.id === raw.id);
+      if (!option) return [];
+      const primary = ["mode", "model", "thought_level"].includes(option.category) && this.find(option.category) === option;
+      return [{ ...option, type: "select", primary }];
+    });
+    events.push({ type: "configuration.changed", fields: this.fields });
     const model = this.find("model");
     const mode = this.find("mode");
     const effort = this.find("thought_level");
@@ -27827,8 +27852,11 @@ var AcpConfig = class {
     const option = this.find(category);
     if (option === void 0) throw new Error(`ACP ${category} configuration is unavailable`);
     if (!option.options.some((choice) => choice.id === value)) throw new Error(`Unsupported ACP ${category} value: ${value}`);
-    await this.request("session/set_config_option", { configId: option.id, value }, (result) => {
-      if (!record4(result) || !Array.isArray(result.configOptions)) throw new Error("session/set_config_option returned no configuration snapshot");
+    await this.write(option.id, value);
+  }
+  async write(configId, value) {
+    await this.request("session/set_config_option", { configId, value }, (result) => {
+      if (!record3(result) || !Array.isArray(result.configOptions)) throw new Error("session/set_config_option returned no configuration snapshot");
       this.emit(this.replace(result.configOptions, "user"));
     });
   }
@@ -28022,10 +28050,6 @@ function createAcpAuth(advertised2, context) {
   };
 }
 
-// src/backends/acp/agy-auth.ts
-import { readFileSync as readFileSync13 } from "node:fs";
-import { join as join18 } from "node:path";
-
 // src/backends/acp/events.ts
 function createAcpEventEmitter(listeners) {
   const pending = [];
@@ -28046,13 +28070,541 @@ function createAcpEventEmitter(listeners) {
   };
 }
 
+// src/backends/acp/session.ts
+var SETUP_TIMEOUT_MS = 6e4;
+var DEFAULT_FORCE_SETTLE_MS2 = 15e3;
+var IMAGE_LIMITS = {
+  mediaTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"],
+  maxImageBytes: 5 * 1024 * 1024,
+  maxImagesPerMessage: 8,
+  maxMessageImageBytes: 20 * 1024 * 1024,
+  maxImageDimension: 8e3,
+  maxImagePixels: 8e3 * 8e3
+};
+function withTimeout(promise, ms, what) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${what} timed out`)), ms);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+var errorText3 = (error) => error instanceof Error ? error.message : String(error);
+function snapshotLaunchEnv(overlay) {
+  const merged = normalizeEnv(process.env, overlay);
+  if (overlay !== void 0) {
+    for (const [key, value] of Object.entries(overlay)) {
+      if (value === void 0) merged[key] = void 0;
+    }
+  }
+  return merged;
+}
+async function openAcpSession(backendId, launch, target, host, discovery) {
+  const cwd = target.kind === "create" ? target.cwd : target.cwd ?? host.cwd;
+  const paths = { cwd, home: homedir8() };
+  const listeners = /* @__PURE__ */ new Set();
+  const history = [];
+  const permissions = /* @__PURE__ */ new Map();
+  let status = "starting";
+  let preparing;
+  let cancelTimer;
+  const clearCancel = () => {
+    clearTimeout(cancelTimer);
+    cancelTimer = void 0;
+  };
+  let seeded = false;
+  let sessionId = target.kind === "resume" ? target.sessionId : "";
+  let translator = new AcpTranslator(sessionId, paths, host.acp?.todo);
+  let commands = [];
+  let permissionSeq = 0;
+  let authentication;
+  const auth = host.acp?.authentication;
+  const savedMethod = auth ? auth.select(host, launch) : void 0;
+  const selectedLaunch = auth ? auth.launch(launch, host, savedMethod) : launch;
+  const initialLaunch = { ...selectedLaunch, env: snapshotLaunchEnv(selectedLaunch.env) };
+  const sharedAcp = await host.sharedAcp?.(initialLaunch, AcpConnection);
+  const candidates = /* @__PURE__ */ new Set();
+  const publish = createAcpEventEmitter(listeners);
+  const emit = (events, wake = "sync") => {
+    if (events.length === 0) return;
+    for (const event of events) if (event.type === "commands.changed") commands = event.commands;
+    if (!seeded) {
+      history.push(...events);
+      return;
+    }
+    publish(events, { replay: false, wake });
+  };
+  const setStatus = (next) => {
+    if (next === status || status === "disposed") return;
+    status = next;
+    if (next !== "starting") emit([{ type: "session.status", status: next }]);
+  };
+  const config = new AcpConfig((method, params, receive) => {
+    const agent = connection;
+    return agent.request(method, { sessionId, ...params }, (result) => {
+      if (connection !== agent) throw new Error("The agent connection was replaced");
+      receive?.(result);
+    });
+  }, emit);
+  const restoreSettings = async (picked) => {
+    try {
+      await withTimeout(config.restore(picked), SETUP_TIMEOUT_MS, "restoring session settings");
+    } catch (error) {
+      emit([{ type: "notice", level: "warning", ...noticeText(acpTexts, auth.settingsError, { error: errorText3(error) }) }]);
+    }
+  };
+  const notification = (method, params) => {
+    if (method !== "session/update") return;
+    const { sessionId: target2, update } = params ?? {};
+    if (target2 !== sessionId && sessionId !== "") return;
+    if (typeof update?.sessionUpdate !== "string") return;
+    emit([...translator.update(update), ...config.update(update)], update.sessionUpdate === "agent_message_chunk" || update.sessionUpdate === "agent_thought_chunk" ? "frame" : "sync");
+  };
+  const forms = host.acp?.forms?.(emit);
+  const request = async (method, params) => {
+    if (method === "elicitation/create" && forms) {
+      if (status === "starting" || status === "disposed" || params?.sessionId !== sessionId) return { action: "cancel" };
+      const answer = forms.ask(params);
+      if (forms.size) setStatus("requires-action");
+      const response = await answer;
+      if (!forms.size && !permissions.size && status === "requires-action") setStatus("running");
+      return response;
+    }
+    if (method !== "session/request_permission") return Promise.reject(new AcpRpcError(-32601, `${method} is not supported by this client`));
+    const asked = params;
+    if (status === "starting" || status === "disposed" || asked?.sessionId !== sessionId) return Promise.resolve({ outcome: { outcome: "cancelled" } });
+    const requestId = `${asked.toolCall.toolCallId}:${++permissionSeq}`;
+    return new Promise((resolve5) => {
+      const event = translator.permission(requestId, asked);
+      if (event.type !== "permission.request") return;
+      permissions.set(requestId, { view: event.request, settle: (outcome) => resolve5({ outcome }) });
+      emit([event]);
+      if (permissions.size > 0) setStatus("requires-action");
+    });
+  };
+  const stderr = (line) => host.stderr ? host.stderr(line) : host.debug(`${backendId}: ${line}`);
+  let connection;
+  const startConnection = (next) => {
+    const connect = sharedAcp && next === initialLaunch ? sharedAcp : handlers => new AcpConnection(next, handlers);
+    const agent = connect({
+      notification: (method, params) => {
+        if (connection === agent) notification(method, params);
+      },
+      request: (method, params) => connection === agent ? request(method, params) : method === "session/request_permission" ? Promise.resolve({ outcome: { outcome: "cancelled" } }) : Promise.reject(new AcpRpcError(-32601, `${method} is not supported by this client`)),
+      stderr: (line) => stderr(auth ? auth.sanitize(next, line) : line),
+      exit(info) {
+        discovery.connections?.delete(agent);
+        if (connection !== agent) return;
+        clearCancel();
+        authentication?.dispose();
+        if (status === "disposed") return;
+        status = "disposed";
+        preparing?.abort();
+        preparing = void 0;
+        const message = info.error?.message ?? `agent process exited (${info.signal ?? info.code ?? "unknown"})`;
+        emit([...settleAll(), ...translator.promptFailed(message), { type: "notice", level: "error", text: message }, { type: "session.status", status: "disposed" }]);
+      }
+    });
+    return agent;
+  };
+  connection = startConnection(initialLaunch);
+  const disposed = () => status === "disposed";
+  function settleAll() {
+    forms?.cancelAll();
+    const pending = [...permissions];
+    permissions.clear();
+    return pending.map(([requestId, pending2]) => {
+      pending2.settle({ outcome: "cancelled" });
+      return { type: "permission.settled", requestId, outcome: "cancelled" };
+    });
+  }
+  let init;
+  const initialize = (agent) => withTimeout(agent.request("initialize", {
+    protocolVersion: ACP_PROTOCOL_VERSION,
+    clientCapabilities: { ...forms && { elicitation: { form: {} } }, session: { configOptions: { boolean: {} } }, fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+    clientInfo: { name: "dsh-agent-backends", version: host.appVersion ?? "0" }
+  }, (result) => {
+    if (result?.protocolVersion !== ACP_PROTOCOL_VERSION) throw new Error(`${backendId} answered with ACP protocol version ${String(result?.protocolVersion)}; this client supports ${ACP_PROTOCOL_VERSION}`);
+  }), SETUP_TIMEOUT_MS, "initialize");
+  const mcpServers = (host.mcpServers ?? []).map((server) => ({
+    name: server.name,
+    command: server.command,
+    args: [...server.args],
+    env: Object.entries(server.env ?? {}).map(([name, value]) => ({ name, value }))
+  }));
+  try {
+    init = await initialize(connection);
+    discovery.init = init;
+    if (target.additionalDirectories?.length && !init.agentCapabilities?.sessionCapabilities?.additionalDirectories)
+      throw new Error("This agent does not support additional directories");
+    if (auth?.shouldAuthenticate(savedMethod)) {
+      auth.require(init, savedMethod);
+      await withTimeout(connection.request("authenticate", { methodId: savedMethod }), SETUP_TIMEOUT_MS, "authenticate");
+    }
+    if (target.kind === "create") {
+      await withTimeout(connection.request("session/new", { cwd: target.cwd, mcpServers, additionalDirectories: target.additionalDirectories }, (state) => {
+        sessionId = typeof state.sessionId === "string" ? state.sessionId : "";
+        translator = new AcpTranslator(sessionId, paths, host.acp?.todo);
+        emit(config.seed(state));
+      }), SETUP_TIMEOUT_MS, "session/new");
+    } else {
+      const params = { sessionId: target.sessionId, cwd: target.cwd ?? host.cwd, mcpServers, additionalDirectories: target.additionalDirectories };
+      const loaded = (state) => emit([...translator.replayEnd(), ...config.seed(state)]);
+      if (init.agentCapabilities?.loadSession !== true && supportsAcpResume(init)) {
+        await withTimeout(connection.request("session/resume", params, (state) => emit(config.seed(state))), SETUP_TIMEOUT_MS, "session/resume");
+      } else {
+        if (init.agentCapabilities?.loadSession !== true) throw new Error(`${backendId} cannot resume a saved session`);
+        await withTimeout(connection.request("session/load", params, loaded), SETUP_TIMEOUT_MS, "session/load");
+      }
+    }
+  } catch (error) {
+    await connection.close();
+    if (isAcpAuthRequired(error)) throw new Error(acpText(host.locale(), auth?.openError ?? "auth-open-required"));
+    if (auth && error instanceof Error) throw new Error(auth.sanitize(initialLaunch, error.message));
+    throw error;
+  }
+  if (sessionId === "") {
+    await connection.close();
+    throw new Error(`${backendId}: session/new returned no session id`);
+  }
+  const head = [{ type: "session.ready", sessionId, cwd, model: config.model ?? "", ...init.agentInfo?.version ? { backendVersion: init.agentInfo.version } : {} }];
+  history.unshift(...head);
+  status = "idle";
+  authentication = createAcpAuth(init.authMethods, {
+    locale: () => host.locale(),
+    idle: () => status === "idle",
+    authenticate: (methodId, ask) => auth ? auth.authenticate(methodId, launch, host, ask, async (next, id, signal, confirmed) => {
+      const env = snapshotLaunchEnv(next.env);
+      const candidate = startConnection({ ...next, env });
+      candidates.add(candidate);
+      const abort = () => {
+        void candidate.close().catch(() => host.warn(acpText(host.locale(), auth.authError)));
+      };
+      signal.addEventListener("abort", abort, { once: true });
+      let previous;
+      try {
+        const candidateInit = await initialize(candidate);
+        signal.throwIfAborted();
+        await candidate.request("authenticate", { methodId: id });
+        signal.throwIfAborted();
+        if (disposed()) throw new Error("The session is closed");
+        const resume = supportsAcpResume(candidateInit) ? "session/resume" : candidateInit.agentCapabilities?.loadSession === true ? "session/load" : void 0;
+        if (resume === void 0) throw new Error("The agent cannot restore the existing session");
+        await withTimeout(candidate.request(resume, { sessionId, cwd, mcpServers }, (state) => {
+          if (disposed()) throw new Error("The session is closed");
+          if (state.sessionId !== void 0 && state.sessionId !== sessionId) throw new Error("The agent returned a different session");
+          const releaseQuestion = confirmed();
+          previous = connection;
+          candidates.add(previous);
+          discovery.connections?.delete(previous);
+          clearCancel();
+          connection = candidate;
+          init = candidateInit;
+          discovery.init = init;
+          discovery.connections ??= /* @__PURE__ */ new Map();
+          discovery.connections.set(connection, { init, host, env });
+          const settled = [...settleAll(), ...translator.connectionReplaced()];
+          status = "idle";
+          emit([...settled, ...config.seed(state), { type: "session.status", status: "idle" }]);
+          releaseQuestion();
+        }), SETUP_TIMEOUT_MS, resume);
+        await restoreSettings();
+      } finally {
+        signal.removeEventListener("abort", abort);
+        if (connection !== candidate) await candidate.close();
+        candidates.delete(candidate);
+        if (previous !== void 0) {
+          try {
+            await previous.close();
+            candidates.delete(previous);
+          } catch {
+            host.warn(acpText(host.locale(), auth.closeError));
+          }
+        }
+      }
+    }) : connection.request("authenticate", { methodId }),
+    ...auth ? { interactive: true, ...auth.supportsLogout(init) ? { logout: () => auth.logout(connection, init, host) } : {} } : {},
+    emit
+  });
+  const sessions = init.agentCapabilities?.sessionCapabilities;
+  const prompts = init.agentCapabilities?.promptCapabilities;
+  const images = init.agentCapabilities?.promptCapabilities?.image === true;
+  async function promptBlocks(input, signal) {
+    const blocks = [];
+    for (const block of input.blocks ?? []) {
+      if (block.type === "text" && block.text) blocks.push({ type: "text", text: block.text });
+    }
+    if (blocks.length === 0) blocks.push({ type: "text", text: input.text });
+    if (images) {
+      for (const image of input.images ?? []) {
+        const bytes = await image.read(signal);
+        signal.throwIfAborted();
+        blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: image.mediaType ?? "image/png" });
+      }
+    }
+    for (const file of input.attachments ?? []) {
+      if (file.kind === "audio" && prompts?.audio) {
+        blocks.push({ type: "audio", data: file.base64, mimeType: file.mediaType });
+      } else if (file.kind === "file" && prompts?.embeddedContext) {
+        blocks.push({ type: "resource", resource: { uri: "attachment:///" + encodeURIComponent(file.name), mimeType: file.mediaType, blob: file.base64 } });
+      } else throw new Error("Unsupported attachment");
+    }
+    return blocks;
+  }
+  const capabilities = {
+    native: {},
+    ...await host.acp?.capabilities?.({
+      init,
+      sessionId,
+      emit,
+      request: (method, params, signal) => connection.request(method, { ...params, sessionId }, void 0, void 0, signal)
+    }),
+    configuration: config.configuration,
+    get steer() {
+      return init._meta?.steering?.supported === true;
+    },
+    get steerImages() {
+      return this.steer && images;
+    },
+    inventorySections: ["mcpServers"],
+    // Startup confirms which servers were supplied, not whether they connected.
+    inventory: () => Promise.resolve({
+      mcpServers: mcpServers.map((server) => ({ name: server.name, status: "pending", scope: null }))
+    }),
+    ...authentication === void 0 ? {} : { auth: authentication.capability, ...authentication.questions === void 0 ? {} : { questions: authentication.questions } },
+    ...forms && { questions: {
+      respond(id, answers) {
+        if (!forms.finish(id, answers)) authentication?.questions?.respond(id, answers);
+      },
+      cancel(id) {
+        if (!forms.finish(id)) authentication?.questions?.cancel(id);
+      }
+    } },
+    permissions: {
+      respond(requestId, decision) {
+        const pending = permissions.get(requestId);
+        if (pending === void 0) return;
+        permissions.delete(requestId);
+        const wanted = decision.kind === "reject" ? "reject" : decision.kind;
+        const option = decision.optionId !== void 0 ? pending.view.options.find((o) => o.id === decision.optionId && o.kind === wanted) : pending.view.options.find((o) => o.kind === wanted);
+        pending.settle(option === void 0 ? { outcome: "cancelled" } : { outcome: "selected", optionId: option.id });
+        emit([{ type: "permission.settled", requestId, outcome: option === void 0 ? "cancelled" : decision.kind === "reject" ? "rejected" : decision.kind }]);
+        if (!forms?.size && permissions.size === 0 && status === "requires-action") setStatus("running");
+      },
+      pending: () => [...permissions.values()].map((p) => p.view)
+    },
+    commands: { list: () => Promise.resolve(commands) },
+    ...prompts?.audio && { audio: true },
+    ...prompts?.embeddedContext && { embeddedContext: true },
+    ...sessions?.additionalDirectories && { additionalDirectories: true },
+    ...sessions?.fork && { forkSession: async (title2) => {
+      const result = await connection.request("session/fork", { sessionId, cwd, mcpServers });
+      if (!result?.sessionId || result.sessionId === sessionId) throw new Error("Agent returned no new session");
+      if (sessions.title) {
+        try {
+          await connection.request("session/set_title", { sessionId: result.sessionId, title: title2 });
+        } catch (error) {
+          emit([{ type: "notice", level: "warning", text: errorText3(error) }]);
+        }
+      }
+      if (sessions.close) await connection.request("session/close", { sessionId: result.sessionId });
+      return { sessionId: result.sessionId };
+    } },
+    ...sessions?.title && { rename: { rename: (title2) => connection.request("session/set_title", { sessionId, title: title2 }) } },
+    ...sessions?.delete && { deleteSession: () => connection.request("session/delete", { sessionId }) },
+    ...sessions?.archive && { archiveSession: (archived) => connection.request(archived ? "session/archive" : "session/unarchive", { sessionId }) },
+    ...images ? { images: { limits: IMAGE_LIMITS } } : {},
+    get models() {
+      return config.models;
+    },
+    get modes() {
+      return config.modes;
+    },
+    get effort() {
+      return config.effort;
+    }
+  };
+  if (connection.alive) {
+    discovery.connections ??= /* @__PURE__ */ new Map();
+    discovery.connections.set(connection, { init, host, env: initialLaunch.env });
+  }
+  return {
+    ref: { backendId, sessionId },
+    cwd,
+    get status() {
+      return status;
+    },
+    capabilities,
+    history() {
+      seeded = true;
+      return Promise.resolve([...history]);
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      seeded = true;
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    async submit(input, placement) {
+      if (status === "disposed") return { accepted: false, reason: "disposed", dropped: true };
+      if (placement === "steer" && capabilities.steer && status === "running" && !preparing && !cancelTimer) {
+        const turn = translator.currentTurn;
+        const prompt2 = await promptBlocks(input, new AbortController().signal);
+        if (turn !== translator.currentTurn || status !== "running") return { accepted: false, reason: "busy", dropped: true };
+        const reply = await connection.request("_session/steering", { sessionId, prompt: prompt2, _meta: { steering: { idleBehavior: "promptRequired" } } });
+        if (reply?.outcome !== "injected") return { accepted: false, reason: reply?.reason ?? "Steering was not accepted", dropped: true };
+        emit([translator.steered(input, turn)]);
+        return { accepted: true };
+      }
+      if (status !== "idle" || authentication?.busy || placement === "steer") return { accepted: false, reason: "busy", dropped: true };
+      status = "running";
+      const preparation = new AbortController();
+      preparing = preparation;
+      let prompt;
+      try {
+        prompt = await promptBlocks(input, preparation.signal);
+      } catch (error) {
+        if (disposed()) return { accepted: false, reason: "disposed", dropped: true };
+        if (preparing !== preparation) return { accepted: false, reason: "cancelled", dropped: true };
+        preparing = void 0;
+        if (status === "running") status = "idle";
+        return { accepted: false, reason: errorText3(error), dropped: true };
+      }
+      if (disposed()) return { accepted: false, reason: "disposed", dropped: true };
+      if (preparing !== preparation) return { accepted: false, reason: "cancelled", dropped: true };
+      preparing = void 0;
+      const blocks = input.blocks ?? [{ type: "text", text: input.text }];
+      const started = [...translator.userPrompt(input.clientMessageId, input.text, blocks, input.images), { type: "session.status", status: "running" }];
+      const command = input.text.trim().match(/^\/(compact|compress)(?:\s|$)/u)?.[1];
+      if (command && commands.some(c => c.name.replace(/^\//, "") === command)) {
+        translator.compacting = true;
+        started.push({ type: "compaction.start", trigger: "manual", time: now() });
+      }
+      let finished = false;
+      const finish = (events) => {
+        clearCancel();
+        finished = true;
+        const settled = settleAll();
+        if (status === "disposed") return emit([...settled, ...events]);
+        status = "idle";
+        emit([...settled, ...events, { type: "session.status", status: "idle" }]);
+      };
+      const failed = (error) => {
+        if (!isAcpAuthRequired(error)) return finish(translator.promptFailed(errorText3(error)));
+        authentication?.required();
+        const message = acpText(host.locale(), authentication === void 0 ? "auth-open-required" : "auth-required");
+        finish([...translator.promptFailed(message), { type: "notice", level: "error", text: message }]);
+      };
+      void connection.request("session/prompt", { sessionId, prompt }, (result) => finish(translator.promptEnd(result)), failed).catch((error) => {
+        if (!finished) failed(error);
+      });
+      emit(started);
+      return { accepted: true };
+    },
+    cancel(_cause) {
+      if (preparing !== void 0) {
+        preparing.abort();
+        preparing = void 0;
+        if (status === "running") status = "idle";
+      } else if (status === "running" || status === "requires-action") {
+        connection.notify("session/cancel", { sessionId });
+        const agent = connection;
+        if (cancelTimer === void 0) {
+          cancelTimer = setTimeout(() => {
+            cancelTimer = void 0;
+            if (connection !== agent || status === "disposed") return;
+            host.warn(`${backendId}: session/cancel timed out; terminating agent`);
+            void agent.close().catch((error) => agent.finish({
+              code: null,
+              signal: null,
+              error: error instanceof Error ? error : new Error(String(error))
+            }));
+          }, DEFAULT_FORCE_SETTLE_MS2);
+          cancelTimer.unref?.();
+        }
+        emit(settleAll());
+      }
+      return Promise.resolve({ stillQueued: [], outcome: "confirmed" });
+    },
+    async dispose() {
+      clearCancel();
+      discovery.connections?.delete(connection);
+      if (status !== "disposed") {
+        authentication?.dispose();
+        status = "disposed";
+        preparing?.abort();
+        preparing = void 0;
+        emit(settleAll());
+        listeners.clear();
+      }
+      await Promise.all([connection.close(), ...[...candidates].map((candidate) => candidate.close())]);
+    }
+  };
+}
+
+// src/backends/acp/prefs.ts
+import { readFileSync as readFileSync13 } from "node:fs";
+import { join as join18 } from "node:path";
+function acpSessionPrefs(host) {
+  let memory2 = {};
+  const read = () => {
+    if (host.dataDir === void 0) return memory2;
+    try {
+      const parsed = JSON.parse(readFileSync13(join18(host.dataDir, "prefs.json"), "utf8"));
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+      const value = parsed;
+      const lastUsed = value.lastUsed;
+      return {
+        ...typeof value.lastSession === "string" && value.lastSession !== "" ? { lastSession: value.lastSession } : {},
+        ...lastUsed !== null && typeof lastUsed === "object" && !Array.isArray(lastUsed) ? { lastUsed: Object.fromEntries(Object.entries(lastUsed).filter((entry) => typeof entry[1] === "number" && Number.isFinite(entry[1]))) } : {}
+      };
+    } catch {
+      return {};
+    }
+  };
+  const save = (next) => {
+    if (host.dataDir === void 0) {
+      memory2 = next;
+      return;
+    }
+    try {
+      writeFileAtomic(host.dataDir, "prefs.json", `${JSON.stringify(next, null, 2)}
+`);
+    } catch (error) {
+      host.debug(`acp: prefs write failed (${error instanceof Error ? error.message : String(error)})`);
+    }
+  };
+  return {
+    lastSession: () => read().lastSession,
+    setLastSession: (sessionId) => {
+      save({ ...read(), lastSession: sessionId });
+    },
+    touch(sessionId) {
+      const current = read();
+      const entries = [[sessionId, Date.now()], ...Object.entries(current.lastUsed ?? {}).filter(([id]) => id !== sessionId)];
+      const lastUsed = Object.fromEntries(entries.sort((a, b) => b[1] - a[1]).slice(0, 200));
+      save({ ...current, lastUsed });
+    },
+    forget(sessionId) {
+      const current = read();
+      const lastUsed = { ...current.lastUsed };
+      delete lastUsed[sessionId];
+      save({ ...current.lastSession === sessionId ? {} : { lastSession: current.lastSession }, lastUsed });
+    }
+  };
+}
+
 // src/backends/acp/agy-auth.ts
+import { readFileSync as readFileSync14 } from "node:fs";
+import { join as join19 } from "node:path";
 var memory = /* @__PURE__ */ new WeakMap();
 function selectedAgyAuth(host, launch) {
   if (launch.env?.GEMINI_API_KEY ?? process.env.GEMINI_API_KEY) return "gemini-api-key";
   if (host.dataDir === void 0) return memory.get(host);
   try {
-    const value = JSON.parse(readFileSync13(join18(host.dataDir, "agy-auth.json"), "utf8"));
+    const value = JSON.parse(readFileSync14(join19(host.dataDir, "agy-auth.json"), "utf8"));
     if (value !== null && typeof value === "object" && "methodId" in value && typeof value.methodId === "string") return value.methodId;
   } catch {
   }
@@ -28240,494 +28792,20 @@ async function openAgyAuthenticationProcess(launch, host, signal) {
     }
   };
 }
-
-// src/backends/acp/session.ts
-var SETUP_TIMEOUT_MS = 6e4;
-var DEFAULT_FORCE_SETTLE_MS2 = 15e3;
-var IMAGE_LIMITS = {
-  mediaTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"],
-  maxImageBytes: 5 * 1024 * 1024,
-  maxImagesPerMessage: 8,
-  maxMessageImageBytes: 20 * 1024 * 1024,
-  maxImageDimension: 8e3,
-  maxImagePixels: 8e3 * 8e3
+var acpAuthentication = {
+  select: selectedAgyAuth,
+  launch: agyAuthLaunch,
+  sanitize: agyAuthStderr,
+  authenticate: authenticateAgy,
+  supportsLogout: supportsAgyLogout,
+  logout: logoutAgy,
+  shouldAuthenticate: (method) => method === "gemini-api-key",
+  require: requireAgyAuthMethod,
+  openError: "agy-open-required",
+  authError: "agy-auth-failed",
+  closeError: "agy-close-failed",
+  settingsError: "agy-settings-restore-failed"
 };
-function withTimeout(promise, ms, what) {
-  let timer;
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`${what} timed out`)), ms);
-    })
-  ]).finally(() => clearTimeout(timer));
-}
-var errorText3 = (error) => error instanceof Error ? error.message : String(error);
-function snapshotLaunchEnv(overlay) {
-  const merged = normalizeEnv(process.env, overlay);
-  if (overlay !== void 0) {
-    for (const [key, value] of Object.entries(overlay)) {
-      if (value === void 0) merged[key] = void 0;
-    }
-  }
-  return merged;
-}
-async function openAcpSession(backendId, launch, target, host, agentKey, discovery) {
-  const cwd = target.kind === "create" ? target.cwd : target.cwd ?? host.cwd;
-  const paths = { cwd, home: homedir8() };
-  const listeners = /* @__PURE__ */ new Set();
-  const history = [];
-  const permissions = /* @__PURE__ */ new Map();
-  let status = "starting";
-  let preparing;
-  let cancelTimer;
-  const clearCancel = () => {
-    clearTimeout(cancelTimer);
-    cancelTimer = void 0;
-  };
-  let seeded = false;
-  let sessionId = target.kind === "resume" ? target.sessionId : "";
-  let translator = new AcpTranslator(sessionId, paths, agentKey);
-  let commands = [];
-  let permissionSeq = 0;
-  let authentication;
-  const agy = agentKey === "agy";
-  const savedMethod = agy ? selectedAgyAuth(host, launch) : void 0;
-  const selectedLaunch = agy ? agyAuthLaunch(launch, host, savedMethod) : launch;
-  const initialLaunch = { ...selectedLaunch, env: snapshotLaunchEnv(selectedLaunch.env) };
-  const sharedAcp = await host.sharedAcp?.(initialLaunch, AcpConnection);
-  const candidates = /* @__PURE__ */ new Set();
-  const publish = createAcpEventEmitter(listeners);
-  const emit = (events, wake = "sync") => {
-    if (events.length === 0) return;
-    for (const event of events) if (event.type === "commands.changed") commands = event.commands;
-    if (!seeded) {
-      history.push(...events);
-      return;
-    }
-    publish(events, { replay: false, wake });
-  };
-  const setStatus = (next) => {
-    if (next === status || status === "disposed") return;
-    status = next;
-    if (next !== "starting") emit([{ type: "session.status", status: next }]);
-  };
-  const config = new AcpConfig((method, params, receive) => {
-    const agent = connection;
-    return agent.request(method, { sessionId, ...params }, (result) => {
-      if (connection !== agent) throw new Error("The agent connection was replaced");
-      receive?.(result);
-    });
-  }, emit);
-  const restoreSettings = async (picked) => {
-    try {
-      await withTimeout(config.restore(picked), SETUP_TIMEOUT_MS, "restoring session settings");
-    } catch (error) {
-      emit([{ type: "notice", level: "warning", ...noticeText(acpTexts, "agy-settings-restore-failed", { error: errorText3(error) }) }]);
-    }
-  };
-  const notification = (method, params) => {
-    if (method !== "session/update") return;
-    const { sessionId: target2, update } = params ?? {};
-    if (target2 !== sessionId && sessionId !== "") return;
-    if (typeof update?.sessionUpdate !== "string") return;
-    emit([...translator.update(update), ...config.update(update)], update.sessionUpdate === "agent_message_chunk" || update.sessionUpdate === "agent_thought_chunk" ? "frame" : "sync");
-  };
-  const request = (method, params) => {
-    if (method !== "session/request_permission") return Promise.reject(new AcpRpcError(-32601, `${method} is not supported by this client`));
-    const asked = params;
-    if (status === "starting" || status === "disposed" || asked?.sessionId !== sessionId) return Promise.resolve({ outcome: { outcome: "cancelled" } });
-    const requestId = `${asked.toolCall.toolCallId}:${++permissionSeq}`;
-    return new Promise((resolve5) => {
-      const event = translator.permission(requestId, asked);
-      if (event.type !== "permission.request") return;
-      permissions.set(requestId, { view: event.request, settle: (outcome) => resolve5({ outcome }) });
-      emit([event]);
-      if (permissions.size > 0) setStatus("requires-action");
-    });
-  };
-  const stderr = (line) => host.stderr ? host.stderr(line) : host.debug(`${backendId}: ${line}`);
-  let connection;
-  const startConnection = (next) => {
-    const connect = sharedAcp && next === initialLaunch ? sharedAcp : handlers => new AcpConnection(next, handlers);
-    const agent = connect({
-      notification: (method, params) => {
-        if (connection === agent) notification(method, params);
-      },
-      request: (method, params) => connection === agent ? request(method, params) : method === "session/request_permission" ? Promise.resolve({ outcome: { outcome: "cancelled" } }) : Promise.reject(new AcpRpcError(-32601, `${method} is not supported by this client`)),
-      stderr: (line) => stderr(agy ? agyAuthStderr(next, line) : line),
-      exit(info) {
-        discovery.connections?.delete(agent);
-        if (connection !== agent) return;
-        clearCancel();
-        authentication?.dispose();
-        if (status === "disposed") return;
-        status = "disposed";
-        preparing?.abort();
-        preparing = void 0;
-        const message = info.error?.message ?? `agent process exited (${info.signal ?? info.code ?? "unknown"})`;
-        emit([...settleAll(), ...translator.promptFailed(message), { type: "notice", level: "error", text: message }, { type: "session.status", status: "disposed" }]);
-      }
-    });
-    return agent;
-  };
-  connection = startConnection(initialLaunch);
-  const disposed = () => status === "disposed";
-  function settleAll() {
-    const pending = [...permissions];
-    permissions.clear();
-    return pending.map(([requestId, pending2]) => {
-      pending2.settle({ outcome: "cancelled" });
-      return { type: "permission.settled", requestId, outcome: "cancelled" };
-    });
-  }
-  let init;
-  const initialize = (agent) => withTimeout(agent.request("initialize", {
-    protocolVersion: ACP_PROTOCOL_VERSION,
-    clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-    clientInfo: { name: "dsh-agent-backends", version: host.appVersion ?? "0" }
-  }, (result) => {
-    if (result?.protocolVersion !== ACP_PROTOCOL_VERSION) throw new Error(`${backendId} answered with ACP protocol version ${String(result?.protocolVersion)}; this client supports ${ACP_PROTOCOL_VERSION}`);
-  }), SETUP_TIMEOUT_MS, "initialize");
-  const mcpServers = (host.mcpServers ?? []).map((server) => ({
-    name: server.name,
-    command: server.command,
-    args: [...server.args],
-    env: Object.entries(server.env ?? {}).map(([name, value]) => ({ name, value }))
-  }));
-  try {
-    init = await initialize(connection);
-    discovery.init = init;
-    if (target.additionalDirectories?.length && !init.agentCapabilities?.sessionCapabilities?.additionalDirectories)
-      throw new Error("This agent does not support additional directories");
-    if (agy && savedMethod === "gemini-api-key") {
-      requireAgyAuthMethod(init, savedMethod);
-      await withTimeout(connection.request("authenticate", { methodId: savedMethod }), SETUP_TIMEOUT_MS, "authenticate");
-    }
-    if (target.kind === "create") {
-      await withTimeout(connection.request("session/new", { cwd: target.cwd, mcpServers, additionalDirectories: target.additionalDirectories }, (state) => {
-        sessionId = typeof state.sessionId === "string" ? state.sessionId : "";
-        translator = new AcpTranslator(sessionId, paths, agentKey);
-        emit(config.seed(state));
-      }), SETUP_TIMEOUT_MS, "session/new");
-    } else {
-      const params = { sessionId: target.sessionId, cwd: target.cwd ?? host.cwd, mcpServers, additionalDirectories: target.additionalDirectories };
-      const loaded = (state) => emit([...translator.replayEnd(), ...config.seed(state)]);
-      if (init.agentCapabilities?.loadSession !== true && supportsAcpResume(init)) {
-        await withTimeout(connection.request("session/resume", params, (state) => emit(config.seed(state))), SETUP_TIMEOUT_MS, "session/resume");
-      } else {
-        if (init.agentCapabilities?.loadSession !== true) throw new Error(`${backendId} cannot resume a saved session`);
-        await withTimeout(connection.request("session/load", params, loaded), SETUP_TIMEOUT_MS, "session/load");
-      }
-    }
-  } catch (error) {
-    await connection.close();
-    if (isAcpAuthRequired(error)) throw new Error(acpText(host.locale(), agy ? "agy-open-required" : "auth-open-required"));
-    if (agy && error instanceof Error) throw new Error(agyAuthStderr(initialLaunch, error.message));
-    throw error;
-  }
-  if (sessionId === "") {
-    await connection.close();
-    throw new Error(`${backendId}: session/new returned no session id`);
-  }
-  const head = [{ type: "session.ready", sessionId, cwd, model: config.model ?? "", ...init.agentInfo?.version ? { backendVersion: init.agentInfo.version } : {} }];
-  history.unshift(...head);
-  status = "idle";
-  authentication = createAcpAuth(init.authMethods, {
-    locale: () => host.locale(),
-    idle: () => status === "idle",
-    authenticate: (methodId, ask) => agy ? authenticateAgy(methodId, launch, host, ask, async (next, id, signal, confirmed) => {
-      const env = snapshotLaunchEnv(next.env);
-      const candidate = startConnection({ ...next, env });
-      candidates.add(candidate);
-      const abort = () => {
-        void candidate.close().catch(() => host.warn(acpText(host.locale(), "agy-auth-failed")));
-      };
-      signal.addEventListener("abort", abort, { once: true });
-      let previous;
-      try {
-        const candidateInit = await initialize(candidate);
-        signal.throwIfAborted();
-        await candidate.request("authenticate", { methodId: id });
-        signal.throwIfAborted();
-        if (disposed()) throw new Error("The session is closed");
-        const resume = supportsAcpResume(candidateInit) ? "session/resume" : candidateInit.agentCapabilities?.loadSession === true ? "session/load" : void 0;
-        if (resume === void 0) throw new Error("The agent cannot restore the existing session");
-        await withTimeout(candidate.request(resume, { sessionId, cwd, mcpServers }, (state) => {
-          if (disposed()) throw new Error("The session is closed");
-          if (state.sessionId !== void 0 && state.sessionId !== sessionId) throw new Error("The agent returned a different session");
-          const releaseQuestion = confirmed();
-          previous = connection;
-          candidates.add(previous);
-          discovery.connections?.delete(previous);
-          clearCancel();
-          connection = candidate;
-          init = candidateInit;
-          discovery.init = init;
-          discovery.connections ??= /* @__PURE__ */ new Map();
-          discovery.connections.set(connection, { init, host, env });
-          const settled = [...settleAll(), ...translator.connectionReplaced()];
-          status = "idle";
-          emit([...settled, ...config.seed(state), { type: "session.status", status: "idle" }]);
-          releaseQuestion();
-        }), SETUP_TIMEOUT_MS, resume);
-        await restoreSettings();
-      } finally {
-        signal.removeEventListener("abort", abort);
-        if (connection !== candidate) await candidate.close();
-        candidates.delete(candidate);
-        if (previous !== void 0) {
-          try {
-            await previous.close();
-            candidates.delete(previous);
-          } catch {
-            host.warn(acpText(host.locale(), "agy-close-failed"));
-          }
-        }
-      }
-    }) : connection.request("authenticate", { methodId }),
-    ...agy ? { interactive: true, ...supportsAgyLogout(init) ? { logout: () => logoutAgy(connection, init, host) } : {} } : {},
-    emit
-  });
-  const sessions = init.agentCapabilities?.sessionCapabilities;
-  const prompts = init.agentCapabilities?.promptCapabilities;
-  const images = init.agentCapabilities?.promptCapabilities?.image === true;
-  async function promptBlocks(input, signal) {
-    const blocks = [];
-    for (const block of input.blocks ?? []) {
-      if (block.type === "text" && block.text) blocks.push({ type: "text", text: block.text });
-    }
-    if (blocks.length === 0) blocks.push({ type: "text", text: input.text });
-    if (images) {
-      for (const image of input.images ?? []) {
-        const bytes = await image.read(signal);
-        signal.throwIfAborted();
-        blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: image.mediaType ?? "image/png" });
-      }
-    }
-    for (const file of input.attachments ?? []) {
-      if (file.kind === "audio" && prompts?.audio) {
-        blocks.push({ type: "audio", data: file.base64, mimeType: file.mediaType });
-      } else if (file.kind === "file" && prompts?.embeddedContext) {
-        blocks.push({ type: "resource", resource: { uri: "attachment:///" + encodeURIComponent(file.name), mimeType: file.mediaType, blob: file.base64 } });
-      } else throw new Error("Unsupported attachment");
-    }
-    return blocks;
-  }
-  const capabilities = {
-    native: {},
-    // Startup confirms which servers were supplied, not whether they connected.
-    inventory: () => Promise.resolve({
-      mcpServers: mcpServers.map((server) => ({ name: server.name, status: "pending", scope: null })),
-      skills: [],
-      subagents: [],
-      instructionFiles: []
-    }),
-    ...authentication === void 0 ? {} : { auth: authentication.capability, ...authentication.questions === void 0 ? {} : { questions: authentication.questions } },
-    permissions: {
-      respond(requestId, decision) {
-        const pending = permissions.get(requestId);
-        if (pending === void 0) return;
-        permissions.delete(requestId);
-        const wanted = decision.kind === "reject" ? "reject" : decision.kind;
-        const option = decision.optionId !== void 0 ? pending.view.options.find((o) => o.id === decision.optionId && o.kind === wanted) : pending.view.options.find((o) => o.kind === wanted);
-        pending.settle(option === void 0 ? { outcome: "cancelled" } : { outcome: "selected", optionId: option.id });
-        emit([{ type: "permission.settled", requestId, outcome: option === void 0 ? "cancelled" : decision.kind === "reject" ? "rejected" : decision.kind }]);
-        if (permissions.size === 0 && status === "requires-action") setStatus("running");
-      },
-      pending: () => [...permissions.values()].map((p) => p.view)
-    },
-    commands: { list: () => Promise.resolve(commands) },
-    ...prompts?.audio && { audio: true },
-    ...prompts?.embeddedContext && { embeddedContext: true },
-    ...sessions?.additionalDirectories && { additionalDirectories: true },
-    ...sessions?.fork && { forkSession: async (title2) => {
-      const result = await connection.request("session/fork", { sessionId, cwd, mcpServers });
-      if (!result?.sessionId || result.sessionId === sessionId) throw new Error("Agent returned no new session");
-      if (sessions.title) {
-        try {
-          await connection.request("session/set_title", { sessionId: result.sessionId, title: title2 });
-        } catch (error) {
-          emit([{ type: "notice", level: "warning", text: errorText3(error) }]);
-        }
-      }
-      if (sessions.close) await connection.request("session/close", { sessionId: result.sessionId });
-      return { sessionId: result.sessionId };
-    } },
-    ...sessions?.title && { rename: { rename: (title2) => connection.request("session/set_title", { sessionId, title: title2 }) } },
-    ...sessions?.delete && { deleteSession: () => connection.request("session/delete", { sessionId }) },
-    ...sessions?.archive && { archiveSession: (archived) => connection.request(archived ? "session/archive" : "session/unarchive", { sessionId }) },
-    ...images ? { images: { limits: IMAGE_LIMITS } } : {},
-    get models() {
-      return config.models;
-    },
-    get modes() {
-      return config.modes;
-    },
-    get effort() {
-      return config.effort;
-    }
-  };
-  if (connection.alive) {
-    discovery.connections ??= /* @__PURE__ */ new Map();
-    discovery.connections.set(connection, { init, host, env: initialLaunch.env });
-  }
-  return {
-    ref: { backendId, sessionId },
-    cwd,
-    get status() {
-      return status;
-    },
-    capabilities,
-    history() {
-      seeded = true;
-      return Promise.resolve([...history]);
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      seeded = true;
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    async submit(input, placement) {
-      if (status === "disposed") return { accepted: false, reason: "disposed", dropped: true };
-      if (status !== "idle" || authentication?.busy || placement === "steer") return { accepted: false, reason: "busy", dropped: true };
-      status = "running";
-      const preparation = new AbortController();
-      preparing = preparation;
-      let prompt;
-      try {
-        prompt = await promptBlocks(input, preparation.signal);
-      } catch (error) {
-        if (disposed()) return { accepted: false, reason: "disposed", dropped: true };
-        if (preparing !== preparation) return { accepted: false, reason: "cancelled", dropped: true };
-        preparing = void 0;
-        if (status === "running") status = "idle";
-        return { accepted: false, reason: errorText3(error), dropped: true };
-      }
-      if (disposed()) return { accepted: false, reason: "disposed", dropped: true };
-      if (preparing !== preparation) return { accepted: false, reason: "cancelled", dropped: true };
-      preparing = void 0;
-      const blocks = input.blocks ?? [{ type: "text", text: input.text }];
-      const started = [...translator.userPrompt(input.clientMessageId, input.text, blocks, input.images), { type: "session.status", status: "running" }];
-      const command = input.text.trim().match(/^\/(compact|compress)(?:\s|$)/u)?.[1];
-      if (command && commands.some(c => c.name.replace(/^\//, "") === command)) {
-        translator.compacting = true;
-        started.push({ type: "compaction.start", trigger: "manual", time: now() });
-      }
-      let finished = false;
-      const finish = (events) => {
-        clearCancel();
-        finished = true;
-        const settled = settleAll();
-        if (status === "disposed") return emit([...settled, ...events]);
-        status = "idle";
-        emit([...settled, ...events, { type: "session.status", status: "idle" }]);
-      };
-      const failed = (error) => {
-        if (!isAcpAuthRequired(error)) return finish(translator.promptFailed(errorText3(error)));
-        authentication?.required();
-        const message = acpText(host.locale(), authentication === void 0 ? "auth-open-required" : "auth-required");
-        finish([...translator.promptFailed(message), { type: "notice", level: "error", text: message }]);
-      };
-      void connection.request("session/prompt", { sessionId, prompt }, (result) => finish(translator.promptEnd(result)), failed).catch((error) => {
-        if (!finished) failed(error);
-      });
-      emit(started);
-      return { accepted: true };
-    },
-    cancel(_cause) {
-      if (preparing !== void 0) {
-        preparing.abort();
-        preparing = void 0;
-        if (status === "running") status = "idle";
-      } else if (status === "running" || status === "requires-action") {
-        connection.notify("session/cancel", { sessionId });
-        const agent = connection;
-        if (cancelTimer === void 0) {
-          cancelTimer = setTimeout(() => {
-            cancelTimer = void 0;
-            if (connection !== agent || status === "disposed") return;
-            host.warn(`${backendId}: session/cancel timed out; terminating agent`);
-            void agent.close().catch((error) => agent.finish({
-              code: null,
-              signal: null,
-              error: error instanceof Error ? error : new Error(String(error))
-            }));
-          }, DEFAULT_FORCE_SETTLE_MS2);
-          cancelTimer.unref?.();
-        }
-        emit(settleAll());
-      }
-      return Promise.resolve({ stillQueued: [], outcome: "confirmed" });
-    },
-    async dispose() {
-      clearCancel();
-      discovery.connections?.delete(connection);
-      if (status !== "disposed") {
-        authentication?.dispose();
-        status = "disposed";
-        preparing?.abort();
-        preparing = void 0;
-        emit(settleAll());
-        listeners.clear();
-      }
-      await Promise.all([connection.close(), ...[...candidates].map((candidate) => candidate.close())]);
-    }
-  };
-}
-
-// src/backends/acp/prefs.ts
-import { readFileSync as readFileSync14 } from "node:fs";
-import { join as join19 } from "node:path";
-function acpSessionPrefs(host) {
-  let memory2 = {};
-  const read = () => {
-    if (host.dataDir === void 0) return memory2;
-    try {
-      const parsed = JSON.parse(readFileSync14(join19(host.dataDir, "prefs.json"), "utf8"));
-      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-      const value = parsed;
-      const lastUsed = value.lastUsed;
-      return {
-        ...typeof value.lastSession === "string" && value.lastSession !== "" ? { lastSession: value.lastSession } : {},
-        ...lastUsed !== null && typeof lastUsed === "object" && !Array.isArray(lastUsed) ? { lastUsed: Object.fromEntries(Object.entries(lastUsed).filter((entry) => typeof entry[1] === "number" && Number.isFinite(entry[1]))) } : {}
-      };
-    } catch {
-      return {};
-    }
-  };
-  const save = (next) => {
-    if (host.dataDir === void 0) {
-      memory2 = next;
-      return;
-    }
-    try {
-      writeFileAtomic(host.dataDir, "prefs.json", `${JSON.stringify(next, null, 2)}
-`);
-    } catch (error) {
-      host.debug(`acp: prefs write failed (${error instanceof Error ? error.message : String(error)})`);
-    }
-  };
-  return {
-    lastSession: () => read().lastSession,
-    setLastSession: (sessionId) => {
-      save({ ...read(), lastSession: sessionId });
-    },
-    touch(sessionId) {
-      const current = read();
-      const entries = [[sessionId, Date.now()], ...Object.entries(current.lastUsed ?? {}).filter(([id]) => id !== sessionId)];
-      const lastUsed = Object.fromEntries(entries.sort((a, b) => b[1] - a[1]).slice(0, 200));
-      save({ ...current, lastUsed });
-    },
-    forget(sessionId) {
-      const current = read();
-      const lastUsed = { ...current.lastUsed };
-      delete lastUsed[sessionId];
-      save({ ...current.lastSession === sessionId ? {} : { lastSession: current.lastSession }, lastUsed });
-    }
-  };
-}
 
 // src/backends/acp/manifest.ts
 var ACP_PRESETS = [
@@ -28919,7 +28997,7 @@ function createAcpBackend(spec, hostId) {
       const launchEnv = launchEnvFor(host, spec);
       const launch = { command, args: [...spec.args, ...host.launchArgs ?? []], cwd, ...launchEnv ? { env: launchEnv } : {} };
       const shared = discovery(command, version);
-      const session = await openAcpSession(id, launch, target, host, spec.key, shared);
+      const session = await openAcpSession(id, launch, target, host, shared);
       if (current === selection) context = { launch, host, discovery: shared };
       return session;
     }
@@ -28949,9 +29027,26 @@ async function instructionFileSave(session, path, text2) {
   await writeFile(path, text2, "utf8");
   return { path };
 }
+
+// src/backends/acp/agy.ts
+var record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? value : void 0;
+function agyTodoItems(input) {
+  const steps = record4(input)?.steps;
+  if (!Array.isArray(steps)) return void 0;
+  const items = [];
+  for (const value of steps) {
+    const step = record4(value);
+    const status = step?.status === "done" ? "completed" : step?.status;
+    if (typeof step?.title !== "string" || status !== "pending" && status !== "in_progress" && status !== "completed") return void 0;
+    items.push({ content: step.title, status });
+  }
+  return items;
+}
 export {
   ACP_PRESETS,
   VALIDATED_SDK_VERSION as CLAUDE_SDK_VERSION,
+  acpAuthentication as agyAuthentication,
+  agyTodoItems,
   channelProfileSlug,
   channelTokenRef,
   claudeBackend,

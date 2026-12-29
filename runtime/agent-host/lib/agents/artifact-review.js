@@ -20,7 +20,10 @@ export class ArtifactReview {
     const describe = item => {
       const record = this.library.get(live.key)?.reviews?.[item.id];
       const state = record?.version === item.version ? record : {};
-      return { ...item, decision: state.decision, comments: state.comments ?? 0,
+      return { ...item, canDecide: typeof provider.decide === 'function',
+        canComment: typeof provider.comment === 'function' || typeof provider.feedback === 'function',
+        commentMessage: !provider.comment && !!provider.feedback,
+        decision: item.decision ?? state.decision, comments: item.comments ?? state.comments ?? 0,
         revision: state.revision ?? item.version };
     };
     if (action === 'list') return { items: (await provider.list()).map(describe) };
@@ -34,11 +37,16 @@ export class ArtifactReview {
       const item = describe(await provider.read(artifact));
       if (item.revision !== revision || (item.decision && action !== 'comment')) throw stale();
       const id = randomUUID();
-      const input = { clientMessageId: id, text: provider.feedback(item, action, comment.trim()) };
-      const result = await this.submit(input);
-      if (!result.accepted) throw new AgentError('review-refused', result.reason ?? 'The agent declined this review.');
+      const note = comment.trim();
+      const commenting = action === 'comment';
+      if (commenting ? !item.canComment : !item.canDecide) throw new AgentError('unsupported', 'Review action unavailable');
+      const result = !commenting ? await provider.decide(item, action, note)
+        : provider.comment ? await provider.comment(item, note)
+        : await this.submit({ clientMessageId: id, text: provider.feedback(item, action, note) });
+      if (!result?.accepted || (!commenting && result.decision !== action))
+        throw new AgentError('review-refused', result?.reason ?? 'The review was not confirmed.');
       const receipt = { version: item.version, revision: id,
-        decision: action === 'comment' ? item.decision : action, comments: item.comments + Number(!!comment.trim()) };
+        decision: commenting ? item.decision : result.decision, comments: item.comments + Number(!!comment.trim()) };
       try {
         await this.library.update(live.key, row => ({ ...row, reviews: { ...row.reviews, [item.id]: receipt } }));
       } catch {

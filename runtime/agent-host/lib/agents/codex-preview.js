@@ -79,7 +79,9 @@ async function segments(home, sessionId) {
   return parts;
 }
 
-async function* completedItems(parts, size, before = size) {
+const goalKey = event => JSON.stringify([event.goal.id, event.goal.objective]);
+
+async function* completedItems(parts, size, before = size, since, state = {}) {
   let startOfFile = size;
   const tail = Buffer.alloc(Math.min(size, 8 * 1024 * 1024));
   for (const { path, length, sessionId, until, cwd } of parts) {
@@ -100,10 +102,32 @@ async function* completedItems(parts, size, before = size) {
           const line = page.subarray(start + 1, stop);
           stop = start;
           if (!line.subarray(0, 150).includes('"event_msg"')) continue;
+          if (since != null) {
+            const head = line.subarray(0, 240).toString();
+            const time = Date.parse(/"timestamp":"([^"]+)"/.exec(head)?.[1]);
+            if (time < since) {
+              yield { lineEnd };
+              return;
+            }
+            if (!head.includes('thread_goal_') && !head.includes('thread_rolled_back')) continue;
+          }
           const { type, payload, ordinal, timestamp } = JSON.parse(line);
           if (type !== 'event_msg' || (until != null && ordinal >= until)) continue;
           if (payload.type === 'thread_rolled_back') return;
-          if (payload.type === 'item_completed' && payload.thread_id === sessionId) yield { payload, lineEnd, cwd, timestamp };
+          if (payload.type === 'thread_goal_cleared' && payload.threadId === sessionId) {
+            state.cleared = sessionId;
+            continue;
+          }
+          if (payload.type === 'thread_goal_updated' && payload.threadId === sessionId) {
+            const event = goalMessage(payload.goal, sessionId);
+            if (event) {
+              if (state.cleared === sessionId) event.goal.phase = 'cleared';
+              state.cleared = undefined;
+              yield { event, lineEnd };
+            }
+          } else if (since == null && payload.type === 'item_completed' && payload.thread_id === sessionId) {
+            yield { payload, lineEnd, cwd, timestamp };
+          }
         }
         end = offset + (stop >= 0 && stop < last ? stop + 1 : 0);
       }
@@ -111,6 +135,61 @@ async function* completedItems(parts, size, before = size) {
       await file.close();
     }
   }
+}
+
+function goalMessage(raw, thread) {
+  if (!raw?.objective || !Number.isFinite(raw.createdAt)) return;
+  const { objective, createdAt, status, updatedAt } = raw;
+
+  const phase = ['budgetLimited', 'usageLimited'].includes(status) ? 'blocked' : status;
+  return { type: 'goal.message', time: (updatedAt ?? createdAt) * 1000, goal: {
+    id: 'codex-goal:' + thread + ':' + createdAt, objective, phase, revision: updatedAt,
+  } };
+}
+
+export async function codexHistory(events, sessionId, home = process.env.CODEX_HOME || join(homedir(), '.codex')) {
+  let files, before;
+  const state = {};
+  async function older(batch) {
+    const starts = batch.filter(e => e.type === 'turn.start' && Number.isFinite(e.time));
+    if (!starts.length || before === 0 || !/^[a-f0-9-]{36}$/i.test(sessionId)) return batch;
+    files ??= await segments(home, sessionId);
+    const size = files.reduce((sum, part) => sum + part.length, 0);
+    const since = starts[0].time;
+    const goals = new Map();
+    let cursor = 0;
+    for await (const { event, lineEnd } of completedItems(files, size, before, since, state)) {
+      if (!event) cursor = lineEnd;
+      else if (event.time >= since) {
+        const key = goalKey(event);
+        const latest = goals.get(key);
+        if (latest) latest.time = event.time;
+        else goals.set(key, event);
+      }
+    }
+    before = cursor;
+    if (!goals.size) return batch;
+    const ordered = [...goals.values()].sort((a, b) => b.time - a.time);
+    const out = [];
+    for (const e of batch) {
+      if (e.type === 'turn.start') {
+        while (ordered.at(-1)?.time <= e.time) out.push(ordered.pop());
+      }
+      out.push(e);
+    }
+    return out.concat(ordered.reverse());
+  }
+  const history = await older(events);
+  const first = history.find(e => e.type === 'turn.start')?.time;
+  let initial = true;
+  const append = batch => batch.map(e => {
+    if (!initial || e.type !== 'goal.change') return e;
+    initial = false;
+    if (!e.goal?.id || e.operation !== 'update') return e;
+    const created = Number(e.goal.id.split(':').at(-1)) * 1000;
+    return created < first ? { ...e, historical: true } : e;
+  });
+  return { events: append(history), older, append };
 }
 
 async function scanRollout(sessionId, { limit = 200, home = process.env.CODEX_HOME || join(homedir(), '.codex'), before, imageId }) {
@@ -121,7 +200,16 @@ async function scanRollout(sessionId, { limit = 200, home = process.env.CODEX_HO
   const large = size > 64 * 1024 * 1024;
   const events = [];
   let bytes = 0, next;
-  for await (const { payload, lineEnd, cwd, timestamp } of completedItems(parts, size, before)) {
+  const goals = new Set();
+  for await (const { payload, lineEnd, cwd, timestamp, event } of completedItems(parts, size, before)) {
+    if (event) {
+      if (imageId || goals.has(goalKey(event))) continue;
+      if (events.length >= limit) { next = lineEnd; break; }
+      goals.add(goalKey(event));
+      bytes += Buffer.byteLength(event.goal.objective);
+      events.push(event);
+      continue;
+    }
     const item = payload.item;
     if (item?.type !== 'UserMessage' && item?.type !== 'AgentMessage') continue;
     const user = item.type === 'UserMessage';

@@ -5,6 +5,7 @@ import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/wallpaper_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/empty_state.dart' show chatClock;
+import 'package:dsh_app/ui/chat/render/code_language.dart';
 import 'package:dsh_app/ui/chat/widgets/live_clock.dart';
 import 'package:dsh_app/ui/chat/widgets/whale_tail.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
@@ -29,6 +30,7 @@ BackdropPicture? pictureUnder(WidgetTester tester, Finder under) {
 
 void main() {
   setUpAll(() async {
+    await CodeLanguage.preload();
     await WhaleSprites.load();
     chatClock = () => DateTime(2026, 10, 23, 15, 20);
     runClock = () => DateTime(2026, 10, 23, 15, 20);

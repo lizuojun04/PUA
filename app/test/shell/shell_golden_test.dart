@@ -100,7 +100,15 @@ void main() {
     ],
   );
 
-  goldenBoth('remote', () => const RemoteScreen());
+  goldenBoth(
+    'remote',
+    () => const RemoteScreen(),
+    overrides: () => [
+      localRuntimeProvider.overrideWith(
+        () => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus)),
+      ),
+    ],
+  );
 
   goldenBoth(
     'settings_appearance',

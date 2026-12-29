@@ -112,6 +112,11 @@ void main() {
     final first = cache();
     first.write('h', 's', [
       ...round(1),
+      {
+        'type': 'goal.change',
+        'goal': {'id': '1', 'objective': 'Check', 'phase': 'complete'},
+      },
+      {'type': 'native.message', 'label': 'Plan', 'nativeKind': 'plan', 'text': 'Verify'},
       ...round(2),
       {'type': 'tool.result', 'text': 'x' * AgentTranscriptCache.fileBytes},
       ...round(3),
@@ -119,6 +124,9 @@ void main() {
     await first.flush();
     final saved = await cache().read('h', 's');
     final log = AgentTranscript()..reset(saved!);
+    expect(saved.where((e) => e['type'] == 'goal.change'), hasLength(1));
+    expect(log.outputs.map((item) => item.text), ['Check', 'Verify']);
+    expect(log.goal?.phase, 'complete');
     expect(log.items.whereType<UserChatItem>().map((m) => m.text), ['ask 1', 'ask 2', 'ask 3']);
     expect(log.items.whereType<AssistantChatItem>().map((m) => m.text), ['reply 1', 'reply 2', 'reply 3']);
   });

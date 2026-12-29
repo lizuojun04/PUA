@@ -6,11 +6,16 @@ import { apiKeyEnv } from '../../api-keys.js';
 import { resolveAcpChannelEnv } from '../../acp-env.js';
 
 export const policy = {
+  acpExtension: module => ({
+    authentication: module.agyAuthentication,
+    todo: { name: 'update_steps', read: module.agyTodoItems },
+  }),
   nativePlugins: { prefix: ['plugin'], verbs: {
     list: ['list'], install: ['install', '{target}'], uninstall: ['uninstall', '{target}'],
     enable: ['enable', '{target}'], disable: ['disable', '{target}'], validate: ['validate', '{target}'],
     import: ['import', '{target}'],
   } },
+  renameInCli: id => ({ executable: 'agy', args: ['--conversation', id], command: '/rename' }),
   mcpUrlField: 'serverUrl',
   mcpSources({ add, home, workspaces }) {
     for (const folder of ['config', 'antigravity', 'antigravity-cli'])

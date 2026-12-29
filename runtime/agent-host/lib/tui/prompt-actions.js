@@ -64,11 +64,11 @@ export function pastePrompt(app, data) {
 export async function promptAction(app, { draft, prompt, choice }) {
   const { log, ui } = app;
   const row = log.rows[prompt];
-  if (draft !== app.id || row?.kind !== 'user') throw Error('Prompt no longer available');
+  if (draft !== app.id || !['user', 'goal'].includes(row?.kind)) throw Error('Prompt no longer available');
   const count = row.imageMarks?.length || 0;
   const reply = log.replyRow(prompt);
   choice ??= await ui.choose('Prompt actions', [
-    option('󰆏  Copy prompt', 'prompt', count ? count + (count === 1 ? ' image' : ' images') : ''),
+    option(row.kind === 'goal' ? '󰆏  Copy goal' : '󰆏  Copy prompt', 'prompt', count ? count + (count === 1 ? ' image' : ' images') : ''),
     ...(reply ? [option('󰆏  Copy reply', 'reply')] : []),
     ...(app.caps?.fork && reply?.attemptId ? [option('  Fork after reply', 'fork')] : []),
     ...(count ? [option('󰋩  View images', 'images', count)] : []),

@@ -44,10 +44,17 @@ export class HarnessRegistry {
     return presetCommand(spec, options);
   }
   normalize(id, events) {
-    const { startupDiagnostic } = this.policy(id);
-    if (!startupDiagnostic) return events;
-    return events.map(event => event.type === 'notice' && event.level === 'warning' && startupDiagnostic(event)
-      ? { ...event, diagnostic: true } : event);
+    const { startupDiagnostic, events: registry } = this.policy(id);
+    return events.map(event => {
+      const kind = event.nativeKind ?? event.type;
+      const card = Object.hasOwn(registry ?? {}, kind) ? registry[kind] : undefined;
+      if (card) return { ...event, type: 'native.message', nativeKind: kind, label: card.label, phase: card.phase ?? event.phase };
+      if (event.type === 'user.message' && event.source === 'injected')
+        return { ...event, type: 'native.message', nativeKind: 'injected', label: event.label || 'Injected' };
+      if (event.type === 'notice' && event.level === 'warning' && startupDiagnostic?.(event))
+        return { ...event, diagnostic: true };
+      return event;
+    });
   }
   async history(id, sessionId, events) {
     const { history } = this.policy(id);

@@ -369,6 +369,20 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     final quoteKey = _draftKey;
     final quote = ref.read(composerQuoteProvider)[quoteKey];
     if (typed.isEmpty && drafts.isEmpty) return;
+    if (typed.startsWith('/') && drafts.isEmpty && quote == null) {
+      final pending = _controller.catalogRequest;
+      if (pending != null) {
+        final session = ref.read(agentChatProvider).session;
+        await pending;
+        if (!mounted ||
+            !identical(ref.read(agentChatProvider).session, session) ||
+            _input.text.trim() != typed ||
+            _drafts.isNotEmpty ||
+            ref.read(composerQuoteProvider)[quoteKey] != null) {
+          return;
+        }
+      }
+    }
     final view = ref.read(agentChatProvider);
     final question = drafts.isEmpty && quote == null && mode == SendMode.now ? _composerQuestion(view) : null;
     if (question == null && quote == null && view.hostCommand(typed)) {
@@ -380,8 +394,21 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
       showBriefNotice(context, context.l10n.agentBackendBusy);
       return;
     }
-    if (drafts.isEmpty && quote == null) {
-      final palette = _palette(_commandsOf(view));
+    if (question == null && drafts.isEmpty && quote == null) {
+      final commands = _commandsOf(view);
+      final slash = parseSlashInput(typed);
+      if (slash != null &&
+          commands.any(
+            (c) =>
+                c.name == slash.token &&
+                c.kind == SlashCommandKind.app &&
+                agentSlashAction(c.name.replaceFirst(RegExp('^pua:'), '')) == AgentSlashAction.goal,
+          )) {
+        _input.clear();
+        await editAgentGoal(context, ref, argument: slash.rest?.trim() ?? '');
+        return;
+      }
+      final palette = _palette(commands);
       if (palette case PaletteMatches(:final commands, typed: true) when commands.isNotEmpty) {
         return _pick(commands.first);
       }
@@ -662,7 +689,9 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
     final view = ref.read(agentChatProvider);
     final backend = view.backendId;
     void push(Route<void> route) => unawaited(Navigator.of(context).push(route));
-    switch (agentSlashAction(name)) {
+    switch (agentSlashAction(name.replaceFirst(RegExp('^pua:'), ''))) {
+      case AgentSlashAction.configure:
+        unawaited(showAgentConfigSheet(context));
       case AgentSlashAction.login when _signsInInSession(view):
         unawaited(_controller.send('/login'));
       case AgentSlashAction.login:
@@ -888,6 +917,18 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
                         onNotification: (n) => _onListScroll(n.depth, n.metrics),
                         child: scoped(
                           AgentChatList(
+                            earlier: !_controller.hasOlder
+                                ? null
+                                : TextButton.icon(
+                                    onPressed: _controller.loadingOlder ? null : _controller.loadOlder,
+                                    icon: _controller.loadingOlder
+                                        ? const SizedBox.square(
+                                            dimension: 16,
+                                            child: CircularProgressIndicator(strokeWidth: 2),
+                                          )
+                                        : const Icon(AppIcons.scrollToTop),
+                                    label: Text(context.l10n.hubSessionLoadEarlier),
+                                  ),
                             items: view.items,
                             turns: view.turns,
                             running: view.running,

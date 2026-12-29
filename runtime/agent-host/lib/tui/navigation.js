@@ -88,6 +88,7 @@ export function navigation(ui, commands, run = (name) => name) {
 export function trajectory(log) {
   const steps = [];
   for (const row of log.rows) {
+    if (row.kind === 'goal') steps.push('## Goal · ' + row.text.split('\n')[0]);
     if (row.kind === 'user') steps.push('## ' + row.text.split('\n')[0]);
     if (row.kind === 'plan' && row.items.length) {
       steps.push(row.items.map(({ status, content }) =>

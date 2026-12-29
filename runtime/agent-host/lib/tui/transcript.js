@@ -25,7 +25,10 @@ export function textOf(e) {
   );
 }
 
+const goalKey = goal => JSON.stringify([goal.id, goal.objective]);
+
 export class Transcript {
+  goals = new Map();
   commandRows = new Map();
   rows = [];
   attempts = new Map();
@@ -87,7 +90,6 @@ export class Transcript {
       this.thinking = undefined;
     };
     for (const e of frame.events || []) {
-      if (e.type === 'goal.change') this.goal = e.operation === 'clear' ? null : e.goal;
       if (e.type.startsWith('subagent.')) {
         const id = 'agent:' + (e.parentCallId || e.agentId);
         const prev = [...this.workers.values()].find((w) => w.agentId === e.agentId) || this.workers.get(id);
@@ -133,6 +135,21 @@ export class Transcript {
       const attempt = this.attempts.get(e.attemptId);
       const thought = this.thoughts.get(e.attemptId);
       switch (e.type) {
+        case 'goal.message':
+        case 'goal.change': {
+          const clear = e.operation === 'clear';
+          const goal = clear ? this.goal : e.goal;
+          if (e.type === 'goal.change') this.goal = clear ? null : goal;
+          if (!goal?.objective) break;
+          const key = goalKey(goal);
+          const index = this.goals.get(key);
+          if (index == null && (clear || e.historical)) break;
+          const phase = clear ? 'cleared' : goal.phase;
+          if (index == null || this.rows[index].progress !== phase) {
+            this.goals.set(key, put('goal', goal.objective, index, { progress: phase }));
+          }
+          break;
+        }
         case 'command.started':
           this.commandRows.set(e.id, {
             index: put('meta', '/' + e.name + ' …'), local: this.outbox.delete(e.id),
@@ -169,7 +186,16 @@ export class Transcript {
           this.relays.set(msg.messageId, { index, text });
           break;
         }
+        case 'native.message':
         case 'user.message': {
+          if (e.type === 'native.message' || e.source === 'injected') {
+            if (this.generating === attempt) this.generating = undefined;
+            if (this.thinking === thought) finishThought(e.time);
+            const name = e.label || 'Injected';
+            const index = put('native', textOf(e), attempt, { name, source: e.nativeKind || e.source, progress: e.phase });
+            if (e.attemptId != null) this.attempts.set(e.attemptId, index);
+            break;
+          }
           if (e.source === 'command-output') {
             put('command', (e.label || '') + '\n\n' + textOf(e));
             break;
@@ -394,28 +420,51 @@ export class Transcript {
     if (frame.title) this.title = frame.title;
     return [...edits];
   }
+  prepend(events) {
+    const page = new Transcript();
+    page.apply({ events: events.filter(e => !e.goal || !this.goals.has(goalKey(e.goal))) });
+    const n = page.rows.length;
+    if (!n) return [];
+    for (const map of [this.tools, this.attempts, this.thoughts, this.notices, this.goals]) {
+      for (const [key, index] of map) map.set(key, index + n);
+    }
+    for (const record of [...this.commandRows.values(), ...this.relays.values(), this.finalReply]) {
+      if (record) record.index += n;
+    }
+    for (const key of ['turnRow', 'plan', 'thinking', 'generating', 'compaction']) {
+      if (this[key] != null) this[key] += n;
+    }
+    for (const [key, index] of page.goals) {
+      this.goals.set(key, index);
+      if (this.goal && key === goalKey(this.goal)) page.rows[index].progress = this.goal.phase;
+      else if (page.rows[index].progress === 'active') page.rows[index].progress = 'previous';
+    }
+    this.pictures = new Map([...page.pictures, ...this.pictures]);
+    this.rows = page.rows.concat(this.rows);
+    return page.rows;
+  }
   reply(prompt) {
     return this.replyRow(prompt)?.text;
   }
   replyRow(prompt) {
     const answer = row => row.kind === 'assistant' && row.text.trim();
     if (prompt === undefined) return this.rows.findLast(answer);
-    if (this.rows[prompt]?.kind !== 'user') return;
+    if (!['user', 'goal'].includes(this.rows[prompt]?.kind)) return;
     let text;
-    for (let i = prompt + 1; i < this.rows.length && this.rows[i].kind !== 'user'; i++) {
+    for (let i = prompt + 1; i < this.rows.length && !['user', 'goal'].includes(this.rows[i].kind); i++) {
       if (answer(this.rows[i])) text = this.rows[i];
     }
     return text;
   }
   messages() {
     return this.rows
-      .filter((r) => r.text.trim() && ['user', 'assistant'].includes(r.kind))
-      .map((r) => ({ role: r.kind, text: r.text }));
+      .filter((r) => r.text.trim() && ['user', 'goal', 'assistant', 'native'].includes(r.kind))
+      .map((r) => ({ role: r.kind, text: r.text, ...(r.kind === 'native' && { label: r.name }) }));
   }
   markdown(query) {
     return this.messages()
       .filter(m => !query || m.text.toLowerCase().includes(query))
-      .map((m) => '## ' + (m.role === 'user' ? 'You' : 'Assistant') + '\n\n' + m.text)
+      .map((m) => '## ' + (m.role === 'user' ? 'You' : m.role === 'goal' ? 'Goal' : m.role === 'native' ? m.label : 'Assistant') + '\n\n' + m.text)
       .join('\n\n');
   }
 }

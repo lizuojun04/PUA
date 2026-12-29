@@ -128,13 +128,22 @@ class GoalSheet extends ConsumerWidget {
   }
 }
 
-Future<String?> showGoalEditor(BuildContext context, {required String initial}) => showAppDialog<String>(
+Future<String?> showGoalEditor(
+  BuildContext context, {
+  required String initial,
+  bool budget = false,
+  int? initialBudget,
+  ValueChanged<int?>? onBudget,
+}) => showAppDialog<String>(
   context: context,
-  builder: (_) => _GoalEditor(initial: initial),
+  builder: (_) => _GoalEditor(initial: initial, budget: budget, initialBudget: initialBudget, onBudget: onBudget),
 );
 
 class _GoalEditor extends StatefulWidget {
-  const _GoalEditor({required this.initial});
+  const _GoalEditor({required this.initial, required this.budget, this.initialBudget, this.onBudget});
+  final bool budget;
+  final int? initialBudget;
+  final ValueChanged<int?>? onBudget;
 
   final String initial;
 
@@ -152,9 +161,12 @@ class _GoalEditorState extends State<_GoalEditor> {
     super.dispose();
   }
 
+  late String _budget = widget.initialBudget?.toString() ?? '';
   bool get _canSave {
     final text = _controller.text.trim();
-    return text.isNotEmpty && text != widget.initial.trim();
+    final value = int.tryParse(_budget);
+    if (widget.budget && _budget.isNotEmpty && (value == null || value <= 0)) return false;
+    return text.isNotEmpty && (text != widget.initial.trim() || (widget.budget && value != widget.initialBudget));
   }
 
   @override
@@ -162,20 +174,38 @@ class _GoalEditorState extends State<_GoalEditor> {
     final l10n = context.l10n;
     return AlertDialog(
       title: Text(l10n.chatEditGoal),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        minLines: 2,
-        maxLines: 6,
-        keyboardType: TextInputType.multiline,
-        textInputAction: TextInputAction.newline,
-        decoration: InputDecoration(hintText: l10n.chatGoalHint),
-        onChanged: (_) => setState(() {}),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 6,
+            keyboardType: TextInputType.multiline,
+            textInputAction: TextInputAction.newline,
+            decoration: InputDecoration(hintText: l10n.chatGoalHint),
+            onChanged: (_) => setState(() {}),
+          ),
+          if (widget.budget)
+            TextFormField(
+              initialValue: _budget,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: l10n.agentGoalBudget),
+              onChanged: (value) => setState(() => _budget = value.trim()),
+            ),
+        ],
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.commonCancel)),
         FilledButton(
-          onPressed: _canSave ? () => Navigator.pop(context, _controller.text.trim()) : null,
+          onPressed: _canSave
+              ? () {
+                  widget.onBudget?.call(int.tryParse(_budget));
+                  Navigator.pop(context, _controller.text.trim());
+                }
+              : null,
           child: Text(l10n.commonSave),
         ),
       ],

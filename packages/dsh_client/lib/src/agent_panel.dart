@@ -30,6 +30,8 @@ class AgentPanelSession {
     try {
       await _channel.request('panel', {..._target, 'key': key, 'ticket': _ticket, 'close': true});
     } on Exception {
+      // The session may already be gone when its panel is dismissed.
+      return;
     }
   }
 }

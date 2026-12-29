@@ -9,6 +9,7 @@ import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/host_projection.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/ui/remote/host_name.dart';
+import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_app/state/model_channels_state.dart';
 import 'package:dsh_app/ui/remote/agent_scan_widgets.dart';
 import 'package:dsh_app/ui/remote/agent_settings_page.dart';
@@ -117,7 +118,7 @@ void main() {
       expect(find.text('My Host'), findsOneWidget);
       expect(find.text('系统主机名 · node01'), findsOneWidget);
       if (name.isEmpty) {
-        await tester.tap(find.byIcon(Icons.restore));
+        await tester.tap(find.byIcon(AppIcons.history));
       } else {
         await tester.enterText(find.byType(TextField), name);
       }

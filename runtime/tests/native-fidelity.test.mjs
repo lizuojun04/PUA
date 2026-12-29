@@ -184,3 +184,112 @@ test('bundled ACP sends only negotiated attachments, directories and native sess
     assert.deepEqual(calls.filter(c => c.method === 'session/' + op).map(c => c.sessionId), ['one']);
   }
 });
+
+test('negotiated ACP controls preserve types, form values and steering without starting another turn', {timeout:10000}, async t => {
+  const dir = fixture(t);
+  const script = join(dir, 'server.cjs');
+  writeFileSync(script, `
+    let turn, sent = 0;
+    const configOptions = [
+      { id:'persona', category:'mode', name:'Agent', type:'select', currentValue:'plan', options:[{value:'plan', name:'Plan'}] },
+      { id:'second', category:'mode', name:'Runtime', type:'select', currentValue:'test', options:[{value:'test', name:'Test'}] },
+      { id:'flag', category:'model_config', name:'Cache', type:'boolean', currentValue:false },
+      { id:'style', name:'Style', type:'select', currentValue:'brief', options:[{group:'a',name:'Style',options:[{value:'brief', name:'Brief'}]}] },
+    ];
+    require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+      const {id,method,params,result} = JSON.parse(line);
+      const write = data => console.log(JSON.stringify({jsonrpc:'2.0', ...data}));
+      const ok = result => write({id, result});
+      if (method === 'initialize') {
+        if (!params.clientCapabilities.elicitation.form || !params.clientCapabilities.session.configOptions.boolean) process.exit(2);
+        return ok({protocolVersion:1, _meta:{steering:{supported:true}}, agentCapabilities:{}});
+      }
+      if (method === 'session/new') return ok({sessionId:'s',configOptions});
+      if (method === 'session/set_config_option') {
+        configOptions.find(c=>c.id===params.configId).currentValue = params.value;
+        return ok({configOptions});
+      }
+      if (method === 'session/prompt') { turn = id; sent++; return; }
+      if (method === '_session/steering') {
+        if (params.sessionId !== 's' || params.prompt[0].text !== 'steer' || params._meta.steering.idleBehavior !== 'promptRequired')
+          return ok({outcome:'failed'});
+        ok({outcome:'injected'});
+        return write({id:'form',method:'elicitation/create',params:{sessionId:'s',mode:'form',message:'Choose',requestedSchema:{
+          type:'object',required:['pkg','keep'],properties:{
+            pkg:{type:'array',items:{anyOf:[{const:'a',title:'Apple'},{const:'b',title:'Banana'}]}},
+            keep:{type:'boolean'},n:{type:'integer'},note:{type:'string'}
+          }
+        }}});
+      }
+      if (id === 'form') {
+        require('node:fs').writeFileSync(__dirname+'/answer',JSON.stringify({result,sent}));
+        write({id:turn,result:{stopReason:'end_turn'}});
+      }
+    });`);
+  const real = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
+  const hub = new AgentHub({dataRoot:dir, load:async()=>({...real, ACP_PRESETS:[
+    {key:'probe',label:'Probe',command:process.execPath,args:[script]}]})});
+  t.after(()=>hub.dispose());
+  const key = await hub.start({backendId:'acp:probe',target:{kind:'create',cwd:dir}});
+  const caps = await hub.capabilities(key);
+  assert.equal(caps.steer,true);
+  assert.equal(caps.questions,true);
+  assert.deepEqual(caps.inventorySections, ['mcpServers']);
+  assert.equal((await hub.inventory(key)).skills,undefined);
+  assert.deepEqual(caps.configuration.map(f=>f.id), ['persona','second','flag','style']);
+  assert.deepEqual(caps.configuration.map(f=>!!f.primary), [true,false,false,false]);
+  assert.equal(caps.configuration[3].options[0].group, 'Style');
+  await assert.rejects(hub.configure(key,'flag','true'));
+  assert.equal((await hub.configure(key,'flag',true)).fields[2].current,true);
+  const question = Promise.withResolvers(), done = Promise.withResolvers(), events = [];
+  hub.attach(key, frame => {
+    for (const e of frame.events ?? []) {
+      events.push(e);
+      if (e.type === 'question.request') question.resolve(e.request);
+      if (e.type === 'turn.end') done.resolve(e);
+    }
+  });
+  assert.equal((await hub.submit(key,{text:'start',clientMessageId:'start'})).accepted,true);
+  assert.equal((await hub.submit(key,{text:'steer',clientMessageId:'extra'},'steer')).accepted,true);
+  const { requestId, questions } = await question.promise;
+  assert.equal(questions[0].multiSelect,true);
+  const answers = [{selected:['Banana','Apple']},{selected:['No']},{custom:'3'},{}];
+  assert.throws(()=>hub.answerQuestion(key,requestId,{answers:[]}),{code:'bad-request'});
+  hub.answerQuestion(key,requestId,{answers});
+  await done.promise;
+  assert.deepEqual(JSON.parse(readFileSync(join(dir,'answer'))), {sent:1,result:{action:'accept',content:{pkg:['b','a'],keep:false,n:3}}});
+  assert.equal(events.filter(e=>e.type==='turn.start').length,1);
+  assert.equal(events.filter(e=>e.type==='question.settled').length,1);
+  assert.deepEqual(events.filter(e=>e.type==='user.message').map(e=>e.text),['start','steer']);
+});
+
+test('ZCode exposes only negotiated native goal operations and refreshes after each mutation', async () => {
+  const { policy } = await import('../agent-host/lib/agents/harnesses/zcode/adapter.js');
+  const { capabilities } = policy.acpExtension();
+  const init = { agentInfo: { name: 'zcode-acp-server' } };
+  const events = [], calls = [];
+  const hooks = { init, sessionId: 'z', emit: batch => events.push(...batch) };
+  assert.deepEqual(await capabilities({ ...hooks, init: {} }), {});
+  assert.deepEqual(await capabilities({ ...hooks, request: async () => {
+    throw Object.assign(Error('unknown method'), {code: -32601});
+  } }), {});
+  assert.deepEqual(events, []);
+  let goal = null;
+  const { goals } = await capabilities({ ...hooks, request: async (method, { action, objective }, signal) => {
+    assert.equal(method, 'session/goal');
+    assert.equal(signal.aborted, false);
+    calls.push(action);
+    if (action === 'clear') goal = null;
+    else if (action !== 'show') goal = { objective: objective ?? goal.objective, status: action === 'pause' ? 'paused' : 'active' };
+    return action === 'show' ? { goal } : {};
+  } });
+  assert.deepEqual(Object.keys(goals), ['get','set','replace','pause','resume','clear']);
+  await goals.set('First');
+  await goals.pause();
+  await goals.resume();
+  await goals.replace('Second');
+  await goals.clear();
+  assert.deepEqual(calls, ['show','set','show','pause','show','resume','show','replace','show','clear','show']);
+  assert.deepEqual(events.slice(1).map(e => e.goal?.phase ?? e.operation), ['active','paused','active','active','clear']);
+  assert.equal(events.at(-2).goal.objective, 'Second');
+});

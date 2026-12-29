@@ -3,10 +3,16 @@ import { join } from 'node:path';
 import { expandTilde, readJsonQuiet, isRecord, readTextQuiet } from '../../oauth-files.js';
 import { sharedCodex, daemonEnv } from '../../codex-runtime.js';
 import { inspectCodex } from '../../codex-maintenance.js';
-import { codexImage, codexPreview } from '../../codex-preview.js';
+import { codexHistory, codexImage, codexPreview } from '../../codex-preview.js';
 import { catalog } from './plugins.js';
 
 export const policy = {
+  queueOwner: 'adapter',
+  events: {
+    plan: { label: 'Plan' },
+    'review.start': { label: 'Review', phase: 'started' },
+    'review.result': { label: 'Review', phase: 'completed' },
+  },
   nativePlugins: { prefix: ['plugin'], catalog, verbs: {
     list: ['list'], install: ['add', '{target}'], uninstall: ['remove', '{target}'],
     'marketplace-list': ['marketplace', 'list'],
@@ -47,6 +53,7 @@ export const policy = {
     : undefined,
   stop: module => module?.closeAllCodexHubs?.(),
   image: (session, id) => /#\d+$/.test(id) ? codexImage(session, id) : undefined,
+  history: codexHistory,
   preview: codexPreview, previewBeforeWake: true,
   matchesReply: (through, reply) => through.startsWith('codex-turn:') && reply.attemptId?.startsWith(through.slice(11) + '#'),
   forkAnchor: (user) => user?.anchor,

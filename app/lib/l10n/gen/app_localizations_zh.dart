@@ -2966,6 +2966,48 @@ class L10nZh extends L10n {
   String get agentAlreadyRefused => '已经在另一台设备上拒绝了';
 
   @override
+  String get agentRenameCli => '在 CLI 中重命名';
+
+  @override
+  String get agentRenameCliHelp => '会话空闲后，先在 PUA 中关闭会话。在所属主机执行第一行命令，再输入第二行命令和新标题。返回 PUA 重新打开会话即可刷新。';
+
+  @override
+  String get agentFieldOptional => '可选';
+
+  @override
+  String get agentGoalUnavailable => '当前会话不支持此目标操作';
+
+  @override
+  String get agentSessionOptions => '会话选项';
+
+  @override
+  String get agentSessionOptionsHint => '调整当前会话提供的设置';
+
+  @override
+  String get agentGoalActive => '进行中';
+
+  @override
+  String get agentGoalCleared => '已清除';
+
+  @override
+  String get agentGoalBudget => 'Token 预算（可选）';
+
+  @override
+  String get agentGoalReplace => '替换目标';
+
+  @override
+  String get agentGoalNext => '排队添加目标';
+
+  @override
+  String get agentGoalRefresh => '刷新目标';
+
+  @override
+  String get agentGoalCancel => '取消目标';
+
+  @override
+  String get agentSessionMode => '会话模式';
+
+  @override
   String get hostNetworkTitle => '主机网络';
 
   @override
@@ -3492,7 +3534,10 @@ class L10nZh extends L10n {
   String get reviewNote => '审阅意见';
 
   @override
-  String get reviewNotice => '发送后将在当前会话启动新一轮对话，不会授予工具权限。';
+  String get reviewNotice => '将这次审阅直接提交给智能体的审阅服务。';
+
+  @override
+  String get reviewMessageNotice => '以新消息发送评论，不会改变审批状态。';
 
   @override
   String get reviewApproved => '已发送批准意见';

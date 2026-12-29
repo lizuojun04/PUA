@@ -83,7 +83,7 @@ class _QuestionCardState extends State<QuestionCard> {
 
   bool get _complete {
     for (var i = 0; i < widget.request.questions.length; i++) {
-      if (_picked[i].isEmpty && _customAnswer(i) == null) return false;
+      if (!widget.request.questions[i].optional && _picked[i].isEmpty && _customAnswer(i) == null) return false;
     }
     return true;
   }
@@ -91,7 +91,7 @@ class _QuestionCardState extends State<QuestionCard> {
   void _toggle(int q, int option, bool multi) {
     setState(() {
       final picked = _picked[q];
-      if (multi) {
+      if (multi || widget.request.questions[q].optional && picked.contains(option)) {
         picked.contains(option) ? picked.remove(option) : picked.add(option);
       } else {
         picked
@@ -267,6 +267,7 @@ class _QuestionBlock extends StatelessWidget {
                 if (index != null) '$index',
                 if (header != null && header.isNotEmpty) header,
                 if (question.multiSelect) l10n.chatMultipleChoices,
+                if (question.optional) l10n.agentFieldOptional,
               ].join(' · '),
               style: AppType.eyebrow(color: dsh.textTertiary),
             ),
@@ -296,7 +297,7 @@ class _QuestionBlock extends StatelessWidget {
             enabled: enabled,
             onTap: () => onToggle(i),
           ),
-        if (!scheduleAuthorization && question.options.isNotEmpty)
+        if (!scheduleAuthorization && !question.hideCustomInput && question.options.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Align(

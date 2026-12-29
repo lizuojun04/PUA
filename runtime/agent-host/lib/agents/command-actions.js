@@ -2,6 +2,7 @@ export const sessionTools = {
   native: 'Agent commands',
   upload: 'Upload a local file',
   goal: 'Manage session goal',
+  configure: 'Session configuration',
   workers: 'Subagents & background tasks',
   account: 'Account & limits',
   init: 'Initialize workspace instructions',
@@ -20,7 +21,7 @@ export const commands = {
   model: 'Model and effort',
   effort: 'Thinking effort',
   channel: 'Model channels',
-  permissions: 'Permission mode',
+  permissions: 'Session mode',
   answer: 'Answer a question or approval',
   stop: 'Stop current turn',
   queue: 'Pending inputs',
@@ -61,6 +62,3 @@ export const commands = {
   help: 'Commands and shortcuts',
   exit: 'Leave this window',
 };
-
-const reserved = new Set([...Object.keys(commands), 'clear', 'context', 'mode', 'approvals', 'cost', 'terminal']);
-export const invocation = name => reserved.has(name) ? 'agent:' + name : name;

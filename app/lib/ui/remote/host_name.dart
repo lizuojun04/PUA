@@ -110,7 +110,7 @@ class _HostNameDialogState extends State<_HostNameDialog> {
               errorText: _error,
               errorMaxLines: 4,
               suffixIcon: IconButton(
-                icon: const Icon(Icons.restore),
+                icon: const Icon(AppIcons.history),
                 tooltip: l10n.hostNameReset,
                 onPressed: _saving ? null : _text.clear,
               ),

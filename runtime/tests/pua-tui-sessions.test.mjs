@@ -706,3 +706,107 @@ test('Connect returns to the last foreground session on each host, including evi
   await app.switchHost('other');
   assert.equal(app.key, undefined);
 });
+
+test('CLI-only rename provides instructions for the selected host without sending a prompt or claiming native rename', async () => {
+  const {app, target, calls} = fixture();
+  const row = app.recent.find(s => s.sessionId === target.session);
+  row.actions = [];
+  row.renameInCli = {resume:"example --resume 's 1'", command:'/rename'};
+  let detail;
+  app.ui.menu = async (_, rows, visit) => visit(rows.find(r => r.value === 'rename-cli').value);
+  app.ui.choose = async (title, _, text) => { detail = text; throw Error('stop before copying'); };
+  await assert.rejects(sessionOptions(app, target), /stop before copying/);
+  assert.match(detail, /example --resume 's 1'/);
+  assert.match(detail, /lab/);
+  assert.match(detail, /\/rename <new title>/);
+  assert.deepEqual(calls, []);
+  row.actions.push('rename');
+  app.ui.menu = async (_, rows) => assert.deepEqual(rows.filter(r => r.value?.startsWith('rename')).map(r=>r.value), ['rename']);
+  await sessionOptions(app, target);
+});
+
+test('archiving before the catalog arrives preserves the Host actions and CLI rename entry', async () => {
+  const { app, target } = fixture();
+  app.link.catalog = [];
+  const row = app.recent.find(s => s.sessionId === target.session);
+  row.actions = ['archived'];
+  row.renameInCli = { resume:'example --resume ' + row.sessionId, command: '/rename' };
+  app.ui.menu = async (_, rows, visit) => visit(rows.find(r => r.value === 'archived').value);
+  app.link.call = async () => {
+    app.live = [];
+    return { archived: true };
+  };
+  await sessionOptions(app, target);
+  const [saved] = app.link.catalog;
+  assert.deepEqual(saved.actions, row.actions);
+  assert.deepEqual(saved.renameInCli, row.renameInCli);
+  assert.equal(saved.key, undefined);
+});
+
+test('earlier pages preserve live row identity, current status, stream deltas and goal boundaries', async () => {
+  const {app, sent} = fixture();
+  const {log} = app;
+  const goal = {id: 'g', objective:'Historical prompt', phase:'complete'};
+  log.cursor = 0;
+  log.apply({instanceId:'instance', events:[
+    {type:'goal.change', goal, historical:true},
+    {type:'turn.start', time:100},
+    {type:'assistant.delta', attemptId:'live', delta:{kind:'text',text:'latest'}},
+  ]});
+  assert.equal(log.rows.some(r=>r.kind==='goal'), false);
+  const page = Promise.withResolvers();
+  app.link.call = async req => {
+    assert.deepEqual(req, {op:'history-older', key:app.key, instanceId:'instance', cursor:0});
+    return page.promise;
+  };
+  app.header = () => {};
+  const request = {action:'olderHistory', draft:app.id};
+  const pending = app.input(request);
+  await app.input(request);
+  page.resolve({events:[
+    {type:'user.message', text:'earliest'},
+    {type:'assistant.message', blocks:[{type:'text',text:'before'}]},
+    {type:'goal.message', goal:{...goal, phase:'active'}},
+    {type:'assistant.message', blocks:[{type:'text',text:'goal answer'}]},
+  ]});
+  await pending;
+  assert.equal(sent.at(-1).prepend.length,4);
+  assert.equal(sent.at(-1).older,false);
+  assert.equal(log.reply(0),'before');
+  assert.equal(log.reply(2),'goal answer');
+  assert.equal(log.goal,goal);
+  assert.equal(log.rows[2].progress,'complete');
+  assert.match(log.markdown('historical'),/## Goal/);
+  const edits = log.apply({events:[{type:'assistant.delta',attemptId:'live',delta:{kind:'text',text:'!'}}]});
+  assert.equal(edits[0][0],5);
+  assert.equal(log.rows[5].text,'latest!');
+  log.apply({events:[{type:'goal.change',goal:{...goal,phase:'paused'}},{type:'goal.change',operation:'clear'}]});
+  assert.equal(log.rows[2].progress,'cleared');
+  assert.equal(log.goal,null);
+  assert.equal(log.rows.filter(r=>r.kind==='goal').length,1);
+});
+
+test('a late history page cannot enter a different session', async () => {
+  const {app, sent} = fixture();
+  app.log.cursor = 0;
+  const page = Promise.withResolvers();
+  app.link.call = () => page.promise;
+  const pending = app.input({action:'olderHistory', draft:app.id});
+  app.log = new app.log.constructor();
+  page.resolve({events:[{type:'user.message',text:'stale'}]});
+  await pending;
+  assert.equal(app.log.rows.length,0);
+  assert.equal(sent.some(s=>s.prepend),false);
+});
+
+test('each distinct native objective gets its own row even when the harness reuses a goal id', () => {
+  const {app:{log}} = fixture();
+  const event = (objective, phase) => ({type:'goal.change', operation:'update', goal:{id:'same', objective, phase}});
+  log.apply({events:[event('first','active'),event('first','paused'),event('second','active'),event('second','complete')]});
+  assert.deepEqual(log.rows.filter(r=>r.kind==='goal').map(r=>[r.text,r.progress]), [
+    ['first','paused'],['second','complete'],
+  ]);
+  log.prepend([{type:'goal.message',goal:{id:'same',objective:'original',phase:'active'}}]);
+  assert.equal(log.rows[0].text,'original');
+  assert.equal(log.rows[0].progress,'previous');
+});

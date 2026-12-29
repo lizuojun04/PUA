@@ -186,6 +186,8 @@ class AgentSessionsController extends Notifier<AgentSessionsState> {
               'model': ?session.model,
               'archived': session.archived,
               'pinned': session.pinned,
+              'actions': session.actions,
+              if (session.renameInCli case final cli?) 'renameInCli': {'resume': cli.resume, 'command': cli.command},
             },
         ],
       };

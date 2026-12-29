@@ -131,7 +131,22 @@ def transforms():
     add('dsh-agent-loop', '\t\t\tconst agent = machine;\n\t\t\tassertLive();',
         '\t\t\tconst agent = machine;\n\t\t\tagent.dshGoDispose = dispose;\n\t\t\tassertLive();')
 
-    add('dsh-session-projection-cache', '\tasync put(id, identity, rows) {', '''\tdshGoDeletionVersion = 1;
+    add('dsh-session-projection-cache', '''\t\tif (this.ctx.sessions.get(session.id) === session) await this.ctx.sessions.flush(session);
+\t\tawait this.put(session.id, identityOf(session.header, session.inheritedEventCount), rows);''',
+        '''\t\tconst persist = async () => {
+\t\t\tif (this.ctx.sessions.get(session.id) === session) await this.ctx.sessions.flush(session);
+\t\t\tawait this.put(session.id, identityOf(session.header, session.inheritedEventCount), rows);
+\t\t};
+\t\tconst previous = this.dshGoWrites.get(session.id);
+\t\tconst current = previous ? previous.then(persist, persist) : persist();
+\t\tthis.dshGoWrites.set(session.id, current);
+\t\ttry {
+\t\t\tawait current;
+\t\t} finally {
+\t\t\tif (this.dshGoWrites.get(session.id) === current) this.dshGoWrites.delete(session.id);
+\t\t}''')
+    add('dsh-session-projection-cache', '\tasync put(id, identity, rows) {', '''\tdshGoWrites = new Map();
+\tdshGoDeletionVersion = 1;
 \tasync dshGoForget(id) {
 \t\tfor (const session of this.dirty.keys()) if (session.id === id) {
 \t\t\tthis.markClean(session);

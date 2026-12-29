@@ -50,10 +50,38 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     return { hub, session, sessionId, key, emit, sent, send, events, mirror, next, turn };
   }
 
+  test(root + ' native commands win collisions and review comments do not grant approval rights', async t => {
+    const artifact = { id: 'item', version: '1', text: 'Notes' };
+    const review = { list: async () => [artifact], read: async () => artifact, feedback: () => 'comment' };
+    const f = await fixture(t, { commands: { list: async () => [{ name: 'same' }] } },
+      { commands: () => [{ name: 'same', aliases: ['masked'], review }, { name: 'notes', review }],
+        events: { plan: { label: 'Plan' } } });
+    assert.deepEqual((await f.hub.commands(f.key)).map(c => c.name), ['same', 'notes']);
+    await f.send('/same native');
+    assert.equal(f.sent[0][0], '/same native');
+    const { review: receipt } = await f.send('/notes');
+    const request = action => f.hub.review(f.key, { ...receipt, artifact: 'item', revision: '1', action });
+    const { item } = await request('read');
+    assert.equal(item.canComment, true);
+    assert.equal(item.commentMessage, true);
+    assert.equal(item.canDecide, false);
+    await assert.rejects(request('approve'), { code: 'unsupported' });
+    await assert.rejects(request('reject'), { code: 'unsupported' });
+    assert.equal(f.sent.length, 1);
+    f.emit([{ type: 'assistant.message', nativeKind: 'plan', text: 'Do it' },
+      { type: 'user.message', source: 'injected', label: 'Hook', text: 'Info' }]);
+    assert.deepEqual(f.events.slice(-2).map(e => [e.type, e.label]), [['native.message', 'Plan'], ['native.message', 'Hook']]);
+  });
+
   test(root + ' opens a private review, sends real feedback once and guards concurrent decisions', async t => {
     let version = 'v1';
     const artifact = () => ({ id: 'plan.md', version, text: 'Private artifact' });
     const review = { list: async () => [artifact()], read: async () => artifact(),
+      async decide(item, action, comment) {
+        if (version === 'v3') return { accepted:true };
+        if (f.session.status === 'running') throw Object.assign(Error(), { code:'review-busy' });
+        return { accepted:true, decision:action };
+      },
       feedback: (item, action, comment) => [item.id, action, comment].join(' / ') };
     const f = await fixture(t, {}, { commands: () => [{ name: 'deliverables', review }] });
     const { hub, key, sent, events, mirror } = f;
@@ -86,9 +114,9 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     f.session.status = 'running';
     await assert.rejects(request('approve', {revision:version}), { code:'review-busy' });
     f.session.status = 'idle';
-    assert.equal(sent.length, 2);
+    assert.equal(sent.length, 1);
     await request('reject', {revision:version, comment:'missing tests'});
-    assert.equal(sent.at(-1)[0], 'plan.md / reject / missing tests');
+    assert.equal(sent.length, 1);
     assert.equal((await read()).decision, 'reject');
     version = 'v3';
     f.session.submit = async () => ({accepted:false, dropped:true, reason:'denied'});
@@ -112,17 +140,18 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     ] }]);
     deferred.resolve([{ name: 'stale' }]);
     for (const caps of await Promise.all(observers)) {
-      assert.equal(caps.commands[0].invocation, 'agent:status');
+      assert.equal(caps.commands[0].name, 'status');
+      assert.equal(caps.commands[0].invocation, undefined);
       assert.equal(caps.commands.at(-1).aliasOf, 'status');
     }
     assert.equal(reads, 1);
     assert.equal((await send('/locked')).reason, 'Sign in first.');
     assert.equal((await send('/btw x')).code, 'unknown-command');
     await send('/st 42');
-    await send('/agent:status x');
+    await send('/status x');
     await send('/home/user/notes.md please read');
     assert.deepEqual(await hub.commands(key), [{ name: 'third' }]);
-    assert.equal((await send('/agent:status x')).code, 'unknown-command');
+    assert.equal((await send('/status x')).code, 'unknown-command');
     assert.deepEqual(sent.map(row => row[0]), ['/status 42', '/status x', '/home/user/notes.md please read']);
     assert.deepEqual(f.events.filter(e => e.type === 'commands.changed').at(-1).commands, [{ name: 'third' }]);
   });
