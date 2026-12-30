@@ -1,10 +1,27 @@
+import { managementPanel } from './management.js';
+import { nativePlugins } from './plugins.js';
 import { join } from 'node:path';
 import { expandTilde, readJsonQuiet, resolveHome, isRecord } from '../../oauth-files.js';
 import { AgentError } from '../../errors.js';
-import { openCodeListener } from './native.js';
+import { controls, workPanel } from './session.js';
+import { openCodeListener, openCodeEndpointOptions } from './native.js';
+import { panels } from './service.js';
 
 export const policy = {
+  nativePlugins,
+  panels: (native, context) => [...panels(native), ...(native.inspect ?
+    [workPanel(native.inspect), managementPanel(native.management,context)] : [])],
   acpExtension: () => ({
+    async prepareSession(launch) {
+      if (!launch.args.includes('acp') || launch.args.some(a => /^--(port|hostname|mdns)(=|$)/.test(a))) return;
+      const endpoint = await openCodeEndpointOptions();
+      return {launch:endpoint.launch(launch),service:endpoint.service};
+    },
+    capabilities({ service, sessionId, emit, init, whileIdle }) {
+      if (!service || init && init.agentInfo?.name !== 'OpenCode') return {};
+      this.dispose = service.watch(sessionId, emit);
+      return controls(service, sessionId, emit, whileIdle);
+    },
     update({ params }) {
       const child = params?.update?._meta?.['opencode/child-session'] ?? params?._meta?.['opencode/child-session'];
       if (!child) return;

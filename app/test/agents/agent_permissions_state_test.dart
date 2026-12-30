@@ -465,7 +465,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         activeHostProvider.overrideWith(() => _FixedHost(host)),
-        agentBackendChoiceProvider.overrideWith(() => _FixedChoice('acp:dsh')),
+        agentBackendChoiceProvider.overrideWith(() => _FixedChoice('dsh')),
         activeConnectionProvider.overrideWithValue(
           AsyncData<HostConnection?>(
             HostConnection(client: client, isLocal: false, kind: HostKind.ssh, hostId: host.id),
@@ -490,7 +490,7 @@ void main() {
       expect(view.sessionId, isNull);
       expect(
         view.error,
-        failure == 'Internal error' ? appL10n.agentCreateFailed('acp:dsh') : appL10n.agentCreateTimeout('acp:dsh'),
+        failure == 'Internal error' ? appL10n.agentCreateFailed('dsh') : appL10n.agentCreateTimeout('dsh'),
       );
     }
     expect(server.requests.where((r) => r['op'] == 'submit'), isEmpty);

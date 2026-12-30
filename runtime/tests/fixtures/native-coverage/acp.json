@@ -89,6 +89,18 @@
     "session/set_config_option",
     "session/set_mode",
     "session/set_title",
-    "session/update"
+    "session/update",
+    "auth/status",
+    "auth/status_update",
+    "logout",
+    "session/options",
+    "$/cancel_request",
+    "fs/read_text_file",
+    "fs/write_text_file",
+    "terminal/create",
+    "terminal/output",
+    "terminal/wait_for_exit",
+    "terminal/kill",
+    "terminal/release"
   ]
 }

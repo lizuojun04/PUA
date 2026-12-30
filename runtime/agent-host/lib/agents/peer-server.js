@@ -33,6 +33,7 @@ export class PeerServer {
     await writeFile(file, JSON.stringify({ url, token }), { mode: 0o600, flag: 'wx' });
     this.#callers.set(token, caller);
     return {
+      mcp,
       servers: (mcp?.servers ?? []).filter(name => name !== 'peers').map(name => {
         const args = [SHARED_SCRIPT, file, name];
         if (mcp.deferred?.has(name)) args.push('--lazy');

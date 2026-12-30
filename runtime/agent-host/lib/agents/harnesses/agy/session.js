@@ -1,3 +1,4 @@
+import { artifacts } from './artifacts.js';
 import { panel, text } from '../../session-panels.js';
 
 export function metadata() {
@@ -17,12 +18,21 @@ export function metadata() {
       record(params);
       record(params?.update);
     },
-    capabilities({ init, state }) {
+    capabilities({ init, state, sessionId, env }) {
       record(init);
       record(state);
       const flags = init.agentCapabilities?._meta?.antigravity;
       const advertised = flags?.tier || flags?.autoReview || flags?.turnUsage;
-      return { native: { info, advertised } };
+      const native = { info, advertised };
+      if (init.agentInfo?.name !== 'Antigravity ACP Server') return { native };
+      native.artifacts = artifacts(env?.HOME, sessionId);
+      return {
+        native, steerByPrompt: true,
+        forkPoint(messageId) {
+          if (!/^step-\d+$/.test(messageId)) throw new Error('Antigravity did not identify this reply');
+          return { _meta: { jetbrains: { air: { fork: { version: 1, messageId } } } } };
+        },
+      };
     },
   };
 }

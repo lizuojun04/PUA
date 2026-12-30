@@ -50,7 +50,7 @@ test('remote Antigravity login opens and copies the original URL locally and sub
   });
   const opened = [];
   app.external = async link => { opened.push(link); };
-  const run = login(app, 'acp:agy').catch(e => e);
+  const run = login(app, 'agy').catch(e => e);
   await tick();
   assert.equal(current().detail, 'https://accounts.google.com');
   await choose('Open in browser', 'browser');
@@ -63,7 +63,7 @@ test('remote Antigravity login opens and copies the original URL locally and sub
   await choose('Submit code');
   assert.equal(current().secret, true);
   await answer({ text: 'example' });
-  assert.deepEqual(requests[1], { op: 'auth', backend: 'acp:agy', action: 'submit', loginId: 'flow', code: 'example' });
+  assert.deepEqual(requests[1], { op: 'auth', backend: 'agy', action: 'submit', loginId: 'flow', code: 'example' });
   assert.ok(!current().rows.some(row => row.label === 'Copy login URL'));
   await back();
   assert.equal(await run, cancel);
@@ -120,7 +120,7 @@ test('install pushes go to the requesting window, independently of the foregroun
     chat = [];
   const watching = link.call({ op: 'watch', key: 'session' }, (e) => chat.push(e));
   frame({ id: requests[0].id, ok: true, result: { attached: true } });
-  const job = link.call({ op: 'install', backend: 'acp:dsh' }, undefined, (e) => progress.push(e.stage));
+  const job = link.call({ op: 'install', backend: 'dsh' }, undefined, (e) => progress.push(e.stage));
   const id = requests[1].id;
   frame({ op: 'install-progress', requestId: id + 1, stage: 'output' });
   frame({ op: 'install-progress', requestId: id, stage: 'starting' });
@@ -143,8 +143,8 @@ test('confirmation opens immediately, failed install never shows success and ret
     report({ manager: 'npm', stage: 'starting' });
     return pending.promise;
   });
-  app.agents = [{ id: 'acp:dsh', label: 'DSH', install: true }];
-  const run = agents(app, 'acp:dsh');
+  app.agents = [{ id: 'dsh', label: 'DSH', install: true }];
+  const run = agents(app, 'dsh');
   await choose('Install');
   await choose('Confirm');
   const { progress } = frames.at(-1);
@@ -191,7 +191,7 @@ test('installation can be hidden without losing completion or replacing a later 
 
 test('agent menu separates installed and available agents from actions', async () => {
   const { app, current, back } = fixture();
-  app.agents.push({ id: 'acp:dsh', label: 'DSH', installed: false });
+  app.agents.push({ id: 'dsh', label: 'DSH', installed: false });
   const run = agents(app);
   const done = assert.rejects(run, e => e === cancel);
   await tick();
@@ -300,7 +300,7 @@ test('back restores the identity and filter of a parent even when a row was inse
 });
 
 test('successful installation replaces Install with maintenance actions after a rescan', async () => {
-  const dsh = { id: 'acp:dsh', label: 'DSH', install: true };
+  const dsh = { id: 'dsh', label: 'DSH', install: true };
   const { app, current, choose, frames } = fixture(async ({ op }) => {
     if (op === 'install') return { ok: true };
     if (op === 'list') return { backends: [{ id:dsh.id, label:dsh.label, installed:true }] };
@@ -382,7 +382,7 @@ test('reload finishes once before a slow RPC reply or rescan, even if refresh fa
 test('uninstall waits for the host and reports rejection', async () => {
   for (const removed of [true, false]) {
     const pending = Promise.withResolvers();
-    const agent = { id: 'acp:dsh', installed: true, label: 'DSH', uninstallTarget: 'managed' };
+    const agent = { id: 'dsh', installed: true, label: 'DSH', uninstallTarget: 'managed' };
     const { app, frames, choose, current } = fixture(async (m) => {
       if (m.op === 'list') return { backends: [{ id: agent.id, label: agent.label, install: true }] };
       assert.deepEqual(m, { op: 'uninstall', backend: agent.id, target: 'managed' });
@@ -473,7 +473,7 @@ test('effort control uses Host ids, preserves provider default and updates the f
   const model = '["pua","model-a"]';
   const { app, choose, frames, current } = fixture(async (m) => {
     if (m.op === 'effort') {
-      assert.equal(m.key, 'acp:dsh/t');
+      assert.equal(m.key, 'dsh/t');
       level = m.effort;
       return {};
     }
@@ -489,8 +489,8 @@ test('effort control uses Host ids, preserves provider default and updates the f
       models: { current: model, options: [{ id: model, label: 'model-a' }] },
     };
   });
-  app.agent = 'acp:dsh';
-  app.key = 'acp:dsh/t';
+  app.agent = 'dsh';
+  app.key = 'dsh/t';
   app.log.metrics.effort = 'high';
   const run = app.input({ text: '/effort', ticket: 1 });
   await tick();
@@ -506,7 +506,7 @@ test('effort control uses Host ids, preserves provider default and updates the f
 });
 
 test('DSH effort uses declared levels for the active model without entering the channel editor', async () => {
-  const id = 'acp:dsh';
+  const id = 'dsh';
   const model = '["pua","two"]';
   let saved, reloaded, level;
   const { app, current, choose, frames } = fixture(async (m) => {
@@ -816,8 +816,8 @@ test('DSH effort never opens a channel editor for a model without published leve
     assert.equal(m.op,'channels');
     return { channels: [{ id:'test', models:['test'] }], channelEffortLevels:['high'] };
   });
-  app.agent = 'acp:dsh';
-  app.key = 'acp:dsh/t';
+  app.agent = 'dsh';
+  app.key = 'dsh/t';
   app.agents = [{ id: app.agent, installed:true, label:'DSH', features:{channelEffortLevels:['high']}, activeChannel:{id:'test'} }];
   await app.input({ text:'/effort',ticket:1 });
   assert.ok(!frames.some(frame => frame.menu?.form));

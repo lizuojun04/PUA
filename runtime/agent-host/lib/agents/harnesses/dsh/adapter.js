@@ -1,3 +1,4 @@
+import { controls } from './controls.js';
 import { replayDsh } from './history.js';
 import { join } from 'node:path';
 import { dshHistory } from '../../dsh-history.js';
@@ -10,6 +11,8 @@ export const peerPolicy = {
   modelId: label => 'pua/' + label, bundled: true,
 };
 export const policy = {
+  acpExtension: controls,
+  forkAnchor: (_, reply) => /^\d+$/.test(reply.anchor) ? { seq: Number(reply.anchor) } : { turn: reply.turn },
   nativePlugins: {
     prefix: ['plugin', '--profile', 'acp'],
     extraBin: managedPrefix && join(managedPrefix, 'pua-tools/pnpm/bin'),

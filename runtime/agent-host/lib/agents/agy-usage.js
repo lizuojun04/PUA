@@ -10,8 +10,8 @@ export function invalidateAgyUsage(hub) {
 }
 
 export async function agyUsage(hub, refresh = false) {
-  const backends = await hub.list({ only: ['acp:agy'], mode: 'fast' });
-  const agent = backends.find(b => b.id === 'acp:agy');
+  const backends = await hub.list({ only: ['agy'], mode: 'fast' });
+  const agent = backends.find(b => b.id === 'agy');
   if (!agent?.executablePath || agent.activeChannel || agent.apiKey)
     throw Error('Antigravity usage requires official sign-in on this host');
   const current = readings.get(hub);
@@ -23,7 +23,7 @@ export async function agyUsage(hub, refresh = false) {
     reading.until = Math.min(now + 30000, ...buckets.map(b => b.resetsAt).filter(time => time > now));
     for (const b of buckets) {
       if (b.resetsAt > now || !b.resetsAt)
-        hub.notifications?.events.quota('Antigravity', 'acp:agy', b.window, b.left, b.resetsAt, b.group);
+        hub.notifications?.events.quota('Antigravity', 'agy', b.window, b.left, b.resetsAt, b.group);
     }
     return buckets;
   }).finally(() => { reading.pending = false; });

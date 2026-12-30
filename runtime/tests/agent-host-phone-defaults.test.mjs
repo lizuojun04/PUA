@@ -7,7 +7,7 @@ import { AgentHub } from '../agent-host/lib/agents/hub.js';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture(t, { marker, slow = 'acp:probe' } = {}) {
+function fixture(t, { marker, slow = 'probe' } = {}) {
   const markers = ['DSH_GO_RUNTIME_ROOT'];
   const saved = Object.fromEntries(markers.map(name => [name, process.env[name]]));
   for (const name of markers) {
@@ -25,7 +25,7 @@ function fixture(t, { marker, slow = 'acp:probe' } = {}) {
   } });
   const hub = new AgentHub({ dataRoot: root, load: async () => ({
     claudeBackend: backend('claude'), codexBackend: backend('codex'),
-    ACP_PRESETS: [{}], createAcpBackend: () => backend('acp:probe'),
+    ACP_PRESETS: [{ key: 'probe' }], createAcpBackend: () => backend('probe'),
   }) });
   t.after(async () => {
     detection.resolve({ installed: true });
@@ -69,7 +69,7 @@ test('native phone probes and desktop ACP probes retain the twenty-second bound'
   for (const [marker, slow] of [
     ['DSH_GO_RUNTIME_ROOT', 'codex'],
     ['DSH_GO_RUNTIME_ROOT', 'claude'],
-    [undefined, 'acp:probe'],
+    [undefined, 'probe'],
   ]) {
     await t.test(`${marker ?? 'desktop'} ${slow}`, async t => {
       const probe = fixture(t, { marker, slow });

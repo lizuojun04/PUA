@@ -16,7 +16,7 @@ const anchor = process.env.DSH_PREFIX && join(process.env.DSH_PREFIX, 'package.j
 async function fixture(t) {
   const home = await mkdtemp(join(tmpdir(),'pua-cli-scan-'));
   const original = {...process.env};
-  for (const key of ['CODEX_HOME','CLAUDE_CONFIG_DIR','KIMI_SHARE_DIR','PI_CODING_AGENT_DIR',
+  for (const key of ['CODEX_HOME','CLAUDE_CONFIG_DIR','KIMI_CODE_HOME','PI_CODING_AGENT_DIR',
     'XDG_CONFIG_HOME','OPENCODE_CONFIG','OPENCODE_CONFIG_DIR','ZCODE_HOME','DSH_HOME']) delete process.env[key];
   process.env.HOME = home;
   const dir = join(home,'.pua/agents'), cwd = join(home,'workspace');
@@ -56,7 +56,7 @@ test('native MCP sources are visible without changing grants or sending secrets 
   const config = await put('.gemini/config/mcp_config.json',cli);
   await put('workspace/.agents/mcp_config.json',{mcpServers:{project:{command:'one'}}});
   await put('.pi/agent/mcp.json',{mcpServers:{pi:{command:'pi'}}});
-  await put('.kimi/mcp.json',{mcpServers:{k:{command:'k'}}});
+  await put('.kimi-code/mcp.json',{mcpServers:{k:{command:'k'}}});
   await put('.zcode/cli/config.json',{mcp:{servers:{z:{command:'z'}}}});
   await put('.claude.json',{projects:{'/tmp/project':{mcpServers:{claude:{command:'claude'}}}}});
   const {found,sources} = await scan();
@@ -73,7 +73,7 @@ test('native MCP sources are visible without changing grants or sending secrets 
   await assert.rejects(scan(first.id,'codex'),/mcp-conflict/);
   await scan(first.id);
   const saved = (await access.list()).servers[0];
-  assert.deepEqual(saved.agents,['acp:agy']);
+  assert.deepEqual(saved.agents,['agy']);
   assert.equal((await access.managed())[0].settings.env.PRIVATE,'hidden-value');
   assert.deepEqual(Object.keys(JSON.parse(await readFile(config,'utf8')).mcpServers),['http']);
   const folder = join(dir,'mcp-backups');
@@ -101,7 +101,7 @@ test('project files grant the source agent, and JSONC retains comments and unrel
 
 test('unreadable, empty, disabled, linked and nonportable entries stay read only', async t => {
   const {put, scan, home} = await fixture(t);
-  await put('.kimi/mcp.json','{');
+  await put('.kimi-code/mcp.json','{');
   await put('.gemini/config/mcp_config.json','');
   const file = await put('workspace/.agents/mcp_config.json',{mcpServers:{unsafe:{command:'test',env:{X:'{env:PRIVATE}'}},
     broken:{command:[]}, sse:{type:'sse', url:'https://example.org'}, disabled:{disabled:true,command:'run'}}});
@@ -184,7 +184,7 @@ test('TUI displays empty scans, files, retry and a partial directory when one so
     await new Promise(resolve=>setImmediate(resolve));
   };
   let count = 0;
-  const app = {ui,agents:[{id:'acp:agy',label:'Antigravity'}],cwd:'/work',call:async (op, {runtime}={}) => {
+  const app = {ui,agents:[{id:'agy',label:'Antigravity'}],cwd:'/work',call:async (op, {runtime}={}) => {
     if (op==='mcp-access') return {servers:[]};
     if (runtime.action==='mcp-import') {
       assert.equal(runtime.cwd,'/work');
@@ -192,10 +192,10 @@ test('TUI displays empty scans, files, retry and a partial directory when one so
       return {found:[],sources:[
         {file:'/work/.mcp.json',agent:'claude',status:'missing'},
         {file:'/home/用户/a|b/config.toml',agent:'codex',status:'empty',count:0},
-        {file:'/home/.gemini/config/mcp_config.json',agent:'acp:agy',status:'empty',count:0},
-        {file:'/home/.gemini/antigravity/mcp_config.json',agent:'acp:agy',status:'missing'},
-        {file:'/work/opencode.json',agent:'acp:opencode',status:'unreadable'},
-        {file:'/work/.agents/mcp_config.json',agent:'acp:agy',status:'found',count:2},
+        {file:'/home/.gemini/config/mcp_config.json',agent:'agy',status:'empty',count:0},
+        {file:'/home/.gemini/antigravity/mcp_config.json',agent:'agy',status:'missing'},
+        {file:'/work/opencode.json',agent:'opencode',status:'unreadable'},
+        {file:'/work/.agents/mcp_config.json',agent:'agy',status:'found',count:2},
         {file:'/work/.codex/config.toml',agent:'codex',status:'unreadable'},
       ]};
     }
@@ -218,7 +218,7 @@ test('TUI displays empty scans, files, retry and a partial directory when one so
     ['Antigravity','empty','0','/home/.gemini/config/mcp_config.json'],
     ['','missing','—','/home/.gemini/antigravity/mcp_config.json'],
     ['','found','2','/work/.agents/mcp_config.json'],
-    ['acp:opencode','unreadable','—','/work/opencode.json'],
+    ['opencode','unreadable','—','/work/opencode.json'],
   ]]});
   cancelMenu();
   await new Promise(resolve=>setImmediate(resolve));
@@ -285,10 +285,10 @@ test('TUI directory verifies compatibility, masks parameters and requires confir
 test('native rows are visible next to managed servers and cancellation never changes a grant', async () => {
   const frames = [], calls = [];
   const ui = new UI(f=>frames.push(f));
-  const app = {ui,agents:[{id:'acp:agy',label:'Antigravity'}],cwd:'/work',call:async (op,{runtime}={})=>{
+  const app = {ui,agents:[{id:'agy',label:'Antigravity'}],cwd:'/work',call:async (op,{runtime}={})=>{
     if (op==='mcp-access') return {servers:[{name:'hosted',agents:[]}]};
     calls.push(runtime);
-    return {found:[{agent:'acp:agy',name:'chrome_devtools',status:'ready',id:'first',file:'/home/config.json',
+    return {found:[{agent:'agy',name:'chrome_devtools',status:'ready',id:'first',file:'/home/config.json',
       target:'node',transport:'stdio'}]};
   }};
   const reply = async input => {

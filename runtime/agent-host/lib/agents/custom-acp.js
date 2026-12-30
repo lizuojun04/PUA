@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { AgentError } from './errors.js';
 
 const text = value => typeof value === 'string' && !value.includes('\0');
-export const customAgentRow = ({ key, ...spec }) => ({ id: `acp:${key}`, ...spec });
+export const customAgentRow = ({ key, ...spec }) => ({ id: key, ...spec });
 
 function agentSpec(raw) {
   if (!text(raw?.label) || !raw.label.trim() || !text(raw.command) || !raw.command.trim()
@@ -72,7 +72,7 @@ export class CustomAcpAgents {
 
   remove(id) {
     return this.#change(entries => {
-      const next = entries.filter(spec => `acp:${spec.key}` !== id);
+      const next = entries.filter(spec => spec.key !== id);
       if (next.length === entries.length) throw new AgentError('unknown-custom-agent', 'no such custom agent');
       return next;
     });

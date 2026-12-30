@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -151,7 +151,7 @@ export function checkCoverage(probes = {}) {
     if (protocol === 'acp') {
       for (const kind of schema.SessionUpdate) if (!markers.includes(kind)) errors.push('acp unreviewed update ' + kind);
     }
-    const sources = protocol === 'acp' ? ['acp-updates.js','acp-forms.js','shared-acp.js'] :
+    const sources = protocol === 'acp' ? ['acp-updates.js','acp-forms.js','acp-delegates.js','acp-details.js','session-setup.js','shared-acp.js'] :
       readdirSync(join(agents,'harnesses',protocol)).filter(f => f.endsWith('.js')).map(f => 'harnesses/' + protocol + '/' + f);
     const source = [bundle, ...sources.map(f => read(join(agents, f)))].join('\n');
     for (const key of markers) if (!source.includes(key)) errors.push(protocol + ' missing ' + key);
@@ -161,8 +161,29 @@ export function checkCoverage(probes = {}) {
   return { errors, summary };
 }
 
+const suites = ['native-operations','native-adapters','native-media','native-fidelity','acp-protocol',
+  'harness-streams','agent-command-registry','plugin-contract'];
+
+export function verifyBehavior(kind, run = spawnSync) {
+  const flutter = kind === 'flutter';
+  const root = fileURLToPath(new URL('../../',import.meta.url));
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const result = run(flutter ? 'flutter' : process.execPath, flutter
+    ? ['test','--no-pub','-r','expanded','test/agents/interaction_panel_test.dart']
+    : ['--test','--test-reporter=tap', ...suites.map(name => 'runtime/tests/' + name + '.test.mjs')],
+  { cwd: flutter ? join(root,'app') : root, env, encoding:'utf8', stdio:['ignore','pipe','inherit'] });
+  if (result.error) throw result.error;
+  const output = result.stdout;
+  const count = Number((flutter ? /\+(\d+): All tests passed!/ : /^# pass (\d+)$/m).exec(output)?.[1]);
+  if (result.status !== 0 || !count || (!flutter && /^# (?:todo|skipped) [1-9]/m.test(output)))
+    throw new Error(kind + ' behavior checks failed or skipped tests\n' + output);
+  return kind + ' · ' + count + ' behavior checks passed';
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({ options: {
+    behavior: { type: 'boolean' }, flutter: { type: 'boolean' },
     probe: { type: 'string', multiple: true }, codex: { type: 'boolean' }, 'codex-schema': { type: 'string' }, acp: { type: 'string' }, claude: { type: 'string' },
   } });
   const harnesses = {};
@@ -172,6 +193,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     acp: values.acp && acpSchema(values.acp), claude: values.claude && claudeSchema(values.claude),
     codex: values.codex ? installedCodex() : values['codex-schema'] && codexSchema(values['codex-schema']),
   });
+  if (values.behavior) summary.push(verifyBehavior('host+tui'));
+  if (values.flutter) summary.push(verifyBehavior('flutter'));
   console.log(summary.join('\n'));
   if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
 }

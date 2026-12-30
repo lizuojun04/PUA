@@ -96,8 +96,8 @@ function makeBackendModule({
     codexBackend: makeBackend('codex', 'Codex', { modesList: codexModes }),
     ACP_PRESETS: [{ key: 'bare', label: 'Bare ACP' }, { key: 'custom', label: 'Custom ACP' }],
     createAcpBackend: spec => spec.key === 'bare'
-      ? makeBackend('acp:bare', 'Bare ACP', { hasModes: acpModes !== null, modesList: acpModes ?? [] })
-      : makeBackend(`acp:${spec.key}`, spec.label, { hasModes: true, modesList: acpCustomModes }),
+      ? makeBackend('bare', 'Bare ACP', { hasModes: acpModes !== null, modesList: acpModes ?? [] })
+      : makeBackend(spec.key, spec.label, { hasModes: true, modesList: acpCustomModes }),
     useClaudeSdkModule() {},
     closeAllCodexHubs() {},
   };
@@ -161,10 +161,10 @@ for (const [variant, Hub, makeCommands, runCmd] of [
     assert.deepEqual(await hub.setMode(key,'plan'), {mode:'plan'});
     assert.deepEqual(fake.permissionCalls, []);
     assert.equal(session.capabilities.permissions.pending().length,1);
-    const custom = await start('acp:custom');
+    const custom = await start('custom');
     assert.deepEqual((await hub.capabilities(custom)).modes.options.map(o=>o.id), ['ask','code']);
     await assert.rejects(hub.setMode(custom,'bypassPermissions'),{code:'unsupported'});
-    const bare = await start('acp:bare');
+    const bare = await start('bare');
     assert.equal((await hub.capabilities(bare)).modes, null);
     await assert.rejects(hub.setMode(bare,'default'),{code:'unsupported'});
     const key2 = await start('codex');

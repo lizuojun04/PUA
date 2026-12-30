@@ -7,7 +7,7 @@ import { bundledPlugins, loadHostPlugins } from './harness-plugins.js';
 export { loginOptions, multiProviderRoute } from './harness-policy.js';
 
 export function presetCommand(spec, options) {
-  const backendId = 'acp:' + spec.key;
+  const backendId = spec.key;
   const { env, channelEnv, channels, gateway, module, root } = options;
   const policy = adapterPolicy(backendId);
   const resolveEnv = () => {
@@ -29,7 +29,12 @@ export function presetCommand(spec, options) {
 export async function bundledHarnesses() {
   const module = await import('../vendor/agent-backends/agent-backends.mjs');
   const ACP_PRESETS = [...bundledPlugins.values()].filter(p => p.acp && !p.policy?.peer).map(p => p.acp);
-  return { ...module, ACP_PRESETS, checkInstalledBeforeInstall: true };
+  const drivers = {};
+  for (const { id, native } of bundledPlugins.values()) {
+    const { createBackend } = adapterPolicy(id);
+    if (native && createBackend) drivers[native] = createBackend({ module, id });
+  }
+  return { ...module, ...drivers, ACP_PRESETS, checkInstalledBeforeInstall: true };
 }
 
 export const phoneRuntime = () => Boolean(process.env.DSH_GO_RUNTIME_ROOT?.trim());
@@ -64,9 +69,9 @@ export class HarnessRegistry {
       return event;
     });
   }
-  async history(id, sessionId, events) {
+  async history(id, sessionId, events, native) {
     const { history } = this.policy(id);
-    return history ? history(events, sessionId) : { events };
+    return history ? history(events, sessionId, native) : { events };
   }
   delivery(id, capabilities) {
     const policy = this.policy(id);
@@ -90,7 +95,7 @@ export class HarnessRegistry {
     for (const adapter of adapters) this.register(adapter);
   }
   needsDiscovery(id) {
-    return !this.backends.has(id) && /^(?:acp:plugin-|plugin:)/.test(id);
+    return !this.backends.has(id) && id.startsWith('plugin:');
   }
   policy(id) {
     return this.#policies.get(id) ?? adapterPolicy(id);
@@ -98,7 +103,10 @@ export class HarnessRegistry {
   register(adapter, policy = adapter.policy) {
     if (this.backends.has(adapter.id)) throw new AgentError('duplicate-backend', 'Duplicate agent id');
     if (adapter.focus) adapter.onExtensionChange = this.changed;
-    this.#policies.set(adapter.id, adapterPolicy(adapter.id, policy));
+    const base = adapterPolicy(adapter.id);
+    this.#policies.set(adapter.id, adapter.bundled && base.peerPolicy
+      ? { ...base.peerPolicy, ...policy, kind: 'native', channelBinding: base.channelBinding }
+      : adapterPolicy(adapter.id, policy));
     this.backends.set(adapter.id, adapter);
   }
   async load(module, { root, peers, custom, preset, user, report }) {
@@ -114,14 +122,20 @@ export class HarnessRegistry {
         entries.push(module[plugin.native]);
       }
     }
-    for (const spec of specs) entries.push(module.createAcpBackend(preset(spec)));
-    for (const spec of custom) entries.push(module.createAcpBackend(user(spec)));
+    const protocols = new Map();
+    for (const [rows, prepare] of [[specs, preset], [custom, user]]) {
+      for (const spec of rows) {
+        const adapter = module.createAcpBackend(prepare(spec), spec.key);
+        entries.push(adapter);
+        protocols.set(adapter, { kind: 'acp', ...adapter.policy });
+      }
+    }
     const ids = new Set(this.backends.keys());
     for (const { id } of entries) {
       if (ids.has(id)) throw new AgentError('duplicate-backend', 'Duplicate agent id');
       ids.add(id);
     }
-    for (const adapter of entries) this.register(adapter);
+    for (const adapter of entries) this.register(adapter, protocols.get(adapter));
     const installs = await loadHostPlugins(root, {
       module, preset, extensions: this.extensions,
       register: (adapter, policy, scope) => this.register(scope.protect(adapter), scope.protect(policy)),

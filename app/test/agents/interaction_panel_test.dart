@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/ui/chat/agent/panel_voice.dart';
 import 'package:dsh_app/ui/chat/agent/interaction_panel.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -17,11 +20,13 @@ class _Host extends Fake implements AgentChannel {
     expect(args['command'], 'demo');
     expect(args['key'], 'peer/session');
     writes.add(args);
+    if (args['voice'] != null) return {'ended': 'Account access required'};
     if (args['action'] == 'apply') return {'closed': true, 'notice': 'Done'};
     return {
       'ticket': 'active',
       'schema': {
         'title': 'Test panel',
+        'voice': true,
         'components': [
           {'type': 'markdown', 'label': '', 'text': '**Demo**'},
           {'type': 'input', 'id': 'text', 'label': 'Text', 'value': '', 'required': true},
@@ -41,6 +46,7 @@ class _Host extends Fake implements AgentChannel {
               ['First', 'Second'],
             ],
           },
+          {'type': 'file', 'label': 'Data', 'mime': 'audio/wav', 'text': 'AA=='},
           {'type': 'progress', 'label': '', 'value': 0.5},
         ],
         'actions': [
@@ -52,6 +58,12 @@ class _Host extends Fake implements AgentChannel {
 }
 
 void main() {
+  test('Microphone PCM converts 20ms frames to 24kHz and preserves signed samples', () {
+    final samples = Int16List(320)..fillRange(0, 320, -42);
+    final frame = voicePcm24k(samples.buffer.asUint8List());
+    expect(frame.length, 960);
+    expect(frame.buffer.asInt16List(), everyElement(-42));
+  });
   for (final width in [390.0, 1100.0]) {
     testWidgets('Host panel validates and confirms a single action at width $width', (tester) async {
       tester.view.physicalSize = Size(width, 820);
@@ -95,6 +107,8 @@ void main() {
       await tap('Open');
       expect(find.text('Test panel'), findsOneWidget);
       expect(find.byType(DataTable), findsOneWidget);
+      expect(find.text('Save file · audio/wav'), findsOneWidget);
+      expect(find.text('Start microphone'), findsOneWidget);
       await tap('Apply');
       expect(find.text('Text *'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField), 'Hello');
@@ -109,6 +123,11 @@ void main() {
       expect(host.writes.last['ticket'], 'active');
       expect(host.writes.last['values'], {'mode': 'Two', 'check': true, 'text': 'Hello'});
       expect(find.text('Open'), findsOneWidget);
+      await tap('Open');
+      await tap('Start microphone');
+      expect(find.text('Open'), findsOneWidget);
+      expect(host.writes.where((r) => r.containsKey('voice')).single['voice'], '');
+      expect(host.writes.last['close'], true);
     });
   }
 }

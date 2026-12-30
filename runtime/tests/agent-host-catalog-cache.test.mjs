@@ -64,7 +64,7 @@ for (const [name, path] of [['host', '../agent-host/'], ['bridge', '../bridge/pu
     };
     const hub = new AgentHub({ dataRoot: root, load: async () => ({ ...vendor,
       claudeBackend: backend('claude'), codexBackend: backend('codex'), ACP_PRESETS: [],
-      createAcpBackend: spec => backend(`acp:${spec.key}`),
+      createAcpBackend: spec => backend(spec.key),
       fileChannelTokens: () => ({ read: key => tokens.get(key), write: (key, value) => tokens.set(key, value), erase: key => tokens.delete(key) }),
     }) });
     const connect = () => { const socket = new Socket(); sockets.push(socket); serve(socket, hub); return socket; };
@@ -271,10 +271,10 @@ for (const [name, path] of [['host', '../agent-host/'], ['bridge', '../bridge/pu
       socket.close(); await hub.dispose(); rmSync(root, { recursive: true, force: true });
     });
     await hub.list();
-    const first = request(socket, { backend: 'acp:catalog-fixture', cwd: root });
+    const first = request(socket, { backend: 'catalog-fixture', cwd: root });
     const warm = await until(() => rows().find(record => record.phase === 'listing'));
     release(warm.pid); assert.deepEqual(ids(await first), []);
-    const hit = request(socket, { backend: 'acp:catalog-fixture', cwd: root, cached: true });
+    const hit = request(socket, { backend: 'catalog-fixture', cwd: root, cached: true });
     const refreshing = await until(() => rows().find(record => record.phase === 'listing' && record.pid !== warm.pid));
     assert.deepEqual(ids(await early(hit)), []);
     let closed = false;
@@ -297,7 +297,7 @@ test('an unavailable then empty AGY catalog recovers independently of Codex and 
     if (calls.length === 1) throw Error('detecting');
     return calls.length === 3 ? [] : [row('a'), row('b')];
   });
-  const stop = catalogs.watch('acp:agy', '/project', update => changes.push(update));
+  const stop = catalogs.watch('agy', '/project', update => changes.push(update));
   catalogs.watch('codex', undefined, () => {});
   await turn();
   assert.ok(changes[0].error);
@@ -307,7 +307,7 @@ test('an unavailable then empty AGY catalog recovers independently of Codex and 
   t.mock.timers.tick(5000);
   await turn();
   assert.deepEqual(changes[2].sessions.map(s => s.id), ['a', 'b']);
-  assert.deepEqual(calls.map(([backend]) => backend), ['acp:agy', 'codex', 'acp:agy', 'acp:agy']);
+  assert.deepEqual(calls.map(([backend]) => backend), ['agy', 'codex', 'agy', 'agy']);
   stop();
   t.mock.timers.tick(30000);
   await turn();

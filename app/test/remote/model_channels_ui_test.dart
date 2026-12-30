@@ -230,7 +230,7 @@ void main() {
       expect(fits('gateway'), isTrue);
       expect(fits('gateway', models: const []), isFalse);
     });
-    const pi = ModelChannelTarget(backend: 'acp:pi', label: 'Pi', installed: true, many: true);
+    const pi = ModelChannelTarget(backend: 'pi', label: 'Pi', installed: true, many: true);
     test('pi through the gateway needs a model named; directly its provider name will do', () {
       const endpoints = {'anthropic': 'https://api.anthropic.com'};
       expect(
@@ -272,7 +272,7 @@ void main() {
     });
 
     test('DSH ACP supports model channels; machine words for the sign-in are not shown', () {
-      const dsh = AgentBackendInfo(id: 'acp:dsh', label: 'DSH', acp: true, installed: true, oauth: 'unknown');
+      const dsh = AgentBackendInfo(id: 'dsh', label: 'DSH', acp: true, installed: true, oauth: 'unknown');
       const claude = AgentBackendInfo(id: 'claude', label: 'Claude', acp: false, installed: true, oauth: 'ok');
       expect(agentHasChannels(dsh), isTrue);
       expect(agentHasChannels(claude), isTrue);
@@ -353,7 +353,7 @@ void main() {
     });
   });
 
-  for (final id in ['dsh', 'acp:dsh']) {
+  for (final id in ['dsh', 'dsh']) {
     testWidgets('$id has a single channel target and uses the shared switch', (tester) async {
       final target = ModelChannelTarget(
         backend: id,

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -26,8 +26,18 @@ function fixture(t, hooks = {}, Hub = AgentHub) {
   } };
   const hub = new Hub({ dataRoot: root, maxLive: 1, load: async () => ({ claudeBackend: { id: 'claude' }, codexBackend: backend, ACP_PRESETS: [], closeAllCodexHubs: hooks.unload }) });
   t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
-  return { hub, sessions };
+  return { hub, sessions, root };
 }
+
+test('a rebound key and the native id share one owner even when restored concurrently', async t => {
+  const {hub,sessions,root} = fixture(t);
+  mkdirSync(join(root,'conversations'),{recursive:true});
+  writeFileSync(join(root,'conversations','index.json'),JSON.stringify([['codex/stable',{nativeId:'native',cwd:'/w'}]]));
+  const keys = await Promise.all(['native','stable'].map(sessionId =>
+    hub.start({backendId:'codex',target:{kind:'resume',sessionId,cwd:'/w'}})));
+  assert.deepEqual(keys,['codex/stable','codex/stable']);
+  assert.deepEqual(sessions.map(s => s.ref.sessionId),['native']);
+});
 
 test('concurrent resumes wait for complete history before exposing the live key', async t => {
   const entered = Promise.withResolvers();

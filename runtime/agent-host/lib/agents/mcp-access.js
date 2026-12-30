@@ -218,6 +218,16 @@ export class McpAccess {
         slot.ready = true;
         signal.throwIfAborted();
         if (this.#clients.get(key) !== slot) throw fail('denied', 'MCP access changed');
+        if (method.startsWith('resources/')) {
+          const supported = client.getServerCapabilities ? client.getServerCapabilities()?.resources : client.listResources;
+          if (method === 'resources/list') return supported
+            ? await client.listResources({ cursor: params?.cursor }, { signal }) : { resources: [] };
+          if (method === 'resources/templates/list') return supported
+            ? await client.listResourceTemplates({ cursor: params?.cursor }, { signal }) : { resourceTemplates: [] };
+          if (method === 'resources/read' && supported && typeof params?.uri === 'string')
+            return await client.readResource({ uri: params.uri }, { signal });
+          throw fail('unsupported', 'Unsupported MCP resource request');
+        }
         if (method === 'tools/list') {
           const result = await client.listTools({ cursor: params?.cursor }, { signal });
           if (!params?.cursor && deferred.has(name)) this.rememberTools(row, result);

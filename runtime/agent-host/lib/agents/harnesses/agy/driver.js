@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { storeFailed, writeJson } from '../../channel-files.js';
 
 export const login = {
-  view: { backend: 'acp:agy', method: 'paste-code', command: 'agy acp --login', login: true },
+  view: { backend: 'agy', method: 'paste-code', command: 'agy acp --login', login: true },
   executable: ['agy','agy'], status: ['login','--status'],
   args: ['acp','--login'], stdin: 'pipe', challenge: linkChallenge(['accounts.google.com']),
 };

@@ -3,7 +3,7 @@ import { routeKey } from './network.js';
 import { AgentError } from './errors.js';
 import { adapterPolicy } from './harness-policy.js';
 
-export function multiplex(launch, Connection, onExit, onIdle) {
+export function multiplex(launch, Connection, onExit, onIdle, service) {
   const clients = new Set();
   const owners = new Map();
   const closing = new Map();
@@ -22,6 +22,10 @@ export function multiplex(launch, Connection, onExit, onIdle) {
   let init, canClose, canRename;
   const connection = new Connection(launch, {
     notification(method, params) {
+      if (method === 'auth/status_update') {
+        for (const client of clients) client.notification(method, params);
+        return;
+      }
       if (method === 'elicitation/complete')
         return [...clients].find(c => c.elicitation?.(params?.elicitationId))?.notification(method, params);
       const id = params?.sessionId;
@@ -31,9 +35,9 @@ export function multiplex(launch, Connection, onExit, onIdle) {
       if (!early.has(id)) early.set(id, { candidates: new Set(creating), updates: [] });
       early.get(id).updates.push(params);
     },
-    request(method, params) {
+    request(method, params, signal) {
       const owner = ownerFor(params?.sessionId);
-      if (owner) return owner.request(method, params);
+      if (owner) return owner.request(method, params, signal);
       if (method === 'session/request_permission') return Promise.resolve({ outcome: { outcome: 'cancelled' } });
       return Promise.reject(new Error('Unknown ACP session'));
     },
@@ -75,6 +79,7 @@ export function multiplex(launch, Connection, onExit, onIdle) {
       if (!clients.size) await onIdle?.();
     }
     return {
+      service,
       get alive() { return clients.has(handlers) && connection.alive; },
       async request(method, params, receive, error, signal) {
         if (!this.alive) throw new Error('ACP session is closed');
@@ -176,7 +181,7 @@ export class SharedAcp {
       await this.#close(key, { ...shared, listener });
     };
     try {
-      shared = multiplex(listener ? listener.launch(launch) : launch, Connection, release, idle);
+      shared = multiplex(listener ? listener.launch(launch) : launch, Connection, release, idle, listener?.service);
     } catch (error) {
       listener?.close();
       throw error;

@@ -1,3 +1,5 @@
+import { acpDelegates } from './acp-delegates.js';
+import { acpDetails } from './acp-details.js';
 import { acpUpdates } from './acp-updates.js';
 import { acpForms } from './acp-forms.js';
 import { HistoryPages } from './history-pages.js';
@@ -328,7 +330,7 @@ export class AgentHub {
   }
 
   #wrapPresetSpec(module, spec) {
-    const backendId = `acp:${spec.key}`;
+    const backendId = spec.key;
     const wrapped = this.#applyCommandOverride(this.#registry.preset(spec, {
       module, root: this.#dataRoot, debug: this.#debug, env: () => this.#cliEnvDelta(backendId),
       channelEnv: () => this.#resolveAcpEnv(module, backendId), dataDir: () => this.#dataDir(backendId),
@@ -339,7 +341,7 @@ export class AgentHub {
   }
 
   #wrapCustomSpec(module, spec) {
-    const backendId = `acp:${spec.key}`;
+    const backendId = spec.key;
     const wrapped = this.#applyCommandOverride(
       attachCustomAcpEnv(spec, () => ({ ...this.#cliEnvDelta(backendId), ...this.#resolveAcpEnv(module, backendId) })),
       backendId,
@@ -410,7 +412,8 @@ export class AgentHub {
     }
     return {
       cwd,
-      acp: { forms: acpForms, updates: acpUpdates, ...this.#registry.policy(backendId).acpExtension?.(this.#vendor) },
+      acp: { forms: acpForms, updates: acpUpdates, details: acpDetails, delegates: acpDelegates,
+        create: target => this.start({ backendId, target }), ...this.#registry.policy(backendId).acpExtension?.(this.#vendor) },
       mcpServers,
       ...(env ? { env } : {}),
       ...(envSnapshot?.loginPath !== undefined ? { loginPath: envSnapshot.loginPath } : {}),
@@ -814,7 +817,7 @@ export class AgentHub {
     const { module, backends } = await this.#backends();
     const spec = await this.#custom.add(raw);
     const wrapped = this.#wrapCustomSpec(module, spec);
-    const backend = module.createAcpBackend(wrapped);
+    const backend = module.createAcpBackend(wrapped, spec.key);
     this.#registry.register(backend);
     this.#changed(backend.id, true);
     return customAgentRow(spec);
@@ -1402,8 +1405,8 @@ export class AgentHub {
   async organize(backendId, sessionId, { action, value, through }) {
     const backend = (await this.#backends()).backends.get(backendId);
     if (!backend) throw new AgentError('unknown-backend','Unknown backend');
-    const key = backendId + '/' + sessionId;
-    await this.#library.ready();
+    const key = (await this.#library.ready()).resolve(backendId,sessionId);
+    sessionId = key.slice(backendId.length + 1);
     this.#library.get(key);
     if (action === 'fork') {
       if (typeof value !== 'string' || !value.trim() || (through !== undefined && (typeof through !== 'string' || !through))) {
@@ -1662,10 +1665,21 @@ export class AgentHub {
     const { backendId, target, mode, reload } = options;
     const resume = target.kind === 'resume';
     const key = resume ? backendId + '/' + target.sessionId : Symbol();
+    const share = resume && !mode && !reload;
+    const open = async (id, request) => {
+      try { return await this.#start(request, id); }
+      finally { this.#reservations.delete(id); }
+    };
+    if (!resume || this.#live.has(key)) return this.#serialize(backendId, key, () => open(key,options), share);
     return this.#serialize(backendId, key, async () => {
-      try { return await this.#start(options, key); }
-      finally { this.#reservations.delete(key); }
-    }, resume && !mode && !reload);
+      await this.#library.ready();
+      const live = [...this.#live.values()].find(item =>
+        item.backendId === backendId && item.session.ref.sessionId === target.sessionId);
+      const owner = live?.key ?? this.#library.resolve(backendId,target.sessionId);
+      if (owner === key) return open(key, options);
+      const sessionId = owner.slice(backendId.length + 1);
+      return this.#serialize(backendId, owner, () => open(owner,{...options,target:{...target,sessionId}}), share);
+    }, share);
   }
 
   async #start({ backendId, target, mode, reload, opening }, reservation) {
@@ -1770,7 +1784,7 @@ export class AgentHub {
       live.unsubscribe = session.subscribe(batch => (buffered ? buffered.push(batch) : this.#receive(live, append(batch))));
       let seed = await session.history();
       if (target.kind === 'resume') {
-        const replay = await this.#registry.history(backendId, session.ref.sessionId, seed);
+        const replay = await this.#registry.history(backendId, session.ref.sessionId, seed, session.capabilities.native);
         seed = replay.events;
         if (replay.older) older = replay.older;
         if (replay.append) {
@@ -2003,7 +2017,7 @@ export class AgentHub {
   async submit(key, input, placement = 'turn') {
     const live = this.#require(key);
     live.lastActive = Date.now();
-    const fingerprint = createHash('sha256').update(JSON.stringify([placement, input.text, input.images, input.attachments])).digest('hex');
+    const fingerprint = createHash('sha256').update(JSON.stringify([placement, input.text, input.images, input.attachments, input.blocks])).digest('hex');
     const previous = live.submissions.get(input.clientMessageId);
     if (previous) {
       if (previous.fingerprint !== fingerprint) throw new AgentError('input-id-conflict', 'clientMessageId already belongs to a different input');
@@ -2097,7 +2111,7 @@ export class AgentHub {
       live.inputImages.set(input.clientMessageId, { refs: staged.refs, layout });
     }
     const result = await live.session.submit({ text: input.text, clientMessageId: input.clientMessageId,
-      ...(staged && { images: staged.refs }), ...(input.attachments && { attachments: input.attachments }) }, placement);
+      ...(input.blocks && { blocks: input.blocks }), ...(staged && { images: staged.refs }), ...(input.attachments && { attachments: input.attachments }) }, placement);
     const binding = live.rebound;
     if ((binding || layout) && result.accepted !== false) {
       await this.#library.update(live.key, row => ({
@@ -2282,6 +2296,14 @@ export class AgentHub {
   #refreshUsage(live) {
     if (live.refreshing || (!live.session.capabilities.refreshLimits && !this.#registry.policy(live.backendId).usage)) return;
     live.refreshing = this.usage(live.key).catch(() => {}).finally(() => { live.refreshing = null; });
+  }
+
+  async inspectAgent(id, read) {
+    this.#checkEnabled(id);
+    const backend = (await this.#backends()).backends.get(id);
+    if (!backend.catalog) await this.list({ only: [id] });
+    if (!backend.catalog?.inspect) throw new AgentError('unsupported', 'Agent inspection unavailable');
+    return backend.catalog.inspect(read);
   }
 
   async backendUsage(id, detail) {

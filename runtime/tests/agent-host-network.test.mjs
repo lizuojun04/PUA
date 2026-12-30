@@ -98,9 +98,9 @@ test('manual proxy URL validation and route isolation for shared ACP', async () 
     async close() { this.alive=false; }
   }
   const launch = {command:'agy',args:['acp'],env};
-  const first = await pool.prepare('acp:agy',launch, Connection);
-  assert.equal(await pool.prepare('acp:agy',launch,Connection),first);
-  const next = await pool.prepare('acp:agy',{...launch,env:{...env,https_proxy:'http://localhost:4567'}},Connection);
+  const first = await pool.prepare('agy',launch, Connection);
+  assert.equal(await pool.prepare('agy',launch,Connection),first);
+  const next = await pool.prepare('agy',{...launch,env:{...env,https_proxy:'http://localhost:4567'}},Connection);
   assert.notEqual(next,first);
   await pool.dispose();
 });

@@ -89,6 +89,11 @@
     "plugin_install",
     "rewindFiles",
     "active_goal",
-    "background_tasks_changed"
+    "background_tasks_changed",
+    "setMaxThinkingTokens",
+    "updateSettings",
+    "setMcpServers",
+    "setMcpPermissionModeOverride",
+    "mcpServerStatus"
   ]
 }

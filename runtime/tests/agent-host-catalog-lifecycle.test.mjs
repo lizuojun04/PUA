@@ -38,7 +38,7 @@ function fixture(t, [, Hub, vendor], { native = false, holdLoad = false } = {}) 
   const rows = () => readdirSync(records).filter(file => /^\d+\.(initialize|listing)\.json$/.test(file)).map(file => JSON.parse(readFileSync(join(records, file), 'utf8')));
   const release = (pid, error) => atomic(join(records, `${pid}.release.json`), error ? { error } : {});
   const query = cwd => {
-    const request = hub.sessions(native ? 'codex' : 'acp:catalog-fixture', { cwd });
+    const request = hub.sessions(native ? 'codex' : 'catalog-fixture', { cwd });
     requests.push(request); request.catch(() => {});
     return request;
   };
@@ -69,7 +69,7 @@ function fixture(t, [, Hub, vendor], { native = false, holdLoad = false } = {}) 
       });
     },
     async prepare() {
-      const row = (await hub.list()).find(row => row.id === 'acp:catalog-fixture');
+      const row = (await hub.list()).find(row => row.id === 'catalog-fixture');
       assert.equal(row?.resumable, true, 'real detect must establish the catalog before querying it');
     },
   };

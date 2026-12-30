@@ -24,7 +24,7 @@ function fakeModule() {
       };
     },
   });
-  return { set, module: { claudeBackend: backend('claude', 'Claude Code'), codexBackend: backend('codex', 'Codex'), ACP_PRESETS: [], createAcpBackend: spec => backend(`acp:${spec.key}`, spec.label), useClaudeSdkModule() {}, closeAllCodexHubs() {} } };
+  return { set, module: { claudeBackend: backend('claude', 'Claude Code'), codexBackend: backend('codex', 'Codex'), ACP_PRESETS: [], createAcpBackend: spec => backend(spec.key, spec.label), useClaudeSdkModule() {}, closeAllCodexHubs() {} } };
 }
 
 const hubs = t => {
@@ -35,7 +35,7 @@ const hubs = t => {
 
 test('DSH takes part by its own command, unless the host is DSH', async t => {
   const hub = hubs(t), ids = async options => (await hub(fakeModule(), options).list()).map(({ id }) => id);
-  assert.deepEqual(await ids({ peers: [] }), ['claude', 'codex', 'acp:dsh']);
+  assert.deepEqual(await ids({ peers: [] }), ['claude', 'codex', 'dsh']);
   const driver = { owns: key => key.startsWith('dsh/'), agents: async () => [], sessions: () => [] };
   assert.deepEqual(await ids({ peers: [driver] }), ['claude', 'codex']);
   assert.deepEqual(await ids({}), ['claude', 'codex'], 'nobody to take part with');

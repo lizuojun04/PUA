@@ -1,6 +1,10 @@
+import { nativePlugins } from './plugins.js';
+import { panels, taskMonitor } from './tasks.js';
 import { join } from 'node:path';
 export const policy = {
+  nativePlugins, panels, acpExtension: taskMonitor,
+  forkAnchor: (user,reply) => ({userId:user?.id,replyId:reply.anchor}),
   mcpSources({ add, home, env }) {
-    add(join(env.KIMI_SHARE_DIR || join(home, '.kimi'), 'mcp.json'));
+    add(join(env.KIMI_CODE_HOME || join(home, '.kimi-code'), 'mcp.json'));
   },
 };

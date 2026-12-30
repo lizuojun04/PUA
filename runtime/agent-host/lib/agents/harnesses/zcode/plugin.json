@@ -33,6 +33,8 @@
       ]
     },
     "policy": {
+      "managedLogin": true,
+      "logout": "account",
       "installNotice": "thirdParty"
     },
     "entry": "adapter.js",

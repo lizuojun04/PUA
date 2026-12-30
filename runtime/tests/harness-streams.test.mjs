@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
-import * as zlib from 'node:zlib';
+import { sessionEvent } from '../agent-host/lib/agents/dsh-events.js';
 import { AgentHub } from '../agent-host/lib/agents/hub.js';
 import { HarnessRegistry } from '../agent-host/lib/agents/harness-registry.js';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
@@ -42,7 +42,7 @@ async function replay(t, updates, backend = 'probe') {
     ACP_PRESETS: [{ key: backend, label: 'Test', command: process.execPath, args: [agent] }],
   }) });
   t.after(() => hub.dispose());
-  const key = await hub.start({ backendId: 'acp:' + backend, target: { kind: 'resume', sessionId: 'main', cwd: dir } });
+  const key = await hub.start({ backendId: backend, target: { kind: 'resume', sessionId: 'main', cwd: dir } });
   const events = [];
   const log = new Transcript();
   const seed = hub.attach(key, () => {});
@@ -94,7 +94,7 @@ test('ACP child text and configuration never mutate the parent transcript or cat
   ]);
   assert.equal(log.lanes.get('acp:lane').rows.find(r => r.kind === 'assistant').text, 'child-only');
   assert.deepEqual(log.rows.filter(r => r.kind === 'assistant').map(r => r.text), ['root-only']);
-  assert.deepEqual((await hub.commands(key)).map(c => c.name), ['team/inspect']);
+  assert.deepEqual((await hub.commands(key)).map(c => c.name), ['team/inspect', 'pua/session-details']);
   assert.equal(hub.busy, false);
 });
 
@@ -129,7 +129,7 @@ test('Codex backend retains every input part and its plugin renders independent 
   assert.equal(log.rows.find(r => r.name === 'tools.search')?.text, 'one\ntwo');
 });
 
-test('DSH reads native compressed or plain logs after Host restart without replaying context or duplicating upstream messages', async t => {
+test('DSH reads the active native snapshot once without replaying context or duplicating upstream messages', async t => {
   const home = await fixture(t);
   const { replayDsh } = await import('../agent-host/lib/agents/harnesses/dsh/history.js');
   const rows = [
@@ -140,19 +140,13 @@ test('DSH reads native compressed or plain logs after Host restart without repla
     { type:'assistant/message', seq:4, data:{turn:1,message:{content:[text('answer')]}} },
     { type:'turn/end', seq:5, data:{turn:1,reason:{kind:'completed'}} },
   ];
-  const dir = join(home,'sessions','--project--','s');
-  await mkdir(dir,{recursive:true});
-  for (const compressed of [false, true]) {
-    const file = join(dir,'session.v4.jsonl' + (compressed ? '.zstd' : ''));
-    const frames = rows.map(row => Buffer.from(JSON.stringify(row)+'\n'));
-    await writeFile(file, Buffer.concat(compressed ? frames.map(f => zlib.zstdCompressSync(f)) : frames));
-    const { events } = await replayDsh([{type:'session.ready'}], 's',home);
-    assert.deepEqual(events.map(e => e.type), ['session.ready','turn.start','user.message','assistant.message','turn.end']);
-    assert.equal(events[2].text,'onetwo');
-    assert.equal(events[3].blocks[0].text,'answer');
-    assert.deepEqual((await replayDsh(events,'s',home)).events, events);
-    await rm(file);
-  }
+  const native = { history: () => rows.map(e => sessionEvent(e)).filter(Boolean) };
+  const { events, append } = await replayDsh([{type:'session.ready'}], 's', native);
+  assert.deepEqual(events.map(e => e.type), ['session.ready','turn.start','user.message','assistant.message','turn.end']);
+  assert.equal(events[2].text,'onetwo');
+  assert.equal(events[3].blocks[0].text,'answer');
+  assert.deepEqual((await replayDsh(events,'s',native)).events, events);
+  assert.deepEqual(append([{seq:1,turn:1}]), [{seq:6,turn:2}]);
 });
 
 test('ACP plan snapshots clear, and standard tools, reasoning and usage reach the Host', async t => {

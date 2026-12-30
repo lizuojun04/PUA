@@ -52,7 +52,8 @@ const unique = (wanted, taken, separator) => {
 export function targetIdsOf(backends) {
   if (!backends) return [...CHANNEL_TARGETS];
   const builtin = CHANNEL_TARGETS.filter(id => backends.has(id));
-  const custom = [...backends.keys()].filter(customChannel).sort();
+  const custom = [...backends.keys()].filter(id => customChannel(id) &&
+    (!id.startsWith('plugin:') || backends.get(id).channelBinding)).sort();
   return [...builtin, ...custom];
 }
 

@@ -1,8 +1,6 @@
 import { withAgentActivity } from "./agent-activity.mjs";
 export function withLaunchOptions(bundle) {
   let source = Buffer.from(bundle).toString('utf8');
-  const replay = source.match(/if \(supportsAcpResume\(init\)\) \{\n +if \(init\.agentCapabilities\?\.loadSession === true\) \{[\s\S]*?await replay\.close\(\);\n +\}\n +\}/);
-  if (!replay) throw Error('Review ACP session restoration');
   for (const [from, to] of [
     ['const status = step?.status;', 'const status = step?.status === "done" ? "completed" : step?.status;'],
     ['controls.initialize(), tasks.initialize()', 'controls.initialize(deps.target.kind !== "resume"), tasks.initialize()'],
@@ -204,14 +202,6 @@ function credentialStoreFiles(home = dshHomeDir()) {
     ['var fileClaudeChannelTokens = fileChannelTokens;\n', ''],
     ['const files = credentialStoreFiles(home);\n  const filesFor = (ref) => ref.startsWith("CHANNEL_") ? [path] : files;', 'const filesFor = () => [path];'],
     ['return openClaudeSession({\n      sdk,', 'return openClaudeSession({\n      sdk: host.configureClaudeSdk?.(sdk) ?? sdk,'],
-    ['const initialLaunch = { ...selectedLaunch, env: snapshotLaunchEnv(selectedLaunch.env) };',
-      `const initialLaunch = { ...selectedLaunch, env: snapshotLaunchEnv(selectedLaunch.env) };
-  const sharedAcp = await host.sharedAcp?.(initialLaunch, AcpConnection);`],
-    ['const startConnection = (next) => {\n    const agent = new AcpConnection(next, {',
-      `const startConnection = (next) => {
-    const connect = sharedAcp && next === initialLaunch ? sharedAcp : handlers => new AcpConnection(next, handlers);
-    const agent = connect({`],
-    [replay[0], 'if (init.agentCapabilities?.loadSession !== true && supportsAcpResume(init)) {'],
     ['const resolved = located.executablePath;\n      let version;',
       'const resolved = located.executablePath;\n      let version, delayed;'],
     ['if (probe.failed === true || probe.timedOut === true || probe.errorCode !== void 0 || failedExit) {',

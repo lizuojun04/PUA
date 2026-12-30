@@ -201,7 +201,7 @@ function fixture(t, { realAcp = false, gatewayOpts } = {}) {
     }))
     : [
       { key: 'agy', label: 'Antigravity', command: 'agy', args: ['acp'] },
-      { key: 'pi', label: 'Pi', command: 'pi-acp', args: [] },
+      { key: 'pi', label: 'Pi', command: 'pi', args: [] },
       { key: 'opencode', label: 'OpenCode', command: 'opencode', args: ['acp'] },
     ];
 
@@ -216,7 +216,7 @@ function fixture(t, { realAcp = false, gatewayOpts } = {}) {
         claudeBackend: mockNative('claude'),
         codexBackend: mockNative('codex'),
         ACP_PRESETS: presets,
-        ...(realAcp ? {} : { createAcpBackend: spec => mockNative(`acp:${spec.key}`) }),
+        ...(realAcp ? {} : { createAcpBackend: spec => mockNative(spec.key) }),
       }),
     });
     hubs.push(hub);
@@ -238,7 +238,7 @@ function fixture(t, { realAcp = false, gatewayOpts } = {}) {
   return {
     root, home, piDir, codexHome, xdgData, dataRoot, script, records, hub, gw, openedNative, makeHub,
     calls: () => (existsSync(records) ? readFileSync(records, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []),
-    native: (id, dr = dataRoot) => json(join(dr, 'backends', id.replace(':', '-'), id === 'acp:agy' ? 'api-keys.json' : 'channels.json')),
+    native: (id, dr = dataRoot) => json(join(dr, 'backends', id.replace(':', '-'), id === 'agy' ? 'api-keys.json' : 'channels.json')),
     piAuth: () => json(join(piDir, 'auth.json')) ?? {},
     piModels: () => json(join(piDir, 'models.json'))?.providers ?? {},
     token: ref => vendor.fileChannelTokens(join(dataRoot, 'credentials')).read(ref),
@@ -255,10 +255,10 @@ test('oauth-detect probes local OAuth independently and is never masked by activ
   const f = fixture(t);
 
   assert.equal(detectOAuth('codex', { home: f.home, env: process.env }).status, 'missing');
-  assert.equal(detectOAuth('acp:pi', { home: f.home, env: process.env }).status, 'missing');
-  assert.equal(detectOAuth('acp:opencode', { home: f.home, env: process.env }).status, 'missing');
-  assert.equal(detectOAuth('acp:agy', { home: f.home, env: process.env }).status, 'unknown');
-  assert.equal(detectOAuth('acp:agy', { home: f.home, env: process.env, cachedStatus: 'ok' }).status, 'ok');
+  assert.equal(detectOAuth('pi', { home: f.home, env: process.env }).status, 'missing');
+  assert.equal(detectOAuth('opencode', { home: f.home, env: process.env }).status, 'missing');
+  assert.equal(detectOAuth('agy', { home: f.home, env: process.env }).status, 'unknown');
+  assert.equal(detectOAuth('agy', { home: f.home, env: process.env, cachedStatus: 'ok' }).status, 'ok');
   assert.equal(detectOAuth('claude', { home: f.home, env: process.env, platform: 'linux' }).status, 'missing');
 
   mkdirSync(join(f.home, '.claude'), { recursive: true });
@@ -279,16 +279,16 @@ test('oauth-detect probes local OAuth independently and is never masked by activ
   });
   assert.equal(saved.ok, true);
   assert.equal(saved.result.channel.transport, 'gateway');
-  assert.deepEqual(saved.result.channel.fits, ['claude', 'codex', 'acp:agy', 'acp:pi', 'acp:opencode']);
+  assert.deepEqual(saved.result.channel.fits, ['claude', 'codex', 'agy', 'pi', 'opencode']);
 
-  for (const backend of ['claude', 'codex', 'acp:opencode']) {
+  for (const backend of ['claude', 'codex', 'opencode']) {
     const used = await f.run({ op: 'channel-use', channelId: 'unified-relay', backend, on: true });
     assert.equal(used.ok, true, backend);
   }
 
   const listed = (await f.run({ op: 'channels' })).result;
   const byBackend = Object.fromEntries(listed.targets.map(row => [row.backend, row]));
-  for (const id of ['claude', 'codex', 'acp:pi', 'acp:opencode']) {
+  for (const id of ['claude', 'codex', 'pi', 'opencode']) {
     assert.equal(byBackend[id].oauth, 'ok', `${id} oauth must stay visible even while channel is active`);
   }
   assert.equal(byBackend.claude.active, 'unified-relay');
@@ -307,7 +307,7 @@ test('oauth-detect probes local OAuth independently and is never masked by activ
   });
 });
 
-test('acp:agy injects custom GOOGLE_GEMINI_BASE_URL, cleans agy-auth.json on unbind, and keeps parent key when inactive', { timeout: 20_000 }, async t => {
+test('agy injects custom GOOGLE_GEMINI_BASE_URL, cleans agy-auth.json on unbind, and keeps parent key when inactive', { timeout: 20_000 }, async t => {
   const f = fixture(t, { realAcp: true });
   process.env.GEMINI_API_KEY = PARENT_GEMINI_KEY;
 
@@ -318,10 +318,10 @@ test('acp:agy injects custom GOOGLE_GEMINI_BASE_URL, cleans agy-auth.json on unb
     models: ['gemini-2.5-pro'],
     key: KEY_A,
   });
-  const on = await f.run({ op: 'channel-use', channelId: 'gemini-proxy', backend: 'acp:agy', on: true });
+  const on = await f.run({ op: 'channel-use', channelId: 'gemini-proxy', backend: 'agy', on: true });
   assert.equal(on.ok, true);
 
-  const liveKey = await f.hub.start({ backendId: 'acp:agy', target: { kind: 'create', cwd: f.root } });
+  const liveKey = await f.hub.start({ backendId: 'agy', target: { kind: 'create', cwd: f.root } });
   const newCall = f.calls().filter(c => c.tag === 'agy' && c.method === 'session/new').at(-1);
   assert.equal(newCall.env.GEMINI_API_KEY, KEY_A);
   assert.equal(newCall.env.GOOGLE_GEMINI_BASE_URL, 'https://gemini-proxy.example.com/v1beta');
@@ -335,8 +335,8 @@ test('acp:agy injects custom GOOGLE_GEMINI_BASE_URL, cleans agy-auth.json on unb
     transport: 'gateway',
     key: KEY_B,
   });
-  assert.equal((await f.run({ op: 'channel-use', channelId: 'agy-gateway', backend: 'acp:agy', on: true })).ok, true);
-  const gwKey = await f.hub.start({ backendId: 'acp:agy', target: { kind: 'create', cwd: f.root } });
+  assert.equal((await f.run({ op: 'channel-use', channelId: 'agy-gateway', backend: 'agy', on: true })).ok, true);
+  const gwKey = await f.hub.start({ backendId: 'agy', target: { kind: 'create', cwd: f.root } });
   const gwCall = f.calls().filter(c => c.tag === 'agy' && c.method === 'session/new').at(-1);
   assert.equal(gwCall.env.GEMINI_API_KEY, 'gwloopbacktoken0123456789abcdef');
   const url = new URL(gwCall.env.GOOGLE_GEMINI_BASE_URL);
@@ -351,25 +351,25 @@ test('acp:agy injects custom GOOGLE_GEMINI_BASE_URL, cleans agy-auth.json on unb
   await f.hub.close(gwKey);
   assert.equal(f.gw.resolveRoute(slug), null);
 
-  const agyAuthFile = join(f.dataRoot, 'backends', 'acp-agy', 'agy-auth.json');
+  const agyAuthFile = join(f.dataRoot, 'backends', 'agy', 'agy-auth.json');
   writeFileSync(agyAuthFile, JSON.stringify({ methodId: 'gemini-api-key' }));
 
-  const off = await f.run({ op: 'channel-use', channelId: null, backend: 'acp:agy' });
+  const off = await f.run({ op: 'channel-use', channelId: null, backend: 'agy' });
   assert.equal(off.ok, true);
   assert.equal(existsSync(agyAuthFile), false, 'gemini-api-key residue must be removed on unbind');
 
   writeFileSync(agyAuthFile, JSON.stringify({ methodId: 'oauth-personal' }));
-  await f.run({ op: 'channel-use', channelId: null, backend: 'acp:agy' });
+  await f.run({ op: 'channel-use', channelId: null, backend: 'agy' });
   assert.equal(existsSync(agyAuthFile), true, 'oauth-personal must be preserved');
 
-  const key2 = await f.hub.start({ backendId: 'acp:agy', target: { kind: 'create', cwd: f.root } });
+  const key2 = await f.hub.start({ backendId: 'agy', target: { kind: 'create', cwd: f.root } });
   const afterOff = f.calls().filter(c => c.tag === 'agy' && c.method === 'session/new').at(-1);
   assert.equal(afterOff.env.GEMINI_API_KEY, PARENT_GEMINI_KEY);
   assert.equal(afterOff.env.GOOGLE_GEMINI_BASE_URL, undefined);
   await f.hub.close(key2);
 });
 
-test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/restores OAuth for modelProvider-only channels', async t => {
+test('pi preserves OAuth in gateway mode (loopback token only) and backs up/restores OAuth for modelProvider-only channels', async t => {
   const f = fixture(t);
   writeFileSync(join(f.piDir, 'auth.json'), JSON.stringify({ anthropic: { type: 'oauth', access: 'oauth-secret-token' } }));
   writeFileSync(join(f.piDir, 'models.json'), JSON.stringify({
@@ -385,7 +385,7 @@ test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/
     transport: 'gateway',
     key: KEY_A,
   });
-  assert.equal((await f.run({ op: 'channel-use', channelId: 'pi-gateway', backend: 'acp:pi', on: true })).ok, true);
+  assert.equal((await f.run({ op: 'channel-use', channelId: 'pi-gateway', backend: 'pi', on: true })).ok, true);
   assert.deepEqual(f.piAuth(), { anthropic: { type: 'oauth', access: 'oauth-secret-token' } }, 'auth.json OAuth untouched');
   const models = f.piModels();
   assert.ok(models.ollama, 'existing user provider preserved');
@@ -393,13 +393,13 @@ test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/
   assert.equal(models['pua-pi-gateway'].apiKey, 'gwloopbacktoken0123456789abcdef', 'only loopback token on disk');
   assert.notEqual(models['pua-pi-gateway'].apiKey, KEY_A);
   assert.match(models['pua-pi-gateway'].baseUrl, /^http:\/\/127\.0\.0\.1:43210\/gw\/c-[0-9a-f]{8}\/v1$/);
-  const piSlug = channelHomeSlug('acp:pi:pi-gateway');
+  const piSlug = channelHomeSlug('pi:pi-gateway');
   const resolved = f.gw.resolveRoute(piSlug);
-  assert.equal(resolved.backendId, 'acp:pi');
+  assert.equal(resolved.backendId, 'pi');
   assert.equal(resolved.token, KEY_A);
-  await f.run({ op: 'channel-use', channelId: 'pi-gateway', backend: 'acp:pi', on: false });
+  await f.run({ op: 'channel-use', channelId: 'pi-gateway', backend: 'pi', on: false });
 
-  const piDataDir = join(f.dataRoot, 'backends', 'acp-pi');
+  const piDataDir = join(f.dataRoot, 'backends', 'pi');
   const legacyBackupFile = join(piDataDir, 'oauth-backup.json');
   const backupRef = piOAuthBackupRef(piDataDir, 'anthropic');
   await f.run({
@@ -409,12 +409,12 @@ test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/
     modelProvider: 'anthropic',
     key: KEY_B,
   });
-  assert.equal((await f.run({ op: 'channel-use', channelId: 'pi-anthropic-direct', backend: 'acp:pi', on: true })).ok, true);
+  assert.equal((await f.run({ op: 'channel-use', channelId: 'pi-anthropic-direct', backend: 'pi', on: true })).ok, true);
   assert.deepEqual(f.piAuth().anthropic, { type: 'api_key', key: KEY_B });
   assert.equal(existsSync(legacyBackupFile), false, 'OAuth backup must never be written to plaintext oauth-backup.json');
   assert.deepEqual(JSON.parse(f.token(backupRef)), { type: 'oauth', access: 'oauth-secret-token' });
-  assert.equal(detectOAuth('acp:pi', { home: f.home, env: process.env, dataDir: piDataDir }).status, 'ok');
-  await f.run({ op: 'channel-use', channelId: 'pi-anthropic-direct', backend: 'acp:pi', on: false });
+  assert.equal(detectOAuth('pi', { home: f.home, env: process.env, dataDir: piDataDir }).status, 'ok');
+  await f.run({ op: 'channel-use', channelId: 'pi-anthropic-direct', backend: 'pi', on: false });
   assert.deepEqual(f.piAuth().anthropic, { type: 'oauth', access: 'oauth-secret-token' });
   assert.equal(f.token(backupRef), undefined, 'backup credential ref must be erased after restore');
   assert.equal(existsSync(legacyBackupFile), false);
@@ -428,13 +428,13 @@ test('acp:pi preserves OAuth in gateway mode (loopback token only) and backs up/
     modelProvider: 'deepseek',
     key: KEY_B,
   });
-  assert.equal((await f.run({ op: 'channel-use', channelId: 'pi-deepseek-direct', backend: 'acp:pi', on: true })).ok, true);
-  await f.run({ op: 'channel-use', channelId: 'pi-deepseek-direct', backend: 'acp:pi', on: false });
+  assert.equal((await f.run({ op: 'channel-use', channelId: 'pi-deepseek-direct', backend: 'pi', on: true })).ok, true);
+  await f.run({ op: 'channel-use', channelId: 'pi-deepseek-direct', backend: 'pi', on: false });
   assert.equal(f.piAuth().deepseek, undefined);
   assert.equal(existsSync(legacyBackupFile), true);
 });
 
-test('acp:opencode and acp:custom-* inject isolated env/config/args without touching user OAuth', { timeout: 25_000 }, async t => {
+test('opencode and custom-* inject isolated env/config/args without touching user OAuth', { timeout: 25_000 }, async t => {
   const f = fixture(t, { realAcp: true });
   const customRow = await f.hub.addCustomAgent({
     label: 'My Custom ACP',
@@ -456,8 +456,8 @@ test('acp:opencode and acp:custom-* inject isolated env/config/args without touc
     key: KEY_A,
   });
 
-  await f.run({ op: 'channel-use', channelId: 'multi-relay', backend: 'acp:opencode', on: true });
-  const kOpenCode = await f.hub.start({ backendId: 'acp:opencode', target: { kind: 'create', cwd: f.root } });
+  await f.run({ op: 'channel-use', channelId: 'multi-relay', backend: 'opencode', on: true });
+  const kOpenCode = await f.hub.start({ backendId: 'opencode', target: { kind: 'create', cwd: f.root } });
   const ocCall = f.calls().filter(c => c.tag === 'opencode' && c.method === 'session/new').at(-1);
   assert.equal(ocCall.env.PUA_OPENCODE_API_KEY, KEY_A);
   assert.ok(ocCall.env.OPENCODE_CONFIG.endsWith('opencode.json'));
@@ -650,7 +650,7 @@ test('P1-1 regression: after hub restart, list({refresh:true}) never leaks real 
     transport: 'gateway',
     key: KEY_A,
   });
-  for (const backend of ['acp:agy', 'acp:opencode']) {
+  for (const backend of ['agy', 'opencode']) {
     assert.equal((await f.run({ op: 'channel-use', channelId: 'anthropic-gw', backend, on: true })).ok, true, backend);
   }
   const opencodeFile = join(f.dataRoot, 'channel-homes', 'opencode', 'opencode.json');
@@ -675,14 +675,14 @@ test('P1-1 regression: after hub restart, list({refresh:true}) never leaks real 
   assert.equal(opencodeAfterList.provider['pua-anthropic-gw'].npm, '@ai-sdk/openai-compatible');
   assert.equal(hub2.gatewayStatus().running, false, 'list() alone does not start gateway');
 
-  await hub2.sessions('acp:opencode');
+  await hub2.sessions('opencode');
   assert.equal(hub2.gatewayStatus().running, true);
   assert.equal(hub2.gatewayStatus().port, 55111);
   const opencodeSynced = JSON.parse(readFileSync(opencodeFile, 'utf8'));
   assert.equal(opencodeSynced.provider['pua-anthropic-gw'].options.baseURL, 'http://127.0.0.1:55111/gw/opencode/v1');
 });
 
-test('P1-2 regression: acp:pi with both direct and gateway channels still starts gateway and refreshes models.json after restart', async t => {
+test('P1-2 regression: pi with both direct and gateway channels still starts gateway and refreshes models.json after restart', async t => {
   const f = fixture(t);
   await f.run({
     op: 'channel-save',
@@ -699,13 +699,13 @@ test('P1-2 regression: acp:pi with both direct and gateway channels still starts
     transport: 'gateway',
     key: KEY_B,
   });
-  assert.equal((await f.run({ op: 'channel-use', channelId: 'aaa-direct', backend: 'acp:pi', on: true })).ok, true);
-  assert.equal((await f.run({ op: 'channel-use', channelId: 'zzz-gateway', backend: 'acp:pi', on: true })).ok, true);
+  assert.equal((await f.run({ op: 'channel-use', channelId: 'aaa-direct', backend: 'pi', on: true })).ok, true);
+  assert.equal((await f.run({ op: 'channel-use', channelId: 'zzz-gateway', backend: 'pi', on: true })).ok, true);
   assert.match(f.piModels()['pua-zzz-gateway'].baseUrl, /:43210\/gw\//);
 
   const gw2 = createMockGatewayModule({ port: 56222, token: 'newpitoken00112233445566778899aa' });
   const hub2 = f.makeHub(f.dataRoot, gw2);
-  await hub2.start({ backendId: 'acp:pi', target: { kind: 'create', cwd: f.root } });
+  await hub2.start({ backendId: 'pi', target: { kind: 'create', cwd: f.root } });
   assert.equal(hub2.gatewayStatus().running, true);
   assert.equal(hub2.gatewayStatus().port, 56222);
   const models = f.piModels();
@@ -727,7 +727,7 @@ test('P2-6 & P2-7 regressions: missing-key channel refuses activation cleanly, a
   const listed = (await f.run({ op: 'channels' })).result.channels.find(c => c.id === 'lost-key');
   assert.equal(listed.hasKey, false);
 
-  for (const backend of ['claude', 'acp:pi']) {
+  for (const backend of ['claude', 'pi']) {
     const res = await f.run({ op: 'channel-use', channelId: 'lost-key', backend, on: true });
     assert.equal(res.ok, false, `${backend} must reject missing-key activation`);
     assert.equal(res.error.code, 'missing-key', `${backend} error code`);

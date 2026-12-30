@@ -10,11 +10,11 @@ function fixture(t, preview) {
   const root = mkdtempSync(join(tmpdir(), 'agent-preview-'));
   const calls = [];
   const backend = id => ({
-    id, descriptor: { label: id },
+    key: id, id, descriptor: { label: id },
     async detect() { return { installed: true }; },
     async open() { throw new Error('a preview must not open a session'); },
   });
-  const [claude, codex, saved] = ['claude', 'codex', 'acp:saved'].map(backend);
+  const [claude, codex, saved] = ['claude', 'codex', 'saved'].map(backend);
   claude.catalog = { async list() { return []; }, async preview(...args) { calls.push(args); return preview(...args); } };
   saved.catalog = { async list() { return []; } };
   const hub = new AgentHub({ dataRoot: root, load: async () => ({ claudeBackend: claude, codexBackend: codex, ACP_PRESETS: [saved], createAcpBackend: spec => spec }) });
@@ -49,7 +49,7 @@ test('a session that cannot be read is null, an empty one is an empty list', asy
 test('preview rejects what it cannot serve before reading anything', async t => {
   const { calls, ops } = fixture(t, async () => ({ events: [], hasEarlier: false }));
   const code = promise => promise.then(() => 'ok', error => error.code);
-  assert.equal(await code(ops.preview({ backend: 'acp:saved', sessionId: 's1' })), 'unsupported');
+  assert.equal(await code(ops.preview({ backend: 'saved', sessionId: 's1' })), 'unsupported');
   assert.equal(await code(ops.preview({ backend: 'codex', sessionId: 's1' })), 'unsupported');
   assert.equal(await code(ops.preview({ backend: 'nope', sessionId: 's1' })), 'unknown-backend');
   assert.equal(await code(ops.preview({ backend: 'claude' })), 'bad-request');

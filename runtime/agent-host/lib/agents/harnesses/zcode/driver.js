@@ -1,4 +1,5 @@
-import { join } from 'node:path';
+import { hostCommand, launchableFromFile, linkChallenge } from '../../login-process.js';
+import { dirname, join } from 'node:path';
 import { rmSync } from 'node:fs';
 import { writeJson } from '../../channel-files.js';
 
@@ -24,3 +25,18 @@ export function environment({ isGateway, gatewayEndpoint, channel, primaryModel,
   } });
   return { ...extra, ZCODE_HOME: home };
 }
+
+const browser = linkChallenge(['chat.z.ai']);
+export const login = {
+  view: { backend: 'zcode', method: 'browser', command: 'zcode login --oauth --no-browser', login: true },
+  executable: ['zcode', 'ZCode'],
+  resolve(options) {
+    const sibling = options.overridePath && launchableFromFile(join(dirname(options.overridePath), 'zcode'));
+    return sibling || hostCommand('zcode', 'ZCode', { ...options, overridePath: undefined });
+  },
+  args: ['login', '--oauth', '--no-browser'], stdin: 'ignore',
+  challenge(output) {
+    const found = browser(output);
+    return found && { url: found.url };
+  },
+};

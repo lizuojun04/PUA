@@ -7,7 +7,7 @@ export function resolveDshArgs(baseArgs, dataRoot, channel, gatewayEndpoint) {
   const args = [...baseArgs];
   if (!channel) return args;
   const { provider, model } = dshChannelProfile(channel, gatewayEndpoint);
-  const file = join(channelHomeDir(dataRoot, 'acp:dsh'), 'channel.yml');
+  const file = join(channelHomeDir(dataRoot, 'dsh'), 'channel.yml');
   writeJson(file, [
     { id: 'llm-pi-ai', config: { providers: { pua: provider } } },
     { id: 'acp', config: { provider: 'pua', model } },

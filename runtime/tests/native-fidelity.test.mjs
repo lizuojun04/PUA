@@ -139,7 +139,7 @@ test('bundled ACP sends only negotiated attachments, directories and native sess
     ACP_PRESETS: [{ key: 'probe', label: 'Probe', command: process.execPath, args: [agent] }],
   }) });
   t.after(() => hub.dispose());
-  const backendId = 'acp:probe';
+  const backendId = 'probe';
   const key = await hub.start({ backendId, target: { kind: 'create', cwd: dir, additionalDirectories: [tmpdir()] } });
   const caps = await hub.capabilities(key);
   assert.deepEqual(caps.actions, ['rename', 'fork', 'archived', 'delete']);
@@ -230,7 +230,7 @@ test('negotiated ACP controls preserve types, form values and steering without s
   const hub = new AgentHub({dataRoot:dir, load:async()=>({...real, ACP_PRESETS:[
     {key:'probe',label:'Probe',command:process.execPath,args:[script]}]})});
   t.after(()=>hub.dispose());
-  const key = await hub.start({backendId:'acp:probe',target:{kind:'create',cwd:dir}});
+  const key = await hub.start({backendId:'probe',target:{kind:'create',cwd:dir}});
   const caps = await hub.capabilities(key);
   assert.equal(caps.steer,true);
   assert.equal(caps.questions,true);
@@ -281,7 +281,7 @@ test('ZCode exposes only negotiated native goal operations and refreshes after e
     calls.push(action);
     if (action === 'clear') goal = null;
     else if (action !== 'show') goal = { objective: objective ?? goal.objective, status: action === 'pause' ? 'paused' : 'active' };
-    return action === 'show' ? { goal } : {};
+    return { snapshot: { session: { target: goal && { ...goal, targetId: 'id', tokensUsed: 9 } } } };
   } });
   assert.deepEqual(Object.keys(goals), ['get','set','replace','pause','resume','clear']);
   await goals.set('First');
@@ -289,7 +289,9 @@ test('ZCode exposes only negotiated native goal operations and refreshes after e
   await goals.resume();
   await goals.replace('Second');
   await goals.clear();
-  assert.deepEqual(calls, ['show','set','show','pause','show','resume','show','replace','show','clear','show']);
+  assert.deepEqual(calls, ['show','set','pause','resume','replace','clear']);
   assert.deepEqual(events.slice(1).map(e => e.goal?.phase ?? e.operation), ['active','paused','active','active','clear']);
   assert.equal(events.at(-2).goal.objective, 'Second');
+  assert.equal(events.at(-2).goal.id, 'id');
+  assert.equal(events.at(-2).goal.budget.tokensUsed, 9);
 });

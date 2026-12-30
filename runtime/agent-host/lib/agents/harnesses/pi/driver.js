@@ -1,29 +1,17 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { basename, dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { AgentError } from '../../errors.js';
 import { cleanAgentDiagnostic } from '../../diagnostics.js';
-import { hostCommand, launchableFromFile, outputTail, stopOnAbort, unfinished, LOGIN_TIMEOUT_MS, STOP_GRACE_MS, MAX_OUTPUT } from '../../login-process.js';
+import { hostCommand, outputTail, stopOnAbort, unfinished, LOGIN_TIMEOUT_MS, STOP_GRACE_MS, MAX_OUTPUT } from '../../login-process.js';
 
-const PI = { backend: 'acp:pi', method: 'providers', command: 'pi auth login', login: true };
+const PI = { backend: 'pi', method: 'providers', command: 'pi auth login', login: true };
 const PI_HELPER = fileURLToPath(new URL('../../pi-auth.js', import.meta.url));
 const PI_OWNED = 'pua-';
 const PI_LIST_TIMEOUT_MS = 30_000;
 const PI_LINE_MAX = 1 << 20;
-function resolve(options) {
-    if (options.overridePath) {
-      const base = basename(options.overridePath).toLowerCase();
-      if (/^pi-acp(?:\.(?:[cm]?js))?$/.test(base)) {
-        const dir = dirname(options.overridePath);
-        const resolved = launchableFromFile(join(dir, 'pi'));
-        if (resolved) return resolved;
-        return hostCommand('pi', 'pi', { ...options, overridePath: undefined });
-      }
-    }
-    return hostCommand('pi', 'pi', options);
-}
+const resolve = options => hostCommand('pi', 'pi', options);
 function readLines(stream, read) {
   let rest = '';
   stream.setEncoding('utf8').on('data', text => {
@@ -75,9 +63,9 @@ class ProviderAuth {
   _piAsksMore = new Set();
   constructor(context) { Object.assign(this, context); }
   async auth(action, loginId, code, provider, type) {
-    const entry = resolve(this._options('acp:pi')).at(-1);
+    const entry = resolve(this._options('pi')).at(-1);
     if (loginId !== undefined || action === 'submit' || action === 'cancel') {
-      const job = this._jobs.get('acp:pi');
+      const job = this._jobs.get('pi');
       if (job === undefined || job.id !== loginId) throw new AgentError('auth-flow-not-found', 'this login is no longer current');
       if (action === 'submit') await this._piAnswer(job, code);
       if (action === 'cancel' && job.state === 'waiting') await this._piCancel(job);
@@ -85,7 +73,7 @@ class ProviderAuth {
     }
     if (action === 'status') {
       this._piList = await this._piListing(entry);
-      const running = this._jobs.get('acp:pi');
+      const running = this._jobs.get('pi');
       return piView(this._piList, unfinished(running) ? running : undefined);
     }
     if (!provider) throw new AgentError('bad-request', 'provider is required');
@@ -93,17 +81,17 @@ class ProviderAuth {
       const line = await this._piRun(entry, ['logout', provider]);
       this._piList = await this._piListing(entry);
       if (!line.done) throw new AgentError('auth-command-failed', cleanAgentDiagnostic(String(line.error ?? 'pi did not sign out')));
-      this._onComplete?.('acp:pi');
+      this._onComplete?.('pi');
       return piView(this._piList);
     }
-    if (unfinished(this._jobs.get('acp:pi'))) throw new AgentError('auth-busy', 'acp:pi is already signing in');
+    if (unfinished(this._jobs.get('pi'))) throw new AgentError('auth-busy', 'pi is already signing in');
     this._piList = await this._piListing(entry);
     if (this._piList.auth === 'unknown') throw new AgentError('auth-command-failed', 'pi\'s SDK could not be loaded on this host');
     const offered = this._piList.providers.find(row => row.id === provider);
     if (offered === undefined) throw new AgentError('unknown-provider', `pi has no sign-in for ${provider}`);
     const method = type ?? (offered.signIn ? 'oauth' : 'api_key');
     if (!(method === 'oauth' ? offered.signIn : offered.apiKey)) throw new AgentError('bad-request', `${provider} has no ${method} login`);
-    if (unfinished(this._jobs.get('acp:pi'))) throw new AgentError('auth-busy', 'acp:pi is already signing in');
+    if (unfinished(this._jobs.get('pi'))) throw new AgentError('auth-busy', 'pi is already signing in');
     const job = this._piStart(entry, provider, method);
     await Promise.race([job.step, job.done]);
     return piView(this._piList, job);
@@ -119,15 +107,15 @@ class ProviderAuth {
 
   async piKeyProviders() {
     let entry;
-    try { entry = resolve(this._options('acp:pi')).at(-1); } catch { return undefined; }
+    try { entry = resolve(this._options('pi')).at(-1); } catch { return undefined; }
     this._piList ??= await this._piListing(entry);
     if (this._piList.auth === 'unknown') return undefined;
     return new Set(this._piList.providers.filter(row => row.apiKey && !this._piAsksMore.has(row.id)).map(row => row.id));
   }
 
   async piApiKey(provider, key) {
-    const entry = resolve(this._options('acp:pi')).at(-1);
-    if (unfinished(this._jobs.get('acp:pi'))) throw new AgentError('auth-busy', 'acp:pi is already signing in');
+    const entry = resolve(this._options('pi')).at(-1);
+    if (unfinished(this._jobs.get('pi'))) throw new AgentError('auth-busy', 'pi is already signing in');
     const job = this._piStart(entry, provider, 'api_key');
     await Promise.race([job.step, job.done]);
     if (job.prompt?.type === 'secret') await this._piAnswer(job, key);
@@ -159,8 +147,8 @@ class ProviderAuth {
   }
 
   _piStart(entry, provider, type) {
-    const job = { id: randomUUID(), backend: 'acp:pi', provider, state: 'waiting', secrets: [] };
-    this._jobs.set('acp:pi', job);
+    const job = { id: randomUUID(), backend: 'pi', provider, state: 'waiting', secrets: [] };
+    this._jobs.set('pi', job);
     const child = spawn(process.execPath, [PI_HELPER, entry, 'login', provider, type],
       { detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
     job.child = child;
@@ -194,7 +182,7 @@ class ProviderAuth {
         delete job.secrets;
         if (job.state === 'done') {
           this._piList = await this._piListing(entry);
-          this._onComplete?.('acp:pi');
+          this._onComplete?.('pi');
         }
         resolve();
       });

@@ -138,7 +138,7 @@ void main() {
     expect(broken.cliFound, isTrue);
 
     final checking = AgentBackendInfo.fromJson({
-      'id': 'acp:kimi',
+      'id': 'kimi',
       'label': 'Kimi Code',
       'kind': 'acp',
       'installed': false,

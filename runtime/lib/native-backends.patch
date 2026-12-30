@@ -36,6 +36,24 @@ index 3b6832f8a..875bc1c22 100644
 -}
 -
  // Keep explicit choices for a conversation across process changes, newest last.
+diff --git a/src/backends/acp/auth.ts b/src/backends/acp/auth.ts
+index 3b1b3396a..bef348716 100644
+--- a/src/backends/acp/auth.ts
++++ b/src/backends/acp/auth.ts
+@@ -41,2 +41,3 @@ export function createAcpAuth(advertised: readonly AcpAuthMethod[] | undefined,
+   interactive?: boolean
++  status?(): Promise<{ lines: string[] }>
+   logout?(): Promise<void>
+@@ -45,3 +46,3 @@ export function createAcpAuth(advertised: readonly AcpAuthMethod[] | undefined,
+   const methods = acpAuthMethods(advertised)
+-  if (methods.length === 0 && context.logout === undefined) return undefined
++  if (methods.length === 0 && context.logout === undefined && !context.status) return undefined
+   const supported = methods.filter(supportsAcpAuthenticate)
+@@ -136,3 +137,3 @@ export function createAcpAuth(advertised: readonly AcpAuthMethod[] | undefined,
+   const capability: NonNullable<SessionCapabilities['auth']> = {
+-    status: () => Promise.resolve({ lines: [text(state === 'required' ? 'auth-required' : state === 'completed' ? 'auth-completed' : 'auth-unknown'), ...(external.length === 0 ? [] : [externalText()])] }),
++    status: () => context.status?.() ?? Promise.resolve({ lines: [text(state === 'required' ? 'auth-required' : state === 'completed' ? 'auth-completed' : 'auth-unknown'), ...(external.length === 0 ? [] : [externalText()])] }),
+     ...(methods.length === 0 ? {} : { login: () => login().then(() => undefined) }),
 diff --git a/src/backends/acp/backend.ts b/src/backends/acp/backend.ts
 index 0c05882ef..f90184558 100644
 --- a/src/backends/acp/backend.ts
@@ -50,7 +68,7 @@ index 0c05882ef..f90184558 100644
 +      const session = await openAcpSession(id, launch, target, host, shared)
        // Startup consumers may already hold the catalog. A newer detect/open
 diff --git a/src/backends/acp/catalog.ts b/src/backends/acp/catalog.ts
-index 917d34023..3cf30f13d 100644
+index 917d34023..b47129d35 100644
 --- a/src/backends/acp/catalog.ts
 +++ b/src/backends/acp/catalog.ts
 @@ -83,2 +83,4 @@ function sessionSummary(value: unknown, backendId: string): SessionSummary | und
@@ -58,15 +76,23 @@ index 917d34023..3cf30f13d 100644
 +    ...(typeof row.archived === 'boolean' && { archived: row.archived }),
 +    ...(Array.isArray(row.additionalDirectories) && { additionalDirectories: row.additionalDirectories }),
      backendId,
-@@ -103,2 +105,7 @@ export function createAcpCatalog(backendId: string, getContext: () => AcpCatalog
+@@ -103,2 +105,15 @@ export function createAcpCatalog(backendId: string, getContext: () => AcpCatalog
    return {
++    async inspect(read) {
++      const { launch, host, discovery } = getContext()
++      return withAcpAgent(launch, host, async (connection, init, signal) => {
++        discovery.init = init
++        return read(init, (method, params) => connection.request(method, params, undefined, undefined, signal))
++      })
++    },
 +    actions() {
 +      const supported = getContext()?.discovery.init?.agentCapabilities?.sessionCapabilities
-+      return { fork: !!supported?.fork, delete: !!supported?.delete, archive: !!supported?.archive,
-+        rename: !!supported?.title, additionalDirectories: !!supported?.additionalDirectories }
++      const extra = getContext()?.discovery.sessionOperations
++      return { fork: !!supported?.fork || !!extra?.fork, delete: !!supported?.delete || !!extra?.delete, archive: !!supported?.archive || !!extra?.archive,
++        rename: !!supported?.title || !!extra?.rename, additionalDirectories: !!supported?.additionalDirectories }
 +    },
      async list(scope: SessionListScope = {}, onPartial?: (rows: readonly SessionSummary[]) => void) {
-@@ -135,2 +142,3 @@ export function createAcpCatalog(backendId: string, getContext: () => AcpCatalog
+@@ -135,2 +150,3 @@ export function createAcpCatalog(backendId: string, getContext: () => AcpCatalog
            const result = await connection.request<unknown>('session/list', {
 +            ...(init.agentCapabilities?.sessionCapabilities?.archive && { archived: 'include' }),
              ...(cwd === undefined ? {} : { cwd }),
@@ -214,8 +240,76 @@ index b1d352f24..5c9b8e107 100644
 +  private async write(configId: string, value: string | boolean): Promise<void> {
 +    await this.request('session/set_config_option', { configId, value }, result => {
        if (!record(result) || !Array.isArray(result.configOptions)) throw new Error('session/set_config_option returned no configuration snapshot')
+diff --git a/src/backends/acp/rpc.ts b/src/backends/acp/rpc.ts
+index e004fd0f6..a513143de 100644
+--- a/src/backends/acp/rpc.ts
++++ b/src/backends/acp/rpc.ts
+@@ -27,2 +27,3 @@ export class AcpClosedError extends Error {
+ export interface AcpLaunch {
++  readonly ipc?: (child: ChildProcess) => void
+   readonly command: string
+@@ -37,3 +38,3 @@ export interface AcpConnectionHandlers {
+   /** A request from the agent; the resolved value is the result, a throw an error reply. */
+-  request(method: string, params: unknown): Promise<unknown>
++  request(method: string, params: unknown, signal?: AbortSignal): Promise<unknown>
+   /** One stderr line (never parsed). */
+@@ -73,2 +74,3 @@ export class AcpConnection {
+   private readonly pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>()
++  private readonly incoming = new Map<string | number, AbortController>()
+   private nextId = 1
+@@ -84,3 +86,3 @@ export class AcpConnection {
+         env: normalizeEnv(process.env, launch.env),
+-        stdio: ['pipe', 'pipe', 'pipe'],
++        stdio: launch.ipc ? ['pipe', 'pipe', 'pipe', 'ipc'] : ['pipe', 'pipe', 'pipe'],
+         windowsHide: true,
+@@ -92,2 +94,3 @@ export class AcpConnection {
+     }
++    launch.ipc?.(this.child)
+     this.child.stdout?.setEncoding('utf8')
+@@ -113,4 +116,3 @@ export class AcpConnection {
+    * order with notifications. A closed process is not a reply: it reaches
+-   * `handlers.exit` first and only rejects the promise. Aborting only drops
+-   * this local waiter; it neither cancels a session nor closes the process. */
++   * `handlers.exit` first and only rejects the promise. Cancellation is scoped to the request ID. */
+   request<T>(method: string, params: unknown, receive?: (result: T) => void, receiveError?: (error: AcpRpcError) => void, signal?: AbortSignal): Promise<T> {
+@@ -121,3 +123,4 @@ export class AcpConnection {
+       const abort = (): void => {
+-        this.pending.delete(id)
++        if (!this.pending.delete(id)) return
++        this.notify('$/cancel_request', { requestId: id })
+         reject(signal?.reason)
+@@ -237,2 +240,7 @@ export class AcpConnection {
+     if (message.id === undefined) {
++      if (message.method === '$/cancel_request') {
++        const params = message.params as { requestId?: string | number }
++        if (params?.requestId != null) this.incoming.get(params.requestId)?.abort()
++        return
++      }
+       this.handlers.notification(message.method, message.params)
+@@ -241,5 +249,7 @@ export class AcpConnection {
+     const id = message.id
++    const controller = new AbortController()
++    this.incoming.set(id, controller)
+     let answer: Promise<unknown>
+     try {
+-      answer = this.handlers.request(message.method, message.params)
++      answer = this.handlers.request(message.method, message.params, controller.signal)
+     } catch (error) {
+@@ -248,5 +258,5 @@ export class AcpConnection {
+     }
+-    answer.then(
++    answer.finally(() => this.incoming.delete(id)).then(
+       result => this.write({ jsonrpc: '2.0', id, result: result ?? null }),
+-      (error: unknown) => this.write({ jsonrpc: '2.0', id, error: { code: error instanceof AcpRpcError ? error.code : -32603, message: error instanceof Error ? error.message : String(error) } }),
++      (error: unknown) => this.write({ jsonrpc: '2.0', id, error: { code: controller.signal.aborted ? -32800 : error instanceof AcpRpcError ? error.code : -32603, message: error instanceof Error ? error.message : String(error) } }),
+     )
+@@ -261,2 +271,4 @@ export class AcpConnection {
+     this.pending.clear()
++    for (const controller of this.incoming.values()) controller.abort()
++    this.incoming.clear()
+     this.handlers.exit(info)
 diff --git a/src/backends/acp/session.ts b/src/backends/acp/session.ts
-index dfa317213..1bcace216 100644
+index dfa317213..22ecf6f4b 100644
 --- a/src/backends/acp/session.ts
 +++ b/src/backends/acp/session.ts
 @@ -21,4 +21,2 @@ import { AcpConfig, type AcpPickedSettings } from './config.js'
@@ -238,7 +332,7 @@ index dfa317213..1bcace216 100644
 -  let translator = new AcpTranslator(sessionId, paths, agentKey)
 +  let translator = new AcpTranslator(sessionId, paths, host.acp?.todo)
    let commands: readonly CommandInfo[] = []
-@@ -86,5 +84,5 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -86,6 +84,8 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
    let authentication: ReturnType<typeof createAcpAuth>
 -  const agy = agentKey === 'agy'
 -  const savedMethod = agy ? selectedAgyAuth(host, launch) : undefined
@@ -247,12 +341,15 @@ index dfa317213..1bcace216 100644
 +  const savedMethod = auth ? auth.select(host, launch) : undefined
 +  const selectedLaunch = auth ? auth.launch(launch, host, savedMethod) : launch
    const initialLaunch = { ...selectedLaunch, env: snapshotLaunchEnv(selectedLaunch.env) }
-@@ -95,3 +93,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
++  const sharedAcp = await host.sharedAcp?.(initialLaunch, AcpConnection)
++  const dedicated = sharedAcp ? undefined : await host.acp?.prepareSession?.(initialLaunch)
+   const candidates = new Set<AcpConnection>()
+@@ -95,3 +95,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
      if (events.length === 0) return
 -    for (const event of events) if (event.type === 'commands.changed') commands = event.commands
 +    for (const event of events) if (!event.parentCallId && event.type === 'commands.changed') commands = event.commands
      if (!seeded) {
-@@ -113,9 +111,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -113,9 +113,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
      })
 -  }, emit, agy ? {
 -    bypass: agyBypassMode(host),
@@ -264,7 +361,7 @@ index dfa317213..1bcace216 100644
 +  }, emit)
 +  /** Put the conversation's explicit choices back on the new process. */
    const restoreSettings = async (picked?: AcpPickedSettings): Promise<void> => {
-@@ -124,14 +117,50 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -124,14 +119,66 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
      } catch (error) {
 -      emit([{ type: 'notice', level: 'warning', text: acpText(host.locale(), 'agy-settings-restore-failed', { error: errorText(error) }) }])
 +      emit([{ type: 'notice', level: 'warning', text: acpText(host.locale(), auth.settingsError, { error: errorText(error) }) }])
@@ -278,7 +375,8 @@ index dfa317213..1bcace216 100644
 +    external: (running, usage) => {
 +      if (translator.running || external === running || disposed()) return []
 +      external = running
-+      const events = running ? [] : translator.promptEnd({ stopReason: 'end_turn', usage })
++      if (!running) clearCancel()
++      const events = running ? translator.externalStart() : translator.promptEnd({ stopReason: 'end_turn', usage })
 +      if (status !== 'starting' && !permissions.size && !forms?.size) {
 +        status = running ? 'running' : 'idle'
 +        events.push({ type: 'session.status', status })
@@ -294,16 +392,25 @@ index dfa317213..1bcace216 100644
 +  })
 +  let stream = streamForSession()
 +  const starting: [string, unknown][] = []
++  const details = host.acp?.details?.()
++  let replayUpdate
    const notification = (method: string, params: unknown): void => {
 -    if (method !== 'session/update') return
 -    const { sessionId: target, update } = (params ?? {}) as { sessionId?: unknown; update?: AcpSessionUpdate | null }
 -    if (target !== sessionId && sessionId !== '') return
 -    if (typeof update?.sessionUpdate !== 'string') return
 -    emit([...translator.update(update), ...config.update(update)], update.sessionUpdate === 'agent_message_chunk' || update.sessionUpdate === 'agent_thought_chunk' ? 'frame' : 'sync')
++    if (method === 'auth/status_update') {
++      if (params?.state) emit([{ type: 'notice', level: 'info', text: 'Authentication · ' + params.state }])
++      details?.auth(params)
++      return
++    }
 +    if (method === 'elicitation/complete') { forms?.complete(params?.elicitationId); return }
 +    if (!sessionId) { starting.push([method, params]); return }
 +    const { sessionId: target, update } = (params ?? {}) as { sessionId?: string; update?: AcpSessionUpdate }
 +    const own = target === sessionId
++    if (own && method === 'session/update' && replayUpdate) return replayUpdate(update)
++    if (own && method === 'session/update') details?.update(update)
 +    if (!own && !stream?.owns(target) && target !== undefined) return
 +    const events = stream ? stream.update(method, params) : method === 'session/update' && update ? translator.update(update) : []
 +    if (!stream && own && method === 'session/update' && update) events.push(...config.update(update))
@@ -312,17 +419,23 @@ index dfa317213..1bcace216 100644
 
 -  const request = (method: string, params: unknown): Promise<unknown> => {
 +  const forms = host.acp?.forms?.(emit, id => stream?.lane(id))
-+  const request = async (method: string, params: unknown): Promise<unknown> => {
++  const delegates = host.acp?.delegates?.({ cwd, emit, authorize: (params, signal) => request('session/request_permission', params, signal) })
++  const request = async (method: string, params: unknown, signal?: AbortSignal): Promise<unknown> => {
++    if (delegates?.handles(method)) {
++      if (status === 'starting' || status === 'disposed' || (params?.sessionId !== sessionId && !stream?.owns(params?.sessionId)))
++        throw new AcpRpcError(-32602, 'Unavailable session')
++      return delegates.run(method, params, signal)
++    }
 +    if (method === 'elicitation/create' && forms) {
 +      if (status === 'starting' || status === 'disposed' || (params?.sessionId !== sessionId && !stream?.owns(params?.sessionId))) return { action: 'cancel' }
-+      const answer = forms.ask(params)
++      const answer = forms.ask(params, signal)
 +      if (forms.size) setStatus('requires-action')
 +      const response = await answer
 +      if (!forms.size && !permissions.size && status === 'requires-action') setStatus(translator.running || external ? 'running' : 'idle')
 +      return response
 +    }
      if (method !== 'session/request_permission') return Promise.reject(new AcpRpcError(-32601, `${method} is not supported by this client`))
-@@ -140,12 +169,9 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -140,12 +187,19 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
      // approval only belongs here for the session this connection opened.
 -    if (status === 'starting' || status === 'disposed' || asked?.sessionId !== sessionId) return Promise.resolve({ outcome: { outcome: 'cancelled' } })
 -    // Bypass mode: allowed here, once (a standing rule would outlast the mode).
@@ -336,20 +449,44 @@ index dfa317213..1bcace216 100644
        if (event.type !== 'permission.request') return
 -      permissions.set(requestId, { view: event.request, settle: outcome => resolve({ outcome }) })
 -      emit([event])
-+      permissions.set(requestId, { sessionId: asked.sessionId, view: event.request, settle: outcome => resolve({ outcome }) })
++      const cancel = () => {
++        if (!permissions.delete(requestId)) return
++        resolve({ outcome: { outcome: 'cancelled' } })
++        emit([{ type: 'permission.settled', requestId, outcome: 'cancelled' }])
++        if (!forms?.size && !permissions.size && status === 'requires-action') setStatus(translator.running || external ? 'running' : 'idle')
++      }
++      signal?.addEventListener('abort', cancel, { once: true })
++      permissions.set(requestId, { sessionId: asked.sessionId, view: event.request, settle: outcome => {
++        signal?.removeEventListener('abort', cancel)
++        resolve({ outcome })
++      } })
 +      emit([asked.sessionId === sessionId ? event : { ...event, parentCallId: stream.lane(asked.sessionId) }])
        // A subscriber may answer synchronously while the request is emitted.
-@@ -159,2 +185,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
-     const agent = new AcpConnection(next, {
+@@ -158,8 +212,11 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+   const startConnection = (next: AcpLaunch): AcpConnection => {
+-    const agent = new AcpConnection(next, {
++    const connect = sharedAcp && next === initialLaunch ? sharedAcp : handlers => new AcpConnection(host.acp?.sessionLaunch?.(next) ?? next, handlers)
++    const agent = connect({
 +      owns: (id: string) => stream?.owns(id),
 +      elicitation: id => forms?.owns(id),
        notification: (method, params) => { if (connection === agent) notification(method, params) },
-@@ -163,3 +191,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+-      request: (method, params) => connection === agent ? request(method, params)
++      request: (method, params, signal) => connection === agent ? request(method, params, signal)
+         : method === 'session/request_permission' ? Promise.resolve({ outcome: { outcome: 'cancelled' } })
          : Promise.reject(new AcpRpcError(-32601, `${method} is not supported by this client`)),
 -      stderr: line => stderr(agy ? agyAuthStderr(next, line) : line),
 +      stderr: line => stderr(auth ? auth.sanitize(next, line) : line),
        exit(info) {
-@@ -185,7 +213,8 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -169,2 +226,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+         authentication?.dispose()
++        void delegates?.close()
+         if (status === 'disposed') return
+@@ -180,3 +238,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+   }
+-  connection = startConnection(initialLaunch)
++  connection = startConnection(dedicated?.launch ?? initialLaunch)
+
+@@ -185,7 +243,8 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
 
 -  function settleAll(): AgentEvent[] {
 -    const pending = [...permissions]
@@ -361,17 +498,17 @@ index dfa317213..1bcace216 100644
 -    permissions.clear()
 +    for (const [key] of pending) permissions.delete(key)
      return pending.map<AgentEvent>(([requestId, pending]) => {
-@@ -200,3 +229,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -200,3 +259,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
        protocolVersion: ACP_PROTOCOL_VERSION,
 -      clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-+      clientCapabilities: { ...(forms && { elicitation: { form: {}, url: {} } }), ...(stream && { plan: {}, subagents: {} }), session: { configOptions: { boolean: {} }, ...(stream && { notices: {}, compaction: {} }) }, fs: { readTextFile: false, writeTextFile: false }, terminal: false },
++      clientCapabilities: { ...(forms && { elicitation: { form: {}, url: {} } }), ...(stream && { plan: {}, subagents: {} }), session: { configOptions: { boolean: {} }, ...(stream && { notices: {}, compaction: {} }) }, ...(agent === connection && delegates ? delegates.capabilities : { fs: { readTextFile: false, writeTextFile: false }, terminal: false }) },
        clientInfo: { name: 'dsh-agent-backends', version: host.appVersion ?? '0' },
-@@ -207,3 +236,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -207,3 +266,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
    // ACP's stdio server shape; every ACP agent must accept stdio servers.
 -  const mcpServers = (host.mcpServers ?? []).map(server => ({
 +  const mcpServers = (host.acp?.mcp === false ? [] : host.mcpServers ?? []).map(server => ({
      name: server.name,
-@@ -216,4 +245,6 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -216,4 +275,6 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
      discovery.init = init
 -    if (agy && savedMethod === 'gemini-api-key') {
 -      requireAgyAuthMethod(init, savedMethod)
@@ -380,10 +517,11 @@ index dfa317213..1bcace216 100644
 +    if (auth?.shouldAuthenticate(savedMethod)) {
 +      auth.require(init, savedMethod)
        await withTimeout(connection.request('authenticate', { methodId: savedMethod }), SETUP_TIMEOUT_MS, 'authenticate')
-@@ -221,5 +252,8 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -221,5 +282,9 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
      if (target.kind === 'create') {
 -      await withTimeout(connection.request<AcpSessionState>('session/new', { cwd: target.cwd, mcpServers }, state => {
-+      await withTimeout(connection.request<AcpSessionState>('session/new', { cwd: target.cwd, mcpServers, additionalDirectories: target.additionalDirectories }, state => {
++      if (target.configOptions && !init.agentCapabilities?.sessionCapabilities?.options) throw new Error('This agent does not accept initial session options')
++      await withTimeout(connection.request<AcpSessionState>('session/new', { cwd: target.cwd, mcpServers, additionalDirectories: target.additionalDirectories, configOptions: target.configOptions }, state => {
          sessionId = typeof state.sessionId === 'string' ? state.sessionId : ''
 -        translator = new AcpTranslator(sessionId, paths, agentKey)
 +        translator = new AcpTranslator(sessionId, paths, host.acp?.todo)
@@ -391,42 +529,44 @@ index dfa317213..1bcace216 100644
 +        if (sessionId) for (const [method, params] of starting.splice(0)) notification(method, params)
 +        stateSnapshot = state
          emit(config.seed(state))
-@@ -227,12 +261,15 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -227,19 +292,14 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
      } else {
 -      const params = { sessionId: target.sessionId, cwd: target.cwd ?? host.cwd, mcpServers }
 +      const params = { sessionId: target.sessionId, cwd: target.cwd ?? host.cwd, mcpServers, additionalDirectories: target.additionalDirectories }
        // Replay ends, and the setup state applies, where the response arrives:
        // after the replayed updates and before any later notification.
 -      const loaded = (state: AcpSessionState): void => emit([...translator.replayEnd(), ...config.seed(state)])
+-      if (supportsAcpResume(init)) {
+-        if (init.agentCapabilities?.loadSession === true) {
+-          const replay = new AcpConnection(initialLaunch, { notification, request, stderr: line => stderr(agy ? agyAuthStderr(initialLaunch, line) : line), exit() {} })
+-          try {
+-            await initialize(replay)
+-            if (agy && savedMethod === 'gemini-api-key') await withTimeout(replay.request('authenticate', { methodId: savedMethod }), SETUP_TIMEOUT_MS, 'authenticate')
+-            await withTimeout(replay.request('session/load', params, loaded), SETUP_TIMEOUT_MS, 'session/load')
+-          } finally {
+-            await replay.close()
+-          }
+-        }
+-        // Fields the resume answer omits keep what the load (and later updates) set.
+-        await withTimeout(connection.request<AcpSessionState>('session/resume', params, state => emit(config.seed(state))), SETUP_TIMEOUT_MS, 'session/resume')
 +      const loaded = (state: AcpSessionState): void => {
 +        stateSnapshot = state
 +        emit([...translator.replayEnd(), ...stream?.finish() ?? [], ...config.seed(state)])
 +      }
-       if (supportsAcpResume(init)) {
-         if (init.agentCapabilities?.loadSession === true) {
--          const replay = new AcpConnection(initialLaunch, { notification, request, stderr: line => stderr(agy ? agyAuthStderr(initialLaunch, line) : line), exit() {} })
-+          const replay = new AcpConnection(initialLaunch, { notification, request, stderr: line => stderr(auth ? auth.sanitize(initialLaunch, line) : line), exit() {} })
-           try {
-             await initialize(replay)
--            if (agy && savedMethod === 'gemini-api-key') await withTimeout(replay.request('authenticate', { methodId: savedMethod }), SETUP_TIMEOUT_MS, 'authenticate')
-+            if (auth?.shouldAuthenticate(savedMethod)) await withTimeout(replay.request('authenticate', { methodId: savedMethod }), SETUP_TIMEOUT_MS, 'authenticate')
-             await withTimeout(replay.request('session/load', params, loaded), SETUP_TIMEOUT_MS, 'session/load')
-@@ -243,3 +280,6 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
-         // Fields the resume answer omits keep what the load (and later updates) set.
--        await withTimeout(connection.request<AcpSessionState>('session/resume', params, state => emit(config.seed(state))), SETUP_TIMEOUT_MS, 'session/resume')
++      if (init.agentCapabilities?.loadSession !== true && supportsAcpResume(init)) {
 +        await withTimeout(connection.request<AcpSessionState>('session/resume', params, state => {
 +          stateSnapshot = { ...stateSnapshot, ...state }
 +          emit(config.seed(state))
 +        }), SETUP_TIMEOUT_MS, 'session/resume')
        } else {
-@@ -251,4 +291,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -251,4 +311,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
      await connection.close()
 -    if (isAcpAuthRequired(error)) throw new Error(acpText(host.locale(), agy ? 'agy-open-required' : 'auth-open-required'))
 -    if (agy && error instanceof Error) throw new Error(agyAuthStderr(initialLaunch, error.message))
 +    if (isAcpAuthRequired(error)) throw new Error(acpText(host.locale(), auth?.openError ?? 'auth-open-required'))
 +    if (auth && error instanceof Error) throw new Error(auth.sanitize(initialLaunch, error.message))
      throw error
-@@ -259,14 +299,9 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -259,14 +319,9 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
    }
 -  if (agy && target.kind === 'resume') {
 -    await restoreSettings(pickedAgySettings(host, sessionId))
@@ -444,41 +584,49 @@ index dfa317213..1bcace216 100644
 +    authenticate: (methodId, ask) => auth
 +      ? auth.authenticate(methodId, launch, host, ask, async (next, id, signal, confirmed) => {
          const env = snapshotLaunchEnv(next.env)
-@@ -274,3 +309,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -274,3 +329,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
          candidates.add(candidate)
 -        const abort = (): void => { void candidate.close().catch(() => host.warn(acpText(host.locale(), 'agy-auth-failed'))) }
 +        const abort = (): void => { void candidate.close().catch(() => host.warn(acpText(host.locale(), auth.authError))) }
          signal.addEventListener('abort', abort, { once: true })
-@@ -302,2 +337,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -302,2 +357,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
              const settled = [...settleAll(), ...translator.connectionReplaced()]
 +            stream = streamForSession()
              status = 'idle'
-@@ -313,3 +349,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -313,3 +369,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
              try { await previous.close(); candidates.delete(previous) }
 -            catch { host.warn(acpText(host.locale(), 'agy-close-failed')) }
 +            catch { host.warn(acpText(host.locale(), auth.closeError)) }
            }
-@@ -318,3 +354,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -318,3 +374,11 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
        : connection.request('authenticate', { methodId }),
 -    ...(agy ? { interactive: true, ...(supportsAgyLogout(init) ? { logout: () => logoutAgy(connection, init, host) } : {}) } : {}),
++    ...(init.agentCapabilities?.auth?.status && { status: async () => {
++      const result = await connection.request('auth/status', {}, undefined, undefined, AbortSignal.timeout(SETUP_TIMEOUT_MS))
++      return details.auth(result)
++    } }),
++    ...(init.agentCapabilities?.auth?.logout && { logout: async () => {
++      await connection.request('logout', {}, undefined, undefined, AbortSignal.timeout(SETUP_TIMEOUT_MS))
++      details?.auth({ state: 'unauthenticated' })
++    } }),
 +    ...(auth ? { interactive: true, ...(auth.supportsLogout(init) ? { logout: () => auth.logout(connection, init, host) } : {}) } : {}),
      emit,
-@@ -322,2 +358,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -322,2 +386,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
 
 +  const sessions = init.agentCapabilities?.sessionCapabilities
 +  const prompts = init.agentCapabilities?.promptCapabilities
    const images = init.agentCapabilities?.promptCapabilities?.image === true
-@@ -337,2 +375,9 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -337,2 +403,9 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
      }
 +    for (const file of input.attachments ?? []) {
-+      if (file.kind === 'audio' && prompts?.audio) {
++      if (file.kind === 'audio' && capabilities.audio) {
 +        blocks.push({ type: 'audio', data: file.base64, mimeType: file.mediaType })
-+      } else if (file.kind === 'file' && prompts?.embeddedContext) {
++      } else if (file.kind === 'file' && capabilities.embeddedContext) {
 +        blocks.push({ type: 'resource', resource: { uri: 'attachment:///' + encodeURIComponent(file.name), mimeType: file.mediaType, blob: file.base64 } })
 +      } else throw new Error('Unsupported attachment')
 +    }
      return blocks
-@@ -340,12 +385,49 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -340,12 +413,102 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
 
 +  const readPage = (updates, cursor) => {
 +    const reader = new AcpTranslator(sessionId + '#' + cursor, paths, host.acp?.todo)
@@ -489,34 +637,87 @@ index dfa317213..1bcace216 100644
 +    const staged = new AcpTranslator(sessionId, paths, host.acp?.todo)
 +    const events = [], updates = []
 +    setStatus('running')
-+    const reader = new AcpConnection(initialLaunch, {
-+      notification(method, params) {
-+        if (method === 'session/update' && params?.sessionId === sessionId) { updates.push(params.update); events.push(...staged.update(params.update)) }
-+      },
-+      request: () => Promise.reject(new AcpRpcError(-32601, 'History replay is read-only')), stderr() {}, exit() {},
-+    })
++    replayUpdate = update => { updates.push(update); events.push(...staged.update(update)) }
 +    try {
-+      await initialize(reader)
-+      const state = await withTimeout(reader.request('session/load', { sessionId, cwd, mcpServers }), SETUP_TIMEOUT_MS, 'session/load')
++      const state = await withTimeout(connection.request('session/load', { sessionId, cwd, mcpServers, additionalDirectories: target.additionalDirectories }), SETUP_TIMEOUT_MS, 'session/load')
 +      if (disposed() || external || translator.running) throw new Error('The session changed during replay')
 +      translator = staged
 +      stream = streamForSession()
 +      emit([{ type: 'session.reset' }, ...head, ...events, ...translator.replayEnd(), ...config.seed(state)])
 +      return { state, updates }
 +    } finally {
-+      await reader.close()
++      replayUpdate = undefined
 +      if (!external && !disposed()) setStatus('idle')
 +    }
 +  }
++  const whileIdle = async operation => {
++    if (status !== 'idle' || authentication?.busy || preparing) throw new Error('Wait for the active session operation to finish')
++    setStatus('starting')
++    try { return await operation() }
++    finally { if (status === 'starting') setStatus('idle') }
++  }
++  let transfer
++  const releaseFor = operation => whileIdle(async () => {
++    const controller = new AbortController()
++    const run = async () => {
++      await withTimeout(connection.request('session/close', { sessionId }), SETUP_TIMEOUT_MS, 'session/close')
++      try {
++        controller.signal.throwIfAborted()
++        return await operation(initialLaunch, controller.signal)
++      } finally {
++        if (!disposed() && !controller.signal.aborted) {
++          try {
++            const state = await withTimeout(connection.request('session/resume', { sessionId, cwd, mcpServers }), SETUP_TIMEOUT_MS, 'session/resume')
++            emit(config.seed(state))
++          } catch (error) {
++            emit([{ type: 'notice', level: 'error', text: 'Could not reattach the native session: ' + errorText(error) }])
++            setStatus('disposed')
++            await connection.close()
++            throw error
++          }
++        }
++      }
++    }
++    transfer = { controller, done: run() }
++    try { return await transfer.done }
++    finally { transfer = undefined }
++  })
++  let extra
++  try {
++    extra = await host.acp?.capabilities?.({ init, sessionId, emit, releaseFor, whileIdle, commands: () => commands, service: connection.service ?? dedicated?.service, env: snapshotLaunchEnv(launch.env), state: stateSnapshot, readPage, reload,
++      running: value => { external = value; setStatus(value ? 'running' : 'idle') },
++      request: (method, params, signal) => connection.request(method, { ...params, sessionId }, undefined, undefined, signal) })
++  } catch (error) {
++    host.acp?.dispose?.()
++    await connection.close()
++    throw error
++  }
++  let continueTurn
++  const forkSession = async (title: string, fields = {}) => {
++    const result = await connection.request('session/fork', { sessionId, cwd, mcpServers, ...fields })
++    if (!result?.sessionId || result.sessionId === sessionId) throw new Error('Agent returned no new session')
++    if (sessions.title) {
++      try { await connection.request('session/set_title', { sessionId: result.sessionId, title }) }
++      catch (error) { emit([{ type: 'notice', level: 'warning', text: errorText(error) }]) }
++    }
++    if (sessions.close) {
++      try { await connection.request('session/close', { sessionId: result.sessionId }) }
++      catch (error) { emit([{ type: 'notice', level: 'warning', text: errorText(error) }]) }
++    }
++    return { sessionId: result.sessionId }
++  }
    const capabilities: SessionCapabilities = {
      native: {},
++    sessionDetails: details,
++    ...(sessions?.options && { setup: {
++      options: signal => connection.request('session/options', { cwd, additionalDirectories: target.additionalDirectories }, undefined, undefined, signal),
++      create: configOptions => host.acp.create({ kind:'create', cwd, additionalDirectories: target.additionalDirectories, configOptions }),
++    } }),
 +    get subagents() { return stream?.hasChildren ? { interrupt: (id: string) => stream.interrupt(id) } : undefined },
-+    ...await host.acp?.capabilities?.({ init, sessionId, emit, state: stateSnapshot, readPage, reload,
-+      running: value => { external = value; setStatus(value ? 'running' : 'idle') },
-+      request: (method, params, signal) => connection.request(method, { ...params, sessionId }, undefined, undefined, signal) }),
++    ...extra,
 +    configuration: config.configuration,
-+    get steer() { return init._meta?.steering?.supported === true },
-+    get steerImages() { return this.steer && images },
++    get steer() { return !!extra?.steerByPrompt || !!extra?.submitSteer || init._meta?.steering?.supported === true },
++    get steerImages() { return this.steer && images && extra?.steerImages !== false },
 +    inventorySections: host.acp?.mcp === false ? [] : ['mcpServers'],
      // Startup confirms which servers were supplied, not whether they connected.
      inventory: () => Promise.resolve<AgentInventory>({
@@ -532,52 +733,59 @@ index dfa317213..1bcace216 100644
 +      cancel(id) { if (!forms.finish(id)) authentication?.questions?.cancel(id) },
 +    } }),
      permissions: {
-@@ -356,4 +438,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -356,4 +519,4 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
          const wanted = decision.kind === 'reject' ? 'reject' : decision.kind
 -        const option = decision.kind === 'allow-always' && decision.optionId !== undefined
 -          ? pending.view.options.find(o => o.id === decision.optionId)
 +        const option = decision.optionId !== undefined
 +          ? pending.view.options.find(o => o.id === decision.optionId && o.kind === wanted)
            : pending.view.options.find(o => o.kind === wanted)
-@@ -361,3 +443,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -361,3 +524,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
          emit([{ type: 'permission.settled', requestId, outcome: option === undefined ? 'cancelled' : decision.kind === 'reject' ? 'rejected' : decision.kind }])
 -        if (permissions.size === 0 && status === 'requires-action') setStatus('running')
 +        if (!forms?.size && permissions.size === 0 && status === 'requires-action') setStatus(translator.running || external ? 'running' : 'idle')
        },
-@@ -366,2 +448,18 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -366,2 +529,12 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
      commands: { list: () => Promise.resolve(commands) },
-+    ...(prompts?.audio && { audio: true }),
++    get audio() { return prompts?.audio || extra?.supportsAudio?.(config.model) },
 +    ...(prompts?.embeddedContext && { embeddedContext: true }),
 +    ...(sessions?.additionalDirectories && { additionalDirectories: true }),
-+    ...(sessions?.fork && { forkSession: async (title: string) => {
-+      const result = await connection.request('session/fork', { sessionId, cwd, mcpServers })
-+      if (!result?.sessionId || result.sessionId === sessionId) throw new Error('Agent returned no new session')
-+      if (sessions.title) {
-+        try { await connection.request('session/set_title', { sessionId: result.sessionId, title }) }
-+        catch (error) { emit([{ type: 'notice', level: 'warning', text: errorText(error) }]) }
-+      }
-+      if (sessions.close) await connection.request('session/close', { sessionId: result.sessionId })
-+      return { sessionId: result.sessionId }
++    ...(sessions?.fork && { forkSession }),
++    ...(sessions?.fork && extra?.forkPoint && { fork: {
++      fork: (anchor, title) => forkSession(title, extra.forkPoint(anchor)),
 +    } }),
 +    ...(sessions?.title && { rename: { rename: title => connection.request('session/set_title', { sessionId, title }) } }),
 +    ...(sessions?.delete && { deleteSession: () => connection.request('session/delete', { sessionId }) }),
 +    ...(sessions?.archive && { archiveSession: archived => connection.request(archived ? 'session/archive' : 'session/unarchive', { sessionId }) }),
      ...(images ? { images: { limits: IMAGE_LIMITS } } : {}),
-@@ -392,2 +490,11 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -373,2 +546,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+   if (connection.alive) {
++    discovery.sessionOperations = { fork: !!capabilities.fork, rename: !!capabilities.rename, delete: !!capabilities.deleteSession, archive: !!capabilities.archiveSession }
+     discovery.connections ??= new Map()
+@@ -392,2 +566,19 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
        if (status === 'disposed') return { accepted: false, reason: 'disposed', dropped: true }
 +      if (placement === 'steer' && capabilities.steer && status === 'running' && !preparing && !cancelTimer) {
 +        const turn = translator.currentTurn
 +        const prompt = await promptBlocks(input, new AbortController().signal)
 +        if (turn !== translator.currentTurn || status !== 'running') return { accepted: false, reason: 'busy', dropped: true }
-+        const reply = await connection.request('_session/steering', { sessionId, prompt, _meta: { steering: { idleBehavior: 'promptRequired' } } })
++        if (extra?.steerByPrompt) {
++          if (!continueTurn) return { accepted: false, reason: 'busy', dropped: true }
++          continueTurn(prompt)
++          emit([translator.steered(input, turn)])
++          return { accepted: true }
++        }
++        const reply = extra?.submitSteer
++          ? await extra.submitSteer(prompt, input.clientMessageId)
++          : await connection.request('_session/steering', { sessionId, prompt, _meta: { steering: { idleBehavior: 'promptRequired' } } })
 +        if (reply?.outcome !== 'injected') return { accepted: false, reason: reply?.reason ?? 'Steering was not accepted', dropped: true }
 +        emit([translator.steered(input, turn)])
 +        return { accepted: true }
 +      }
        if (status !== 'idle' || authentication?.busy || placement === 'steer') return { accepted: false, reason: 'busy', dropped: true }
-@@ -419,6 +526,6 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -419,6 +610,7 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
          finished = true
 -        const settled = settleAll()
++        continueTurn = undefined
 +        const settled = settleAll(sessionId)
          if (status === 'disposed') return emit([...settled, ...events])
 -        status = 'idle'
@@ -585,14 +793,41 @@ index dfa317213..1bcace216 100644
 +        status = forms?.size || permissions.size ? 'requires-action' : 'idle'
 +        emit([...settled, ...events, { type: 'session.status', status }])
        }
-@@ -432,3 +539,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+@@ -432,4 +624,22 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
        // so output sent right after it opens a turn of its own.
 -      void connection.request<AcpPromptResult>('session/prompt', { sessionId, prompt }, result => finish(translator.promptEnd(result)), failed)
-+      void connection.request<AcpPromptResult>('session/prompt', { sessionId, prompt }, result => finish([...translator.promptEnd(result), ...stream?.finish(true) ?? [], ...stream?.result(result) ?? []]), failed)
-         .catch((error: unknown) => { if (!finished) failed(error) })
-@@ -467,2 +574,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+-        .catch((error: unknown) => { if (!finished) failed(error) })
++      let pending = 0
++      const send = (blocks: AcpContentBlock[]) => {
++        pending++
++        let replied = false
++        const failure = (error: unknown) => {
++          if (replied || finished) return
++          replied = true
++          if (--pending === 0) failed(error)
++          else emit([{ type: 'notice', level: 'error', text: errorText(error) }])
++        }
++        const receive = (result: AcpPromptResult) => {
++          replied = true
++          if (--pending === 0) finish([...translator.promptEnd(result), ...stream?.finish(true) ?? [], ...stream?.result(result) ?? []])
++        }
++        const native = extra?.submitPrompt?.(blocks, input.clientMessageId)
++        if (native) void native.then(receive, failure)
++        else void connection.request<AcpPromptResult>('session/prompt', { sessionId, prompt: blocks }, receive, failure).catch(failure)
++      }
++      if (extra?.steerByPrompt) continueTurn = send
++      send(prompt)
+       // An observer can cancel synchronously: its notification must follow this prompt.
+@@ -445,3 +655,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
+       } else if (status === 'running' || status === 'requires-action') {
+-        connection.notify('session/cancel', { sessionId })
++        if (!extra?.cancelPrompt?.()) connection.notify('session/cancel', { sessionId })
+         // A notification has no RPC reply; only the prompt's end releases the turn.
+@@ -467,2 +677,5 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
        clearCancel()
++      if (transfer) { transfer.controller.abort(); await transfer.done.catch(() => {}) }
 +      host.acp?.dispose?.()
++      await delegates?.close()
        discovery.connections?.delete(connection)
 diff --git a/src/backends/acp/text.ts b/src/backends/acp/text.ts
 index 6e161f8b1..5ed77f1a9 100644
@@ -604,7 +839,7 @@ index 6e161f8b1..5ed77f1a9 100644
 -  'agy-mode-bypass-desc': { zh: '所有权限请求都直接允许，不再询问（谨慎使用）', en: 'Allows every permission request without asking (use with care)' },
    'agy-settings-restore-failed': { zh: '没能恢复之前选的会话设置：{{error}}', en: 'Could not restore the session settings picked earlier: {{error}}' },
 diff --git a/src/backends/acp/translate.ts b/src/backends/acp/translate.ts
-index f20a335e0..c7f1186a1 100644
+index f20a335e0..233538ade 100644
 --- a/src/backends/acp/translate.ts
 +++ b/src/backends/acp/translate.ts
 @@ -17,3 +17,2 @@ import { acpCallPresentation, acpDiffs, acpResultPresentation, acpToolInput, acp
@@ -623,7 +858,7 @@ index f20a335e0..c7f1186a1 100644
 -  constructor(private readonly sessionId: string, private readonly paths?: AcpPresentationPaths, private readonly agentKey?: string) {}
 +  constructor(private readonly sessionId: string, private readonly paths?: AcpPresentationPaths, private readonly todo?: { name: string, read(input: unknown): readonly unknown[] }) {}
 
-@@ -101,2 +101,8 @@ export class AcpTranslator {
+@@ -101,2 +101,15 @@ export class AcpTranslator {
 
 +  steered(input, turn) {
 +    return { type: 'user.message', id: input.clientMessageId, seq: ++this.seq, turn, time: now(),
@@ -631,66 +866,83 @@ index f20a335e0..c7f1186a1 100644
 +      ...(input.images?.length && { images: input.images }) }
 +  }
 +
++  externalStart(): AgentEvent[] {
++    if (this.turnOpen) return []
++    this.turnOpen = true
++    this.turn++
++    return [{ type: 'turn.start', turn: this.turn, origin: 'system', time: now() }]
++  }
++
    /** A live user prompt opens a turn. */
-@@ -115,3 +121,4 @@ export class AcpTranslator {
+@@ -115,3 +128,4 @@ export class AcpTranslator {
    update(update: AcpSessionUpdate): AgentEvent[] {
 -    if (update.sessionUpdate !== 'user_message_chunk' && this.userText !== undefined) {
 +    const messageId = typeof update.messageId === 'string' ? update.messageId : undefined
 +    if (this.userText !== undefined && (update.sessionUpdate !== 'user_message_chunk' || this.userId !== messageId)) {
        const events = this.flushUser()
-@@ -121,3 +128,3 @@ export class AcpTranslator {
+@@ -121,3 +135,3 @@ export class AcpTranslator {
        case 'user_message_chunk': {
 -        // Replay (`session/load`): consecutive chunks are one message.
 +        this.userId = messageId
          const content = (update as { content: AcpContentBlock }).content
-@@ -134,3 +141,5 @@ export class AcpTranslator {
+@@ -134,3 +148,5 @@ export class AcpTranslator {
          if (text === '' && image === undefined) return []
 -        const events = [...this.settleFinished(), ...this.ensureAttempt()]
 +        const boundary = messageId && this.attempt?.messageId && this.attempt.messageId !== messageId
 +        const events = [...this.settleFinished(), ...(boundary ? this.settleAttempt() : []), ...this.ensureAttempt()]
 +        if (messageId) this.attempt!.messageId = messageId
          const attempt = this.attempt!
-@@ -198,3 +207,3 @@ export class AcpTranslator {
+@@ -198,3 +214,3 @@ export class AcpTranslator {
    promptEnd(result: AcpPromptResult): AgentEvent[] {
 -    return this.closeTurn(stopReason(result.stopReason), acpPromptUsage(result.usage))
 +    return [...this.flushUser(), ...this.closeTurn(stopReason(result.stopReason), acpPromptUsage(result.usage))]
    }
-@@ -202,3 +211,3 @@ export class AcpTranslator {
+@@ -202,3 +218,3 @@ export class AcpTranslator {
    promptFailed(message: string): AgentEvent[] {
 -    return this.closeTurn({ kind: 'error', message })
 +    return [...this.flushUser(), ...this.closeTurn({ kind: 'error', message })]
    }
-@@ -216,3 +225,5 @@ export class AcpTranslator {
+@@ -216,3 +232,5 @@ export class AcpTranslator {
 
 -  private flushUser(): AgentEvent[] {
 +  get running(): boolean { return this.live && this.turnOpen }
 +
 +  flushUser(): AgentEvent[] {
      const text = this.userText
-@@ -222,3 +233,4 @@ export class AcpTranslator {
+@@ -222,3 +240,4 @@ export class AcpTranslator {
      this.userImages = []
 -    const id = `${this.sessionId}#u${this.turn + 1}`
 +    const id = this.userId ?? `${this.sessionId}#u${this.turn + 1}`
 +    this.userId = undefined
      return this.userPrompt(id, text, text === '' ? [] : [{ type: 'text', text }], images, false)
-@@ -253,3 +265,3 @@ export class AcpTranslator {
+@@ -229,8 +248,3 @@ export class AcpTranslator {
+     const events = this.settleAttempt()
+-    if (!this.turnOpen) {
+-      // Output without a prompt of ours (a replay that starts mid-turn).
+-      this.turn += 1
+-      this.turnOpen = true
+-      events.push({ type: 'turn.start', turn: this.turn, origin: 'system', time: now() })
+-    }
++    events.push(...this.externalStart())
+     if (this.step > 0) events.push({ type: 'step.end', turn: this.turn, step: this.step })
+@@ -253,3 +267,3 @@ export class AcpTranslator {
      return [
 -      { type: 'assistant.message', seq: ++this.seq, anchor: attempt.id, turn: this.turn, step: this.step, attemptId: attempt.id, time: now(), blocks, canonical: true, ...(attempt.images.length === 0 ? {} : { images: attempt.images }) },
 +      { type: 'assistant.message', seq: ++this.seq, anchor: attempt.messageId ?? attempt.id, turn: this.turn, step: this.step, attemptId: attempt.id, time: now(), blocks, canonical: true, ...(attempt.images.length === 0 ? {} : { images: attempt.images }) },
        { type: 'assistant.attempt.end', attemptId: attempt.id, outcome: 'committed' },
-@@ -272,4 +284,4 @@ export class AcpTranslator {
+@@ -272,4 +286,4 @@ export class AcpTranslator {
      this.afterTool = true
 -    const todo = this.agentKey === 'agy' && call.name === 'update_steps'
 -    const name = todo ? 'update_steps' : acpToolName(call)
 +    const todo = this.todo !== undefined && call.name === this.todo.name
 +    const name = todo ? this.todo.name : acpToolName(call)
      this.tools.set(call.toolCallId, { step: this.step, name, todo, call: { toolCallId: call.toolCallId }, output: '' })
-@@ -327,3 +339,3 @@ export class AcpTranslator {
+@@ -327,3 +341,3 @@ export class AcpTranslator {
      }
 -    const items = tool.todo && !isError ? agyTodoItems(call.rawInput) : undefined
 +    const items = tool.todo && !isError ? this.todo.read(call.rawInput) : undefined
      return items === undefined ? [result] : [result, { type: 'todo.write', items }]
-@@ -338,2 +350,3 @@ export class AcpTranslator {
+@@ -338,2 +352,3 @@ export class AcpTranslator {
      this.step = 0
 +    this.live = false
      this.turnOpen = false
@@ -719,7 +971,7 @@ index ada9fd562..36034aeed 100644
 +    actions: () => ({ fork: true }),
      async rename(sessionId: string, title: string, cwd?: string): Promise<void> {
 diff --git a/src/backends/claude/controls.ts b/src/backends/claude/controls.ts
-index 403907ad4..932d4950b 100644
+index 403907ad4..01468715f 100644
 --- a/src/backends/claude/controls.ts
 +++ b/src/backends/claude/controls.ts
 @@ -26,3 +26,3 @@ import type { ClaudePrefs } from './prefs.js'
@@ -742,6 +994,31 @@ index 403907ad4..932d4950b 100644
 -        // changed from the pick; an answer without one leaves the pick.
 +        if (id === 'bypassPermissions' && !deps.allowBypass) throw new Error('Bypass requires explicit launch permission')
          const mode = (await deps.query().setPermissionMode(id as never))?.mode ?? id
+@@ -406,5 +401,7 @@ export function createClaudeControls(deps: ClaudeControlsDeps) {
+   const commandInfos = (): readonly CommandInfo[] => commands
+-    .filter(command => !terminalOnly.has(command.name))
++    .filter(command => command.builtin && command.name === 'focus' ? false :
++      !terminalOnly.has(command.name) || (command.builtin && ['doctor', 'color', 'reload-plugins'].includes(command.name)))
+     .map(command => ({
+       name: command.name,
++      ...(command.aliases?.length && { aliases: command.aliases }),
+       ...(command.description === '' ? {} : { description: command.description }),
+@@ -415,2 +412,11 @@ export function createClaudeControls(deps: ClaudeControlsDeps) {
+     capabilities,
++    hasBuiltin(name: string) { return commands.some(c => c.builtin && c.name === name) },
++    get goals() {
++      if (!commands.some(c => c.name === 'goal' && c.builtin) || terminalOnly.has('goal')) return
++      const set = (value: string) => {
++        if (!value.trim() || /^(clear|stop)$/i.test(value.trim())) throw new Error('Use Clear to stop the current goal')
++        return deps.submitText('/goal ' + value)
++      }
++      return { get: () => deps.submitText('/goal'), set, replace: set, clear: () => deps.submitText('/goal clear') }
++    },
+     /** The handshake's catalogs (`initializationResult().models/commands`),
+@@ -432,3 +438,2 @@ export function createClaudeControls(deps: ClaudeControlsDeps) {
+     },
+-    /** `system/init.terminal_slash_commands` (terminal-only, never offered). */
+     setTerminalOnly(names: readonly string[]): void {
 diff --git a/src/backends/claude/flag-settings.ts b/src/backends/claude/flag-settings.ts
 index 59b20d26d..195ab3acb 100644
 --- a/src/backends/claude/flag-settings.ts
@@ -819,15 +1096,21 @@ index c11865567..1a11cecdf 100644
 -    allowDangerouslySkipPermissions: true,
      canUseTool: input.canUseTool,
 diff --git a/src/backends/claude/session/channels.ts b/src/backends/claude/session/channels.ts
-index d1f907ae9..53df91c12 100644
+index d1f907ae9..12679608a 100644
 --- a/src/backends/claude/session/channels.ts
 +++ b/src/backends/claude/session/channels.ts
 @@ -34,2 +34,3 @@ export function createSessionControls(context: {
    const controls = createClaudeControls({
 +    allowBypass: deps.host.allowBypass,
      query: () => context.run.query,
+@@ -37,3 +38,4 @@ export function createSessionControls(context: {
+     submitText: async text => {
+-      await context.session.submit({ text, clientMessageId: randomUUID() }, 'turn')
++      const result = await context.session.submit({ text, clientMessageId: randomUUID() }, 'turn')
++      if (!result.accepted) throw new Error(result.reason)
+     },
 diff --git a/src/backends/claude/session/lifecycle.ts b/src/backends/claude/session/lifecycle.ts
-index b1b72fcf7..c7f89ed83 100644
+index b1b72fcf7..3c032efb7 100644
 --- a/src/backends/claude/session/lifecycle.ts
 +++ b/src/backends/claude/session/lifecycle.ts
 @@ -57,3 +57,2 @@ import { claudeConfigDir } from '../transcript-file.js'
@@ -851,12 +1134,15 @@ index b1b72fcf7..c7f89ed83 100644
      settlingPrompts = false
 -    sideQuery.dispose()
      stopRun(run)
-@@ -649,3 +637,3 @@ export async function openClaudeSession(input: ClaudeSessionDeps): Promise<Agent
+@@ -649,3 +637,4 @@ export async function openClaudeSession(input: ClaudeSessionDeps): Promise<Agent
      capabilities: {
 -      native: {},
-+      native: { query: () => run.query },
++      native: { query: () => run.query, hasBuiltin: controls.hasBuiltin,
++        doctor: deps.executable.path && { file: deps.executable.path, env: deps.env } },
        inventory: () => inventory.read(),
-@@ -667,3 +655,2 @@ export async function openClaudeSession(input: ClaudeSessionDeps): Promise<Agent
+@@ -666,4 +655,4 @@ export async function openClaudeSession(input: ClaudeSessionDeps): Promise<Agent
+       ...controls.capabilities,
++      get goals() { return controls.goals },
        ...store.sessionStoreCapabilities(),
 -      sideQuery,
        ...store.renameCapability(),
@@ -880,6 +1166,16 @@ index 3a9e65b23..34d759ac6 100644
 +          default: return translateSystem(message)
 +        }
        case 'stream_event':
+diff --git a/src/backends/claude/translate/messages.ts b/src/backends/claude/translate/messages.ts
+index 3b37138e0..847b22658 100644
+--- a/src/backends/claude/translate/messages.ts
++++ b/src/backends/claude/translate/messages.ts
+@@ -45,2 +45,5 @@ export function createMessageTranslator(context: {
+     open.usage ??= usageOf(body.usage)
++    if (rec(message.local_command_run)?.command === 'goal' && body.model === '<synthetic>') {
++      out.push({ type: 'custom', nativeType: 'claude/active_goal', data: message })
++    }
+     if (message.aborted === true) open.aborted = true
 diff --git a/src/backends/codex/backend.ts b/src/backends/codex/backend.ts
 index 78cd70a36..959da9ef0 100644
 --- a/src/backends/codex/backend.ts
@@ -963,6 +1259,26 @@ index 8a3d6cf9e..1ab29b0cc 100644
 +    ...(mode !== undefined ? { approvalPolicy: mode.approvalPolicy } : {}),
 +    ...(mode !== undefined ? { sandbox: mode.sandbox } : {}),
      ...(prefs.model === undefined ? {} : { model: prefs.model }),
+diff --git a/src/backends/codex/protocol/index.ts b/src/backends/codex/protocol/index.ts
+index 3566f8382..525e9f29a 100644
+--- a/src/backends/codex/protocol/index.ts
++++ b/src/backends/codex/protocol/index.ts
+@@ -169,3 +169,3 @@ export const REMOVED_SERVER_REQUEST = {
+  * `initialize` (`optOutNotificationMethods`): raw response items, file
+- * watches, realtime, fuzzy search, external-agent import, the app list.
++ * watches, unused realtime notifications, fuzzy search, external-agent import, the app list.
+  */
+@@ -175,3 +175,2 @@ export const OPT_OUT_NOTIFICATIONS = [
+   'fs/changed',
+-  'thread/realtime/started',
+   'thread/realtime/itemAdded',
+@@ -182,6 +181,3 @@ export const OPT_OUT_NOTIFICATIONS = [
+   'thread/realtime/transcript/done',
+-  'thread/realtime/outputAudio/delta',
+   'thread/realtime/sdp',
+-  'thread/realtime/error',
+-  'thread/realtime/closed',
+   'fuzzyFileSearch/sessionUpdated',
 diff --git a/src/backends/codex/session/approvals.ts b/src/backends/codex/session/approvals.ts
 index eb44acfcd..7b84b580b 100644
 --- a/src/backends/codex/session/approvals.ts
@@ -1012,15 +1328,19 @@ index 8ce17158c..6f8f88229 100644
 +    reset: (response, context) => { if (!closed) initialize(response, context ?? freshContext()) },
      get turns() { return [...(cached?.turns ?? []), ...loaded] },
 diff --git a/src/backends/codex/session/input.ts b/src/backends/codex/session/input.ts
-index 4487fa88f..ae696beca 100644
+index 4487fa88f..245cd45c8 100644
 --- a/src/backends/codex/session/input.ts
 +++ b/src/backends/codex/session/input.ts
-@@ -361,2 +361,3 @@ export function createInputQueue(deps: InputQueueDeps) {
+@@ -69,2 +69,3 @@ export function userInputOf(input: AgentInput): UserInput[] {
+   for (const block of blocks) {
++    if (block.type === 'mention') out.push({ type: 'mention', name: block.name, path: block.path })
+     if (block.type === 'text' && typeof block.text === 'string' && block.text !== '') out.push({ type: 'text', text: block.text, text_elements: [] })
+@@ -361,2 +362,3 @@ export function createInputQueue(deps: InputQueueDeps) {
        queue.splice(index, 1)
 +      deps.emit([pendingEvent({ discarded: [id] })])
        return true
 diff --git a/src/backends/codex/session/session.ts b/src/backends/codex/session/session.ts
-index 08f29a8f7..844554cdd 100644
+index 08f29a8f7..a2776adb8 100644
 --- a/src/backends/codex/session/session.ts
 +++ b/src/backends/codex/session/session.ts
 @@ -45,6 +45,3 @@ import { createCodexInventory } from './inventory.js'
@@ -1030,7 +1350,28 @@ index 08f29a8f7..844554cdd 100644
  import { createToolOutputBuffer } from './tool-output.js'
 -import { createCodexSideQuery } from './side-query.js'
  import { createCodexActivity } from './activity.js'
-@@ -192,14 +189,19 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -177,2 +174,20 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+   let connected = true
++  let realtime
++  function watchRealtime(receive) {
++    realtime = receive
++    return () => { if (realtime === receive) realtime = undefined }
++  }
++  function attachSide(id, notification, emit, interruptTurn, connectionLost) {
++    const bridge = createApprovalBridge({ cwd: opened.cwd, threadId: id, emit, debug, clock, interruptTurn })
++    const detach = hub.attach(id, {
++      notification(method, params) {
++        if (method === NOTIFY.serverRequestResolved) bridge.resolved(params.requestId)
++        if (method === NOTIFY.itemCompleted) bridge.itemCompleted(params.item?.id)
++        if (method === NOTIFY.turnCompleted) bridge.withdrawAll()
++        notification(method, params)
++      },
++      serverRequest: bridge.onRequest, connectionLost, connectionRestored() {},
++    })
++    return { respond: bridge.respond, answer: bridge.respondQuestion, detach() { detach(); bridge.withdrawAll() } }
++  }
+   let rejoining = false
+@@ -192,14 +207,19 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
    }
 -  for (const turn of history.turns) {
 -    const id = str(turn.id)
@@ -1060,15 +1401,15 @@ index 08f29a8f7..844554cdd 100644
    }
 +  seedTurns()
    let permanentlyLost = false
-@@ -207,3 +209,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -207,3 +227,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
    let lastDiff: string | undefined
 -  let lastPlan: string | undefined
    let bubblewrapWarned = deps.doctor?.bubblewrapMissing === true
-@@ -292,3 +293,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -292,3 +311,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
    })
 -  const sideQueries = createCodexSideQuery({ hub, settings, cwd: opened.cwd, clock, threadId: () => threadId, closed: () => disposing || permanentlyLost, debug })
    const noteReviewStarted = (id: string): void => {
-@@ -314,14 +314,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -314,14 +332,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
    })
 -  const planReview = createPlanReview({
 -    emit: events => emit(events, 'sync', true),
@@ -1083,7 +1424,7 @@ index 08f29a8f7..844554cdd 100644
 -    followup: submitText,
 -  })
    const authBridge = deps.auth === undefined ? undefined : createCodexAuthCapability(deps.auth, events => emit(events, 'sync', true))
-@@ -363,50 +351,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -363,50 +369,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
 
 -  async function clearContext(plan: string): Promise<void> {
 -    const response = rec(await hub.call(CLIENT.threadStart, { cwd: opened.cwd, ...resumeOverrides() })) ?? {}
@@ -1134,7 +1475,7 @@ index 08f29a8f7..844554cdd 100644
 -  }
 -
    sink = {
-@@ -421,2 +361,7 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -421,2 +379,7 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
        if (rejoining) { reconnectHeld.push(() => sink?.notification(method, params)); return }
 +      if (method === 'thread/reverted' && threadOf(params) === threadId) {
 +        if (!replacing) void replaceHistory().catch(() => {})
@@ -1142,34 +1483,42 @@ index 08f29a8f7..844554cdd 100644
 +      }
 +      if (replacing) { deferred.push(() => sink?.notification(method, params)); return }
        if (method === NOTIFY.itemStarted || method === NOTIFY.itemCompleted) routeChildrenOf(rec(params.item))
-@@ -428,2 +373,6 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -428,2 +391,10 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
        }
++      if (method.startsWith('thread/realtime/')) {
++        if (from === threadId) realtime?.(method, params)
++        return
++      }
 +      if (['thread/queue/changed', 'thread/section/changed', 'thread/attachment/updated', 'mcpServer/oauthLogin/completed'].includes(method)) {
 +        emit([{ type: 'custom', nativeType: 'codex/notice', data: { method, params } }])
 +        return
 +      }
        const nativeTurn = str(params.turnId) ?? str(rec(params.turn)?.id)
-@@ -457,3 +406,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -457,3 +428,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
            before.push({ type: 'session.status', status: 'running' })
 -          lastPlan = undefined
            break
-@@ -482,3 +430,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -482,3 +452,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
          const itemId = str(item?.id)
 -        if (item?.type === 'plan') lastPlan = str(item.text)
          if (itemId !== undefined) approvals.itemCompleted(itemId)
-@@ -493,3 +440,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -493,3 +462,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
          if (activeTurnId !== undefined && input.activeTurnId !== activeTurnId) seenOf(activeTurnId).ended = true
 -        if (str(turn?.status) === 'completed' && settings.modeId === 'plan' && lastPlan !== undefined && approvals.size === 0 && !input.busy()) planReview.offer(str(turn?.id) ?? ctx.turnId, lastPlan)
          return
-@@ -514,3 +460,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -509,2 +477,3 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+       connected = false
++      realtime?.('thread/realtime/closed', {})
+       rejoining = !permanent
+@@ -514,3 +483,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
        tasks.reset()
 -      sideQueries.reset()
        permanentlyLost = permanent
-@@ -520,3 +465,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -520,3 +488,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
        activity.reset()
 -      planReview.withdraw()
        output.flush()
-@@ -637,2 +581,39 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -637,2 +604,39 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
    // warnings that are not sandbox noise.
 +  async function replaceHistory(anchor?: string) {
 +    const beforeTurnId = anchor ? ctx.anchorTurns.get(anchor) ?? str(history.turns.find(t => arr(t.items).some(i => rec(i)?.id === anchor))?.id) : undefined
@@ -1209,37 +1558,37 @@ index 08f29a8f7..844554cdd 100644
 +  }
 +
    const offGlobal = hub.onGlobal((method, params) => {
-@@ -698,3 +679,3 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -698,3 +702,3 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
        inventory: createCodexInventory({ hub, cwd: opened.cwd, codexHome, threadId: () => threadId }),
 -      native: {},
-+      native: { revert: replaceHistory, get threadId() { return threadId }, call: (method, params) => hub.call(method, params), version: parseCodexVersion(hub.info?.userAgent ?? '') },
++      native: { attachSide, get sideModel() { return settings.model }, watchRealtime, revert: replaceHistory, get threadId() { return threadId }, call: (method, params) => hub.call(method, params), version: parseCodexVersion(hub.info?.userAgent ?? '') },
        ...controls.capabilities,
-@@ -758,3 +739,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -758,3 +762,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
 
 -      sideQuery: sideQueries.capability,
        ...(authBridge === undefined ? {} : { auth: authBridge.capability }),
-@@ -769,4 +749,3 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -769,4 +772,3 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
            if (asyncQuestions.owns(requestId)) { asyncQuestions.respond(requestId, answers); return }
 -          if (planReview.owns(requestId)) planReview.respond(requestId, answers)
 -          else approvals.respondQuestion(requestId, answers)
 +          approvals.respondQuestion(requestId, answers)
          },
-@@ -775,4 +754,3 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -775,4 +777,3 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
            if (asyncQuestions.owns(requestId)) { asyncQuestions.cancel(requestId); return }
 -          if (planReview.owns(requestId)) planReview.cancel(requestId)
 -          else approvals.cancelQuestion(requestId)
 +          approvals.cancelQuestion(requestId)
          },
-@@ -810,3 +788,3 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -810,3 +811,3 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
        if (permanentlyLost) return Promise.reject(new Error(codexText('codex-connection-failed', { err: '' })))
 -      planReview.withdraw()
 +      if (replacing || staleHistory) return Promise.resolve({ accepted: false, dropped: true, reason: 'Session history is being replaced or needs to be reopened.' })
        return commands.submit(next, placement).then(async result => {
-@@ -831,3 +809,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -831,3 +832,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
          authBridge?.dispose()
 -        planReview.withdraw()
          output.close()
-@@ -839,3 +816,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
+@@ -839,3 +839,2 @@ export async function openCodexSession(deps: CodexSessionDeps): Promise<AgentSes
          subagents.close()
 -        sideQueries.close()
          const busy = input.busy()
@@ -1253,7 +1602,7 @@ index e371c79ee..e45ede3e0 100644
 +        value.event = event.replace ? event : { ...value.event, text: value.event.text + event.text }
          return
 diff --git a/src/backends/codex/translate/items.ts b/src/backends/codex/translate/items.ts
-index 501cecba0..67d110985 100644
+index 501cecba0..444f8bcbb 100644
 --- a/src/backends/codex/translate/items.ts
 +++ b/src/backends/codex/translate/items.ts
 @@ -175,2 +175,3 @@ export function settleAttempt(ctx: ItemContext, out: AgentEvent[], time: number,
@@ -1264,12 +1613,13 @@ index 501cecba0..67d110985 100644
    const texts: string[] = []
 -  const references: string[] = []
    for (const raw of arr(content)) {
-@@ -251,3 +251,3 @@ function userContent(content: unknown): { readonly text: string; readonly blocks
+@@ -251,9 +251,14 @@ function userContent(content: unknown): { readonly text: string; readonly blocks
        case 'mention':
 -        references.push(`@${str(input.path) ?? str(input.name) ?? ''}`)
+-        blocks.push({ type: 'mention' })
 +        texts.push(`@${str(input.path) ?? str(input.name) ?? ''}`)
-         blocks.push({ type: 'mention' })
-@@ -255,5 +255,10 @@ function userContent(content: unknown): { readonly text: string; readonly blocks
++        blocks.push({ type: 'mention', name: str(input.name), path: str(input.path) })
+         break
        case 'skill':
 -        references.push(`$${str(input.name) ?? ''}`)
 +        texts.push(`$${str(input.name) ?? ''}`)

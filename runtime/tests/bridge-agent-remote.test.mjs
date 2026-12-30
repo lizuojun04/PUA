@@ -201,13 +201,13 @@ test('Remote watches a scoped catalog without attaching to a conversation and re
   const { hub, remote } = await fixture();
   let detached = 0;
   hub.catalogs = { watch(backend, cwd, send) {
-    assert.equal(backend, 'acp:agy');
+    assert.equal(backend, 'agy');
     assert.equal(cwd, '/project');
     send({ sessions: [ { id: 'a' } ] });
     return () => detached++;
   } };
   const controller = new AbortController();
-  const stream = remote.watch({ catalog: 'acp:agy', cwd: '/project' }, controller.signal);
+  const stream = remote.watch({ catalog: 'agy', cwd: '/project' }, controller.signal);
   assert.deepEqual((await stream.next()).value, { sessions: [{ id: 'a' }] });
   controller.abort();
   assert.equal((await stream.next()).done, true);

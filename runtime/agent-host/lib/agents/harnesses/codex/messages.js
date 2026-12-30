@@ -24,5 +24,7 @@ export function functionOutput({ data, ...event }) {
       default: return '[' + part.type + ']';
     }
   }).join('\n');
-  return { ...event, type: 'native.message', nativeKind: 'tool.output', label: name, text };
+  const media = (Array.isArray(data.output) ? data.output : []).filter(p => p.image_url || p.audio_url || p.file_id)
+    .map(p => ({ type:p.type, url:p.image_url ?? p.audio_url, fileId:p.file_id }));
+  return { ...event, ...(media.length && { media }), type: 'native.message', nativeKind: 'tool.output', label: name, text };
 }

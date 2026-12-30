@@ -8,7 +8,7 @@ import { resolveAcpChannelEnv, syncAcpChannelFiles } from '../bridge/pua-bridge/
 import { targetIdsOf } from '../bridge/pua-bridge/lib/agents/channels.js';
 
 test('Kimi and ZCode are optional pinned packages with independent channel targets', () => {
-  const ids = ['acp:kimi', 'acp:zcode'];
+  const ids = ['kimi', 'zcode'];
   assert.deepEqual(targetIdsOf(new Map(ids.map(id => [id, {}]))), ids);
   const installs = ids.map(id => installationOf(id));
   assert.deepEqual(installs.map(spec => spec.packages.map(p => p.name)), [
@@ -26,27 +26,27 @@ test('ZCode unbind keeps sessions and gateway routes never inject an upstream ke
   const channel = { name: 'test', endpoints: { openai: 'https://example.org/v1' }, models: ['one', 'two'],
     modelSlots: { default: 'two' } };
   const resolve = (backendId, options) => resolveAcpChannelEnv({ dataRoot, backendId, channel, key: 'fixture', ...options });
-  const kimi = resolve('acp:kimi');
+  const kimi = resolve('kimi');
   assert.equal(kimi.KIMI_MODEL_NAME, 'two');
   assert.equal(kimi.KIMI_MODEL_BASE_URL, channel.endpoints.openai);
   assert.equal(kimi.KIMI_MODEL_PROVIDER_TYPE, 'openai');
-  const home = resolve('acp:zcode').ZCODE_HOME;
+  const home = resolve('zcode').ZCODE_HOME;
   const file = join(home, 'v2/provider_config.json');
   const config = () => JSON.parse(readFileSync(file)).config;
   assert.equal(config().defaultModelSelection.modelId, 'two');
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
   channel.transport = 'gateway';
   const gatewayEndpoint = { v1Url: 'http://127.0.0.1:9010/v1', token: 'local' };
-  assert.deepEqual(resolve('acp:kimi'), {});
-  assert.deepEqual(resolve('acp:zcode'), {});
-  assert.equal(resolve('acp:kimi', { gatewayEndpoint }).KIMI_MODEL_API_KEY, 'local');
-  resolve('acp:zcode', { gatewayEndpoint });
+  assert.deepEqual(resolve('kimi'), {});
+  assert.deepEqual(resolve('zcode'), {});
+  assert.equal(resolve('kimi', { gatewayEndpoint }).KIMI_MODEL_API_KEY, 'local');
+  resolve('zcode', { gatewayEndpoint });
   const provider = config().providerConfigRules.providerRules[0].config;
   assert.equal(provider.api.baseUrl, gatewayEndpoint.v1Url);
   assert.equal(provider.access.apiKey, 'local');
   const session = join(home, 'session');
   writeFileSync(session, '');
-  syncAcpChannelFiles(dataRoot, 'acp:zcode', null);
+  syncAcpChannelFiles(dataRoot, 'zcode', null);
   assert.equal(existsSync(file), false);
   assert.ok(existsSync(session));
 });

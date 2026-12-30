@@ -732,7 +732,10 @@ class AgentTranscript {
     final kind = asString(event['nativeKind']) ?? 'injected';
     final index = id == null ? -1 : _outputs.indexWhere((item) => item.id == id && item.nativeKind == kind);
     if (event['removed'] == true) {
-      if (index >= 0) _outputs.removeAt(index);
+      if (index >= 0) {
+        _outputs.removeAt(index);
+        _goalRows.updateAll((_, row) => row > index ? row - 1 : row);
+      }
       return;
     }
     final output = AgentCommandOutput(

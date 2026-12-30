@@ -7,21 +7,12 @@
     "channel": {
       "storage": "providers"
     },
-    "acp": {
-      "command": "pi-acp",
-      "args": [],
-      "hint": "Install Pi and its ACP adapter: npm i -g @earendil-works/pi-coding-agent pi-acp. Run `pi` to sign in."
-    },
     "install": {
       "kind": "npm-global",
       "packages": [
         {
           "name": "@earendil-works/pi-coding-agent",
           "version": "1.10.0"
-        },
-        {
-          "name": "pi-acp",
-          "version": "0.0.36"
         }
       ]
     },
@@ -31,11 +22,13 @@
       "loginInSession": false,
       "multiple": true,
       "apiKeyForm": "endpoint",
-      "skipVersionProbe": true
+      "command": "pi",
+      "steer": true
     },
     "entry": "adapter.js",
     "scanOrder": 5,
-    "driver": "driver.js"
+    "driver": "driver.js",
+    "native": "piRpc"
   },
   "capabilities": [
     "harness"

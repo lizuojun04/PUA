@@ -75,14 +75,14 @@ function fixture(t, Hub, commands, run) {
   } });
   const hub = new Hub({ dataRoot: root, maxLive: 8, load: async () => ({
     claudeBackend: backend('claude', nativeSession), codexBackend: backend('codex', nativeSession),
-    ACP_PRESETS: [{ key: 'fake' }], createAcpBackend: spec => backend(`acp:${spec.key}`, acpSession),
+    ACP_PRESETS: [{ key: 'fake' }], createAcpBackend: spec => backend(spec.key, acpSession),
   }) });
   const ops = commands(hub);
   t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
   const call = message => run(ops, message);
   return {
     hub, sessions, call,
-    async open(backendId = 'acp:fake') {
+    async open(backendId = 'fake') {
       const key = await hub.start({ backendId, target: { kind: 'create', cwd: root } });
       const seen = [];
       const view = hub.attach(key, message => { if (message.op === 'events') seen.push(...message.events); else seen.push(message); });

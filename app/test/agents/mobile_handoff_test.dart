@@ -18,7 +18,7 @@ void main() {
       ActiveHostController.prefsKey: host.encode(),
       'primary_agent.local.local': 'claude',
       'primary_agent.ssh.lab': 'claude',
-      AgentBackendChoiceController.keyFor(host): 'acp:dsh',
+      AgentBackendChoiceController.keyFor(host): 'dsh',
     });
     final container = ProviderContainer(
       overrides: [
@@ -55,13 +55,13 @@ void main() {
     container.read(agentBackendChoiceProvider);
     await Future<void>.delayed(Duration.zero);
     expect(container.read(agentBackendChoiceProvider), 'codex');
-    await container.read(agentBackendChoiceProvider.notifier).select('acp:agy');
+    await container.read(agentBackendChoiceProvider.notifier).select('agy');
     hosts.select(other);
     await container.read(agentBackendChoiceProvider.notifier).select(null);
     container.read(currentSessionProvider.notifier).select('other-chat');
     hosts.select(lab);
     expect(container.read(currentSessionProvider), isNull);
-    expect(container.read(agentBackendChoiceProvider), 'acp:agy');
+    expect(container.read(agentBackendChoiceProvider), 'agy');
     hosts.select(other);
     expect(container.read(currentSessionProvider), 'other-chat');
     expect(container.read(agentBackendChoiceProvider), isNull);

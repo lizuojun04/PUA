@@ -272,7 +272,7 @@ test('history reuses the harness reference and submits the recalled attachment w
 test('discarded, missing and cross-session image references cannot silently submit a partial prompt', async () => {
   const frames = [];
   const app = new App(frame => frames.push(frame));
-  app.key = 'acp:agy/session';
+  app.key = 'agy/session';
   let finish;
   app.link = { alias: 'remote', call: () => new Promise(resolve => { finish = resolve; }) };
   app.log.apply({ events: [{ type: 'user.message', text: 'pic', images: [{ id: 'original' }] }] });

@@ -316,7 +316,7 @@ input.on('line', async line => {
   const hub = new AgentHub({ dataRoot: dir, mcpServers,
     load: async () => ({ ...real, ACP_PRESETS: [{ key: 'chain', label: 'Chain', command: process.execPath, args: [agent] }] }) });
   try {
-    const key = await hub.start({ backendId: 'acp:chain', target: { kind: 'create', cwd: dir } });
+    const key = await hub.start({ backendId: 'chain', target: { kind: 'create', cwd: dir } });
     const events = [], bus = new EventEmitter(), finished = once(bus, 'end', { signal: t.signal });
     hub.attach(key, frame => { for (const event of frame.events ?? []) { events.push(event); if (event.type === 'turn.end') bus.emit('end', event); } });
     assert.deepEqual(await hub.submit(key, { text: 'long job', clientMessageId: 'ask-chain-once' }), { accepted: true });

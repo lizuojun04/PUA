@@ -143,6 +143,23 @@ void main() {
     expect(transcript.items.whereType<UserChatItem>().map((u) => u.text), ['first', 'second']);
   });
 
+  test('removing a native status keeps later goal updates in their original row', () {
+    final transcript = AgentTranscript();
+    final status = {'type': 'native.message', 'nativeKind': 'extension.status', 'nativeId': 'job'};
+    final goal = {'id': 'g', 'objective': 'Build', 'phase': 'active'};
+    transcript.apply([
+      {...status, 'text': 'Busy'},
+      {'type': 'goal.change', 'goal': goal},
+      {...status, 'removed': true},
+      {
+        'type': 'goal.change',
+        'goal': {...goal, 'phase': 'paused'},
+      },
+    ]);
+    expect(transcript.outputs.single.phase, 'paused');
+    expect(transcript.outputs.single.text, 'Build');
+  });
+
   test('native plan replaces the streamed draft and hooks are not user prompts', () {
     final transcript = AgentTranscript()
       ..reset([

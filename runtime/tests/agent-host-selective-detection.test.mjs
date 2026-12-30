@@ -14,14 +14,14 @@ function fixture(t, Hub, commands) {
   const root = mkdtempSync(join(tmpdir(), 'agent-selective-detection-'));
   const calls = [];
   const pauses = new Map();
-  const backend = id => ({
+  const backend = (id, acp = false) => ({
     id, descriptor: { label: id },
     async detect(host) {
       calls.push({ id, cwd: host.cwd, locale: host.locale() });
-      if (id.startsWith('acp:')) this.catalog = undefined;
+      if (acp) this.catalog = undefined;
       const pause = pauses.get(id);
       if (pause) { pause.entered.resolve(); await pause.finish.promise; }
-      if (id.startsWith('acp:')) this.catalog = { list: async () => [] };
+      if (acp) this.catalog = { list: async () => [] };
       return { installed: id !== 'claude', version: String(calls.filter(call => call.id === id).length),
         hint: `${host.cwd}|${host.locale()}` };
     },
@@ -30,7 +30,7 @@ function fixture(t, Hub, commands) {
     CLAUDE_SDK_VERSION: 'fixture-version',
     claudeBackend: backend('claude'), codexBackend: backend('codex'),
     ACP_PRESETS: [{ key: 'agy', label: 'agy' }],
-    createAcpBackend: spec => backend(`acp:${spec.key}`),
+    createAcpBackend: spec => backend(spec.key, true),
   };
   const hub = new Hub({ dataRoot: root, load: async () => module });
   t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
@@ -50,7 +50,7 @@ for (const [name, Hub, commands, routes] of [
     const f = fixture(t, Hub, commands);
     const { backends } = await f.commands.list({ only: ['codex'] });
     assert.deepEqual(f.calls.map(call => call.id), ['codex']);
-    assert.deepEqual(backends.map(row => row.id), ['claude', 'codex', 'acp:agy']);
+    assert.deepEqual(backends.map(row => row.id), ['claude', 'codex', 'agy']);
     assert.equal(backends[1].installed, true);
     unknown(backends[0]);
     unknown(backends[2]);
@@ -62,7 +62,7 @@ for (const [name, Hub, commands, routes] of [
     assert.deepEqual(f.calls, []);
     empty.backends.forEach(unknown);
     const checked = await f.commands.list({});
-    assert.deepEqual(f.calls.map(call => call.id), ['claude', 'codex', 'acp:agy']);
+    assert.deepEqual(f.calls.map(call => call.id), ['claude', 'codex', 'agy']);
     assert.equal(checked.backends[0].installed, false);
     assert.deepEqual(checked.backends[0].install, { kind: 'claude-sdk', version: 'fixture-version' });
     assert.equal(checked.backends[0].unknown, undefined);
@@ -75,7 +75,7 @@ for (const [name, Hub, commands, routes] of [
     const before = await f.hub.list({ cwd: '/first', locale: 'zh' });
     t.mock.timers.tick(31_000);
     const after = await f.hub.list({ only: ['codex'], refresh: true, cwd: '/second', locale: 'en' });
-    assert.deepEqual(f.calls.map(call => call.id), ['claude', 'codex', 'acp:agy', 'codex']);
+    assert.deepEqual(f.calls.map(call => call.id), ['claude', 'codex', 'agy', 'codex']);
     for (const i of [0, 2]) {
       const { hint, diagnostic, drift, ...facts } = before[i];
       assert.equal(hint, '/first|zh');
@@ -87,10 +87,10 @@ for (const [name, Hub, commands, routes] of [
 
   test(`${name}: an unchecked installed ACP keeps its catalog offer during another list's detection`, async t => {
     const f = fixture(t, Hub, commands);
-    const before = await f.hub.list({ only: ['acp:agy'] });
+    const before = await f.hub.list({ only: ['agy'] });
     const pause = { entered: Promise.withResolvers(), finish: Promise.withResolvers() };
-    f.pauses.set('acp:agy', pause);
-    const refreshing = f.hub.list({ only: ['acp:agy'], refresh: true });
+    f.pauses.set('agy', pause);
+    const refreshing = f.hub.list({ only: ['agy'], refresh: true });
     await pause.entered.promise;
     try {
       const retained = await f.hub.list({ only: [] });

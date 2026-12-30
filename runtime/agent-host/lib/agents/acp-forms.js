@@ -49,7 +49,7 @@ export function acpForms(emit, lane) {
   const pending = new Map();
   let seq = 0;
   const urls = new Set();
-  function askUrl({ sessionId, url, message, elicitationId }) {
+  function askUrl({ sessionId, url, message, elicitationId }, signal) {
     let target;
     try { target = new URL(url); } catch { return { action: 'decline' }; }
     if (!elicitationId || urls.has(elicitationId) || !['http:', 'https:'].includes(target.protocol) ||
@@ -62,9 +62,17 @@ export function acpForms(emit, lane) {
       options: [{ label: 'I opened the link' }, { label: 'Decline' }] };
     urls.add(elicitationId);
     return new Promise(resolve => {
-      pending.set(requestId, { sessionId, elicitationId, resolve });
+      wait(requestId, { sessionId, elicitationId, resolve }, signal);
       emit([{ type: 'question.request', ...(lane?.(sessionId) && { parentCallId: lane(sessionId) }), request: { requestId, questions: [question] } }]);
     });
+  }
+  function wait(requestId, entry, signal) {
+    pending.set(requestId, entry);
+    if (!signal) return;
+    const cancel = () => finish(requestId);
+    signal.addEventListener('abort', cancel, { once: true });
+    const resolve = entry.resolve;
+    entry.resolve = result => { signal.removeEventListener('abort', cancel); resolve(result); };
   }
   function finish(requestId, answers) {
     const entry = pending.get(requestId);
@@ -104,9 +112,9 @@ export function acpForms(emit, lane) {
     get size() { return pending.size; },
     cancelAll(sessionId) { for (const [id, item] of pending) if (!sessionId || item.sessionId === sessionId) finish(id); },
     finish,
-    ask(params) {
+    ask(params, signal) {
       const { sessionId, mode, message, requestedSchema, toolCallId } = params;
-      if (mode === 'url') return askUrl(params);
+      if (mode === 'url') return askUrl(params, signal);
       if ((mode && mode !== 'form') || requestedSchema?.type !== 'object' || !requestedSchema.properties)
         throw new AgentError('unsupported', 'Only form questions are supported');
       const requestId = 'form:' + ++seq;
@@ -114,7 +122,7 @@ export function acpForms(emit, lane) {
         field(id, schema, requestedSchema.required?.includes(id) ?? false, message));
       if (!fields.length) throw new AgentError('unsupported', 'Empty form');
       return new Promise(resolve => {
-        pending.set(requestId, { sessionId, fields, resolve });
+        wait(requestId, { sessionId, fields, resolve }, signal);
         emit([{ type: 'question.request', ...(lane?.(sessionId) && { parentCallId: lane(sessionId) }), request: { requestId, toolCallId, questions: fields.map(f => f.question) } }]);
       });
     },

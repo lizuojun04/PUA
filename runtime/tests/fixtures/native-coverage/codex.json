@@ -374,6 +374,25 @@
     "threadSection/create",
     "threadSection/delete",
     "threadSection/list",
-    "threadSection/update"
+    "threadSection/update",
+    "accountSession/list",
+    "accountSession/switch",
+    "accountSession/add",
+    "account/login/cancel",
+    "app/read",
+    "config/value/write",
+    "experimentalFeature/list",
+    "experimentalFeature/enablement/set",
+    "memory/reset",
+    "plugin/share/list",
+    "plugin/share/save",
+    "plugin/share/updateTargets",
+    "plugin/share/checkout",
+    "plugin/share/delete",
+    "thread/realtime/start",
+    "thread/realtime/appendAudio",
+    "thread/realtime/outputAudio/delta",
+    "thread/realtime/stop",
+    "thread/queue/changed"
   ]
 }

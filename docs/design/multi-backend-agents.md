@@ -1,6 +1,6 @@
 # 多后端 Agent：主机与观察者
 
-外部 Agent 的进程和会话由独立 agent-host 管理，App 通道负责观察和传递操作。Claude、Codex 与 ACP 通过适配器公开合同接入；DSH 是可选对端，自有聊天沿用原链路。
+外部 Agent 的进程和会话由独立 agent-host 管理，App 通道负责观察和传递操作。各个 Harness 以独立插件接入。插件可以为同一个会话组合主协议和辅助接口，Host 按原生会话标识协调写入。
 
 本文解释所有权与顺序约束。图片、安装、登录、费用等字段见[桥契约](bridge-contract.md)；操作入口见 [commands.js](../../runtime/bridge/pua-bridge/lib/agents/commands.js)，后端能力以当前会话实际声明为准。
 
@@ -54,7 +54,7 @@ open/attach 的新观察者先暂存增量，通道发送含快照的成功回�
 
 带 progressToken 时每 30 秒发送等待计数，任务结果仍由上述调用返回。目前 ACP 会把 MCP 配置交给 agent；原生适配的接线由适配器提供。
 
-Pi 暂不支持 ask_dsh：pi-acp 0.0.36 不转发 mcpServers。
+Pi 通过原生扩展接口 `registerMcpServer` 注册 Host 在打开会话时授权的服务。配置通过子进程专用管道传递。
 
 ## Remote / Relay
 

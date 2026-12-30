@@ -20,7 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../chat/support/harness.dart';
 import '../plugins/support/fake_plugin_host.dart';
 
-const _agents = [KnownAgent(id: 'codex', label: 'Codex'), KnownAgent(id: 'acp:agy', label: 'Antigravity')];
+const _agents = [KnownAgent(id: 'codex', label: 'Codex'), KnownAgent(id: 'agy', label: 'Antigravity')];
 
 class _Known extends KnownAgents {
   @override
@@ -154,7 +154,7 @@ void main() {
       'op': 'mcp-access-set',
       'name': 'official_notion',
       'version': 'v1',
-      'agents': ['acp:agy', 'codex'],
+      'agents': ['agy', 'codex'],
       'shared': false,
     });
     await tester.pumpWidget(const SizedBox.shrink());
@@ -166,11 +166,11 @@ void main() {
     final choices = resolveAgentEngineOptions(
       known: const [
         KnownAgent(id: 'dsh', label: 'DSH'),
-        KnownAgent(id: 'acp:dsh', label: 'DSH CLI'),
+        KnownAgent(id: 'dsh', label: 'DSH CLI'),
         ..._agents,
       ],
     );
-    expect(choices.map((option) => option.backendId), ['dsh', 'acp:dsh', 'codex', 'acp:agy']);
+    expect(choices.map((option) => option.backendId), ['dsh', 'dsh', 'codex', 'agy']);
   });
 
   testWidgets('new chat selects the primary engine before resetting the conversation', (tester) async {
@@ -366,7 +366,7 @@ void main() {
       'op': 'mcp-access-set',
       'name': 'official_notion',
       'version': 'v1',
-      'agents': ['acp:agy', 'codex'],
+      'agents': ['agy', 'codex'],
       'shared': false,
     });
     await tester.pumpWidget(const SizedBox.shrink());
@@ -385,7 +385,7 @@ void main() {
                   'name': name,
                   'source': 'host',
                   'version': 'v1',
-                  'agents': ['acp:agy'],
+                  'agents': ['agy'],
                 }),
             ],
           ),

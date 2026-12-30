@@ -19,7 +19,7 @@ function opencodeDirectTarget(channel) {
 }
 
 function ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint, channelHomeDir) {
-  const dir = channelHomeDir(dataRoot, 'acp:opencode');
+  const dir = channelHomeDir(dataRoot, 'opencode');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const providerId = `pua-${channel.id}`;
   const isGateway = Boolean(gatewayEndpoint);
@@ -61,7 +61,7 @@ export function sync({ dataRoot, backendId, channel, gatewayEndpoint, channelHom
 export function environment({ dataRoot, channel, gatewayEndpoint, channelHomeDir, extra, effectiveKey }) {
   const configFile = ensureOpenCodeConfig(dataRoot, channel, gatewayEndpoint, channelHomeDir);
   if (!configFile) return {};
-  const home = join(dataRoot, 'backends', 'acp-opencode', 'custom');
+  const home = join(dataRoot, 'backends', 'opencode', 'custom');
   return {
     ...extra,
     XDG_DATA_HOME: join(home, 'data'),

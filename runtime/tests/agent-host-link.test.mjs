@@ -27,7 +27,7 @@ async function fixture(t, Hub, options = {}) {
     claudeBackend: { id: 'claude', descriptor: { label: 'Claude' }, detect: async () => ({ installed: true }), open: async () => session },
     codexBackend: { id: 'codex', descriptor: { label: 'Codex' }, detect: async () => ({ installed: false }) },
     ACP_PRESETS: [],
-    createAcpBackend: spec => ({ id: `acp:${spec.key}`, descriptor: { label: spec.label }, detect: async () => ({ installed: false }) }),
+    createAcpBackend: spec => ({ id: spec.key, descriptor: { label: spec.label }, detect: async () => ({ installed: false }) }),
   }) });
   t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
   const key = await hub.start({ backendId: 'claude', target: { kind: 'resume', sessionId: 's1', cwd: root } });

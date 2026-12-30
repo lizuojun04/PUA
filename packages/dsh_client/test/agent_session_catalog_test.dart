@@ -54,7 +54,7 @@ void main() {
       socket.listen((data) {
         final request = jsonDecode(data as String) as Map;
         expect(request['op'], 'catalog-watch');
-        expect(request['backend'], 'acp:agy');
+        expect(request['backend'], 'agy');
         expect(request['cwd'], '/project');
         void push(Map<String, Object?> frame) => socket.add(jsonEncode({'op': 'session-catalog', ...frame}));
         push({'error': 'Session list unavailable'});
@@ -70,7 +70,7 @@ void main() {
     });
     final client = DshClient(DshConnection(Uri.parse('http://127.0.0.1:${server.port}')));
     addTearDown(client.close);
-    final changes = await client.watchAgentSessions('acp:agy', cwd: '/project').take(3).toList();
+    final changes = await client.watchAgentSessions('agy', cwd: '/project').take(3).toList();
     expect(changes.first.failed, isTrue);
     expect(changes.first.sessions, isNull);
     expect(changes[1].sessions, isEmpty);

@@ -78,16 +78,16 @@ AgentBackendsSnapshot _backends({bool agyInstalled = false}) => AgentBackendsSna
       'hint': '在主机上运行 codex login',
     },
     {
-      'id': 'acp:agy',
+      'id': 'agy',
       'label': 'Antigravity',
       'kind': 'acp',
       'installed': agyInstalled,
       if (agyInstalled) ...{'auth': 'missing', 'version': '1.24.2'} else 'install': {'version': '1.24.2'},
       'hint': 'curl -fsSL https://antigravity.google/install.sh | sh',
     },
-    {'id': 'acp:pi', 'label': 'Pi', 'kind': 'acp', 'installed': true, 'auth': 'missing', 'version': '1.10.0'},
+    {'id': 'pi', 'label': 'Pi', 'kind': 'acp', 'installed': true, 'auth': 'missing', 'version': '1.10.0'},
     {
-      'id': 'acp:opencode',
+      'id': 'opencode',
       'label': 'OpenCode',
       'kind': 'acp',
       'installed': false,
@@ -113,7 +113,7 @@ final _claudeKeys = AgentApiKeys.fromJson({
 });
 
 final _piEndpoints = AgentApiKeys.fromJson({
-  'backend': 'acp:pi',
+  'backend': 'pi',
   'keys': [
     {
       'id': 'pua-siliconflow',
@@ -128,7 +128,7 @@ final _piEndpoints = AgentApiKeys.fromJson({
 
 AgentApiKeys _keysOf(String backend) => switch (backend) {
   'claude' => _claudeKeys,
-  'acp:pi' => _piEndpoints,
+  'pi' => _piEndpoints,
   _ => AgentApiKeys.fromJson({'backend': backend, 'keys': const <Object?>[]}),
 };
 
@@ -198,8 +198,8 @@ Map<String, Object?> _authStatus(String backend) => switch (backend) {
     'login': true,
     'auth': 'missing',
   },
-  'acp:pi' => {
-    'backend': 'acp:pi',
+  'pi' => {
+    'backend': 'pi',
     'method': 'providers',
     'command': 'pi auth login',
     'login': true,
@@ -218,8 +218,8 @@ const _channels = <String, Object?>{
       'models': ['deepseek-flash[1m]'],
       'keyTail': '9f3c',
       'modelProvider': 'deepseek',
-      'fits': ['claude', 'acp:pi'],
-      'uses': ['claude', 'acp:pi'],
+      'fits': ['claude', 'pi'],
+      'uses': ['claude', 'pi'],
     },
     {
       'id': 'openai',
@@ -228,7 +228,7 @@ const _channels = <String, Object?>{
       'models': <String>[],
       'keyTail': 'wxyz',
       'modelProvider': 'openai',
-      'fits': ['codex', 'acp:pi'],
+      'fits': ['codex', 'pi'],
       'uses': <String>[],
     },
     {
@@ -238,15 +238,15 @@ const _channels = <String, Object?>{
       'models': ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen3-Coder'],
       'keyTail': 'k7Qd',
       'dsh': 'custom-siliconflow',
-      'fits': ['acp:pi'],
-      'uses': ['acp:pi'],
+      'fits': ['pi'],
+      'uses': ['pi'],
     },
   ],
   'targets': [
     {'backend': 'claude', 'label': 'Claude Agent', 'installed': true, 'mode': 'one', 'account': 'missing'},
     {'backend': 'codex', 'label': 'Codex', 'installed': true, 'mode': 'one', 'account': 'ok'},
-    {'backend': 'acp:agy', 'label': 'Antigravity', 'installed': false, 'mode': 'one', 'account': 'unknown'},
-    {'backend': 'acp:pi', 'label': 'Pi', 'installed': true, 'mode': 'many', 'account': 'ok'},
+    {'backend': 'agy', 'label': 'Antigravity', 'installed': false, 'mode': 'one', 'account': 'unknown'},
+    {'backend': 'pi', 'label': 'Pi', 'installed': true, 'mode': 'many', 'account': 'ok'},
   ],
 };
 
@@ -262,10 +262,10 @@ Object? _answer(String op, Map<String, Object?> args) {
           if (backend == 'codex') ...{
             'url': 'https://auth.openai.com/codex/device',
             'code': 'ABCD-EFGH',
-          } else if (backend == 'acp:pi' && args['type'] == 'api_key') ...{
+          } else if (backend == 'pi' && args['type'] == 'api_key') ...{
             'provider': args['provider'],
             'prompt': {'type': 'secret', 'message': 'Enter your Anthropic API key', 'placeholder': 'sk-ant-…'},
-          } else if (backend == 'acp:pi') ...{
+          } else if (backend == 'pi') ...{
             'provider': args['provider'],
             'url': 'https://github.com/login/device',
             'code': '5F2A-9C1E',
@@ -979,7 +979,7 @@ AgentChatDefaults _defaultsOf(String backend) => switch (backend) {
     'efforts': _claudeEfforts,
     'images': true,
   }),
-  'acp:agy' => AgentChatDefaults.fromJson({
+  'agy' => AgentChatDefaults.fromJson({
     'model': 'gemini-3-pro',
     'learned': true,
     'models': [
@@ -987,7 +987,7 @@ AgentChatDefaults _defaultsOf(String backend) => switch (backend) {
       {'id': 'gemini-3-flash', 'label': 'Gemini 3 Flash'},
     ],
     'modes': [
-      for (final mode in fixtureModes('acp:agy')) {'id': mode.id, 'label': mode.label},
+      for (final mode in fixtureModes('agy')) {'id': mode.id, 'label': mode.label},
     ],
     'images': true,
   }),
@@ -1228,19 +1228,19 @@ void main() {
         overrides: () => _overrides(chat: _talk()),
         route: () => AgentSettingsPage.route('claude'),
       );
-      shot('2-settings-agy', overrides: _overrides, route: () => AgentSettingsPage.route('acp:agy'));
+      shot('2-settings-agy', overrides: _overrides, route: () => AgentSettingsPage.route('agy'));
 
       shot('3-signin-claude', overrides: _overrides, route: () => AgentSignInPage.route('claude'));
       shot('3-signin-codex', overrides: _overrides, route: () => AgentSignInPage.route('codex'));
       shot(
         '3-signin-agy',
         overrides: () => _overrides(backends: _backends(agyInstalled: true)),
-        route: () => AgentSignInPage.route('acp:agy'),
+        route: () => AgentSignInPage.route('agy'),
       );
       shot(
         '3-signin-agy-code',
         overrides: () => _overrides(backends: _backends(agyInstalled: true)),
-        route: () => AgentSignInPage.route('acp:agy'),
+        route: () => AgentSignInPage.route('agy'),
         act: (tester) async => tester.tap(find.text('登录').last),
       );
       shot(
@@ -1250,26 +1250,26 @@ void main() {
         act: (tester) async => tester.tap(find.text('登录').last),
       );
 
-      shot('3-signin-pi', overrides: _overrides, route: () => AgentSignInPage.route('acp:pi'));
+      shot('3-signin-pi', overrides: _overrides, route: () => AgentSignInPage.route('pi'));
       shot(
         '3-signin-pi-key',
         overrides: _overrides,
-        route: () => AgentSignInPage.route('acp:pi'),
+        route: () => AgentSignInPage.route('pi'),
         act: (tester) async => tester.tap(find.text('Anthropic')),
       );
       shot(
         '3-signin-pi-device',
         overrides: _overrides,
-        route: () => AgentSignInPage.route('acp:pi'),
+        route: () => AgentSignInPage.route('pi'),
         act: (tester) async => tester.tap(find.text('GitHub Copilot')),
       );
 
-      shot('4-endpoints-pi', overrides: _overrides, route: () => AgentApiKeysPage.route('acp:pi'));
+      shot('4-endpoints-pi', overrides: _overrides, route: () => AgentApiKeysPage.route('pi'));
       shot(
         '4-endpoint-form',
         overrides: _overrides,
         route: () => MaterialPageRoute<void>(
-          builder: (_) => AgentApiKeyFormPage(backend: 'acp:pi', saved: _piEndpoints),
+          builder: (_) => AgentApiKeyFormPage(backend: 'pi', saved: _piEndpoints),
         ),
       );
       shot('4-keys-claude', overrides: _overrides, route: () => AgentApiKeysPage.route('claude'));
@@ -1283,7 +1283,7 @@ void main() {
 
       shot('6-channels', overrides: _overrides, route: ModelChannelsPage.route);
       shot('6-channels-claude', overrides: _overrides, route: () => ModelChannelsPage.route('claude'));
-      shot('6-channels-pi', overrides: _overrides, route: () => ModelChannelsPage.route('acp:pi'));
+      shot('6-channels-pi', overrides: _overrides, route: () => ModelChannelsPage.route('pi'));
       shot(
         '6-channel-new',
         overrides: _overrides,
@@ -1321,7 +1321,7 @@ void main() {
       );
       shot(
         '5-chat-new-agy',
-        overrides: () => _overrides(backend: 'acp:agy', backends: _backends(agyInstalled: true)),
+        overrides: () => _overrides(backend: 'agy', backends: _backends(agyInstalled: true)),
         home: _agentChat,
       );
       shot(
@@ -1529,6 +1529,6 @@ class _Known extends KnownAgents {
   List<KnownAgent> build() => const [
     KnownAgent(id: 'claude', label: 'Claude Agent'),
     KnownAgent(id: 'codex', label: 'Codex', signInMissing: true),
-    KnownAgent(id: 'acp:agy', label: 'Antigravity'),
+    KnownAgent(id: 'agy', label: 'Antigravity'),
   ];
 }

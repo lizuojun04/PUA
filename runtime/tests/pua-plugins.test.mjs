@@ -53,12 +53,12 @@ test('each bundled harness owns its catalog, channels, installation and MCP entr
   const dir = join(root, 'lib/agents/harnesses');
   const known = readdirSync(dir).map(folder => {
     const { id, harness } = JSON.parse(readFileSync(join(dir, folder, 'plugin.json')));
-    return harness.acp ? 'acp:' + id : id;
+    return id;
   });
   const installed = query(known);
   assert.deepEqual(new Set(installed.ids), new Set(known));
   for (const id of known) {
-    const name = id.replace(/^acp:/, '');
+    const name = id;
     renameSync(join(dir, name), join(root, 'away'));
     const remaining = query(known);
     for (const [key, list] of Object.entries(installed)) {
@@ -120,10 +120,10 @@ for (const base of [desktop, embedded]) {
     writeFileSync(join(other, 'plugin.json'), '{"id":"future","name":"Future","apiVersion":2}');
     const warnings = [];
     const hub = new AgentHub({ dataRoot: root, logger: { warn: msg => warnings.push(msg) } });
-    const id = 'acp:plugin-clinic';
+    const id = 'plugin:clinic';
     try {
-      const rows = await hub.list({ only: [id, 'acp:plugin-bad-manager'] });
-      assert.deepEqual(rows.filter(b => b.id.includes('plugin-')).map(b => b.id), [id]);
+      const rows = await hub.list({ only: [id, 'plugin:bad-manager'] });
+      assert.deepEqual(rows.filter(b => b.id.startsWith('plugin:')).map(b => b.id), [id]);
       const row = rows.find(b => b.id === id);
       assert.equal(row.install.version, '1.2.3');
       assert.equal(row.features.loginHint, 'clinic login');
@@ -166,6 +166,7 @@ for (const base of [desktop, embedded]) {
     t.after(() => hub.dispose());
     const id = 'plugin:lab';
     const [row] = await hub.list();
+    assert.equal(row.features.channelBinding, false);
     assert.deepEqual(row.features.nativePlugins, [{ id: 'list', needsTarget: false }]);
     assert.equal((await hub.nativePlugin(id, 'list')).output, process.version);
     await assert.rejects(hub.nativePlugin(id, 'install', 'some-plugin'), {code: 'unsupported'});

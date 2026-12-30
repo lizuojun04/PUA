@@ -67,8 +67,8 @@ test('AgentHub ignores the ACP directory fallback when matching a failed session
     id, cwd: home, updatedAt: 0, title: { text: 'DSH', source: 'fallback' },
   }));
   const hub = new AgentHub({ dataRoot: home, load: async () => ({}),
-    adapters: [{ id: 'acp:dsh', descriptor: { label: 'DSH' }, catalog: { list } }] });
+    adapters: [{ id: 'dsh', descriptor: { label: 'DSH' }, catalog: { list } }] });
   t.after(() => hub.dispose());
-  const summaries = await hub.sessions('acp:dsh');
+  const summaries = await hub.sessions('dsh');
   assert.deepEqual(summaries.map(r => [r.id, r.title, r.updatedAt]), [['normal', 'Recovered', 500]]);
 });

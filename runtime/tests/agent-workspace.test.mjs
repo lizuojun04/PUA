@@ -25,7 +25,7 @@ for (const base of ['bridge/pua-bridge', 'agent-host']) {
       { type: 'text', text: '![chart](' + image + ') [Download](sandbox:/mnt/data/PUA.apk)' },
     ] };
     let opens = 0;
-    const backendId = base === 'agent-host' ? 'codex' : 'acp:agy';
+    const backendId = base === 'agent-host' ? 'codex' : 'agy';
     const backend = {
       id: backendId, descriptor: { label: backendId },
       catalog: {
@@ -41,7 +41,7 @@ for (const base of ['bridge/pua-bridge', 'agent-host']) {
     const hub = new AgentHub({ dataRoot: dir, load: async () => ({
       codexBackend: backendId === 'codex' ? backend : { id: 'codex' },
       claudeBackend: { id: 'claude' },
-      ACP_PRESETS: backendId === 'acp:agy' ? [backend] : [],
+      ACP_PRESETS: backendId === 'agy' ? [{ ...backend, key: backendId }] : [],
       createAcpBackend: spec => spec,
     }) });
     t.after(async () => { await hub.dispose(); await rm(dir, { recursive: true, force: true }); });

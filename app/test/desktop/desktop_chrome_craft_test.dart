@@ -496,7 +496,7 @@ void main() {
               knownAgents: const [
                 KnownAgent(id: 'claude', label: 'Claude Code'),
                 KnownAgent(id: 'codex', label: 'Codex'),
-                KnownAgent(id: 'acp:agy', label: 'Antigravity'),
+                KnownAgent(id: 'agy', label: 'Antigravity'),
               ],
             ),
           ),

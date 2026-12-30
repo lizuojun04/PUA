@@ -268,40 +268,40 @@ test('a key in the environment counts as signed in; no CLI is not installed', as
 test('agy signs in with a pasted Google code and reports its sign-in from login --status', async t => {
   const { root, login, completed, needsAgy } = fixture(t);
   if (!needsAgy()) return;
-  assert.deepEqual(await login.auth('acp:agy', 'status'),
-    { backend: 'acp:agy', method: 'paste-code', command: 'agy acp --login', login: true, auth: 'missing' });
-  const waiting = await login.auth('acp:agy', 'login');
+  assert.deepEqual(await login.auth('agy', 'status'),
+    { backend: 'agy', method: 'paste-code', command: 'agy acp --login', login: true, auth: 'missing' });
+  const waiting = await login.auth('agy', 'login');
   assert.deepEqual([waiting.state, waiting.url, waiting.input, 'code' in waiting], ['waiting', AGY_URL, 'code', false]);
-  await assert.rejects(login.auth('acp:agy', 'login'), { code: 'auth-busy' });
+  await assert.rejects(login.auth('agy', 'login'), { code: 'auth-busy' });
   for (const code of ['', '  ', 'a\nb', 'x'.repeat(4096), 42]) {
-    await assert.rejects(login.auth('acp:agy', 'submit', waiting.loginId, false, code), { code: 'bad-request' });
+    await assert.rejects(login.auth('agy', 'submit', waiting.loginId, false, code), { code: 'bad-request' });
   }
-  await assert.rejects(login.auth('acp:agy', 'submit', 'someone-else', false, AGY_CODE), { code: 'auth-flow-not-found' });
-  const done = await login.auth('acp:agy', 'submit', waiting.loginId, false, `  ${AGY_CODE}\n`);
+  await assert.rejects(login.auth('agy', 'submit', 'someone-else', false, AGY_CODE), { code: 'auth-flow-not-found' });
+  const done = await login.auth('agy', 'submit', waiting.loginId, false, `  ${AGY_CODE}\n`);
   assert.deepEqual([done.state, done.url, done.input, done.tail], ['completed', undefined, undefined, undefined]);
-  assert.deepEqual(completed, ['acp:agy']);
-  assert.equal((await login.auth('acp:agy', 'status')).auth, 'ok');
+  assert.deepEqual(completed, ['agy']);
+  assert.equal((await login.auth('agy', 'status')).auth, 'ok');
   assert.ok(existsSync(join(root, 'agy-signed-in')));
 });
 
 test('a wrong agy code fails with agy\'s cleaned last lines, without the code', async t => {
   const { login, completed, needsAgy } = fixture(t);
   if (!needsAgy()) return;
-  const waiting = await login.auth('acp:agy', 'login');
-  const failed = await login.auth('acp:agy', 'submit', waiting.loginId, false, 'https://antigravity.google/oauth-callback?code=4%2Fwrong&state=s');
+  const waiting = await login.auth('agy', 'login');
+  const failed = await login.auth('agy', 'submit', waiting.loginId, false, 'https://antigravity.google/oauth-callback?code=4%2Fwrong&state=s');
   assert.deepEqual([failed.state, failed.error], ['failed', 'auth-command-failed']);
   assert.equal(failed.tail.at(-1), 'Error: invalid authorization code [redacted]');
   assert.ok(failed.tail.some(line => line.trim() === 'https://accounts.google.com'));
   assert.ok(!JSON.stringify(failed).includes('wrong'));
   assert.deepEqual(completed, []);
-  assert.equal((await login.auth('acp:agy', 'submit', waiting.loginId, false, AGY_CODE)).state, 'failed');
+  assert.equal((await login.auth('agy', 'submit', waiting.loginId, false, AGY_CODE)).state, 'failed');
 });
 
 test('agy\'s link must be Google\'s sign-in page', async t => {
   const { login, needsAgy } = fixture(t);
   if (!needsAgy()) return;
   process.env.FAKE_AGY_URL = 'https://example.com/o/oauth2/auth';
-  const done = await login.auth('acp:agy', 'login');
+  const done = await login.auth('agy', 'login');
   assert.deepEqual([done.state, done.error, done.url], ['failed', 'auth-output-unsupported', undefined]);
 });
 
@@ -348,14 +348,14 @@ for (const [name, Hub, commands] of [['host', HostHub, hostCommands], ['bridge',
   test(`${name}: explicit logout clears only the selected account without starting another login`, async t => {
     const { root, auth, calls } = fixture(t, { impl });
     for (const marker of ['signed-in', 'claude-signed-in', 'agy-signed-in']) writeFileSync(join(root, marker), '');
-    for (const backend of ['codex', 'claude', 'acp:agy']) {
+    for (const backend of ['codex', 'claude', 'agy']) {
       assert.equal((await auth({backend, action:'status'})).auth, 'ok');
       assert.equal((await auth({backend, action:'logout'})).state, 'completed');
       assert.equal((await auth({backend, action:'status'})).auth, 'missing');
     }
     assert.equal(calls().filter(([command]) => command === 'logout').length, 1);
     assert.ok(!calls().some(([,arg]) => arg === '--device-auth'));
-    await assert.rejects(auth({backend:'acp:custom-x', action:'logout'}), {code:'unsupported'});
+    await assert.rejects(auth({backend:'custom-x', action:'logout'}), {code:'unsupported'});
   });
 
   test(`${name}: a failed logout keeps credentials, does not leak output and releases maintenance`, async t => {
@@ -596,36 +596,36 @@ for (const [name, Hub, commands] of [['host', HostHub, hostCommands], ['bridge',
   test(`${name}: agy takes a pasted callback URL through the channel`, async t => {
     const { root, auth, needsAgy } = fixture(t, { impl });
     if (!needsAgy()) return;
-    assert.equal((await auth({ backend: 'acp:agy', action: 'status' })).auth, 'missing');
-    const waiting = await auth({ backend: 'acp:agy', action: 'login' });
+    assert.equal((await auth({ backend: 'agy', action: 'status' })).auth, 'missing');
+    const waiting = await auth({ backend: 'agy', action: 'login' });
     assert.deepEqual([waiting.state, waiting.url, waiting.input], ['waiting', AGY_URL, 'code']);
-    const recovered = await auth({ backend: 'acp:agy', action: 'status' });
+    const recovered = await auth({ backend: 'agy', action: 'status' });
     assert.deepEqual([recovered.loginId, recovered.state, recovered.url, recovered.auth], [waiting.loginId, 'waiting', AGY_URL, 'unknown']);
-    await assert.rejects(auth({ backend: 'acp:agy', action: 'submit', loginId: waiting.loginId }), { code: 'bad-request' });
-    const done = await auth({ backend: 'acp:agy', action: 'submit', loginId: waiting.loginId,
+    await assert.rejects(auth({ backend: 'agy', action: 'submit', loginId: waiting.loginId }), { code: 'bad-request' });
+    const done = await auth({ backend: 'agy', action: 'submit', loginId: waiting.loginId,
       code: `https://antigravity.google/oauth-callback?code=${encodeURIComponent(AGY_CODE)}&state=s` });
     assert.equal(done.state, 'completed');
     assert.ok(existsSync(join(root, 'agy-signed-in')));
-    assert.equal((await auth({ backend: 'acp:agy', action: 'status' })).auth, 'ok');
+    assert.equal((await auth({ backend: 'agy', action: 'status' })).auth, 'ok');
   });
 
   test(`${name}: a wrong agy code fails with its tail`, async t => {
     const { auth, needsAgy } = fixture(t, { impl });
     if (!needsAgy()) return;
-    const waiting = await auth({ backend: 'acp:agy', action: 'login' });
-    const failed = await auth({ backend: 'acp:agy', action: 'submit', loginId: waiting.loginId, code: '4/0Awrong' });
+    const waiting = await auth({ backend: 'agy', action: 'login' });
+    const failed = await auth({ backend: 'agy', action: 'submit', loginId: waiting.loginId, code: '4/0Awrong' });
     assert.deepEqual([failed.state, failed.error, failed.tail.at(-1)], ['failed', 'auth-command-failed', 'Error: invalid authorization code [redacted]']);
   });
 
   for (const stop of ['cancel', 'dispose']) test(`${name}: ${stop} ends a waiting agy login and its process`, async t => {
     const { root, login, auth, needsAgy } = fixture(t, { impl });
     if (!needsAgy()) return;
-    const waiting = await auth({ backend: 'acp:agy', action: 'login' });
+    const waiting = await auth({ backend: 'agy', action: 'login' });
     const pid = Number(readFileSync(join(root, 'agy-ready'), 'utf8'));
     if (stop === 'cancel') {
-      assert.equal((await auth({ backend: 'acp:agy', action: 'cancel', loginId: waiting.loginId })).state, 'cancelled');
-      await assert.rejects(auth({ backend: 'acp:agy', action: 'submit', loginId: 'gone', code: AGY_CODE }), { code: 'auth-flow-not-found' });
-      assert.equal((await auth({ backend: 'acp:agy', action: 'submit', loginId: waiting.loginId, code: AGY_CODE })).state, 'cancelled');
+      assert.equal((await auth({ backend: 'agy', action: 'cancel', loginId: waiting.loginId })).state, 'cancelled');
+      await assert.rejects(auth({ backend: 'agy', action: 'submit', loginId: 'gone', code: AGY_CODE }), { code: 'auth-flow-not-found' });
+      assert.equal((await auth({ backend: 'agy', action: 'submit', loginId: waiting.loginId, code: AGY_CODE })).state, 'cancelled');
     } else await login.dispose();
     assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
     assert.equal(existsSync(join(root, 'agy-signed-in')), false);
@@ -659,8 +659,8 @@ test('OpenCode only signs out the selected OAuth provider and checks that it dis
     delete entries.first;
     fs.writeFileSync(file, JSON.stringify(entries));
   `, {mode:0o755});
-  const logout = id => login.auth('acp:opencode', 'logout', undefined, false, undefined, id);
-  assert.deepEqual((await login.auth('acp:opencode','status')).providers.map(p => p.id), ['first','second']);
+  const logout = id => login.auth('opencode', 'logout', undefined, false, undefined, id);
+  assert.deepEqual((await login.auth('opencode','status')).providers.map(p => p.id), ['first','second']);
   await assert.rejects(logout('other'), {code:'bad-request'});
   await assert.rejects(logout('second'), {code:'auth-command-failed'});
   assert.deepEqual((await logout('first')).providers.map(p => p.id), ['second']);
@@ -682,9 +682,9 @@ test('Kimi uses a device challenge for login and the advertised ACP logout metho
       });
     } else process.exit(2);
   `, {mode:0o755});
-  const job = await login.auth('acp:kimi', 'login');
+  const job = await login.auth('kimi', 'login');
   assert.deepEqual([job.state,job.code,job.url], ['waiting','ABC-123','https://www.kimi.com/code']);
-  await login.auth('acp:kimi','cancel',job.loginId);
-  await login.auth('acp:kimi','logout');
+  await login.auth('kimi','cancel',job.loginId);
+  await login.auth('kimi','logout');
   assert.ok(existsSync(join(root,'signed-out')));
 });

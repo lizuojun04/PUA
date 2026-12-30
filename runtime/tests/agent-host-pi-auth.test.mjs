@@ -101,7 +101,7 @@ function fixture(t, { sdk = true } = {}) {
     }
     rmSync(root, { recursive: true, force: true });
   });
-  const auth = (action, fields = {}) => login.auth('acp:pi', action, fields.loginId, false, fields.code, fields.provider, fields.type);
+  const auth = (action, fields = {}) => login.auth('pi', action, fields.loginId, false, fields.code, fields.provider, fields.type);
   const signal = name => { writeFileSync(join(agentDir, `${name}.tmp`), ''); renameSync(join(agentDir, `${name}.tmp`), join(agentDir, name)); };
   const calls = () => (existsSync(join(agentDir, 'calls')) ? readFileSync(join(agentDir, 'calls'), 'utf8').trim().split('\n').map(line => JSON.parse(line)) : []);
   return { root, agentDir, auth, signal, calls, completed: () => once(events, 'complete') };
@@ -114,7 +114,7 @@ test('pi lists the providers it can sign in to, without hub-owned endpoints', as
   process.env.KEYONLY_API_KEY = 'dsh-test-env-key';
   const view = await auth('status');
   assert.deepEqual(view, {
-    backend: 'acp:pi', method: 'providers', command: 'pi auth login', login: true, auth: 'ready',
+    backend: 'pi', method: 'providers', command: 'pi auth login', login: true, auth: 'ready',
     providers: [
       { id: 'acme', name: 'Acme', signIn: 'Sign in with Acme', subscription: true, apiKey: 'Acme API key', state: 'missing' },
       { id: 'keyonly', name: 'Key Only', apiKey: 'Key Only API key', state: 'ready', via: 'api_key', source: 'KEYONLY_API_KEY' },
@@ -149,7 +149,7 @@ test('an API key login asks for the key, keeps it out of a failure, then signs i
   view = await auth('login', { provider: 'keyonly' });
   const signedIn = completed();
   view = await auth('submit', { loginId: view.loginId, code: 'dsh-test-key-good' });
-  assert.deepEqual(await signedIn, ['acp:pi']);
+  assert.deepEqual(await signedIn, ['pi']);
   assert.equal(view.state, 'done');
   assert.equal(view.auth, 'ready');
   assert.deepEqual(row(view, 'keyonly'), { id: 'keyonly', name: 'Key Only', apiKey: 'Key Only API key', state: 'ready', via: 'api_key', source: 'stored' });
@@ -213,17 +213,17 @@ test('pi endpoints live in models.json under hub-owned ids, beside what the user
     else process.env.PI_CODING_AGENT_DIR = saved;
     rmSync(root, { recursive: true, force: true });
   });
-  const run = message => runAgentCommand(createAgentCommands(hub), { id: 1, backend: 'acp:pi', ...message });
+  const run = message => runAgentCommand(createAgentCommands(hub), { id: 1, backend: 'pi', ...message });
   const file = join(root, 'models.json');
   const save = { op: 'api-key-save', name: 'My Relay', baseUrl: 'https://relay.example.com/v1/', key: 'dsh-test-$HOME!-wxyz', model: 'm1, m2' };
 
   assert.equal((await run(save)).ok, true);
-  assert.deepEqual((await run({ op: 'api-key-remove', keyId: 'my-relay' })).result, { backend: 'acp:pi', active: null, keys: [] });
+  assert.deepEqual((await run({ op: 'api-key-remove', keyId: 'my-relay' })).result, { backend: 'pi', active: null, keys: [] });
   assert.equal(existsSync(file), false);
 
   writeFileSync(file, '// mine\n{ "providers": { "ollama": { "baseUrl": "http://localhost:11434/v1", "api": "openai-completions", "models": [{ "id": "q" },], }, }, }\n');
   const listed = await run({ ...save, api: 'anthropic-messages' });
-  assert.deepEqual(listed.result, { backend: 'acp:pi', active: null,
+  assert.deepEqual(listed.result, { backend: 'pi', active: null,
     keys: [{ id: 'my-relay', name: 'My Relay', baseUrl: 'https://relay.example.com/v1', model: 'm1, m2', keyTail: 'wxyz', api: 'anthropic-messages' }] });
   const data = JSON.parse(readFileSync(file, 'utf8'));
   assert.deepEqual(data.providers.ollama, { baseUrl: 'http://localhost:11434/v1', api: 'openai-completions', models: [{ id: 'q' }] });
@@ -246,13 +246,13 @@ test('pi is signed in on the host, not in its session', async () => {
   const backend = id => ({ id, descriptor: { label: id }, detect: async () => ({ installed: true, auth: 'unknown', loginInSession: true }) });
   const hub = new AgentHub({ dataRoot: root, load: async () => ({
     claudeBackend: backend('claude'), codexBackend: backend('codex'), ACP_PRESETS: [{ key: 'pi' }, { key: 'agy' }],
-    createAcpBackend: spec => backend(`acp:${spec.key}`), useClaudeSdkModule() {},
+    createAcpBackend: spec => backend(spec.key), useClaudeSdkModule() {},
   }) });
   try {
     const rows = Object.fromEntries((await hub.list()).map(each => [each.id, each.loginInSession]));
-    assert.deepEqual(rows, { claude: false, codex: true, 'acp:pi': false, 'acp:agy': true });
+    assert.deepEqual(rows, { claude: false, codex: true, 'pi': false, 'agy': true });
     const commands = createAgentCommands(hub);
-    assert.equal((await runAgentCommand(commands, { op: 'auth', backend: 'acp:pi', action: 'login', type: 'token' })).error.code, 'bad-request');
+    assert.equal((await runAgentCommand(commands, { op: 'auth', backend: 'pi', action: 'login', type: 'token' })).error.code, 'bad-request');
     assert.equal((await runAgentCommand(commands, { op: 'auth', backend: 'codex', action: 'logout', loginId: 'stale' })).error.code, 'unsupported');
   } finally {
     await hub.dispose();

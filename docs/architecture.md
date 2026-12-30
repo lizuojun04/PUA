@@ -12,10 +12,12 @@
    - **改协议 / Bridge / 补丁 / 文案 / 指南**：按 **§4** 执行双端对齐与对应生成链；绝不手改生成物。
 4. **完工反哺与护栏**：跑通 §3 对应最小验证；若改动顶层目录、核心入口、通道归属或新增/合并 `docs/design/` 文档，同步更新本文对应行，并运行 `python3 tooling/check_docs_hygiene.py`。
 
-## 五条实现原则
+## 实现原则
 
 - **Host Daemon + Thin Client**。Host 拥有会话、原生操作、历史游标、授权与事件。客户端渲染同一份投影，负责输入与导航。断开客户端不改变原生任务。
 - **Harness-Agnostic**。所有 Harness 对等，客户端根据当前会话协商出的操作、配置项和事件呈现交互。未报告、明确不支持、已查询且为空是三种不同状态。
+- **Protocol Independence（协议独立）**。插件 ID 标识 Harness，不随协议或启动方式变化。每个适配器选择主会话接口，可以按需组合原生管理接口、CLI 或同一实例的扩展。客户端只消费 Host 发布的能力和事件。
+- **Single Source of Truth（单一状态来源）**。同一 Host、Harness 和原生会话 ID 对应唯一的运行会话。Host 串行协调打开和写入，提交后以原生回执与事件为准。辅助接口不能另开同一会话、抢答审批或在结果不明确时重发请求。
 - **Native Fidelity**。保留原生默认值、提示词、命令拼写、消息身份与执行结果。原生命令优先，同名客户端操作用 `/pua:` 显式访问。上游未开放的动作不伪造成功，不用附加提示词或模型循环模拟。用户启用的 `pua_mcp` 与客户端排队等 PUA 功能单独标识。
 - **插件化**。专有接口、身份验证和事件语义由对应插件接入。公共层负责协议、生命周期和错误隔离。交互必须由实际操作能力驱动，审阅结果以原生回执为准。
 - **Open–Closed Principle（开闭原则）**。主模块对扩展开放，对修改关闭。新增或升级 Harness 功能时优先通过对应插件实现。只有缺少通用基础能力时，才扩展公共契约。
@@ -113,9 +115,14 @@ flowchart TB
 - 主机和手机桥按各自数据根目录划分凭据范围。渠道、智能体密钥和 Pi 登录备份使用带范围标识的 `CHANNEL_PUA_` 引用。新版本不搬移旧目录，也不读取旧明文登录备份。
 - Harness 探测由 Host 统一管理。已定位的 CLI 探测暂时超时，`list` 保留 `installed: true` 并返回 `status: degraded`，保留历史订阅，Host 仅重试受影响的 Harness。客户端连接超时后重新读取该项。
 - 原生行为由 Harness 决定。Host 只应用用户明确选择的默认值、渠道与工具授权。普通对话不追加指令、不发起额外模型请求，保留 `pua_mcp` 的工具说明。客户端按原生选项 ID 回传审批，切换权限模式不代答未决请求。Android 启动和安全模式均不写入 `AGENTS.md`，安装界面技能需要用户确认。可选的手机技能插件源码位于 `sdk/phone-skills/skills.mjs`。
+- 会话的主协议和辅助接口由 `lib/agents/harnesses/<id>/` 选择。Codex 用 App Server，Claude 用 Agent SDK，Pi 用 RPC 和随安装包提供的 SessionManager。AGY、Kimi、OpenCode、ZCode 与 Linux DSH 使用 ACP。OpenCode 复用同一进程的 HTTP 和事件流，DSH 通过同进程 Cordis 服务操作会话，Android 内置 DSH 使用原生驱动。Kimi 在对应版本的 ACP 进程内调用目标、媒体和后台任务服务，仅改名与分叉在空闲时交接给临时 KAP 服务，结束后恢复原会话。
+- Codex 的旁路问答使用原生临时分叉。面板只订阅子线程，关闭时中断子回合并退订。AGY 成果从当前会话的原生目录按公开元数据读取。Host 的 MCP 资源面板按会话复用已有的授权和连接，每次列举、读取时再次检查授权。
+- `session-library.js` 将保存的标识和原生标识解析到同一会话。`hub.js` 为并发恢复复用一次打开操作。Host 统一处理会话状态与事件，各插件只发布当前连接能执行的操作。新增协议及验证方法见[插件开发说明](plugins/pua.md#新增会话能力)。
 - `runtime/lib/vendor-agent-backends.mjs` 在临时副本应用 `runtime/lib/native-backends.patch`，由同一份上游源码生成两端 Adapter。原生 CLI 插件管理由 Adapter 的 `policy.nativePlugins` 声明，`lib/agents/native-plugins.js` 在会话所属 Host 直接执行 CLI，客户端按 Host 返回的 `features.nativePlugins` 顺序显示操作，通过 `backend-plugin` 传递所选操作 ID 和目标。TUI 按原始换行展示 CLI 文本。声明 `nativePlugins.catalog` 的适配器通过 `backend-plugin` 的 `catalog` 参数提供结构化列表，Host 合并同一后端和范围的并发查询。TUI 在 `lib/tui/plugin-catalog.js` 请求完整目录，慢连接下先展示已声明的本地目录，`runtime/pua-tui/src/plugin_catalog.rs` 负责过滤与展示。Linux 工具包复用 Android 的 pnpm 锁文件，DSH 适配器只在执行插件管理命令时通过 `extraBin` 将随包提供的 pnpm 目录追加到 PATH 末尾。
 - [PUA 插件](plugins/pua.md) 使用 `plugin.json` 声明版本、能力和依赖。`runtime/agent-host/lib/agents/` 是 Linux 和 Android 的公共源码。`plugin-manifests.js` 检查清单和依赖，`harness-plugins.js` 从 `harnesses/*/` 及 Host 数据目录 `plugins/` 加载插件。`harness-registry.js` 注册后端，`harness-policy.js` 组合策略。安装、认证、凭据、渠道、MCP 原生配置和会话差异由各包的 `driver.js` 与 `adapter.js` 提供。平台入口负责传入本地引擎和进程环境。
 - `host-extensions.js` 按 Host 管理扩展的启动、错误与释放。`gateway-translate.js` 以中间表示连接 `protocol-*.js`，按协议和上游地址选择提供方。`directory-plugins.js` 加载 `directories/*/`，`mcp-directory-sources` 公布目录，`mcp-directory` 按来源与游标查询。`interaction-panels.js` 校验 `panel` 请求，`lib/tui/interaction-panel.js` 与 `app/lib/ui/chat/agent/interaction_panel.dart` 渲染同一份表单。
+- ACP 会话按握手声明提供认证、退出和新建选项。`acp-details.js` 保存当前会话的公开字段，`session-setup.js` 将选择转为原生配置。共享连接按会话分发委托和取消，账号状态通知发给同一连接上的会话。`acp-delegates.js` 在执行 Host 上逐次请求读写文件和启动终端的许可，终端句柄随会话销毁。
+- `session-panels.js` 向插件提供分页历史与提交入口。`interaction-panels.js` 为各窗口分别保存面板状态。语音由客户端在用户确认后采集，TUI 的 `lib/tui/panel-voice.js` 与 Flutter 的 `panel_voice.dart` 经 `panel` 往返音频帧。Host 插件持有原生会话，关闭或超时释放。详见[面板契约](plugins/pua.md#交互面板)。
 - Android 内嵌桥在源码树内链接共享文件。`runtime/lib/bridge_dependencies.py` 构建时展开为普通文件，`runtime/lib/android_recipe.py` 将目标内容计入运行时版本。Flutter 分发 Host 时，`runtime/agent-host/pubspec.yaml` 需列出每个内置包目录。
 - 登录分流由执行主机的 AgentHub 处理。桌面和服务器上，`lib/agents/codex-runtime.js` 通过 `codex-socket.js` 直连官方 Daemon 的 Unix 控制套接字，校验代理、提供方与 SQLite 目录，沙盒参数交给线程。恢复会话时可重新订阅仍由 Daemon 保留的空闲线程，正在运行或等待审批的线程保持占用。渠道、独立凭据或不兼容的启动参数沿用独立 App Server。`shared-acp.js` 按 sessionId 分发官方 AGY 和 OpenCode 的事件及审批，OpenCode 自定义渠道由 `acp-env.js` 隔离 XDG 数据。`native-agent.js` 为本机 `pua native` 接入原生终端，OpenCode 仅监听回环地址，通过私有目录中的 Unix socket 向本机客户端交付临时密码。AGY 的原生交互服务与 ACP 各自运行。
 - `lib/agents/session-activity.js` 按会话汇总压缩、工具进度、推理、回复、计划、子代理和待处理请求。Host 在附着快照、实时帧及 `host.state` 中同步 `activity`，结束时清除。Codex 压缩和并行工具执行期间暂停模型等待告警。ACP 仅对已公布的 `/compact`、`/compress` 按调用生命周期标记手动压缩。TUI 的 `/images` 按会话和结果引用读取图片。

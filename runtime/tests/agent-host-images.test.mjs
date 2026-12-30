@@ -244,7 +244,7 @@ for (const image of [true, false, undefined]) {
       ACP_PRESETS: [{ key: 'image', label: 'Image test', command: process.execPath, args: [agent] }],
     }) });
     t.after(async () => { await hub.dispose(); rmSync(directory, { recursive: true, force: true }); });
-    const key = await hub.start({ backendId: 'acp:image', target: { kind: 'create', cwd: directory } });
+    const key = await hub.start({ backendId: 'image', target: { kind: 'create', cwd: directory } });
     if (!image) {
       assert.equal((await hub.capabilities(key)).images,null);
       await assert.rejects(hub.submit(key,{text:'look', clientMessageId:'refuse',images:[wireImage()]}),/does not accept images/);

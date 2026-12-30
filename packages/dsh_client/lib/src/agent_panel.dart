@@ -24,6 +24,11 @@ class AgentPanelSession {
     return response;
   }
 
+  Future<JsonMap> audio(String data) async {
+    if (_closed) throw StateError('Panel is closed');
+    return asMapOrEmpty(await _channel.request('panel', {..._target, 'key': key, 'ticket': _ticket, 'voice': data}));
+  }
+
   Future<void> close() async {
     if (_closed) return;
     _closed = true;

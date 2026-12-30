@@ -119,7 +119,7 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     const f = await fixture(t, {native:api}, {panels:policy.panels});
     const queue = await openPanel(f, 'server-queue');
     await queue.step('front',{item:'2 · second'});
-    assert.deepEqual(calls[1],['thread/queue/reorder',{threadId:'main',queuedSubmissionIds:['second','first']}]);
+    assert.deepEqual(calls.at(-2),['thread/queue/reorder',{threadId:'main',queuedSubmissionIds:['second','first']}]);
     await queue.step('edit',{item:'2 · second'});
     await queue.step('save',{body:'edited'});
     assert.equal(calls.at(-2)[1].queuedSubmissionId,'second');
@@ -128,7 +128,7 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     assert.match((await queue.step('save',{body:'new'})).notice,/no longer waiting/);
     const search = await openPanel(f, 'search');
     assert.equal((await search.step('all',{query:'test'})).components[0].rows[0][1],'snippet');
-    await search.step('next',{});
+    await search.step('next',{item:'1 · found'});
     assert.equal(calls.at(-1)[1].cursor,'next');
     const sections = await openPanel(f, 'sections');
     await sections.step('move',{section:'Test · x'});
@@ -345,4 +345,38 @@ test('a side command can span a main turn boundary in the TUI', () => {
     { type: 'command.result', id: 'q', name: 'side', text: 'ready' },
   ] });
   assert.deepEqual(transcript.rows, [{ kind: 'command', text: '/side\n\nready' }]);
+});
+
+test('AGY reviews only native user-facing artifacts in this session without simulating approval', async t => {
+  const { policy } = await import('../agent-host/lib/agents/harnesses/agy/adapter.js');
+  const { CommandRegistry } = await import('../agent-host/lib/agents/command-registry.js');
+  const { mkdir, symlink, writeFile } = await import('node:fs/promises');
+  const sessionId = randomUUID(), HOME = await temporary(t);
+  const root = join(HOME, '.gemini/antigravity-cli/brain', sessionId);
+  const capabilities = policy.acpExtension({}).capabilities({
+    init: { agentInfo: { name: 'Antigravity ACP Server' } }, env: { HOME }, sessionId,
+  });
+  const registry = new CommandRegistry({ instanceId: 'i', session: { capabilities } }, policy, () => {}, new Map());
+  t.after(() => registry.close());
+  const { review } = await registry.dispatch({ text: '/artifact' });
+  const list = async () => (await registry.review({ ...review, action: 'list' })).items;
+  assert.deepEqual(await list(), []);
+  await mkdir(root, { recursive: true });
+  for (const name of ['plan.md','private.md','link.md','missing','bad']) {
+    await writeFile(join(root, name + '.metadata.json'), name === 'bad' ? '{' :
+      JSON.stringify({ userFacing: name !== 'private.md', summary: 'Plan', requestFeedback: true }));
+  }
+  await symlink(join(root,'private.md'), join(root,'link.md'));
+  for (const name of ['plan.md','private.md','unrelated']) await writeFile(join(root,name), '# Plan');
+  const items = await list();
+  assert.deepEqual(items.map(i => i.id), ['plan.md']);
+  assert.equal(items[0].canDecide, false);
+  assert.equal(items[0].canComment, false);
+  const read = artifact => registry.review({ ...review, action: 'read', artifact });
+  for (const name of ['../plan.md','link.md','private.md','unrelated']) await assert.rejects(read(name));
+  const { item } = await read('plan.md');
+  assert.equal(item.text, '# Plan');
+  assert.equal(item.revision, items[0].revision);
+  await writeFile(join(root,'plan.md'), 'new');
+  assert.notEqual((await read('plan.md')).item.revision, item.revision);
 });

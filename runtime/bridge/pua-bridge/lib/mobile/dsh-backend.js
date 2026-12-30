@@ -1,3 +1,4 @@
+import { goalControls } from '../agents/harnesses/dsh/goals.js';
 import { randomUUID } from 'node:crypto';
 import { dshChannelProfile } from '../agents/harnesses/dsh/channel.js';
 
@@ -110,7 +111,7 @@ class DshSession {
   #release;
   #model;
   #effort;
-  constructor(sessionId, { cwd, events, model, effort }, request, release) {
+  constructor(sessionId, { cwd, events, model, effort, goals }, request, release) {
     this.ref = { backendId: 'dsh', sessionId };
     this.cwd = cwd;
     this.status = 'idle';
@@ -122,11 +123,13 @@ class DshSession {
     const answer = (requestId, value) => request({ op: 'answer', requestId, value })
       .catch(() => this.receive([{ type: 'notice', level: 'error', text: 'dsh-answer-failed' }]));
     this.capabilities = {
+      embeddedContext: true,
       images: { limits: { mediaTypes: ['image/jpeg','image/png','image/webp','image/gif'],
         maxImagesPerMessage: 20, maxImageBytes: 2097152, maxMessageImageBytes: 2097152 } },
       permissions: { respond: answer },
       questions: { respond: answer, cancel: id => answer(id, null) },
       fork: { fork: (anchor, title) => request({ op:'fork', atSeq:Number(anchor), title }) },
+      ...(goals && { goals: goalControls(request, events => this.receive(events)) }),
       rename: { rename: title => request({ op: 'rename', title }) },
       effort: {
         current: () => this.#effort.current,
@@ -157,12 +160,13 @@ class DshSession {
     }
     for (const listener of this.#listeners) listener(events);
   }
-  async submit({ text, clientMessageId, images = [] }, placement) {
+  async submit({ text, clientMessageId, images = [], attachments = [] }, placement) {
     const content = [{ type: 'text', text }];
     for (const image of images) content.push({
       type: 'image', mediaType: image.mediaType, name: image.name, data: (await image.read()).toString('base64'),
     });
-    return this.#request({ op: 'prompt', requestId: clientMessageId, mode: placement === 'steer' ? 'steer' : 'queue', content });
+    const files = attachments.map(({ name, base64 }) => ({ name, data: base64 }));
+    return this.#request({ op: 'prompt', files, requestId: clientMessageId, mode: placement === 'steer' ? 'steer' : 'queue', content });
   }
   cancel() { return this.#request({ op: 'cancel' }); }
   ended() { this.receive([{ type: 'session.status', status: 'disposed' }]); }

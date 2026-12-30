@@ -69,7 +69,7 @@ test('F2 switches agent and scopes history while leaving the global session pick
   app.link = { alias: 'qh01', catalog: [] };
   app.agents = [
     { id: 'codex', installed: true, label: 'Codex' },
-    { id: 'acp:agy', installed: true, label: 'Antigravity', activeChannel: { name: 'Hub', transport: 'gateway' } },
+    { id: 'agy', installed: true, label: 'Antigravity', activeChannel: { name: 'Hub', transport: 'gateway' } },
   ];
   app.live = app.agents.map(({ id }) => ({ key: id + '/1', backendId: id, title: id + ' title', sessionId: '1' }));
   app.agent = 'codex';
@@ -87,8 +87,8 @@ test('F2 switches agent and scopes history while leaving the global session pick
     ['Official sign-in', 'Hub · Gateway'],
   );
   await app.input({ action: 'quick', name: 'agent', arg: agents[1].value.agent });
-  assert.equal(app.agent, 'acp:agy');
-  assert.deepEqual(history(), ['acp:agy title']);
+  assert.equal(app.agent, 'agy');
+  assert.deepEqual(history(), ['agy title']);
   assert.equal(app.recent.length, 2);
   const count = frames.length;
   app.showRecent();
@@ -196,7 +196,7 @@ test('resume shows cached rows immediately and shares a slow catalog scan with H
 test('F2 subscribes when AGY becomes available, retains failed rows and ignores late pushes after switching', async () => {
   const frames = [], watchers = new Map();
   const app = new App(f => frames.push(f));
-  const agy = { id: 'acp:agy', label: 'Antigravity', installed: true, resumable: false };
+  const agy = { id: 'agy', label: 'Antigravity', installed: true, resumable: false };
   app.agent = agy.id;
   app.agents = [agy, { id: 'codex', label: 'Codex', installed: true, resumable: true }];
   app.link = { alias: 'lab', call: async (m, send) => {
@@ -1363,8 +1363,8 @@ test('generic ACP tool titles contribute only identifiers to the activity and li
 test('F2 gets an immediate prompt then the backend title on the same screen', async () => {
   const frames = [];
   const app = new App((f) => frames.push(f));
-  app.agent = 'acp:dsh';
-  app.key = 'acp:dsh/t';
+  app.agent = 'dsh';
+  app.key = 'dsh/t';
   app.session = 't';
   app.sidebarVisible = true;
   const row = { key: app.key, backendId: app.agent, sessionId: 't', status: 'running' };
@@ -1418,7 +1418,7 @@ test('Codex and Antigravity render the Host allowance without polling on every c
   app.key = 'chat';
   app.link = { alias: 'box', call: () => assert.fail('unexpected usage request') };
   app.log.weekly = { left: 42, resetsAt: 999999 };
-  for (const id of ['codex', 'acp:agy']) {
+  for (const id of ['codex', 'agy']) {
     app.agent = id;
     app.agents = [{ id }];
     t.mock.timers.tick(31000);
@@ -1537,7 +1537,7 @@ echo read >> "$0.calls"
 cat >/dev/null
 echo '${JSON.stringify(result)}'
 `, { mode: 0o700 });
-  const backend = { id: 'acp:agy', label: 'Antigravity', executablePath, features: { supportsUsage: true } };
+  const backend = { id: 'agy', label: 'Antigravity', executablePath, features: { supportsUsage: true } };
   const hub = { list: async () => [backend], backendUsage: async (id, detail) => {
     assert.equal(id, backend.id);
     return { allowances: await agyUsage(hub, detail === 'full') };

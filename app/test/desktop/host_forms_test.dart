@@ -103,11 +103,11 @@ void main() {
           body: PrimaryAgentRow(
             options: [
               AgentEngineOption(backendId: 'codex', iconId: 'codex', label: 'Codex'),
-              AgentEngineOption(backendId: 'acp:agy', iconId: 'acp:agy', label: 'Antigravity'),
+              AgentEngineOption(backendId: 'agy', iconId: 'agy', label: 'Antigravity'),
             ],
           ),
         ),
-        overrides: [activeAgentBackendProvider.overrideWithValue('acp:agy')],
+        overrides: [activeAgentBackendProvider.overrideWithValue('agy')],
       ),
     );
     await tester.pumpAndSettle();

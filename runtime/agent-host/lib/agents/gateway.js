@@ -18,8 +18,7 @@ const BASE_COOLDOWN_MS = 15_000;
 const AUTH_COOLDOWN_MS = 3 * 60 * 1000;
 const QUOTA_400_COOLDOWN_MS = 60_000;
 
-const KNOWN_SLUGS = Object.fromEntries([...bundledPlugins].flatMap(([id, { slug, policy }]) =>
-  policy?.peer ? [[id, slug], [policy.peer, slug + '-native']] : [[id, slug]]));
+const KNOWN_SLUGS = Object.fromEntries([...bundledPlugins].map(([id, { slug }]) => [id, slug]));
 
 const OFFICIAL_DEFAULTS = {
   anthropic: 'https://api.anthropic.com',

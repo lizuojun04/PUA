@@ -1,13 +1,36 @@
-import { execFile } from 'node:child_process';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+import { execFile, spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { promisify, stripVTControlCharacters } from 'node:util';
 import { fallbackLocateExecutable } from './cli-env.js';
 import { cleanAgentDiagnostic } from './diagnostics.js';
 import { AgentError } from './errors.js';
-import { launchableFromFile } from './login-process.js';
+import { launchableFromFile, stopOnAbort } from './login-process.js';
 
 const run = promisify(execFile);
 const plain = text => cleanAgentDiagnostic(stripVTControlCharacters(text)).trim();
+
+async function withService(command, env, service) {
+  const child = spawn(command[0], [...command.slice(1), ...service.args], {
+    env: { ...env, ...service.env }, cwd: env.HOME, detached: true, stdio: ['ignore','pipe','ignore'],
+  });
+  const signal = AbortSignal.timeout(120000);
+  const stopping = stopOnAbort(child, signal, 120000);
+  try {
+    await once(child,'spawn');
+    for await (const line of createInterface({ input: child.stdout })) {
+      const result = await service.receive(line, signal);
+      if (result !== undefined) return result;
+    }
+  } catch (error) {
+    if (error instanceof AgentError) throw error;
+  } finally {
+    stopping.stop();
+    await stopping.done;
+  }
+  throw new AgentError('plugin-failed', signal.aborted ? 'Plugin service timed out' : 'Plugin service unavailable');
+}
 
 export function pluginManager(spec, path, env) {
   if (!spec || !path) return;
@@ -52,6 +75,8 @@ export function pluginManager(spec, path, env) {
         if (typeof target !== 'string' || !target.trim() || /^-|\p{Cc}/u.test(target.trim()))
           throw new AgentError('bad-request', 'A valid target is required');
       }
+      const service = spec.service?.({ action, target: target?.trim() });
+      if (service) return { output: plain(await withService(command, env, service)) };
       const args = argv.map(arg => arg === '{target}' ? target.trim() : arg);
       const { stdout, stderr } = await invoke(args, { fullCatalog: action === 'list' && !!spec.catalog });
       return { output: plain(stdout || stderr) };

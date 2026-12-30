@@ -11,7 +11,7 @@ import { connectMcp } from '../bridge/pua-bridge/lib/agents/mcp-access.js';
 import { PeerServer } from '../bridge/pua-bridge/lib/agents/peer-server.js';
 
 const anchor = process.env.DSH_PREFIX && join(process.env.DSH_PREFIX, 'package.json');
-const name = 'xiaohongshu-mcp', actor = 'acp:agy';
+const name = 'xiaohongshu-mcp', actor = 'agy';
 const signal = () => new AbortController().signal;
 const call = async (session, op, args = { name }) => {
   const response = await session.request('pua_mcp', 'tools/call', { name: op, arguments: args }, signal());

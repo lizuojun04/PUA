@@ -1,23 +1,14 @@
-import { randomUUID } from 'node:crypto';
-import { action, done, input, panel, resourcePanel, select, text } from '../../session-panels.js';
-import { promptText } from './messages.js';
+import { sideConversation } from './side.js';
+import { accounts, features, hooks, apps } from './settings.js';
+import { queue } from './queue.js';
+import { sharing } from './sharing.js';
+import { references, outputs } from './references.js';
+import { voice } from './voice.js';
+import { search } from './search.js';
+import { action, done, input, panel, promptPicker, resourcePanel, select, text } from '../../session-panels.js';
 
 const table = (columns, rows) => ({ type: 'table', columns, rows });
 const nextPage = cursor => cursor ? [action('next', 'Next page')] : [];
-
-function search(api) {
-  const title = 'Search saved conversations';
-  const open = ({ args }) => ({ title, components: [input('query', 'Search text', args)],
-    actions: [action('all', 'All conversations'), action('here', 'Current conversation')] });
-  return panel('search', title, open, async ({ action: id, values, state }) => {
-    const { here, searchTerm, cursor } = id === 'next' ? state : { here: id === 'here', searchTerm: values.query };
-    const page = here ? await api.call('thread/searchOccurrences', { threadId: api.threadId, searchTerm, cursor })
-      : await api.call('thread/search', { searchTerm, cursor });
-    return { title, components: [table([here ? 'Turn' : 'Session', 'Match'],
-      page.data.map(r => [here ? r.turnId : r.thread.name || r.thread.id, r.snippet]))],
-      state: { here, searchTerm, cursor: page.nextCursor }, actions: nextPage(page.nextCursor) };
-  });
-}
 
 function sections(api) {
   const title = 'Conversation sections';
@@ -100,74 +91,21 @@ function memory(api) {
       text('Thread summary', summary.summary || 'No summary')], actions: [
       action('enabled', 'Enable', 'Enable memory for this thread?'),
       action('disabled', 'Disable', 'Disable memory for this thread?'),
+      action('reset', 'Reset all memories', 'Permanently clear memories for ALL conversations in this Codex home?'),
     ] };
   };
   return panel('memory', title, open, async ({ action: mode }) => {
+    if (mode === 'reset') {
+      await api.call('memory/reset', {});
+      return done('All memories reset.');
+    }
     await api.call('thread/memoryMode/set', { threadId: api.threadId, mode });
     return done('Thread memory ' + mode);
   });
 }
 
-function queue(api, idle) {
-  const title = 'App Server queue';
-  const list = async () => {
-    const entries = new Map();
-    let cursor;
-    do {
-      const page = await api.call('thread/queue/list', { threadId: api.threadId, cursor });
-      for (const row of page.data) entries.set(entries.size + 1 + ' · ' + promptText(row.input).slice(0, 100), row);
-      cursor = page.nextCursor;
-    } while (cursor);
-    return { title, state: entries, components: [text('Scope', 'The server can start a submission immediately when idle. Ctrl+S uses a separate queue.'),
-      ...(entries.size ? [select('item', 'Message', [...entries.keys()])] : [])],
-      actions: [action('new', 'New message'), action('refresh', 'Refresh'), ...(entries.size ? [
-        action('edit', 'Edit text'), action('front', 'Move to front'), action('start', 'Start turn', 'Run this message?'),
-        action('delete', 'Delete', 'Delete this queued message?'),
-      ] : [])] };
-  };
-  return panel('server-queue', title, list, async ({ action: id, state, values }) => {
-    if (id === 'refresh') return list();
-    const threadId = api.threadId;
-    if (id === 'save') {
-      const input = [{ type: 'text', text: values.body, text_elements: [] }];
-      if (state.id) await api.call('thread/queue/update', { threadId, queuedSubmissionId: state.id, input,
-        responsesapiClientMetadata: state.responsesapiClientMetadata });
-      else {
-        const { queuedSubmission } = await api.call('thread/queue/add', { threadId, clientUserMessageId: randomUUID(), input });
-        const page = await list();
-        if (![...page.state.values()].some(r => r.id === queuedSubmission.id))
-          return done('Accepted by the server and no longer waiting in the queue.');
-        return page;
-      }
-      return list();
-    }
-    const row = state.get(values.item);
-    if (id === 'new' || id === 'edit') {
-      if (id === 'edit' && (row.input.length !== 1 || row.input[0].type !== 'text' || row.input[0].text_elements?.length))
-        return done('Edit this structured message in the native client to preserve its attachments and mentions.');
-      const edit = id === 'edit' ? row : {};
-      return { title, state: edit, components: [input('body', 'Message', edit.input?.[0]?.text)],
-        actions: [edit.id ? action('save', 'Save changes') : action('save', 'Submit to server queue', 'This may start a turn immediately. Submit?')] };
-    }
-    const queuedSubmissionId = row.id;
-    if (id === 'start') {
-      if (!idle()) return done('Wait for the current turn and local queue to finish.');
-      await api.call('thread/queue/start', { threadId, queuedSubmissionId });
-      return done('Started');
-    }
-    if (id === 'front') {
-      const rest = [...state.values()].map(v => v.id).filter(k => k !== queuedSubmissionId);
-      await api.call('thread/queue/reorder', { threadId, queuedSubmissionIds: [queuedSubmissionId, ...rest] });
-    }
-    if (id === 'delete') {
-      const result = await api.call('thread/queue/delete', { threadId, queuedSubmissionId });
-      if (!result.deleted) return done('Message is no longer queued.');
-    }
-    return list();
-  });
-}
-
-export function panels(api, { idle, refresh, history }) {
+export function panels(api, context) {
+  const { idle, refresh } = context;
   if (!api.call || !api.version) return [];
   const [major, minor] = api.version.split('.').map(Number);
   if (major === 0 && minor < 177) return [];
@@ -179,8 +117,12 @@ export function panels(api, { idle, refresh, history }) {
       const login = await api.call('mcpServer/oauth/login', { threadId: api.threadId, name: values.name });
       return { title, components: [text('Open in your browser', login.authorizationUrl)] };
     }),
-    ...(api.revert ? [revertPanel(api, idle, history)] : []),
-    skills(api, refresh), ...catalogs(api), sections(api), attachments(api), search(api), memory(api), queue(api, idle),
+    ...(api.revert ? [revertPanel(api, context)] : []),
+    ...(api.attachSide ? [sideConversation(api)] : []),
+    ...(api.watchRealtime ? [voice(api, context)] : []),
+    ...(context.submit ? [references(context), outputs(context)] : []),
+    accounts(api, { idle, refresh }), features(api), sharing(api), apps(api), hooks(api),
+    skills(api, refresh), resources(api), sections(api), attachments(api), search(api), memory(api), queue(api, idle),
   ];
 }
 
@@ -220,14 +162,8 @@ function skills(api, refresh) {
   });
 }
 
-function catalogs(api) {
-  const apps = async cursor => {
-    const { data, nextCursor } = await api.call('app/list', { threadId: api.threadId, cursor });
-    return { title: 'Applications', components: [table(['Application','Access','Enabled'],
-      data.map(app => [app.name, app.isAccessible ? 'Yes' : 'No', app.isEnabled ? 'Yes' : 'No']))],
-      state: nextCursor, actions: nextPage(nextCursor) };
-  };
-  const resources = async cursor => {
+function resources(api) {
+  const list = async cursor => {
     const { data, nextCursor } = await api.call('mcpServerStatus/list', { threadId: api.threadId, detail: 'full', cursor });
     const entries = new Map();
     const templates = [];
@@ -240,40 +176,25 @@ function catalogs(api) {
       ...(templates.length ? [table(['Server','URI template'], templates)] : []),
     ], state: { entries, nextCursor }, actions: [...(entries.size ? [action('read','Read')] : []), ...nextPage(nextCursor)] };
   };
-  return [
-    panel('apps', 'Applications', () => apps(), ({ state }) => apps(state)),
-    panel('resources', 'Browse MCP resources', () => resources(), async ({ state, action, values }) => {
-      if (action === 'next') return resources(state.nextCursor);
-      const { server, uri } = state.entries.get(values.item);
-      return resourcePanel((server, uri) => api.call('mcpServer/resource/read', { threadId: api.threadId, server, uri }))
-        .panel.action({ values: { server, uri } });
-    }),
-    panel('hooks', 'Configured hooks', async () => {
-      const { data } = await api.call('hooks/list', { threadId: api.threadId });
-      return { title: 'Hooks', components: data.flatMap(group => [
-        table(['Event','Source','State'], group.hooks.map(h => [h.eventName, h.sourcePath, h.enabled ? h.trustStatus : 'Off'])),
-        ...[...group.errors, ...group.warnings].map(v => text(group.cwd, v.message ?? String(v))),
-      ]) };
-    }),
-  ];
+  return panel('resources', 'Browse MCP resources', () => list(), async ({ state, action, values }) => {
+    if (action === 'next') return list(state.nextCursor);
+    const { server, uri } = state.entries.get(values.item);
+    return resourcePanel((server, uri) => api.call('mcpServer/resource/read', { threadId: api.threadId, server, uri }))
+      .panel.action({ values: { server, uri } });
+  });
 }
 
-function revertPanel(api, idle, history) {
+function revertPanel(api, context) {
   const title = 'Truncate saved conversation';
-  return panel('revert', title, () => {
-    const anchors = new Map();
-    for (const e of history().reverse()) {
-      if (e.type === 'user.message' && e.anchor && (!e.source || e.source === 'user'))
-        anchors.set(anchors.size + 1 + ' · ' + e.text.replace(/\s+/g, ' ').slice(0,96), e.anchor);
-    }
-    if (!anchors.size) return { title, components: [text('History','No saved prompts in view.')] };
-    return { title, state: anchors, components: [
-      text('Scope','Removes the selected turn and everything after it from this thread. Workspace files stay unchanged.'),
-      select('item','First turn to remove',[...anchors.keys()])],
-      actions: [action('remove','Remove turns','Permanently truncate this conversation in place?')] };
-  }, async ({ state, values }) => {
-    if (!idle()) return done('Wait for the current turn and all pending work to finish.');
-    await api.revert(state.get(values.item));
+  const pick = promptPicker(title, context, {
+    field: 'item', label: 'First turn to remove',
+    scope: 'Removes the selected turn and everything after it from this thread. Workspace files stay unchanged.',
+    actions: [action('remove', 'Remove turns', 'Permanently truncate this conversation in place?')],
+  });
+  return panel('revert', title, () => pick(), async ({ action: id, state, values }) => {
+    if (id === 'older' || id === 'latest') return pick(id === 'older' ? state.next : undefined);
+    if (!context.idle()) return done('Wait for the current turn and all pending work to finish.');
+    await api.revert(state.anchors.get(values.item));
     return done('Conversation truncated.');
   });
 }

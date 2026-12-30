@@ -9,7 +9,7 @@ function fixture() {
     opened = [];
   const app = new App((frame) => sent.push(frame));
   app.agent = 'codex';
-  app.agents = ['codex', 'acp:agy'].map((id) => ({ id, label: id, installed: true }));
+  app.agents = ['codex', 'agy'].map((id) => ({ id, label: id, installed: true }));
   app.key = 'codex/a';
   app.session = 'a';
   app.log.apply({ events: [{ type: 'user.message', text: 'foreground' }] });
@@ -189,7 +189,7 @@ test('fork and handoff read the targeted conversation without taking over the fo
     const steps = [action];
     app.ui.ask = async ({ form }) => {
       assert.equal(action, 'handoff');
-      assert.equal(form.values.agent, 'acp:agy');
+      assert.equal(form.values.agent, 'agy');
       assert.equal(form.values.cwd, '/chosen');
       return { action: ':save', values: form.values };
     };
@@ -208,7 +208,7 @@ test('fork and handoff read the targeted conversation without taking over the fo
       assert.deepEqual(opened, [{ agent: 'codex', session: 'branch', cwd: '/chosen' }]);
     } else {
       assert.deepEqual(calls[1], { op: 'handoff', key: 'codex/b' });
-      assert.deepEqual(opened, [{ agent: 'acp:agy', cwd: '/chosen' }]);
+      assert.deepEqual(opened, [{ agent: 'agy', cwd: '/chosen' }]);
       assert.match(sent.at(-1).insert, /selected/);
       assert.doesNotMatch(sent.at(-1).insert, /foreground/);
     }
@@ -441,8 +441,8 @@ test('close idle session is only offered on a live idle row, preserving the cata
 function switchingWindow() {
   const frames = [], calls = [];
   const app = new App(frame => frames.push(frame));
-  app.agents = ['codex', 'acp:agy'].map(id => ({ id, installed: true, label: id, resumable: true }));
-  app.live = ['codex/one', 'codex/two', 'acp:agy/b'].map(key => {
+  app.agents = ['codex', 'agy'].map(id => ({ id, installed: true, label: id, resumable: true }));
+  app.live = ['codex/one', 'codex/two', 'agy/b'].map(key => {
     const [backendId, sessionId] = key.split('/');
     return { key, backendId, sessionId, status: 'idle' };
   });
@@ -485,19 +485,19 @@ test('F2, Alt+A and /agent restore the last visited conversation per host and ag
   const select = arg => app.input({ action: 'quick', name: 'agent', arg });
   await app.open({ key: 'codex/two' });
   await app.open({ key: 'codex/one' });
-  await select('acp:agy');
+  await select('agy');
   assert.equal(app.key, undefined);
-  await app.open({ key: 'acp:agy/b' });
+  await app.open({ key: 'agy/b' });
   await app.input({ text: '/agent codex', ticket: 1 });
   assert.equal(app.log.firstPrompt, 'chat codex/one');
-  app.pickAgent = async () => 'acp:agy';
+  app.pickAgent = async () => 'agy';
   await select();
-  assert.equal(app.key, 'acp:agy/b');
+  assert.equal(app.key, 'agy/b');
   assert.ok(!calls.some(m => m.op === 'open'));
   await app.input({ text: '/new', ticket: 2 });
   await select('codex');
   assert.equal(app.key, 'codex/one');
-  await select('acp:agy');
+  await select('agy');
   assert.equal(app.key, undefined);
   app.link = connection('other');
   await select('codex');
@@ -507,7 +507,7 @@ test('F2, Alt+A and /agent restore the last visited conversation per host and ag
 test('an evicted session resumes using its saved ID when switching agents', async () => {
   const { app, calls } = switchingWindow();
   await app.open({ key: 'codex/two' });
-  await app.switchAgent('acp:agy');
+  await app.switchAgent('agy');
   app.live = [];
   await app.switchAgent('codex');
   assert.equal(app.key, 'codex/two');
@@ -688,14 +688,14 @@ test('Connect returns to the last foreground session on each host, including evi
   app.links.set('lab', app.link);
   app.links.set('other', connection('other'));
   await app.open({ key: 'codex/two' });
-  await app.open({ key: 'acp:agy/b' });
+  await app.open({ key: 'agy/b' });
   await app.switchHost('other');
   assert.equal(app.key, undefined);
   await app.open({ key: 'codex/one' });
   await app.switchHost('lab');
-  assert.equal(app.key, 'acp:agy/b');
-  assert.equal(app.agent, 'acp:agy');
-  assert.equal(app.log.firstPrompt, 'chat acp:agy/b');
+  assert.equal(app.key, 'agy/b');
+  assert.equal(app.agent, 'agy');
+  assert.equal(app.log.firstPrompt, 'chat agy/b');
   assert.ok(!calls.some(m => m.op === 'open'));
   app.live = app.live.filter(s => s.key !== 'codex/one');
   await app.switchHost('other');

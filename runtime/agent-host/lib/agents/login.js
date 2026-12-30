@@ -261,7 +261,7 @@ export class AgentLogin {
         job.stop();
       } else if (found) {
         job.challenge = found;
-        if (found.code) job.secrets = [found.url, found.code];
+        job.secrets = [found.url, found.code].filter(Boolean);
         job.state = 'waiting';
         prompted();
       }

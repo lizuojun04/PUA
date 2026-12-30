@@ -27,7 +27,7 @@ if (args[0] === 'config') {
   return;
 }
 if (args[0] === 'root') { console.log(path.join(root, 'node', 'lib', 'node_modules')); return; }
-const packages = args.filter(arg => ['@openai/codex@', '@earendil-works/pi-coding-agent@', 'pi-acp@'].some(prefix => arg.startsWith(prefix)));
+const packages = args.filter(arg => ['@openai/codex@', '@earendil-works/pi-coding-agent@'].some(prefix => arg.startsWith(prefix)));
 const id = packages.some(p => p.startsWith('@openai/')) ? 'codex' : 'pi';
 if (process.env.STUBBORN) {
   process.on('SIGTERM', () => {});
@@ -45,7 +45,7 @@ for (const spec of packages) {
   const dir = path.join(root, 'node', 'lib', 'node_modules', pkg);
   fs.mkdirSync(dir, {recursive:true});
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({name:pkg,version}));
-  const command = pkg === '@openai/codex' ? 'codex' : pkg === 'pi-acp' ? 'pi-acp' : 'pi';
+  const command = pkg === '@openai/codex' ? 'codex' : 'pi';
   if (process.env.SKIP_COMMAND === command) continue;
   fs.writeFileSync(path.join(process.env.FIXTURE_BIN, command + (process.platform === 'win32' ? '.cmd' : '')), '', {mode:0o755});
 }
@@ -92,7 +92,7 @@ async function fixture(body, options = {}) {
             firstCodex = false;
             return new Promise(resolve => { releaseOld = resolve; enteredOld(); });
           }
-          const name = id.startsWith('acp:') ? id === 'acp:pi' ? 'pi-acp' : 'agy' : id;
+          const name = id;
           const manifest = join(root,'node','lib','node_modules','@openai','codex','package.json');
           const version = id === 'codex' && fs.existsSync(manifest) && JSON.parse(fs.readFileSync(manifest,'utf8')).version;
           return {installed:fs.existsSync(name === 'agy' ? join(agyDir,'agy') : command(name)), ...(version ? {version, executablePath:command(name)} : {})};
@@ -104,7 +104,7 @@ async function fixture(body, options = {}) {
       const diagnosticLog = createDiagnosticLog(dataRoot,{debug:line=>diagnostics.push(line),warn:line=>diagnostics.push(line)});
       const hub = new AgentHub({dataRoot,logger:diagnosticLog,load:async()=>({
         CLAUDE_SDK_VERSION:'0.3.346',claudeBackend:backend('claude'),codexBackend:backend('codex'),
-        ACP_PRESETS:[{key:'pi',label:'Pi'},{key:'agy',label:'Antigravity'}],createAcpBackend:spec=>backend('acp:'+spec.key),
+        piRpc:backend('pi'), ACP_PRESETS:[{key:'agy',label:'Antigravity'}],createAcpBackend:spec=>backend(spec.key),
         useClaudeSdkModule(){},
       })});
       try {${body}} finally {await hub.dispose();await diagnosticLog.close();}
@@ -128,7 +128,7 @@ async function fixture(body, options = {}) {
 test('missing Codex and Pi advertise their fixed installation versions', async () => {
   const { rows } = await fixture('console.log(JSON.stringify({rows:await hub.list()}));');
   assert.equal(rows.find(row => row.id === 'codex').install.version, '0.177.4');
-  assert.equal(rows.find(row => row.id === 'acp:pi').install.version, '1.10.0');
+  assert.equal(rows.find(row => row.id === 'pi').install.version, '1.10.0');
 });
 
 for (const bridge of [false, true]) {
@@ -160,7 +160,7 @@ test('per-backend installs coalesce requests and isolate progress while refreshi
     const before = await hub.list();
     const a=[],b=[],p=[];
     const results = await Promise.all([
-      hub.install('codex',e=>a.push(e)),hub.install('codex',e=>b.push(e)),hub.install('acp:pi',e=>p.push(e)),
+      hub.install('codex',e=>a.push(e)),hub.install('codex',e=>b.push(e)),hub.install('pi',e=>p.push(e)),
     ]);
     console.log(JSON.stringify({before,results,a,b,p,after:await hub.list()}));
   `);
@@ -169,7 +169,7 @@ test('per-backend installs coalesce requests and isolate progress while refreshi
   assert.equal(installs.length, 2);
   assert.ok(installs.every(call => call.args.includes('--global')));
   assert.ok(installs.some(call => call.args.includes('@openai/codex@0.177.4')));
-  assert.ok(installs.some(call => call.args.includes('@earendil-works/pi-coding-agent@1.10.0') && call.args.includes('pi-acp@0.0.36')));
+  assert.ok(installs.some(call => call.args.includes('@earendil-works/pi-coding-agent@1.10.0')));
   assert.ok(installs.every(call => !call.args.includes('--omit=optional')));
   assert.ok(result.a.some(e => e.text === 'package:codex'));
   assert.ok(result.b.some(e => e.text === 'package:codex'));
@@ -177,7 +177,7 @@ test('per-backend installs coalesce requests and isolate progress while refreshi
   assert.ok(result.a.every(e => e.text !== 'package:pi'));
   assert.ok(result.p.every(e => e.text !== 'package:codex'));
   assert.ok([result.a, result.b, result.p].every(events => events.at(-2).stage === 'complete' && events.at(-1).stage === 'finished' && events.at(-1).ok));
-  assert.ok(result.after.filter(row => ['codex', 'acp:pi'].includes(row.id)).every(row => row.installed && row.install === undefined));
+  assert.ok(result.after.filter(row => ['codex', 'pi'].includes(row.id)).every(row => row.installed && row.install === undefined));
 });
 
 for (const bridge of [false, true]) test(`${bridge ? 'bridge' : 'host'} coalesced installation output reaches the diagnostic logger once without credentials`, async () => {
@@ -208,7 +208,7 @@ test('disposing settles every backend install after its child exits', async () =
     let ready, count=0;
     const started=new Promise(resolve=>{ready=resolve;});
     const progress=e=>{if(e.text?.startsWith('ready:')&&++count===2)ready();};
-    const jobs=[hub.install('codex',progress),hub.install('acp:pi',progress)];
+    const jobs=[hub.install('codex',progress),hub.install('pi',progress)];
     await started;
     await hub.dispose();
     const outcomes=await Promise.all(jobs);
@@ -281,10 +281,10 @@ async function agyServer(t, { sha512, archive = (response, bytes) => response.en
 
 const installAgy = `
   const stages=[], lines=[], bytes=[];
-  const result=await hub.install('acp:agy',event=>{stages.push(event.stage);if(event.text)lines.push(event.text);if(event.total)bytes.push([event.received,event.total]);});
+  const result=await hub.install('agy',event=>{stages.push(event.stage);if(event.text)lines.push(event.text);if(event.total)bytes.push([event.received,event.total]);});
   const installed=fs.existsSync(agyDir)?fs.readdirSync(agyDir):[];
   const file=installed.includes('agy')?{body:fs.readFileSync(join(agyDir,'agy'),'utf8'),mode:fs.statSync(join(agyDir,'agy')).mode&0o777}:undefined;
-  const row=(await hub.list()).find(row=>row.id==='acp:agy');
+  const row=(await hub.list()).find(row=>row.id==='agy');
   console.log(JSON.stringify({result,stages,lines,bytes,installed,file,row,temp:fs.readdirSync(join(root,'tmp'))}));
 `;
 
@@ -328,7 +328,7 @@ for (const bridge of [false, true]) {
     const r = await fixture(`
       let downloading; const started=new Promise(resolve=>{downloading=resolve;});
       const stages=[];
-      const installing=hub.install('acp:agy',event=>{stages.push(event.stage);if(event.text?.startsWith('Downloading'))downloading();});
+      const installing=hub.install('agy',event=>{stages.push(event.stage);if(event.text?.startsWith('Downloading'))downloading();});
       await started;
       await hub.dispose();
       const result=await installing;

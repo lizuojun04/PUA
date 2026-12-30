@@ -8,6 +8,10 @@ import { resolveAcpChannelEnv } from '../../acp-env.js';
 
 export const policy = {
   panels: sessionInfo,
+  commands: session => {
+    const review = session.capabilities.native?.artifacts;
+    return review ? [{ name: 'artifact', description: 'Review session artifacts', review }] : [];
+  },
   acpExtension: module => ({
     ...metadata(),
     authentication: module.agyAuthentication,

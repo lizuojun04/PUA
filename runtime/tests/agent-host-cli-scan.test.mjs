@@ -239,8 +239,8 @@ function makeHubFixture(t, Hub, commandsFactory, routesFactory, {
     codexBackend: makeBackend('codex', 'Codex'),
     ACP_PRESETS: presets ?? [{ key: 'opencode', label: 'OpenCode', command: 'opencode', args: ['--acp'] }],
     createAcpBackend: spec => {
-      specs.set(`acp:${spec.key}`, spec);
-      return makeBackend(`acp:${spec.key}`, spec.label, spec);
+      specs.set(spec.key, spec);
+      return makeBackend(spec.key, spec.label, spec);
     },
     useClaudeSdkModule() {},
     closeAllCodexHubs() {},
@@ -288,7 +288,7 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
   test(`${name}: transient probes retain every installed harness, then recover without a manual scan`, async t => {
     const presets = ['agy', 'opencode', 'pi', 'kimi', 'zcode', 'dsh', 'custom-demo']
       .map(key => ({ key, command: key, label: key, args: [] }));
-    const ids = ['claude', 'codex', ...presets.map(p => 'acp:' + p.key)];
+    const ids = ['claude', 'codex', ...presets.map(p => p.key)];
     let timeout = false;
     const f = makeHubFixture(t, Hub, commandsFactory, routesFactory, {
       presets,
@@ -356,18 +356,18 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
   test(`${name}: sidebar cache drops an externally removed executable and probes only that agent`, async t => {
     let installed = true;
     const f = makeHubFixture(t, Hub, commandsFactory, routesFactory, {
-      detectImpl: async id => id === 'acp:opencode' && installed ? { installed, executablePath: path } : { installed: false },
+      detectImpl: async id => id === 'opencode' && installed ? { installed, executablePath: path } : { installed: false },
     });
     const path = join(f.root, 'opencode');
     writeFileSync(path, 'fixture');
-    const read = async only => (await f.commands.list({ only })).backends.find(b => b.id === 'acp:opencode');
-    assert.equal((await read(['acp:opencode'])).installed, true);
+    const read = async only => (await f.commands.list({ only })).backends.find(b => b.id === 'opencode');
+    assert.equal((await read(['opencode'])).installed, true);
     assert.equal((await read([])).installed, true);
     installed = false;
     rmSync(path);
     assert.equal((await read([])).unknown, true);
-    assert.equal((await read(['acp:opencode'])).status, 'not-installed');
-    assert.deepEqual(f.detectCalls.map(b => b.id), ['acp:opencode', 'acp:opencode']);
+    assert.equal((await read(['opencode'])).status, 'not-installed');
+    assert.deepEqual(f.detectCalls.map(b => b.id), ['opencode', 'opencode']);
   });
 
   test(`${name}: mode=fast locates binaries without running detect(), distinguishes checking/needs-component/not-installed, and does not poison full cache`, async t => {
@@ -398,8 +398,8 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(byId.codex.version, '0.177.4');
     assert.equal(byId.codex.install, undefined, 'checking must not flash an install button');
 
-    assert.equal(byId['acp:opencode'].status, 'not-installed');
-    assert.equal(byId['acp:opencode'].cliFound, false);
+    assert.equal(byId['opencode'].status, 'not-installed');
+    assert.equal(byId['opencode'].cliFound, false);
 
     const full = await f.commands.list({});
     assert.equal(f.detectCalls.length, 3);
@@ -442,7 +442,7 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
         return target.includes('custom-opencode') ? { executablePath: target, source: 'path', offPath: false } : undefined;
       },
       detectImpl: async (id, host, spec) => {
-        if (id === 'acp:opencode' && spec.command.includes('custom-opencode')) {
+        if (id === 'opencode' && spec.command.includes('custom-opencode')) {
           return { installed: true, version: '2.0.0', executablePath: spec.command, source: 'override' };
         }
         if (id === 'codex' && host.executableOverride) {
@@ -455,8 +455,8 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     const fakeBin = join(f.root, WINDOWS ? 'custom-opencode.exe' : 'custom-opencode');
     writeFileSync(fakeBin, 'stub', { mode: 0o755 });
 
-    const setRes = await f.commands['backend-path-set']({ backend: 'acp:opencode', path: `"${fakeBin}"` });
-    assert.equal(setRes.backend, 'acp:opencode');
+    const setRes = await f.commands['backend-path-set']({ backend: 'opencode', path: `"${fakeBin}"` });
+    assert.equal(setRes.backend, 'opencode');
     assert.equal(setRes.overridePath, fakeBin);
     assert.equal(setRes.item.installed, true);
     assert.equal(setRes.item.status, 'ready');
@@ -464,7 +464,7 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(setRes.item.executablePath, fakeBin);
     assert.ok(invalidated >= 1);
 
-    await f.hub.start({ backendId: 'acp:opencode', target: { kind: 'create', cwd: f.root } });
+    await f.hub.start({ backendId: 'opencode', target: { kind: 'create', cwd: f.root } });
     assert.equal(f.openCalls.at(-1).command, fakeBin);
     assert.equal(f.openCalls.at(-1).host.executableOverride, fakeBin);
 
@@ -504,25 +504,23 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     const piEntryDir = join(piDir, 'node_modules', '@earendil-works', 'pi-coding-agent', 'dist', 'bundle');
     mkdirSync(piEntryDir, { recursive: true });
     writeFileSync(join(piEntryDir, 'cli.js'), '// stub pi sdk entry\n');
-    const piAcpFile = join(piDir, WINDOWS ? 'pi-acp.cmd' : 'pi-acp');
     const piCliFile = join(piDir, WINDOWS ? 'pi.cmd' : 'pi');
-    writeFileSync(piAcpFile, WINDOWS ? '@echo off\r\n' : '#!/bin/sh\n', { mode: 0o755 });
     writeFileSync(piCliFile, WINDOWS ? '@echo off\r\n' : '#!/bin/sh\n', { mode: 0o755 });
     const { AgentLogin } = await import('../agent-host/lib/agents/login.js');
     const piLogin = new AgentLogin({
-      resolveOverride: id => (id === 'acp:pi' ? piAcpFile : undefined),
+      resolveOverride: id => (id === 'pi' ? piCliFile : undefined),
       resolveEnv: () => ({ PATH: '' }),
     });
-    assert.equal(piLogin.installed('acp:pi'), true, 'acp:pi override pointing to pi-acp resolves sibling pi');
+    assert.equal(piLogin.installed('pi'), true, 'Pi login uses the configured executable');
 
     await assert.rejects(f.commands['backend-path-set']({ backend: 'acp:nope', path: fakeBin }), { code: 'unknown-backend' });
     await assert.rejects(f.commands['backend-path-set']({ backend: 'codex', path: 'bad\0path' }), { code: 'bad-request' });
 
-    const cleared = await f.commands['backend-path-set']({ backend: 'acp:opencode', path: null });
+    const cleared = await f.commands['backend-path-set']({ backend: 'opencode', path: null });
     assert.equal(cleared.overridePath, null);
     assert.equal(cleared.item.overridePath, undefined);
     assert.equal(cleared.item.installed, false);
-    assert.equal(f.specs.get('acp:opencode').command, 'opencode');
+    assert.equal(f.specs.get('opencode').command, 'opencode');
   });
 
 }

@@ -63,7 +63,7 @@ function fixture(t) {
   const dataRoot = join(root, 'agents');
   const hub = new AgentHub({ dataRoot, load: async () => ({
     ...vendor, claudeBackend: backend('claude'), codexBackend: backend('codex'),
-    ACP_PRESETS: [{ key: 'agy' }, { key: 'pi' }], createAcpBackend: spec => backend(`acp:${spec.key}`),
+    ACP_PRESETS: [{ key: 'agy' }, { key: 'pi' }], createAcpBackend: spec => backend(spec.key),
   }) });
   const commands = createAgentCommands(hub);
   t.after(async () => {
@@ -75,7 +75,7 @@ function fixture(t) {
     rmSync(root, { recursive: true, force: true });
   });
   const json = file => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined);
-  const native = id => json(join(dataRoot, 'backends', id.replace(':', '-'), id === 'acp:agy' ? 'api-keys.json' : 'channels.json'));
+  const native = id => json(join(dataRoot, 'backends', id.replace(':', '-'), id === 'agy' ? 'api-keys.json' : 'channels.json'));
   return {
     hub, native,
     channelRef: id => vendor.channelTokenRef(`pua-ch-${credentialScopeOf(dataRoot)}-${id}`),
@@ -96,10 +96,10 @@ test('a channel fits the agents its protocols reach; a one-route agent runs on i
   const f = fixture(t);
   const created = await f.run({ op: 'channel-save', ...DEEPSEEK, key: KEY });
   assert.deepEqual(created.result.channel, { id: 'deepseek', name: 'DeepSeek', endpoints: { anthropic: 'https://api.deepseek.com/anthropic', openai: 'https://api.deepseek.com' },
-    models: ['deepseek-chat'], keyTail: 'wxyz', fits: ['claude', 'acp:pi'], uses: [] });
+    models: ['deepseek-chat'], keyTail: 'wxyz', fits: ['claude', 'pi'], uses: [] });
   const gemini = await f.run({ op: 'channel-save', name: 'Gemini', endpoints: { gemini: '' }, key: OTHER });
   assert.equal(existsSync(process.env.DSH_HOME), false);
-  assert.deepEqual(gemini.result.channel.fits, ['acp:agy']);
+  assert.deepEqual(gemini.result.channel.fits, ['agy']);
   assert.equal((await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'codex', on: true })).error.code, 'channel-unfit');
 
   const on = await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'claude', on: true });
@@ -120,8 +120,8 @@ test('a channel fits the agents its protocols reach; a one-route agent runs on i
   })), [
     { backend: 'claude', label: 'claude', installed: true, mode: 'one', account: 'missing', active: null, nativeProtocol: 'anthropic', gatewayActive: false, liveCount: 0 },
     { backend: 'codex', label: 'codex', installed: true, mode: 'one', account: 'missing', active: null, nativeProtocol: 'responses', gatewayActive: false, liveCount: 0 },
-    { backend: 'acp:agy', label: 'acp:agy', installed: true, mode: 'one', account: 'missing', active: null, nativeProtocol: 'gemini', gatewayActive: false, liveCount: 0 },
-    { backend: 'acp:pi', label: 'acp:pi', installed: true, mode: 'many', account: 'missing', active: null, nativeProtocol: 'multi', gatewayActive: false, liveCount: 0 },
+    { backend: 'agy', label: 'agy', installed: true, mode: 'one', account: 'missing', active: null, nativeProtocol: 'gemini', gatewayActive: false, liveCount: 0 },
+    { backend: 'pi', label: 'pi', installed: true, mode: 'many', account: 'missing', active: null, nativeProtocol: 'multi', gatewayActive: false, liveCount: 0 },
   ]);
   assert.ok(listed.result.targets.every(t => ['ok', 'missing', 'unknown'].includes(t.oauth)));
 });
@@ -129,23 +129,23 @@ test('a channel fits the agents its protocols reach; a one-route agent runs on i
 test('pi holds a channel as its own provider key or as a custom endpoint, and lets either go', async t => {
   const f = fixture(t);
   await f.run({ op: 'channel-save', ...DEEPSEEK, modelProvider: 'deepseek', key: KEY });
-  const on = await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'acp:pi', on: true });
-  assert.deepEqual(on.result.channel.uses, ['acp:pi']);
+  const on = await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'pi', on: true });
+  assert.deepEqual(on.result.channel.uses, ['pi']);
   assert.deepEqual(f.piAuth(), { deepseek: { type: 'api_key', key: KEY } });
   assert.deepEqual(f.piModels(), {});
-  await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'acp:pi', on: false });
+  await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'pi', on: false });
   assert.deepEqual(f.piAuth(), {});
 
   await f.run({ op: 'channel-save', name: 'Gateway', endpoints: {}, modelProvider: 'gateway', key: OTHER });
-  assert.equal((await f.run({ op: 'channel-use', channelId: 'gateway', backend: 'acp:pi', on: true })).error.code, 'channel-unfit');
+  assert.equal((await f.run({ op: 'channel-use', channelId: 'gateway', backend: 'pi', on: true })).error.code, 'channel-unfit');
   assert.deepEqual(f.piAuth(), {});
   assert.deepEqual((await f.run({ op: 'channels' })).result.channels.find(each => each.id === 'gateway').fits, []);
 
   await f.run({ op: 'channel-save', name: 'Relay', endpoints: { responses: 'https://relay.example.com/v1' }, models: ['m1', 'm2'], key: OTHER });
-  assert.deepEqual((await f.run({ op: 'channel-use', channelId: 'relay', backend: 'acp:pi', on: true })).result.channel.uses, ['acp:pi']);
+  assert.deepEqual((await f.run({ op: 'channel-use', channelId: 'relay', backend: 'pi', on: true })).result.channel.uses, ['pi']);
   assert.deepEqual(f.piModels()['pua-relay'], { name: 'Relay', baseUrl: 'https://relay.example.com/v1', api: 'openai-responses', apiKey: OTHER,
     models: [{ id: 'm1' }, { id: 'm2' }] });
-  await f.run({ op: 'channel-use', channelId: 'relay', backend: 'acp:pi', on: false });
+  await f.run({ op: 'channel-use', channelId: 'relay', backend: 'pi', on: false });
   assert.deepEqual(f.piModels(), {});
 });
 
@@ -153,9 +153,9 @@ test('a changed key reaches every agent that uses the channel', async t => {
   const f = fixture(t);
   await f.run({ op: 'channel-save', ...DEEPSEEK, modelProvider: 'deepseek', key: KEY });
   await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'claude', on: true });
-  await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'acp:pi', on: true });
+  await f.run({ op: 'channel-use', channelId: 'deepseek', backend: 'pi', on: true });
   const edited = await f.run({ op: 'channel-save', channelId: 'deepseek', ...DEEPSEEK, models: ['deepseek-reasoner'], modelProvider: 'deepseek', key: NEW_KEY });
-  assert.deepEqual([edited.result.channel.uses, edited.result.channel.keyTail], [['claude', 'acp:pi'], '$new']);
+  assert.deepEqual([edited.result.channel.uses, edited.result.channel.keyTail], [['claude', 'pi'], '$new']);
   const row = f.native('claude').channels[0];
   assert.deepEqual([f.token(row.tokenRef), row.env.ANTHROPIC_MODEL], [NEW_KEY, 'deepseek-reasoner']);
   assert.deepEqual(f.piAuth(), { deepseek: { type: 'api_key', key: NEW_KEY.replace('$', '$$$$') } });
@@ -166,7 +166,7 @@ test('removing a channel takes it out of every agent first', async t => {
   await f.run({ op: 'channel-save', name: 'OpenAI', endpoints: { responses: 'https://api.openai.com/v1' }, models: ['gpt-5.5'], key: KEY });
   assert.equal(f.token(f.channelRef('openai')), KEY);
   await f.run({ op: 'channel-use', channelId: 'openai', backend: 'codex', on: true });
-  assert.deepEqual((await f.run({ op: 'channel-use', channelId: 'openai', backend: 'acp:pi', on: true })).result.channel.uses, ['codex', 'acp:pi']);
+  assert.deepEqual((await f.run({ op: 'channel-use', channelId: 'openai', backend: 'pi', on: true })).result.channel.uses, ['codex', 'pi']);
   assert.deepEqual(await f.run({ op: 'channel-remove', channelId: 'openai' }), { ok: true, result: {} });
   assert.deepEqual([f.native('codex'), f.piModels()], [{ channels: [] }, {}]);
   assert.equal(f.token(f.channelRef('openai')), undefined);
@@ -177,28 +177,28 @@ test('removing a channel takes it out of every agent first', async t => {
 test('keys saved through the older ops become channels, one per service and key, and those ops still work', async t => {
   const f = fixture(t);
   await f.run({ op: 'api-key-save', backend: 'claude', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/anthropic', key: KEY, model: 'deepseek-chat' });
-  await f.run({ op: 'api-key-save', backend: 'acp:pi', name: 'DS', baseUrl: 'https://api.deepseek.com', key: KEY, model: 'deepseek-chat, deepseek-reasoner' });
-  await f.run({ op: 'api-key-save', backend: 'acp:agy', name: 'Gemini', key: OTHER });
-  await f.run({ op: 'api-key-use', backend: 'acp:agy', keyId: null });
+  await f.run({ op: 'api-key-save', backend: 'pi', name: 'DS', baseUrl: 'https://api.deepseek.com', key: KEY, model: 'deepseek-chat, deepseek-reasoner' });
+  await f.run({ op: 'api-key-save', backend: 'agy', name: 'Gemini', key: OTHER });
+  await f.run({ op: 'api-key-use', backend: 'agy', keyId: null });
   await f.run({ op: 'channel-save', name: 'Kimi', endpoints: { anthropic: 'https://api.moonshot.cn/anthropic' }, models: ['kimi-k2'], key: OTHER });
   await f.run({ op: 'channel-route', channelId: 'kimi', route: 'kimi' });
 
   const listed = (await f.run({ op: 'channels' })).result.channels;
   const options = ['deepseek-chat', 'deepseek-reasoner'].map(id => ({ id, label: id }));
   assert.deepEqual(listed, [
-    { id: 'kimi', name: 'Kimi', endpoints: { anthropic: 'https://api.moonshot.cn/anthropic' }, models: ['kimi-k2'], keyTail: 'oooo', route: 'kimi', fits: ['claude', 'acp:pi'], uses: [], modelOptions: {} },
+    { id: 'kimi', name: 'Kimi', endpoints: { anthropic: 'https://api.moonshot.cn/anthropic' }, models: ['kimi-k2'], keyTail: 'oooo', route: 'kimi', fits: ['claude', 'pi'], uses: [], modelOptions: {} },
     { id: 'deepseek', name: 'DeepSeek', endpoints: { anthropic: 'https://api.deepseek.com/anthropic', openai: 'https://api.deepseek.com' },
-      models: ['deepseek-chat', 'deepseek-reasoner'], keyTail: 'wxyz', fits: ['claude', 'acp:pi'], uses: ['claude', 'acp:pi'],
-      modelOptions: { claude: options, 'acp:pi': options } },
-    { id: 'gemini', name: 'Gemini', endpoints: { gemini: '' }, models: [], keyTail: 'oooo', fits: ['acp:agy'], uses: [], modelOptions: {} },
+      models: ['deepseek-chat', 'deepseek-reasoner'], keyTail: 'wxyz', fits: ['claude', 'pi'], uses: ['claude', 'pi'],
+      modelOptions: { claude: options, 'pi': options } },
+    { id: 'gemini', name: 'Gemini', endpoints: { gemini: '' }, models: [], keyTail: 'oooo', fits: ['agy'], uses: [], modelOptions: {} },
   ]);
   assert.deepEqual((await f.run({ op: 'channels' })).result.channels, listed);
 
   await f.run({ op: 'api-key-use', backend: 'claude', keyId: null });
   await f.run({ op: 'channel-save', channelId: 'deepseek', name: 'DeepSeek', endpoints: listed[1].endpoints, models: ['deepseek-chat'], key: NEW_KEY });
-  assert.deepEqual((await f.run({ op: 'api-keys', backend: 'acp:pi' })).result.keys, [{ id: 'ds', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com',
+  assert.deepEqual((await f.run({ op: 'api-keys', backend: 'pi' })).result.keys, [{ id: 'ds', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com',
     api: 'openai-completions', model: 'deepseek-chat', keyTail: '$new' }]);
-  assert.deepEqual((await f.run({ op: 'channels' })).result.channels[1].uses, ['acp:pi']);
+  assert.deepEqual((await f.run({ op: 'channels' })).result.channels[1].uses, ['pi']);
 });
 
 test('frames are checked at the edge', async t => {
@@ -211,7 +211,7 @@ test('frames are checked at the edge', async t => {
   assert.equal((await save({})).ok, true);
   assert.equal((await save({ name: 'relay' })).error.code, 'bad-request');
   assert.equal((await f.run({ op: 'channel-use', channelId: 'nope', backend: 'claude', on: true })).error.code, 'unknown-channel');
-  assert.equal((await f.run({ op: 'channel-use', channelId: 'relay', backend: 'acp:opencode', on: true })).error.code, 'bad-request');
+  assert.equal((await f.run({ op: 'channel-use', channelId: 'relay', backend: 'opencode', on: true })).error.code, 'bad-request');
   assert.equal((await f.run({ op: 'channel-route', channelId: 'relay', route: 5 })).error.code, 'bad-request');
 });
 
@@ -260,13 +260,13 @@ test('DSH ACP selects the shared route without putting credentials in the CLI ov
   const dataRoot = join(process.env.HOME, 'desktop');
   const hub = new AgentHub({ dataRoot, peers: [] });
   t.after(() => hub.dispose());
-  const backendId = 'acp:dsh';
+  const backendId = 'dsh';
   const saved = await hub.saveChannel({
     name: 'Kimi', transport: 'direct', endpoints: { openai: 'https://example.com/v1' },
     models: ['kimi-k3[1m]', 'kimi-k3', 'kimi-k2'], key: KEY,
   });
   assert.ok(saved.channel.fits.includes(backendId));
-  assert.ok(!saved.channel.fits.includes('dsh'));
+  assert.equal(saved.channel.fits.filter(id => id === 'dsh').length, 1);
   const { channel, targets } = await hub.useChannel(saved.channel.id, backendId, true);
   assert.equal(targets.find(t => t.backend === backendId).active, channel.id);
   const args = ['--profile', 'acp'];
@@ -310,7 +310,7 @@ test('DSH effort is opt-in per model, retained by older editors and cleared expl
 
 test('DSH reload belongs to the current window and cannot retire a shared, busy or newer process', async t => {
   fixture(t);
-  const backendId = 'acp:dsh';
+  const backendId = 'dsh';
   let current;
   const hub = new AgentHub({
     dataRoot: join(process.env.HOME, 'desktop'), peers: [],

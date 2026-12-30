@@ -51,7 +51,7 @@ test('grants are explicit, versioned, private, persisted and invalidated by conf
 test('isolation by default, shared on request and live revocation', async t => {
   const { make, grant } = await setup(t);
   const access = make(), abort = new AbortController();
-  const agents = ['codex', 'acp:agy'];
+  const agents = ['codex', 'agy'];
   const use = async id => (await access.lend(id, abort.signal)).request('notes', 'tools/list', {}, abort.signal);
   await grant(access, agents);
   assert.notEqual(await use(agents[0]), await use(agents[1]));
@@ -71,7 +71,11 @@ test('bundled MCP SDK discovers and calls tools through an untrusted session rel
       const {method, id, params} = JSON.parse(line);
       if (id === undefined) return;
       const result = method === 'initialize' ? { protocolVersion: params.protocolVersion,
-        capabilities: {tools:{}}, serverInfo:{name:'demo', version:'1'} } :
+        capabilities: {tools:{},resources:{}}, serverInfo:{name:'demo', version:'1'} } :
+        method === 'resources/list' && params?.cursor === 'two' ? { resources:[{uri:'doc://two',name:'Two'}] } :
+        method === 'resources/list' ? { resources:[{uri:'doc://one',name:'One'}],nextCursor:'two' } :
+        method === 'resources/templates/list' ? {resourceTemplates:[{name:'Docs',uriTemplate:'doc://{id}'}]} :
+        method === 'resources/read' ? {contents:[{uri:params.uri,text:'read it'}]} :
         method === 'tools/list' ? {tools:[{name:'hello',inputSchema:{type:'object'}}]} :
         {content:[{type:'text',text:'world'}]};
       console.log(JSON.stringify({jsonrpc:'2.0',id,result}));
@@ -89,7 +93,19 @@ test('bundled MCP SDK discovers and calls tools through an untrusted session rel
   try {
     assert.equal((await client.listTools()).tools[0].name, 'hello');
     assert.equal((await client.callTool({name:'hello', arguments:{}})).content[0].text, 'world');
+    assert.deepEqual((await client.listResources()).resources.map(row => row.uri), ['doc://one','doc://two']);
+    assert.equal((await client.listResourceTemplates()).resourceTemplates[0].uriTemplate, 'doc://{id}');
+    assert.equal((await client.readResource({uri:'doc://one'})).contents[0].text,'read it');
+    const { managedResources } = await import('../agent-host/lib/agents/mcp-resources.js');
+    const [{ panel }] = managedResources(loan.mcp);
+    const signal = new AbortController().signal;
+    const listing = await panel.action({signal, action:'templates', values:{server:'notes'}});
+    const form = await panel.action({signal, action:'open', state:listing.state, values:{item:listing.components[0].options[0]}});
+    assert.equal(form.components[1].value,'doc://{id}');
     await grant(access, []);
+    const denied = await panel.action({signal, action:'read', state:form.state, values:{uri:'doc://one'}});
+    assert.equal(denied.components[0].text,'mcp-denied');
+    await assert.rejects(client.readResource({uri:'doc://one'}));
     await assert.rejects(client.callTool({name:'hello', arguments:{}}));
   } finally { await client.close(); }
 });
@@ -164,8 +180,8 @@ test('managed server handshake never starts the upstream and lazy calls still en
   });
   access.manager = () => async () => ({ tools: [] });
   const server = new PeerServer(root);
-  await grant(access, ['acp:dsh']);
-  const loan = await server.lend(access, 'acp:dsh');
+  await grant(access, ['standalone']);
+  const loan = await server.lend(access, 'standalone');
   t.after(async () => { loan.end(); await access.close(); await server.close(); });
   const spec = loan.servers.find(s => s.name === 'notes');
   const client = await connectMcp(join(process.env.DSH_PREFIX, 'package.json'), { ...spec, transport: 'stdio' });
@@ -177,7 +193,7 @@ test('managed server handshake never starts the upstream and lazy calls still en
     const lookup = { name: 'call_tool', arguments: { tool: 'lookup', arguments: { value: 3 } } };
     assert.equal((await client.callTool(lookup)).content[0].text, 'lookup3');
     assert.equal(started, 1);
-    const later = await server.lend(access, 'acp:dsh');
+    const later = await server.lend(access, 'standalone');
     const direct = await connectMcp(join(process.env.DSH_PREFIX, 'package.json'),
       { ...later.servers.find(s => s.name === 'notes'), transport: 'stdio' });
     try {

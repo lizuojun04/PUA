@@ -18,8 +18,11 @@ function project(spec) {
   const components = spec.components.map(c => {
     const type = c.type;
     const label = string(c.label ?? '');
-    if (['text','markdown','diff','image'].includes(type)) {
-      if (type === 'image' && !/^[a-zA-Z0-9+/]+={0,2}$/.test(c.text)) throw invalid();
+    if (type === 'file' || type === 'image') {
+      if (!/^[a-zA-Z0-9+/]*={0,2}$/.test(c.text)) throw invalid();
+      return { type, label, text: string(c.text), mime: string(c.mime ?? 'application/octet-stream') };
+    }
+    if (['text','markdown','diff'].includes(type)) {
       return { type, label, text: string(c.text) };
     }
     if (type === 'table') {
@@ -35,7 +38,7 @@ function project(spec) {
       return { type, label, value: c.value };
     const id = identifier(c.id, fields);
     const field = { type, id, label: string(label, true) };
-    if (type === 'input') return { ...field, value: string(c.value ?? ''), required: c.required === true };
+    if (type === 'input') return { ...field, ...(c.secret && { secret: true }), value: string(c.value ?? ''), required: c.required === true };
     if (type === 'toggle') return { ...field, value: c.value === true };
     if (type === 'select') {
       const options = c.options.map(v => string(v, true));
@@ -71,24 +74,58 @@ export class InteractionPanels {
   #stop = new AbortController();
   #running = 0;
   constructor(live) { this.#live = live; }
-  get busy() { return this.#running > 0; }
-  close() { this.#stop.abort(); this.#pending.clear(); }
+  get busy() { return this.#running > 0 || [...this.#pending.values()].some(t => t.streaming); }
+  close() {
+    this.#stop.abort();
+    for (const task of this.#pending.values()) this.#release(task);
+  }
+
+  #release(task) {
+    clearTimeout(task.expiry);
+    this.#pending.delete(task.ticket);
+    task.abort.abort();
+  }
+
+  #keep(task) {
+    clearTimeout(task.expiry);
+    task.expiry = setTimeout(() => this.#release(task), task.streaming ? 15000 : 15 * 60000).unref();
+    this.#pending.set(task.ticket, task);
+  }
 
   open(command, plugin, args) {
     const ticket = randomUUID();
-    this.#pending.set(command, { ticket, plugin, args });
+    this.#keep({ command, ticket, plugin, args, abort: new AbortController() });
     return { command, ticket, instanceId: this.#live.instanceId };
   }
 
   async request(message, plugin) {
     const { command, instanceId, ticket, action, values } = message;
-    const task = this.#pending.get(command);
-    if (!task || instanceId !== this.#live.instanceId || task.ticket !== ticket || task.plugin !== plugin) throw stale();
+    const task = this.#pending.get(ticket);
+    if (!task || instanceId !== this.#live.instanceId || task.command !== command || task.plugin !== plugin) throw stale();
     if (message.close === true) {
-      this.#pending.delete(command);
+      this.#release(task);
       return { closed: true };
     }
     if (task.running) throw stale();
+    if (message.voice !== undefined) {
+      const data = message.voice;
+      if (!task.schema?.voice || typeof data !== 'string' || data.length > 128000 ||
+          (data && (Buffer.byteLength(data,'base64') % 2 || Buffer.from(data,'base64').toString('base64') !== data))) throw invalid();
+      task.running = true;
+      task.streaming = true;
+      this.#keep(task);
+      try {
+        task.voice ??= await plugin.voice(AbortSignal.any([this.#stop.signal, task.abort.signal]));
+        if (task.abort.signal.aborted) return { ended: 'Voice session ended' };
+        const result = await task.voice(data);
+        if (result.ended || task.abort.signal.aborted) this.#release(task);
+        else this.#keep(task);
+        return result;
+      } catch {
+        this.#release(task);
+        throw new AgentError('voice-unavailable', 'Voice unavailable. Check account access and finish any active turn.');
+      } finally { task.running = false; }
+    }
     let fields;
     if (action !== undefined) {
       if (!task.schema?.actions.some(a => a.id === action && !a.disabled)) throw invalid();
@@ -98,21 +135,26 @@ export class InteractionPanels {
     this.#running++;
     try {
       const { session, backendId } = this.#live;
-      const context = { args: task.args, backendId, sessionId: session.ref.sessionId, cwd: session.cwd, signal: this.#stop.signal };
+      const context = { args: task.args, backendId, sessionId: session.ref.sessionId, cwd: session.cwd, signal: AbortSignal.any([this.#stop.signal, task.abort.signal]) };
       const result = action === undefined ? await plugin.open(context)
         : await plugin.action({ ...context, state: task.state, action, values: fields });
-      if (this.#pending.get(command) !== task) throw stale();
+      if (this.#pending.get(ticket) !== task) throw stale();
       if (result?.closed === true) {
-        this.#pending.delete(command);
+        this.#release(task);
         return { closed: true, notice: string(result.notice ?? '') };
       }
       task.schema = project(result);
+      if (plugin.voice) task.schema.voice = true;
       task.state = result.state;
-      if (action !== undefined) task.ticket = randomUUID();
+      if (action !== undefined) {
+        this.#pending.delete(ticket);
+        task.ticket = randomUUID();
+      }
+      this.#keep(task);
       return { schema: task.schema, ticket: task.ticket };
     } catch {
-      if (this.#pending.get(command) !== task) throw stale();
-      this.#pending.delete(command);
+      if (this.#pending.get(ticket) !== task) throw stale();
+      this.#release(task);
       throw new AgentError('panel-failed', 'The panel could not complete this operation.');
     } finally {
       task.running = false;

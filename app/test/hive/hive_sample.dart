@@ -24,9 +24,9 @@ List<HiveSource> hiveSample() => [
     view: HiveHostView(
       id: 'lab',
       name: 'Lab',
-      agents: [(id: 'acp:dsh', label: 'DSH')],
-      states: {'acp:dsh': 'Waiting'},
-      sessions: [(agent: 'acp:dsh', busy: true, waiting: true)],
+      agents: [(id: 'dsh', label: 'DSH')],
+      states: {'dsh': 'Waiting'},
+      sessions: [(agent: 'dsh', busy: true, waiting: true)],
     ),
   ),
 ];

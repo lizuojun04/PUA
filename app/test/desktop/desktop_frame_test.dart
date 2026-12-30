@@ -275,7 +275,7 @@ void main() {
         overrides: desktopOverrides(
           firstRunDone: false,
           agents: const [
-            AgentBackendInfo(id: 'acp:dsh', label: 'DSH', acp: true, installed: true, auth: 'ok'),
+            AgentBackendInfo(id: 'dsh', label: 'DSH', acp: true, installed: true, auth: 'ok'),
             ...sampleAgents,
           ],
         ),

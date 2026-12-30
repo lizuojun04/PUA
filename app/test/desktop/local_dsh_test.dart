@@ -82,7 +82,7 @@ void main() {
     addTearDown(link.close);
     final client = await link.open();
     final snapshot = await client.agentBackends();
-    expect(snapshot.backends.any((b) => b.id == 'acp:dsh' && b.installed), isTrue);
+    expect(snapshot.backends.any((b) => b.id == 'dsh' && b.installed), isTrue);
     expect(File('${bin.path}/web-started').existsSync(), isFalse);
   }, skip: skip);
 }

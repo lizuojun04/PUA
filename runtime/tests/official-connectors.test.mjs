@@ -126,7 +126,7 @@ test('app-owned connectors require grants for every agent, cancel on revoke and 
   assert.deepEqual((await row()).agents, []);
   assert.equal((await access.lend('codex', signal())).servers.includes(name), false);
   await grant(['codex']);
-  assert.equal((await access.lend('acp:agy', signal())).servers.includes(name), false);
+  assert.equal((await access.lend('agy', signal())).servers.includes(name), false);
   assert.equal((await access.lend('dsh', signal())).servers.includes(name), false);
   assert.doesNotMatch(await readFile(join(dir, 'mcp-access.json'), 'utf8'), /private-grant|fixture-user|example.org/);
   await grant(['codex','dsh']);
@@ -163,9 +163,9 @@ test('the packaged SDK calls both connector types through a scoped stdio loan', 
     const row = (await access.list()).servers.find(r => r.name === name);
     await access.save({ ...row, agents, shared: false });
   };
-  await grant('official_notion', ['codex', 'acp:agy']);
+  await grant('official_notion', ['codex', 'agy']);
   await grant('official_feishu', ['codex']);
-  const other = await server.lend(access, 'acp:agy');
+  const other = await server.lend(access, 'agy');
   assert.deepEqual(other.servers.map(s => s.name), ['official_notion']);
   other.end();
   const loan = await server.lend(access, 'codex');

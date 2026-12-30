@@ -182,20 +182,20 @@ test('Antigravity official sessions share one process across opens, isolated key
   const pool = new SharedAcp();
   t.after(() => pool.dispose());
   const launch = { command: 'agy', args: ['acp'], env: { GEMINI_API_KEY: '', GOOGLE_GEMINI_BASE_URL: '' } };
-  const prepare = value => pool.prepare('acp:agy', value, Connection);
+  const prepare = value => pool.prepare('agy', value, Connection);
   const shared = await prepare(launch);
   assert.equal(typeof shared, 'function');
   assert.equal(await prepare(launch), shared);
   assert.equal(await prepare({ ...launch, env: { GEMINI_API_KEY: 'test' } }), undefined);
   assert.equal(await prepare({ ...launch, args: ['acp', '--process-per-session'] }), undefined);
-  await pool.stop('acp:agy');
+  await pool.stop('agy');
   assert.notEqual(await prepare(launch), shared);
 });
 
 test('OpenCode custom environment is independent from native auth and survives channel deselection', async t => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'pua-open-'));
   t.after(() => rm(dataRoot, { recursive: true, force: true }));
-  const backendId = 'acp:opencode';
+  const backendId = 'opencode';
   const channel = { id: 'relay', transport: 'direct', endpoints: { openai: 'https://example.org' }, models: ['demo'] };
   const env = resolveAcpChannelEnv({ backendId, dataRoot, channel, key: 'test' });
   const config = JSON.parse(await readFile(env.OPENCODE_CONFIG, 'utf8'));
@@ -431,7 +431,7 @@ test('concurrent ACP opens only multiplex within the same workspace, and retire 
   const pool = new SharedAcp();
   t.after(async () => { await pool.dispose(); await rm(root, {recursive:true,force:true}); });
   for (const command of ['agy','opencode']) {
-    const id = 'acp:' + command;
+    const id = command;
     const open = cwd => pool.prepare(id, {command, args:['acp'], cwd,
       env: {GEMINI_API_KEY:'',GOOGLE_GEMINI_BASE_URL:'',OPENCODE_CONFIG:'',OPENCODE_AUTH_CONTENT:'',
         OPENCODE_CONFIG_CONTENT:'',PUA_OPENCODE_API_KEY:''}}, Connection, root);

@@ -12,8 +12,8 @@ for (const plugin of bundledPlugins.values()) {
     continue;
   }
   extensions.push(hooks);
-  const policy = { ...plugin.policy, ...hooks.policy };
-  if (policy.peer) policies.set(policy.peer, hooks.peerPolicy);
+  const policy = { kind: plugin.acp ? 'acp' : 'native', ...plugin.policy, ...hooks.policy };
+  if (hooks.peerPolicy) policy.peerPolicy = hooks.peerPolicy;
   if (policy.pool) {
     policy.launch = ({ id, shared, root, routed }) => ({
       sharedAcp: (launch, Connection) => routed() ? undefined : shared.prepare(id, launch, Connection, root),
@@ -33,9 +33,11 @@ export function multiProviderRoute(...args) {
 }
 
 export function adapterPolicy(id, policy) {
-  const kind = id.startsWith('acp:') ? 'acp' : 'native';
-  return { kind, channelBinding: !!channelAdapter(id), queueInHub: kind === 'acp', steer: false,
-    custom: id.startsWith('acp:custom-'), ...policies.get(id), ...policy };
+  const defaults = policies.get(id);
+  const custom = id.startsWith('custom-');
+  const kind = policy?.kind ?? defaults?.kind ?? (custom ? 'acp' : 'native');
+  return { channelBinding: !!channelAdapter(id), queueInHub: kind === 'acp', steer: false,
+    custom, ...defaults, ...policy, kind };
 }
 
 export function describeHarness(policy, { installable, custom, bundled }) {

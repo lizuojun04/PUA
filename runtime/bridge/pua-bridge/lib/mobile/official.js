@@ -125,16 +125,25 @@ export function officialConnectors(ctx, registry) {
         throw unavailable();
       }
       signal.throwIfAborted();
-      if (!['tools/list', 'tools/call'].includes(method)) throw unavailable();
+      const op = new Map([['tools/list', 'listTools'], ['tools/call', 'callTool'], ['resources/list', 'listResources'],
+        ['resources/templates/list', 'listResourceTemplates'], ['resources/read', 'readResource']]).get(method);
+      if (!op) throw unavailable();
       if (!cli) {
         const result = await link.wire.run(stopped => {
           const opts = { signal: AbortSignal.any([signal, stopped]) };
-          return method === 'tools/list' ? link.wire.client.listTools(params, opts)
-            : link.wire.client.callTool(params, opts);
+          if (method.startsWith('resources/') && !link.wire.client.getServerCapabilities?.()?.resources) {
+            if (method === 'resources/list') return { resources: [] };
+            if (method === 'resources/templates/list') return { resourceTemplates: [] };
+            throw unavailable();
+          }
+          return link.wire.client[op](params, opts);
         });
         if (lookup(id) !== link) throw unavailable();
         return result;
       }
+      if (method === 'resources/list') return { resources: [] };
+      if (method === 'resources/templates/list') return { resourceTemplates: [] };
+      if (method === 'resources/read') throw unavailable();
       if (method === 'tools/list') return { tools: commands(id) };
       const args = params.arguments?.args;
       if (params.name !== 'run' || !allowed(id, args)) throw unavailable();

@@ -50,7 +50,7 @@ test('owner can remove just the Claude SDK, never a live session or a client-sup
   await commands['backend-enabled']({backend:'claude',enabled:true});
   assert.equal((await hub.list())[0].installed, true);
   assert.equal((await remove(keep)).error.code, 'uninstall-unavailable');
-  assert.equal((await remove(keep, 'acp:custom-random')).error.code, 'unsupported');
+  assert.equal((await remove(keep, 'custom-random')).error.code, 'unsupported');
   const key = await hub.start({ backendId: 'claude', target: { kind: 'create', cwd: dataRoot } });
   assert.equal((await remove(row.uninstallTarget)).error.code, 'agent-busy');
   assert.ok(existsSync(sdk));
@@ -64,23 +64,23 @@ test('owner can remove just the Claude SDK, never a live session or a client-sup
   assert.equal(readFileSync(keep, 'utf8'), '{}');
 });
 
-test('phone package removal is scoped to Codex or the two Pi packages', { skip: process.platform === 'win32' }, async t => {
+test('phone package removal is scoped to Codex or Pi', { skip: process.platform === 'win32' }, async t => {
   const prefix = fixture(t);
   const modules = join(prefix, 'lib/node_modules');
-  for (const name of ['@openai/codex', '@earendil-works/pi-coding-agent', 'pi-acp', 'keep-me']) {
+  for (const name of ['@openai/codex', '@earendil-works/pi-coding-agent', 'keep-me']) {
     const dir = join(modules, name);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0' }));
   }
   const plan = id => uninstallPlan(id, prefix, prefix);
   assert.equal(uninstallPlan('codex', prefix, null), undefined);
-  assert.equal(plan('acp:custom-pi'), undefined);
+  assert.equal(plan('custom-pi'), undefined);
   assert.equal(plan('codex').target, '@openai/codex');
   await plan('codex').remove(AbortSignal.timeout(15000));
   assert.equal(plan('codex'), undefined);
-  assert.equal(plan('acp:pi').target, '@earendil-works/pi-coding-agent, pi-acp');
-  await plan('acp:pi').remove(AbortSignal.timeout(15000));
-  assert.equal(plan('acp:pi'), undefined);
+  assert.equal(plan('pi').target, '@earendil-works/pi-coding-agent');
+  await plan('pi').remove(AbortSignal.timeout(15000));
+  assert.equal(plan('pi'), undefined);
   assert.ok(existsSync(join(modules, 'keep-me/package.json')));
 });
 
@@ -88,7 +88,7 @@ test('agy removal leaves other executables alone', async t => {
   const prefix = fixture(t);
   mkdirSync(join(prefix, 'bin'));
   for (const file of ['agy', 'claude']) writeFileSync(join(prefix, 'bin', file), '');
-  await uninstallPlan('acp:agy', prefix, prefix).remove();
+  await uninstallPlan('agy', prefix, prefix).remove();
   assert.equal(existsSync(join(prefix, 'bin/agy')), false);
   assert.ok(existsSync(join(prefix, 'bin/claude')));
 });
@@ -98,10 +98,10 @@ test('every shipped ACP preset has a distribution and OpenCode removal is scoped
   const { installationOf } = await import('../agent-host/lib/agents/agent-install.js');
   const module = await bundledHarnesses();
   const keys = module.ACP_PRESETS.map(preset => preset.key).sort();
-  assert.deepEqual(keys, ['agy','kimi','opencode','pi','zcode']);
-  for (const key of keys) assert.ok(installationOf('acp:' + key, module), key);
+  assert.deepEqual(keys, ['agy','kimi','opencode','zcode']);
+  for (const key of [...keys, 'pi']) assert.ok(installationOf(key, module), key);
   const root = fixture(t);
-  const id = 'acp:opencode';
+  const id = 'opencode';
   const spec = installationOf(id, module);
   assert.deepEqual(spec.packages, [{ name:'opencode-ai', version:spec.version }]);
   assert.equal(uninstallPlan(id, root, root), undefined);
@@ -115,12 +115,12 @@ test('a disabled agent whose executable disappeared can be reinstalled without l
   const dataRoot = fixture(t);
   const hub = new AgentHub({ dataRoot, load: async () => ({
     ACP_PRESETS:[{key:'opencode', command:'opencode'}],
-    createAcpBackend: () => ({id:'acp:opencode', descriptor:{label:'OpenCode'},
+    createAcpBackend: () => ({id:'opencode', descriptor:{label:'OpenCode'},
       detect: async () => assert.fail('disabled executable must not be started by a scan')}),
     locateExecutable: () => undefined,
   }) });
   t.after(() => hub.dispose());
-  await hub.setBackendEnabled('acp:opencode', false);
+  await hub.setBackendEnabled('opencode', false);
   const [row] = await hub.list({refresh:true});
   assert.equal(row.enabled, false);
   assert.equal(row.installed, false);

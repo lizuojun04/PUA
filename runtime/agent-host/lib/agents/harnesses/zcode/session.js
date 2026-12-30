@@ -4,6 +4,7 @@ const timeout = ms => AbortSignal.timeout(ms);
 const countOf = count => ({ type: 'background.count', count });
 
 export function extension(goals) {
+  let goalTimer, readGoal, renaming;
   let disposed = false, timer, query, emit, page, pageMeta;
   let generation = 0, lastCount = 0, reload, rewinding = false;
   const tasks = new Map(), tracked = new Set();
@@ -33,6 +34,16 @@ export function extension(goals) {
     emit(events);
     return result;
   }
+  async function syncGoal() {
+    clearTimeout(goalTimer);
+    if (!readGoal || disposed) return;
+    try { await readGoal(); }
+    catch { return; }
+    finally {
+      clearTimeout(goalTimer);
+      if (!disposed) goalTimer = setTimeout(syncGoal, 30000).unref();
+    }
+  }
   function taskEvents(update) {
     const events = [];
     const meta = update._meta;
@@ -60,9 +71,10 @@ export function extension(goals) {
       handles.set(id, (handles.get(id) ?? '') + (update.content?.text ?? ''));
   }
   return {
-    dispose() { disposed = true; clearTimeout(timer); },
-    update({ method, params }) {
+    dispose() { disposed = true; clearTimeout(timer); clearTimeout(goalTimer); },
+    update({ method, params, sessionId }) {
       if (turnMethods.has(method)) {
+        if (params.running === false) void syncGoal();
         if (params.running === false && rewinding) {
           rewinding = false;
           queueMicrotask(() => reload().then(({ state, updates }) => {
@@ -76,6 +88,13 @@ export function extension(goals) {
       }
       const update = params?.update;
       if (!update) return;
+      if (renaming && params.sessionId === sessionId) {
+        if (update.sessionUpdate === 'agent_message_chunk') return { consume:true };
+        if (update.sessionUpdate === 'session_info_update' && update.title === renaming.title) {
+          renaming.saved = true;
+          return { consume:true };
+        }
+      }
       const meta = update._meta?.zcode;
       if (meta?.earlierPage) {
         page?.push(update);
@@ -89,6 +108,25 @@ export function extension(goals) {
       if (init.agentInfo?.name !== 'zcode-acp-server') return {};
       const flags = init.agentCapabilities?._meta?.zcode;
       const result = await goals(context);
+      const has = name => context.commands?.().some(command => command.name === name);
+      if (has('rename')) result.rename = {
+        rename: title => context.whileIdle(async () => {
+          if (!has('rename') || /[\r\n]/.test(title)) throw new Error('A single-line ZCode title is required');
+          renaming = { title, saved:false };
+          try {
+            const reply = await request('session/prompt', {prompt:[{type:'text',text:'/rename ' + title}]}, timeout(30000));
+            if (reply.stopReason !== 'end_turn' || !renaming.saved) throw new Error('ZCode did not confirm the new title');
+          } finally { renaming = undefined; }
+        }),
+      };
+      if (has('compact')) result.compact = {
+        run: () => context.whileIdle(async () => {
+          const reply = await request('session/compact', {}, timeout(300000));
+          if (reply.__lockTimeout || reply.__compactFailed) throw new Error('ZCode could not complete compaction');
+        }),
+      };
+      readGoal = result.goals?.get;
+      if (readGoal) goalTimer = setTimeout(syncGoal, 30000).unref();
       if (!flags) return result;
       emit = context.emit;
       for (const method of flags.turnState ?? []) turnMethods.add(method);

@@ -48,7 +48,7 @@ createInterface({ input: process.stdin }).on('line', line => {
   try { message = JSON.parse(line); } catch { return; }
   const { id, method, params } = message;
   if (method === 'initialize') {
-    send({ id, result: { protocolVersion: params.protocolVersion, capabilities: { tools: {} },
+    send({ id, result: { protocolVersion: params.protocolVersion, capabilities: name === MCP_MANAGER ? { tools: {} } : { tools: {}, resources: {} },
       ...(name === MCP_MANAGER && {
         instructions: 'For searches or app tasks, prefer a matching MCP over phone UI automation. If no direct tool matches, use mcp_list to discover granted servers, then mcp_tools and mcp_call. Do not reinstall an offline server.',
       }),
@@ -62,7 +62,7 @@ createInterface({ input: process.stdin }).on('line', line => {
     else if (params?.name === 'call_tool' && typeof input.tool === 'string') {
       void forward(id, 'tools/call', { name: input.tool, arguments: input.arguments });
     } else send({ id, error: { code: -32602, message: 'expected list_tools or call_tool with tool name' } });
-  } else if (method === 'tools/list' || method === 'tools/call') void forward(id, method, params);
+  } else if (['tools/list', 'tools/call', 'resources/list', 'resources/templates/list', 'resources/read'].includes(method)) void forward(id, method, params);
   else if (method === 'notifications/cancelled') calls.get(params.requestId)?.abort();
   else if (method === 'ping') send({ id, result: {} });
   else if (id !== undefined) send({ id, error: { code: -32601, message: 'method not found' } });

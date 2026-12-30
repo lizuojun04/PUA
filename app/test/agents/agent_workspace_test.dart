@@ -129,7 +129,7 @@ void main() {
     addTearDown(host.client.close);
     final cache = await Directory.systemTemp.createTemp('agent-image');
     addTearDown(() => cache.delete(recursive: true));
-    const key = 'acp:agy/s1';
+    const key = 'agy/s1';
     final id = agentWorkspaceId(HostRef.local, key);
     final files = ArtifactFiles(
       connection: host,
@@ -157,7 +157,7 @@ void main() {
     await expectLater(files.materialize(agentWorkspaceId(HostRef.local, 'other'), link), throwsA(isA<ArtifactError>()));
     expect(conn.calls.every((c) => c['key'] == key && c['path'] == link.path), isTrue);
   });
-  for (final backend in ['acp:agy', 'codex', 'claude']) {
+  for (final backend in ['agy', 'codex', 'claude']) {
     testWidgets('$backend opens its own workspace and previews a file with DSH stopped', (tester) async {
       SharedPreferences.setMockInitialValues({});
       usePhoneView(tester);

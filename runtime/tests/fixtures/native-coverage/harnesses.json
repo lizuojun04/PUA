@@ -61,7 +61,7 @@
       "matchesReply",
       "forkAnchor"
     ],
-    "acp:agy": [
+    "agy": [
       "agy acp",
       "agy-release",
       "plugin.list",
@@ -72,6 +72,7 @@
       "plugin.validate",
       "plugin.import",
       "panels",
+      "commands",
       "acpExtension",
       "renameInCli",
       "mcpSources",
@@ -84,20 +85,25 @@
       "invalidateUsage",
       "launch"
     ],
-    "acp:pi": [
-      "pi-acp",
+    "pi": [
+      "piRpc",
       "@earendil-works/pi-coding-agent@1.10.0",
-      "pi-acp@0.0.36",
       "plugin.list",
       "plugin.install",
       "plugin.uninstall",
-      "acpExtension",
+      "createBackend",
       "mcpSources",
-      "detectOAuth"
+      "detectOAuth",
+      "panels"
     ],
-    "acp:opencode": [
+    "opencode": [
       "opencode acp",
       "opencode-ai@1.19.6",
+      "plugin.list",
+      "plugin.install",
+      "plugin.uninstall",
+      "plugin.update",
+      "panels",
       "acpExtension",
       "mcpTables",
       "mcpSources",
@@ -106,21 +112,43 @@
       "modelId",
       "launch"
     ],
-    "acp:kimi": [
+    "kimi": [
       "kimi acp",
-      "@moonshot-ai/kimi-code@2.10.1",
-      "mcpSources"
+      "@moonshot-ai/kimi-code@2.11.1",
+      "plugin.list",
+      "plugin.install",
+      "plugin.enable",
+      "plugin.disable",
+      "plugin.uninstall",
+      "plugin.marketplace-list",
+      "panels",
+      "acpExtension",
+      "mcpSources",
+      "forkAnchor"
     ],
-    "acp:zcode": [
+    "zcode": [
       "zcode-acp server",
       "zcode-app-cli@4.2.1-55",
       "zcode-acp-server@0.118.3",
+      "plugin.list",
+      "plugin.install",
+      "plugin.uninstall",
+      "plugin.enable",
+      "plugin.disable",
+      "plugin.update",
+      "plugin.validate",
+      "plugin.marketplace-list",
+      "plugin.marketplace-add",
+      "plugin.marketplace-remove",
+      "plugin.marketplace-update",
+      "usage",
+      "invalidateUsage",
       "panels",
       "acpExtension",
       "mcpTables",
       "mcpSources"
     ],
-    "acp:dsh": [
+    "dsh": [
       "dsh --profile acp",
       "@deepseek-ai/dsh@0.3.0-rc.4",
       "plugin.list",
@@ -134,41 +162,67 @@
       "modelId",
       "title",
       "summaries",
-      "history"
+      "history",
+      "acpExtension",
+      "forkAnchor"
     ]
   },
   "markers": {
-    "acp:agy": [
+    "agy": [
       "update_steps",
       "--conversation",
       "agyHistory",
-      "turnUsage"
+      "turnUsage",
+      "steerByPrompt",
+      "forkPoint"
     ],
-    "acp:opencode": [
+    "opencode": [
       "opencode/child-session",
-      "opencode.jsonc"
+      "opencode.jsonc",
+      "openCodeEndpointOptions",
+      "archiveSession",
+      "/fork",
+      "/children"
     ],
-    "acp:pi": [
-      "mcp.json"
+    "pi": [
+      "mcp.json",
+      "registerMcpServer",
+      "--mode",
+      "get_entries",
+      "set_session_name",
+      "createBranchedSession",
+      "agent_settled",
+      "extension_ui_response"
     ],
-    "acp:kimi": [
-      "KIMI_SHARE_DIR"
+    "kimi": [
+      "KIMI_CODE_HOME",
+      "/api/v1/plugins",
+      "task.start",
+      "x-kimi-caller-client-kind",
+      "goal_control",
+      "turn_index"
     ],
-    "acp:dsh": [
-      "createZstdDecompress",
-      "sessionEvent"
+    "dsh": [
+      "sessionEvent",
+      "observeSession",
+      "source.data.fork",
+      "goalOperation",
+      "agent.steer",
+      "snapshotEvents"
     ],
-    "acp:zcode": [
+    "zcode": [
       "session/load_earlier",
       "session/edit_user_message",
       "session/retry_turn",
       "account/usage_stats",
       "session/cancelBackgroundTask",
-      "_zcode/pendingBackgroundWork"
+      "_zcode/pendingBackgroundWork",
+      "session/compact",
+      "'/rename '"
     ]
   },
   "advertised": {
-    "acp:agy": [
+    "agy": [
       "_meta.antigravity.autoReview",
       "_meta.antigravity.systemPrompt.append",
       "_meta.antigravity.tier",
@@ -194,7 +248,7 @@
       "session_capabilities.load",
       "session_capabilities.resume"
     ],
-    "acp:kimi": [
+    "kimi": [
       "auth.logout",
       "loadSession",
       "mcpCapabilities.http",
@@ -206,15 +260,16 @@
       "sessionCapabilities.delete",
       "sessionCapabilities.fork",
       "sessionCapabilities.list",
-      "sessionCapabilities.resume"
+      "sessionCapabilities.resume",
+      "steering.supported"
     ],
-    "acp:dsh": [
+    "dsh": [
       "mcpCapabilities.http",
       "sessionCapabilities.close",
       "sessionCapabilities.list",
       "sessionCapabilities.resume"
     ],
-    "acp:opencode": [
+    "opencode": [
       "loadSession",
       "mcpCapabilities.http",
       "mcpCapabilities.sse",
@@ -225,15 +280,7 @@
       "sessionCapabilities.list",
       "sessionCapabilities.resume"
     ],
-    "acp:pi": [
-      "loadSession",
-      "promptCapabilities.image",
-      "sessionCapabilities.close",
-      "sessionCapabilities.delete",
-      "sessionCapabilities.list",
-      "steering.supported"
-    ],
-    "acp:zcode": [
+    "zcode": [
       "_meta.zcode.fs",
       "_meta.zcode.pendingBackgroundWork",
       "_meta.zcode.turnState",

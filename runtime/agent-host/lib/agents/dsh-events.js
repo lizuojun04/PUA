@@ -8,6 +8,7 @@ export function sessionEvent({ type, time, seq, data: d }, attempt) {
     case 'turn/start': return { ...at, type: 'turn.start' };
     case 'turn/end': return { ...at, type: 'turn.end',
       reason: { kind: d.reason.kind, message: d.reason.error?.message ?? d.reason.message } };
+    case 'goal/change': return { ...at, type: 'goal.change', operation: d.operation, goal: d.goal };
     case 'session/title': return { ...at, type: 'session.title', title: d.title };
     case 'user/message': {
       if (d.source?.kind !== 'user') return;

@@ -1,9 +1,34 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { cleanAgentDiagnostic } from '../../diagnostics.js';
+import { settings } from './settings.js';
 import { action, done, panel, resourcePanel, text } from '../../session-panels.js';
 
-export function panels({ query }, { idle, refresh }) {
+export function panels({ query, doctor, hasBuiltin }, { idle, refresh }) {
   if (!query) return [];
   const apis = query();
-  const commands = [];
+  const commands = settings(query, { idle, refresh });
+  if (doctor && hasBuiltin('doctor')) commands.push(panel('diagnostics', 'Claude Code doctor', () => ({
+    title: 'Claude Code doctor', components: [text('Scope', 'Reads installation and workspace settings on this host.')],
+    actions: [action('run', 'Run diagnostics')],
+  }), async ({ cwd, signal }) => {
+    const { stdout, stderr } = await promisify(execFile)(doctor.file, ['doctor'], { cwd, signal, env: doctor.env });
+    return { title: 'Claude Code doctor', components: [text('Diagnostics', cleanAgentDiagnostic(stdout + stderr))] };
+  }));
+  if (hasBuiltin?.('focus') && apis.applyFlagSettings) {
+    const set = async mode => {
+      if (!idle()) return done('Wait for an idle session.');
+      await query().applyFlagSettings({ viewMode: mode === 'on' ? 'focus' : 'default' });
+      return done('Focus view ' + mode);
+    };
+    commands.push({ name:'focus', argumentHint:'[on|off]', description:'Claude focus view', panel: {
+      open: ({ args }) => ['on','off'].includes(args) ? set(args) : {
+        title: 'Focus view', components: [text('Scope', 'In focus mode Claude assumes you see only the final response.')],
+        actions: [action('on','Focus'), action('off','Default')],
+      },
+      action: ({ action }) => set(action),
+    } });
+  }
   if (apis.readMcpResource) commands.push(resourcePanel((server, uri) => query().readMcpResource(server, uri)));
   if (apis.backgroundTasks) commands.push(panel('background', 'Move foreground tasks to the background', () => ({
     title: 'Run in background', components: [text('Scope', 'Moves currently running foreground tasks into the background.')],
@@ -47,10 +72,18 @@ export function install({ data }) {
 }
 
 export function goal({ data, parentCallId }) {
+  if (data.local_command_run) {
+    const output = data.message.content.find(block => block.type === 'text')?.text ?? '';
+    if (/^(Goal cleared:|No goal set[.])/.test(output)) return { type: 'goal.change', operation: 'clear' };
+    const objective = /^Goal set: (.+)$/s.exec(output)?.[1] ?? /^Goal active: (.+) \(not yet evaluated\)$/s.exec(output)?.[1];
+    if (objective) return { type: 'goal.change', operation: 'update',
+      goal: { id: data.session_id, objective, phase: 'active' } };
+    return;
+  }
   const value = data.value;
   if (value === null) return { type: 'goal.change', operation: 'clear', parentCallId };
   return { type: 'goal.change', operation: 'update', parentCallId, goal: {
-    id: String(value.set_at), objective: value.condition, phase: 'active',
+    id: data.session_id, objective: value.condition, phase: 'active',
     iterations: value.iterations, lastReason: value.last_reason,
   } };
 }

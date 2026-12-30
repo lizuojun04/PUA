@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import 'panel_voice.dart';
 
 import '../../theme/app_icons.dart';
 import '../render/markdown_body.dart';
@@ -107,7 +110,8 @@ class _InteractionPanelState extends State<InteractionPanel> {
         case 'input':
           return TextFormField(
             initialValue: _values[id] as String,
-            maxLines: null,
+            obscureText: c['secret'] == true,
+            maxLines: c['secret'] == true ? 1 : null,
             decoration: InputDecoration(labelText: label),
             validator: (v) => c['required'] == true && (v == null || v.trim().isEmpty) ? '$label *' : null,
             onChanged: (v) => _values[id] = v,
@@ -121,6 +125,20 @@ class _InteractionPanelState extends State<InteractionPanel> {
         if (label.isNotEmpty) Text(label, style: Theme.of(context).textTheme.titleMedium),
         switch (c['type']) {
           'markdown' => MarkdownBody(text: text),
+          'file' => OutlinedButton(
+            onPressed: () async {
+              try {
+                await FilePicker.saveFile(
+                  fileName: 'resource.bin',
+                  bytes: base64Decode(text),
+                  mimeType: c['mime'] as String,
+                );
+              } catch (error) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+              }
+            },
+            child: Text('Save file · ${c['mime']}'),
+          ),
           'image' => Image.memory(
             base64Decode(text),
             fit: BoxFit.contain,
@@ -165,6 +183,7 @@ class _InteractionPanelState extends State<InteractionPanel> {
                       children: [
                         for (final c in (schema['components'] as List).cast<Map>())
                           Padding(padding: const EdgeInsets.only(bottom: 16), child: _component(c)),
+                        if (schema['voice'] == true) PanelVoice(session: widget.session),
                         if (_busy) const LinearProgressIndicator(),
                         Wrap(
                           spacing: 12,

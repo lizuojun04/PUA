@@ -88,7 +88,7 @@ function piRows() {
 }
 
 function piView() {
-  return { backend: 'acp:pi', active: null, keys: piRows().map(({ models, ...row }) => tailed({ ...row, model: models.join(', ') })) };
+  return { backend: 'pi', active: null, keys: piRows().map(({ models, ...row }) => tailed({ ...row, model: models.join(', ') })) };
 }
 
 export function putPiEndpoint({ id, name, key, url, api, models }) {

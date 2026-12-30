@@ -33,6 +33,7 @@ globalThis.fetch=async (input,options)=>{
     options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));
   if (!data.tools?.some(t => t.name === 'mcp__pua_mcp__mcp_list')) throw new Error('missing MCP manager');
   const ask = options.body.includes('ask-a-question') && !options.body.includes('call_fixture');
+  if (ask && !options.body.includes('native-file.txt')) throw new Error('missing uploaded attachment');
   const frames=ask ? [
     {type:'message_start',message},
     {type:'content_block_start',index:0,content_block:{type:'tool_use',id:'call_fixture',name:'ask_user_question',input:{}}},
@@ -74,7 +75,6 @@ test('native DSH opens, streams, cancels, previews, resumes, forks and deletes t
   assert.equal(backends.find(b => b.id === 'dsh').settingsPage,'providers');
   const ids = backends.map(b => b.id);
   assert.equal(ids.filter(id => id === 'dsh').length, 1);
-  assert.ok(!ids.includes('acp:dsh'));
   assert.deepEqual(hub.extensions(), {});
   const create = () => hub.start({backendId:'dsh',target:{kind:'create',cwd:dir}});
   const key = await create();
@@ -112,7 +112,10 @@ test('native DSH opens, streams, cancels, previews, resumes, forks and deletes t
       if (event.type === 'turn.end') answered.reject(new Error('no question'));
     }
   });
-  await hub.submit(other,{clientMessageId:randomUUID(), text:'ask-a-question'});
+  assert.equal((await hub.capabilities(other)).embeddedContext,true);
+  await hub.submit(other,{clientMessageId:randomUUID(), text:'ask-a-question',attachments:[
+    {kind:'file',name:'native-file.txt',mediaType:'text/plain',base64:'aGVsbG8='},
+  ]});
   const result = await answered.promise;
   assert.equal(result.isError,false);
   assert.deepEqual(JSON.parse(result.text).answers,[{id:'color',selected:['blue']}]);
@@ -189,7 +192,7 @@ test('native DSH uses the selected channel before first launch and after a gatew
     const model = 'test-' + transport;
     const { channel } = await hub.saveChannel({ name: transport, transport, endpoints, models: [model], key: 'fixture-' + model });
     assert.ok(channel.fits.includes('dsh'));
-    assert.ok(!channel.fits.includes('acp:dsh'));
+    assert.equal(channel.fits.filter(id => id === 'dsh').length, 1);
     await hub.useChannel(channel.id, 'dsh', true);
     const key = await hub.start({backendId:'dsh',target:{kind:'create',cwd:dir}});
     const request = Promise.withResolvers();

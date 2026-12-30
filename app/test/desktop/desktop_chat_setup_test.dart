@@ -73,7 +73,7 @@ void main() {
             live: [],
             backends: [
               AgentBackendInfo(
-                id: 'acp:dsh',
+                id: 'dsh',
                 label: 'DSH',
                 installed: true,
                 acp: true,
@@ -95,10 +95,10 @@ void main() {
               ModelChannel(
                 id: 'ch',
                 name: 'Gateway',
-                uses: {'acp:dsh', 'codex'},
+                uses: {'dsh', 'codex'},
                 models: ['kimi-k3[1m]', 'glm-5', 'kimi-k3'],
                 modelOptions: {
-                  'acp:dsh': [
+                  'dsh': [
                     AgentOption(id: '["pua","kimi-k3"]', label: 'kimi-k3'),
                     AgentOption(id: '["pua","glm-5"]', label: 'glm-5'),
                   ],
@@ -112,7 +112,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    final provider = agentChatDefaultsProvider('acp:dsh');
+    final provider = agentChatDefaultsProvider('dsh');
     container.listen(provider, (_, _) {});
     await container.read(agentBackendsProvider.future);
     await container.read(modelChannelsProvider.future);
@@ -122,7 +122,7 @@ void main() {
     expect(defaults.model, '["pua","kimi-k3"]');
     expect(container.read(agentChatDefaultsProvider('codex')).models.last.id, 'glm-5');
     await container.read(provider.notifier).pick(model: defaults.models.last.id);
-    expect(saved?['backend'], 'acp:dsh');
+    expect(saved?['backend'], 'dsh');
     expect(saved?['model'], '["pua","glm-5"]');
     expect(container.read(provider).model, '["pua","glm-5"]');
   });

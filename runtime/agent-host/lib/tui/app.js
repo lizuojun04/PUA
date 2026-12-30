@@ -249,7 +249,7 @@ export class App extends SessionContext {
   }
   agentId(name) {
     const b = this.agents.find((b) =>
-      [b.id, b.id.replace(/^acp:/, ''), b.label].some((x) => x.toLowerCase() === name.toLowerCase()),
+      [b.id, b.label].some((x) => x.toLowerCase() === name.toLowerCase()),
     );
     if (!b) throw Error('Unknown agent · ' + name);
     return b.id;

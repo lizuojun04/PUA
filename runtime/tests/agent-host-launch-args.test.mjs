@@ -42,7 +42,7 @@ test('Codex app-server reads sandbox_mode and receives one quoted sqlite overrid
   ]);
   assert.deepEqual(parseLaunchArgs("'' '$HOME' ~/foo \"$(touch bad)\" a\\ b"), ['', '$HOME', homedir()+'/foo', '$(touch bad)', 'a b']);
   assert.deepEqual(launchOptions('codex', ''), {});
-  assert.deepEqual(launchOptions('acp:agy', '--mode auto'), { launchArgs: ['--mode', 'auto'] });
+  assert.deepEqual(launchOptions('agy', '--mode auto'), { launchArgs: ['--mode', 'auto'] });
 });
 
 test('Claude SDK keeps its own launch command, working directory and repeated options', async () => {

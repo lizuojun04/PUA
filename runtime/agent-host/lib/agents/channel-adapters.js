@@ -1,10 +1,9 @@
 import { bundledPlugins, customChannel } from './harness-plugins.js';
 
 const routes = new Map();
-for (const { id, channel, policy } of bundledPlugins.values()) {
+for (const { id, channel } of bundledPlugins.values()) {
   if (!channel) continue;
   routes.set(id, channel);
-  if (policy?.peer) routes.set(policy.peer, channel);
 }
 
 export const CHANNEL_TARGETS = [...routes.keys()];

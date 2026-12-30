@@ -9,11 +9,11 @@ function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'agent-catalog-'));
   const calls = [];
   const backend = id => ({
-    id, descriptor: { label: id },
-    async detect() { return { installed: id !== 'acp:plain' }; },
+    key: id, id, descriptor: { label: id },
+    async detect() { return { installed: id !== 'plain' }; },
     async open() { calls.push(['open', id]); throw new Error('catalog must not open a session'); },
   });
-  const [claude, codex, plain, saved] = ['claude', 'codex', 'acp:plain', 'acp:saved'].map(backend);
+  const [claude, codex, plain, saved] = ['claude', 'codex', 'plain', 'saved'].map(backend);
   for (const item of [claude, codex, saved]) item.catalog = { async list() { return []; } };
   const hub = new AgentHub({ dataRoot: root, load: async () => ({ claudeBackend: claude, codexBackend: codex, ACP_PRESETS: [plain, saved], createAcpBackend: spec => spec }) });
   t.after(async () => { await hub.dispose(); rmSync(root, { recursive: true, force: true }); });
@@ -23,8 +23,8 @@ function fixture(t) {
 test('only a backend with a session catalog is resumable', async t => {
   const { hub, calls } = fixture(t);
   assert.deepEqual((await hub.list()).map(row => [row.id, row.resumable]), [
-    ['claude', true], ['codex', true], ['acp:plain', false], ['acp:saved', true],
+    ['claude', true], ['codex', true], ['plain', false], ['saved', true],
   ]);
-  assert.deepEqual(await hub.sessions('acp:plain', { cwd: '/work' }), []);
+  assert.deepEqual(await hub.sessions('plain', { cwd: '/work' }), []);
   assert.deepEqual(calls, []);
 });

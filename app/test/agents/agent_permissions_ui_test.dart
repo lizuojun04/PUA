@@ -335,11 +335,11 @@ void main() {
       ]);
     final controller = _ScriptedAgentChat(
       AgentChatView(
-        backendId: 'acp:agy',
+        backendId: 'agy',
         transcript: transcript,
         session: AgentLiveSession(
-          key: 'acp:agy/s1',
-          backendId: 'acp:agy',
+          key: 'agy/s1',
+          backendId: 'agy',
           sessionId: 's1',
           cwd: '/root/workspace',
           status: 'idle',
@@ -355,7 +355,7 @@ void main() {
           sessionsProvider.overrideWith(() => FakeSessions()),
           engineSettingsProvider.overrideWith(_NoEngineSettings.new),
           agentBackendsProvider.overrideWith((ref) async => null),
-          agentBackendChoiceProvider.overrideWith(() => _FixedChoice('acp:agy')),
+          agentBackendChoiceProvider.overrideWith(() => _FixedChoice('agy')),
           artifactFilesProvider.overrideWithValue(
             ArtifactFiles(connection: fakeConnection, channel: const FilesChannel()),
           ),
@@ -368,7 +368,7 @@ void main() {
     );
     await pumpFrames(tester);
 
-    final id = agentWorkspaceId(HostRef.local, 'acp:agy/s1');
+    final id = agentWorkspaceId(HostRef.local, 'agy/s1');
     expect(find.byType(TodoBar), findsNothing);
     final markdown = find.byType(GptMarkdown).first;
     final scope = MarkdownImageScope.maybeOf(tester.element(markdown));
@@ -751,7 +751,7 @@ void main() {
       final snapshot = AgentBackendsSnapshot.fromJson({
         'backends': [
           {
-            'id': 'acp:opencode',
+            'id': 'opencode',
             'label': 'OpenCode',
             'kind': 'acp',
             'installed': installed,
@@ -774,7 +774,7 @@ void main() {
             agentBackendChoiceProvider.overrideWith(() => _FixedChoice('codex')),
             agentInstallsProvider.overrideWith(() => actions),
           ],
-          const AgentSettingsPage(backendId: 'acp:opencode'),
+          const AgentSettingsPage(backendId: 'opencode'),
         ),
       );
       await pumpFrames(tester);
@@ -789,11 +789,11 @@ void main() {
       expect(find.byKey(const ValueKey('agent-uninstall')), findsNothing);
       await tester.tap(toggle);
       await pumpFrames(tester);
-      expect(actions.calls, ['acp:opencode/${!enabled}']);
+      expect(actions.calls, ['opencode/${!enabled}']);
     });
   }
 
-  for (final id in ['dsh', 'acp:dsh']) {
+  for (final id in ['dsh', 'dsh']) {
     testWidgets('$id opens its own tab in shared model channels from Agent settings', (tester) async {
       usePhoneView(tester);
       SharedPreferences.setMockInitialValues({});
@@ -801,7 +801,7 @@ void main() {
         id: id,
         label: 'DSH',
         installed: true,
-        acp: id == 'acp:dsh',
+        acp: id == 'dsh',
         settingsPage: id == 'dsh' ? 'providers' : null,
       );
       await tester.pumpWidget(

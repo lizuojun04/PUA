@@ -12,7 +12,7 @@ import '../plugins/support/fake_plugin_host.dart';
 
 class _Known extends KnownAgents {
   @override
-  List<KnownAgent> build() => const [KnownAgent(id: 'acp:agy', label: 'Antigravity')];
+  List<KnownAgent> build() => const [KnownAgent(id: 'agy', label: 'Antigravity')];
 }
 
 class _Runtime implements MobileRuntime {
@@ -51,7 +51,7 @@ void main() {
       'source': 'mobile',
       'version': 'v',
       'available': true,
-      'agents': ['acp:agy'],
+      'agents': ['agy'],
       'localHttp': true,
     });
     await tester.pumpWidget(

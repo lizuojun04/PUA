@@ -159,7 +159,7 @@ class FakeComputer extends ThisComputerController {
 const sampleAgents = [
   AgentBackendInfo(id: 'claude', label: 'Claude Code', acp: false, installed: true, auth: 'ok', version: '2.1.346'),
   AgentBackendInfo(id: 'codex', label: 'Codex', acp: false, installed: true, auth: 'missing', version: '0.177.4'),
-  AgentBackendInfo(id: 'acp:agy', label: 'Antigravity', acp: true, installed: false, installVersion: '1.4.0'),
+  AgentBackendInfo(id: 'agy', label: 'Antigravity', acp: true, installed: false, installVersion: '1.4.0'),
 ];
 
 class _Known extends KnownAgents {
@@ -174,7 +174,7 @@ class _Known extends KnownAgents {
 const sampleKnownAgents = [
   KnownAgent(id: 'claude', label: 'Claude Code'),
   KnownAgent(id: 'codex', label: 'Codex'),
-  KnownAgent(id: 'acp:agy', label: 'Antigravity'),
+  KnownAgent(id: 'agy', label: 'Antigravity'),
 ];
 
 class FixedDesktopLayout extends DesktopLayoutController {

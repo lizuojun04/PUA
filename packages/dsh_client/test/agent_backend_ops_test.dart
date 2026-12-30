@@ -155,23 +155,23 @@ void main() {
       ('auth', 'codex', 'cancel', 'job'),
     ]);
     socket.result = {
-      'backend': 'acp:agy',
+      'backend': 'agy',
       'method': 'paste-code',
       'command': 'agy acp --login',
       'login': false,
       'requiresTerminal': true,
       'auth': 'unknown',
     };
-    final terminal = await channel.backendAuthStatus('acp:agy');
+    final terminal = await channel.backendAuthStatus('agy');
     expect((terminal.canLogin, terminal.requiresTerminal, terminal.auth), (false, true, 'unknown'));
   });
 
   test('agy waits for the code the user brings back, which goes up with its login id', () async {
     final (socket, channel) = fixture();
-    const base = {'backend': 'acp:agy', 'method': 'paste-code', 'command': 'agy acp --login', 'login': true};
+    const base = {'backend': 'agy', 'method': 'paste-code', 'command': 'agy acp --login', 'login': true};
     const url = 'https://accounts.google.com/o/oauth2/auth?state=s';
     socket.result = {...base, 'loginId': 'job', 'state': 'waiting', 'url': url, 'input': 'code'};
-    final waiting = await channel.loginBackend('acp:agy');
+    final waiting = await channel.loginBackend('agy');
     expect(
       (waiting.canLogin, waiting.requiresTerminal, waiting.state, waiting.url, waiting.input, waiting.code),
       (true, false, 'waiting', url, 'code', null),
@@ -183,15 +183,15 @@ void main() {
       'error': 'auth-command-failed',
       'tail': ['Error: invalid authorization code [redacted]'],
     };
-    final failed = await channel.submitBackendLoginCode('acp:agy', 'job', '4/0Awrong');
+    final failed = await channel.submitBackendLoginCode('agy', 'job', '4/0Awrong');
     expect((failed.state, failed.input), ('failed', null));
     expect(failed.tail, ['Error: invalid authorization code [redacted]']);
     socket.result = {...base, 'loginId': 'job2', 'state': 'completed'};
-    expect((await channel.submitBackendLoginCode('acp:agy', 'job2', '4/0Aright')).state, 'completed');
+    expect((await channel.submitBackendLoginCode('agy', 'job2', '4/0Aright')).state, 'completed');
     expect(socket.sent.map((r) => {...r}..remove('id')), [
-      {'op': 'auth', 'backend': 'acp:agy', 'action': 'login'},
-      {'op': 'auth', 'backend': 'acp:agy', 'action': 'submit', 'loginId': 'job', 'code': '4/0Awrong'},
-      {'op': 'auth', 'backend': 'acp:agy', 'action': 'submit', 'loginId': 'job2', 'code': '4/0Aright'},
+      {'op': 'auth', 'backend': 'agy', 'action': 'login'},
+      {'op': 'auth', 'backend': 'agy', 'action': 'submit', 'loginId': 'job', 'code': '4/0Awrong'},
+      {'op': 'auth', 'backend': 'agy', 'action': 'submit', 'loginId': 'job2', 'code': '4/0Aright'},
     ]);
   });
 
@@ -455,7 +455,7 @@ void main() {
   test('custom agents retain their host ids and literal argument arrays', () async {
     final (socket, channel) = fixture();
     const row = {
-      'id': 'acp:custom-one',
+      'id': 'custom-one',
       'label': 'Local',
       'command': '/a path/agent',
       'args': ['--name', 'two words'],
@@ -464,7 +464,7 @@ void main() {
       'agents': [row],
     };
     final listed = (await channel.customAgents()).single;
-    expect((listed.id, listed.label, listed.command), ('acp:custom-one', 'Local', '/a path/agent'));
+    expect((listed.id, listed.label, listed.command), ('custom-one', 'Local', '/a path/agent'));
     socket.result = row;
     final added = await channel.addCustomAgent(label: listed.label, command: listed.command, args: listed.args);
     socket.result = {};
@@ -475,7 +475,7 @@ void main() {
       'command': '/a path/agent',
       'args': ['--name', 'two words'],
     });
-    expect(socket.sent[2]['backend'], 'acp:custom-one');
+    expect(socket.sent[2]['backend'], 'custom-one');
   });
 
   test('API keys: the key goes up once, only its tail comes back, and null switches to the account', () async {
@@ -512,7 +512,7 @@ void main() {
     await channel.useApiKey('claude', 'deepseek');
     await channel.removeApiKey('claude', 'deepseek');
     await channel.apiKeys('codex');
-    await channel.saveApiKey('acp:agy', name: 'Gemini', key: 'AIza-secret');
+    await channel.saveApiKey('agy', name: 'Gemini', key: 'AIza-secret');
     expect(socket.sent.map((r) => {...r}..remove('id')), [
       {
         'op': 'api-key-save',
@@ -525,7 +525,7 @@ void main() {
       {'op': 'api-key-use', 'backend': 'claude', 'keyId': 'deepseek'},
       {'op': 'api-key-remove', 'backend': 'claude', 'keyId': 'deepseek'},
       {'op': 'api-keys', 'backend': 'codex'},
-      {'op': 'api-key-save', 'backend': 'acp:agy', 'name': 'Gemini', 'key': 'AIza-secret'},
+      {'op': 'api-key-save', 'backend': 'agy', 'name': 'Gemini', 'key': 'AIza-secret'},
     ]);
   });
 
@@ -554,12 +554,12 @@ void main() {
           'canUpdate': true,
           'available': true,
         },
-        {'backend': 'acp:agy', 'source': 'external', 'maintenance': 'login'},
+        {'backend': 'agy', 'source': 'external', 'maintenance': 'login'},
       ],
     };
     final snapshot = await channel.backendUpdates(refresh: true);
     expect(snapshot.updates!['codex']!.canUpdate, true);
-    expect(snapshot.updates!['acp:agy']!.maintenance, 'login');
+    expect(snapshot.updates!['agy']!.maintenance, 'login');
     socket.result = {'revision': 7};
     expect((await channel.backendUpdates(ifRevision: snapshot.revision)).updates, isNull);
     expect(socket.sent.last['ifRevision'], 7);
@@ -754,14 +754,14 @@ void main() {
       'keyTail': 'wxyz',
       'modelProvider': 'deepseek',
       'route': 'custom-deepseek',
-      'fits': ['claude', 'acp:pi'],
+      'fits': ['claude', 'pi'],
       'uses': ['claude'],
     };
     socket.result = {
       'channels': [row],
       'targets': [
         {'backend': 'claude', 'label': 'Claude Agent', 'installed': true, 'mode': 'one', 'account': 'missing'},
-        {'backend': 'acp:pi', 'label': 'Pi', 'installed': true, 'mode': 'many', 'account': 'unknown'},
+        {'backend': 'pi', 'label': 'Pi', 'installed': true, 'mode': 'many', 'account': 'unknown'},
       ],
     };
     final all = await channel.modelChannels();
@@ -770,19 +770,19 @@ void main() {
     expect(
       [one.fits, one.uses],
       [
-        {'claude', 'acp:pi'},
+        {'claude', 'pi'},
         {'claude'},
       ],
     );
     expect(all.targets.map((t) => (t.backend, t.many, t.account)), [
       ('claude', false, 'missing'),
-      ('acp:pi', true, 'unknown'),
+      ('pi', true, 'unknown'),
     ]);
     expect(all.usedBy('claude')?.id, 'deepseek');
     socket.result = {'channel': row};
     await channel.saveModelChannel(name: 'DeepSeek', endpoints: one.endpoints, models: one.models, key: 'sk-test');
     await channel.saveModelChannel(id: 'deepseek', name: 'DeepSeek', endpoints: one.endpoints);
-    await channel.useModelChannel('deepseek', 'acp:pi', on: true);
+    await channel.useModelChannel('deepseek', 'pi', on: true);
     await channel.noteModelChannelRoute('deepseek', null);
     await channel.removeModelChannel('deepseek');
     socket.result = {
@@ -803,7 +803,7 @@ void main() {
       [
         ('channel-save', null, 'sk-test', null, null, false),
         ('channel-save', 'deepseek', null, null, null, false),
-        ('channel-use', 'deepseek', null, 'acp:pi', true, false),
+        ('channel-use', 'deepseek', null, 'pi', true, false),
         ('channel-route', 'deepseek', null, null, null, true),
         ('channel-remove', 'deepseek', null, null, null, false),
       ],
@@ -958,17 +958,17 @@ void main() {
           'mode': 'one',
           'account': 'missing',
         },
-        {'backend': 'acp:agy', 'nativeProtocol': 'gemini', 'label': 'AGY', 'installed': true, 'mode': 'one'},
+        {'backend': 'agy', 'nativeProtocol': 'gemini', 'label': 'AGY', 'installed': true, 'mode': 'one'},
         {
-          'backend': 'acp:kimi',
+          'backend': 'kimi',
           'nativeProtocol': 'openai',
           'label': 'Kimi',
           'installed': true,
           'mode': 'one',
           'account': 'unknown',
         },
-        {'backend': 'acp:pi', 'label': 'Pi', 'installed': true, 'mode': 'many', 'account': 'ok'},
-        {'backend': 'acp:custom-foo', 'label': 'Custom', 'installed': true, 'mode': 'one'},
+        {'backend': 'pi', 'label': 'Pi', 'installed': true, 'mode': 'many', 'account': 'ok'},
+        {'backend': 'custom-foo', 'label': 'Custom', 'installed': true, 'mode': 'one'},
       ],
     };
     final legacy = await channel.modelChannels();
@@ -987,10 +987,10 @@ void main() {
       [
         ('claude', 'ok', null, 'anthropic', null, false, 0),
         ('codex', 'missing', null, 'responses', null, false, 0),
-        ('acp:agy', 'unknown', null, 'gemini', null, false, 0),
-        ('acp:kimi', 'unknown', null, 'openai', null, false, 0),
-        ('acp:pi', 'ok', null, 'multi', null, false, 0),
-        ('acp:custom-foo', 'unknown', null, 'multi', null, false, 0),
+        ('agy', 'unknown', null, 'gemini', null, false, 0),
+        ('kimi', 'unknown', null, 'openai', null, false, 0),
+        ('pi', 'ok', null, 'multi', null, false, 0),
+        ('custom-foo', 'unknown', null, 'multi', null, false, 0),
       ],
     );
 
@@ -1013,7 +1013,7 @@ void main() {
           'models': ['gpt-5', 'claude-sonnet'],
           'keyTail': '1234',
           'hasKey': true,
-          'fits': ['claude', 'codex', 'acp:kimi'],
+          'fits': ['claude', 'codex', 'kimi'],
           'uses': ['claude', 'codex'],
           'note': 'primary pool',
           'modelSlots': {'default': 'claude-sonnet', 'opus': 'claude-opus', 'fast': 'claude-haiku'},

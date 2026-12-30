@@ -1,17 +1,19 @@
+import { panels } from './panels.js';
+import { piBackend } from './rpc.js';
 import { credentialsDir } from '../../pua-home.js';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { expandTilde, readJsonQuiet, isRecord, readTextQuiet } from '../../oauth-files.js';
 
 export function multiProviderRoute(channels, slug, slugOf) {
-  const route = channels.resolveProviderBySlug('acp:pi', slug, slugOf);
+  const route = channels.resolveProviderBySlug('pi', slug, slugOf);
   if (!route) return null;
   const { channel, token, fallbacks } = route;
-  return { backendId:'acp:pi', channel, token, fallbacks, nativeProtocol:'multi' };
+  return { backendId:'pi', channel, token, fallbacks, nativeProtocol:'multi' };
 }
 
 export const policy = {
-  acpExtension: () => ({ mcp: false }),
+  createBackend: piBackend, panels,
   nativePlugins: { program: 'pi', prefix: [], verbs: {
     list: ['list'], install: ['install', '{target}'], uninstall: ['remove', '{target}'],
   } },

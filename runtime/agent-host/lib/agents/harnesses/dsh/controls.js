@@ -1,0 +1,81 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { goalControls } from './goals.js';
+
+export function controls() {
+  let child, id = 0, changed;
+  const pending = new Map();
+  const ask = message => new Promise((resolve, reject) => {
+    const key = ++id;
+    const timer = message.op === 'prompt' ? undefined : setTimeout(() => done(null, 'DSH session control timed out'), 15000);
+    function done(value, error) {
+      if (!pending.delete(key)) return;
+      clearTimeout(timer);
+      if (error) reject(new Error(error));
+      else resolve(value);
+    }
+    pending.set(key, done);
+    child.send({ ...message, id: key, channel: 'pua' }, error => { if (error) done(null, error.message); });
+  });
+  return {
+    sessionLaunch(launch) {
+      const dir = mkdtempSync(join(tmpdir(), 'pua-dsh-'));
+      const path = join(dir, 'controls.yml');
+      const name = fileURLToPath(new URL('./controller.js', import.meta.url));
+      writeFileSync(path, JSON.stringify([{ insert: [{ id: 'pua-session-controls', name }] }]));
+      return { ...launch, args: [...launch.args, '--patch', path], ipc(process) {
+        child = process;
+        child.on('message', ({ id, error, result, sessionId, goal }) => {
+          if (goal) changed?.(sessionId, goal);
+          else pending.get(id)?.(result, error);
+        });
+        child.once('close', () => {
+          for (const done of pending.values()) done(null, 'DSH disconnected');
+          rmSync(dir, { recursive: true, force: true });
+        });
+      } };
+    },
+    async capabilities({ init, sessionId, emit }) {
+      if (init.agentInfo?.name !== 'deepseek-harness-acp') return {};
+      const request = data => ask({ ...data, sessionId });
+      function submit(op, prompt, requestId) {
+        const content = prompt.map(block => {
+          if (block.type === 'image') return { type: 'image', mediaType: block.mimeType, data: block.data };
+          if (block.type === 'resource') return { type: 'file', data: block.resource.blob,
+            name: decodeURIComponent(block.resource.uri.slice('attachment:///'.length)) };
+          return block;
+        });
+        return request({ op, requestId, content });
+      }
+      let activeFileTurn;
+      const caps = await request({ op: 'capabilities' });
+      changed = (id, change) => {
+        if (id === sessionId) emit([{ type: 'goal.change', operation: change.operation, goal: change.goal }]);
+      };
+      if (caps.goal) changed(sessionId, { operation: 'update', goal: caps.goal });
+      return {
+        native: { history: () => request({ op: 'history' }) },
+        ...(caps.rename && { rename: { rename: title => request({ op: 'rename', title }) } }),
+        ...(caps.fork && { fork: { fork: (anchor, title) => request({ op: 'fork', anchor, title }) } }),
+        ...(caps.goals && { goals: goalControls(request, emit) }),
+        ...(caps.files && {
+          embeddedContext: true,
+          submitPrompt(prompt, id) {
+            if (!prompt.some(p => p.type === 'resource')) return;
+            activeFileTurn = id;
+            return submit('prompt', prompt, id).finally(() => { activeFileTurn = undefined; });
+          },
+          cancelPrompt() {
+            if (!activeFileTurn) return false;
+            void request({ op: 'cancel', requestId: activeFileTurn }).catch(error =>
+              emit([{ type:'notice', level:'warning', text:error.message }]));
+            return true;
+          },
+        }),
+        ...(caps.steer && { submitSteer: (prompt, id) => submit('steer', prompt, id) }),
+      };
+    },
+  };
+}

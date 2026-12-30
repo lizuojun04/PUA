@@ -28,7 +28,7 @@ async function acpLogout([command, ...args], env) {
 }
 
 export const login = {
-  view: { backend: 'acp:kimi', method: 'device-code', command: 'kimi login', login: true },
+  view: { backend: 'kimi', method: 'device-code', command: 'kimi login', login: true },
   executable: ['kimi','Kimi Code'], args: ['login'], stdin: 'ignore', challenge: kimiChallenge,
   signOut: acpLogout,
 };

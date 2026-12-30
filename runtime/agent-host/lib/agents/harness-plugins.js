@@ -11,9 +11,8 @@ for (const { dir, manifest } of pluginManifests(root, warn, ['harness'])) {
   try {
     if (!dependencies.every(dep => active.has(dep)) || !harness || !(harness.acp || harness.native)) throw Error();
     const services = harness.driver ? await loadEntry(dir, harness.driver) : {};
-    const backend = harness.acp ? 'acp:' + id : id;
-    bundledPlugins.set(backend, {
-      ...harness, name, dir, id: backend, slug: id, services, dependencies,
+    bundledPlugins.set(id, {
+      ...harness, name, dir, id, slug: id, services, dependencies,
       ...(harness.acp && { acp: { key: id, label: name, ...harness.acp } }),
     });
     active.add(id);
@@ -22,7 +21,7 @@ for (const { dir, manifest } of pluginManifests(root, warn, ['harness'])) {
 const ordered = [...bundledPlugins].sort(([, a], [, b]) => a.order - b.order);
 bundledPlugins.clear();
 for (const [id, plugin] of ordered) bundledPlugins.set(id, plugin);
-export const customChannel = id => id.startsWith('acp:custom-') || id.startsWith('acp:plugin-');
+export const customChannel = id => id.startsWith('custom-') || id.startsWith('plugin:');
 
 export function loadEntry(dir, file) { return import(pathToFileURL(join(dir, file)).href); }
 
@@ -49,12 +48,12 @@ function harnessEntry({ module, preset }, context, harness, hooks) {
       !strings(acp.args ?? []) || !strings(acp.versionArgs ?? []))) throw Error();
   return async () => {
     const adapter = acp ? module.createAcpBackend(preset({
-      key: backend.slice(4), label: name, command: acp.command, args: acp.args ?? [],
+      key: backend, label: name, command: acp.command, args: acp.args ?? [],
       ...(acp.versionArgs && { versionArgs: acp.versionArgs }),
-    })) : await hooks.create(context);
+    }), backend) : await hooks.create(context);
     if (adapter.id !== backend || !adapter.descriptor?.label || typeof adapter.open !== 'function' ||
         typeof adapter.detect !== 'function') throw Error();
-    const policy = { defaultModes, loginHint, ...adapter.policy, ...hooks.policy };
+    const policy = { channelBinding: !!acp, kind: acp ? 'acp' : 'native', defaultModes, loginHint, ...adapter.policy, ...hooks.policy };
     if (policy.nativePlugins !== undefined) {
       const { program, prefix, verbs, extraBin, catalog } = policy.nativePlugins;
       if (!strings(prefix) || (program !== undefined && (!strings([program]) || !program)) ||
@@ -70,6 +69,7 @@ function harnessEntry({ module, preset }, context, harness, hooks) {
       policy.authenticate = request => hooks.auth({ ...context, ...request });
       policy.managedLogin = true;
     }
+    if (policy.channelBinding) Object.defineProperty(adapter, 'channelBinding', { value: true });
     return { adapter, policy, install };
   };
 }
@@ -82,7 +82,7 @@ export async function loadHostPlugins(root, options) {
     const scope = extensions.scope(id, dir, report);
     try {
       if (!dependencies.every(dep => extensions.active.has(dep))) throw Error();
-      const backend = harness ? (harness.acp ? 'acp:plugin-' : 'plugin:') + id : id;
+      const backend = harness ? 'plugin:' + id : id;
       const context = Object.freeze({ id: backend, name, root, pluginId: id, apiVersion: 1,
         capabilities: Object.freeze(capabilities), dependencies: Object.freeze(dependencies), signal: scope.signal });
       const entry = manifest.entry ?? harness?.entry;

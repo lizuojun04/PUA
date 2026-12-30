@@ -20,7 +20,7 @@ test('desktop ships the same application tools as mobile', async () => {
 test('desktop authorizes shared MCP without a DSH endpoint and restores grants', async t => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'managed-host-'));
   t.after(() => rm(dataRoot, { recursive: true, force: true }));
-  const agents = ['codex', 'acp:dsh'];
+  const agents = ['codex', 'dsh'];
   for (const restart of [false, true]) {
     const host = await startAgentHost({ dataRoot, toolsAnchor: join(dataRoot, 'package.json') });
     const url = new URL(host.url);

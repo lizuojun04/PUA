@@ -42,7 +42,7 @@ function fixture(t, Hub = AgentHub) {
   const module = {
     claudeBackend: backend('claude'), codexBackend: backend('codex'),
     ACP_PRESETS: [{ key: 'agy', label: 'Antigravity', command: 'agy', args: ['acp'] }],
-    createAcpBackend(spec) { specs.push(spec); return backend(`acp:${spec.key}`, spec.label); },
+    createAcpBackend(spec) { specs.push(spec); return backend(spec.key, spec.label); },
   };
   const makeHub = (load = async () => module) => {
     const hub = new Hub({ dataRoot: root, load });
@@ -59,14 +59,14 @@ const spec = label => ({ label, command: 'C:\\Program Files\\Agent\\agent.exe', 
 test('custom agents survive hub restart and preserve literal argv without extra host grants', async t => {
   const { hub, makeHub, specs, detected } = fixture(t);
   const row = await hub.addCustomAgent({ ...spec('My agent'), env: { PRIVATE_TOKEN: 'not-forwarded' }, mcpServers: ['not-forwarded'] });
-  assert.match(row.id, /^acp:custom-/);
+  assert.match(row.id, /^custom-/);
   assert.deepEqual(row, { id: row.id, ...spec('My agent') });
   assert.deepEqual(detected, [], 'saving configuration does not probe or start its command');
-  const custom = specs.find(item => `acp:${item.key}` === row.id);
+  const custom = specs.find(item => item.key === row.id);
   assert.deepEqual(Object.keys(custom).sort(), ['args', 'command', 'key', 'label']);
   assert.deepEqual(await makeHub().customAgents(), [row]);
   const rows = await hub.list();
-  assert.deepEqual(rows.map(item => item.id), ['claude', 'codex', 'acp:agy', row.id]);
+  assert.deepEqual(rows.map(item => item.id), ['claude', 'codex', 'agy', row.id]);
   assert.equal(rows.at(-1).custom, true);
   assert.equal(rows[2].custom, undefined);
 });
@@ -78,7 +78,7 @@ test('concurrent additions and removal persist without losing other registration
   assert.deepEqual(await hub.customAgents(), [a, b]);
   await hub.removeCustomAgent(a.id);
   assert.deepEqual(await makeHub().customAgents(), [b]);
-  await assert.rejects(hub.removeCustomAgent('acp:agy'), { code: 'unknown-custom-agent' });
+  await assert.rejects(hub.removeCustomAgent('agy'), { code: 'unknown-custom-agent' });
   assert.deepEqual(await hub.customAgents(), [b]);
 });
 
@@ -129,7 +129,7 @@ for (const [name, Hub] of [['host', AgentHub], ['bridge', BridgeAgentHub]]) {
       assert.equal(readFileSync(path, 'utf8'), original);
     }
     writeFileSync(path, `${JSON.stringify([stored])}\n`);
-    assert.deepEqual(await hub.customAgents(), [{ id: 'acp:custom-persisted', ...spec('Saved agent') }]);
+    assert.deepEqual(await hub.customAgents(), [{ id: 'custom-persisted', ...spec('Saved agent') }]);
   });
 }
 

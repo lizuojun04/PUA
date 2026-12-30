@@ -125,7 +125,7 @@ void main() {
     expect(listing.variants.first.fields.keys, ['team', 'key']);
     expect(listing.variants.first.preview['transport'], 'streamable-http');
     for (final name in ['kimi', 'zcode']) {
-      expect(agentMarkOf('acp:$name')?.asset, 'assets/agents/$name.png');
+      expect(agentMarkOf(name)?.asset, 'assets/agents/$name.png');
     }
   });
 
@@ -148,8 +148,8 @@ void main() {
     mobile.sources.addAll([
       {'agent': 'claude', 'file': '/work/.mcp.json', 'status': 'missing'},
       {'agent': 'codex', 'file': '/work/config.toml', 'status': 'empty', 'count': 0},
-      {'agent': 'acp:agy', 'file': path, 'status': 'found', 'count': 2},
-      {'agent': 'acp:opencode', 'file': '/work/opencode.json', 'status': 'unreadable'},
+      {'agent': 'agy', 'file': path, 'status': 'found', 'count': 2},
+      {'agent': 'opencode', 'file': '/work/opencode.json', 'status': 'unreadable'},
     ]);
     final client = DshClient.withCarrier(FakePluginCarrier());
     addTearDown(client.close);
@@ -196,7 +196,7 @@ void main() {
     addTearDown(mobile.close);
     mobile.discovered.addAll([
       {
-        'agent': 'acp:kimi',
+        'agent': 'kimi',
         'file': '/root/.kimi/mcp.json',
         'id': 'first',
         'status': 'ready',
@@ -205,7 +205,7 @@ void main() {
         'transport': 'stdio',
       },
       {
-        'agent': 'acp:zcode',
+        'agent': 'zcode',
         'file': '/home/用户/a|b/**dir**/.zcode/config.json',
         'project': '/home/用户/a|b/**dir**',
         'target': 'example.org',

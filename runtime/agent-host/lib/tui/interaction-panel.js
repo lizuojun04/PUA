@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises';
+import { panelVoice } from './panel-voice.js';
 import { cancel, option } from './ui.js';
 
 function table({ columns, rows }) {
@@ -13,18 +15,26 @@ export async function interactionPanel({ ui, link, key }, target) {
     while (!result.closed) {
       ticket = result.ticket;
       const { title, components, actions } = result.schema;
+      if (result.schema.voice) return await panelVoice(ui, call);
       const values = Object.fromEntries(components.filter(c => c.id).map(c => [c.id, c.value]));
       const cursor = {};
       for (;;) {
-        const rows = components.map(c => option(c.label || c.type, c, c.id ? String(values[c.id]) :
-          c.type === 'progress' ? Math.round(c.value * 100) + '%' : c.type === 'image' ? '' : (c.text || c.columns.join(' · '))));
+        const rows = components.map(c => option(c.label || c.type, c, c.id ? c.secret ? '•••' : String(values[c.id]) :
+          c.type === 'progress' ? Math.round(c.value * 100) + '%' : ['image','file'].includes(c.type) ? c.mime : (c.text ?? c.columns.join(' · '))));
         for (const a of actions) rows.push(option(a.label, a, a.disabled ? 'Disabled' : '→'));
         rows.push(option('Close', null));
         const item = await ui.choose(title, rows, '', { fullscreen: true, cursor });
         if (!item) return;
         const { label, type, id, text } = item;
         try {
-          if (type === 'input') values[id] = (await ui.ask({ title: label, value: values[id], input: true })).text;
+          if (type === 'input') values[id] = (await ui.ask({ title: label, value: values[id], input: true, secret: item.secret })).text;
+          else if (type === 'file') {
+            const path = await ui.prompt('Save on this device · ' + item.mime);
+            if (path) {
+              await writeFile(path, Buffer.from(text, 'base64'), { mode: 0o600, flag: 'wx' });
+              ui.notice('Saved · ' + path);
+            }
+          }
           else if (type === 'select') values[id] = await ui.choose(label, item.options.map(v => option(v, v)), '',
             { selected: item.options.indexOf(values[id]) });
           else if (type === 'toggle') values[id] = !values[id];

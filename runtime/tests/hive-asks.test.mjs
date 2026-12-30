@@ -31,7 +31,7 @@ function fakeModule(told) {
       return session;
     },
   });
-  return { sessions, module: { claudeBackend: backend('claude', 'Claude Code'), codexBackend: backend('codex', 'Codex'), ACP_PRESETS: [], createAcpBackend: spec => backend(`acp:${spec.key}`, spec.label), useClaudeSdkModule() {}, closeAllCodexHubs() {} } };
+  return { sessions, module: { claudeBackend: backend('claude', 'Claude Code'), codexBackend: backend('codex', 'Codex'), ACP_PRESETS: [], createAcpBackend: spec => backend(spec.key, spec.label), useClaudeSdkModule() {}, closeAllCodexHubs() {} } };
 }
 
 async function host(t) {
@@ -146,7 +146,7 @@ test('the end of the turn, a stopped session and a session that is gone take the
 });
 
 test('an ACP agent such as DSH on a computer asks permissions with its own option ids', async t => {
-  const f = await host(t), { key, session } = await f.open('acp:dsh');
+  const f = await host(t), { key, session } = await f.open('dsh');
   session.emit([{ type: 'permission.request', request: { requestId: 'edit:1', toolName: 'Edit src/app.ts', callId: 'edit', displayName: 'Edit src/app.ts', command: 'src/app.ts\n+ new line', options: [{ id: 'proceed', kind: 'allow-once', label: 'Allow' }, { id: 'proceed-always', kind: 'allow-always', label: 'Allow for this session' }, { id: 'cancel', kind: 'reject', label: 'Reject' }] } }]);
   const [ask] = await f.asks(key);
   assert.deepEqual([ask.title, ask.text, ask.options.map(({ id }) => id)], ['Edit src/app.ts', 'src/app.ts\n+ new line', ['proceed', 'proceed-always', 'cancel']]);

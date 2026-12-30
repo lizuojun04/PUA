@@ -64,6 +64,9 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
       AbortSignal.any([signal, lifetime.signal]));
     return {
       listTools: (params, { signal }) => request('tools/list', params, signal),
+      listResources: (params, { signal }) => request('resources/list', params, signal),
+      listResourceTemplates: (params, { signal }) => request('resources/templates/list', params, signal),
+      readResource: (params, { signal }) => request('resources/read', params, signal),
       callTool: (params, { signal }) => request('tools/call', params, signal),
       close: () => lifetime.abort(),
     };

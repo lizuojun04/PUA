@@ -64,12 +64,12 @@ function fakeSession(sessionId, cwd, { native = true, seed = [] } = {}) {
 function fakeModule({ seed } = {}) {
   const opened = [];
   let next = 0;
-  const backend = (id, label) => ({
+  const backend = (id, label, native = true) => ({
     id,
     descriptor: { label },
     detect: async () => (id === 'claude' ? { installed: false, hint: 'sdk missing' } : { installed: true, auth: 'ok', version: '1.0.0' }),
     async open(target, host) {
-      const session = fakeSession(target.kind === 'resume' ? target.sessionId : `s${++next}`, target.cwd ?? '/w', { native: !id.startsWith('acp:'), seed });
+      const session = fakeSession(target.kind === 'resume' ? target.sessionId : `s${++next}`, target.cwd ?? '/w', { native, seed });
       session.locale = host.locale();
       session.ref.backendId = id;
       opened.push(session);
@@ -83,7 +83,7 @@ function fakeModule({ seed } = {}) {
       claudeBackend: backend('claude', 'Claude Code'),
       codexBackend: backend('codex', 'Codex'),
       ACP_PRESETS: [{ key: 'agy', label: 'Antigravity' }],
-      createAcpBackend: spec => backend(`acp:${spec.key}`, spec.label),
+      createAcpBackend: spec => backend(spec.key, spec.label, false),
       useClaudeSdkModule() {},
       closeAllCodexHubs() {},
     },
@@ -100,7 +100,7 @@ test('list reports every backend with its detection and the Claude SDK install o
   const { hub, cleanup } = hubWith(fakeModule());
   try {
     const rows = await hub.list({ locale: 'zh' });
-    assert.deepEqual(rows.map(r => [r.id, r.kind, r.installed]), [['claude', 'native', false], ['codex', 'native', true], ['acp:agy', 'acp', true]]);
+    assert.deepEqual(rows.map(r => [r.id, r.kind, r.installed]), [['claude', 'native', false], ['codex', 'native', true], ['agy', 'acp', true]]);
     assert.deepEqual(rows[0].install, { kind: 'claude-sdk', version: '0.3.287' });
     assert.equal(rows[1].install, undefined);
   } finally { await cleanup(); }
@@ -167,7 +167,7 @@ test('a backend that ends its session closes it for attached clients', async () 
   const fake = fakeModule();
   const { hub, cleanup } = hubWith(fake);
   try {
-    const key = await hub.start({ backendId: 'acp:agy', target: { kind: 'create', cwd: '/w' } });
+    const key = await hub.start({ backendId: 'agy', target: { kind: 'create', cwd: '/w' } });
     const seen = [];
     hub.attach(key, message => seen.push(message));
     fake.opened[0].status = 'disposed';
@@ -205,7 +205,7 @@ test('GUI-first open, TUI replay and live fan-out keep one English session acros
   serve(gui, hub);
   serve(tui, hub);
   let id = 0;
-  for (const backend of ['codex', 'claude', 'acp:agy']) {
+  for (const backend of ['codex', 'claude', 'agy']) {
     const result = await gui.request({ id: ++id, op: 'open', backend, target: { kind: 'create', cwd: '/w' }, lang: 'zh' });
     assert.equal(result.ok, true, result.error?.message);
     const { key } = result.result;
@@ -296,7 +296,7 @@ test('capabilities report effort levels, commands and which session controls exi
     for (const name of ['compact', 'init', 'context', 'tasks', 'account']) assert.equal(native[name], true, name);
     for (const name of ['fork', 'rewind']) assert.equal(native[name], false, name);
 
-    const acp = (await socket.request({ id: 2, op: 'open', backend: 'acp:agy', target: { kind: 'create', cwd: '/w' } })).result.capabilities;
+    const acp = (await socket.request({ id: 2, op: 'open', backend: 'agy', target: { kind: 'create', cwd: '/w' } })).result.capabilities;
     assert.equal(acp.effort, null);
     assert.deepEqual(acp.commands, []);
     for (const name of ['compact', 'init', 'context', 'tasks', 'account', 'fork', 'rewind']) assert.equal(acp[name], false, name);
@@ -330,7 +330,7 @@ test('the channel relays each session control, and a session without it answers 
     session.capabilities.tasks = { stop: async () => false };
     assert.deepEqual((await call({ op: 'task-output', key, taskId: 't1' })).result, { text: null });
 
-    const bare = (await call({ op: 'open', backend: 'acp:agy', target: { kind: 'create', cwd: '/w' } })).result.key;
+    const bare = (await call({ op: 'open', backend: 'agy', target: { kind: 'create', cwd: '/w' } })).result.key;
     for (const message of [{ op: 'effort', effort: 'high' }, { op: 'compact' }, { op: 'init' }, { op: 'context' }, { op: 'task-stop', taskId: 't1' }, { op: 'task-output', taskId: 't1' }, { op: 'account' }]) {
       assert.equal((await call({ ...message, key: bare })).error?.code, 'unsupported', message.op);
     }
@@ -428,13 +428,13 @@ rl.on('line', line => {
   });
   try {
     const rows = await hub.list({});
-    assert.equal(rows.find(r => r.id === 'acp:echo')?.installed, true);
+    assert.equal(rows.find(r => r.id === 'echo')?.installed, true);
     const socket = new FakeSocket();
     serve(socket, hub);
-    const opened = await socket.request({ id: 1, op: 'open', backend: 'acp:echo', target: { kind: 'create', cwd: dir } });
+    const opened = await socket.request({ id: 1, op: 'open', backend: 'echo', target: { kind: 'create', cwd: dir } });
     assert.equal(opened.ok, true, JSON.stringify(opened.error));
     const { key } = opened.result;
-    assert.equal(key, 'acp:echo/acp-1');
+    assert.equal(key, 'echo/acp-1');
     const ping = async (text, id) => {
       const start = socket.sent.length;
       const reply = await socket.request({ id, op: 'submit', key, input: { text, clientMessageId: 'c' + id } });
@@ -457,7 +457,7 @@ rl.on('line', line => {
       await hub.close(key);
       writeFileSync(calls, '');
       if (method === 'session/resume') writeFileSync(join(dir, 'resume-only'), '');
-      const resumed = await socket.request({ id: ++requestId, op: 'open', backend: 'acp:echo',
+      const resumed = await socket.request({ id: ++requestId, op: 'open', backend: 'echo',
         target: { kind: 'resume', sessionId: 'acp-1', cwd: dir } });
       assert.equal(resumed.ok, true, JSON.stringify(resumed.error));
       assert.deepEqual(readFileSync(calls, 'utf8').trim().split('\n'), ['initialize', method]);

@@ -20,9 +20,11 @@ export class CommandRegistry {
   #reviews;
   #panels;
   #sessionPanels;
+  #submit;
   #extensions;
 
   constructor(live, policy, publish, library, submit, extensions) {
+    this.#submit = submit;
     this.#panels = new InteractionPanels(live);
     this.#extensions = extensions;
     this.#live = live;
@@ -57,7 +59,7 @@ export class CommandRegistry {
       entries.set(name, { info, execute, review, panel });
       return true;
     };
-    this.#sessionPanels ??= sessionPanels(this.#live, this.#policy, () => this.discover(true));
+    this.#sessionPanels ??= sessionPanels(this.#live, this.#policy, () => this.discover(true), this.#submit);
     const extensions = [...this.#sessionPanels, ...(this.#policy.commands?.(session) ?? [])];
     if (this.#extensions) extensions.push(...this.#extensions.panels.values());
     for (const rows of [commands, extensions]) {

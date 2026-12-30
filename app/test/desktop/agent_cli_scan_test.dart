@@ -232,7 +232,7 @@ void main() {
                 'executablePath': r'C:\tools\codex.exe',
                 'source': 'path',
               },
-              {'id': 'acp:kimi', 'label': 'Kimi Code', 'kind': 'acp', 'installed': false, 'status': 'not-installed'},
+              {'id': 'kimi', 'label': 'Kimi Code', 'kind': 'acp', 'installed': false, 'status': 'not-installed'},
             ],
             'live': <Object?>[],
           });
@@ -278,7 +278,7 @@ void main() {
       expect(mid.backends.firstWhere((b) => b.id == 'claude').enabled, isTrue);
       expect(mid.backends.firstWhere((b) => b.id == 'codex').isChecking, isTrue);
       expect(container.read(agentBackendsScanProvider).probingIds, {'codex'});
-      expect(carrier.calls.where((c) => (c.$2['only'] as List?)?.contains('acp:kimi') == true), isEmpty);
+      expect(carrier.calls.where((c) => (c.$2['only'] as List?)?.contains('kimi') == true), isEmpty);
 
       codexGate.complete(const RpcError(DshRemoteException('agent-backends/timeout', 'probe timed out after 15s')));
       await tester.pump();

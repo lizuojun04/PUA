@@ -24,7 +24,7 @@ function fixture(t, implementation, { discardTokens = false } = {}) {
   process.env.DSH_HOME = join(root, 'dsh');
   process.env.GEMINI_API_KEY = PARENT_KEY;
   const dataRoot = join(root, 'agents');
-  const dir = join(dataRoot, 'backends', 'acp-agy');
+  const dir = join(dataRoot, 'backends', 'agy');
   const records = join(root, 'calls.jsonl');
   const script = join(root, 'agent.cjs');
   writeFileSync(script, [
@@ -65,7 +65,7 @@ function fixture(t, implementation, { discardTokens = false } = {}) {
     return hub;
   };
   const hub = makeHub();
-  const run = (message, target = hub) => runCommand(commandsOf(target), { id: 1, backend: 'acp:agy', ...message });
+  const run = (message, target = hub) => runCommand(commandsOf(target), { id: 1, backend: 'agy', ...message });
   const calls = () => existsSync(records) ? readFileSync(records, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [];
   const last = method => calls().filter(call => call.method === method).at(-1);
   t.after(async () => {
@@ -82,9 +82,9 @@ function fixture(t, implementation, { discardTokens = false } = {}) {
     root, dir, hub, vendor, run, calls, last, makeHub,
     save: (name, key, extra = {}) => run({ op: 'api-key-save', name, key, ...extra }),
     detect: () => hub.list({ cwd: root }),
-    open: () => hub.start({ backendId: 'acp:agy', target: { kind: 'create', cwd: root } }),
+    open: () => hub.start({ backendId: 'agy', target: { kind: 'create', cwd: root } }),
     custom: () => hub.addCustomAgent({ label: 'Unmanaged', command: process.execPath, args: [script, records, 'custom'] }),
-    tokenRef: id => vendor.channelTokenRef(`pua-${credentialScopeOf(dataRoot)}-acp-agy-${id}`),
+    tokenRef: id => vendor.channelTokenRef(`pua-${credentialScopeOf(dataRoot)}-agy-${id}`),
   };
 }
 
@@ -115,9 +115,9 @@ for (const implementation of implementations) {
 
   test(name + ': the local ACP fixture lists and opens with only the inherited synthetic key', { timeout: 20_000 }, async t => {
     const f = fixture(t, implementation);
-    assert.equal((await f.detect()).find(row => row.id === 'acp:agy').resumable, true);
+    assert.equal((await f.detect()).find(row => row.id === 'agy').resumable, true);
     assert.equal(f.last('version').key, PARENT_KEY);
-    assert.equal((await f.hub.sessions('acp:agy'))[0].id, 'saved');
+    assert.equal((await f.hub.sessions('agy'))[0].id, 'saved');
     const key = await f.open();
     assert.equal(f.hub.attach(key, () => {}).key, key);
     assert.equal(f.last('session/new').key, PARENT_KEY);
@@ -125,10 +125,10 @@ for (const implementation of implementations) {
 
   test(name + ': agy key operations persist only metadata and owned credential refs', async t => {
     const f = fixture(t, implementation);
-    assert.deepEqual((await f.run({ op: 'api-keys' })).result, { backend: 'acp:agy', active: null, keys: [] });
+    assert.deepEqual((await f.run({ op: 'api-keys' })).result, { backend: 'agy', active: null, keys: [] });
     const saved = await f.save('Gemini A', KEY_A, { baseUrl: '', model: '' });
     assert.equal(saved.ok, true);
-    assert.deepEqual(saved.result, { backend: 'acp:agy', active: 'gemini-a',
+    assert.deepEqual(saved.result, { backend: 'agy', active: 'gemini-a',
       keys: [{ id: 'gemini-a', name: 'Gemini A', keyTail: 'aaaa' }] });
     assert.doesNotMatch(JSON.stringify(saved), /dsh-test|tokenRef|baseUrl|model/);
     const file = join(f.dir, 'api-keys.json');
@@ -137,7 +137,7 @@ for (const implementation of implementations) {
     assert.doesNotMatch(metadata, /dsh-test|baseUrl|model|wireApi/);
     assert.equal(existsSync(join(f.dir, 'channels.json')), false);
     assert.equal(existsSync(join(f.dir, 'prefs.json')), false);
-    assert.equal(existsSync(join(f.dir, '..', 'acp:agy')), false);
+    assert.equal(existsSync(join(f.dir, '..', 'acp-agy')), false);
     if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
     const tokens = f.vendor.fileChannelTokens(join(f.root, 'agents', 'credentials'));
     assert.equal(tokens.read(f.tokenRef('gemini-a')), KEY_A);
@@ -164,13 +164,13 @@ for (const implementation of implementations) {
   test(name + ': saved agy keys reach new catalog/open children while an existing session keeps its environment', { timeout: 20_000 }, async t => {
     const f = fixture(t, implementation);
     assert.equal((await f.save('Gemini A', KEY_A)).ok, true);
-    assert.deepEqual((await f.detect()).find(row => row.id === 'acp:agy').apiKey, { id: 'gemini-a', name: 'Gemini A' });
+    assert.deepEqual((await f.detect()).find(row => row.id === 'agy').apiKey, { id: 'gemini-a', name: 'Gemini A' });
     assert.equal(f.last('version').key, KEY_A);
     const first = await f.open();
     assert.equal(f.last('session/new').key, KEY_A);
     const versionCount = f.calls().filter(call => call.method === 'version').length;
     assert.equal((await f.save('Gemini B', KEY_B)).ok, true);
-    assert.equal((await f.hub.sessions('acp:agy'))[0].id, 'saved');
+    assert.equal((await f.hub.sessions('agy'))[0].id, 'saved');
     assert.equal(f.last('session/list').key, KEY_B);
     assert.equal(f.calls().filter(call => call.method === 'version').length, versionCount);
     await f.open();
@@ -198,17 +198,17 @@ for (const implementation of implementations) {
     const unused = await f.run({ op: 'api-key-use', keyId: null });
     assert.equal(unused.result.active, null);
     assert.equal(unused.result.keys[0].keyTail, 'aaaa');
-    await f.hub.sessions('acp:agy');
+    await f.hub.sessions('agy');
     assert.equal(f.last('session/list').key, PARENT_KEY);
     delete process.env.GEMINI_API_KEY;
-    await f.hub.sessions('acp:agy');
+    await f.hub.sessions('agy');
     assert.equal(f.last('session/list').present, false);
     assert.equal(f.last('session/list').key, null);
     assert.equal((await f.run({ op: 'api-key-use', keyId: 'gemini-a' })).ok, true);
     f.vendor.fileChannelTokens(join(f.root, 'agents', 'credentials')).erase(f.tokenRef('gemini-a'));
     process.env.GEMINI_API_KEY = PARENT_KEY;
     const count = f.calls().length;
-    await assert.rejects(f.hub.sessions('acp:agy'));
+    await assert.rejects(f.hub.sessions('agy'));
     await assert.rejects(f.open());
     assert.equal(f.calls().length, count, 'neither a catalog nor a session may fall back to the parent credential');
     assert.equal(process.env.GEMINI_API_KEY, PARENT_KEY);

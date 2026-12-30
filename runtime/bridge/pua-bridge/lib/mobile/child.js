@@ -1,3 +1,4 @@
+import { goalOperation } from '../agents/harnesses/dsh/goals.js';
 import { createSessionDeletion } from '../session-deletion.js';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
@@ -157,7 +158,7 @@ function sessionDispatcher(ctx, send) {
           if (converted) events.push(converted);
         }
         live.set(sessionId, { handle, pending: new Map(), channel: msg.channel?.provider });
-        return { model, cwd, events, effort };
+        return { model, cwd, events, effort, goals: !!ctx.get('goals') };
       } catch (error) { await handle.dispose(); throw error; }
     }
     const item = live.get(sessionId);
@@ -165,7 +166,12 @@ function sessionDispatcher(ctx, send) {
     switch (op) {
       case 'prompt': {
         const { content, requestId, mode } = msg;
-        return controller().prompt({ sessionId, content, requestId, mode }, AbortSignal.timeout(60000));
+        const signal = AbortSignal.timeout(60000);
+        for (const file of msg.files ?? []) {
+          const { receiptId } = await ctx.get('fileUploads').upload(item.handle.agent, file, signal);
+          content.push({ type: 'file', receiptId });
+        }
+        return controller().prompt({ sessionId, content, requestId, mode }, signal);
       }
       case 'cancel':
         controller().cancel({ sessionId });
@@ -176,6 +182,7 @@ function sessionDispatcher(ctx, send) {
         await controller().rename({ sessionId: result.sessionId, title: msg.title });
         return result;
       }
+      case 'goal': return goalOperation(ctx.get('goals'), item.handle.agent, msg);
       case 'rename': return controller().rename({ sessionId, title: msg.title });
       case 'answer': return item.pending.get(msg.requestId)?.(msg.value);
       case 'models': {

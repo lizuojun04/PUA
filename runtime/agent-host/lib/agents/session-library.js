@@ -15,6 +15,7 @@ export class SessionLibrary {
   #dir;
   #index;
   #rows;
+  #aliases;
   #writes = Promise.resolve();
   constructor(root) {
     this.#dir = join(root, 'conversations');
@@ -42,6 +43,16 @@ export class SessionLibrary {
     }
     return result;
   }
+  resolve(backend, id) {
+    if (!this.#aliases) {
+      this.#aliases = new Map();
+      for (const [key, row] of this.#rows) {
+        if (row.nativeId) this.#aliases.set(key.slice(0,key.indexOf('/')+1) + row.nativeId, key);
+      }
+    }
+    const key = backend + '/' + id;
+    return this.#aliases.get(key) ?? key;
+  }
   get(key) {
     const row = this.#rows.get(key);
     if (row?.deleted) throw hidden();
@@ -65,6 +76,7 @@ export class SessionLibrary {
       next.set(key, changed);
       await this.#write(this.#index, [...next]);
       this.#rows = next;
+      if (row.nativeId !== changed.nativeId) this.#aliases = undefined;
       return changed;
     });
     this.#writes = task.catch(() => {});
@@ -93,13 +105,10 @@ export class SessionLibrary {
   }
   list(backend, cwd, rows) {
     const prefix = backend+'/';
-    const aliases = new Map();
-    for (const [key, row] of this.#rows) {
-      if (key.startsWith(prefix) && row.nativeId) aliases.set(row.nativeId, key.slice(prefix.length));
-    }
     return rows.flatMap(item => {
-      if (aliases.has(item.id)) item = { ...item, id: aliases.get(item.id) };
-      const row = this.#rows.get(prefix+item.id);
+      const key = this.resolve(backend, item.id);
+      if (key !== prefix + item.id) item = { ...item, id: key.slice(prefix.length) };
+      const row = this.#rows.get(key);
       if (row?.deleted) return [];
       const { titleSource, ...summary } = item;
       if (!row) return [summary];
