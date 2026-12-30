@@ -1,3 +1,4 @@
+import { promptText } from './harnesses/codex/messages.js';
 import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -213,7 +214,7 @@ async function scanRollout(sessionId, { limit = 200, home = process.env.CODEX_HO
     const item = payload.item;
     if (item?.type !== 'UserMessage' && item?.type !== 'AgentMessage') continue;
     const user = item.type === 'UserMessage';
-    const text = item.content.filter(p => p.type === (user ? 'text' : 'Text')).map(p => p.text).join('');
+    const text = user ? promptText(item.content) : item.content.filter(p => p.type === 'Text').map(p => p.text).join('');
     const images = [];
     if (user) {
       for (const [i, part] of item.content.entries()) {

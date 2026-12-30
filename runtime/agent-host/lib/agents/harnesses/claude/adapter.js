@@ -1,3 +1,4 @@
+import { panels, hook, install, goal } from './operations.js';
 import { join } from 'node:path';
 import { expandTilde, readJsonQuiet } from '../../oauth-files.js';
 import { spawn } from 'node:child_process';
@@ -18,6 +19,7 @@ function locateClaude(root, located, version) {
 
 export const loginOptions = root => ({ fallbacks: { claude: () => bundledClaude(root()) } });
 export const policy = {
+  panels, events: { 'claude/hook': hook, 'claude/plugin_install': install, 'claude/active_goal': goal },
   nativePlugins: { prefix: ['plugin'], verbs: {
     list: ['list'], install: ['install', '{target}'], uninstall: ['uninstall', '{target}'],
     enable: ['enable', '{target}'], disable: ['disable', '{target}'], validate: ['validate', '{target}'],

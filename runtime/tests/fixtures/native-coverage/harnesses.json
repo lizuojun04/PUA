@@ -1,0 +1,251 @@
+{
+  "adapters": {
+    "claude": [
+      "claudeBackend",
+      "claude-sdk",
+      "plugin.list",
+      "plugin.install",
+      "plugin.uninstall",
+      "plugin.enable",
+      "plugin.disable",
+      "plugin.validate",
+      "plugin.update",
+      "plugin.marketplace-list",
+      "plugin.marketplace-add",
+      "plugin.marketplace-update",
+      "plugin.marketplace-remove",
+      "event.claude/hook",
+      "event.claude/plugin_install",
+      "event.claude/active_goal",
+      "panels",
+      "mcpTables",
+      "mcpSources",
+      "detectOAuth",
+      "launchOptions",
+      "initialize",
+      "locate",
+      "afterInstall",
+      "afterRemove",
+      "startupDiagnostic",
+      "modelLabel"
+    ],
+    "codex": [
+      "codexBackend",
+      "@openai/codex@0.177.4",
+      "plugin.list",
+      "plugin.install",
+      "plugin.uninstall",
+      "plugin.marketplace-list",
+      "plugin.marketplace-add",
+      "plugin.marketplace-update",
+      "plugin.marketplace-remove",
+      "event.codex/functionCallOutput",
+      "event.codex/notice",
+      "event.plan",
+      "event.review.start",
+      "event.review.result",
+      "panels",
+      "mcpTables",
+      "mcpRemove",
+      "mcpSources",
+      "detectOAuth",
+      "launchOptions",
+      "disposeModule",
+      "startupDiagnostic",
+      "launch",
+      "inspect",
+      "stop",
+      "image",
+      "history",
+      "preview",
+      "matchesReply",
+      "forkAnchor"
+    ],
+    "acp:agy": [
+      "agy acp",
+      "agy-release",
+      "plugin.list",
+      "plugin.install",
+      "plugin.uninstall",
+      "plugin.enable",
+      "plugin.disable",
+      "plugin.validate",
+      "plugin.import",
+      "panels",
+      "acpExtension",
+      "renameInCli",
+      "mcpSources",
+      "detectOAuth",
+      "presetEnv",
+      "environment",
+      "inspect",
+      "history",
+      "usage",
+      "invalidateUsage",
+      "launch"
+    ],
+    "acp:pi": [
+      "pi-acp",
+      "@earendil-works/pi-coding-agent@1.10.0",
+      "pi-acp@0.0.36",
+      "plugin.list",
+      "plugin.install",
+      "plugin.uninstall",
+      "acpExtension",
+      "mcpSources",
+      "detectOAuth"
+    ],
+    "acp:opencode": [
+      "opencode acp",
+      "opencode-ai@1.19.6",
+      "acpExtension",
+      "mcpTables",
+      "mcpSources",
+      "account",
+      "detectOAuth",
+      "modelId",
+      "launch"
+    ],
+    "acp:kimi": [
+      "kimi acp",
+      "@moonshot-ai/kimi-code@2.10.1",
+      "mcpSources"
+    ],
+    "acp:zcode": [
+      "zcode-acp server",
+      "zcode-app-cli@4.2.1-55",
+      "zcode-acp-server@0.118.3",
+      "panels",
+      "acpExtension",
+      "mcpTables",
+      "mcpSources"
+    ],
+    "acp:dsh": [
+      "dsh --profile acp",
+      "@deepseek-ai/dsh@0.3.0-rc.4",
+      "plugin.list",
+      "plugin.install",
+      "plugin.uninstall",
+      "mcpDocument",
+      "mcpRemove",
+      "mcpSources",
+      "resolveArgs",
+      "environment",
+      "modelId",
+      "title",
+      "summaries",
+      "history"
+    ]
+  },
+  "markers": {
+    "acp:agy": [
+      "update_steps",
+      "--conversation",
+      "agyHistory",
+      "turnUsage"
+    ],
+    "acp:opencode": [
+      "opencode/child-session",
+      "opencode.jsonc"
+    ],
+    "acp:pi": [
+      "mcp.json"
+    ],
+    "acp:kimi": [
+      "KIMI_SHARE_DIR"
+    ],
+    "acp:dsh": [
+      "createZstdDecompress",
+      "sessionEvent"
+    ],
+    "acp:zcode": [
+      "session/load_earlier",
+      "session/edit_user_message",
+      "session/retry_turn",
+      "account/usage_stats",
+      "session/cancelBackgroundTask",
+      "_zcode/pendingBackgroundWork"
+    ]
+  },
+  "advertised": {
+    "acp:agy": [
+      "_meta.antigravity.autoReview",
+      "_meta.antigravity.systemPrompt.append",
+      "_meta.antigravity.tier",
+      "_meta.antigravity.turnUsage",
+      "auth.logout",
+      "loadSession",
+      "load_session",
+      "mcpCapabilities.http",
+      "mcp_capabilities.http",
+      "promptCapabilities.audio",
+      "promptCapabilities.embeddedContext",
+      "promptCapabilities.image",
+      "sessionCapabilities.additionalDirectories",
+      "sessionCapabilities.close",
+      "sessionCapabilities.fork",
+      "sessionCapabilities.list",
+      "sessionCapabilities.load",
+      "sessionCapabilities.resume",
+      "session_capabilities.additionalDirectories",
+      "session_capabilities.close",
+      "session_capabilities.fork",
+      "session_capabilities.list",
+      "session_capabilities.load",
+      "session_capabilities.resume"
+    ],
+    "acp:kimi": [
+      "auth.logout",
+      "loadSession",
+      "mcpCapabilities.http",
+      "mcpCapabilities.sse",
+      "promptCapabilities.embeddedContext",
+      "promptCapabilities.image",
+      "sessionCapabilities.additionalDirectories",
+      "sessionCapabilities.close",
+      "sessionCapabilities.delete",
+      "sessionCapabilities.fork",
+      "sessionCapabilities.list",
+      "sessionCapabilities.resume"
+    ],
+    "acp:dsh": [
+      "mcpCapabilities.http",
+      "sessionCapabilities.close",
+      "sessionCapabilities.list",
+      "sessionCapabilities.resume"
+    ],
+    "acp:opencode": [
+      "loadSession",
+      "mcpCapabilities.http",
+      "mcpCapabilities.sse",
+      "promptCapabilities.embeddedContext",
+      "promptCapabilities.image",
+      "sessionCapabilities.close",
+      "sessionCapabilities.fork",
+      "sessionCapabilities.list",
+      "sessionCapabilities.resume"
+    ],
+    "acp:pi": [
+      "loadSession",
+      "promptCapabilities.image",
+      "sessionCapabilities.close",
+      "sessionCapabilities.delete",
+      "sessionCapabilities.list",
+      "steering.supported"
+    ],
+    "acp:zcode": [
+      "_meta.zcode.fs",
+      "_meta.zcode.pendingBackgroundWork",
+      "_meta.zcode.turnState",
+      "loadSession",
+      "mcpCapabilities.http",
+      "promptCapabilities.embeddedContext",
+      "promptCapabilities.image",
+      "sessionCapabilities.fork",
+      "sessionCapabilities.list",
+      "sessionCapabilities.resume",
+      "steering.supported",
+      "steering.timings"
+    ]
+  }
+}

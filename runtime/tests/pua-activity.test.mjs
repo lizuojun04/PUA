@@ -451,3 +451,41 @@ test('only confirmed edits and reused image ids invalidate cached media', () => 
     presentation: { diffs: [{ path: 'a', movePath: 'b' }], card: 'files', files: [{ path: 'a' }, { path: 'c' }] } }]);
   assert.deepEqual(frames, [{ mediaChanges: { draft: 'A', paths: ['a', 'b', 'c'], images: ['old'] } }]);
 });
+
+test('session reset replaces the TUI projection and accepts new info in the same frame', () => {
+  const log = new Transcript();
+  log.apply({ events: [
+    { type: 'session.ready', model: 'base' },
+    { type: 'user.message', source: 'user', text: 'old' },
+    { type: 'pending.changed', items: [{ text: 'queued' }] },
+    { type: 'todo.write', items: [{ content: 'stale', status: 'pending' }] },
+    { type: 'subagent.start', agentId: 'agent' },
+    { type: 'question.request', request: { requestId: 'old' } },
+  ] });
+  const previous = log.rows;
+  log.apply({ events: [
+    { type: 'notice', level: 'info', text: 'before' },
+    { type: 'session.reset' },
+    { type: 'notice', level: 'info', text: 'local command output', key: 'output' },
+    { type: 'notice', level: 'info', text: 'final output', key: 'output' },
+    { type: 'notice', level: 'notice', text: 'new' },
+  ] });
+  assert.notEqual(previous, log.rows);
+  assert.deepEqual(log.rows.map(r => r.text), ['final output','new']);
+  assert.equal(log.pending.size + log.workers.size + log.queued.length, 0);
+  assert.equal(log.firstPrompt, undefined);
+  assert.equal(log.plan, undefined);
+  assert.equal(log.model, 'base');
+});
+
+test('a child permission stays actionable after the parent turn and settles by request ID', () => {
+  const log = new Transcript();
+  log.apply({events:[
+    {type:'permission.request',parentCallId:'child',request:{requestId:'pending'}},
+    {type:'question.request',request:{requestId:'root'}},
+    {type:'turn.end',turn:1},
+  ]});
+  assert.deepEqual([...log.pending.keys()],['pending']);
+  log.apply({events:[{type:'permission.settled',requestId:'pending'}]});
+  assert.equal(log.pending.size,0);
+});

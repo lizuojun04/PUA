@@ -31,12 +31,13 @@ export function compactHistory(events, instanceId) {
 
 export const notesOf = event => {
   switch (event.type) {
-    case 'assistant.delta': return { k: `a/${event.attemptId}` };
-    case 'assistant.attempt.end': return { x: `a/${event.attemptId}` };
+    case 'assistant.delta': return { k: `a/${event.parentCallId ?? ''}/${event.attemptId}` };
+    case 'assistant.attempt.end': return { x: `a/${event.parentCallId ?? ''}/${event.attemptId}` };
     case 'tool.progress': return { k: `p/${event.parentCallId ?? ''}/${event.callId}`, x: `p/${event.parentCallId ?? ''}/${event.callId}` };
     case 'tool.output': return { k: `o/${event.parentCallId ?? ''}/${event.callId}` };
     case 'tool.result': return { x: `o/${event.parentCallId ?? ''}/${event.callId}` };
-    case 'context.usage': case 'host.state': return { k: event.type, x: event.type };
+    case 'context.usage': if (event.parentCallId) return;
+    case 'host.state': return { k: event.type, x: event.type };
   }
   return undefined;
 };
@@ -60,11 +61,11 @@ export function retain(live, pos, event) {
       live.retained.delete('request/' + key);
       break;
     case 'session.reset':
-      live.retained.clear();
+      if (!event.parentCallId) live.retained.clear();
       break;
     case 'turn.end':
       if (!event.parentCallId) {
-        for (const name of live.retained.keys()) if (name.startsWith('request/')) live.retained.delete(name);
+        for (const name of live.retained.keys()) if (name.startsWith('request/') && !live.retained.get(name).event.parentCallId) live.retained.delete(name);
       }
       break;
     case 'pending.changed':

@@ -143,6 +143,7 @@ server.listen(0, '127.0.0.1', () => {
     host: '127.0.0.1',
     dataRoot,
     gateway: { listen: { host: '127.0.0.1', port: 0, discoveryPort: null } },
+    toolsAnchor: false,
     dsh: { home, env: { PATH: bin }, startMs: 1200 },
   });
   undo(() => host.close());

@@ -45,12 +45,40 @@ function field(id, schema, required, message) {
   return { question, read };
 }
 
-export function acpForms(emit) {
+export function acpForms(emit, lane) {
   const pending = new Map();
   let seq = 0;
+  const urls = new Set();
+  function askUrl({ sessionId, url, message, elicitationId }) {
+    let target;
+    try { target = new URL(url); } catch { return { action: 'decline' }; }
+    if (!elicitationId || urls.has(elicitationId) || !['http:', 'https:'].includes(target.protocol) ||
+        target.username || target.password || /[\s\x00-\x1f\x7f]/u.test(url)) return { action: 'decline' };
+    const requestId = 'url:' + ++seq;
+    const caution = target.protocol === 'http:' || target.hostname.includes('xn--') ? 'Check the address carefully. ' : '';
+    const question = { id: requestId, header: 'Open in browser', hideCustomInput: true,
+      question: [caution + 'Open this URL in your own browser only if you trust it.', '    ' + target.href,
+        String(message ?? '').split(/\r?\n/).map(s => '    ' + s).join('\n')].join('\n\n'),
+      options: [{ label: 'I opened the link' }, { label: 'Decline' }] };
+    urls.add(elicitationId);
+    return new Promise(resolve => {
+      pending.set(requestId, { sessionId, elicitationId, resolve });
+      emit([{ type: 'question.request', ...(lane?.(sessionId) && { parentCallId: lane(sessionId) }), request: { requestId, questions: [question] } }]);
+    });
+  }
   function finish(requestId, answers) {
     const entry = pending.get(requestId);
     if (!entry) return false;
+    if (entry.elicitationId) {
+      const value = answers?.answers?.[0]?.selected?.[0];
+      if (answers && !['I opened the link', 'Decline'].includes(value)) throw new AgentError('bad-request', 'Choose a URL action');
+      const action = !answers ? 'cancel' : value === 'Decline' ? 'decline' : 'accept';
+      if (action !== 'accept') urls.delete(entry.elicitationId);
+      pending.delete(requestId);
+      entry.resolve({ action });
+      emit([{ type: 'question.settled', requestId }]);
+      return true;
+    }
     const content = {};
     if (answers) {
       if (answers.answers.length !== entry.fields.length) throw new AgentError('bad-request', 'Incomplete form');
@@ -67,10 +95,18 @@ export function acpForms(emit) {
     return true;
   }
   return {
+    owns: id => urls.has(id),
+    complete(id) {
+      if (!urls.delete(id)) return;
+      for (const [requestId, entry] of pending) if (entry.elicitationId === id) finish(requestId);
+      emit([{ type: 'notice', level: 'info', text: 'Browser interaction completed' }]);
+    },
     get size() { return pending.size; },
-    cancelAll() { for (const id of pending.keys()) finish(id); },
+    cancelAll(sessionId) { for (const [id, item] of pending) if (!sessionId || item.sessionId === sessionId) finish(id); },
     finish,
-    ask({ mode, message, requestedSchema, toolCallId }) {
+    ask(params) {
+      const { sessionId, mode, message, requestedSchema, toolCallId } = params;
+      if (mode === 'url') return askUrl(params);
       if ((mode && mode !== 'form') || requestedSchema?.type !== 'object' || !requestedSchema.properties)
         throw new AgentError('unsupported', 'Only form questions are supported');
       const requestId = 'form:' + ++seq;
@@ -78,8 +114,8 @@ export function acpForms(emit) {
         field(id, schema, requestedSchema.required?.includes(id) ?? false, message));
       if (!fields.length) throw new AgentError('unsupported', 'Empty form');
       return new Promise(resolve => {
-        pending.set(requestId, { fields, resolve });
-        emit([{ type: 'question.request', request: { requestId, toolCallId, questions: fields.map(f => f.question) } }]);
+        pending.set(requestId, { sessionId, fields, resolve });
+        emit([{ type: 'question.request', ...(lane?.(sessionId) && { parentCallId: lane(sessionId) }), request: { requestId, toolCallId, questions: fields.map(f => f.question) } }]);
       });
     },
   };

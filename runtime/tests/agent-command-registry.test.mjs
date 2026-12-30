@@ -50,6 +50,146 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     return { hub, session, sessionId, key, emit, sent, send, events, mirror, next, turn };
   }
 
+  async function openPanel(f, command) {
+    const { panel } = await f.send('/pua/' + command);
+    assert.ok(panel, command);
+    const request = { ...panel };
+    async function step(action, values) {
+      const result = await f.hub.panel(f.key, { ...request, action, values });
+      request.ticket = result.ticket;
+      return result.schema ?? result;
+    }
+    return { step, initial: await step() };
+  }
+
+  test(root + ' rewind previews only current parent anchors and withdraw uses the selected pending ID', async t => {
+    const calls = [];
+    const f = await fixture(t, {
+      rewind: {
+        preview: async id => ({ filesChanged: [id + '.txt'] }),
+        async rewind(id, mode) {
+          calls.push([id,mode]);
+          return { kind: 'rewound', session: { sessionId: 'branch' }, files: { filesChanged: ['test.txt'] } };
+        },
+      },
+      pendingRetraction: { remove: id => calls.push(id) },
+    });
+    const user = anchor => ({ type:'user.message', anchor, id:anchor, text:anchor });
+    f.emit([user('old'), {type:'session.reset'}, user('kept'), { ...user('nested'), parentCallId:'child' }]);
+    const joined = f.hub.attach(f.key, () => {});
+    assert.equal(joined.events.some(e => e.text === 'old'), false);
+    joined.detach();
+    const rewind = await openPanel(f, 'rewind');
+    const prompts = rewind.initial.components.find(c => c.id === 'prompt').options;
+    assert.deepEqual(prompts, ['1 · kept']);
+    const preview = await rewind.step('preview', { prompt: prompts[0], mode:'both' });
+    assert.equal(preview.components[1].text,'kept.txt');
+    assert.ok(preview.actions[0].confirm);
+    assert.deepEqual(calls, []);
+    assert.equal((await rewind.step('apply', {})).components[1].text,'branch');
+    f.emit([{type:'pending.changed', items:[{id:'q',text:'queue'},{id:'s',text:'active',placement:'steer'}]}]);
+    const withdraw = await openPanel(f, 'withdraw');
+    assert.deepEqual(withdraw.initial.components[0].options, ['1 · queue']);
+    assert.equal((await withdraw.step('withdraw', {queued:'1 · queue'})).notice,'Withdrawn');
+    assert.deepEqual(calls,[['kept','both'],'q']);
+    assert.deepEqual(f.sent, []);
+  });
+
+  test(root + ' App Server panels use thread-scoped structured requests, selected IDs and separate queue ordering', async t => {
+    const { policy } = await import('../' + root + '/lib/agents/harnesses/codex/adapter.js');
+    const calls = [];
+    const api = { threadId: 'main', version:'0.177.4', async call(method, params) {
+      calls.push([method, params]);
+      switch (method) {
+        case 'thread/search': return { data: [{ thread:{id:'found'}, snippet: 'snippet' }], nextCursor: 'next' };
+        case 'thread/queue/add': return {queuedSubmission:{id:'already-started'}};
+        case 'thread/queue/list': return { data: ['first','second'].map(id => ({id, input:[{type:'text', text:id}]})) };
+        case 'threadSection/list': return {data:[{id:'x',name:'Test'}]};
+        case 'thread/attachment/list': return { data: [{attachmentType:'test', identityKey:'key', payload:{ok:true}}] };
+        case 'thread/memory/read': return { summary:'Memory' };
+        case 'memory/status': return {v2ConsolidatedThreads:3};
+        case 'mcpServerStatus/list': return {data:[{name:'s',resources:[{uri:'doc://test'}],resourceTemplates:[]}]};
+        case 'mcpServer/resource/read': return {contents:[{uri:params.uri,text:'sample'}]};
+        case 'hooks/list': return {data:[{cwd:'/',errors:[],warnings:[],hooks:[]}]};
+        case 'app/list': return {data:[{name:'Local',isAccessible:true,isEnabled:true}]};
+        case 'skills/list': return {data:[{errors:[],skills:[{name:'foo',path:'/skill',enabled:true}]}]};
+        default: return {};
+      }
+    } };
+    const f = await fixture(t, {native:api}, {panels:policy.panels});
+    const queue = await openPanel(f, 'server-queue');
+    await queue.step('front',{item:'2 · second'});
+    assert.deepEqual(calls[1],['thread/queue/reorder',{threadId:'main',queuedSubmissionIds:['second','first']}]);
+    await queue.step('edit',{item:'2 · second'});
+    await queue.step('save',{body:'edited'});
+    assert.equal(calls.at(-2)[1].queuedSubmissionId,'second');
+    const edit = await queue.step('new',{item:'1 · first'});
+    assert.match(edit.actions[0].confirm,/immediately/);
+    assert.match((await queue.step('save',{body:'new'})).notice,/no longer waiting/);
+    const search = await openPanel(f, 'search');
+    assert.equal((await search.step('all',{query:'test'})).components[0].rows[0][1],'snippet');
+    await search.step('next',{});
+    assert.equal(calls.at(-1)[1].cursor,'next');
+    const sections = await openPanel(f, 'sections');
+    await sections.step('move',{section:'Test · x'});
+    assert.deepEqual(calls.at(-2),['thread/section/move',{sectionId:'x',threadId:'main'}]);
+    const attachments = await openPanel(f, 'thread-attachments');
+    assert.deepEqual(JSON.parse((await attachments.step('view',{item:'test · key'})).components[0].text),{ok:true});
+    const resources = await openPanel(f,'resources');
+    assert.equal((await resources.step('read',{item:'s · doc://test'})).components[0].text,'sample');
+    for (const name of ['memory','apps','hooks','skills']) assert.ok((await openPanel(f,name)).initial.components.length);
+    assert.deepEqual(calls.find(([op]) => op === 'hooks/list')[1],{threadId:'main'});
+    assert.deepEqual(f.sent, []);
+  });
+
+  test(root + ' built-in sections and missing or duplicate attachments report native restrictions', async t => {
+    const { policy } = await import('../' + root + '/lib/agents/harnesses/codex/adapter.js');
+    const api = { threadId:'test', version:'0.180.0', async call(method, params) {
+      if (method === 'threadSection/list') return {data:[{name:'Pinned',id:'reserved'}]};
+      if (method === 'thread/attachment/list') return {data:[]};
+      if (method === 'thread/attachment/add' && params.identityKey === 'repeat') return {outcome:'existing'};
+      const error = method === 'threadSection/update' ? 'the built-in pinned section cannot be renamed' : 'thread not found: test';
+      throw Object.assign(Error(error), {code:-32602});
+    } };
+    const f = await fixture(t, {native:api}, {panels:policy.panels});
+    const sections = await openPanel(f,'sections');
+    await sections.step('rename',{section:'Pinned · reserved'});
+    assert.match((await sections.step('save',{name:'Other'})).notice, /Pinned/);
+    for (const [identity, expected] of [['repeat', /already exists/], ['new', /saved conversation/]]) {
+      const attachments = await openPanel(f,'thread-attachments');
+      await attachments.step('new',{});
+      assert.match((await attachments.step('add',{type:'document',identity,payload:'{}'})).notice, expected);
+    }
+  });
+
+  test(root + ' SDK operations ask before invalidating the prompt cache and require actual query methods', async t => {
+    const { policy } = await import('../' + root + '/lib/agents/harnesses/claude/adapter.js');
+    const calls = [];
+    const query = () => ({
+      async backgroundTasks() { return true; },
+      async reloadPlugins(opts) {
+        calls.push(opts);
+        return opts.holdOnCacheImpact ? { held:true } : { plugins:[{name:'local'}] };
+      },
+    });
+    const f = await fixture(t, {native:{query}}, {panels:policy.panels});
+    const reload = await openPanel(f,'reload-components');
+    assert.deepEqual(reload.initial.actions.map(a => a.id),['reloadPlugins']);
+    assert.ok((await reload.step('reloadPlugins',{})).actions[0].confirm);
+    assert.equal((await reload.step('force',{})).components[0].text,'local');
+    assert.deepEqual(calls.map(c => c.holdOnCacheImpact),[true,false]);
+    const background = await openPanel(f,'background');
+    assert.ok((await background.step('move',{})).closed);
+  });
+
+  test(root + ' nested native commands round-trip while paths remain plain input', async t => {
+    const f = await fixture(t, { commands: { list: async () => [{ name: 'team/review', aliases: ['team/r'] }] } });
+    assert.deepEqual((await f.hub.commands(f.key)).map(c => c.name), ['team/review', 'team/r']);
+    await f.send('/team/r first');
+    await f.send('/tmp/path hello');
+    assert.deepEqual(f.sent.map(([text]) => text), ['/team/review first', '/tmp/path hello']);
+  });
+
   test(root + ' native commands win collisions and review comments do not grant approval rights', async t => {
     const artifact = { id: 'item', version: '1', text: 'Notes' };
     const review = { list: async () => [artifact], read: async () => artifact, feedback: () => 'comment' };

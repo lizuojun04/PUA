@@ -7,13 +7,32 @@ export function multiplex(launch, Connection, onExit, onIdle) {
   const clients = new Set();
   const owners = new Map();
   const closing = new Map();
+  const creating = new Set();
+  const early = new Map();
+  function ownerFor(id) {
+    return owners.get(id) ?? [...clients].find(client => client.owns?.(id));
+  }
+  function finishCreation(client) {
+    if (!creating.delete(client)) return;
+    for (const [id, pending] of early) {
+      pending.candidates.delete(client);
+      if (!pending.candidates.size) early.delete(id);
+    }
+  }
   let init, canClose, canRename;
   const connection = new Connection(launch, {
     notification(method, params) {
-      owners.get(params?.sessionId)?.notification(method, params);
+      if (method === 'elicitation/complete')
+        return [...clients].find(c => c.elicitation?.(params?.elicitationId))?.notification(method, params);
+      const id = params?.sessionId;
+      const owner = ownerFor(id);
+      if (owner) return owner.notification(method, params);
+      if (method !== 'session/update' || !id || !creating.size || closing.has(id)) return;
+      if (!early.has(id)) early.set(id, { candidates: new Set(creating), updates: [] });
+      early.get(id).updates.push(params);
     },
     request(method, params) {
-      const owner = owners.get(params?.sessionId);
+      const owner = ownerFor(params?.sessionId);
       if (owner) return owner.request(method, params);
       if (method === 'session/request_permission') return Promise.resolve({ outcome: { outcome: 'cancelled' } });
       return Promise.reject(new Error('Unknown ACP session'));
@@ -24,6 +43,8 @@ export function multiplex(launch, Connection, onExit, onIdle) {
       for (const client of clients) client.exit(info);
       clients.clear();
       owners.clear();
+      early.clear();
+      creating.clear();
     },
   });
   function attach(handlers) {
@@ -33,13 +54,15 @@ export function multiplex(launch, Connection, onExit, onIdle) {
     const forks = new Set();
     function claim(sessionId) {
       if (!sessionId) return;
-      if (owners.has(sessionId) && owners.get(sessionId) !== handlers)
+      const owner = ownerFor(sessionId);
+      if (owner && owner !== handlers)
         throw new Error('ACP session already in use');
       owners.set(sessionId, handlers);
       id = sessionId;
     }
     async function close() {
       if (!clients.delete(handlers)) return;
+      finishCreation(handlers);
       if (id) owners.delete(id);
       handlers.exit({ code: 0, signal: null });
       if (attached && id && canClose && connection.alive) {
@@ -80,17 +103,34 @@ export function multiplex(launch, Connection, onExit, onIdle) {
           if (!owners.has(params.sessionId)) return connection.request(method, params, receive, error, signal);
         }
         if (params?.sessionId && id !== params.sessionId) throw new Error('Wrong ACP session');
+        if (method === 'session/new') {
+          creating.add(handlers);
+          try {
+            return await connection.request(method, params, value => {
+              if (!this.alive) return;
+              claim(value.sessionId);
+              attached = true;
+              receive?.(value);
+              for (const [target, pending] of early) {
+                if (!pending.candidates.has(handlers) || ownerFor(target) !== handlers) continue;
+                early.delete(target);
+                for (const update of pending.updates) handlers.notification('session/update', update);
+              }
+            }, error, signal);
+          } finally {
+            finishCreation(handlers);
+          }
+        }
         return connection.request(method, params, value => {
           if (!this.alive) return;
           if (method === 'session/fork' && (canClose || canRename) && value.sessionId && !owners.has(value.sessionId)) forks.add(value.sessionId);
           if (method === 'session/delete') attached = false;
-          if (method === 'session/new') claim(value.sessionId);
-          if (restoring || method === 'session/new') attached = true;
+          if (restoring) attached = true;
           receive?.(value);
         }, error, signal);
       },
       notify(method, params) {
-        if (this.alive && id && id === params?.sessionId) connection.notify(method, params);
+        if (this.alive && id && ownerFor(params?.sessionId) === handlers) connection.notify(method, params);
       },
       close,
     };
@@ -154,7 +194,7 @@ export class SharedAcp {
   async resting(id) {
     for (const server of this.#servers.values()) {
       if (server.id === id && server.listener && !await server.listener.idle())
-        throw new AgentError('agent-busy', 'Check for active native OpenCode sessions before maintenance.');
+        throw new AgentError('agent-busy', 'Finish active native sessions before maintenance.');
     }
   }
 

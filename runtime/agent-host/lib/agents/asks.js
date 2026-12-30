@@ -31,19 +31,23 @@ export class Asks {
     this.#changed = changed;
   }
 
-  permission({ id, title, text, options }) {
-    this.#entries.set(id, { id, permission: { title, text, options }, answers: [] });
+  permission({ id, title, text, options }, parentCallId) {
+    this.#entries.set(id, { id, parentCallId, permission: { title, text, options }, answers: [] });
     this.#changed();
   }
 
-  question({ requestId, questions }) {
+  question({ requestId, questions }, parentCallId) {
     if (!questions?.length || questions.some(part => part.secret === true || part.purpose === 'auth' || part.link)) return;
-    this.#entries.set(requestId, { id: requestId, questions, answers: [] });
+    this.#entries.set(requestId, { id: requestId, parentCallId, questions, answers: [] });
     this.#changed();
   }
 
   settle(id) {
     if (this.#entries.delete(id)) this.#changed();
+  }
+
+  clearParent() {
+    for (const [id, entry] of this.#entries) if (!entry.parentCallId) this.settle(id);
   }
 
   clear() {

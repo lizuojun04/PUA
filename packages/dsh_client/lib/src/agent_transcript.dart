@@ -20,6 +20,7 @@ class AgentLane {
   String? kind;
   String? model;
   bool background = false;
+  bool? canStop;
 
   String status = 'running';
   String? summary;
@@ -73,8 +74,9 @@ class AgentTask {
 }
 
 class AgentCompaction {
-  AgentCompaction(this.seq, {required this.trigger});
+  AgentCompaction(this.seq, {required this.trigger, this.id});
 
+  final String? id;
   final int seq;
   final String trigger;
   bool done = false;
@@ -186,6 +188,7 @@ class AgentTranscript {
   final _items = <String, ChatItem>{};
   final _attemptRow = <String, String>{};
   final _toolRow = <String, String>{};
+  final _childRequests = <String>{};
   final _approvals = <String, ApprovalRequest>{};
   final _questions = <String, UserQuestionRequest>{};
   final _userIds = <String>{};
@@ -300,6 +303,7 @@ class AgentTranscript {
     _items.clear();
     _attemptRow.clear();
     _toolRow.clear();
+    _childRequests.clear();
     _approvals.clear();
     _questions.clear();
     _userIds.clear();
@@ -326,7 +330,16 @@ class AgentTranscript {
     for (final event in events) {
       final lifecycle = asString(event['type'])?.startsWith('subagent.') ?? false;
       final parent = lane || lifecycle ? null : asString(event['parentCallId']);
-      if (parent != null) {
+      final type = event['type'];
+      if (parent != null && (type == 'permission.request' || type == 'question.request')) {
+        final request = asMapOrEmpty(event['request']);
+        final id = asString(request['requestId']);
+        if (id != null) _childRequests.add(id);
+        _apply({
+          ...event,
+          'request': {...request, 'callId': null},
+        });
+      } else if (parent != null && type != 'permission.settled' && type != 'question.settled') {
         _lane(parent).transcript.apply([event]);
       } else {
         _apply(event);
@@ -486,6 +499,7 @@ class AgentTranscript {
       case 'permission.request':
         _permission(asMapOrEmpty(event['request']));
       case 'permission.settled':
+        _childRequests.remove(asString(event['requestId']));
         final ask = _approvals.remove(asString(event['requestId']));
         final rejected = event['outcome'] == 'rejected' || event['outcome'] == 'cancelled';
         _setTool(
@@ -502,6 +516,7 @@ class AgentTranscript {
         _question(asMapOrEmpty(event['request']), asEpochMs(event['time']));
       case 'question.settled':
         final requestId = asString(event['requestId']);
+        _childRequests.remove(requestId);
         _questions.remove(requestId);
         _plans[requestId]?.open = false;
       case 'agent.message':
@@ -558,13 +573,16 @@ class AgentTranscript {
           if (!live.contains(task.id) && task.live) task.status = 'completed';
         }
       case 'compaction.start':
-        _compactions.add(
-          AgentCompaction(++_cursor, trigger: asString(event['trigger']) ?? 'auto')
-            ..preTokens = asInt(event['preTokens']),
-        );
+        final id = asString(event['compactionId']);
+        final previous = id == null ? null : _compactions.where((c) => c.id == id).firstOrNull;
+        final entry = previous ?? AgentCompaction(++_cursor, trigger: asString(event['trigger']) ?? 'auto', id: id);
+        if (previous == null) _compactions.add(entry);
+        entry.preTokens = asInt(event['preTokens']) ?? entry.preTokens;
+        entry.summary = asString(event['summary']) ?? entry.summary;
       case 'compaction.end':
-        var compaction = compacting;
-        if (compaction == null) _compactions.add(compaction = AgentCompaction(++_cursor, trigger: 'auto'));
+        final id = asString(event['compactionId']);
+        var compaction = id == null ? compacting : _compactions.where((c) => c.id == id).firstOrNull;
+        if (compaction == null) _compactions.add(compaction = AgentCompaction(++_cursor, trigger: 'auto', id: id));
         compaction
           ..done = true
           ..ok = event['ok'] != false
@@ -653,18 +671,20 @@ class AgentTranscript {
     }
   }
 
-  void clearRequests() {
+  void clearRequests({bool includeChildren = true}) {
     for (final id in _approvals.keys.toList()) {
+      if (!includeChildren && _childRequests.contains(id)) continue;
       _apply({'type': 'permission.settled', 'requestId': id, 'outcome': 'cancelled'});
     }
     for (final id in _questions.keys.toList()) {
+      if (!includeChildren && _childRequests.contains(id)) continue;
       _apply({'type': 'question.settled', 'requestId': id});
     }
   }
 
   void _turnEnd(JsonMap event) {
-    if (event['parentCallId'] == null) clearRequests();
-    if (status == 'running' || status == 'requires-action') status = 'idle';
+    if (event['parentCallId'] == null) clearRequests(includeChildren: false);
+    if (_childRequests.isEmpty && (status == 'running' || status == 'requires-action')) status = 'idle';
     final turn = _turnOf(event);
     _openTurn = null;
     for (final key in _attemptRow.values.toList()) {
@@ -708,15 +728,26 @@ class AgentTranscript {
     final text =
         asString(event['text']) ??
         asListOrEmpty(event['blocks']).map(asMapOrEmpty).where((b) => b['type'] == 'text').map((b) => b['text']).join();
-    _outputs.add(
-      AgentCommandOutput(
-        seq: _at(event['seq']),
-        label: asString(event['label']) ?? 'Injected',
-        text: text,
-        nativeKind: asString(event['nativeKind']) ?? 'injected',
-        phase: asString(event['phase']),
-      ),
+    final id = asString(event['nativeId']);
+    final kind = asString(event['nativeKind']) ?? 'injected';
+    final index = id == null ? -1 : _outputs.indexWhere((item) => item.id == id && item.nativeKind == kind);
+    if (event['removed'] == true) {
+      if (index >= 0) _outputs.removeAt(index);
+      return;
+    }
+    final output = AgentCommandOutput(
+      id: id,
+      seq: index < 0 ? _at(event['seq']) : _outputs[index].seq,
+      label: asString(event['label']) ?? 'Injected',
+      text: text,
+      nativeKind: kind,
+      phase: asString(event['phase']),
     );
+    if (index < 0) {
+      _outputs.add(output);
+    } else {
+      _outputs[index] = output;
+    }
     _open?.hasContent = true;
   }
 
@@ -882,7 +913,12 @@ class AgentTranscript {
   void _toolOutput(JsonMap event) {
     _setTool(asString(event['callId']), (tool) {
       if (tool.status != ToolStatus.running) return tool;
-      return _tool(tool, parts: [TextPart(_tail(tool.resultText + (asString(event['text']) ?? ''), 4096))]);
+      return _tool(
+        tool,
+        parts: [
+          TextPart(_tail((event['replace'] == true ? '' : tool.resultText) + (asString(event['text']) ?? ''), 4096)),
+        ],
+      );
     });
   }
 
@@ -1012,8 +1048,8 @@ class AgentTranscript {
       ..from = asString(message['from']) ?? relay.from
       ..to = asString(message['to']) ?? relay.to
       ..state = asString(message['state']) ?? relay.state;
-    final text = asString(message['text']) ?? '';
-    if (text.isNotEmpty) relay.text = text;
+    final content = asString(message['text']);
+    if (content != null && (content.isNotEmpty || message['replace'] == true)) relay.text = content;
     final at = asInt(message['observedAt']);
     relay.time ??= at == null ? null : DateTime.fromMillisecondsSinceEpoch(at);
   }
@@ -1034,7 +1070,8 @@ class AgentTranscript {
       ..kind = asString(event['kind'])
       ..model = asString(event['model'])
       ..background = event['background'] == true
-      ..status = 'running';
+      ..canStop = event['canStop'] as bool?
+      ..status = asString(event['status']) ?? 'running';
     _laneByAgent[agentId] = callId;
   }
 

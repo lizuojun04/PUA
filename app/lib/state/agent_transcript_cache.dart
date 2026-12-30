@@ -9,12 +9,12 @@ import 'package:path_provider/path_provider.dart';
 typedef AgentEvent = Map<String, Object?>;
 
 List<AgentEvent> settleAgentEvents(List<AgentEvent> events) {
-  final ended = <Object?>{};
+  final ended = <(Object?, Object?)>{};
   final resulted = <(Object?, Object?)>{};
   for (final event in events) {
     switch (event['type']) {
       case 'assistant.attempt.end':
-        ended.add(event['attemptId']);
+        ended.add((event['attemptId'], event['parentCallId']));
       case 'tool.result':
         resulted.add((event['callId'], event['parentCallId']));
     }
@@ -23,7 +23,7 @@ List<AgentEvent> settleAgentEvents(List<AgentEvent> events) {
   return [
     for (final event in events)
       if (!switch (event['type']) {
-        'assistant.delta' => ended.contains(event['attemptId']),
+        'assistant.delta' => ended.contains((event['attemptId'], event['parentCallId'])),
         'tool.output' => resulted.contains((event['callId'], event['parentCallId'])),
         _ => false,
       })
@@ -34,10 +34,15 @@ List<AgentEvent> settleAgentEvents(List<AgentEvent> events) {
 bool _prompt(AgentEvent e) =>
     e['type'] == 'user.message' && e['parentCallId'] == null && (e['source'] ?? 'user') == 'user';
 
+int lastAgentReset(List<AgentEvent> events) =>
+    events.lastIndexWhere((e) => e['type'] == 'session.reset' && e['parentCallId'] == null);
+
 List<AgentEvent> joinAgentHistory(List<AgentEvent> kept, List<AgentEvent> page) {
-  if (kept.isEmpty || page.any((e) => e['type'] == 'session.reset')) return List.of(page);
+  final reset = lastAgentReset(page);
+  if (reset >= 0) return page.sublist(reset + 1);
+  if (kept.isEmpty) return List.of(page);
   final first = page.where(_prompt).firstOrNull;
-  final start = kept.lastIndexWhere((e) => e['type'] == 'session.reset') + 1;
+  final start = lastAgentReset(kept) + 1;
   if (first == null) {
     if (page.any((e) => e['type'] == 'session.ready') &&
         !page.any((e) => e['type'] == 'assistant.message' || e['type'] == 'turn.start')) {
@@ -68,7 +73,8 @@ List<AgentEvent> _dialogue(Iterable<AgentEvent> events) {
       if (inTurn && lastReply != null) lastReply['phase'] = 'commentary';
       lastReply = null;
       rows.add({...e}..remove('turn'));
-    } else if (e['type'] == 'native.message' || e['type'] == 'goal.message' || e['type'] == 'goal.change') {
+    } else if (e['parentCallId'] == null &&
+        (e['type'] == 'native.message' || e['type'] == 'goal.message' || e['type'] == 'goal.change')) {
       rows.add({...e}..remove('turn'));
     } else if (e['type'] == 'assistant.message' && e['parentCallId'] == null && e['blocks'] is List) {
       final blocks = (e['blocks'] as List).whereType<Map>().where((b) => b['type'] == 'text').toList();

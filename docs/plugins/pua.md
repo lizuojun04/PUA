@@ -58,6 +58,29 @@ pua plugins reload
 - `policy.nativePlugins` 用 `prefix` 和 `verbs` 将插件管理动作映射到当前 CLI。比如 `{prefix: ['plugin'], verbs: {list: ['list'], install: ['add', '{target}'], 'marketplace-list': ['marketplace', 'list']}}`。Host 只向客户端发布动作 ID 和是否需要输入目标，将用户填写的目标作为单个参数传入，原样保留 CLI 对标识格式和安装来源的要求。此接口管理 Harness 自己的插件，PUA 插件仍按本文的插件目录加载。
 - ACP 使用初始化响应和会话事件声明模式、附件类型、额外目录与会话管理能力。只有协议实际提供的命令和显式安装的扩展会进入命令注册表。参见[协议回归测试](../../runtime/tests/native-fidelity.test.mjs)。
 
+### 新增会话能力
+
+遵守开闭原则。先在对应 Harness 插件内复用已有操作、事件和界面。只有多个插件都可能需要、现有契约无法表达的基础能力才进入公共层。客户端按能力展示，私有协议及 RPC 留在 Host。
+
+- `policy.panels(native, { history, idle, refresh })` 同步返回当前会话的面板命令。驱动把可执行对象放在 `session.capabilities.native`，只传给 Host 插件。`history()` 返回最近一次根重置后的主会话事件，`idle()` 可核对当前是否允许操作，`refresh()` 重新发现命令。面板的 `open` 和 `action` 可异步请求上游，状态、原生 ID 和方法保留在 Host。参考 [Codex](../../runtime/agent-host/lib/agents/harnesses/codex/panels.js) 和 [Claude](../../runtime/agent-host/lib/agents/harnesses/claude/operations.js)。
+- 使用 `/pua/操作名` 标记 Host 面板命令。原生同名命令优先。`/pua:命令名` 用于选择客户端命令。面板可请求确认，破坏性操作由 Host 重新核对原生对象和状态。
+- `policy.events` 可以为事件提供标签，也可用同步函数将原生数据转换成一个公共事件。映射保留子代理归属。解释失败时返回警告。
+- `policy.acpExtension(module)` 为每个会话创建扩展。`update({ method, params, sessionId })` 可提供 `childId`、替换后的 `update`、附加 `events`，或通过 `consume` 接管更新。外部回合状态使用 `running` 和 `usage`。`capabilities({ init, state, sessionId, request, emit, readPage, reload, running })` 按协商返回会话能力，`dispose()` 释放订阅和定时器。明确不转交 MCP 的桥接器可声明 `mcp: false`。参考 [ZCode](../../runtime/agent-host/lib/agents/harnesses/zcode/session.js)。
+- `policy.history` 可读取原生会话存储补全协议未返回的历史。不得把回放内容重新发给模型。
+
+### 核对原生能力变化
+
+`node --test runtime/tests/native-coverage.test.mjs` 随 Node 回归离线运行。它检查内置插件、安装版本和声明、协议关键入口以及基线一致性。上游升级时可分开执行下列检查，文件路径按本地实际位置填写。
+
+```sh
+node runtime/lib/check-native-coverage.mjs --codex
+node runtime/lib/check-native-coverage.mjs --claude /path/to/sdk.d.ts --acp /path/to/schema.json
+node runtime/lib/check-native-coverage.mjs --probe acp:agy --probe acp:kimi --probe acp:dsh
+node runtime/lib/check-native-coverage.mjs --probe acp:opencode --probe acp:pi --probe acp:zcode
+```
+
+`--codex` 调用已安装的 App Server 导出实验协议，也可用 `--codex-schema` 指定导出目录。`--probe` 用临时 HOME 启动 PATH 上相应的 ACP 程序，只发初始化请求。新增、移除或丢失的声明使检查失败。先核对原生语义并补充行为测试，再更新 [基线](../../runtime/tests/fixtures/native-coverage/)。名称和源码标记检查无法证明操作可执行，账号、权限和设备相关行为需分别实测。
+
 ### 生命周期与故障处理
 
 `entry` 可指定 `plugin.mjs` 或 `adapter.mjs`。同一个插件可以提供多种能力。Host 校验声明和冲突后调用可选的 `activate(context)`，可返回清理函数。上下文包含 `apiVersion`、`id`、`pluginId`、`name`、`root`、`capabilities`、`dependencies` 和 `signal`。其中 `id` 对 Harness 为注册后的后端 ID。激活失败会跳过依赖方，其他包可继续启动。关闭 Host 时发出取消信号，再按依赖逆序调用清理函数和可选的 `deactivate(context)`。

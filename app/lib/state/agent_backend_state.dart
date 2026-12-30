@@ -759,9 +759,8 @@ class AgentChatController extends Notifier<AgentChatView> {
     _pageRequest = null;
     _historyInstance = attachment.historyInstance;
     _olderCursor = _historyInstance == null ? null : 0;
-    final events = _historyInstance == null && _key == session.key
-        ? joinAgentHistory(_events, attachment.events)
-        : List.of(attachment.events);
+    final kept = _historyInstance == null && _key == session.key ? _events : const <AgentEvent>[];
+    final events = joinAgentHistory(kept, attachment.events);
     if (_touched || _key != session.key || !_sameLog(_events, events)) {
       _transcript.reset(events);
       _touched = false;
@@ -927,7 +926,15 @@ class AgentChatController extends Notifier<AgentChatView> {
         }
         final sameTurn = _turn == turn;
         _turn = turn;
-        if (reset) {
+        final restart = lastAgentReset(events);
+        if (restart >= 0) {
+          _pageRequest = null;
+          _historyInstance = events[restart]['historyInstance'] as String?;
+          _olderCursor = _historyInstance == null ? null : 0;
+          _transcript.apply(events);
+          _events = events.skip(restart + 1).toList();
+          _settledAt = _events.length;
+        } else if (reset) {
           _events = joinAgentHistory(_events, events);
           _transcript.reset(_events);
           _settledAt = _events.length;

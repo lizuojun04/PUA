@@ -1,9 +1,10 @@
+import { sessionPanels } from './session-panels.js';
 import { InteractionPanels } from './interaction-panels.js';
 import { isDeepStrictEqual } from 'node:util';
 import { ArtifactReview } from './artifact-review.js';
 import { AgentError } from './errors.js';
 
-const slash = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/u;
+const slash = /^\/(\S+)(?:\s+([\s\S]*))?$/u;
 const nameOf = name => name.replace(/^\//, '');
 const rejected = (code, reason) => ({ accepted: false, dropped: true, code, reason });
 
@@ -18,6 +19,7 @@ export class CommandRegistry {
   #pending = new Map();
   #reviews;
   #panels;
+  #sessionPanels;
   #extensions;
 
   constructor(live, policy, publish, library, submit, extensions) {
@@ -46,7 +48,7 @@ export class CommandRegistry {
     const { session } = this.#live;
     const entries = new Map();
     const add = (row, name, aliasOf) => {
-      if (!name || /[\s/]/u.test(name) || entries.has(name)) return;
+      if (!name || name.split('/').some(part => !part || /\s/u.test(part)) || entries.has(name)) return;
       const { description, argumentHint, active, enabled, disabledReason, execute, review, panel } = row;
       const info = { name, ...(aliasOf && { aliasOf }),
         ...(description && { description }), ...(argumentHint && { argumentHint }),
@@ -55,7 +57,8 @@ export class CommandRegistry {
       entries.set(name, { info, execute, review, panel });
       return true;
     };
-    const extensions = [...(this.#policy.commands?.(session) ?? [])];
+    this.#sessionPanels ??= sessionPanels(this.#live, this.#policy, () => this.discover(true));
+    const extensions = [...this.#sessionPanels, ...(this.#policy.commands?.(session) ?? [])];
     if (this.#extensions) extensions.push(...this.#extensions.panels.values());
     for (const rows of [commands, extensions]) {
       const installed = rows.filter(row => add(row, nameOf(row.name)));
@@ -134,6 +137,7 @@ export class CommandRegistry {
       catch (error) { if (!this.#entries.has(name)) throw error; }
     }
     const entry = this.#entries.get(name);
+    if (!entry && name.includes('/')) return;
     if (!entry || name.startsWith('$')) return rejected('unknown-command', 'Unknown agent command /' + name + '. Refresh the command list or enter a message without the leading slash.');
     const { info, execute } = entry;
     if (info.enabled === false) return rejected('command-disabled', info.disabledReason || 'This command is not available.');

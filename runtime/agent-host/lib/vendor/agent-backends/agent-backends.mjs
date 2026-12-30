@@ -13444,8 +13444,19 @@ function createClaudeTranslator(options) {
     switch (type) {
       case "command_lifecycle":
         return translateLifecycle(message);
+      case "active_goal":
+        return [{ type: "custom", nativeType: "claude/active_goal", data: message, parentCallId: lane }];
       case "system":
-        return translateSystem(message);
+        switch (message.subtype) {
+          case "hook_started":
+          case "hook_progress":
+          case "hook_response":
+            return [{ type: "custom", nativeType: "claude/hook", data: message, parentCallId: lane }];
+          case "plugin_install":
+            return [{ type: "custom", nativeType: "claude/plugin_install", data: message }];
+          default:
+            return translateSystem(message);
+        }
       case "stream_event":
         return translateStream(message);
       case "assistant":
@@ -18646,7 +18657,7 @@ async function openClaudeSession(input) {
       return translator.turnOpen ? "running" : status;
     },
     capabilities: {
-      native: {},
+      native: { query: () => run.query },
       inventory: () => inventory2.read(),
       permissions: {
         respond: (requestId, decision) => bridge.respond(requestId, decision),
@@ -21171,7 +21182,6 @@ function reportUsage(ctx, out, usage, time, attribution) {
 function userContent(content) {
   const blocks = [];
   const texts3 = [];
-  const references = [];
   for (const raw of arr3(content)) {
     const input = rec4(raw);
     const type = str3(input?.type);
@@ -21185,19 +21195,24 @@ function userContent(content) {
         break;
       }
       case "mention":
-        references.push(`@${str3(input.path) ?? str3(input.name) ?? ""}`);
+        texts3.push(`@${str3(input.path) ?? str3(input.name) ?? ""}`);
         blocks.push({ type: "mention" });
         break;
       case "skill":
-        references.push(`$${str3(input.name) ?? ""}`);
+        texts3.push(`$${str3(input.name) ?? ""}`);
         blocks.push({ type: "skill" });
+        break;
+      case "audio":
+      case "localAudio":
+        texts3.push(type === "localAudio" ? "[Audio: " + str3(input.path) + "]" : "[Audio]");
+        blocks.push({ type });
         break;
       default:
         blocks.push({ type });
         break;
     }
   }
-  return { text: texts3[0] ?? references.join(" "), blocks };
+  return { text: texts3.join(""), blocks };
 }
 function originOf(item) {
   const type = str3(item.type);
@@ -23130,11 +23145,20 @@ function createLiveTranslator(ctx, settings, sandboxAvailable) {
         deltaTo(out, "reasoning", str3(params.delta) ?? "", 0);
         return out;
       }
+      case "item/fileChange/patchUpdated": {
+        const callId = str3(params.itemId);
+        if (callId && ctx.openTools.has(callId)) {
+          const text2 = arr3(params.changes).map(rec4).map((c) => [str3(c?.path), str3(c?.diff)].join("\n")).join("\n");
+          out.push({ type: "tool.output", callId, text: text2, replace: true, time: now2 });
+        }
+        return out;
+      }
+      case "item/fileChange/outputDelta":
       case NOTIFY.commandOutputDelta:
       case NOTIFY.terminalInteraction: {
         const callId = str3(params.itemId);
         if (callId !== void 0 && ctx.openTools.has(callId)) {
-          const value = method === NOTIFY.commandOutputDelta ? str3(params.delta) : str3(params.stdin);
+          const value = method !== NOTIFY.terminalInteraction ? str3(params.delta) : str3(params.stdin);
           if (value !== void 0 && value !== "") out.push({ type: "tool.output", callId, text: method === NOTIFY.terminalInteraction ? `\u23CE ${value}` : value, time: now2 });
         }
         return out;
@@ -24498,7 +24522,7 @@ function createToolOutputBuffer(emit, clock) {
     push(event) {
       const value = pending.get(keyOf(event));
       if (value !== void 0) {
-        value.event = { ...event, text: value.event.text + event.text };
+        value.event = event.replace ? event : { ...value.event, text: value.event.text + event.text };
         return;
       }
       pending.set(keyOf(event), { event, timer: clock.setTimeout(() => flush(event.callId), 100) });
@@ -25326,8 +25350,8 @@ function createCodexTranscriptHistory(deps) {
       initial = [];
       return events;
     },
-    reset: (response) => {
-      if (!closed) initialize(response, freshContext());
+    reset: (response, context) => {
+      if (!closed) initialize(response, context ?? freshContext());
     },
     get turns() {
       return [...cached?.turns ?? [], ...loaded];
@@ -25615,6 +25639,7 @@ function createInputQueue(deps) {
       const index = queue.findIndex((entry) => entry.id === id);
       if (index === -1) return false;
       queue.splice(index, 1);
+      deps.emit([pendingEvent({ discarded: [id] })]);
       return true;
     },
     /** The turn showed a user message; one carrying a client id back says
@@ -25824,18 +25849,23 @@ async function openCodexSession(deps) {
     }
     return seen;
   };
-  for (const turn of history.turns) {
-    const id = str3(turn.id);
-    if (id === void 0) continue;
-    const seen = seenOf(id);
-    seen.ended = turn.status !== "inProgress";
-    for (const item of arr3(turn.items).map(rec4)) {
-      const itemId = str3(item?.id);
-      if (itemId === void 0) continue;
-      seen.started.add(itemId);
-      if (seen.ended || item?.status !== "inProgress") seen.completed.add(itemId);
+  let replacing = false, staleHistory = false;
+  const deferred = [];
+  const seedTurns = () => {
+    for (const turn of history.turns) {
+      const id = str3(turn.id);
+      if (id === void 0) continue;
+      const seen = seenOf(id);
+      seen.ended = turn.status !== "inProgress";
+      for (const item of arr3(turn.items).map(rec4)) {
+        const itemId = str3(item?.id);
+        if (itemId === void 0) continue;
+        seen.started.add(itemId);
+        if (seen.ended || item?.status !== "inProgress") seen.completed.add(itemId);
+      }
     }
-  }
+  };
+  seedTurns();
   let permanentlyLost = false;
   let lastDiff;
   let bubblewrapWarned = deps.doctor?.bubblewrapMissing === true;
@@ -26022,11 +26052,24 @@ async function openCodexSession(deps) {
         reconnectHeld.push(() => sink?.notification(method, params));
         return;
       }
+      if (method === "thread/reverted" && threadOf(params) === threadId) {
+        if (!replacing) void replaceHistory().catch(() => {
+        });
+        return;
+      }
+      if (replacing) {
+        deferred.push(() => sink?.notification(method, params));
+        return;
+      }
       if (method === NOTIFY.itemStarted || method === NOTIFY.itemCompleted) routeChildrenOf(rec4(params.item));
       const from = threadOf(params);
       if (from !== void 0 && from !== threadId) {
         if (method === NOTIFY.serverRequestResolved) approvals.resolved(params.requestId);
         subagents.notification(method, params);
+        return;
+      }
+      if (["thread/queue/changed", "thread/section/changed", "thread/attachment/updated", "mcpServer/oauthLogin/completed"].includes(method)) {
+        emit([{ type: "custom", nativeType: "codex/notice", data: { method, params } }]);
         return;
       }
       const nativeTurn = str3(params.turnId) ?? str3(rec4(params.turn)?.id);
@@ -26224,6 +26267,42 @@ async function openCodexSession(deps) {
   };
   detach?.();
   detach = hub.attach(threadId, sink);
+  async function replaceHistory(anchor) {
+    const beforeTurnId = anchor ? ctx.anchorTurns.get(anchor) ?? str3(history.turns.find((t) => arr3(t.items).some((i) => rec4(i)?.id === anchor))?.id) : void 0;
+    if (replacing || anchor && (!beforeTurnId || status !== "idle" || input.busy())) throw new Error("Cannot replace history");
+    replacing = true;
+    let applied = !anchor;
+    try {
+      if (anchor) {
+        await hub.call("thread/revert", { threadId, beforeTurnId });
+        applied = true;
+      }
+      const page = rec4(await hub.call(CLIENT.threadTurnsList, { threadId, ...INITIAL_TURNS_PAGE }));
+      if (!Array.isArray(page?.data) || disposing || permanentlyLost) throw new Error("History unavailable");
+      Object.defineProperties(ctx, Object.getOwnPropertyDescriptors(createItemContext({ cwd: opened.cwd, debug, now: deps.now, model: settings.model })));
+      history.reset({ initialTurnsPage: page }, ctx);
+      const events = history.takeInitial();
+      seenTurns.clear();
+      seedTurns();
+      lastDiff = void 0;
+      tasks.reset();
+      activity.reset();
+      subagents.reset();
+      subagents.seed(events);
+      live2 = createLiveTranslator(ctx, settings, deps.host.sandboxAvailable);
+      staleHistory = false;
+      emit([{ type: "session.reset" }, ...events]);
+    } catch (error) {
+      if (applied && !disposing) {
+        staleHistory = true;
+        emit([{ type: "notice", level: "error", text: "History changed on the server. Reopen this session before sending another message." }]);
+      }
+      throw error;
+    } finally {
+      replacing = false;
+      for (const deliver2 of deferred.splice(0)) deliver2();
+    }
+  }
   const offGlobal = hub.onGlobal((method, params) => {
     if (disposing) return;
     commands.note(method);
@@ -26289,7 +26368,9 @@ async function openCodexSession(deps) {
     capabilities: {
       inventory: createCodexInventory({ hub, cwd: opened.cwd, codexHome, threadId: () => threadId }),
       ...officialLimits ? { refreshLimits } : {},
-      native: {},
+      native: { revert: replaceHistory, get threadId() {
+        return threadId;
+      }, call: (method, params) => hub.call(method, params), version: parseCodexVersion(hub.info?.userAgent ?? "") },
       ...controls.capabilities,
       commands: commands.capability,
       workingActivity: activity.capability,
@@ -26405,6 +26486,7 @@ async function openCodexSession(deps) {
     submit(next, placement) {
       if (disposing) return Promise.reject(new Error(codexText("codex-session-closed")));
       if (permanentlyLost) return Promise.reject(new Error(codexText("codex-reconnect-incomplete")));
+      if (replacing || staleHistory) return Promise.resolve({ accepted: false, dropped: true, reason: "Session history is being replaced or needs to be reopened." });
       return commands.submit(next, placement).then(async (result) => {
         if (result !== void 0) return result;
         if (await loginRequired()) return { accepted: false, dropped: true, reason: codexText("codex-auth-login-needed") };
@@ -27395,6 +27477,7 @@ var AcpTranslator = class {
   step = 0;
   attempt;
   afterTool = false;
+  userId;
   userText;
   userImages = [];
   tools = /* @__PURE__ */ new Map();
@@ -27435,12 +27518,14 @@ var AcpTranslator = class {
     return events;
   }
   update(update) {
-    if (update.sessionUpdate !== "user_message_chunk" && this.userText !== void 0) {
+    const messageId = typeof update.messageId === "string" ? update.messageId : void 0;
+    if (this.userText !== void 0 && (update.sessionUpdate !== "user_message_chunk" || this.userId !== messageId)) {
       const events = this.flushUser();
       return [...events, ...this.update(update)];
     }
     switch (update.sessionUpdate) {
       case "user_message_chunk": {
+        this.userId = messageId;
         const content = update.content;
         this.userText = (this.userText ?? "") + blockText(content);
         const image = acpImage(content);
@@ -27453,7 +27538,9 @@ var AcpTranslator = class {
         const text2 = blockText(content);
         const image = acpImage(content);
         if (text2 === "" && image === void 0) return [];
-        const events = [...this.settleFinished(), ...this.ensureAttempt()];
+        const boundary = messageId && this.attempt?.messageId && this.attempt.messageId !== messageId;
+        const events = [...this.settleFinished(), ...boundary ? this.settleAttempt() : [], ...this.ensureAttempt()];
+        if (messageId) this.attempt.messageId = messageId;
         const attempt = this.attempt;
         if (image !== void 0) attempt.images.push(image);
         if (text2 === "") return events;
@@ -27517,10 +27604,10 @@ var AcpTranslator = class {
   }
   /** The `session/prompt` answer (or the replay's end) closes the turn. */
   promptEnd(result) {
-    return this.closeTurn(stopReason(result.stopReason), acpPromptUsage(result.usage));
+    return [...this.flushUser(), ...this.closeTurn(stopReason(result.stopReason), acpPromptUsage(result.usage))];
   }
   promptFailed(message) {
-    return this.closeTurn({ kind: "error", message });
+    return [...this.flushUser(), ...this.closeTurn({ kind: "error", message })];
   }
   /** Seal the old connection before authentication adopts a replacement.
    * Buffered user chunks and unfinished tools cannot cross that boundary. */
@@ -27531,13 +27618,17 @@ var AcpTranslator = class {
   replayEnd() {
     return [...this.flushUser(), ...this.closeTurn({ kind: "completed" })];
   }
+  get running() {
+    return this.live && this.turnOpen;
+  }
   flushUser() {
     const text2 = this.userText;
     if (text2 === void 0) return [];
     this.userText = void 0;
     const images = this.userImages;
     this.userImages = [];
-    const id = `${this.sessionId}#u${this.turn + 1}`;
+    const id = this.userId ?? `${this.sessionId}#u${this.turn + 1}`;
+    this.userId = void 0;
     return this.userPrompt(id, text2, text2 === "" ? [] : [{ type: "text", text: text2 }], images, false);
   }
   ensureAttempt() {
@@ -27565,7 +27656,7 @@ var AcpTranslator = class {
     if (attempt.reasoning !== "") blocks.push({ type: "reasoning", text: attempt.reasoning });
     if (attempt.text !== "") blocks.push({ type: "text", text: attempt.text });
     return [
-      { type: "assistant.message", seq: ++this.seq, anchor: attempt.id, turn: this.turn, step: this.step, attemptId: attempt.id, time: now(), blocks, canonical: true, ...attempt.images.length === 0 ? {} : { images: attempt.images } },
+      { type: "assistant.message", seq: ++this.seq, anchor: attempt.messageId ?? attempt.id, turn: this.turn, step: this.step, attemptId: attempt.id, time: now(), blocks, canonical: true, ...attempt.images.length === 0 ? {} : { images: attempt.images } },
       { type: "assistant.attempt.end", attemptId: attempt.id, outcome: "committed" }
     ];
   }
@@ -27647,6 +27738,7 @@ var AcpTranslator = class {
     this.tools.clear();
     if (this.step > 0) events.push({ type: "step.end", turn: this.turn, step: this.step });
     this.step = 0;
+    this.live = false;
     this.turnOpen = false;
     this.afterTool = false;
     if (this.compacting) {
@@ -28128,7 +28220,7 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
   const publish = createAcpEventEmitter(listeners);
   const emit = (events, wake = "sync") => {
     if (events.length === 0) return;
-    for (const event of events) if (event.type === "commands.changed") commands = event.commands;
+    for (const event of events) if (!event.parentCallId && event.type === "commands.changed") commands = event.commands;
     if (!seeded) {
       history.push(...events);
       return;
@@ -28154,32 +28246,67 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
       emit([{ type: "notice", level: "warning", ...noticeText(acpTexts, auth.settingsError, { error: errorText3(error) }) }]);
     }
   };
+  let stateSnapshot;
+  let external = false;
+  const streamForSession = () => host.acp?.updates?.({
+    root: sessionId,
+    translator,
+    extension: host.acp?.update,
+    configure: (update) => config.update(update),
+    external: (running, usage) => {
+      if (translator.running || external === running || disposed()) return [];
+      external = running;
+      const events = running ? [] : translator.promptEnd({ stopReason: "end_turn", usage });
+      if (status !== "starting" && !permissions.size && !forms?.size) {
+        status = running ? "running" : "idle";
+        events.push({ type: "session.status", status });
+      }
+      return events;
+    },
+    cancelRequests: (id) => {
+      emit(settleAll(id));
+      if (!forms?.size && !permissions.size && status === "requires-action") setStatus(translator.running || external ? "running" : "idle");
+    },
+    create: (id) => new AcpTranslator(id, paths, host.acp?.todo),
+    notify: (method, params) => connection.notify(method, params)
+  });
+  let stream = streamForSession();
+  const starting = [];
   const notification = (method, params) => {
-    if (method !== "session/update") return;
+    if (method === "elicitation/complete") {
+      forms?.complete(params?.elicitationId);
+      return;
+    }
+    if (!sessionId) {
+      starting.push([method, params]);
+      return;
+    }
     const { sessionId: target2, update } = params ?? {};
-    if (target2 !== sessionId && sessionId !== "") return;
-    if (typeof update?.sessionUpdate !== "string") return;
-    emit([...translator.update(update), ...config.update(update)], update.sessionUpdate === "agent_message_chunk" || update.sessionUpdate === "agent_thought_chunk" ? "frame" : "sync");
+    const own = target2 === sessionId;
+    if (!own && !stream?.owns(target2) && target2 !== void 0) return;
+    const events = stream ? stream.update(method, params) : method === "session/update" && update ? translator.update(update) : [];
+    if (!stream && own && method === "session/update" && update) events.push(...config.update(update));
+    emit(events, update?.sessionUpdate === "agent_message_chunk" || update?.sessionUpdate === "agent_thought_chunk" ? "frame" : "sync");
   };
-  const forms = host.acp?.forms?.(emit);
+  const forms = host.acp?.forms?.(emit, (id) => stream?.lane(id));
   const request = async (method, params) => {
     if (method === "elicitation/create" && forms) {
-      if (status === "starting" || status === "disposed" || params?.sessionId !== sessionId) return { action: "cancel" };
+      if (status === "starting" || status === "disposed" || params?.sessionId !== sessionId && !stream?.owns(params?.sessionId)) return { action: "cancel" };
       const answer = forms.ask(params);
       if (forms.size) setStatus("requires-action");
       const response = await answer;
-      if (!forms.size && !permissions.size && status === "requires-action") setStatus("running");
+      if (!forms.size && !permissions.size && status === "requires-action") setStatus(translator.running || external ? "running" : "idle");
       return response;
     }
     if (method !== "session/request_permission") return Promise.reject(new AcpRpcError(-32601, `${method} is not supported by this client`));
     const asked = params;
-    if (status === "starting" || status === "disposed" || asked?.sessionId !== sessionId) return Promise.resolve({ outcome: { outcome: "cancelled" } });
+    if (status === "starting" || status === "disposed" || asked?.sessionId !== sessionId && !stream?.owns(asked?.sessionId)) return Promise.resolve({ outcome: { outcome: "cancelled" } });
     const requestId = `${asked.toolCall.toolCallId}:${++permissionSeq}`;
     return new Promise((resolve5) => {
-      const event = translator.permission(requestId, asked);
+      const event = (stream?.permission(asked.sessionId) ?? translator).permission(requestId, asked);
       if (event.type !== "permission.request") return;
-      permissions.set(requestId, { view: event.request, settle: (outcome) => resolve5({ outcome }) });
-      emit([event]);
+      permissions.set(requestId, { sessionId: asked.sessionId, view: event.request, settle: (outcome) => resolve5({ outcome }) });
+      emit([asked.sessionId === sessionId ? event : { ...event, parentCallId: stream.lane(asked.sessionId) }]);
       if (permissions.size > 0) setStatus("requires-action");
     });
   };
@@ -28188,6 +28315,8 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
   const startConnection = (next) => {
     const connect = sharedAcp && next === initialLaunch ? sharedAcp : handlers => new AcpConnection(next, handlers);
     const agent = connect({
+      owns: (id) => stream?.owns(id),
+      elicitation: (id) => forms?.owns(id),
       notification: (method, params) => {
         if (connection === agent) notification(method, params);
       },
@@ -28210,10 +28339,10 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
   };
   connection = startConnection(initialLaunch);
   const disposed = () => status === "disposed";
-  function settleAll() {
-    forms?.cancelAll();
-    const pending = [...permissions];
-    permissions.clear();
+  function settleAll(id) {
+    forms?.cancelAll(id);
+    const pending = [...permissions].filter(([, item]) => !id || item.sessionId === id);
+    for (const [key] of pending) permissions.delete(key);
     return pending.map(([requestId, pending2]) => {
       pending2.settle({ outcome: "cancelled" });
       return { type: "permission.settled", requestId, outcome: "cancelled" };
@@ -28222,12 +28351,12 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
   let init;
   const initialize = (agent) => withTimeout(agent.request("initialize", {
     protocolVersion: ACP_PROTOCOL_VERSION,
-    clientCapabilities: { ...forms && { elicitation: { form: {} } }, session: { configOptions: { boolean: {} } }, fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+    clientCapabilities: { ...forms && { elicitation: { form: {}, url: {} } }, ...stream && { plan: {}, subagents: {} }, session: { configOptions: { boolean: {} }, ...stream && { notices: {}, compaction: {} } }, fs: { readTextFile: false, writeTextFile: false }, terminal: false },
     clientInfo: { name: "dsh-agent-backends", version: host.appVersion ?? "0" }
   }, (result) => {
     if (result?.protocolVersion !== ACP_PROTOCOL_VERSION) throw new Error(`${backendId} answered with ACP protocol version ${String(result?.protocolVersion)}; this client supports ${ACP_PROTOCOL_VERSION}`);
   }), SETUP_TIMEOUT_MS, "initialize");
-  const mcpServers = (host.mcpServers ?? []).map((server) => ({
+  const mcpServers = (host.acp?.mcp === false ? [] : host.mcpServers ?? []).map((server) => ({
     name: server.name,
     command: server.command,
     args: [...server.args],
@@ -28246,13 +28375,22 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
       await withTimeout(connection.request("session/new", { cwd: target.cwd, mcpServers, additionalDirectories: target.additionalDirectories }, (state) => {
         sessionId = typeof state.sessionId === "string" ? state.sessionId : "";
         translator = new AcpTranslator(sessionId, paths, host.acp?.todo);
+        stream = streamForSession();
+        if (sessionId) for (const [method, params] of starting.splice(0)) notification(method, params);
+        stateSnapshot = state;
         emit(config.seed(state));
       }), SETUP_TIMEOUT_MS, "session/new");
     } else {
       const params = { sessionId: target.sessionId, cwd: target.cwd ?? host.cwd, mcpServers, additionalDirectories: target.additionalDirectories };
-      const loaded = (state) => emit([...translator.replayEnd(), ...config.seed(state)]);
+      const loaded = (state) => {
+        stateSnapshot = state;
+        emit([...translator.replayEnd(), ...stream?.finish() ?? [], ...config.seed(state)]);
+      };
       if (init.agentCapabilities?.loadSession !== true && supportsAcpResume(init)) {
-        await withTimeout(connection.request("session/resume", params, (state) => emit(config.seed(state))), SETUP_TIMEOUT_MS, "session/resume");
+        await withTimeout(connection.request("session/resume", params, (state) => {
+          stateSnapshot = { ...stateSnapshot, ...state };
+          emit(config.seed(state));
+        }), SETUP_TIMEOUT_MS, "session/resume");
       } else {
         if (init.agentCapabilities?.loadSession !== true) throw new Error(`${backendId} cannot resume a saved session`);
         await withTimeout(connection.request("session/load", params, loaded), SETUP_TIMEOUT_MS, "session/load");
@@ -28270,7 +28408,7 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
   }
   const head = [{ type: "session.ready", sessionId, cwd, model: config.model ?? "", ...init.agentInfo?.version ? { backendVersion: init.agentInfo.version } : {} }];
   history.unshift(...head);
-  status = "idle";
+  status = external ? "running" : "idle";
   authentication = createAcpAuth(init.authMethods, {
     locale: () => host.locale(),
     idle: () => status === "idle",
@@ -28305,6 +28443,7 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
           discovery.connections ??= /* @__PURE__ */ new Map();
           discovery.connections.set(connection, { init, host, env });
           const settled = [...settleAll(), ...translator.connectionReplaced()];
+          stream = streamForSession();
           status = "idle";
           emit([...settled, ...config.seed(state), { type: "session.status", status: "idle" }]);
           releaseQuestion();
@@ -28352,12 +28491,57 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
     }
     return blocks;
   }
+  const readPage = (updates, cursor) => {
+    const reader = new AcpTranslator(sessionId + "#" + cursor, paths, host.acp?.todo);
+    return [...updates.flatMap((update) => reader.update(update)), ...reader.replayEnd()];
+  };
+  const reload = async () => {
+    if (!init.agentCapabilities?.loadSession || status !== "idle") throw new Error("Cannot reload this session");
+    const staged = new AcpTranslator(sessionId, paths, host.acp?.todo);
+    const events = [], updates = [];
+    setStatus("running");
+    const reader = new AcpConnection(initialLaunch, {
+      notification(method, params) {
+        if (method === "session/update" && params?.sessionId === sessionId) {
+          updates.push(params.update);
+          events.push(...staged.update(params.update));
+        }
+      },
+      request: () => Promise.reject(new AcpRpcError(-32601, "History replay is read-only")),
+      stderr() {
+      },
+      exit() {
+      }
+    });
+    try {
+      await initialize(reader);
+      const state = await withTimeout(reader.request("session/load", { sessionId, cwd, mcpServers }), SETUP_TIMEOUT_MS, "session/load");
+      if (disposed() || external || translator.running) throw new Error("The session changed during replay");
+      translator = staged;
+      stream = streamForSession();
+      emit([{ type: "session.reset" }, ...head, ...events, ...translator.replayEnd(), ...config.seed(state)]);
+      return { state, updates };
+    } finally {
+      await reader.close();
+      if (!external && !disposed()) setStatus("idle");
+    }
+  };
   const capabilities = {
     native: {},
+    get subagents() {
+      return stream?.hasChildren ? { interrupt: (id) => stream.interrupt(id) } : void 0;
+    },
     ...await host.acp?.capabilities?.({
       init,
       sessionId,
       emit,
+      state: stateSnapshot,
+      readPage,
+      reload,
+      running: (value) => {
+        external = value;
+        setStatus(value ? "running" : "idle");
+      },
       request: (method, params, signal) => connection.request(method, { ...params, sessionId }, void 0, void 0, signal)
     }),
     configuration: config.configuration,
@@ -28367,10 +28551,10 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
     get steerImages() {
       return this.steer && images;
     },
-    inventorySections: ["mcpServers"],
+    inventorySections: host.acp?.mcp === false ? [] : ["mcpServers"],
     // Startup confirms which servers were supplied, not whether they connected.
     inventory: () => Promise.resolve({
-      mcpServers: mcpServers.map((server) => ({ name: server.name, status: "pending", scope: null }))
+      mcpServers: (host.acp?.mcp === false ? [] : mcpServers).map((server) => ({ name: server.name, status: "pending", scope: null }))
     }),
     ...authentication === void 0 ? {} : { auth: authentication.capability, ...authentication.questions === void 0 ? {} : { questions: authentication.questions } },
     ...forms && { questions: {
@@ -28390,7 +28574,7 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
         const option = decision.optionId !== void 0 ? pending.view.options.find((o) => o.id === decision.optionId && o.kind === wanted) : pending.view.options.find((o) => o.kind === wanted);
         pending.settle(option === void 0 ? { outcome: "cancelled" } : { outcome: "selected", optionId: option.id });
         emit([{ type: "permission.settled", requestId, outcome: option === void 0 ? "cancelled" : decision.kind === "reject" ? "rejected" : decision.kind }]);
-        if (!forms?.size && permissions.size === 0 && status === "requires-action") setStatus("running");
+        if (!forms?.size && permissions.size === 0 && status === "requires-action") setStatus(translator.running || external ? "running" : "idle");
       },
       pending: () => [...permissions.values()].map((p) => p.view)
     },
@@ -28486,10 +28670,10 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
       const finish = (events) => {
         clearCancel();
         finished = true;
-        const settled = settleAll();
+        const settled = settleAll(sessionId);
         if (status === "disposed") return emit([...settled, ...events]);
-        status = "idle";
-        emit([...settled, ...events, { type: "session.status", status: "idle" }]);
+        status = forms?.size || permissions.size ? "requires-action" : "idle";
+        emit([...settled, ...events, { type: "session.status", status }]);
       };
       const failed = (error) => {
         if (!isAcpAuthRequired(error)) return finish(translator.promptFailed(errorText3(error)));
@@ -28497,7 +28681,7 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
         const message = acpText(host.locale(), authentication === void 0 ? "auth-open-required" : "auth-required");
         finish([...translator.promptFailed(message), { type: "notice", level: "error", text: message }]);
       };
-      void connection.request("session/prompt", { sessionId, prompt }, (result) => finish(translator.promptEnd(result)), failed).catch((error) => {
+      void connection.request("session/prompt", { sessionId, prompt }, (result) => finish([...translator.promptEnd(result), ...stream?.finish(true) ?? [], ...stream?.result(result) ?? []]), failed).catch((error) => {
         if (!finished) failed(error);
       });
       emit(started);
@@ -28530,6 +28714,7 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
     },
     async dispose() {
       clearCancel();
+      host.acp?.dispose?.();
       discovery.connections?.delete(connection);
       if (status !== "disposed") {
         authentication?.dispose();

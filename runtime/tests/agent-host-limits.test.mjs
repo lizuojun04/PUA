@@ -24,7 +24,7 @@ function fixture(t, { phone = false, status = 'idle', options = {} } = {}) {
     const session = {
       ref: { backendId: 'codex', sessionId: id }, cwd: '/isolated', status, capabilities: {},
       history: async () => [{ type: 'session.ready', sessionId: id, cwd: '/isolated' }],
-      subscribe: () => () => {},
+      subscribe: listener => { session.emit = listener; return () => {}; },
       async dispose() { session.status = 'disposed'; },
     };
     sessions.push(session);
@@ -93,4 +93,34 @@ test('a reopened session keeps its MCP key; another session gets its own', async
   assert.equal(await hub.start({ backendId: 'codex', target: { kind: 'resume', sessionId: 's1' } }), key);
   assert.equal(keys[2], keys[0]);
   assert.notEqual(keys[1], keys[0]);
+});
+
+test('background work outlives foreground idle, capacity pressure and the last observer', async t => {
+  const { hub, sessions } = fixture(t, { options: { maxLive: 1 } });
+  const key = await hub.start(create);
+  const observer = hub.attach(key, () => {});
+  const active = sessions[0];
+  active.emit([
+    { type: 'turn.start', turn: 1 },
+    { type: 'task.start', taskId: 'shell', background: true },
+    { type: 'subagent.start', agentId: 'child', background: true, parentCallId: 'tool' },
+    { type: 'turn.end', turn: 1, reason: { kind: 'completed' } },
+    { type: 'session.status', status: 'idle' },
+  ]);
+  observer.detach();
+  t.mock.timers.tick(31 * MINUTE);
+  assert.equal(hub.busy, true);
+  assert.equal(hub.canRestart, false);
+  await assert.rejects(hub.start(create), { code: 'too-many-sessions' });
+  active.emit([{ type: 'tasks.snapshot', taskIds: [] }]);
+  assert.equal(hub.busy, true);
+  active.emit([{ type: 'subagent.end', agentId: 'child', status: 'completed' }]);
+  assert.equal(hub.canRestart, true);
+  active.emit([{ type: 'tasks.snapshot', taskIds: ['task'] }]);
+  assert.equal(hub.busy, true);
+  active.emit([{ type: 'task.end', taskId: 'task', status: 'failed' }]);
+  assert.equal(hub.busy, false);
+  t.mock.timers.tick(31 * MINUTE);
+  await settle();
+  assert.equal(active.status, 'disposed');
 });

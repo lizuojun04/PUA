@@ -18,7 +18,7 @@ export function trackMaintenance(backend, job, events) {
 }
 
 export function resting(live) {
-  return live.session.status === 'idle' && !live.commands.busy && !live.activeTurn && !live.cancellation &&
+  return live.session.status === 'idle' && !live.activity.background && !live.commands.busy && !live.activeTurn && !live.cancellation &&
     !live.queue.length && !live.nativePending && !live.asks.list().length && !live.pendingPermissions.size &&
     ![...live.submissions.values()].some(s => s.receipt.state === 'received');
 }

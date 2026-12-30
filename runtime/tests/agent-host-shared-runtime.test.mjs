@@ -452,3 +452,37 @@ test('concurrent ACP opens only multiplex within the same workspace, and retire 
     assert.equal(right.alive,false);
   }
 });
+
+test('shared ACP delivers early commands once to the correct new session, even with reversed replies', async () => {
+  const start = new Map();
+  class Early extends Connection {
+    async request(method, { name }, receive) {
+      const latch = Promise.withResolvers();
+      start.set(name, latch);
+      await latch.promise;
+      receive({ sessionId: name });
+    }
+  }
+  const { attach, connection } = multiplex({}, Early);
+  const events = [];
+  const open = name => attach({
+    notification: (_, params) => events.push([name, params.update.availableCommands[0].name]),
+    exit() {},
+  }).request('session/new', { name }, () => events.push(name));
+  const send = (sessionId, name) => connection.handlers.notification('session/update', {
+    sessionId, update: { sessionUpdate: 'available_commands_update', availableCommands: [{ name }] },
+  });
+  const a = open('A'), b = open('B');
+  send('A', 'one');
+  send('B', 'two');
+  send('A', 'three');
+  send('C', 'unowned');
+  start.get('B').resolve();
+  await b;
+  start.get('A').resolve();
+  await a;
+  const c = open('C');
+  start.get('C').resolve();
+  await c;
+  assert.deepEqual(events, ['B', ['B','two'], 'A', ['A','one'], ['A','three'], 'C']);
+});

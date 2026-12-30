@@ -1,3 +1,4 @@
+import { acpUpdates } from './acp-updates.js';
 import { acpForms } from './acp-forms.js';
 import { HistoryPages } from './history-pages.js';
 import { pluginManager } from './native-plugins.js';
@@ -409,7 +410,7 @@ export class AgentHub {
     }
     return {
       cwd,
-      acp: { forms: acpForms, ...this.#registry.policy(backendId).acpExtension?.(this.#vendor) },
+      acp: { forms: acpForms, updates: acpUpdates, ...this.#registry.policy(backendId).acpExtension?.(this.#vendor) },
       mcpServers,
       ...(env ? { env } : {}),
       ...(envSnapshot?.loginPath !== undefined ? { loginPath: envSnapshot.loginPath } : {}),
@@ -1778,12 +1779,13 @@ export class AgentHub {
         }
       }
       const transcript = session.capabilities?.transcript;
-      if (transcript?.hasOlder?.() && transcript.older) {
-        live.older = new HistoryPages(transcript, async batch => {
+      if (transcript?.older) {
+        live.historyPages = () => transcript.hasOlder?.() ? new HistoryPages(transcript, async batch => {
           const normalized = this.#registry.normalize(backendId, await older(batch));
           return this.#library.project(key, normalized, { history: true, first: false })
             .map(event => this.#relay(live, event));
-        }, live.instanceId);
+        }, live.instanceId) : undefined;
+        live.older = live.historyPages();
       }
       history = this.#library.project(key, this.#registry.normalize(backendId, seed), { history: true });
       if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
@@ -1872,8 +1874,9 @@ export class AgentHub {
   async olderHistory(key, instanceId, cursor) {
     const live = this.#require(key);
     if (live.instanceId !== instanceId) throw new AgentError('not-live', 'Session has changed');
-    const page = live.older ? await live.older.read(cursor) : { events: [] };
-    if (this.#live.get(key) !== live) throw new AgentError('not-live', 'Session has changed');
+    const { older } = live;
+    const page = older ? await older.read(cursor) : { events: [] };
+    if (live.older !== older || this.#live.get(key) !== live) throw new AgentError('not-live', 'Session has changed');
     return page;
   }
 
@@ -2586,6 +2589,13 @@ export class AgentHub {
   #receive(live, batch) {
     if (this.#live.get(live.key) !== live) return;
     batch = this.#registry.normalize(live.backendId, batch);
+    const reset = batch.findLastIndex(e => e.type === 'session.reset' && !e.parentCallId);
+    if (reset >= 0) {
+      live.older = live.historyPages?.();
+      live.contextUsage = undefined;
+      live.tellsContext = false;
+      batch[reset] = { ...batch[reset], historyInstance: live.older ? live.instanceId : null };
+    }
     this.#trackPermissions(live, batch);
     const disposed = live.session.status === 'disposed' || batch.some(event => event.type === 'session.status' && event.status === 'disposed');
     if (batch.length === 0 && !disposed) return;
@@ -2629,18 +2639,21 @@ export class AgentHub {
   #trackPermissions(live, events) {
     for (const event of events) {
       if (event.type === 'permission.request') {
-        live.pendingPermissions.set(event.request.requestId, event.request);
+        live.pendingPermissions.set(event.request.requestId, event.parentCallId
+          ? { ...event.request, parentCallId: event.parentCallId } : event.request);
       } else if (event.type === 'permission.settled') {
         live.pendingPermissions.delete(event.requestId);
-      } else if (event.type === 'turn.end' && event.parentCallId === undefined) {
+      } else if (event.type === 'session.reset' && !event.parentCallId) {
         live.pendingPermissions.clear();
+      } else if (event.type === 'turn.end' && !event.parentCallId) {
+        for (const [id, request] of live.pendingPermissions) if (!request.parentCallId) live.pendingPermissions.delete(id);
       }
     }
   }
 
   #withContext(live, batch) {
     return batch.flatMap(event => {
-      if (event.type === 'context.usage') live.tellsContext = true;
+      if (!event.parentCallId && event.type === 'context.usage') live.tellsContext = true;
       if (live.tellsContext || event.type !== 'assistant.message' || event.parentCallId !== undefined || !event.usage) return [event];
       const { input = 0, output = 0, cacheRead = 0, cacheWrite = 0 } = event.usage;
       const used = input + output + cacheRead + cacheWrite;
@@ -2718,16 +2731,20 @@ export class AgentHub {
   }
 
   #log(live, event) {
+    if (event.type === 'session.reset' && !event.parentCallId) {
+      live.feed.trim(live.feed.head);
+      live.settled.clear();
+    }
     (live.sandbox ??= new SandboxLinks()).accept(event);
     live.activity.apply(event);
-    if (event.type === 'rate-limit') {
+    if (!event.parentCallId && event.type === 'rate-limit') {
       const window = event.info.windows.find(w => w.name === 'seven_day');
       if (Number.isFinite(window?.utilization)) live.weekly = {
         left: Math.max(0, Math.min(100, Math.round(100 - window.utilization * 100))), resetsAt: window.resetsAt,
       };
     }
-    if (event.type === 'context.capacity') live.contextUsage = { ...live.contextUsage, max: event.contextWindow };
-    if (event.type === 'context.usage') {
+    if (!event.parentCallId && event.type === 'context.capacity') live.contextUsage = { ...live.contextUsage, max: event.contextWindow };
+    if (!event.parentCallId && event.type === 'context.usage') {
       const { used, max } = event.usage ?? event;
       live.contextUsage = { used, max: max ?? live.contextUsage?.max };
     }
@@ -2754,7 +2771,7 @@ export class AgentHub {
     const agents = rows.filter(row => row.enabled !== false && row.installed && row.auth !== 'missing').map(({ id, label }) => ({ id, label }));
     const sessions = [...this.#live.values()].map(live => ({
       agent: live.backendId,
-      busy: live.session.status !== 'idle' || !!live.activeTurn,
+      busy: !sessionResting(live),
       waiting: live.session.status === 'requires-action' || live.asks.list().length > 0 || live.pendingPermissions.size > 0,
     }));
     for (const driver of drivers) {
@@ -2789,6 +2806,8 @@ export class AgentHub {
 
   #updateMetadata(live, batch, replay = false) {
     for (const event of batch) {
+      if (event.parentCallId) continue;
+      if (event.type === 'session.reset') live.nativePending = 0;
       if (event.type === 'pending.changed') live.nativePending = event.items?.length;
       live.titles.observe(event, replay);
       if ((event.type === 'session.ready' || event.type === 'model.changed') && event.model !== undefined) live.model = live.route?.current ?? event.model;
@@ -2797,16 +2816,22 @@ export class AgentHub {
 
   #updateAsks(live, batch) {
     for (const event of batch) {
-      if (event.type === 'permission.request') live.asks.permission(permissionOf(event.request));
-      else if (event.type === 'question.request') live.asks.question(event.request);
+      if (event.type === 'permission.request') live.asks.permission(permissionOf(event.request), event.parentCallId);
+      else if (event.type === 'question.request') live.asks.question(event.request, event.parentCallId);
       else if (event.type === 'permission.settled' || event.type === 'question.settled') live.asks.settle(event.requestId);
-      else if (event.type === 'turn.end' && event.parentCallId === undefined) live.asks.clear();
+      else if (!event.parentCallId && event.type === 'turn.end') live.asks.clearParent();
+      else if (!event.parentCallId && event.type === 'session.reset') live.asks.clear();
     }
     if (live.session.status === 'disposed') live.asks.clear();
   }
 
   #updateTurns(live, batch) {
     for (const event of batch) {
+      if (event.parentCallId) continue;
+      if (event.type === 'session.reset') {
+        live.openTurns.clear();
+        live.activeTurn = null;
+      }
       if (event.type === 'turn.start') {
         const previous = live.openTurns.get(event.turn);
         if (previous) previous.ambiguous = true;

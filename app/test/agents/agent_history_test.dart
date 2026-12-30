@@ -31,6 +31,25 @@ List<AgentEvent> round(int n) => [
 
 void main() {
   setUpAll(loadTestFonts);
+  test('settling a child message with the same attempt ID keeps the parent draft', () {
+    final parent = {'type': 'assistant.delta', 'attemptId': 'same'};
+    expect(settleAgentEvents([
+      parent,
+      {...parent, 'parentCallId': 'child'},
+      {'type': 'assistant.attempt.end', 'attemptId': 'same', 'parentCallId': 'child'},
+    ]), [parent, {'type': 'assistant.attempt.end', 'attemptId': 'same', 'parentCallId': 'child'}]);
+  });
+  test('a root reset replaces cached history while child resets stay in their lane', () {
+    final old = round(1);
+    final page = [
+      ...round(2),
+      {'type': 'session.reset', 'parentCallId': 'child'},
+      ...round(3),
+    ];
+    final kept = joinAgentHistory([...old, ...round(2)], page);
+    expect(kept.first['text'], 'ask 1');
+    expect(joinAgentHistory(old, [...page, {'type': 'session.reset'}, ...round(4)]), round(4));
+  });
   testWidgets('scrolling back after four answers reveals the first question and answer', (tester) async {
     debugDesktop = true;
     addTearDown(() => debugDesktop = false);
@@ -101,7 +120,7 @@ void main() {
         {'type': 'session.reset'},
         ...page,
       ]),
-      hasLength(5),
+      page,
     );
   });
 

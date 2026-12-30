@@ -25,18 +25,18 @@ class Scope {
           const failed = () => {
             this.warn('plugin hook failed: ' + String(k));
             if (['dispose', 'disposeModule', 'focus'].includes(k)) return;
-            if (k === 'commands' || k === 'mcpCatalog') return [];
+            if (k === 'commands' || k === 'panels' || k === 'mcpCatalog') return [];
             if (k === 'detect') return { installed: false };
             throw fail();
           };
           try {
             const value = fn.apply(target, args);
             if (value?.then) {
-              if (!sync && k !== 'commands') return Promise.resolve(value).catch(failed);
+              if (!sync && k !== 'commands' && k !== 'panels') return Promise.resolve(value).catch(failed);
               Promise.resolve(value).catch(() => {});
               throw Error();
             }
-            if (k === 'commands') {
+            if (k === 'commands' || k === 'panels') {
               if (!Array.isArray(value) || value.some(c => typeof c?.name !== 'string' ||
                   (c.aliases && (!Array.isArray(c.aliases) || c.aliases.some(a => typeof a !== 'string'))))) throw Error();
               return value.map(command => this.protect(command));

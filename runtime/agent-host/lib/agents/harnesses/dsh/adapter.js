@@ -1,3 +1,4 @@
+import { replayDsh } from './history.js';
 import { join } from 'node:path';
 import { dshHistory } from '../../dsh-history.js';
 import { managedPrefix } from '../../managed-prefix.js';
@@ -51,4 +52,5 @@ export const policy = {
   modelId: label => JSON.stringify(['pua', label]),
   title: row => row.title?.source === 'fallback' ? '' : row.title?.text,
   summaries: dshHistory,
+  history: replayDsh,
 };

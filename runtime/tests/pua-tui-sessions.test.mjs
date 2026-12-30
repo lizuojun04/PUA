@@ -743,6 +743,28 @@ test('archiving before the catalog arrives preserves the Host actions and CLI re
   assert.equal(saved.key, undefined);
 });
 
+test('late older history cannot undo a native reset or finish the new page request', async () => {
+  const { app, sent } = fixture();
+  const { log } = app;
+  const old = Promise.withResolvers();
+  const fresh = Promise.withResolvers();
+  const pages = [old, fresh];
+  app.link.call = async () => pages.shift().promise;
+  app.header = () => {};
+  log.cursor = 0;
+  const request = { action:'olderHistory', draft:app.id };
+  const first = app.input(request);
+  log.apply({ instanceId:'i', events:[{ type:'session.reset', historyInstance:'i' }] });
+  const second = app.input(request);
+  old.resolve({events:[{type:'user.message', text:'obsolete'}]});
+  await first;
+  assert.ok(log.loading);
+  fresh.resolve({events:[{type:'user.message', text:'kept'}]});
+  await second;
+  assert.deepEqual(log.rows.map(r => r.text), ['kept']);
+  assert.equal(sent.filter(r => r.prepend).length, 1);
+});
+
 test('earlier pages preserve live row identity, current status, stream deltas and goal boundaries', async () => {
   const {app, sent} = fixture();
   const {log} = app;

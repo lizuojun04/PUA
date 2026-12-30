@@ -29,6 +29,8 @@ const goalKey = goal => JSON.stringify([goal.id, goal.objective]);
 
 export class Transcript {
   goals = new Map();
+  nativeRows = new Map();
+  compactions = new Map();
   commandRows = new Map();
   rows = [];
   attempts = new Map();
@@ -108,7 +110,7 @@ export class Transcript {
         for (const task of this.workers.values())
           if (task.taskId && !e.taskIds.includes(task.taskId) && task.status === 'running') task.status = 'completed';
       }
-      if (e.parentCallId) {
+      if (e.parentCallId && !/^(permission|question|ask)\.(request|settled)$/.test(e.type)) {
         if (!e.type.startsWith('subagent.')) {
           const { parentCallId, ...event } = e;
           if (!this.lanes.has(parentCallId)) this.lanes.set(parentCallId, new Transcript());
@@ -135,6 +137,15 @@ export class Transcript {
       const attempt = this.attempts.get(e.attemptId);
       const thought = this.thoughts.get(e.attemptId);
       switch (e.type) {
+        case 'session.reset': {
+          const { model, title, status, weekly, metrics } = this;
+          for (const key of Object.keys(this)) delete this[key];
+          Object.assign(this, new Transcript(), { model, title, status, weekly });
+          for (const key of ['version', 'mode', 'effort']) this.metrics[key] = metrics[key];
+          if (e.historyInstance) this.cursor = 0;
+          edits.clear();
+          break;
+        }
         case 'goal.message':
         case 'goal.change': {
           const clear = e.operation === 'clear';
@@ -162,26 +173,36 @@ export class Transcript {
           this.commandRows.delete(e.id);
           break;
         }
-        case 'compaction.start':
+        case 'compaction.start': {
           finishThought(e.time);
-          this.compaction = put('meta', 'Compacting context', this.compaction);
+          this.compaction = put('meta', 'Compacting context', e.compactionId ? this.compactions.get(e.compactionId) : this.compaction);
+          if (e.compactionId) this.compactions.set(e.compactionId, this.compaction);
           break;
+        }
         case 'compaction.end': {
           const ok = e.ok !== false;
           const tokens = e.preTokens != null && e.postTokens != null ? ' · ' + e.preTokens + ' → ' + e.postTokens + ' tokens' : '';
-          put(ok ? 'completion' : 'error', ok ? 'Context compacted' + tokens : 'Compaction failed' + (e.error ? ' · ' + e.error : ''), this.compaction);
-          this.compaction = undefined;
+          const label = e.status === 'cancelled' ? 'Compaction cancelled' : ok ? 'Context compacted' + tokens : 'Compaction failed' + (e.error ? ' · ' + e.error : '');
+          const index = put(ok ? 'completion' : 'error', label + (e.compactionId && e.summary ? '\n' + e.summary : ''),
+            e.compactionId ? this.compactions.get(e.compactionId) : this.compaction);
+          if (e.compactionId) this.compactions.set(e.compactionId, index);
+          if (index === this.compaction) this.compaction = undefined;
           this.compacted = ok;
           break;
         }
         case 'todo.write': {
-          this.plan = put('plan', '', this.plan, { items: e.items });
+          const key = e.identified ? 'identifiedPlan' : 'plan';
+          if (e.items.length) this[key] = put('plan', '', this[key], { items: e.items });
+          else {
+            this.removeRow(this[key]);
+            this[key] = undefined;
+          }
           break;
         }
         case 'agent.message': {
           const msg = e.message;
           const prev = this.relays.get(msg.messageId);
-          const text = msg.text ? [msg.from || 'Agent', '→', msg.to, '·', msg.text].join(' ') : prev?.text || msg.messageId;
+          const text = msg.text || msg.replace ? [msg.from || 'Agent', '→', msg.to, '·', msg.text].join(' ') : prev?.text || msg.messageId;
           const index = put('meta', text + ' · ' + msg.state, prev?.index);
           this.relays.set(msg.messageId, { index, text });
           break;
@@ -192,7 +213,15 @@ export class Transcript {
             if (this.generating === attempt) this.generating = undefined;
             if (this.thinking === thought) finishThought(e.time);
             const name = e.label || 'Injected';
-            const index = put('native', textOf(e), attempt, { name, source: e.nativeKind || e.source, progress: e.phase });
+            const id = e.nativeId && JSON.stringify([e.nativeKind, e.nativeId]);
+            const at = id ? this.nativeRows.get(id) : attempt;
+            if (e.removed) {
+              this.removeRow(at);
+              this.nativeRows.delete(id);
+              break;
+            }
+            const index = put('native', textOf(e), at, { name, source: e.nativeKind || e.source, progress: e.phase });
+            if (id) this.nativeRows.set(id, index);
             if (e.attemptId != null) this.attempts.set(e.attemptId, index);
             break;
           }
@@ -295,7 +324,7 @@ export class Transcript {
           if (i === undefined) break;
           const prev = this.rows[i];
           const body =
-            e.type === 'tool.output' ? (prev.body || '') + e.text : e.presentation?.output || textOf(e) || prev.body;
+            e.type === 'tool.output' ? (e.replace ? '' : prev.body || '') + e.text : e.presentation?.output || textOf(e) || prev.body;
           const summary = e.type === 'tool.result' && !prev.summary ? toolSummary(e, prev.name) : [];
           put('tool', prev.text, i, { ...prev, ...attachments, ...(summary.length && { summary }), body, done: e.type === 'tool.result', failed: !!e.isError });
           break;
@@ -325,8 +354,9 @@ export class Transcript {
             const failed = ['failed', 'blocked'].includes(e.hook.status);
             const index = put(failed ? 'warning' : 'meta', e.text, this.notices.get(e.key));
             this.notices.set(e.key, index);
-          } else if (e.text && ['warning', 'error'].includes(e.level)) {
-            const index = put(e.level, e.text, this.notices.get(e.key));
+          } else if (e.text) {
+            const kind = ['warning', 'error'].includes(e.level) ? e.level : 'meta';
+            const index = put(kind, e.text, this.notices.get(e.key));
             if (e.key) this.notices.set(e.key, index);
           }
           break;
@@ -372,7 +402,7 @@ export class Transcript {
           if (this.plan !== undefined && this.rows[this.plan].items.some(item => item.status === 'in_progress')) {
             put('plan', '', this.plan, { items: this.rows[this.plan].items, done: true });
           }
-          this.pending.clear();
+          for (const [id, request] of this.pending) if (!request.parentCallId) this.pending.delete(id);
           for (const id of this.outbox.keys()) {
             if (!this.queued.some((item) => item.id === id)) this.outbox.delete(id);
           }
@@ -420,20 +450,28 @@ export class Transcript {
     if (frame.title) this.title = frame.title;
     return [...edits];
   }
+  removeRow(index) {
+    if (index === undefined) return;
+    this.rows = this.rows.toSpliced(index, 1);
+    this.shiftRows(index + 1, -1);
+  }
+  shiftRows(start, n) {
+    for (const map of [this.tools, this.attempts, this.thoughts, this.notices, this.goals, this.nativeRows, this.compactions]) {
+      for (const [key, index] of map) if (index >= start) map.set(key, index + n);
+    }
+    for (const record of [...this.commandRows.values(), ...this.relays.values(), this.finalReply]) {
+      if (record?.index >= start) record.index += n;
+    }
+    for (const key of ['turnRow', 'plan', 'identifiedPlan', 'thinking', 'generating', 'compaction']) {
+      if (this[key] >= start) this[key] += n;
+    }
+  }
   prepend(events) {
     const page = new Transcript();
     page.apply({ events: events.filter(e => !e.goal || !this.goals.has(goalKey(e.goal))) });
     const n = page.rows.length;
     if (!n) return [];
-    for (const map of [this.tools, this.attempts, this.thoughts, this.notices, this.goals]) {
-      for (const [key, index] of map) map.set(key, index + n);
-    }
-    for (const record of [...this.commandRows.values(), ...this.relays.values(), this.finalReply]) {
-      if (record) record.index += n;
-    }
-    for (const key of ['turnRow', 'plan', 'thinking', 'generating', 'compaction']) {
-      if (this[key] != null) this[key] += n;
-    }
+    this.shiftRows(0, n);
     for (const [key, index] of page.goals) {
       this.goals.set(key, index);
       if (this.goal && key === goalKey(this.goal)) page.rows[index].progress = this.goal.phase;

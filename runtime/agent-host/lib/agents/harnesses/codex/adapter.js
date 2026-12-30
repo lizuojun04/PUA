@@ -1,3 +1,5 @@
+import { panels } from './panels.js';
+import { functionOutput } from './messages.js';
 import { isDeepStrictEqual } from 'node:util';
 import { join } from 'node:path';
 import { expandTilde, readJsonQuiet, isRecord, readTextQuiet } from '../../oauth-files.js';
@@ -7,8 +9,17 @@ import { codexHistory, codexImage, codexPreview } from '../../codex-preview.js';
 import { catalog } from './plugins.js';
 
 export const policy = {
+  panels,
   queueOwner: 'adapter',
   events: {
+    'codex/functionCallOutput': functionOutput,
+    'codex/notice': ({ data: { method, params } }) => {
+      if (method === 'mcpServer/oauthLogin/completed') return { type: 'notice',
+        level: params.success ? 'info' : 'warning', text: params.name + (params.success ? ' signed in.' : ' sign-in failed.') };
+      const names = { 'thread/section/changed': 'Section', 'thread/queue/changed': 'Server queue',
+        'thread/attachment/updated': 'Thread attachments' };
+      return { type: 'notice', level: 'info', text: names[method] + ' updated.' };
+    },
     plan: { label: 'Plan' },
     'review.start': { label: 'Review', phase: 'started' },
     'review.result': { label: 'Review', phase: 'completed' },

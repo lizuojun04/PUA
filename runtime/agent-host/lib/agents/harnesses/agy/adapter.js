@@ -1,3 +1,4 @@
+import { sessionInfo, metadata } from './session.js';
 import { join } from 'node:path';
 import { inspectAgy } from './native.js';
 import { agyHistory } from '../../agy-history.js';
@@ -6,7 +7,9 @@ import { apiKeyEnv } from '../../api-keys.js';
 import { resolveAcpChannelEnv } from '../../acp-env.js';
 
 export const policy = {
+  panels: sessionInfo,
   acpExtension: module => ({
+    ...metadata(),
     authentication: module.agyAuthentication,
     todo: { name: 'update_steps', read: module.agyTodoItems },
   }),

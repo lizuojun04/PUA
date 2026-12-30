@@ -11,6 +11,7 @@ export function multiProviderRoute(channels, slug, slugOf) {
 }
 
 export const policy = {
+  acpExtension: () => ({ mcp: false }),
   nativePlugins: { program: 'pi', prefix: [], verbs: {
     list: ['list'], install: ['install', '{target}'], uninstall: ['remove', '{target}'],
   } },

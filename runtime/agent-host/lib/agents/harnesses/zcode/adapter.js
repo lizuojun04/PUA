@@ -1,3 +1,4 @@
+import { extension, panels } from './session.js';
 import { join } from 'node:path';
 async function capabilities({ init, sessionId, request, emit }) {
   if (init.agentInfo?.name !== 'zcode-acp-server') return {};
@@ -30,7 +31,7 @@ async function capabilities({ init, sessionId, request, emit }) {
 }
 
 export const policy = {
-  acpExtension: () => ({ capabilities }),
+  panels, acpExtension: () => extension(capabilities),
   mcpTables: (data, project) => [{ project, table: data.mcp?.servers }],
   mcpSources({ add, home, env, workspaces, channel }) {
     for (const root of [env.ZCODE_HOME || join(home, '.zcode'), join(channel, '.zcode')])

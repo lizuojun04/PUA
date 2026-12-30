@@ -46,8 +46,16 @@ export class HarnessRegistry {
   normalize(id, events) {
     const { startupDiagnostic, events: registry } = this.policy(id);
     return events.map(event => {
-      const kind = event.nativeKind ?? event.type;
+      const kind = event.nativeKind ?? event.nativeType ?? event.type;
       const card = Object.hasOwn(registry ?? {}, kind) ? registry[kind] : undefined;
+      if (typeof card === 'function') {
+        try {
+          const mapped = card(event);
+          if (typeof mapped?.type !== 'string') throw new Error();
+          return event.parentCallId ? { ...mapped, parentCallId: event.parentCallId } : mapped;
+        }
+        catch { return { type: 'notice', level: 'warning', parentCallId: event.parentCallId, text: 'Unable to render native event: ' + kind }; }
+      }
       if (card) return { ...event, type: 'native.message', nativeKind: kind, label: card.label, phase: card.phase ?? event.phase };
       if (event.type === 'user.message' && event.source === 'injected')
         return { ...event, type: 'native.message', nativeKind: 'injected', label: event.label || 'Injected' };

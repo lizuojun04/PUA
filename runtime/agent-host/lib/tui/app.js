@@ -649,6 +649,7 @@ export class App extends SessionContext {
           this.showRecent();
         }
         const before = this.log.firstPrompt;
+        const rows = this.log.rows;
         if (!initial && frame.events) mediaChanges(this, frame.events);
         const edits = this.log.apply(frame);
         if (!initial) for (const event of frame.events || []) {
@@ -659,7 +660,7 @@ export class App extends SessionContext {
         }
         if (initial && this.caps?.effort) this.log.metrics.effort = this.caps.effort.current;
         if (!before && this.log.firstPrompt) this.showRecent();
-        if (initial) this.header(undefined, this.log.rows);
+        if (initial || this.log.rows !== rows) this.header(undefined, this.log.rows);
         else this.header(edits);
         if (this.answering && !this.log.pending.has(this.answering)) this.ui.dismiss();
         if (!initial && this.log.pending.size && !this.working && !this.ui.active) this.offerAnswer();
@@ -838,20 +839,20 @@ export class App extends SessionContext {
     if (event.action === 'olderHistory') {
       const { log } = this;
       if (event.draft !== this.id || log.loading || log.cursor == null) return;
-      log.loading = true;
+      const request = log.loading = {};
       try {
         const page = await this.call('history-older', { instanceId: log.instanceId, cursor: log.cursor });
-        if (this.log !== log) return;
+        if (this.log !== log || log.loading !== request) return;
         const prepend = log.prepend(page.events);
         log.cursor = page.next;
         this.ui.send({ prepend, older: log.cursor != null });
         this.header();
       } catch (error) {
-        if (log === this.log) {
+        if (log === this.log && log.loading === request) {
           this.ui.send({ older: true });
           this.ui.notice(error.message);
         }
-      } finally { log.loading = false; }
+      } finally { if (log.loading === request) log.loading = false; }
       return;
     }
     if (event.action === 'toolDetail') {

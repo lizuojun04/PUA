@@ -69,7 +69,7 @@ for (const [name, Hub, commands, run] of [['host', HostHub, hostCommands, hostRu
     send({ type: 'tool.call', callId: 'a', name: 'sleep' }, { type: 'tool.call', callId: 'b', name: 'imageView' });
     send({ type: 'tool.progress', callId: 'b', message: 'reading', elapsedMs: 2000 }, { type: 'tool.result', callId: 'a' });
     assert.equal(frames.at(-1).activity.message, 'reading');
-    send({ type: 'tool.result', callId: 'b' }, { type: 'todo.write', items: [] });
+    send({ type: 'tool.result', callId: 'b' }, { type: 'todo.write', items: [{ content: 'next', status: 'pending' }] });
     assert.equal(frames.at(-1).activity.kind, 'planning');
     send({ type: 'assistant.delta', delta: { kind: 'text', text: 'done' } });
     assert.equal(frames.at(-1).activity.kind, 'writing');

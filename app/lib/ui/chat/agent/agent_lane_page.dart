@@ -85,7 +85,10 @@ class _AgentLanePageState extends ConsumerState<AgentLanePage> {
     final items = lane?.transcript.items ?? const <ChatItem>[];
     final saved = _saved;
     final agentId = lane?.agentId;
-    final canStop = running && agentId != null && ref.watch(agentChatProvider.select((v) => v.capabilities.subagents));
+    final canStop =
+        (running || lane?.status == 'requires_action') &&
+        agentId != null &&
+        (lane?.canStop ?? ref.watch(agentChatProvider.select((v) => v.capabilities.subagents)));
     bool openLane(String id) {
       Navigator.of(context).push(AgentLanePage.route(id));
       return true;

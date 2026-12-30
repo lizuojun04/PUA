@@ -154,7 +154,7 @@ function workerActions(app, row) {
       ...(lane ? [option('Trajectory', 'lane')] : []),
       ...(agentId && caps.subagentHistory ? [option('History', 'history')] : []),
       ...(taskId ? [option('Output', 'output')] : []),
-      ...(row.status === 'running' ? [option('Stop', 'stop')] : []),
+      ...(['running', 'requires_action'].includes(row.status) && row.canStop !== false ? [option('Stop', 'stop')] : []),
     ],
     async (op) => {
       if (op === 'lane') return ui.view('Trajectory · ' + agentId, lane.rows.map(r => [r.text, r.progress, r.body, r.imageLabel].filter(Boolean).join('\n')).join('\n\n'));

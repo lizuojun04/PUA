@@ -55,6 +55,63 @@ Event turnEnd(String kind, [int turn = 1]) => {
 T only<T>(AgentTranscript transcript) => transcript.items.whereType<T>().single;
 
 void main() {
+  test('a parent turn ending does not hide a child approval', () {
+    final log = AgentTranscript();
+    log.apply([
+      {
+        'type': 'permission.request',
+        'parentCallId': 'child',
+        'request': {'requestId': 'p', 'toolName': 'Read'},
+      },
+      {'type': 'turn.end', 'turn': 1},
+    ]);
+    expect(log.approvals, hasLength(1));
+    log.apply([
+      {'type': 'permission.settled', 'requestId': 'p', 'outcome': 'cancelled'},
+    ]);
+    expect(log.approvals, isEmpty);
+  });
+
+  test('native replay patches by identity and keeps child messages separate through reset', () {
+    final log = AgentTranscript();
+    final plan = {'type': 'native.message', 'nativeKind': 'plan', 'nativeId': 'm'};
+    log.apply([
+      user(1, 'root'),
+      {'type': 'subagent.start', 'agentId': 's', 'parentCallId': 'acp:s', 'canStop': true},
+      {...user(1, 'child'), 'parentCallId': 'acp:s'},
+      {'type': 'subagent.start', 'agentId': 's', 'parentCallId': 'acp:s', 'status': 'idle', 'canStop': false},
+      {...plan, 'text': 'draft'},
+      {...plan, 'text': 'revised'},
+      {'type': 'compaction.start', 'compactionId': 'a'},
+      {'type': 'compaction.start', 'compactionId': 'a', 'summary': 'half'},
+      {'type': 'compaction.end', 'compactionId': 'a', 'summary': 'full', 'ok': true},
+      {
+        'type': 'agent.message',
+        'message': {'messageId': 'm', 'text': 'text'},
+      },
+      {
+        'type': 'agent.message',
+        'message': {'messageId': 'm', 'text': '', 'replace': true},
+      },
+    ]);
+    expect(log.items.whereType<UserChatItem>(), hasLength(1));
+    expect(log.lanes['acp:s']!.status, 'idle');
+    expect(log.lanes['acp:s']!.canStop, isFalse);
+    expect(log.outputs.single.text, 'revised');
+    expect(log.compactions.single.summary, 'full');
+    expect(log.relays.single.text, '');
+    log.apply([
+      {...plan, 'removed': true},
+    ]);
+    expect(log.outputs, isEmpty);
+    log.apply([
+      {'type': 'session.reset'},
+    ]);
+    expect(log.lanes, isEmpty);
+    expect(log.items, isEmpty);
+    expect(log.compactions, isEmpty);
+    expect(log.relays, isEmpty);
+  });
   test('paged goals keep their position, updates replace state and clearing does not remove history', () {
     final transcript = AgentTranscript();
     final goal = {'id': 'g', 'objective': 'Original', 'phase': 'active'};

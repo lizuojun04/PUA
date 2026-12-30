@@ -4,6 +4,15 @@ import { AgentError } from '../../errors.js';
 import { openCodeListener } from './native.js';
 
 export const policy = {
+  acpExtension: () => ({
+    update({ params }) {
+      const child = params?.update?._meta?.['opencode/child-session'] ?? params?._meta?.['opencode/child-session'];
+      if (!child) return;
+      const childId = typeof child === 'string' ? child : child.sessionId ?? child.id;
+      if (!childId) return { consume: true, events: [{ type: 'notice', level: 'warning', text: 'Missing child session ID' }] };
+      return { childId, title: child.title, description: child.description };
+    },
+  }),
   mcpTables: (data, project) => [{ project, table: data.mcp }],
   mcpSources({ add, home, env, channel, projects }) {
     const configs = (folder, project) => {
