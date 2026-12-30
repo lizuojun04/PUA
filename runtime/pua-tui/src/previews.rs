@@ -26,7 +26,7 @@ impl Preview {
         self.cell_ratio * self.pixels.width() as f32 / self.pixels.height().max(1) as f32
     }
 
-    pub fn new(data: &str, mode: Mode, cell: pt_markdown::CellSize) -> Self {
+    pub fn new(data: &str, mode: Mode, cell: pt_render::CellSize) -> Self {
         let (cw, ch) = cell.pixels();
         let cell_ratio = ch / cw;
         let decoded = STANDARD

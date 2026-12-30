@@ -1,5 +1,5 @@
 use super::*;
-use pt_markdown::Plugins;
+use pt_render::Plugins;
 use ratatui::style::Modifier;
 
 #[test]

@@ -136,3 +136,21 @@ fn both_png_keys_export_diagrams_even_in_character_mode_and_c_preserves_the_sour
         }
     }
 }
+
+#[test]
+fn svg_can_be_exported_as_source_or_png() {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="red"/></svg>"#;
+    let mut s = chat(&format!("~~~svg\n{svg}\n~~~"));
+    s.visual.mode = Mode::Kitty;
+    rendered(&mut s, 90);
+    press(&mut s, F(1));
+    press(&mut s, Char('m'));
+    assert!(rendered(&mut s, 90).contains("SVG"));
+    press(&mut s, Char('c'));
+    let event = s.out.pop().unwrap();
+    assert_eq!(event["action"], "copyBlock");
+    assert_eq!(event["text"].as_str().unwrap().trim(), svg);
+    press(&mut s, Char('y'));
+    let img = exported(&mut s, "svg.png");
+    assert_eq!(img.width(), img.height() * 2);
+}

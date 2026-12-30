@@ -3,7 +3,7 @@ use crate::{
     palette,
 };
 use crossterm::event::{Event, KeyCode::*, KeyEventKind, MouseEventKind};
-use pt_markdown::{
+use pt_render::{
     CellSize,
     preview::{self, Action},
 };

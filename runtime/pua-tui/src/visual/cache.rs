@@ -1,4 +1,4 @@
-use super::{Diagram, Kind, Update};
+use super::{Diagram, Document, Kind, MediaId, Status, Update};
 use crate::{previews::Preview, viewer::Viewer};
 use lru::LruCache;
 use std::{rc::Rc, sync::Arc};
@@ -88,6 +88,28 @@ impl Cache {
         }
         self.entries.put(key, (value, bytes));
         self.bytes += bytes;
+    }
+
+    pub(super) fn release_cold(
+        &mut self,
+        doc: &mut Document,
+        slot: usize,
+        visible: &std::collections::HashSet<MediaId>,
+    ) {
+        let Some(d) = doc.media().get(slot) else {
+            return;
+        };
+        if d.kind() == Kind::Table
+            || d.status() != Status::Ready
+            || self.contains(&self.diagram_key(d))
+        {
+            return;
+        }
+        if visible.contains(&d.id()) {
+            self.trimmed = true;
+        } else {
+            doc.release(d.id());
+        }
     }
 
     pub(super) fn diagram_key(&self, d: &Diagram) -> Key {
@@ -265,14 +287,21 @@ impl super::State {
         self.visual.pending.retain(|(_, target)| {
             !matches!(&target.key.resource, Resource::Diagram(Kind::Picture, src, _) if affected(cwd, src))
         });
-        for (i, row) in self.rows.iter_mut().enumerate() {
-            let Some(doc) = &mut row.doc else { continue };
-            let ids: Vec<_> = doc
-                .media()
+        let affected_ids = |doc: &Document| {
+            doc.media()
                 .iter()
                 .filter(|d| d.kind() == Kind::Picture && affected(cwd, d.request().source()))
                 .map(Diagram::id)
-                .collect();
+                .collect::<Vec<_>>()
+        };
+        if let Some(p) = &mut self.visual.preview
+            && let Some(doc) = p.document()
+        {
+            p.invalidate(affected_ids(doc));
+        }
+        for (i, row) in self.rows.iter_mut().enumerate() {
+            let Some(doc) = &mut row.doc else { continue };
+            let ids = affected_ids(doc);
             if doc.invalidate_many(ids) {
                 self.transcript.invalidate_from(i);
                 reload = true;

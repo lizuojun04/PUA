@@ -1,7 +1,7 @@
 use ratatui::prelude::*;
 mod plugins;
 pub use plugins::Icons;
-pub use pt_markdown::theme::*;
+pub use pt_render::theme::*;
 pub const SELECT_BG: Color = Color::from_u32(0x112533);
 
 pub const READING_HINT: Color = Color::Indexed(240);
@@ -28,7 +28,7 @@ pub fn task_mark(done: bool, failed: bool) -> Span<'static> {
     }
 }
 
-pub fn apply(buffer: &mut Buffer, plugins: &pt_markdown::Plugins) {
+pub fn apply(buffer: &mut Buffer, plugins: &pt_render::Plugins) {
     let base = plugins.base_theme();
     plugins.apply_cells_with(&mut buffer.content, |fg| {
         let (role, default) = match fg {
@@ -60,7 +60,7 @@ pub fn apply(buffer: &mut Buffer, plugins: &pt_markdown::Plugins) {
 
 #[cfg(test)]
 pub fn apply_theme(buffer: &mut Buffer, name: &str) {
-    apply(buffer, &pt_markdown::Plugins::theme(name));
+    apply(buffer, &pt_render::Plugins::theme(name));
 }
 
 pub fn select_row(f: &mut Frame, area: Rect) {

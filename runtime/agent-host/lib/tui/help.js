@@ -46,14 +46,17 @@ const shortcuts = [
   ['', 'Shift+C', 'Copy the prompt with images'],
   ['', 'i', 'View prompt images · c copies the current image'],
   ['', 'c', 'Copy the reply to this prompt'],
-  ['', 'm', 'Preview images, GIFs, videos, Mermaid and formulas'],
+  ['', 'm', 'Preview code blocks, images, GIFs, videos, SVG, Mermaid and formulas'],
   ['', 'g / G', 'First / last line'],
   ['', 'Ctrl+T', 'Toggle tools, thinking and completed todos'],
   ['', 'Shift+drag', 'Select text'],
   ['', 'q, Esc or F1', 'Return to prompt'],
-  ['Preview', 'y / Y', 'Copy original / current frame · both copy PNG for Mermaid and formulas'],
+  ['Preview', 'y / Y', 'Copy original / current frame · PNG for SVG, Mermaid and formulas'],
   ['', 'c / s', 'Copy path or source / toggle source'],
   ['', 'n / p · q / m', 'Next / previous · return to reading'],
+  ['Tables', 'h/j/k/l · H/L', 'Move by cell · previous / next columns'],
+  ['', 'Enter · w', 'Open or close field · switch wrap mode'],
+  ['', 'y / c', 'Copy field / original code block'],
 ];
 
 export function help(commands, keys = defaultKeys) {

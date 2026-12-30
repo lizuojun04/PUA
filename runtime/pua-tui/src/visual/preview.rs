@@ -2,17 +2,76 @@ use super::{
     Kind, MediaId, State, Status,
     player::{Motion, Player, motion},
 };
-use crate::{graphics::Placement, palette, rich::Lines, viewer::Viewer};
-use crossterm::event::{Event, KeyCode::*, KeyEventKind, MouseEventKind};
-use ratatui::{prelude::*, widgets::Paragraph};
+use crate::{graphics::Placement, palette, rich::Lines, scrollback::Slot, viewer::Viewer};
+use crossterm::event::{Event, KeyCode::*, KeyEvent, KeyEventKind, MouseEventKind};
+use pt_render::{Document, Update};
+use ratatui::prelude::*;
 use serde_json::{Value, json};
 use std::sync::Arc;
 mod copy;
+mod document;
+mod graphic;
+use document::Pane;
+use graphic::Page;
 
 pub struct Preview {
-    id: MediaId,
     index: usize,
-    count: usize,
+    body: Body,
+}
+
+enum Body {
+    Graphic(Box<Graphic>),
+    Document(Box<Pane>),
+}
+
+impl Preview {
+    pub(super) fn document(&self) -> Option<&Document> {
+        match &self.body {
+            Body::Document(p) => p.doc.as_ref(),
+            Body::Graphic(_) => None,
+        }
+    }
+
+    pub(super) fn apply(&mut self, updates: Vec<Update>) -> bool {
+        if let Body::Document(p) = &mut self.body {
+            p.update(|doc| doc.apply(updates))
+        } else {
+            false
+        }
+    }
+
+    pub(super) fn invalidate(&mut self, ids: Vec<MediaId>) {
+        if let Body::Document(p) = &mut self.body {
+            p.update(|doc| doc.invalidate_many(ids));
+        }
+    }
+
+    pub(super) fn trim(
+        &mut self,
+        cache: &mut super::cache::Cache,
+        keep: &mut std::collections::HashSet<MediaId>,
+    ) {
+        if let Body::Document(pane) = &mut self.body {
+            let visible = pane.visible();
+            if let Some(doc) = &mut pane.doc {
+                keep.extend(doc.visible(visible).map(pt_render::Diagram::id));
+                for slot in 0..doc.media().len() {
+                    cache.release_cold(doc, slot, keep);
+                }
+            }
+        }
+    }
+
+    fn player(&mut self) -> Option<&mut Player> {
+        match &mut self.body {
+            Body::Graphic(p) => p.player.as_mut(),
+            Body::Document(_) => None,
+        }
+    }
+}
+
+struct Graphic {
+    id: MediaId,
     kind: Kind,
     source: Arc<str>,
     block_source: Option<Arc<str>>,
@@ -29,52 +88,71 @@ impl State {
         if let Some(index) = self.transcript.media_at(top, self.page) {
             self.select_diagram(index);
         } else {
-            self.notice = "No formula, image or diagram in this conversation".into();
+            self.notice = "No previewable code block, formula or image".into();
         }
     }
 
     pub(super) fn refresh_preview(&mut self) {
-        if let Some(p) = &self.visual.preview {
-            let m = &self.transcript.media[p.index];
-            if self.rows[m.row]
-                .diagrams()
-                .get(m.slot)
-                .is_some_and(|d| p.id != d.id())
-            {
-                self.select_diagram(p.index);
-            }
+        if let Some(Preview {
+            index,
+            body: Body::Graphic(p),
+        }) = &self.visual.preview
+            && let Some(d) = self
+                .transcript
+                .media
+                .get(*index)
+                .and_then(|m| m.diagram(&self.rows))
+            && p.id != d.id()
+        {
+            self.select_diagram(*index);
         }
     }
 
     fn select_diagram(&mut self, index: usize) {
         let item = &self.transcript.media[index];
-        let Some(d) = self.rows[item.row].diagrams().get(item.slot) else {
-            self.visual.reset();
-            return;
+        let body = match item.slot {
+            Slot::Fence(i) => {
+                let Some(embed) = self.rows[item.row]
+                    .doc
+                    .as_ref()
+                    .and_then(|d| d.embeds().get(i))
+                else {
+                    return;
+                };
+                Body::Document(Box::new(Pane::new(embed.clone())))
+            }
+            Slot::Diagram(_) => {
+                let Some(d) = item.diagram(&self.rows) else {
+                    return;
+                };
+                if d.kind() == Kind::Table {
+                    Body::Document(Box::new(Pane::table(d)))
+                } else {
+                    Body::Graphic(Box::new(Graphic {
+                        id: d.id(),
+                        kind: d.kind(),
+                        source: d.request().shared_source(),
+                        block_source: d.snippet().map(|s| s.source),
+                        show_source: false,
+                        image: None,
+                        player: if d.kind() == Kind::Picture {
+                            motion(d.request().source())
+                                .map(|kind| Player::new(kind, d.duration_ms().unwrap_or(0)))
+                        } else {
+                            None
+                        },
+                        text: None,
+                        source_page: None,
+                        scroll: (0, 0),
+                    }))
+                }
+            }
         };
-        self.visual.preview = Some(Preview {
-            id: d.id(),
-            index,
-            count: self.transcript.media.len(),
-            kind: d.kind(),
-            source: d.request().shared_source(),
-            block_source: d.snippet().map(|s| s.source),
-            show_source: false,
-            image: None,
-            player: if d.kind() == Kind::Picture {
-                motion(d.request().source())
-                    .map(|kind| Player::new(kind, d.duration_ms().unwrap_or(0)))
-            } else {
-                None
-            },
-            text: None,
-            source_page: None,
-            scroll: (0, 0),
-        });
+        self.visual.preview = Some(Preview { index, body });
     }
 
     pub fn playback_frame(&mut self, data: Value) {
-        if let Some(player) = self.visual.preview.as_mut().and_then(|p| p.player.as_mut()) {
+        if let Some(player) = self.visual.preview.as_mut().and_then(Preview::player) {
             player.receive(data, self.visual.mode, &mut self.out);
         }
     }
@@ -82,8 +160,8 @@ impl State {
         let active = self
             .visual
             .preview
-            .as_ref()
-            .and_then(|p| p.player.as_ref())
+            .as_mut()
+            .and_then(Preview::player)
             .map(|p| p.request);
         if let Some(id) = self.visual.playing
             && active != Some(id)
@@ -94,10 +172,20 @@ impl State {
         }
     }
     pub fn draw_preview(&mut self, f: &mut Frame) {
-        let p = self.visual.preview.as_ref().unwrap();
-        let (i, n) = (p.index, p.count);
+        let mut preview = self.visual.preview.take().unwrap();
+        let (i, n) = (preview.index, self.transcript.media.len());
+        if let Body::Document(pane) = &mut preview.body {
+            let body = f.area().inner(Margin::new(2, 1));
+            let base = self.head["cwd"].as_str().unwrap_or_default();
+            if let Some((doc, top)) = pane.prepare(&self.transcript.renderer, base, body) {
+                self.draw_embedded(f, body, doc, top);
+            }
+            pane.draw(f, body, (i, n), &self.notice);
+        }
         self.prepare_window(i, n);
-        let p = self.visual.preview.as_mut().unwrap();
+        let Body::Graphic(p) = &mut self.visual.preview.insert(preview).body else {
+            return;
+        };
         if let Some(player) = &mut p.player {
             if player.request == 0 {
                 self.visual.next_image += 1;
@@ -129,9 +217,6 @@ impl State {
             && let Some(slot) = self.visual.window.iter().find(|s| s.id() == p.id)
         {
             match slot.status() {
-                Status::Ready if p.kind == Kind::Table => {
-                    p.text = Some(Page::new(pt_markdown::markdown::tsv(&p.source, usize::MAX)))
-                }
                 Status::Ready => {
                     p.image = slot.viewer().map(Viewer);
                     if let Some(lines) = slot.text() {
@@ -145,212 +230,71 @@ impl State {
                 Status::Pending => {}
             }
         }
-        p.draw(f, &mut self.placements, &self.notice, self.visual.cell);
+        p.draw(
+            f,
+            &mut self.placements,
+            &self.notice,
+            self.visual.cell,
+            (i, n),
+        );
     }
 
     pub fn diagram_event(&mut self, event: &Event) -> bool {
         let Some(p) = &mut self.visual.preview else {
             return false;
         };
-        let key = match event {
-            Event::Key(k) if k.kind != KeyEventKind::Release => k.code,
+        let zoom = matches!(&p.body, Body::Graphic(g) if g.graphic());
+        let input = match event {
+            Event::Key(k) if k.kind != KeyEventKind::Release => *k,
             Event::Mouse(m) if m.kind == MouseEventKind::ScrollUp => {
-                if p.graphic() {
-                    Char('+')
-                } else {
-                    Up
-                }
+                KeyEvent::from(if zoom { Char('+') } else { Up })
             }
             Event::Mouse(m) if m.kind == MouseEventKind::ScrollDown => {
-                if p.graphic() {
-                    Char('-')
-                } else {
-                    Down
-                }
+                KeyEvent::from(if zoom { Char('-') } else { Down })
             }
             _ => return true,
         };
         self.notice.clear();
-        match key {
+        let n = self.transcript.media.len();
+        match input.code {
+            Esc | Char('q') if matches!(&p.body, Body::Document(doc) if doc.detail()) => {
+                if let Body::Document(doc) = &mut p.body {
+                    doc.key(input)
+                }
+            }
             Esc | Char('q' | 'm') | F(1) => {
                 self.visual.preview = None;
                 self.visual.window.clear();
             }
-            Char(' ') if p.player.is_some() => p.player.as_mut().unwrap().toggle(&mut self.out),
-            Char('h' | 'l') if p.player.as_ref().is_some_and(|m| m.kind == Motion::Video) => {
-                p.player.as_mut().unwrap().seek(key == Char('l'))
-            }
             Char(action @ ('c' | 'y' | 'Y')) => self.copy_preview(action),
-            Char('s') if p.kind != Kind::Picture => {
-                p.show_source = !p.show_source;
-                p.scroll = (0, 0);
-            }
-            Char('p' | 'n') if p.count > 1 => {
-                let index = (p.index + if key == Char('p') { p.count - 1 } else { 1 }) % p.count;
+            Char(dir @ ('p' | 'n')) if n > 1 => {
+                let index = (p.index + if dir == 'p' { n - 1 } else { 1 }) % n;
                 self.select_diagram(index);
             }
-            _ if p.graphic() => p.image.as_mut().unwrap().adjust(key),
-            Char('h') | Left => p.scroll.1 = p.scroll.1.saturating_sub(4),
-            Char('l') | Right => p.scroll.1 = p.scroll.1.saturating_add(4),
-            Char('j') | Down => p.scroll.0 = p.scroll.0.saturating_add(1),
-            Char('k') | Up => p.scroll.0 = p.scroll.0.saturating_sub(1),
-            _ => {}
+            key => match &mut p.body {
+                Body::Document(doc) => doc.key(input),
+                Body::Graphic(p) => match key {
+                    Char(' ') if p.player.is_some() => {
+                        p.player.as_mut().unwrap().toggle(&mut self.out)
+                    }
+                    Char('h' | 'l')
+                        if p.player.as_ref().is_some_and(|m| m.kind == Motion::Video) =>
+                    {
+                        p.player.as_mut().unwrap().seek(key == Char('l'))
+                    }
+                    Char('s') if p.kind != Kind::Picture => {
+                        p.show_source = !p.show_source;
+                        p.scroll = (0, 0);
+                    }
+                    _ if p.graphic() => p.image.as_mut().unwrap().adjust(key),
+                    Char('h') | Left => p.scroll.1 = p.scroll.1.saturating_sub(4),
+                    Char('l') | Right => p.scroll.1 = p.scroll.1.saturating_add(4),
+                    Char('j') | Down => p.scroll.0 = p.scroll.0.saturating_add(1),
+                    Char('k') | Up => p.scroll.0 = p.scroll.0.saturating_sub(1),
+                    _ => {}
+                },
+            },
         }
         true
-    }
-}
-
-struct Page {
-    lines: Lines,
-    width: usize,
-}
-
-impl Page {
-    fn new(lines: Lines) -> Self {
-        let width = lines.iter().map(Line::width).max().unwrap_or(0);
-        Self { lines, width }
-    }
-
-    fn paint(&self, f: &mut Frame, area: Rect, scroll: &mut (u16, u16)) {
-        let w = self.width.min(u16::MAX as usize) as u16;
-        let h = self.lines.len().min(u16::MAX as usize) as u16;
-        scroll.0 = scroll.0.min(h.saturating_sub(area.height));
-        scroll.1 = scroll.1.min(w.saturating_sub(area.width));
-        let area = area.inner(Margin::new(
-            area.width.saturating_sub(w) / 2,
-            area.height.saturating_sub(h) / 2,
-        ));
-        let visible = self.lines.iter().skip(scroll.0.into());
-        for (row, line) in area.rows().zip(visible) {
-            if scroll.1 == 0 {
-                f.render_widget(line, row);
-            } else {
-                f.render_widget(Paragraph::new(line.clone()).scroll((0, scroll.1)), row);
-            }
-        }
-    }
-}
-
-impl Preview {
-    fn graphic(&self) -> bool {
-        !self.show_source && self.image.is_some()
-    }
-    pub fn draw(
-        &mut self,
-        f: &mut Frame,
-        placements: &mut Vec<Placement>,
-        notice: &str,
-        cell: pt_markdown::CellSize,
-    ) {
-        let r = f.area();
-        let page = if self.count > 1 {
-            format!(" {}/{}", self.index + 1, self.count)
-        } else {
-            String::new()
-        };
-        let title = match self.kind {
-            Kind::Picture => "Image",
-            Kind::Mermaid => "Mermaid",
-            Kind::Table => "Table",
-            Kind::Inline | Kind::Display => "Formula",
-        };
-        let mut label = Line::from(format!("{title}{page}").fg(palette::AQUA).bold());
-        let mut hints = String::from(if self.kind == Kind::Picture {
-            ""
-        } else if self.show_source {
-            "s preview  "
-        } else {
-            "s source  "
-        });
-        hints.push_str(match self.kind {
-            Kind::Picture => "y original  c path  Y frame  ",
-            Kind::Table => "c copy  ",
-            _ => "y/Y PNG  c source  ",
-        });
-        if self.count > 1 {
-            hints.push_str("p/n switch  ")
-        }
-        if !self.show_source
-            && let Some(image) = &mut self.image
-        {
-            let size = image.canvas(f, r, placements, cell);
-            label.push_span(format!(" · {size}").fg(palette::SAPPHIRE));
-            hints.push_str("+/- zoom  0 fit  1 actual  ");
-        } else {
-            let area = Rect::new(0, 0, r.width, r.height - 1);
-            if self.show_source {
-                let page = self.source_page.get_or_insert_with(|| {
-                    let source = self.block_source.as_ref().unwrap_or(&self.source);
-                    Page::new(
-                        source
-                            .lines()
-                            .map(|line| {
-                                Line::from(if self.block_source.is_some() {
-                                    line.replace('\t', "    ")
-                                } else {
-                                    line.to_owned()
-                                })
-                            })
-                            .collect(),
-                    )
-                });
-                page.paint(f, area, &mut self.scroll);
-            } else if let Some(page) = &self.text {
-                page.paint(f, area, &mut self.scroll);
-            } else {
-                let mut line = area;
-                line.y += line.height / 2;
-                line.height = 1;
-                f.render_widget(
-                    Line::from("Loading…".fg(palette::SUBTEXT0)).centered(),
-                    line,
-                );
-            }
-        }
-        hints.push_str("hjkl pan  q/m back");
-        let width = usize::from(r.width);
-        if label.width() + 3 + hints.len() > width {
-            hints = hints.replace("0 fit  1 actual  ", "");
-        }
-        if label.width() + 3 + hints.len() > width {
-            label = Line::from(format!("{title}{page}").fg(palette::AQUA).bold());
-        }
-        if label.width() + hints.len() + 3 > width {
-            hints = if self.kind == Kind::Picture {
-                String::new()
-            } else {
-                "s  ".into()
-            };
-            hints.push_str(if self.kind == Kind::Table {
-                "c  "
-            } else {
-                "y/c/Y  "
-            });
-            if self.count > 1 {
-                hints.push_str("p/n  ");
-            }
-            if self.graphic() {
-                hints.push_str("+/-  ");
-            }
-            hints.push_str("hjkl  q/m");
-        }
-        if label.width() + 3 + hints.len() > width {
-            label = Line::from(page.trim().to_owned().fg(palette::AQUA).bold());
-        }
-        if label.width() + 3 + hints.len() > width {
-            hints = if self.count > 1 {
-                "p/n  q/m".into()
-            } else {
-                "q/m".into()
-            };
-        }
-        if label.width() > 0 {
-            label.push_span("   ");
-        }
-        label.spans.extend(palette::hint_spans(&hints));
-        if !notice.is_empty() {
-            label = Line::from(notice.fg(palette::AQUA));
-        }
-        f.render_widget(label, Rect::new(0, r.height - 1, r.width, 1));
     }
 }

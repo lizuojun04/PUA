@@ -7,7 +7,7 @@ impl State {
         let media = &self.transcript.media;
         let lookup = |k: usize| {
             let m = media.get(k)?;
-            self.rows[m.row].diagrams().get(m.slot)
+            m.diagram(&self.rows)
         };
         let mut slots = std::mem::take(&mut self.visual.window);
         slots.retain(|s| {
@@ -42,8 +42,7 @@ impl State {
                 }
             }
             self.visual.schedule(
-                media[k].row,
-                true,
+                super::Destination::Window(media[k].row),
                 slot,
                 &mut batch,
                 &mut self.out,

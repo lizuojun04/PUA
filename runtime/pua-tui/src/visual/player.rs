@@ -41,7 +41,7 @@ impl FrameBudget {
     }
 }
 
-pub(super) use pt_markdown::{Motion, motion};
+pub(super) use pt_render::{Motion, motion};
 pub(super) fn time(ms: u64) -> String {
     let s = ms / 1000;
     format!("{:02}:{:02}", s / 60, s % 60)
@@ -133,7 +133,7 @@ impl Player {
         page: &str,
         switch: bool,
         notice: &str,
-        cell: pt_markdown::CellSize,
+        cell: pt_render::CellSize,
     ) {
         let r = f.area();
         if r.height < 5 || r.width < 4 {

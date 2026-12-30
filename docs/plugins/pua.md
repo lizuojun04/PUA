@@ -151,8 +151,8 @@ Linux 默认从 `~/.pua/plugins/` 读取。主题、图标和 Markdown 可以独
 |---|---|
 | `theme` | `base` 选择终端基础主题，Flutter 保留本机 Material 基础样式。`colors` 用 `#RRGGBB` 指定 `h1` 到 `h6`、`bold`、`code`、`link`、`path`、`image`、`text`、`muted`、`accent`、`success`、`error`、`border`、`background`。不设背景色可沿用终端背景。 |
 | `icons` | `agents` 按后端 ID、`sessions` 按 `active`、`running`、`idle` 指定字符。`code` 按语言设置 `glyph` 与 `color`。TUI 合并已启用的图标包，当前主题包优先。Flutter 单独选择一个图标包。 |
-| `markdown.fences` | 按代码围栏语言分派到 `code`、`code:python` 等语言、`table`、`math`、`mermaid` 或 `render:<名称>`。表格用制表符分列。 |
-| `markdown.callouts` | TUI 提示块，可按标记设置 `title`、`icon`、`color`、`quote`。例如 `{"sample":{"title":"样例","color":"#74D6C1"}}` 对应引用开头的 `[!SAMPLE]`。详见 [pt-markdown 提示块](https://github.com/lizuojun04/pt-markdown#callouts)。 |
+| `markdown.fences` | 按代码围栏语言分派到 `code`、`code:python` 等语言、`table`、`math`、`mermaid` 或 `render:<名称>`。表格用制表符分列。TUI 还支持 `svg`。 |
+| `markdown.callouts` | TUI 提示块，可按标记设置 `title`、`icon`、`color`、`quote`。例如 `{"sample":{"title":"样例","color":"#74D6C1"}}` 对应引用开头的 `[!SAMPLE]`。详见 [pt-render 提示块](https://github.com/lizuojun04/pt-render#callouts)。 |
 | `markdown.renderers` | 自定义有名模板，`target` 必须是内置渲染目标。`line` 逐行转换，`header`、`footer` 和字面分隔符 `split` 可省略。 |
 
 模板中 `$0` 为原行，`$1` 到 `$9` 为分隔后的字段，缺失字段为空。不设分隔符时 `$1` 是整行。`$$` 输出一个美元符号。替换只执行一遍。客户端不执行脚本，也不把模板生成的展示内容写回会话。复制代码保留原文。

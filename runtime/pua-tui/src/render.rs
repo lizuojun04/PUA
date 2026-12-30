@@ -196,7 +196,7 @@ impl State {
             self.transcript.invalidate();
         }
         self.draw_frame(f);
-        if self.visual.mode == pt_markdown::Mode::Mono {
+        if self.visual.mode == pt_render::Mode::Mono {
             let area = f.area();
             crate::graphics::monochrome(f.buffer_mut(), area);
         } else {
@@ -587,7 +587,7 @@ impl State {
                     [
                         "[/] prompt · Enter actions · c reply · C prompt · i images · {/} block · y code · m preview · b/f page · q back",
                         "[/] prompt · {/} block · y code · Enter actions · m preview · b/f page · q back",
-                        "[/] · {/} block · y code · m preview · b/f · q back",
+                        "[/] · {/} · y code · m preview · b/f page · q back",
                         "{/} · y code · m preview · q back",
                     ]
                 } else {
@@ -745,11 +745,17 @@ impl State {
                 Vec::new()
             };
             if m.data["detailMarkdown"] == true {
-                lines.extend(self.transcript.renderer.render_text(
-                    &content,
-                    width,
-                    self.head["cwd"].as_str().unwrap_or_default(),
-                ));
+                lines.extend(
+                    self.transcript
+                        .renderer
+                        .clone()
+                        .with_preview_key("")
+                        .render_text(
+                            &content,
+                            width,
+                            self.head["cwd"].as_str().unwrap_or_default(),
+                        ),
+                );
             } else {
                 lines.extend(
                     content

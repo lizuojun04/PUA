@@ -3058,6 +3058,10 @@ fn markdown_frame_costs() {
             screen.draw(|f| chat.draw(f)).unwrap();
         };
         draw(&mut chat);
+        sample(&format!("status({history},{code})"), |i| {
+            chat.head["status"] = json!(if i % 2 == 0 { "Idle" } else { "Working" });
+            draw(&mut chat);
+        });
         sample(&format!("stream({history},{code})"), |_| {
             chat.receive(json!({"edits":[[history,{"append":" word"}]]}))
                 .unwrap();
@@ -3102,4 +3106,79 @@ fn slash_sources_are_fixed_width_and_not_part_of_input() {
     s.draft.edit = crate::editor::Edit::new("$sk".into());
     let skill = rows(&screen(&mut s, 80, 22));
     assert!(skill.contains("› $skill"), "{skill}");
+}
+
+#[test]
+#[ignore = "release timing, run with --ignored --nocapture --test-threads=1"]
+fn markdown_history_costs() {
+    use std::{hint::black_box, time::Instant};
+    let mut s = State::default();
+    let rows: Vec<_> = (0..4000)
+        .flat_map(|i| {
+            [
+                json!({"kind":"user","text":format!("request {i}")}),
+                json!({"kind":"assistant","text":"## Results\n\n**answer** $x^2$"}),
+            ]
+        })
+        .collect();
+    s.receive(json!({"head":{"id":"history","session":true},"commands":[],"rows":rows}))
+        .unwrap();
+    let mut reading = None;
+    let mut lookup = Vec::new();
+    let mut toggle = Vec::new();
+    for i in 0..65 {
+        let start = Instant::now();
+        let height = s
+            .transcript
+            .layout(&mut s.rows, "", 116, false, i % 2 == 1, &mut reading);
+        let time = start.elapsed();
+        let start = Instant::now();
+        for j in 0..100 {
+            let top = (i * 100 + j) * 997 % height;
+            black_box(s.transcript.media_at(top, 30).unwrap());
+        }
+        if i >= 4 {
+            toggle.push(time.as_nanos());
+            lookup.push(start.elapsed().as_nanos() / 100);
+        }
+    }
+    for (label, mut samples) in [("busy layout", toggle), ("preview lookup", lookup)] {
+        samples.sort_unstable();
+        eprintln!("{label}: median {} ns, p95 {} ns", samples[30], samples[57]);
+    }
+}
+
+#[test]
+fn busy_changes_relayout_only_the_groups_whose_fold_depends_on_status() {
+    let mut s = home();
+    s.receive(
+        json!({"head":{"session":true,"id":"a","status":"Idle"},"commands":[],"rows":[
+            {"kind":"assistant","text":"~~~json\n{}\n~~~"},
+            {"kind":"tool","name":"search","text":"search"},
+            {"kind":"assistant","text":"progress"},
+            {"kind":"tool","name":"fetch","text":"fetch","done":true}
+        ]}),
+    )
+    .unwrap();
+    for status in ["Idle", "Working", "Idle", "Working"] {
+        s.head["status"] = json!(status);
+        let page = rows(&screen(&mut s, 110, 48));
+        assert_eq!(
+            page.contains("search · running"),
+            status == "Working",
+            "{page}"
+        );
+        assert_eq!(page.contains("fetch · done"), status == "Working", "{page}");
+        assert_eq!(s.transcript.media.len(), 1);
+    }
+    s.receive(
+        json!({"edits":[[1,{"kind":"tool","name":"search","text":"search","done":true}],
+        [4,{"kind":"assistant","text":"finished"}]]}),
+    )
+    .unwrap();
+    for status in ["Working", "Idle", "Working"] {
+        s.head["status"] = json!(status);
+        let page = rows(&screen(&mut s, 110, 48));
+        assert_eq!(page.matches("1 tool call").count(), 2, "{page}");
+    }
 }

@@ -1,9 +1,9 @@
 use crate::palette;
 use base64::{Engine, engine::general_purpose::STANDARD};
-pub use pt_markdown::markdown::{
+pub use pt_render::layout::{
     Lines, clean, code, framed_block, half_blocks, text_tables, wrap, wrap_indented,
 };
-use pt_markdown::{Diagram, Document, Renderer, Snippet};
+use pt_render::{Diagram, Document, Renderer, Snippet};
 use ratatui::{prelude::*, style::Stylize};
 use serde::Deserialize;
 #[cfg(test)]
@@ -351,7 +351,10 @@ impl Row {
             return self.lines(width, false);
         }
         if self.cache.as_ref().is_none_or(|(w, _, _)| *w != width) {
-            let mut lines = renderer.render_text(&self.text, width, cwd);
+            let mut lines = renderer
+                .clone()
+                .with_preview_key("")
+                .render_text(&self.text, width, cwd);
             gap(&mut lines);
             self.cache = Some((width, false, lines));
         }

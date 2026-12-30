@@ -125,7 +125,7 @@ mod tests {
         assert_eq!(plugins.sessions["active"], "A");
         assert_eq!(plugins.sessions.len(), 1);
         assert!(plugins.agents.is_empty());
-        let theme = pt_markdown::Plugins::new(&packs, "b");
+        let theme = pt_render::Plugins::new(&packs, "b");
         assert_eq!(theme.base_theme(), "tide");
         assert_eq!(theme.color_override(Color::Reset, "x"), None);
         let mut buffer = Buffer::empty(Rect::new(0, 0, 1, 1));

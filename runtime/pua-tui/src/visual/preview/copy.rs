@@ -1,7 +1,7 @@
-use super::{Kind, State};
+use super::{Body, Kind, State};
 use crate::visual::wake;
 use base64::{Engine, engine::general_purpose::STANDARD};
-use pt_markdown::{
+use pt_render::{
     Motion,
     clipboard::{CopyAction, Payload},
 };
@@ -12,11 +12,25 @@ impl State {
     pub(super) fn copy_preview(&mut self, key: char) {
         let p = self.visual.preview.as_ref().unwrap();
         let draft = self.head["id"].clone();
-        if key == 'c' || p.kind == Kind::Table {
+        let index = p.index;
+        let p = match &p.body {
+            Body::Document(doc) => {
+                self.visual.copying = None;
+                if let Some(text) = doc.copy(key) {
+                    self.out
+                        .push(json!({"action":"copyBlock","draft":draft,"text":&*text}));
+                } else {
+                    self.notice = "No field".into();
+                }
+                return;
+            }
+            Body::Graphic(p) => p,
+        };
+        if key == 'c' {
             self.visual.copying = None;
             let event = if p.kind == Kind::Picture {
                 json!({"action":"copyMedia","op":"path","draft":draft,"url":&*p.source})
-            } else if p.block_source.is_some() || matches!(p.kind, Kind::Mermaid | Kind::Table) {
+            } else if p.block_source.is_some() || matches!(p.kind, Kind::Mermaid | Kind::Svg) {
                 let source = p.block_source.as_ref().unwrap_or(&p.source);
                 json!({"action":"copyBlock","draft":draft,"text":&**source})
             } else {
@@ -26,7 +40,7 @@ impl State {
             return;
         }
 
-        let Some(item) = self.transcript.media.get(p.index) else {
+        let Some(item) = self.transcript.media.get(index) else {
             return;
         };
         let Some(diagram) = self
@@ -34,12 +48,7 @@ impl State {
             .window
             .iter()
             .find(|d| d.id() == p.id)
-            .or_else(|| {
-                self.rows[item.row]
-                    .diagrams()
-                    .get(item.slot)
-                    .filter(|d| d.id() == p.id)
-            })
+            .or_else(|| item.diagram(&self.rows).filter(|d| d.id() == p.id))
         else {
             return;
         };
@@ -95,6 +104,7 @@ impl State {
                     let filename = match diagram.kind() {
                         Kind::Picture => "frame.png",
                         Kind::Mermaid => "mermaid.png",
+                        Kind::Svg => "svg.png",
                         _ => "formula.png",
                     };
                     Ok(json!({"action":"copyMedia","op":"png","draft":draft,

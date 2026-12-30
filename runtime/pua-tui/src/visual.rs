@@ -8,7 +8,7 @@ mod window;
 
 use crate::state::State;
 use base64::{Engine, engine::general_purpose::STANDARD};
-use pt_markdown::{CellSize, Diagram, Kind, MediaId, Mode, Request, Status, Update};
+use pt_render::{CellSize, Diagram, Document, Kind, MediaId, Mode, Request, Status, Update};
 use ratatui::prelude::*;
 use serde_json::{Value, json};
 use std::{
@@ -24,10 +24,16 @@ fn wake(fd: &Option<Arc<OwnedFd>>) {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Destination {
+    Row(usize),
+    Window(usize),
+    Embedded,
+}
+
 struct Target {
-    row: usize,
+    dest: Destination,
     id: MediaId,
-    preview: bool,
     key: cache::Key,
 }
 
@@ -63,12 +69,10 @@ impl Session {
     }
 
     pub fn prepend(&mut self, count: usize) {
-        for (_, t) in &mut self.pending {
-            t.row += count;
-        }
-        if let Some(job) = &mut self.job {
-            for t in &mut job.targets {
-                t.row += count;
+        let pending = self.pending.iter_mut().map(|(_, t)| t);
+        for t in pending.chain(self.job.iter_mut().flat_map(|j| &mut j.targets)) {
+            if let Destination::Row(row) | Destination::Window(row) = &mut t.dest {
+                *row += count;
             }
         }
     }
@@ -80,10 +84,23 @@ impl Session {
         self.pending.clear();
     }
 
+    fn restore(&mut self, doc: &mut Document, range: Range<usize>) -> bool {
+        let updates: Vec<_> = doc
+            .visible(range)
+            .filter_map(|d| {
+                let update = self.cache.rendered(&self.cache.diagram_key(d))?;
+                if d.status() != Status::Pending {
+                    return None;
+                }
+                update.reuse(&d.request())
+            })
+            .collect();
+        !updates.is_empty() && doc.apply(updates)
+    }
+
     fn schedule(
         &mut self,
-        row: usize,
-        preview: bool,
+        dest: Destination,
         d: &Diagram,
         batch: &mut Batch,
         out: &mut Vec<Value>,
@@ -93,10 +110,9 @@ impl Session {
             return;
         }
         let target = Target {
-            row,
+            dest,
             id: d.id(),
             key: self.cache.diagram_key(d),
-            preview,
         };
         if batch.iter().any(|(t, _, _)| t.key == target.key)
             || self.pending.iter().any(|(_, t)| t.key == target.key)
@@ -109,7 +125,14 @@ impl Session {
         }
         let request = d.request();
         if d.kind() == Kind::Picture && !self.cache.has_download(&target.key) {
-            if !preview || self.pending.iter().filter(|(_, t)| t.preview).count() < 3 {
+            if matches!(dest, Destination::Row(_))
+                || self
+                    .pending
+                    .iter()
+                    .filter(|(_, t)| !matches!(t.dest, Destination::Row(_)))
+                    .count()
+                    < 3
+            {
                 self.next_image += 1;
                 out.push(json!({
                     "action":"markdownImage", "draft":draft,
@@ -127,7 +150,7 @@ impl Session {
         if batch.is_empty() {
             return;
         }
-        let measure = !batch[0].0.preview;
+        let measure = !matches!(batch[0].0.dest, Destination::Window(_));
         let (targets, work): (Vec<_>, Vec<_>) =
             batch.into_iter().map(|(t, r, d)| (t, (r, d))).unzip();
         let completion = self.completion.clone();
@@ -170,7 +193,12 @@ fn visible(top: isize, height: usize) -> Range<usize> {
 
 impl State {
     fn current_request(&self, t: &Target) -> Option<Request> {
-        self.rows.get(t.row)?.doc.as_ref()?.request(t.id)
+        match t.dest {
+            Destination::Window(i) | Destination::Row(i) => {
+                self.rows.get(i)?.doc.as_ref()?.request(t.id)
+            }
+            Destination::Embedded => self.visual.preview.as_ref()?.document()?.request(t.id),
+        }
     }
 
     pub fn markdown_image(&mut self, mut result: Value) {
@@ -185,11 +213,11 @@ impl State {
         };
         if let (Some(w), Some(h)) = (result["width"].as_u64(), result["height"].as_u64()) {
             let target = &self.visual.pending[pos].1;
-            if !target.preview
+            if !matches!(target.dest, Destination::Window(_))
                 && let Some(req) = self.current_request(target)
                 && let Some(size) = req.dimensions(w as u32, h as u32)
             {
-                self.update_media(target.row, vec![size]);
+                self.update_media(target.dest, vec![size]);
             }
             return;
         }
@@ -206,8 +234,8 @@ impl State {
         } else {
             let error = request.failed(picture::failure(&result["error"]));
             self.accept(&target, &error);
-            if !target.preview {
-                self.update_media(target.row, vec![error]);
+            if !matches!(target.dest, Destination::Window(_)) {
+                self.update_media(target.dest, vec![error]);
             }
         }
     }
@@ -219,14 +247,26 @@ impl State {
         self.visual.cache.store_art(target.key.clone(), update);
     }
 
-    fn update_media(&mut self, row: usize, updates: Vec<Update>) -> bool {
-        if let Some(doc) = self.rows.get_mut(row).and_then(|r| r.doc.as_mut())
-            && doc.apply(updates)
-        {
-            self.transcript.invalidate_from(row);
-            return true;
+    fn update_media(&mut self, dest: Destination, updates: Vec<Update>) -> bool {
+        match dest {
+            Destination::Embedded => self
+                .visual
+                .preview
+                .as_mut()
+                .is_some_and(|p| p.apply(updates)),
+            Destination::Row(row) => {
+                let changed = self
+                    .rows
+                    .get_mut(row)
+                    .and_then(|r| r.doc.as_mut())
+                    .is_some_and(|d| d.apply(updates));
+                if changed {
+                    self.transcript.invalidate_from(row);
+                }
+                changed
+            }
+            Destination::Window(_) => false,
         }
-        false
     }
 
     pub fn finish_diagram(&mut self) -> bool {
@@ -236,13 +276,13 @@ impl State {
         let Some(job) = &self.visual.job else {
             return false;
         };
-        let row = job.targets[0].row;
+        let dest = job.targets[0].dest;
         let mut batch = Vec::new();
         loop {
             match job.sizes.try_recv() {
                 Ok(size) => batch.push(size),
                 Err(mpsc::TryRecvError::Empty) => {
-                    return !batch.is_empty() && self.update_media(row, batch);
+                    return !batch.is_empty() && self.update_media(dest, batch);
                 }
                 Err(mpsc::TryRecvError::Disconnected) => break,
             }
@@ -261,13 +301,13 @@ impl State {
             };
             let update = answer.unwrap_or_else(|| req.failed("[Render failed]"));
             self.accept(&target, &update);
-            if !target.preview {
-                debug_assert_eq!(row, target.row);
+            if !matches!(target.dest, Destination::Window(_)) {
+                debug_assert_eq!(dest, target.dest);
                 batch.push(update);
             }
         }
         if !batch.is_empty() {
-            self.update_media(row, batch);
+            self.update_media(dest, batch);
         }
         true
     }
@@ -278,18 +318,7 @@ impl State {
             let row = &mut self.rows[i];
             let top = top + row.prefix() as isize;
             let Some(doc) = &mut row.doc else { continue };
-            let cache = &mut self.visual.cache;
-            let updates: Vec<_> = doc
-                .visible(visible(top, height))
-                .filter_map(|d| {
-                    let update = cache.rendered(&cache.diagram_key(d))?;
-                    if d.status() != Status::Pending {
-                        return None;
-                    }
-                    update.reuse(&d.request())
-                })
-                .collect();
-            if !updates.is_empty() && doc.apply(updates) {
+            if self.visual.restore(doc, visible(top, height)) {
                 dirty.get_or_insert(i);
             }
         }
@@ -316,40 +345,69 @@ impl State {
                 }
             }
         }
+        if let Some(preview) = &mut self.visual.preview {
+            preview.trim(cache, &mut keep);
+        }
         for item in &self.transcript.media {
-            let Some(doc) = &mut self.rows[item.row].doc else {
-                continue;
-            };
-            let Some(d) = doc.media().get(item.slot) else {
-                continue;
-            };
-            if d.kind() == Kind::Table
-                || d.status() != Status::Ready
-                || cache.contains(&cache.diagram_key(d))
+            if let crate::scrollback::Slot::Diagram(slot) = item.slot
+                && let Some(doc) = &mut self.rows[item.row].doc
             {
-                continue;
-            }
-            if keep.contains(&d.id()) {
-                cache.trimmed = true;
-            } else {
-                doc.release(d.id());
+                cache.release_cold(doc, slot, &keep);
             }
         }
     }
 
+    fn draw_embedded(&mut self, f: &mut Frame, body: Rect, doc: &mut Document, top: &mut usize) {
+        let height = usize::from(body.height);
+        let pin = doc.anchor(*top);
+        if self.visual.restore(doc, *top..*top + height) {
+            *top = doc.locate(pin).min(doc.height().saturating_sub(height));
+        }
+        // PUA applies its theme once, after drawing the complete frame.
+        for (row, line) in body.rows().zip(doc.lines().iter().skip(*top)) {
+            f.render_widget(line, row);
+        }
+        let mut frame = MediaFrame {
+            session: &mut self.visual,
+            out: &mut self.out,
+            draft: &self.head["id"],
+            placements: &mut self.placements,
+        };
+        frame.paint(f, body, Destination::Embedded, doc, -(*top as isize));
+    }
+
     pub fn draw_diagrams(&mut self, f: &mut Frame, rect: Rect, start: usize) {
         let height = rect.height.into();
+        let mut frame = MediaFrame {
+            session: &mut self.visual,
+            out: &mut self.out,
+            draft: &self.head["id"],
+            placements: &mut self.placements,
+        };
         for (i, top) in self.transcript.visible_rows(start, height) {
             let row = &self.rows[i];
             let Some(doc) = &row.doc else { continue };
             let top = top + row.prefix() as isize;
-            let mut batch = Vec::new();
-            for d in doc.visible(visible(top, height)) {
-                self.visual
-                    .schedule(i, false, d, &mut batch, &mut self.out, &self.head["id"]);
-                d.paint(f, rect, top, &mut self.placements);
-            }
-            self.visual.start_job(batch);
+            frame.paint(f, rect, Destination::Row(i), doc, top);
         }
+    }
+}
+
+struct MediaFrame<'a> {
+    session: &'a mut Session,
+    out: &'a mut Vec<Value>,
+    draft: &'a Value,
+    placements: &'a mut Vec<crate::graphics::Placement>,
+}
+
+impl MediaFrame<'_> {
+    fn paint(&mut self, f: &mut Frame, rect: Rect, dest: Destination, doc: &Document, top: isize) {
+        let mut batch = Vec::new();
+        for d in doc.visible(visible(top, rect.height.into())) {
+            self.session
+                .schedule(dest, d, &mut batch, self.out, self.draft);
+            d.paint(f, rect, top, self.placements);
+        }
+        self.session.start_job(batch);
     }
 }

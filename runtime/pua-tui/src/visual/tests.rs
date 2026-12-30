@@ -1,10 +1,12 @@
 mod copy;
 mod cycle;
+mod documents;
 mod fences;
 mod reuse;
 use super::*;
+use crate::scrollback::Slot;
 use crate::{palette, rich};
-use pt_markdown::Renderer;
+use pt_render::Renderer;
 
 fn pending(s: &State, i: usize) -> Option<u64> {
     s.visual
@@ -51,8 +53,10 @@ fn visible(s: &State) -> Vec<(usize, usize)> {
         .media
         .iter()
         .filter(|m| m.start < top + s.page && m.end > top)
-        .filter(|m| matches!(s.rows[m.row].diagrams()[m.slot].status(), Status::Ready))
-        .map(|m| (m.row, m.slot))
+        .filter_map(|m| match m.slot {
+            Slot::Diagram(i) if m.diagram(&s.rows)?.status() == Status::Ready => Some((m.row, i)),
+            _ => None,
+        })
         .collect()
 }
 
@@ -476,7 +480,7 @@ fn markdown_images_load_once_and_ignore_stale_frames() {
         .unwrap();
     let data = STANDARD.encode(bytes.into_inner());
     assert_eq!(
-        pt_markdown::preview::Viewer::image_base64(data.clone(), Mode::Kitty)
+        pt_render::preview::Viewer::image_base64(data.clone(), Mode::Kitty)
             .unwrap()
             .dimensions(),
         (16, 8)

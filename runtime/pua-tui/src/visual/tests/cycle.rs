@@ -241,7 +241,10 @@ fn linked_original_keeps_punctuation_and_only_equal_web_previews_collapse() {
                     !frame.contains("[Image") && !frame.contains("Loading…"),
                     "{frame}"
                 );
-                assert_eq!(s.transcript.media[0].slot, usize::from(case == "missing"));
+                assert_eq!(
+                    s.transcript.media[0].slot,
+                    Slot::Diagram(usize::from(case == "missing"))
+                );
                 assert!(requests(&mut s).is_empty());
             }
         }
@@ -267,7 +270,7 @@ fn web_previews_only_collapse_with_their_own_original() {
     for width in [100, 52] {
         let frame = render_size(&mut s, width, 128);
         let slots: Vec<_> = s.transcript.media.iter().map(|m| m.slot).collect();
-        assert_eq!(slots, [0, 3, 4, 5], "{frame}");
+        assert_eq!(slots, [0, 3, 4, 5].map(Slot::Diagram), "{frame}");
         assert!(!frame.contains("[Image not found]"));
         assert!(requests(&mut s).is_empty());
     }
@@ -393,4 +396,41 @@ fn movie_controls_follow_the_current_item_and_drop_late_frames() {
     s.sync_playback();
     assert!(s.visual.preview.is_none());
     assert_eq!(s.out.iter().filter(|m| m["op"] == "stop").count(), 2);
+}
+
+#[test]
+fn nested_html_media_use_the_session_transport_and_ignore_retired_previews() {
+    let mut s = chat("~~~html\n<img src='assets/lake.png'>\n~~~\n\n~~~json\n{}\n~~~");
+    s.visual.mode = Mode::Kitty;
+    screen(&mut s, 90, 44);
+    assert!(requests(&mut s).is_empty());
+    press(&mut s, F(1));
+    press(&mut s, Char('m'));
+    screen(&mut s, 90, 44);
+    let reads = requests(&mut s);
+    assert_eq!(reads.len(), 1);
+    assert_eq!(reads[0].0, "assets/lake.png");
+    press(&mut s, Char('n'));
+    answer(&mut s, reads[0].1);
+    assert!(rendered(&mut s, 90).contains("JSON"));
+    assert!(s.placements.is_empty());
+    press(&mut s, Char('p'));
+    screen(&mut s, 90, 44);
+    let id = requests(&mut s)[0].1;
+    s.receive(json!({"markdownImage":{"draft":"one","request":id,"width":16,"height":8}}))
+        .unwrap();
+    answer(&mut s, id);
+    rendered(&mut s, 90);
+    assert_eq!(s.placements.len(), 1);
+    press(&mut s, Char('s'));
+    assert!(rendered(&mut s, 90).contains("<img"));
+    assert!(s.placements.is_empty());
+    press(&mut s, Char('s'));
+    rendered(&mut s, 96);
+    assert_eq!(s.placements.len(), 1);
+    assert!(requests(&mut s).is_empty());
+    s.receive(json!({"mediaChanges":{"draft":"one","paths":["assets/lake.png"]}}))
+        .unwrap();
+    screen(&mut s, 96, 44);
+    assert_eq!(requests(&mut s).len(), 1);
 }

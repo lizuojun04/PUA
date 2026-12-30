@@ -1,5 +1,5 @@
 use percent_encoding::{NON_ALPHANUMERIC, percent_encode};
-use pt_markdown::{
+use pt_render::{
     Mode, Renderer,
     clipboard::{CopyAction, Payload},
 };

@@ -33,7 +33,7 @@ pub struct Menu {
     pub vim: bool,
 }
 impl Menu {
-    fn set_view(&mut self, value: Value, mode: pt_markdown::Mode) -> serde_json::Result<()> {
+    fn set_view(&mut self, value: Value, mode: pt_render::Mode) -> serde_json::Result<()> {
         let mut row: Row = serde_json::from_value(value)?;
         if row.kind == "assistant" {
             row.kind = "markdown".into();
@@ -222,7 +222,7 @@ impl State {
                 }
                 let selected = h["theme"].as_str().unwrap_or_default();
                 self.icons = crate::palette::Icons::resolve(&self.plugins, selected);
-                let plugins = pt_markdown::Plugins::new(&self.plugins, selected);
+                let plugins = pt_render::Plugins::new(&self.plugins, selected);
                 if self.transcript.renderer.plugins() != &plugins {
                     self.transcript.renderer =
                         self.transcript.renderer.clone().with_plugins(plugins);
@@ -243,9 +243,11 @@ impl State {
             if h["id"] != self.head["id"] || h["stopTarget"] != self.head["stopTarget"] {
                 self.interrupt = None;
             }
-            if !self.head.is_null() && h["id"] != self.head["id"] {
+            if h["id"] != self.head["id"] || h["cwd"] != self.head["cwd"] {
                 self.history.clear();
                 self.visual.reset();
+            }
+            if !self.head.is_null() && h["id"] != self.head["id"] {
                 self.transcript.clear_block();
                 self.reading = false;
                 self.skill_dismissed = false;

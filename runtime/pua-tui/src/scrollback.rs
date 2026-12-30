@@ -20,6 +20,14 @@ enum Entry {
     ToolGap(usize),
 }
 
+impl Entry {
+    fn row(&self) -> usize {
+        match *self {
+            Self::Text(row, _) | Self::ToolGap(row) | Self::Tools { first: row, .. } => row,
+        }
+    }
+}
+
 struct Block {
     id: (usize, usize),
     source: std::sync::Arc<str>,
@@ -33,23 +41,69 @@ impl Block {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Slot {
+    Diagram(usize),
+    Fence(usize),
+}
+
 pub struct Media {
     pub row: usize,
-    pub slot: usize,
+    pub slot: Slot,
     pub start: usize,
     pub end: usize,
+}
+
+impl Media {
+    pub fn diagram<'a>(&self, rows: &'a [Row]) -> Option<&'a pt_render::Diagram> {
+        let Slot::Diagram(i) = self.slot else {
+            return None;
+        };
+        rows.get(self.row)?.diagrams().get(i)
+    }
+
+    fn collect(items: &mut Vec<Self>, row: usize, base: usize, doc: &pt_render::Document) {
+        let mut push = |slot, lines: std::ops::Range<usize>| {
+            items.push(Self {
+                row,
+                slot,
+                start: base + lines.start,
+                end: base + lines.end.max(lines.start + 1),
+            });
+        };
+        let mut fences = doc
+            .embeds()
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.presentation() != pt_render::Presentation::Html)
+            .peekable();
+        // Preserve source order inside tables even when image heights differ.
+        for (slot, d) in doc.media().iter().enumerate() {
+            let Some(lines) = d.lines_in_row() else {
+                continue;
+            };
+            while let Some((i, e)) = fences.next_if(|(_, e)| e.lines.start <= lines.start) {
+                push(Slot::Fence(i), e.lines.clone());
+            }
+            push(Slot::Diagram(slot), lines);
+        }
+        for (i, e) in fences {
+            push(Slot::Fence(i), e.lines.clone());
+        }
+    }
 }
 
 #[derive(Default)]
 pub struct Transcript {
     width: usize,
     dirty: Option<usize>,
-    pub renderer: pt_markdown::Renderer,
+    pub renderer: pt_render::Renderer,
     prepended: usize,
-    pin: Option<(usize, pt_markdown::Anchor)>,
+    pin: Option<(usize, pt_render::Anchor)>,
     cwd: String,
     expanded: bool,
     working: bool,
+    live_group: Option<usize>,
     lines: Vec<Entry>,
     prompts: Vec<usize>,
     blocks: Vec<Block>,
@@ -63,6 +117,7 @@ impl Transcript {
         self.lines.clear();
         self.prepended = 0;
         self.dirty = None;
+        self.live_group = None;
         self.pin = None;
         self.width = 0;
         self.prompts.clear();
@@ -123,15 +178,35 @@ impl Transcript {
     }
 
     pub fn media_at(&self, top: usize, page: usize) -> Option<usize> {
-        let next = self.prompt(top, true).unwrap_or(self.lines.len());
-        let start = self
-            .prompts
-            .iter()
-            .rev()
-            .find(|&&p| p <= top)
-            .copied()
-            .unwrap_or(0);
-        self.media
+        if self.media.is_empty() {
+            return None;
+        }
+        if let Some(selected) = self.selected {
+            let block = &self.blocks[selected];
+            let first = self.media.partition_point(|m| m.row < block.id.0);
+            if let Some(offset) = self.media[first..]
+                .iter()
+                .take_while(|m| m.row == block.id.0)
+                .position(|m| m.start < block.end && m.end > block.start)
+            {
+                return Some(first + offset);
+            }
+        }
+        let split = self.prompts.partition_point(|&p| p <= top);
+        let start = self.prompts[..split].last().copied().unwrap_or(0);
+        let next = self.prompts.get(split).copied().unwrap_or(self.lines.len());
+        // Only the nearest nonempty message on each side can win.
+        let row = self.lines.get(top).map_or(usize::MAX, Entry::row);
+        let before = self.media.partition_point(|m| m.row < row);
+        let after = self.media.partition_point(|m| m.row <= row);
+        let first = self.media[..before].last().map_or(before, |m| {
+            self.media[..before].partition_point(|v| v.row < m.row)
+        });
+        let last = after
+            + self.media.get(after).map_or(0, |m| {
+                self.media[after..].partition_point(|v| v.row == m.row)
+            });
+        self.media[first..last]
             .iter()
             .enumerate()
             .min_by_key(|(_, m)| {
@@ -140,7 +215,7 @@ impl Transcript {
                 let distance = m.start.saturating_sub(top) + (top + 1).saturating_sub(m.end);
                 (!visible, !visible && !in_reply, distance)
             })
-            .map(|(index, _)| index)
+            .map(|(index, _)| first + index)
     }
 
     pub fn prompt(&self, top: usize, next: bool) -> Option<usize> {
@@ -162,9 +237,8 @@ impl Transcript {
     }
 
     pub fn row_start(&self, row: usize) -> Option<usize> {
-        self.lines
-            .iter()
-            .rposition(|entry| matches!(entry, Entry::Text(i, 0) if *i == row))
+        let i = self.lines.partition_point(|e| e.row() < row);
+        matches!(self.lines.get(i), Some(Entry::Text(n, 0)) if *n == row).then_some(i)
     }
 
     pub fn prepend(&mut self, count: usize) {
@@ -213,16 +287,20 @@ impl Transcript {
             self.invalidate();
         }
         let reflow = self.width != width || self.expanded != expanded;
-        if self.dirty.is_some() || reflow || self.working != working {
-            let mut i = self.dirty.take().unwrap_or(0);
-            if reflow || self.working != working {
-                i = 0;
+        if self.working != working {
+            self.working = working;
+            if let Some(first) = self.live_group {
+                self.invalidate_from(first);
             }
+        }
+        if self.dirty.is_some() || reflow {
+            let mut i = if reflow { 0 } else { self.dirty.unwrap() };
+            self.dirty = None;
             // An append can change the fold boundary of the preceding activity.
             while i > 0 && rows[i - 1].is_activity() {
                 i -= 1;
             }
-            self.working = working;
+            self.live_group = self.live_group.filter(|&first| first < i);
             let added = std::mem::take(&mut self.prepended);
             let pin = self
                 .pin
@@ -235,10 +313,7 @@ impl Transcript {
                 reading.is_some_and(|i| matches!(self.lines.get(i), Some(Entry::ToolGap(_))));
             self.width = width;
             self.expanded = expanded;
-            let keep = self.lines.partition_point(|entry| match entry {
-                Entry::Text(row, _) | Entry::ToolGap(row) => *row < i,
-                Entry::Tools { first, .. } => *first < i,
-            });
+            let keep = self.lines.partition_point(|entry| entry.row() < i);
             self.lines.truncate(keep);
             self.prompts
                 .truncate(self.prompts.partition_point(|&line| line < keep));
@@ -271,6 +346,10 @@ impl Transcript {
                             live = Some(tail);
                         }
                         i += 1;
+                    }
+                    // Only unfinished tools and trailing activity depend on the busy flag.
+                    if live.is_some() || (i == rows.len() && tail < i) {
+                        self.live_group.get_or_insert(first);
                     }
                     let fold_end = if working {
                         live.unwrap_or(if i == rows.len() { tail } else { i })
@@ -326,15 +405,8 @@ impl Transcript {
                     self.prompts.push(self.lines.len());
                 }
                 let base = self.lines.len() + row.prefix();
-                for (slot, diagram) in row.diagrams().iter().enumerate() {
-                    if let Some(lines) = diagram.lines_in_row() {
-                        self.media.push(Media {
-                            row: i,
-                            slot,
-                            start: base + lines.start,
-                            end: base + lines.end,
-                        });
-                    }
+                if let Some(doc) = &row.doc {
+                    Media::collect(&mut self.media, i, base, doc);
                 }
                 for (n, snippet) in row.snippets().iter().enumerate() {
                     let start = base + snippet.lines.start;
