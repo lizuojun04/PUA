@@ -70,7 +70,7 @@ function sessionActions(backend, caps) {
     ...(caps?.rename || catalog?.rename || available.rename ? ['rename'] : []),
     ...(caps?.fork || caps?.forkSession || available.fork ? ['fork'] : []),
     ...(caps?.archiveSession || catalog?.archive || available.archive ? ['archived'] : []),
-    ...(caps?.deleteSession || catalog?.delete || available.delete ? ['delete'] : []),
+    ...(caps?.deleteSession || catalog?.delete ? ['delete'] : []),
   ];
 }
 
@@ -1435,8 +1435,8 @@ export class AgentHub {
     }
     const deletion = action === 'delete' ? this.#sessionDeletion(backendId) : null;
     const operation = action === 'archived' ? 'archive' : action;
-    if (!this.#live.has(key) && action !== 'pinned' && !backend.catalog?.[operation] &&
-        (deletion?.requiresSession || backend.catalog?.actions?.()[operation])) {
+    if (!this.#live.has(key) && action !== 'pinned' && action !== 'delete' &&
+        !backend.catalog?.[operation] && backend.catalog?.actions?.()[operation]) {
       const cwd = await this.workspaceRoot(key);
       if (!cwd) throw new AgentError('not-found', 'Source session not found');
       await this.start({ backendId, target: { kind: 'resume', sessionId, cwd } });
@@ -1463,10 +1463,10 @@ export class AgentHub {
           idle();
           if (caps?.deleteSession) await caps.deleteSession();
           else if (catalog?.delete) await catalog.delete(id, live?.session.cwd);
-          else if (deletion?.remove && deletion.accepts(id)) {
+          else if (deletion?.accepts(id) && !(live && deletion.offlineOnly)) {
             const env = this.#privateEnv(backendId, this.#cliEnv.cachedEnv());
             if (live) await this.close(key);
-            await deletion.remove(id, env);
+            await deletion.remove(id, env, catalog);
           } else unsupported();
           if (this.#live.has(key)) await this.close(key);
           this.#closedLogs.delete(key);
@@ -1747,7 +1747,15 @@ export class AgentHub {
     };
     let session, processFull;
     try { ({ session, processFull } = await launch(target, envSnapshot, targetMode)); }
-    catch (error) { route?.close(); lent?.end(); throw error; }
+    catch (error) {
+      route?.close();
+      lent?.end();
+      if (/\b(?:ENOENT|ENOTDIR)\b/.test(error.message) && cwd && !statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) {
+        throw new AgentError('workspace-not-found', 'Workspace no longer exists: ' + cwd +
+          (target.kind === 'resume' ? '. Restore the folder to resume this conversation.' : ''));
+      }
+      throw error;
+    }
     const key = record?.nativeId ? requestedKey : `${backendId}/${session.ref.sessionId}`;
     if (this.#live.has(key)) {
       route?.close();
@@ -2605,7 +2613,7 @@ export class AgentHub {
     const actions = sessionActions(this.#registry.backends.get(backendId), caps);
     if (!actions.includes('delete')) {
       if (deletion === undefined) deletion = this.#sessionDeletion(backendId);
-      if (deletion?.requiresSession ? !caps : deletion?.accepts(native)) actions.push('delete');
+      if (deletion?.accepts(native) && !(caps && deletion.offlineOnly)) actions.push('delete');
     }
     const { renameInCli } = this.#registry.policy(backendId);
     if (!actions.includes('rename') && renameInCli) {

@@ -71,28 +71,50 @@ diff --git a/src/backends/acp/catalog.ts b/src/backends/acp/catalog.ts
 index 917d34023..b47129d35 100644
 --- a/src/backends/acp/catalog.ts
 +++ b/src/backends/acp/catalog.ts
-@@ -83,2 +83,4 @@ function sessionSummary(value: unknown, backendId: string): SessionSummary | und
+@@ -1,2 +1,3 @@
+ /** Session discovery borrows a live connection or initializes a temporary agent. */
++import { existsSync } from 'node:fs'
+ import { basename } from 'node:path'
+@@ -34,3 +35,5 @@ export async function withAcpAgent<T>(
+   borrowed?: { connection: AcpConnection; init: AcpInitializeResult },
++  timeout = QUERY_TIMEOUT_MS,
+ ): Promise<T> {
++  if (!borrowed && !existsSync(launch.cwd)) launch = { ...launch, cwd: process.cwd() }
+   const connection = borrowed?.connection ?? new AcpConnection(launch, {
+@@ -65,2 +68,2 @@ export async function withAcpAgent<T>(
+-        }, QUERY_TIMEOUT_MS)
++        }, timeout)
+       }),
+@@ -83,2 +86,4 @@ function sessionSummary(value: unknown, backendId: string): SessionSummary | und
      id: row.sessionId,
 +    ...(typeof row.archived === 'boolean' && { archived: row.archived }),
 +    ...(Array.isArray(row.additionalDirectories) && { additionalDirectories: row.additionalDirectories }),
      backendId,
-@@ -103,2 +105,15 @@ export function createAcpCatalog(backendId: string, getContext: () => AcpCatalog
+@@ -103,2 +108,23 @@ export function createAcpCatalog(backendId: string, getContext: () => AcpCatalog
    return {
-+    async inspect(read) {
++    async inspect(read, prepare) {
 +      const { launch, host, discovery } = getContext()
-+      return withAcpAgent(launch, host, async (connection, init, signal) => {
++      const dedicated = await prepare?.(launch)
++      return withAcpAgent(dedicated?.launch ?? launch, host, async (connection, init, signal) => {
 +        discovery.init = init
-+        return read(init, (method, params) => connection.request(method, params, undefined, undefined, signal))
++        return read(init, (method, params) => connection.request(method, params, undefined, undefined, signal), dedicated?.service)
++      }, undefined, dedicated ? 60000 : QUERY_TIMEOUT_MS)
++    },
++    get delete() {
++      if (!advertised(getContext()?.discovery.init?.agentCapabilities?.sessionCapabilities?.delete)) return
++      return sessionId => this.inspect((init, request) => {
++        if (!advertised(init.agentCapabilities?.sessionCapabilities?.delete)) throw new Error('Agent no longer supports session deletion')
++        return request('session/delete', { sessionId })
 +      })
 +    },
 +    actions() {
 +      const supported = getContext()?.discovery.init?.agentCapabilities?.sessionCapabilities
 +      const extra = getContext()?.discovery.sessionOperations
-+      return { fork: !!supported?.fork || !!extra?.fork, delete: !!supported?.delete || !!extra?.delete, archive: !!supported?.archive || !!extra?.archive,
++      return { fork: !!supported?.fork || !!extra?.fork, archive: !!supported?.archive || !!extra?.archive,
 +        rename: !!supported?.title || !!extra?.rename, additionalDirectories: !!supported?.additionalDirectories }
 +    },
      async list(scope: SessionListScope = {}, onPartial?: (rows: readonly SessionSummary[]) => void) {
-@@ -135,2 +150,3 @@ export function createAcpCatalog(backendId: string, getContext: () => AcpCatalog
+@@ -135,2 +161,3 @@ export function createAcpCatalog(backendId: string, getContext: () => AcpCatalog
            const result = await connection.request<unknown>('session/list', {
 +            ...(init.agentCapabilities?.sessionCapabilities?.archive && { archived: 'include' }),
              ...(cwd === undefined ? {} : { cwd }),
@@ -772,7 +794,7 @@ index dfa317213..a526d9116 100644
      get effort() { return config.effort },
 @@ -373,2 +552,3 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
    if (connection.alive) {
-+    discovery.sessionOperations = { fork: !!capabilities.fork, rename: !!capabilities.rename, delete: !!capabilities.deleteSession, archive: !!capabilities.archiveSession }
++    discovery.sessionOperations = { fork: !!capabilities.fork, rename: !!capabilities.rename, archive: !!capabilities.archiveSession }
      discovery.connections ??= new Map()
 @@ -392,2 +572,19 @@ export async function openAcpSession(backendId: string, launch: AcpLaunch, targe
        if (status === 'disposed') return { accepted: false, reason: 'disposed', dropped: true }

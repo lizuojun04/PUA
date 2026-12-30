@@ -150,7 +150,7 @@ pub struct State {
     pub resuming: Option<crate::sessions::Resume>,
     pub pending: Option<(std::time::Instant, String)>,
     pub pasting: Option<std::time::Instant>,
-    pub commands: Vec<(String, String)>,
+    pub commands: Vec<(String, String, String)>,
     pub draft: Draft,
     pub drafts: HashMap<String, Draft>,
     pub menu: Option<Menu>,
@@ -519,7 +519,7 @@ impl State {
         self.skill_dismissed = true;
     }
 
-    pub fn suggestions(&self) -> Vec<&(String, String)> {
+    pub fn suggestions(&self) -> Vec<&(String, String, String)> {
         let s = &self.draft.edit.text;
         if self.reading || self.draft.recall.is_some() {
             return vec![];
@@ -534,12 +534,12 @@ impl State {
         let mut options = self
             .commands
             .iter()
-            .filter(|(name, _)| {
+            .filter(|(name, ..)| {
                 name.starts_with('$') == skill && fuzzy(q, name.trim_start_matches('$'))
             })
             .collect::<Vec<_>>();
         if !q.is_empty() {
-            options.sort_by_key(|(n, _)| {
+            options.sort_by_key(|(n, ..)| {
                 if n.trim_start_matches('$').starts_with(q) {
                     n.len()
                 } else {
@@ -902,7 +902,7 @@ impl State {
         {
             if c == 'l' {
                 if self.panels.focus.is_none()
-                    && let Some((name, _)) = self.suggestions().get(self.selected.unwrap_or(0))
+                    && let Some((name, ..)) = self.suggestions().get(self.selected.unwrap_or(0))
                 {
                     if name.starts_with('$') {
                         self.complete_skill(name.clone());
@@ -974,7 +974,7 @@ impl State {
             Enter | Tab => {
                 let selected = self.selected.unwrap_or(0);
                 if k.code == Enter
-                    && let Some((name, _)) = choices.get(selected)
+                    && let Some((name, ..)) = choices.get(selected)
                 {
                     if let Some(skill) = name.strip_prefix('$') {
                         if self.selected.is_some() || self.skill_query() != Some(skill) {

@@ -433,10 +433,12 @@ export class App extends SessionContext {
     syncNotifications(this);
     const { ui, log, current, settings } = this;
     const nativeCommands = (this.caps?.commands || []).filter(c => c.enabled !== false);
-    const native = nativeCommands.map((c) => [
-      c.invocation ?? c.name,
-      [current?.label || 'Agent', nativeCommandHint(c)].filter(Boolean).join(' · '),
-    ]);
+    const native = nativeCommands.map(c => {
+      const name = c.invocation ?? c.name;
+      const hint = nativeCommandHint(c);
+      const description = name.startsWith('$') ? [current?.label || 'Agent', hint].filter(Boolean).join(' · ') : hint;
+      return [name, description, c.source ?? this.agent];
+    });
     const status =
       log.pending.size || log.status === 'requires-action'
         ? 'Waiting'
@@ -507,7 +509,7 @@ export class App extends SessionContext {
       this.showRecent();
     }
     const own = Object.entries(visibleCommands(this)).map(([name, label]) => [
-      this.caps?.commands?.some(c => c.name === name) ? 'pua:' + name : name, label,
+      this.caps?.commands?.some(c => c.name === name) ? 'pua:' + name : name, label, 'pua',
     ]);
     if (plugins !== this.sentPlugins) {
       head.plugins = plugins;

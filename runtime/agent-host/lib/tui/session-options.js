@@ -123,6 +123,8 @@ export async function changeSession(app, target, action, value, through) {
   const request = { action, backend, sessionId };
   if (action === 'delete') {
     await app.ui.confirm('Delete this conversation?', title || sessionId);
+    app.ui.finish();
+    app.ui.busy('Deleting conversation…');
   } else if (action === 'pinned' || action === 'archived') {
     request.value = !target[action];
   } else {

@@ -1,5 +1,7 @@
 import { managementPanel } from './management.js';
 import { nativePlugins } from './plugins.js';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { join } from 'node:path';
 import { expandTilde, readJsonQuiet, resolveHome, isRecord } from '../../oauth-files.js';
 import { AgentError } from '../../errors.js';
@@ -8,7 +10,22 @@ import { permissionControls } from './permissions.js';
 import { openCodeListener, openCodeEndpointOptions } from './native.js';
 import { panels } from './service.js';
 
+const run = promisify(execFile);
+
 export const policy = {
+  sessionDeletion(file, args) {
+    if (args.some(arg => /^--(port|hostname|mdns)(=|$)/.test(arg))) return;
+    return {
+      offlineOnly: true,
+      accepts: id => /^ses_[A-Za-z0-9]+$/.test(id),
+      async remove(id, env) {
+        const { stdout, stderr } = await run(file, ['session', 'delete', id], { env, timeout: 30000 })
+          .catch(() => { throw new AgentError('delete-failed', 'OpenCode could not delete this session. Check opencode session delete on this host.'); });
+        if (!(stdout + stderr).includes('Session ' + id + ' deleted'))
+          throw new AgentError('delete-unconfirmed', 'OpenCode did not confirm deletion. Refresh the session list.');
+      },
+    };
+  },
   fullAccess: { id: 'full-access' },
   defaultModes: ['build', 'plan'],
   nativePlugins,

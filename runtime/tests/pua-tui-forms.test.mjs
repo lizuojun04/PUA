@@ -774,7 +774,7 @@ test('agent command changes update slash suggestions alone, route collisions and
   const native = () => frames.findLast(f => f.commands).commands.filter(([name]) => name.startsWith('agent:'));
   change([{ name: 'status', invocation: 'agent:status', argumentHint: '<task>' }]);
   assert.deepEqual(states(), {});
-  assert.deepEqual(native(), [['agent:status', 'Codex · <task>']]);
+  assert.deepEqual(native(), [['agent:status', '<task>', 'codex']]);
   await app.input({ text: '/agent:status abc', ticket: 1 });
   change([]);
   assert.deepEqual(native(), []);
@@ -801,7 +801,7 @@ test('native commands use submit, with English descriptions and no PUA service t
   const rows = frames.findLast(f => f.commands).commands;
   assert.doesNotMatch(JSON.stringify(rows), /\p{Script=Han}/u);
   assert.match(new Map(rows).get('review'), /Review working changes/);
-  assert.match(new Map(rows).get('fast'), /Codex · \[on\|off\]/);
+  assert.match(new Map(rows).get('fast'), /^\[on\|off\]/);
   assert.equal(rows.filter(([name]) => name === 'fast').length, 1);
   await app.input({ text: '/fast on', ticket: 1 });
   await app.input({ text: '/agent:fast off', ticket: 2 });

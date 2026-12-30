@@ -79,6 +79,7 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     const joined = f.hub.attach(f.key, () => {});
     assert.equal(joined.events.some(e => e.text === 'old'), false);
     joined.detach();
+    assert.equal((await f.hub.commands(f.key)).find(c => c.name === 'pua/rewind').source, 'pua');
     const rewind = await openPanel(f, 'rewind');
     const prompts = rewind.initial.components.find(c => c.id === 'prompt').options;
     assert.deepEqual(prompts, ['1 · kept']);
@@ -359,6 +360,7 @@ test('AGY reviews only native user-facing artifacts in this session without simu
   const registry = new CommandRegistry({ instanceId: 'i', session: { capabilities } }, policy, () => {}, new Map());
   t.after(() => registry.close());
   const { review } = await registry.dispatch({ text: '/artifact' });
+  assert.equal(registry.list().find(c => c.name === 'artifact').source, undefined);
   const list = async () => (await registry.review({ ...review, action: 'list' })).items;
   assert.deepEqual(await list(), []);
   await mkdir(root, { recursive: true });

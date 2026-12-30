@@ -172,7 +172,15 @@ test('bundled ACP sends only negotiated attachments, directories and native sess
   await organize({ action: 'archived', value: true });
   await organize({ action: 'archived', value: false });
   await organize({ action: 'delete' });
-  const calls = readFileSync(join(dir, 'log'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  const missing = join(dir, 'missing');
+  await assert.rejects(hub.start({backendId, target:{kind:'resume', cwd:missing, sessionId:'gone'}}),
+    { code:'workspace-not-found', message:/missing/ });
+  const before = readFileSync(join(dir, 'log'), 'utf8');
+  assert.equal((await hub.organize(backendId, 'gone', {action:'delete'})).deleted, true);
+  const after = readFileSync(join(dir, 'log'), 'utf8').slice(before.length).trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(after.map(e => e.method), ['initialize','session/delete']);
+  assert.equal(after.at(-1).sessionId, 'gone');
+  const calls = before.trim().split('\n').map(line => JSON.parse(line));
   assert.deepEqual(calls.find(c => c.method === 'session/new').additionalDirectories, [tmpdir()]);
   assert.deepEqual(calls.filter(c => c.method === 'session/prompt').map(c => c.prompt), [[
     { type: 'text', text: 'hello' }, { type: 'audio', data: 'AQI=', mimeType: 'audio/wav' },
@@ -294,4 +302,39 @@ test('ZCode exposes only negotiated native goal operations and refreshes after e
   assert.equal(events.at(-2).goal.objective, 'Second');
   assert.equal(events.at(-2).goal.id, 'id');
   assert.equal(events.at(-2).goal.budget.tokensUsed, 9);
+});
+
+test('saved ZCode deletion verifies the native catalog ID and never resumes or creates a chat', async t => {
+  const { createAcpBackend } = await import('../agent-host/lib/vendor/agent-backends/agent-backends.mjs');
+  const { sessionDeletion } = await import('../agent-host/lib/agents/harnesses/zcode/deletion.js');
+  const dir = fixture(t);
+  const dist = join(dir, 'dist');
+  const file = join(dist, 'cli.js');
+  mkdirSync(join(dist, 'handlers'), { recursive: true });
+  mkdirSync(join(dist, 'v2'));
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ type:'module', name:'zcode-acp-server', version:'0.118.3' }));
+  writeFileSync(join(dist, 'server.js'), 'export class ZcodeAcpServer { async initialize() {} }');
+  writeFileSync(join(dist, 'handlers/session.js'), "export const listSessions = () => ({sessions:[{sessionId:'saved', cwd:'/gone'}]});");
+  writeFileSync(join(dist, 'v2/commands.js'), `
+    import { appendFileSync } from 'node:fs';
+    export const sendV4Command = (_, id, command) => appendFileSync('log', command + ':' + id + '\\n');
+  `);
+  writeFileSync(file, `#!/usr/bin/env node
+    import { createInterface } from 'node:readline';
+    import { appendFileSync } from 'node:fs';
+    import { ZcodeAcpServer } from './server.js';
+    const server = new ZcodeAcpServer();
+    for await (const line of createInterface({input:process.stdin})) {
+      const { id, method } = JSON.parse(line);
+      appendFileSync('log', method + '\\n');
+      if (method === 'initialize') await server.initialize();
+      console.log(JSON.stringify({jsonrpc:'2.0', id, result:{protocolVersion:1, agentInfo:{name:'zcode-acp-server'}}}));
+    }
+  `, { mode: 0o755 });
+  const backend = createAcpBackend({ key:'zcode', label:'Test ZCode', command:file, args:[] });
+  await backend.detect({ cwd:dir, env:process.env, debug() {} });
+  const deletion = sessionDeletion(file, [], {});
+  await assert.rejects(deletion.remove('unknown', {}, backend.catalog), {code:'delete-failed'});
+  await deletion.remove('saved', {}, backend.catalog);
+  assert.equal(readFileSync(join(dir, 'log'), 'utf8'), 'initialize\ninitialize\ndeleteSession:saved\n');
 });

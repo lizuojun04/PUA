@@ -18,7 +18,21 @@ function serverEntry(file, args, env) {
 }
 
 export function sessionDeletion(file, args, env) {
-  if (serverEntry(file, args, env)) return { requiresSession: true };
+  if (!serverEntry(file, args, env)) return;
+  return {
+    offlineOnly: true,
+    accepts: id => !!id,
+    async remove(id, env, catalog) {
+      return catalog.inspect(async (init, request, service) => {
+        if (init.agentInfo?.name !== 'zcode-acp-server' || !service?.remove)
+          throw new AgentError('unsupported', 'This ZCode server cannot delete sessions.');
+        const pending = init.agentCapabilities?._meta?.zcode?.pendingBackgroundWork;
+        if (pending === '_zcode/pendingBackgroundWork' && (await request(pending, {})).count)
+          throw new AgentError('session-active', 'Stop ZCode background tasks first.');
+        return service.remove(id, true);
+      }, prepareSession);
+    },
+  };
 }
 
 export function prepareSession(launch) {
@@ -33,7 +47,7 @@ export function prepareSession(launch) {
       ipc(proc) { child = proc; },
     },
     service: {
-      remove(sessionId) {
+      remove(sessionId, saved = false) {
         if (!child.connected) throw new AgentError('unavailable', 'ZCode is disconnected.');
         const id = randomUUID();
         return new Promise((resolve, reject) => {
@@ -55,7 +69,7 @@ export function prepareSession(launch) {
           const timer = setTimeout(disconnected, 45000);
           child.on('message', receive);
           child.once('close', disconnected);
-          child.send({ channel: 'pua-delete', id, sessionId }, error => { if (error) disconnected(); });
+          child.send({ channel: 'pua-delete', id, sessionId, saved }, error => { if (error) disconnected(); });
         });
       },
     },

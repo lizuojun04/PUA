@@ -20,13 +20,22 @@ const initialize = ZcodeAcpServer.prototype.initialize;
 ZcodeAcpServer.prototype.initialize = async function (...args) {
   const result = await initialize.apply(this, args);
   ZcodeAcpServer.prototype.initialize = initialize;
-  process.on('message', async ({ channel, id, sessionId }) => {
+  process.on('message', async ({ channel, id, sessionId, saved }) => {
     if (channel !== 'pua-delete') return;
     const reply = { channel, id };
     try {
-      const taskId = this.resolveSid(sessionId);
+      let taskId, workspacePath;
+      if (saved) {
+        const { listSessions } = await import(new URL('./handlers/session.js', entry));
+        const { sessions } = await listSessions(this, {}, Number.MAX_SAFE_INTEGER);
+        const row = sessions.find(item => item.sessionId === sessionId);
+        taskId = row?.sessionId;
+        workspacePath = row?.cwd;
+      } else {
+        taskId = this.resolveSid(sessionId);
+        workspacePath = this.sessionCwds.get(sessionId) ?? this.projectCwd();
+      }
       if (!taskId) throw new Error('ZCode has no saved session for this conversation.');
-      const workspacePath = this.sessionCwds.get(sessionId) ?? this.projectCwd();
       const { sendV4Command } = await import(new URL('./v2/commands.js', entry));
       await sendV4Command(this, taskId, 'deleteSession');
       reply.deleted = sessionId;

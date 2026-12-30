@@ -98,19 +98,47 @@ fn choice(
     icons: &palette::Icons,
     f: &mut Frame,
     r: Rect,
-    label: &str,
-    detail: &str,
+    (label, detail): (&str, &str),
+    source: Option<&str>,
     active: bool,
     accent: Color,
 ) {
+    let source_width = if source.is_some() {
+        r.width.saturating_sub(15).min(8)
+    } else {
+        0
+    };
+    let gutter = if source_width > 0 {
+        source_width + 2
+    } else {
+        0
+    };
     let right = if detail.is_empty() {
         0
     } else {
-        let available = usize::from(r.width).saturating_sub(label.width() + 4);
-        detail.width().min(available.max(usize::from(r.width / 2))) as u16
+        let available = usize::from(r.width - gutter).saturating_sub(label.width() + 4);
+        let budget = if source.is_some() {
+            available
+        } else {
+            available.max(usize::from(r.width / 2))
+        };
+        detail.width().min(budget) as u16
     };
     let left = r.width.saturating_sub(right);
     let mut spans = vec![if active { "› ".into() } else { "  ".into() }];
+    if let Some(source) = source
+        && source_width > 0
+    {
+        let owner = sessions::clip(source.to_owned(), source_width, false);
+        let padding = usize::from(gutter) - owner.width();
+        let color = if active {
+            palette::SUBTEXT1
+        } else {
+            palette::SUBTEXT0
+        };
+        spans.push(owner.fg(color).not_bold());
+        spans.push(" ".repeat(padding).into());
+    }
     if let Some(session) = sessions::choice_label(icons, label) {
         spans.extend(session);
     } else if active {
@@ -421,14 +449,22 @@ impl State {
                 );
             }
         }
-        for (i, (name, descr)) in choices.iter().enumerate().map(|(j, v)| (j + offset, v)) {
+        for (i, (name, descr, source)) in choices.iter().enumerate().map(|(j, v)| (j + offset, v)) {
             let row = Rect::new(r.x, bottom + (i - offset) as u16, r.width, 1);
             let label = if name.starts_with('$') {
                 name.clone()
             } else {
                 format!("/{name}")
             };
-            choice(&self.icons, f, row, &label, descr, i == sel, accent);
+            choice(
+                &self.icons,
+                f,
+                row,
+                (&label, descr),
+                label.starts_with('/').then_some(source.as_str()),
+                i == sel,
+                accent,
+            );
             self.hit.push((row, i));
         }
         if self.draft.scroll.is_none() {
@@ -974,8 +1010,8 @@ impl State {
                     &self.icons,
                     f,
                     row,
-                    &string(&entry["label"]),
-                    &string(&entry["detail"]),
+                    (&string(&entry["label"]), &string(&entry["detail"])),
+                    None,
                     i == m.select,
                     accent,
                 );

@@ -91,7 +91,7 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 | 功能 | 当前核查结论 | 未完成原因 | 实现范围 | 核对结果 |
 |---|---|---|---|---|
 | 全权限 | 按 [`--auto` 的行为](https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/cli/cmd/run.ts#L792-L802)在当前会话自动选择原生单次放行。保留明确拒绝规则，不写永久授权。 | — | 插件与公共层 | ✅ 完成 |
-| Delete | 向持有会话的 OpenCode 服务发送 `DELETE /session/{id}`，仅在返回 `true` 后确认删除。 | — | [插件](../runtime/agent-host/lib/agents/harnesses/opencode/session.js) | ✅ 完成 |
+| Delete | 已加载会话通过 `DELETE /session/{id}` 删除并检查返回值。未加载会话调用 `opencode session delete <id>`，核对原生回执中的 ID。 | — | [插件](../runtime/agent-host/lib/agents/harnesses/opencode/session.js) | ✅ 完成 |
 | 原生插件管理 | 可用官方 CLI 安装、更新 npm 和本地 `file://` 插件，通过全局配置接口列举及移除。移除时保留源码、其他设置和注释。 | — | 插件 | ✅ 完成 |
 | 登录 | `/pua/provider-login` 根据提供方的原生表单处理条件输入、OAuth 授权和回调。 | — | 插件 | ✅ 完成 |
 | 私有重试状态 | 按会话接收 `session.status`，展示重试次数、原因和下次重试时间。 | — | 插件 | ✅ 完成 |
@@ -122,7 +122,7 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 
 | 功能 | 当前核查结论 | 未完成原因 | 实现范围 | 核对结果 |
 |---|---|---|---|---|
-| Delete | ACP 公布 `sessionCapabilities.delete` 时调用 `session/delete`。与通过 KAP 改名的版本条件独立。 | — | 插件与公共层 | ✅ 完成 |
+| Delete | ACP 公布 `sessionCapabilities.delete` 时直接按 ID 调用 `session/delete`，无需恢复对话。与通过 KAP 改名的版本条件独立。 | — | 插件与公共层 | ✅ 完成 |
 | 全权限 | 使用 [`Auto`](https://moonshotai.github.io/kimi-code/en/reference/kimi-acp) 自动处理敏感操作，保留明确拒绝规则。`YOLO` 仍是独立选项。 | — | 插件与公共层 | ✅ 完成 |
 | Goal 继续执行 | 在持有该会话的进程内恢复目标。接收后续回合的启动、结束、取消和状态变化，不在控制返回时关闭进程。 | — | 插件 | ✅ 完成 |
 | 停止后台任务 | `/pua/background` 可按原生代理和任务 ID 读取最近输出、停止运行中的后台任务并回读最终状态。 | — | 插件 | ✅ 完成 |
@@ -158,7 +158,7 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 |---|---|---|---|---|
 | Goal 预算写入 | 可查看目标自带的预算和用量。用户不能随 set 或 replace 设置预算。 | ACP 0.118.3 不转发 tokenBudget，实测传入 50 后仍显示 none。配套 CLI、原生 V1 和 V4 的目标处理器都没有传入预算。底层存储虽有该字段，当前发行包没有对应的外部操作。 | 插件 | ❌ 未完成 |
 | 独立 Host 之间的状态同步 | 跨设备可连接同一个会话所有者。两个各自运行 CLI 的独立 Host 没有同一会话的双向写入同步。 | [原生协议](https://github.com/zai-org/ZCode/blob/main/docs/zcode-protocol.md)规定远控仅连接已有 CLI，单个 CLI 持有权威投影。没有跨独立运行实例的复制、合并或冲突解决操作。按会话名称或本地 ID 合并会混淆不同主机的数据。 | 插件与公共层 | ❌ 未完成 |
-| Delete | npm 版 `zcode-acp-server` 0.118.3 在当前 Node 进程内解析原生 ID，通过 [V4 `deleteSession`](https://github.com/zai-org/ZCode/blob/main/docs/zcode-protocol.md) 软删除会话并同步桌面索引。未加载的会话先恢复，后台任务未结束时拒绝删除。指定 Bun、强制编译或转发给其他引擎时不启用该路径。 | — | [插件](../runtime/agent-host/lib/agents/harnesses/zcode/delete-service.js)与公共层 | ✅ 完成 |
+| Delete | npm 版 `zcode-acp-server` 0.118.3 在当前 Node 进程内解析原生 ID，通过 [V4 `deleteSession`](https://github.com/zai-org/ZCode/blob/main/docs/zcode-protocol.md) 软删除会话并同步桌面索引。未加载的会话通过原生目录核对 ID 和工作区，无需恢复对话。后台任务未结束时拒绝删除。指定 Bun、强制编译或转发给其他引擎时不启用该路径。 | — | [插件](../runtime/agent-host/lib/agents/harnesses/zcode/delete-service.js)与公共层 | ✅ 完成 |
 | 全权限 | 使用原生 `YOLO` 跳过工具权限提示，其他执行策略仍由 ZCode 控制。 | — | 插件与公共层 | ✅ 完成 |
 | Goal 控制及用量读取 | 按实际返回的 `snapshot.session.target` 读取目标 ID、状态、用量和预算。支持查看、设置、替换、暂停、继续与清除。 | — | 插件 | ✅ 完成 |
 | Goal 外部变更同步 | 打开会话、回合结束或定时刷新时读取最新目标，去重并丢弃过期结果。外部修改在下一次回读时显示。 | — | 插件 | ✅ 完成 |
@@ -209,7 +209,7 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 
 ## 3. 验证与复查
 
-AGY 和 ZCode 的 Delete 已写入代码，尚未运行删除测试。下列既有测试结果不覆盖这两项改动。
+AGY 已在本机和 qh01 使用测试会话验证删除，OpenCode 已在隔离目录验证原生 CLI 删除。ZCode 的未加载会话删除通过协议模拟测试，未对真实账号执行删除。
 
 本节只记录检查是否做完。例如，双向音频已经实现，真实账号和 Android 真机通话仍需另行验证。
 

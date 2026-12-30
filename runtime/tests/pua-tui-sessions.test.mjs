@@ -44,6 +44,18 @@ function fixture() {
   return { app, sent, calls, opened, rows, target: rows[0].value };
 }
 
+test('deleting a saved conversation does not open it or load its transcript', async () => {
+  const { app, sent, calls, opened, rows } = fixture();
+  const answers = ['delete', true];
+  app.ui.choose = async () => answers.shift();
+  await sessionOptions(app, rows.find(row => row.value.session === 'c').value);
+  assert.deepEqual(calls, [{op: 'organize', backend: 'codex', sessionId: 'c', action: 'delete'}]);
+  assert.deepEqual(opened, []);
+  assert.ok(sent.some(frame => frame.pending && frame.label === 'Deleting conversation…'));
+  assert.equal(app.key, 'codex/a');
+  assert.equal(app.recent.some(s => s.sessionId === 'c'), false);
+});
+
 test('live status, catalog pin and sleeping sessions coexist in F2', () => {
   const { rows } = fixture();
   assert.deepEqual(

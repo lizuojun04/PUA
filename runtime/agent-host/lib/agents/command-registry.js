@@ -49,10 +49,11 @@ export class CommandRegistry {
     this.#ready = true;
     const { session } = this.#live;
     const entries = new Map();
-    const add = (row, name, aliasOf) => {
+    const add = (row, name, source, aliasOf) => {
       if (!name || name.split('/').some(part => !part || /\s/u.test(part)) || entries.has(name)) return;
       const { description, argumentHint, active, enabled, disabledReason, execute, review, panel } = row;
       const info = { name, ...(aliasOf && { aliasOf }),
+        ...(source && { source }),
         ...(description && { description }), ...(argumentHint && { argumentHint }),
         ...(active !== undefined && { active }), ...(enabled === false && { enabled, disabledReason }),
         ...((execute || review || panel) && { execution: 'host' }), ...(review && { panel: 'review' }), ...(panel && { panel: 'form' }) };
@@ -60,13 +61,14 @@ export class CommandRegistry {
       return true;
     };
     this.#sessionPanels ??= sessionPanels(this.#live, this.#policy, () => this.discover(true), this.#submit);
-    const extensions = [...this.#sessionPanels, ...(this.#policy.commands?.(session) ?? [])];
-    if (this.#extensions) extensions.push(...this.#extensions.panels.values());
+    const panels = this.#extensions ? [...this.#extensions.panels.values()] : [];
+    const extensions = [...this.#sessionPanels, ...(this.#policy.commands?.(session) ?? []), ...panels];
+    const owned = new Set([...this.#sessionPanels, ...panels]);
     for (const rows of [commands, extensions]) {
-      const installed = rows.filter(row => add(row, nameOf(row.name)));
+      const installed = rows.filter(row => add(row, nameOf(row.name), owned.has(row) ? 'pua' : undefined));
       for (const row of installed) {
         const target = nameOf(row.name);
-        for (const alias of row.aliases ?? []) add(row, nameOf(alias), target);
+        for (const alias of row.aliases ?? []) add(row, nameOf(alias), entries.get(target).info.source, target);
       }
     }
     this.#entries = entries;

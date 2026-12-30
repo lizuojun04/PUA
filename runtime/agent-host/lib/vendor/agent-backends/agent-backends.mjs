@@ -26881,6 +26881,7 @@ var codexBackend = {
 };
 
 // src/backends/acp/catalog.ts
+import { existsSync as existsSync8 } from "node:fs";
 import { basename as basename5 } from "node:path";
 
 // src/backends/acp/protocol.ts
@@ -27131,7 +27132,8 @@ var QUERY_TIMEOUT_MS = 1e4;
 var advertised = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var supportsAcpList = (init) => advertised(init.agentCapabilities?.sessionCapabilities?.list);
 var supportsAcpResume = (init) => advertised(init.agentCapabilities?.sessionCapabilities?.resume);
-async function withAcpAgent(launch, host, use, borrowed) {
+async function withAcpAgent(launch, host, use, borrowed, timeout = QUERY_TIMEOUT_MS) {
+  if (!borrowed && !existsSync8(launch.cwd)) launch = { ...launch, cwd: process.cwd() };
   const connection = borrowed?.connection ?? new AcpConnection(launch, {
     notification() {
     },
@@ -27166,7 +27168,7 @@ async function withAcpAgent(launch, host, use, borrowed) {
           const error = new Error("ACP session discovery timed out");
           controller.abort(error);
           reject(error);
-        }, QUERY_TIMEOUT_MS);
+        }, timeout);
       })
     ]);
   } finally {
@@ -27205,11 +27207,19 @@ function sessionSummary(value, backendId) {
 }
 function createAcpCatalog(backendId, getContext) {
   return {
-    async inspect(read) {
+    async inspect(read, prepare) {
       const { launch, host, discovery } = getContext();
-      return withAcpAgent(launch, host, async (connection, init, signal) => {
+      const dedicated = await prepare?.(launch);
+      return withAcpAgent(dedicated?.launch ?? launch, host, async (connection, init, signal) => {
         discovery.init = init;
-        return read(init, (method, params) => connection.request(method, params, void 0, void 0, signal));
+        return read(init, (method, params) => connection.request(method, params, void 0, void 0, signal), dedicated?.service);
+      }, void 0, dedicated ? 6e4 : QUERY_TIMEOUT_MS);
+    },
+    get delete() {
+      if (!advertised(getContext()?.discovery.init?.agentCapabilities?.sessionCapabilities?.delete)) return;
+      return (sessionId) => this.inspect((init, request) => {
+        if (!advertised(init.agentCapabilities?.sessionCapabilities?.delete)) throw new Error("Agent no longer supports session deletion");
+        return request("session/delete", { sessionId });
       });
     },
     actions() {
@@ -27217,7 +27227,6 @@ function createAcpCatalog(backendId, getContext) {
       const extra = getContext()?.discovery.sessionOperations;
       return {
         fork: !!supported?.fork || !!extra?.fork,
-        delete: !!supported?.delete || !!extra?.delete,
         archive: !!supported?.archive || !!extra?.archive,
         rename: !!supported?.title || !!extra?.rename,
         additionalDirectories: !!supported?.additionalDirectories
@@ -28785,7 +28794,7 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
     }
   };
   if (connection.alive) {
-    discovery.sessionOperations = { fork: !!capabilities.fork, rename: !!capabilities.rename, delete: !!capabilities.deleteSession, archive: !!capabilities.archiveSession };
+    discovery.sessionOperations = { fork: !!capabilities.fork, rename: !!capabilities.rename, archive: !!capabilities.archiveSession };
     discovery.connections ??= /* @__PURE__ */ new Map();
     discovery.connections.set(connection, { init, host, env: initialLaunch.env });
   }

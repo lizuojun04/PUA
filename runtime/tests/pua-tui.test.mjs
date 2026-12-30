@@ -1164,6 +1164,22 @@ function terminalMenu(choices, call) {
   return app;
 }
 
+test('slash suggestions keep their source separate from syntax and hints', () => {
+  const app = terminalMenu([], async () => {});
+  app.caps = { commands: [
+    { name: 'diff', invocation: 'agent:diff', description: 'Latest diff' },
+    { name: 'pua/rewind', source: 'pua', panel: 'form', description: 'Choose a message' },
+    { name: 'btw', execution: 'host', description: 'Ask a question' },
+  ] };
+  let rows;
+  app.ui.send = frame => { if (frame.commands) rows = frame.commands; };
+  app.header();
+  assert.deepEqual(rows.find(([n]) => n === 'pua:diff'), ['pua:diff', 'Inspect changes', 'pua']);
+  assert.deepEqual(rows.find(([n]) => n === 'agent:diff'), ['agent:diff', 'Latest diff', 'codex']);
+  assert.deepEqual(rows.find(([n]) => n === 'pua/rewind'), ['pua/rewind', 'Choose a message', 'pua']);
+  assert.deepEqual(rows.find(([n]) => n === 'btw'), ['btw', 'Ask a question', 'codex']);
+});
+
 test('F2 groups global actions by purpose and leaves host controls on the sidebar', async () => {
   const app = terminalMenu(['windows', 'open', 'maintenance', 'doctor', 'help'], async () => {});
   const choose = app.ui.choose;

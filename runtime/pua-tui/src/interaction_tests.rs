@@ -47,7 +47,7 @@ fn home() -> State {
     let mut state = State::default();
     let entries:Vec<_>=(0..55).map(|i|json!({"agent":"Codex","path":"/data/试验","title":format!("Title {i}"),"value":{"session":i.to_string(),"agent":"codex"}})).collect();
     let cmds: Vec<_> = (0..32)
-        .map(|i| [format!("command{i}"), String::new()])
+        .map(|i| [format!("command{i}"), String::new(), "pua".into()])
         .collect();
     state
         .receive(json!({"head":{"id":"home"},"commands":cmds,"recent":entries}))
@@ -810,7 +810,7 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
     ];
     messages.extend((0..50).map(|i| json!({"kind":"user","text":format!("question-{i}")})));
     s.receive(
-        json!({"head":{"session":true,"id":"chat"},"commands":[["resume",""]],"rows":messages}),
+        json!({"head":{"session":true,"id":"chat"},"commands":[["resume","","pua"]],"rows":messages}),
     )
     .unwrap();
     press(&mut s, Char('/'));
@@ -1073,9 +1073,9 @@ fn enter_runs_the_highlight_even_without_prior_navigation() {
     ] {
         let mut s = home();
         s.commands = vec![
-            ("exit".into(), "Leave".into()),
-            ("effort".into(), "Thinking".into()),
-            ("export".into(), "Export".into()),
+            ("exit".into(), "Leave".into(), "pua".into()),
+            ("effort".into(), "Thinking".into(), "pua".into()),
+            ("export".into(), "Export".into(), "pua".into()),
         ];
         for c in input.chars() {
             press(&mut s, Char(c));
@@ -1085,7 +1085,7 @@ fn enter_runs_the_highlight_even_without_prior_navigation() {
         }
         let page = rows(&screen(&mut s, 85, 24));
         if input == "/ex" || input == "/e" {
-            assert!(page.contains(&format!("› {expected}")));
+            assert!(page.contains(&format!("› pua       {expected}")));
         }
         press(&mut s, Enter);
         assert_eq!(s.out.pop().unwrap()["text"], expected);
@@ -2349,8 +2349,8 @@ fn alt_a_opens_agents_from_sidebar_and_ctrl_a_edits_even_with_custom_bindings() 
 fn prompt_completion_and_agent_selection_do_not_submit_or_steal_panel_focus() {
     let mut s = home();
     s.commands = vec![
-        ("art".into(), String::new()),
-        ("artifact".into(), String::new()),
+        ("art".into(), String::new(), "pua".into()),
+        ("artifact".into(), String::new(), "pua".into()),
     ];
     s.event(Event::Paste("/ar".into()));
     press(&mut s, Down);
@@ -2425,8 +2425,8 @@ fn long_command_reveals_previous_duration_and_result_once_without_truncation() {
 fn inline_skills_have_their_own_completion_and_preserve_draft() {
     let mut s = home();
     s.commands = vec![
-        ("review".into(), String::new()),
-        ("$review".into(), String::new()),
+        ("review".into(), String::new(), "pua".into()),
+        ("$review".into(), String::new(), "pua".into()),
     ];
     press(&mut s, Char('/'));
     assert_eq!(s.suggestions().len(), 1);
@@ -3069,4 +3069,37 @@ fn markdown_frame_costs() {
             screen.draw(|f| chat.draw(f)).unwrap();
         });
     }
+}
+
+#[test]
+fn slash_sources_are_fixed_width_and_not_part_of_input() {
+    let mut s = home();
+    s.receive(json!({"head":{"id":"chat","session":true,"theme":"tide"},
+        "commands":[["pua:diff","Inspect changes","pua"],["diff","Show the latest diff","codex"],
+        ["browse","Browse the web","long-harness"],["$skill","Skill hint","codex"]],"insert":"/"}))
+        .unwrap();
+    let frame = screen(&mut s, 80, 22);
+    let text = rows(&frame);
+    assert!(text.contains("› pua       /pua:diff"), "{text}");
+    assert!(text.contains("codex     /diff"));
+    assert!(text.contains("long-ha…  /browse"));
+    let line = text
+        .lines()
+        .position(|l| l.contains("codex     /diff"))
+        .unwrap() as u16;
+    let x = text
+        .lines()
+        .nth(line as usize)
+        .unwrap()
+        .find("codex")
+        .unwrap() as u16;
+    assert_ne!(frame[(x, line)].fg, frame[(x + 10, line)].fg);
+    press(&mut s, Down);
+    let short = rows(&screen(&mut s, 32, 22));
+    assert!(short.contains("› codex     /diff"), "{short}");
+    key(&mut s, 'l');
+    assert_eq!(s.draft.edit.text, "/diff ");
+    s.draft.edit = crate::editor::Edit::new("$sk".into());
+    let skill = rows(&screen(&mut s, 80, 22));
+    assert!(skill.contains("› $skill"), "{skill}");
 }
