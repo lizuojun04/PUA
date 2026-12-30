@@ -80,7 +80,7 @@
   "agentSettingsDefaults": "新对话默认值",
   "agentSettingsDefaultsUnknown": "模型、思考深度和权限模式",
   "agentSettingsDefaultsLater": "开一次对话后可选",
-  "agentSettingsDefaultsHint": "只对之后新开的对话生效；「默认」就是用 {name} 自己的设置。",
+  "agentSettingsDefaultsHint": "这些设置仅对之后新建的 {name} 会话生效。",
   "@agentSettingsDefaultsHint": {
     "placeholders": {
       "name": {
@@ -250,6 +250,9 @@
   "agentModeBypass": "跳过权限",
   "agentModeReadOnly": "只读",
   "agentModeAuto": "自动",
+  "agentModeReload": "重载",
+  "agentModeWorkspaceWrite": "工作区写入",
+  "agentModeDontAsk": "不询问",
   "agentModeFullAccess": "完全访问",
   "agentControlModeAgyDefault": "改文件直接做，跑命令前先问你",
   "agentControlModeAgyAuto": "大多数操作直接做，不可逆的仍会问你",

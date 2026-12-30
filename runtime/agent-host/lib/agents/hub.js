@@ -10,7 +10,8 @@ import { CommandRegistry } from './command-registry.js';
 import { credentialsDir } from './pua-home.js';
 import { describeHarness, channelOptions } from './harness-policy.js';
 import { HostNetwork } from './network.js';
-import { trackMaintenance, replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
+import { applyMode, currentMode, full, modeEvent, modeId, sessionModes } from './session-modes.js';
+import { trackMaintenance, reloadMode, replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
 import { HarnessUpdates, versionTarget } from './harness-updates.js';
 import { GatewaySessions } from './gateway-sessions.js';
 import { SessionCatalogs } from './session-catalogs.js';
@@ -397,7 +398,7 @@ export class AgentHub {
 
   #debug = message => this.#logger?.debug?.(`agents: ${cleanAgentDiagnostic(message)}`);
 
-  #host(backendId, cwd, locale, mcpServers, { envSnapshot } = {}) {
+  #host(backendId, cwd, locale, mcpServers, { envSnapshot, mode } = {}) {
     const logger = this.#logger;
     const hub = this;
     const overridePath = this.#cliPaths.getSync(backendId);
@@ -413,12 +414,12 @@ export class AgentHub {
     return {
       cwd,
       acp: { forms: acpForms, updates: acpUpdates, details: acpDetails, delegates: acpDelegates,
-        create: target => this.start({ backendId, target }), ...this.#registry.policy(backendId).acpExtension?.(this.#vendor) },
+        create: (target, mode) => this.start({ backendId, target, mode }), ...this.#registry.policy(backendId).acpExtension?.(this.#vendor) },
       mcpServers,
       ...(env ? { env } : {}),
       ...(envSnapshot?.loginPath !== undefined ? { loginPath: envSnapshot.loginPath } : {}),
       ...(overridePath ? { executableOverride: overridePath } : {}),
-      ...launchOptions(backendId, this.#launchArgs.getSync(backendId), this.#registry.policy(backendId)),
+      ...launchOptions(backendId, this.#launchArgs.getSync(backendId), this.#registry.policy(backendId), mode),
       ...(!this.#phone && this.#registry.launch(backendId, {
         root: this.#dataRoot,
         routed: () => this.#channels?.resolveForBackend(backendId),
@@ -1290,18 +1291,8 @@ export class AgentHub {
       : this.#resting(id);
     return replaceSessions({
       lives, progress,
-      current: live => !this.#disposed && this.#live.get(live.key) === live,
+      ...this.#recovery(),
       stop: job.recover ? undefined : () => this.#registry.stop(id),
-      receive: (live, batch) => this.#receive(live, batch),
-      restore: async (live, settings) => {
-        await this.#setUp(live.key, settings);
-        await live.commands.discover(true).catch(error => this.#debug(error.message));
-        this.#publish(live, [{ type: 'session.status', status: live.session.status }]);
-        this.#readContext(live);
-      },
-      retire: async live => {
-        if (this.#live.get(live.key) === live) await this.close(live.key);
-      },
       run: async () => {
         const result = login || reload ? { ok: true } : await this.#installBackend(backend, module, job, update);
         if (result.ok) await sync?.({ login, reload, progress });
@@ -1442,8 +1433,10 @@ export class AgentHub {
       this.#changed(backendId, true);
       return fork;
     }
-    if (!this.#live.has(key) && backend.catalog?.actions?.()[action === 'archived' ? 'archive' : action] &&
-        !backend.catalog[action === 'archived' ? 'archive' : action] && action !== 'pinned') {
+    const deletion = action === 'delete' ? this.#sessionDeletion(backendId) : null;
+    const operation = action === 'archived' ? 'archive' : action;
+    if (!this.#live.has(key) && action !== 'pinned' && !backend.catalog?.[operation] &&
+        (deletion?.requiresSession || backend.catalog?.actions?.()[operation])) {
       const cwd = await this.workspaceRoot(key);
       if (!cwd) throw new AgentError('not-found', 'Source session not found');
       await this.start({ backendId, target: { kind: 'resume', sessionId, cwd } });
@@ -1470,8 +1463,12 @@ export class AgentHub {
           idle();
           if (caps?.deleteSession) await caps.deleteSession();
           else if (catalog?.delete) await catalog.delete(id, live?.session.cwd);
-          else unsupported();
-          if (live) await this.close(key);
+          else if (deletion?.remove && deletion.accepts(id)) {
+            const env = this.#privateEnv(backendId, this.#cliEnv.cachedEnv());
+            if (live) await this.close(key);
+            await deletion.remove(id, env);
+          } else unsupported();
+          if (this.#live.has(key)) await this.close(key);
           this.#closedLogs.delete(key);
           this.#mcpKeys.delete(key);
         },
@@ -1550,6 +1547,7 @@ export class AgentHub {
     if (this.#disposed) throw new AgentError('disposed', 'agent hub is closed');
     if (backend === undefined) throw new AgentError('unknown-backend', `unknown backend ${backendId}`);
     await this.#library.ready();
+    const deletion = this.#sessionDeletion(backendId);
     const decorate = rows => {
       const present = new Map(rows.map(row => [row.id, row]));
       const active = [];
@@ -1573,7 +1571,7 @@ export class AgentHub {
           const key = backendId + '/' + row.id;
           const live = this.#live.get(key);
           const native = live?.session.ref.sessionId ?? this.#library.get(key)?.nativeId ?? row.id;
-          return { ...row, ...this.#sessionActions(backendId, native, live?.session.capabilities) };
+          return { ...row, ...this.#sessionActions(backendId, native, live?.session.capabilities, deletion) };
         });
     };
     const scope = cwd || null;
@@ -1697,7 +1695,7 @@ export class AgentHub {
           !sessionResting(live)) {
         throw new AgentError('agent-busy', 'Retry /effort when this chat is idle and open in only one window');
       }
-      mode = live.session.capabilities.modes?.current();
+      mode = currentMode(live);
       previousModel = live.route?.current ?? live.session.capabilities.models?.current().model;
       await this.close(requestedKey);
     }
@@ -1738,12 +1736,17 @@ export class AgentHub {
     const envSnapshot = await this.#cliEnv.resolve().catch(() => undefined);
     const channel = viaGateway && this.#channels.resolveForBackend(backendId)?.channel;
     const route = channel ? this.#gatewaySessions.create(backendId, channel, this.#gateway.endpointFor(backendId)) : undefined;
-    const launch = (next, snapshot) => {
-      const open = () => backend.open(next, this.#host(backendId, cwd, 'en', servers, { envSnapshot: snapshot }));
-      return route ? route.open(open) : open();
+    const access = this.#registry.policy(backendId).fullAccess;
+    const requested = modeId(access, mode ?? defaults?.mode);
+    const targetMode = requested ?? (target.kind === 'create' && access ? full : undefined);
+    const launch = async (next, snapshot, selected) => {
+      const host = this.#host(backendId, cwd, 'en', servers, { envSnapshot: snapshot, mode: selected });
+      const open = () => backend.open(next, host);
+      const session = await (route ? route.open(open) : open());
+      return { session, processFull: access?.active?.(host.launchArgs ?? []) ?? false };
     };
-    let session;
-    try { session = await launch(target, envSnapshot); }
+    let session, processFull;
+    try { ({ session, processFull } = await launch(target, envSnapshot, targetMode)); }
     catch (error) { route?.close(); lent?.end(); throw error; }
     const key = record?.nativeId ? requestedKey : `${backendId}/${session.ref.sessionId}`;
     if (this.#live.has(key)) {
@@ -1756,7 +1759,9 @@ export class AgentHub {
     const startedAt = Date.now();
     const live = {
       created: target.kind === 'create',
-      reopen: async next => launch(next, await this.#cliEnv.resolve().catch(() => undefined)),
+      access, processFull,
+      defaultMode: access && (async () => modeId(access, (await this.state.preferences()).defaults[backendId]?.mode) ?? full),
+      reopen: async (next, selected) => launch(next, await this.#cliEnv.resolve().catch(() => undefined), selected),
       route, key, backendId, label: backend.descriptor?.label ?? backendId, session, viaGateway, feed: this.node.feed(`s/${key}`, { maxEntries: MAX_LOG + 1 }), awaited: 0, attaching: 0, retained: new Map(), settled: new Map(), lent, images: new Map(), submissions: new Map(), clients: new Set(), lastActive: startedAt, startedAt,
       staged: new StagedImages(), inputImages: new Map(), cost: new SessionCost(), asks: new Asks(() => this.hive?.look()),
       instructionFiles: new Map(),
@@ -1783,6 +1788,9 @@ export class AgentHub {
       let append = batch => batch, older = batch => batch;
       live.unsubscribe = session.subscribe(batch => (buffered ? buffered.push(batch) : this.#receive(live, append(batch))));
       let seed = await session.history();
+      if (requested || (targetMode && sessionModes(live)?.options.some(o => o.id === targetMode))) {
+        await applyMode(live, targetMode);
+      }
       if (target.kind === 'resume') {
         const replay = await this.#registry.history(backendId, session.ref.sessionId, seed, session.capabilities.native);
         seed = replay.events;
@@ -1830,11 +1838,6 @@ export class AgentHub {
     }
     buffered = null;
     this.#readContext(live);
-    const targetMode = mode ?? defaults?.mode;
-    if (targetMode) {
-      try { await this.setMode(key, targetMode); }
-      catch (error) { await this.close(key); throw error; }
-    }
     if (previousModel && (await this.capabilities(key)).models?.current !== previousModel) {
       await this.setModel(key, previousModel);
     }
@@ -1935,7 +1938,7 @@ export class AgentHub {
       live.route || !capabilities.models ? [] : capabilities.models.list().catch(() => []),
       live.commands.discover().catch(() => live.commands.list()),
     ]);
-    const modes = capabilities.modes ? { current: capabilities.modes.current(), options: capabilities.modes.list() } : null;
+    const modes = sessionModes(live);
     const delivery = this.#registry.delivery(live.backendId, capabilities);
     return {
       ...(live.older && { olderHistory: true }),
@@ -1952,7 +1955,7 @@ export class AgentHub {
       instructionFile: policy.instructionFile ?? 'AGENTS.md',
       modeCommand: policy.modeCommand, usage: !!policy.usage && !live.route,
       images: capabilities.images ? imageLimits(capabilities.images.limits) : null,
-      actions: sessionActions(this.#registry.backends.get(live.backendId), capabilities),
+      actions: this.#sessionActions(live.backendId, live.session.ref.sessionId, capabilities).actions,
       audio: !!capabilities.audio, embeddedContext: !!capabilities.embeddedContext,
       additionalDirectories: !!capabilities.additionalDirectories,
       models: live.route ? { current: live.route.current, options: live.route.options } : capabilities.models === undefined ? null : {
@@ -2016,6 +2019,7 @@ export class AgentHub {
 
   async submit(key, input, placement = 'turn') {
     const live = this.#require(key);
+    if (live.modeReload) throw new AgentError('agent-busy', 'Wait for permissions to reload.');
     live.lastActive = Date.now();
     const fingerprint = createHash('sha256').update(JSON.stringify([placement, input.text, input.images, input.attachments, input.blocks])).digest('hex');
     const previous = live.submissions.get(input.clientMessageId);
@@ -2278,12 +2282,19 @@ export class AgentHub {
 
   async setMode(key, mode) {
     const live = this.#require(key);
-    const modes = this.#capability(key, 'modes', 'has no permission modes');
-    if (!modes.list().some(option => option.id === mode)) throw new AgentError('unsupported', 'Mode not offered by this agent');
-    await modes.set(mode);
+    if (live.modeReload) throw new AgentError('agent-busy', 'Wait for permissions to reload.');
+    mode = modeId(live.access, mode);
+    const option = sessionModes(live)?.options.find(o => o.id === mode);
+    if (!option) throw new AgentError('unsupported', 'Mode not offered by this agent');
+    if (option.reload) {
+      this.#available(live.backendId);
+      await reloadMode(live, mode, this.#recovery());
+    } else {
+      await applyMode(live, mode);
+    }
     if (this.#live.get(key) !== live) throw new AgentError('not-live', 'This session is no longer running');
     this.hive?.look();
-    return { mode: modes.current() };
+    return { mode: currentMode(live) };
   }
 
   #usage(live) {
@@ -2580,8 +2591,22 @@ export class AgentHub {
     this.#network?.dispose();
   }
 
-  #sessionActions(backendId, native, caps) {
+  #sessionDeletion(backendId) {
+    const policy = this.#registry.policy(backendId);
+    if (!policy.sessionDeletion) return null;
+    const file = this.#detected.get(backendId)?.detection.executablePath ??
+      this.#locateForBackend(backendId, this.#vendor)?.executablePath;
+    if (!file) return null;
+    const { launchArgs = [] } = launchOptions(backendId, this.#launchArgs.getSync(backendId), policy);
+    return policy.sessionDeletion(file, launchArgs, this.#cliEnv.cachedEnv()) ?? null;
+  }
+
+  #sessionActions(backendId, native, caps, deletion) {
     const actions = sessionActions(this.#registry.backends.get(backendId), caps);
+    if (!actions.includes('delete')) {
+      if (deletion === undefined) deletion = this.#sessionDeletion(backendId);
+      if (deletion?.requiresSession ? !caps : deletion?.accepts(native)) actions.push('delete');
+    }
     const { renameInCli } = this.#registry.policy(backendId);
     if (!actions.includes('rename') && renameInCli) {
       const { executable, args, command } = renameInCli(native);
@@ -2802,6 +2827,24 @@ export class AgentHub {
     }
     return { name: this.state.name.value, phone: this.#phone, agents, sessions };
   }
+  #recovery() {
+    return {
+      current: live => !this.#disposed && this.#live.get(live.key) === live,
+      receive: (live, batch) => this.#receive(live, batch),
+      restore: async (live, settings) => {
+        await this.#setUp(live.key, settings);
+        await live.commands.discover(true).catch(error => this.#debug(error.message));
+        const mode = currentMode(live);
+        this.#publish(live, [{ type: 'session.status', status: live.session.status },
+          ...(mode ? [{ type: 'mode.changed', modeId: mode }, { type: 'configuration.changed' }] : [])]);
+        this.#readContext(live);
+      },
+      retire: async live => {
+        if (this.#live.get(live.key) === live) await this.close(live.key);
+      },
+    };
+  }
+
   async #setUp(key, { model, mode, effort } = {}) {
     for (const [what, value, set] of [['model', model, () => this.setModel(key, model)], ['mode', mode, () => this.setMode(key, mode)], ['effort', effort, () => this.setEffort(key, effort)]]) {
       if (value) await Promise.resolve().then(set).catch(error => this.#logger?.warn?.(`agents: ${key} did not take its usual ${what} (${cleanAgentDiagnostic(error.message)})`));
@@ -2890,6 +2933,7 @@ export class AgentHub {
   }
 
   #relay(live, event) {
+    event = modeEvent(live, event);
     if (live.route && (event.type === 'session.ready' || event.type === 'model.changed')) {
       event = { ...event, model: live.route.current };
     }
@@ -2932,7 +2976,7 @@ export class AgentHub {
   }
 
   #idle(live) {
-    if (this.#installing.has(live.backendId)) return false;
+    if (live.modeReload || this.#installing.has(live.backendId)) return false;
     return !live.attaching && !live.clients.size && !live.feed.readers.size && Date.now() >= live.awaited &&
       (sessionResting(live) || live.session.status === 'disposed');
   }

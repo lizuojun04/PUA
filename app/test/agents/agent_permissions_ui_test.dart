@@ -601,6 +601,41 @@ void main() {
     expect(find.byKey(const ValueKey('agent-mode-quick-reset')), findsNothing);
   });
 
+  testWidgets('permission rows show the Host reload hint and separate Full Access on a phone', (tester) async {
+    usePhoneView(tester);
+    final view = _liveView('sample').withCapabilities(
+      AgentSessionCapabilities.fromJson({
+        'modes': {
+          'current': 'default',
+          'options': [
+            {'id': 'default', 'label': 'Default'},
+            {'id': 'full-access', 'label': 'Full Access', 'reload': true},
+          ],
+        },
+      }),
+    );
+    await tester.pumpWidget(
+      testApp(
+        overrides: [
+          activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
+          agentBackendsProvider.overrideWith((ref) async => null),
+          agentChatProvider.overrideWith(() => _ScriptedAgentChat(view)),
+        ],
+        Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(onPressed: () => unawaited(showAgentModeSheet(context)), child: const Text('open')),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await pumpFrames(tester);
+    final line = find.byKey(const ValueKey('agent-full-access-divider'));
+    expect(tester.getCenter(line).dy, greaterThan(tester.getCenter(find.text('Default')).dy));
+    expect(tester.getCenter(line).dy, lessThan(tester.getCenter(find.text('Full Access')).dy));
+    expect(find.text('↻ 重载'), findsOneWidget);
+  });
+
   testWidgets(
     '_ModeSheet shows inline error on failure, auto-closes on success, and uses the same native hints on all devices',
     (tester) async {

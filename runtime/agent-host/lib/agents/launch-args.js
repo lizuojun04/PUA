@@ -44,8 +44,9 @@ export function normalizeArgs(value) {
   return value.trim() ? value : null;
 }
 
-export function launchOptions(backend, raw, policy = adapterPolicy(backend)) {
-  if (!raw) return {};
-  const launchArgs = parseLaunchArgs(raw);
+export function launchOptions(backend, raw, policy = adapterPolicy(backend), mode) {
+  let launchArgs = raw ? parseLaunchArgs(raw) : [];
+  if (mode && policy.fullAccess?.launch) launchArgs = policy.fullAccess.launch(launchArgs, mode === 'full-access');
+  if (!launchArgs.length) return {};
   return policy.launchOptions?.(launchArgs) ?? { launchArgs };
 }

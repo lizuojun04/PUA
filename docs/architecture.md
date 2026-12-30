@@ -113,8 +113,9 @@ flowchart TB
 - Linux 桌面与 TUI 通过本机 Host 的 `lib/service/host-directory.js` 共享已保存的 SSH 主机。桌面 `app/lib/desktop/ssh_directory.dart` 用所有者接口 `/pua/cli` 订阅目录，密码和私钥只存入设备安全存储。SSH 配置中的候选别名与已保存主机分开显示。
 - 主机探活、状态、重启和自启动统一走 `/pua/v1/agent-host`，Agent 接口、网关、手机桥和插件也统一使用 `/pua/v1/`。客户端与主机须同步升级。HTTP 404 直接返回给调用方，不重放管理操作。
 - 主机和手机桥按各自数据根目录划分凭据范围。渠道、智能体密钥和 Pi 登录备份使用带范围标识的 `CHANNEL_PUA_` 引用。新版本不搬移旧目录，也不读取旧明文登录备份。
+- 新会话的权限由 Host 的 `lib/agents/session-modes.js` 统一处理。八个内置插件声明 `policy.fullAccess`，默认选择 `full-access`。恢复已有会话不套用新会话默认值。客户端通过 `features.defaultMode`、`features.defaultModes` 和会话的 `modes.current/options` 显示当前档位。选项的 `reload` 表示切换需要重启该会话的进程。Host 等待会话空闲后才允许切换，重连并核对权限，失败时尝试恢复原档位。该选择仅作用于当前会话，不修改全局启动参数。
 - Harness 探测由 Host 统一管理。已定位的 CLI 探测暂时超时，`list` 保留 `installed: true` 并返回 `status: degraded`，保留历史订阅，Host 仅重试受影响的 Harness。客户端连接超时后重新读取该项。
-- 原生行为由 Harness 决定。Host 只应用用户明确选择的默认值、渠道与工具授权。普通对话不追加指令、不发起额外模型请求，保留 `pua_mcp` 的工具说明。客户端按原生选项 ID 回传审批，切换权限模式不代答未决请求。Android 启动和安全模式均不写入 `AGENTS.md`，安装界面技能需要用户确认。可选的手机技能插件源码位于 `sdk/phone-skills/skills.mjs`。
+- 原生行为由 Harness 决定。Host 按会话选项、用户保存的默认值和插件声明的顺序选择权限，独立处理渠道与工具授权。普通对话不追加指令、不发起额外模型请求，保留 `pua_mcp` 的工具说明。客户端按原生选项 ID 回传审批，切换权限模式不代答未决请求。Android 启动和安全模式均不写入 `AGENTS.md`，安装界面技能需要用户确认。可选的手机技能插件源码位于 `sdk/phone-skills/skills.mjs`。
 - 会话的主协议和辅助接口由 `lib/agents/harnesses/<id>/` 选择。Codex 用 App Server，Claude 用 Agent SDK，Pi 用 RPC 和随安装包提供的 SessionManager。AGY、Kimi、OpenCode、ZCode 与 Linux DSH 使用 ACP。OpenCode 复用同一进程的 HTTP 和事件流，DSH 通过同进程 Cordis 服务操作会话，Android 内置 DSH 使用原生驱动。Kimi 在对应版本的 ACP 进程内调用目标、媒体和后台任务服务，仅改名与分叉在空闲时交接给临时 KAP 服务，结束后恢复原会话。
 - Codex 的旁路问答使用原生临时分叉。面板只订阅子线程，关闭时中断子回合并退订。AGY 成果从当前会话的原生目录按公开元数据读取。Host 的 MCP 资源面板按会话复用已有的授权和连接，每次列举、读取时再次检查授权。
 - `session-library.js` 将保存的标识和原生标识解析到同一会话。`hub.js` 为并发恢复复用一次打开操作。Host 统一处理会话状态与事件，各插件只发布当前连接能执行的操作。新增协议及验证方法见[插件开发说明](plugins/pua.md#新增会话能力)。

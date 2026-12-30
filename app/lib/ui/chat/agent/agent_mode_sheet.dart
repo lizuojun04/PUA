@@ -241,7 +241,9 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
               ),
             SheetGroup(
               children: [
-                for (final option in modes)
+                for (final option in modes) ...[
+                  if (option.id == 'full-access' && option != modes.first)
+                    const Divider(key: ValueKey('agent-full-access-divider'), height: 1),
                   Semantics(
                     selected: option.id == current,
                     inMutuallyExclusiveGroup: true,
@@ -249,6 +251,7 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
                       title: option.group == null ? option.label : '${option.group} · ${option.label}',
                       subtitle: agentModeSubtitle(l10n, view.capabilities.modeCommand, option),
                       subtitleMaxLines: 2,
+                      meta: option.reload ? '↻ ${l10n.agentModeReload}' : null,
                       onTap: _picked == null ? () => unawaited(_pick(option.id, current)) : null,
                       trailing: _picked == option.id
                           ? busyGlyph()
@@ -259,6 +262,7 @@ class _ModeSheetState extends ConsumerState<_ModeSheet> {
                           : const SizedBox.square(dimension: 22),
                     ),
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 8),

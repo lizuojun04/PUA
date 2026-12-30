@@ -7049,7 +7049,7 @@ abstract class L10n {
   /// No description provided for @agentSettingsDefaultsHint.
   ///
   /// In zh, this message translates to:
-  /// **'只对之后新开的对话生效；「默认」就是用 {name} 自己的设置。'**
+  /// **'这些设置仅对之后新建的 {name} 会话生效。'**
   String agentSettingsDefaultsHint(String name);
 
   /// No description provided for @agentSettingsDefaultChoice.
@@ -7543,6 +7543,24 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'自动'**
   String get agentModeAuto;
+
+  /// No description provided for @agentModeReload.
+  ///
+  /// In zh, this message translates to:
+  /// **'重载'**
+  String get agentModeReload;
+
+  /// No description provided for @agentModeWorkspaceWrite.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作区写入'**
+  String get agentModeWorkspaceWrite;
+
+  /// No description provided for @agentModeDontAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'不询问'**
+  String get agentModeDontAsk;
 
   /// No description provided for @agentModeFullAccess.
   ///

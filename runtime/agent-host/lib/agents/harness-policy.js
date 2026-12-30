@@ -1,3 +1,4 @@
+import { modeDefaults } from './session-modes.js';
 import { channelAdapter } from './channel-adapters.js';
 import { bundledPlugins, loadEntry } from './harness-plugins.js';
 
@@ -48,7 +49,7 @@ export function describeHarness(policy, { installable, custom, bundled }) {
     steer: policy.steer, supportsApiKey: !!policy.apiKeyForm, apiKeyForm: policy.apiKeyForm,
     signOutBeforeLogin: policy.signOutBeforeLogin, loginCode: policy.loginCode,
     supportsPreviewBeforeWake: policy.previewBeforeWake, supportsUsage: !!policy.usage,
-    channelEffortLevels: policy.channelEffortLevels, defaultModes: policy.defaultModes,
+    channelEffortLevels: policy.channelEffortLevels, ...modeDefaults(policy),
     modeCommand: policy.modeCommand, multiple: policy.multiple, component: policy.component, installNotice: policy.installNotice,
     featured: policy.featured, executableOverride: !custom && !policy.multiple && !bundled && !policy.bundled,
   };

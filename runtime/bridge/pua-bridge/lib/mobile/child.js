@@ -1,4 +1,5 @@
 import { goalOperation } from '../agents/harnesses/dsh/goals.js';
+import { permissionSnapshot, setPermissionPreset, watchPermissions } from '../agents/harnesses/dsh/permissions.js';
 import { createSessionDeletion } from '../session-deletion.js';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
@@ -74,6 +75,9 @@ function sessionDispatcher(ctx, send) {
   const status = status => ({ type: 'session.status', status });
   const controller = () => ctx.get('sessionController');
 
+  watchPermissions(ctx, (id, presets) => {
+    if (live.has(id)) emit(id, { type: 'dsh.presets', presets });
+  });
   ctx.on('session/event', (session, event) => {
     const item = live.get(session.id);
     if (!item) return;
@@ -152,13 +156,14 @@ function sessionDispatcher(ctx, send) {
         const model = msg.channel ? 'pua/' + selection.model : modelId(selection);
         const effort = await effortOptions(ctx, selection);
         const cwd = agent.session.header.cwd;
-        const events = [{ type: 'session.ready', model, cwd, effort: effort.current }];
+        const presets = permissionSnapshot(ctx, agent.session);
+        const events = [{ type: 'session.ready', model, cwd, effort: effort.current, permissionMode: presets?.current }];
         for (const event of agent.session.snapshotEvents()) {
           const converted = sessionEvent(event);
           if (converted) events.push(converted);
         }
         live.set(sessionId, { handle, pending: new Map(), channel: msg.channel?.provider });
-        return { model, cwd, events, effort, goals: !!ctx.get('goals') };
+        return { model, cwd, events, effort, presets, goals: !!ctx.get('goals') };
       } catch (error) { await handle.dispose(); throw error; }
     }
     const item = live.get(sessionId);
@@ -183,6 +188,7 @@ function sessionDispatcher(ctx, send) {
         return result;
       }
       case 'goal': return goalOperation(ctx.get('goals'), item.handle.agent, msg);
+      case 'permission': return setPermissionPreset(ctx, item.handle.agent.session, msg.preset);
       case 'rename': return controller().rename({ sessionId, title: msg.title });
       case 'answer': return item.pending.get(msg.requestId)?.(msg.value);
       case 'models': {

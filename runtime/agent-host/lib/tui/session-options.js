@@ -122,7 +122,7 @@ export async function changeSession(app, target, action, value, through) {
   if (action === 'handoff') return handoff(app, '', await sourceOf(app, target, action));
   const request = { action, backend, sessionId };
   if (action === 'delete') {
-    await app.ui.confirm('Delete this conversation permanently?', title || sessionId);
+    await app.ui.confirm('Delete this conversation?', title || sessionId);
   } else if (action === 'pinned' || action === 'archived') {
     request.value = !target[action];
   } else {

@@ -501,6 +501,7 @@ class _NewChatDefaults extends ConsumerWidget {
     Future<void> pick({
       required String title,
       required List<AgentOption> options,
+      bool modePicker = false,
       required String? current,
       required String Function(AgentOption option) labelOf,
       String? Function(AgentOption option)? subtitleOf,
@@ -511,11 +512,13 @@ class _NewChatDefaults extends ConsumerWidget {
         title: title,
         selected: current ?? '',
         choices: [
-          Choice('', l10n.commonDefault, subtitle: l10n.agentSettingsDefaultChoice(label)),
+          if (!modePicker || ref.read(agentFeaturesProvider(backendId)).defaultMode == null)
+            Choice('', l10n.commonDefault, subtitle: l10n.agentSettingsDefaultChoice(label)),
           for (final option in options)
             Choice(
               option.id,
               labelOf(option),
+              divider: modePicker && option.id == 'full-access',
               subtitle: subtitleOf != null
                   ? subtitleOf(option)
                   : switch (option.description) {
@@ -586,6 +589,7 @@ class _NewChatDefaults extends ConsumerWidget {
                     pick(
                       title: l10n.agentControlMode,
                       options: defaults.modes,
+                      modePicker: true,
                       current: defaults.mode,
                       labelOf: (o) => o.label,
                       subtitleOf: (o) =>

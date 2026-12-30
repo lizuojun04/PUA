@@ -19,6 +19,14 @@ function locateClaude(root, located, version) {
 
 export const loginOptions = root => ({ fallbacks: { claude: () => bundledClaude(root()) } });
 export const policy = {
+  fullAccess: {
+    id: 'bypassPermissions', description: 'Bypass permission prompts',
+    launch(args, full) {
+      const allow = '--allow-dangerously-skip-permissions', skip = '--dangerously-skip-permissions';
+      const rest = args.filter(arg => arg !== skip);
+      return full && !rest.includes(allow) ? [...rest, allow] : rest;
+    },
+  },
   panels, events: { 'claude/hook': hook, 'claude/plugin_install': install, 'claude/active_goal': goal },
   nativePlugins: { prefix: ['plugin'], verbs: {
     list: ['list'], install: ['install', '{target}'], uninstall: ['uninstall', '{target}'],

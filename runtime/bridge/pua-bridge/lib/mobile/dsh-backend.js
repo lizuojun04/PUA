@@ -1,4 +1,5 @@
 import { goalControls } from '../agents/harnesses/dsh/goals.js';
+import { permissionModes } from '../agents/harnesses/dsh/permissions.js';
 import { randomUUID } from 'node:crypto';
 import { dshChannelProfile } from '../agents/harnesses/dsh/channel.js';
 
@@ -111,7 +112,7 @@ class DshSession {
   #release;
   #model;
   #effort;
-  constructor(sessionId, { cwd, events, model, effort, goals }, request, release) {
+  constructor(sessionId, { cwd, events, model, effort, goals, presets }, request, release) {
     this.ref = { backendId: 'dsh', sessionId };
     this.cwd = cwd;
     this.status = 'idle';
@@ -127,6 +128,7 @@ class DshSession {
       images: { limits: { mediaTypes: ['image/jpeg','image/png','image/webp','image/gif'],
         maxImagesPerMessage: 20, maxImageBytes: 2097152, maxMessageImageBytes: 2097152 } },
       permissions: { respond: answer },
+      ...(presets && { modes: permissionModes(presets, request, events => this.receive(events)) }),
       questions: { respond: answer, cancel: id => answer(id, null) },
       fork: { fork: (anchor, title) => request({ op:'fork', atSeq:Number(anchor), title }) },
       ...(goals && { goals: goalControls(request, events => this.receive(events)) }),
@@ -153,6 +155,7 @@ class DshSession {
     return () => this.#listeners.delete(listener);
   }
   receive(events) {
+    if (events[0]?.type === 'dsh.presets') return this.capabilities.modes?.update(events[0].presets);
     for (const event of events) {
       if (event.type === 'session.status') this.status = event.status;
       if (event.type === 'model.changed') this.#model = event.model;

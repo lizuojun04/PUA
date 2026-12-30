@@ -505,6 +505,21 @@ fn model_menu_keeps_current_marker_and_description_prefix() {
 }
 
 #[test]
+fn permission_reload_stays_visible_at_the_right_edge_on_narrow_screens() {
+    let mut state = home();
+    state.receive(json!({"menu":{"id":1,"title":"permissions","selected":1,"rows":[
+        {"label":"✓ Default","detail":"Ask before editing"},
+        {"label":"  Full Access","group":1,"detail":"Skip approval prompts for each tool invocation    ↻ Reload"}
+    ]}})).unwrap();
+    let narrow = rows(&screen(&mut state, 48, 14));
+    let line = narrow
+        .lines()
+        .find(|line| line.contains("Full Access"))
+        .unwrap();
+    assert!(line.contains("↻ Reload"), "{narrow}");
+}
+
+#[test]
 fn popup_borders_survive_wide_text_and_menu_selection() {
     let mut state = State::default();
     state

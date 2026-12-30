@@ -1,4 +1,5 @@
 import { extension, panels } from './session.js';
+import { sessionDeletion } from './deletion.js';
 import { join } from 'node:path';
 async function capabilities({ init, sessionId, request, emit }) {
   if (init.agentInfo?.name !== 'zcode-acp-server') return {};
@@ -69,6 +70,9 @@ export function allowances(stats) {
 }
 
 export const policy = {
+  fullAccess: { id: 'yolo', description: 'YOLO · Skip tool approval prompts' },
+  defaultModes: ['plan', 'build', 'edit', 'guarded'],
+  sessionDeletion,
   nativePlugins: { program: 'zcode', prefix: ['plugins'], verbs: {
     list: ['list'], install: ['install','{target}','--yes'], uninstall: ['uninstall','{target}','--force'],
     enable: ['enable','{target}'], disable: ['disable','{target}'], update: ['update','{target}'],

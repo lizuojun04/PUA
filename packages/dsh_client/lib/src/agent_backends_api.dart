@@ -57,6 +57,7 @@ class AgentFeatures {
   String? get modeCommand => asString(_data['modeCommand']);
   String? get loginCode => asString(_data['loginCode']);
   String? get installNotice => asString(_data['installNotice']);
+  String? get defaultMode => asString(_data['defaultMode']);
   List<String> get defaultModes => asStringList(_data['defaultModes']);
 }
 
@@ -412,7 +413,7 @@ class AgentSessionSummary {
 }
 
 class AgentOption {
-  const AgentOption({required this.id, required this.label, this.description, this.group});
+  const AgentOption({required this.id, required this.label, this.description, this.group, this.reload = false});
 
   factory AgentOption.fromJson(Object? json) {
     final map = asMapOrEmpty(json);
@@ -421,6 +422,7 @@ class AgentOption {
       id: id,
       label: asString(map['label']) ?? id,
       group: asString(map['group']),
+      reload: map['reload'] == true,
       description: asString(map['description']),
     );
   }
@@ -429,6 +431,7 @@ class AgentOption {
   final String label;
   final String? description;
   final String? group;
+  final bool reload;
 }
 
 class AgentConfigField {

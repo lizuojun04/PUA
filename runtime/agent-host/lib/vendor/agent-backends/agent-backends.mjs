@@ -28291,9 +28291,12 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
   const sharedAcp = await host.sharedAcp?.(initialLaunch, AcpConnection);
   const dedicated = sharedAcp ? void 0 : await host.acp?.prepareSession?.(initialLaunch);
   const candidates = /* @__PURE__ */ new Set();
+  let extra;
   const publish = createAcpEventEmitter(listeners);
   const emit = (events, wake = "sync") => {
     if (events.length === 0) return;
+    if (extra?.modes && events.some((e) => e.type === "mode.changed"))
+      events = events.map((e) => e.type === "mode.changed" && !e.parentCallId ? { ...e, modeId: extra.modes.current() } : e);
     for (const event of events) if (!event.parentCallId && event.type === "commands.changed") commands = event.commands;
     if (!seeded) {
       history.push(...events);
@@ -28391,6 +28394,9 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
     if (method !== "session/request_permission") return Promise.reject(new AcpRpcError(-32601, `${method} is not supported by this client`));
     const asked = params;
     if (status === "starting" || status === "disposed" || asked?.sessionId !== sessionId && !stream?.owns(asked?.sessionId)) return Promise.resolve({ outcome: { outcome: "cancelled" } });
+    const selected = !signal?.aborted && asked.sessionId === sessionId && extra?.selectPermission?.(asked);
+    if (selected && selected.kind === "allow_once" && asked.options.includes(selected))
+      return { outcome: { outcome: "selected", optionId: selected.optionId } };
     const requestId = `${asked.toolCall.toolCallId}:${++permissionSeq}`;
     return new Promise((resolve5) => {
       const event = (stream?.permission(asked.sessionId) ?? translator).permission(requestId, asked);
@@ -28664,7 +28670,6 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
       transfer = void 0;
     }
   });
-  let extra;
   try {
     extra = await host.acp?.capabilities?.({
       init,
@@ -28678,6 +28683,7 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
       state: stateSnapshot,
       readPage,
       reload,
+      agentModes: () => config.modes,
       running: (value) => {
         external = value;
         setStatus(value ? "running" : "idle");
@@ -28714,7 +28720,7 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
     sessionDetails: details,
     ...sessions?.options && { setup: {
       options: (signal) => connection.request("session/options", { cwd, additionalDirectories: target.additionalDirectories }, void 0, void 0, signal),
-      create: (configOptions) => host.acp.create({ kind: "create", cwd, additionalDirectories: target.additionalDirectories, configOptions })
+      create: (configOptions, mode) => host.acp.create({ kind: "create", cwd, additionalDirectories: target.additionalDirectories, configOptions }, mode)
     } },
     get subagents() {
       return stream?.hasChildren ? { interrupt: (id) => stream.interrupt(id) } : void 0;
@@ -28772,7 +28778,7 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
       return config.models;
     },
     get modes() {
-      return config.modes;
+      return extra?.modes ?? config.modes;
     },
     get effort() {
       return config.effort;

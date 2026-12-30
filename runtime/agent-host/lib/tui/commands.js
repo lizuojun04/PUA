@@ -178,9 +178,11 @@ async function tune(app, name, arg) {
   const rows = (options || []).map((o) => {
     const id = o.id ?? o.model ?? o;
     if (kind === 'mode') {
-      if (o.label) return option(o.label, id, o.description);
-      const [label, detail] = permissionOption(id, o.label, o.description);
-      return option(label, id, detail);
+      const [label, detail] = o.label ? [o.label, o.description] : permissionOption(id);
+      const row = option(label, id, detail);
+      if (o.reload) row.detail = [row.detail, '↻ Reload'].filter(Boolean).join('    ');
+      if (id === 'full-access') row.group = 1;
+      return row;
     }
     return option(english(o.label) || english(o.name) || id, id, english(o.description));
   });
@@ -202,7 +204,8 @@ async function tune(app, name, arg) {
       detail = 'Current model: ' + (current || app.modelName || 'Not reported');
       if (!choices.length) return ui.view('Model', detail + '\n\nNo models available to select.');
     }
-    return ui.menu(name, choices, apply, detail, { selected: Math.max(0, selected) });
+    const title = kind === 'mode' && app.current?.label ? name + ' · ' + app.current.label : name;
+    return ui.menu(title, choices, apply, detail, { selected: Math.max(0, selected) });
   }
   return apply(arg);
   async function apply(choice) {

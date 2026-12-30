@@ -1,4 +1,5 @@
 import { managedResources } from './mcp-resources.js';
+import { full } from './session-modes.js';
 import { initialOptions } from './session-setup.js';
 import { logOf } from './session-history.js';
 
@@ -135,12 +136,14 @@ export function sessionPanels(live, policy, refresh, submit) {
     const title = 'New session options';
     panels.push(panel('session-options', title, async ({ signal, cwd }) => {
       const config = await setup.options(AbortSignal.any([signal, AbortSignal.timeout(15000)]));
-      const { fields, changes } = initialOptions(config.configOptions ?? []);
+      const initialMode = await live.defaultMode?.();
+      const { fields, changes } = initialOptions(config.configOptions ?? [], live.access, initialMode);
       return { title, state: changes, components: [text('Workspace', cwd),
-        ...(config.modes ? [text('Initial mode', config.modes.currentModeId)] : []), ...fields],
+        ...(config.modes ? [text('Initial mode', initialMode === full ? 'Full Access' : initialMode ?? config.modes.currentModeId)] : []), ...fields],
         actions: [action('create','Start new session','Create a session in this workspace with the selected options?')] };
     }, async ({ state, values }) => {
-      const key = await setup.create(state(values));
+      const { configOptions, mode } = state(values);
+      const key = await setup.create(configOptions, mode);
       return done('Created session · ' + key);
     }));
   }

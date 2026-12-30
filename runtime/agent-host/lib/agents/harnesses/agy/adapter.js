@@ -1,12 +1,22 @@
 import { sessionInfo, metadata } from './session.js';
 import { join } from 'node:path';
-import { inspectAgy } from './native.js';
+import { inspectAgy, sessionDeletion } from './native.js';
 import { agyHistory } from '../../agy-history.js';
 import { agyUsage, invalidateAgyUsage } from '../../agy-usage.js';
 import { apiKeyEnv } from '../../api-keys.js';
 import { resolveAcpChannelEnv } from '../../acp-env.js';
 
 export const policy = {
+  defaultModes: ['default', 'accept-edits', 'plan'],
+  fullAccess: {
+    process: true, description: 'Skip tool approvals. Sandbox settings still apply.',
+    launch(args, full) {
+      const rest = args.filter(arg => !/^--dangerously-skip-permissions(?:=.*)?$/.test(arg));
+      return full ? [...rest, '--dangerously-skip-permissions'] : rest;
+    },
+    active: args => args.some(arg => /^--dangerously-skip-permissions(?:=true)?$/.test(arg)),
+  },
+  sessionDeletion,
   panels: sessionInfo,
   commands: session => {
     const review = session.capabilities.native?.artifacts;

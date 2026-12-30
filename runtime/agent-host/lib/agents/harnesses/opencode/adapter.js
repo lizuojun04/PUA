@@ -4,10 +4,13 @@ import { join } from 'node:path';
 import { expandTilde, readJsonQuiet, resolveHome, isRecord } from '../../oauth-files.js';
 import { AgentError } from '../../errors.js';
 import { controls, workPanel } from './session.js';
+import { permissionControls } from './permissions.js';
 import { openCodeListener, openCodeEndpointOptions } from './native.js';
 import { panels } from './service.js';
 
 export const policy = {
+  fullAccess: { id: 'full-access' },
+  defaultModes: ['build', 'plan'],
   nativePlugins,
   panels: (native, context) => [...panels(native), ...(native.inspect ?
     [workPanel(native.inspect), managementPanel(native.management,context)] : [])],
@@ -17,10 +20,13 @@ export const policy = {
       const endpoint = await openCodeEndpointOptions();
       return {launch:endpoint.launch(launch),service:endpoint.service};
     },
-    capabilities({ service, sessionId, emit, init, whileIdle }) {
-      if (!service || init && init.agentInfo?.name !== 'OpenCode') return {};
+    capabilities(context) {
+      const { service, sessionId, emit, init, whileIdle } = context;
+      if (init && init.agentInfo?.name !== 'OpenCode') return {};
+      const permissions = init && context.agentModes && permissionControls(context);
+      if (!service) return permissions;
       this.dispose = service.watch(sessionId, emit);
-      return controls(service, sessionId, emit, whileIdle);
+      return { ...controls(service, sessionId, emit, whileIdle), ...permissions };
     },
     update({ params }) {
       const child = params?.update?._meta?.['opencode/child-session'] ?? params?._meta?.['opencode/child-session'];

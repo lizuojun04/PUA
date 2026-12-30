@@ -140,6 +140,12 @@ List<AgentOption> advertisedModes(List<String> ids) {
           'read-only' => l10n.agentModeReadOnly,
           'full-access' => l10n.agentModeFullAccess,
           'plan' => l10n.agentModePlan,
+          'workspace-write' => l10n.agentModeWorkspaceWrite,
+          'yolo' => 'YOLO',
+          'dontAsk' => l10n.agentModeDontAsk,
+          'build' => 'Build',
+          'edit' => 'Edit',
+          'guarded' => 'Guarded',
           _ => id,
         },
       ),
@@ -210,7 +216,10 @@ class AgentHostDefaultsController extends Notifier<AgentChatDefaults> {
       loaded: true,
       learned: true,
       models: caps.models,
-      modes: caps.modes,
+      modes: [
+        for (final o in caps.modes)
+          AgentOption(id: o.id, label: o.label, description: o.description, group: o.group),
+      ],
       efforts: caps.efforts,
       commands: caps.commands,
     ),
@@ -260,16 +269,18 @@ class AgentChatDefaultsController extends Notifier<AgentChatDefaults> {
     _host = ref.watch(activeHostProvider);
     final features = ref.watch(agentFeaturesProvider(_backend));
     final saved = ref.watch(agentHostDefaultsProvider((host: _host, backend: _backend)));
-    final defaults = saved.learned
-        ? saved
-        : AgentChatDefaults(
-            model: saved.model,
-            mode: saved.mode,
-            effort: saved.effort,
-            loaded: saved.loaded,
-            modes: advertisedModes(features.defaultModes),
-            commands: saved.commands,
-          );
+    final modes = saved.learned ? saved.modes : advertisedModes(features.defaultModes);
+    final defaults = AgentChatDefaults(
+      model: saved.model,
+      mode: saved.mode ?? modes.where((m) => m.id == features.defaultMode).firstOrNull?.id,
+      effort: saved.effort,
+      loaded: saved.loaded,
+      learned: saved.learned,
+      models: saved.models,
+      modes: modes,
+      efforts: saved.efforts,
+      commands: saved.commands,
+    );
     final active = ref.watch(
       agentBackendsProvider.select(
         (s) => s.value?.backends.where((b) => b.id == _backend).firstOrNull?.activeChannel?.id,

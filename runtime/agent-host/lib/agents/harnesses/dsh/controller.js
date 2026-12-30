@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { sessionEvent } from '../../dsh-events.js';
 import { goalOperation } from './goals.js';
+import { permissionSnapshot, setPermissionPreset, watchPermissions } from './permissions.js';
 
 export const inject = ['agents'];
 
@@ -35,6 +36,7 @@ export function apply(ctx) {
     const goals = ctx.get('goals');
     switch (op) {
       case 'capabilities': return {
+        presets: permissionSnapshot(ctx, agent.session),
         files: typeof ctx.get('attachments')?.admitEncodedFile === 'function',
         rename: !!title, fork: !!title && !!ctx.get('sessionQuery'),
         steer: typeof agent.steer === 'function', goals: !!goals,
@@ -44,6 +46,7 @@ export function apply(ctx) {
       case 'rename': return title.rename(agent.session, message.title);
       case 'fork': return fork(ctx, agent, message);
       case 'goal': return goalOperation(goals, agent, message);
+      case 'permission': return setPermissionPreset(ctx, agent.session, message.preset);
       case 'cancel': {
         const turn = fileTurns.get(sessionId);
         if (turn?.id === message.requestId) {
@@ -95,6 +98,7 @@ export function apply(ctx) {
   ctx.on('session/event', (session, event) => {
     if (event.type === 'goal/change') send({ sessionId: session.id, goal: event.data });
   });
+  watchPermissions(ctx, (sessionId, presets) => send({ sessionId, presets }));
   process.on('message', receive);
   process.channel?.unref();
   ctx.effect(() => () => process.off('message', receive), 'PUA session controls');

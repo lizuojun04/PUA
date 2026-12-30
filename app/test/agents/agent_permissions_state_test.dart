@@ -180,6 +180,30 @@ void main() {
     expect(server.requests.any((r) => r['op'] == 'commands'), isFalse);
   });
 
+  test('a fresh chat shows the declared default and never caches process reload requirements', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(overrides: [
+      activeHostProvider.overrideWith(() => _FixedHost(HostRef.local)),
+      agentBackendsProvider.overrideWith((ref) async => null),
+      agentFeaturesProvider('sample').overrideWithValue(
+        const AgentFeatures({'defaultMode': 'full-access', 'defaultModes': ['default', 'full-access']}),
+      ),
+    ]);
+    addTearDown(container.dispose);
+    final provider = agentChatDefaultsProvider('sample');
+    final sub = container.listen(provider, (_, _) {});
+    addTearDown(sub.close);
+    expect(container.read(provider).mode, 'full-access');
+    await container.read(provider.notifier).learn(
+      const AgentSessionCapabilities(modes: [
+        AgentOption(id: 'default', label: 'Default', reload: true),
+        AgentOption(id: 'full-access', label: 'Full Access'),
+      ]),
+    );
+    expect(container.read(provider).modes.first.reload, isFalse);
+    expect(container.read(provider).mode, 'full-access');
+  });
+
   test('mode helpers only grant advertised bypass modes', () {
     expect(agentModeIsBypass('bypassPermissions'), isTrue);
     expect(agentModeIsBypass('full-access'), isTrue);

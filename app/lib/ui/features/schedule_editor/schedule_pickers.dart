@@ -11,7 +11,8 @@ import '../../theme/theme.dart';
 import 'time_zones.dart';
 
 class Choice<T> {
-  const Choice(this.value, this.title, {this.subtitle, this.icon, this.meta});
+  const Choice(this.value, this.title, {this.subtitle, this.icon, this.meta, this.divider = false});
+  final bool divider;
   final T value;
   final String title;
   final String? subtitle;
@@ -42,7 +43,8 @@ Future<T?> showChoiceSheet<T>(
               padding: const EdgeInsets.only(bottom: 16),
               child: SheetGroup(
                 children: [
-                  for (final c in choices)
+                  for (final c in choices) ...[
+                    if (c.divider && c != choices.first) const Divider(height: 1),
                     ListPageRow(
                       icon: c.icon,
                       title: c.title,
@@ -52,6 +54,7 @@ Future<T?> showChoiceSheet<T>(
                       chevron: false,
                       onTap: () => Navigator.pop(sheet, c.value),
                     ),
+                  ],
                 ],
               ),
             ),

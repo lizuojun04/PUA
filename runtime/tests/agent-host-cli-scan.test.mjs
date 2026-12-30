@@ -568,6 +568,7 @@ test('agent-host and bridge lib/agents modules remain in sync', () => {
     'agent-install.js',
     'harness-updates.js',
     'harness-maintenance.js',
+    'session-modes.js',
     'codex-maintenance.js',
     'codex-socket.js',
     'codex-runtime.js',

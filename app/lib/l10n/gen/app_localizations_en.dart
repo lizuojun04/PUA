@@ -3911,7 +3911,7 @@ class L10nEn extends L10n {
 
   @override
   String agentSettingsDefaultsHint(String name) {
-    return 'Only new chats start with these; “Default” leaves it to $name.';
+    return 'These settings apply only to new chats with $name.';
   }
 
   @override
@@ -4190,7 +4190,16 @@ class L10nEn extends L10n {
   String get agentModeAuto => 'Auto';
 
   @override
-  String get agentModeFullAccess => 'Full access';
+  String get agentModeReload => 'Reload';
+
+  @override
+  String get agentModeWorkspaceWrite => 'Workspace Write';
+
+  @override
+  String get agentModeDontAsk => 'Don’t Ask';
+
+  @override
+  String get agentModeFullAccess => 'Full Access';
 
   @override
   String get agentControlModeAgyDefault => 'Edits files on its own; asks before running commands';

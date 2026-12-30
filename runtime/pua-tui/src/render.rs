@@ -136,9 +136,13 @@ fn choice(
             Color::Gray
         };
         f.render_widget(
-            Line::from(sessions::clip(detail.to_owned(), right, false))
-                .fg(detail_color)
-                .right_aligned(),
+            Line::from(sessions::clip(
+                detail.to_owned(),
+                right,
+                detail.ends_with("↻ Reload"),
+            ))
+            .fg(detail_color)
+            .right_aligned(),
             Rect {
                 x: r.x + left,
                 width: right,

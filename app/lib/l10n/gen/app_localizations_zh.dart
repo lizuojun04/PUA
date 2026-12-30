@@ -3787,7 +3787,7 @@ class L10nZh extends L10n {
 
   @override
   String agentSettingsDefaultsHint(String name) {
-    return '只对之后新开的对话生效；「默认」就是用 $name 自己的设置。';
+    return '这些设置仅对之后新建的 $name 会话生效。';
   }
 
   @override
@@ -4058,6 +4058,15 @@ class L10nZh extends L10n {
 
   @override
   String get agentModeAuto => '自动';
+
+  @override
+  String get agentModeReload => '重载';
+
+  @override
+  String get agentModeWorkspaceWrite => '工作区写入';
+
+  @override
+  String get agentModeDontAsk => '不询问';
 
   @override
   String get agentModeFullAccess => '完全访问';

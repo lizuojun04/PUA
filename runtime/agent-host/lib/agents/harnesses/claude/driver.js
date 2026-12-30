@@ -3,6 +3,8 @@ import { claudeSdkInstalledVersion, claudeSdkDir, installClaudeSdk } from '../..
 import { lstatSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 
+export const canRecreate = error => /No Claude session .* in the local session store/i.test(error.message);
+
 export const login = {
   view: { backend: 'claude', method: 'paste-code', command: 'claude auth login', login: true },
   status: ['auth','status'], logout: ['auth','logout'],

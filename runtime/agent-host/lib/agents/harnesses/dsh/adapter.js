@@ -6,11 +6,20 @@ import { managedPrefix } from '../../managed-prefix.js';
 import { CHANNEL_EFFORT_LEVELS } from '../../channels.js';
 import { resolveDshArgs } from './channel.js';
 
+const permissions = {
+  fullAccess: { id: 'danger-full-access', description: 'Disable sandbox and approvals' },
+  defaultModes: ['read-only', 'workspace-write'],
+};
+
 export const peerPolicy = {
+  ...permissions,
+  modeCommand: 'permissions',
   steer: true,
   modelId: label => 'pua/' + label, bundled: true,
 };
 export const policy = {
+  ...permissions,
+  modeCommand: 'permissions',
   acpExtension: controls,
   forkAnchor: (_, reply) => /^\d+$/.test(reply.anchor) ? { seq: Number(reply.anchor) } : { turn: reply.turn },
   nativePlugins: {

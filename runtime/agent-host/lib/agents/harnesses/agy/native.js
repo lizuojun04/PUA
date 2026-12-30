@@ -4,6 +4,27 @@ import { promisify } from 'node:util';
 import { AgentError } from '../../errors.js';
 
 const run = promisify(execFile);
+const conversationId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+export function sessionDeletion(file, args) {
+  if (args.some(arg => /^--(?:app[-_]data[-_]dir|gemini[-_]dir|cli_dir_name)(?:=|$)/.test(arg))) return;
+  return {
+    accepts: id => conversationId.test(id),
+    async remove(id, env) {
+      let output;
+      try {
+        const { stdout, stderr } = await run(file, ['conversations', 'clean', '--yes', id], { env, timeout: 30000 });
+        output = stdout + '\n' + stderr;
+      } catch {
+        throw new AgentError('delete-failed', 'Antigravity could not delete the conversation. Check its status before retrying.');
+      }
+      if (!/Deleted 1 conversation\(s\), reclaimed /.test(output)) {
+        throw new AgentError('delete-unconfirmed', 'Antigravity did not confirm deletion. Check whether the conversation is still active.');
+      }
+    },
+  };
+}
+
 function agyEnv(base) {
   const env = { ...base, AGY_ENABLE_SHARED_SERVER: '1' };
   delete env.GEMINI_API_KEY;

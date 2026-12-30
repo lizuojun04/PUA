@@ -53,6 +53,10 @@ pua plugins reload
 
 ### Harness 原生能力
 
+支持最高权限预设的适配器可以声明 `policy.fullAccess`。例如 `{ id: 'auto', description: 'Approve requests. Deny rules still apply.' }` 将此插件的原生 `auto` 投影为唯一的 `full-access`，新建时默认选中，显式指定的模式和 Host 保存的用户偏好优先。仅当会话确实提供该模式时才调用 `modes.set` 并读取 `modes.current()` 核对。未声明的插件保持原行为。
+
+如需启动参数，由插件的 `launch(args, full)` 返回本次启动的参数。仅启动时能开关的权限使用 `process: true` 和 `active(args)` 判定真实状态。支持进程内降权的适配器以 `id` 是否在原生列表里决定是否需要重载。原生工具始终按进程权限工作的适配器可用 `fixed: true` 标明固定状态。不要将固定状态用于模拟原生拒绝的权限。
+
 `open` 返回的会话通过 `capabilities` 声明实际可执行的操作。Host 不会推测权限模式、补写系统提示词或用历史重放模拟分支。审批的 `options` 要提供原生选项 ID、类型和标签，同类选项可以有多个。模式切换失败需要向调用方返回错误。会话级变更不应覆盖其他会话的默认设置。
 
 - `fork.fork(anchor, title)` 从指定回复创建分支，`forkSession(title)` 从会话末尾创建分支。只支持后者的客户端入口位于会话菜单。归档与删除分别使用独立方法。

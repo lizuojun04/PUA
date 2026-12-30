@@ -1,4 +1,6 @@
 import { panel, text, input, action, select, done } from '../../session-panels.js';
+import { prepareSession } from './deletion.js';
+import { AgentError } from '../../errors.js';
 
 const timeout = ms => AbortSignal.timeout(ms);
 const countOf = count => ({ type: 'background.count', count });
@@ -71,6 +73,7 @@ export function extension(goals) {
       handles.set(id, (handles.get(id) ?? '') + (update.content?.text ?? ''));
   }
   return {
+    prepareSession,
     dispose() { disposed = true; clearTimeout(timer); clearTimeout(goalTimer); },
     update({ method, params, sessionId }) {
       if (turnMethods.has(method)) {
@@ -108,6 +111,11 @@ export function extension(goals) {
       if (init.agentInfo?.name !== 'zcode-acp-server') return {};
       const flags = init.agentCapabilities?._meta?.zcode;
       const result = await goals(context);
+      if (context.service?.remove) result.deleteSession = () => context.whileIdle(async () => {
+        if (query && (await refresh()).count) throw new AgentError('session-active', 'Stop ZCode background tasks first.');
+        const warning = await context.service.remove(context.sessionId);
+        if (warning) context.emit([{ type: 'notice', level: 'warning', text: warning }]);
+      });
       const has = name => context.commands?.().some(command => command.name === name);
       if (has('rename')) result.rename = {
         rename: title => context.whileIdle(async () => {

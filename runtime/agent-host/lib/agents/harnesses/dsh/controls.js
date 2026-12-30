@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { goalControls } from './goals.js';
+import { permissionModes } from './permissions.js';
 
 export function controls() {
   let child, id = 0, changed;
@@ -27,8 +28,8 @@ export function controls() {
       writeFileSync(path, JSON.stringify([{ insert: [{ id: 'pua-session-controls', name }] }]));
       return { ...launch, args: [...launch.args, '--patch', path], ipc(process) {
         child = process;
-        child.on('message', ({ id, error, result, sessionId, goal }) => {
-          if (goal) changed?.(sessionId, goal);
+        child.on('message', ({ id, error, result, sessionId, goal, presets }) => {
+          if (goal || presets) changed?.(sessionId, goal, presets);
           else pending.get(id)?.(result, error);
         });
         child.once('close', () => {
@@ -51,12 +52,17 @@ export function controls() {
       }
       let activeFileTurn;
       const caps = await request({ op: 'capabilities' });
-      changed = (id, change) => {
-        if (id === sessionId) emit([{ type: 'goal.change', operation: change.operation, goal: change.goal }]);
+      const modes = caps.presets && permissionModes(caps.presets, request, emit);
+      changed = (id, change, presets) => {
+        if (id !== sessionId) return;
+        if (presets) modes?.update(presets);
+        if (change) emit([{ type: 'goal.change', operation: change.operation, goal: change.goal }]);
       };
+      if (modes) emit([{ type: 'mode.changed', modeId: modes.current() }]);
       if (caps.goal) changed(sessionId, { operation: 'update', goal: caps.goal });
       return {
         native: { history: () => request({ op: 'history' }) },
+        modes,
         ...(caps.rename && { rename: { rename: title => request({ op: 'rename', title }) } }),
         ...(caps.fork && { fork: { fork: (anchor, title) => request({ op: 'fork', anchor, title }) } }),
         ...(caps.goals && { goals: goalControls(request, emit) }),

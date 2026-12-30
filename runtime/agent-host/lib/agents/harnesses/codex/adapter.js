@@ -9,6 +9,7 @@ import { codexHistory, codexImage, codexPreview } from '../../codex-preview.js';
 import { catalog } from './plugins.js';
 
 export const policy = {
+  fullAccess: { id: 'full-access', description: 'Disable sandbox and approvals' },
   panels,
   queueOwner: 'adapter',
   events: {

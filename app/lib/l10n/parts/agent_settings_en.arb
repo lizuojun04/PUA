@@ -80,7 +80,7 @@
   "agentSettingsDefaults": "New chat defaults",
   "agentSettingsDefaultsUnknown": "Model, thinking and permissions",
   "agentSettingsDefaultsLater": "Available after your first chat",
-  "agentSettingsDefaultsHint": "Only new chats start with these; “Default” leaves it to {name}.",
+  "agentSettingsDefaultsHint": "These settings apply only to new chats with {name}.",
   "@agentSettingsDefaultsHint": {
     "placeholders": {
       "name": {
@@ -229,7 +229,10 @@
   "agentModeBypass": "Bypass permissions",
   "agentModeReadOnly": "Read only",
   "agentModeAuto": "Auto",
-  "agentModeFullAccess": "Full access",
+  "agentModeReload": "Reload",
+  "agentModeWorkspaceWrite": "Workspace Write",
+  "agentModeDontAsk": "Don’t Ask",
+  "agentModeFullAccess": "Full Access",
   "agentControlModeAgyDefault": "Edits files on its own; asks before running commands",
   "agentControlModeAgyAuto": "Does most things on its own; still asks before what can't be undone",
   "agentSettingsDefaultsUnknownModels": "Model and thinking depth",

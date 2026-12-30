@@ -13,6 +13,7 @@ export function multiProviderRoute(channels, slug, slugOf) {
 }
 
 export const policy = {
+  fullAccess: { fixed: true, description: 'Tools run with process permissions. Extensions can still ask.' },
   createBackend: piBackend, panels,
   nativePlugins: { program: 'pi', prefix: [], verbs: {
     list: ['list'], install: ['install', '{target}'], uninstall: ['remove', '{target}'],

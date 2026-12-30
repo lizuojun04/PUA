@@ -148,7 +148,7 @@ for (const [variant, Hub, makeCommands, runCmd] of [
     const hub = new Hub({dataRoot:root, load:async()=>fake.module});
     t.after(async () => { await hub.dispose(); rmSync(root,{recursive:true,force:true}); });
     const start = (backendId, sessionId) => hub.start({backendId,target:{kind:sessionId?'resume':'create',sessionId,cwd:'/work'}});
-    const key = await start('claude');
+    const key = await hub.start({backendId:'claude',mode:'default',target:{kind:'create',cwd:'/work'}});
     const session = fake.sessions[0];
     const events = [];
     hub.attach(key, msg => events.push(...msg.events ?? []));

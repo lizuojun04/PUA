@@ -1,8 +1,8 @@
 # PUA Harness 能力接入核对
 
-**按原表 93 项核算，✅ 完成从 74 项增至 80 项，❌ 未完成从 19 项降至 13 项。** 原先缺失的 19 项中，6 项全部接通，5 项接通部分操作，8 项仍缺对应的原生能力或外部控制入口。
+8 个 Harness 共 102 项，公共契约 13 项，合计 **115 项，❌ 未完成 14 项，✅ 完成 101 项**。第三节单独记录验证进度，不计入功能统计。
 
-为分别记录能独立使用的操作，下表将 Claude 目标和 MCP、DSH 附件、Pi 扩展界面、ZCode 预算各拆成两项。拆分后 8 个 Harness 共 85 项，公共契约 13 项，合计 **98 项，❌ 未完成 13 项，✅ 完成 85 项**。第三节单独记录验证进度，不计入功能统计。
+**会话管理**　Delete 按原生删除语义核算，区分软删除、移入回收站和永久删除。单纯归档或隐藏 PUA 列表项不计为删除。DSH 的 Linux 和 Android 驱动分开核算。八个内置 Harness 的新会话默认使用各自支持的最高授权档位 `Full Access`，手动指定和用户保存的默认档位优先。旧会话按原生状态恢复。标有 `↻ Reload` 的选项会重载当前空闲会话。免审批不代表解除沙箱或获得系统管理员权限。
 
 **核对标准**　只看 PUA 是否已实现该功能。通过 ACP、App Server、SDK、CLI 或多种接口组合实现都记为“✅ 完成”。只提供操作指引、仍需用户离开 PUA 手动执行的功能记为“❌ 未完成”。同一功能中能独立使用的操作分行记录。账号权限、版本条件和真机测试情况单独说明。
 
@@ -34,6 +34,8 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 | 功能 | 当前核查结论 | 未完成原因 | 实现范围 | 核对结果 |
 |---|---|---|---|---|
 | 与外部客户端并发写队列 | Host 对自己的写请求串行处理，提交前检查冲突，提交后按回执核对最新队列并提示后续变化。其他写入者在检查和写入之间的修改仍可能被覆盖。 | [原生队列协议](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server-protocol/src/protocol/v2/thread.rs)的更新和排序没有预期版本或共享写锁。CLI 也使用同一队列，无法要求其他写入者遵守 PUA 的锁。 | 插件与公共层 | ❌ 未完成 |
+| Delete | App Server 的 `thread/delete` 删除原生线程。归档和恢复另用 `thread/archive`、`thread/unarchive`。 | — | 插件 | ✅ 完成 |
+| 全权限 | `Full Access` 同时设置 `approvalPolicy=never` 和 `sandbox=danger-full-access`。Plan 保留原权限。 | — | 插件与公共层 | ✅ 完成 |
 | `/btw`、Side conversation | `/btw` 和 `/side` 按原生 TUI 的流程临时分叉、写入旁路上下文边界，支持追问、审批、刷新和停止。关闭面板取消旁路工作并退订，主线程不接收旁路问答。 | — | 插件 | ✅ 完成 |
 | 多账号管理 | `/pua/accounts` 可列出账号和工作区，查看当前激活项，添加、切换账号或取消登录。停用的工作区不可选。 | — | 插件 | ✅ 完成 |
 | 全局记忆管理 | `/pua/memory` 可切换线程记忆，单独确认后可用 `memory/reset` 清空全局记忆。 | — | 插件 | ✅ 完成 |
@@ -56,6 +58,8 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 |---|---|---|---|---|
 | Goal 暂停、继续 | 已提供设置、替换和清除。没有可独立暂停后再继续的原生动作。 | SDK 仅上报 `active_goal`。实测 CLI 把 `/goal pause` 和 `/goal resume` 解析成新目标文本，`stop` 等同于清除。PUA 不发送这两条伪控制指令。 | 插件 | ❌ 未完成 |
 | Claude 私有 MCP 全量枚举 | Claude 自行启动的私有 MCP 目前只能从工具发现关联资源。 | [Query](https://code.claude.com/docs/en/agent-sdk/typescript) 只提供服务器状态和 MCP Apps 的 `ui://` 读取。CLI 的资源工具由模型调用，SDK 的 `mcp_message` 是给 SDK 托管服务的消息通道，不能取得 CLI 私有连接的资源和模板列表。 | 插件 | ❌ 未完成 |
+| Delete | 调用原生 Agent SDK 的 `deleteSession` 删除指定会话。 | — | 插件 | ✅ 完成 |
+| 全权限 | Host 按需添加 `--allow-dangerously-skip-permissions`，通过 SDK 切换 `bypassPermissions`。已有进程未启用该能力时才重载。 | — | 插件与公共层 | ✅ 完成 |
 | Goal 查看、设置、替换与清除 | 同一 Query 执行原生 `/goal`。按本地命令回执和 Stop Hook 事件更新目标。设置和替换会按原生规则启动模型回合。 | — | 插件 | ✅ 完成 |
 | 终端专属命令 | 当前版本标记的四项均有入口。`/color`、`/reload-plugins` 走原生命令，`/focus` 切换 SDK 的 viewMode，`/doctor` 保留原生命令，`/pua/diagnostics` 独立运行 CLI 安装诊断。 | — | 插件 | ✅ 完成 |
 | PUA 托管 MCP 资源与模板 | `/pua/mcp-resources` 用当前会话已授权的连接列举资源、模板和读取 URI，支持分页，撤销授权后拒绝访问。 | — | 公共层 | ✅ 完成 |
@@ -73,6 +77,8 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 | 成果批准、拒绝、评论 | 可打开、查看成果，原生审批请求仍可正常响应。不能主动对指定版本提交审阅决定或评论。 | [原生查看器](https://antigravity.google/docs/cli/reference/)只能交互打开，`--print /artifact` 退出码为 2。Hub 界面有私有交互数据，当前 ACP 和 CLI 未开放可关联成果、版本和审阅回执的写入操作。 | 插件与公共层 | ❌ 未完成 |
 | `/btw` | 运行中插话会进入主回合，无法取得独立旁路回复。 | [原生命令](https://antigravity.google/docs/commands/btw/)只在交互回合内运行。实际 ACP 命令表没有该项，`--print /btw` 退出码为 2，明确说明单次执行没有活动回合可插入。 | 插件 | ❌ 未完成 |
 | Goal 状态与控制 | 可启动目标，无法单独读取、暂停、继续、清除目标对象。 | [原生 Goal](https://antigravity.google/docs/commands/goal/)通过启动新目标或对话改变任务。ACP 只公告斜杠命令，`conversations` 没有目标管理子命令。空参数 `--print /goal` 实测运行普通回合，未返回可操作的目标对象。 | 插件 | ❌ 未完成 |
+| 全权限 | 按需重载以添加或移除[原生开关](https://antigravity.google/docs/learn/permissions-and-unattended-runs/) `--dangerously-skip-permissions`，沙箱独立控制。 | — | 插件与公共层 | ✅ 完成 |
+| Delete | 关闭空闲会话后，用完整会话 ID 调用 [`agy conversations clean --yes`](https://antigravity.google/docs/cli/conversations/?app=antigravity)。确认删除一条后才移除 PUA 记录。自定义数据目录无法与清理命令对齐时隐藏入口。 | — | [插件](../runtime/agent-host/lib/agents/harnesses/agy/native.js)与公共层 | ✅ 完成 |
 | `/artifact` | `/artifact` 在 Host 上按原生会话 ID 读取成果列表和正文，按内容及元数据计算版本。仅展示 AGY 标记为 `userFacing` 的成果，不把工作目录里的所有图片当成成果。 | — | 插件 | ✅ 完成 |
 | `/browser` | PUA 可发现并执行 AGY 公布的 `/browser` 命令，保留用户输入的参数。 | — | 插件 | ✅ 完成 |
 | `/goal` 命令 | PUA 可发现并执行 AGY 公布的原生 `/goal` 命令。 | — | 插件 | ✅ 完成 |
@@ -84,11 +90,13 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 
 | 功能 | 当前核查结论 | 未完成原因 | 实现范围 | 核对结果 |
 |---|---|---|---|---|
+| 全权限 | 按 [`--auto` 的行为](https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/cli/cmd/run.ts#L792-L802)在当前会话自动选择原生单次放行。保留明确拒绝规则，不写永久授权。 | — | 插件与公共层 | ✅ 完成 |
+| Delete | 向持有会话的 OpenCode 服务发送 `DELETE /session/{id}`，仅在返回 `true` 后确认删除。 | — | [插件](../runtime/agent-host/lib/agents/harnesses/opencode/session.js) | ✅ 完成 |
 | 原生插件管理 | 可用官方 CLI 安装、更新 npm 和本地 `file://` 插件，通过全局配置接口列举及移除。移除时保留源码、其他设置和注释。 | — | 插件 | ✅ 完成 |
 | 登录 | `/pua/provider-login` 根据提供方的原生表单处理条件输入、OAuth 授权和回调。 | — | 插件 | ✅ 完成 |
 | 私有重试状态 | 按会话接收 `session.status`，展示重试次数、原因和下次重试时间。 | — | 插件 | ✅ 完成 |
 | 私有压缩摘要 | 合并 `message.updated` 和对应文本片段，展示压缩开始、结束、失败和摘要。 | — | 插件 | ✅ 完成 |
-| 改名、归档、恢复、删除 | 通过同一进程的 HTTP 接口改名、归档、恢复或删除会话，并校验写入回执。 | — | 插件 | ✅ 完成 |
+| 改名、归档、恢复 | 通过同一进程的 HTTP 接口改名、归档或恢复会话，并校验写入回执。 | — | 插件 | ✅ 完成 |
 | 指定回复分叉 | 分叉保留选中回复及之前的消息。支持从末尾分叉，找不到指定回复时会报错。 | — | 插件 | ✅ 完成 |
 | 工作区与子会话 | `/pua/work` 查看当前会话的任务、子会话和文件变更。 | — | 插件 | ✅ 完成 |
 | 撤销与恢复 | `/pua/session` 可按消息 ID 撤销并恢复。ACP 仍会回放完整历史，面板显示实际撤销位置。 | — | 插件 | ✅ 完成 |
@@ -99,6 +107,9 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 | 功能 | 当前核查结论 | 未完成原因 | 实现范围 | 核对结果 |
 |---|---|---|---|---|
 | Linux 音频输入 | 可以上传文件，但不能将音频直接作为给模型的音频内容块。 | 0.3.0-rc.4 的 ACP 拒绝 audio，原生 User 内容定义支持文本、图片和文件，附件服务只创建文件句柄。没有原生音频输入类型。 | 插件 | ❌ 未完成 |
+| Delete（Linux） | 0.3.0-rc.4 的 ACP 和会话控制器均未提供删除动作。PUA 不提供仅隐藏条目的替代操作。 | [SQLite 存储](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-persistence-sqlite/README.md)的分叉共享历史段，[JSONL 存储](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-persistence-jsonl/README.md)也没有原生删除接口。 | 插件 | ❌ 未完成 |
+| 全权限 | Linux 与内置驱动均使用[原生权限预设](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-permission-presets/README.md) `danger-full-access`，核对原生回执。 | — | 插件与公共层 | ✅ 完成 |
+| Delete（Android 内置） | 内置驱动通过安全删除服务核对活动任务、关联会话及写入占用。必要的引擎补丁缺失时拒绝删除。Android 连接 Linux 时按 Linux Host 的能力执行。 | — | [内置驱动](../runtime/bridge/pua-bridge/lib/session-deletion.js) | ✅ 完成 |
 | 内嵌文件资源 | Linux 通过同进程附件服务登记内容，再交给原生 followup 或 steer。Android 内置驱动上传文件并传递原生 receiptId。 | — | 插件与内置驱动 | ✅ 完成 |
 | Linux 改名 | 通过同进程的 `sessionTitle.rename` 修改原生会话标题，重新打开后可读取新标题。 | — | 插件 | ✅ 完成 |
 | Linux 分叉 | 用 `sessionQuery` 定位事件，调用 `data.fork` 和 `agents.createFromData` 创建可重新打开的原生分支。 | — | 插件 | ✅ 完成 |
@@ -111,6 +122,8 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 
 | 功能 | 当前核查结论 | 未完成原因 | 实现范围 | 核对结果 |
 |---|---|---|---|---|
+| Delete | ACP 公布 `sessionCapabilities.delete` 时调用 `session/delete`。与通过 KAP 改名的版本条件独立。 | — | 插件与公共层 | ✅ 完成 |
+| 全权限 | 使用 [`Auto`](https://moonshotai.github.io/kimi-code/en/reference/kimi-acp) 自动处理敏感操作，保留明确拒绝规则。`YOLO` 仍是独立选项。 | — | 插件与公共层 | ✅ 完成 |
 | Goal 继续执行 | 在持有该会话的进程内恢复目标。接收后续回合的启动、结束、取消和状态变化，不在控制返回时关闭进程。 | — | 插件 | ✅ 完成 |
 | 停止后台任务 | `/pua/background` 可按原生代理和任务 ID 读取最近输出、停止运行中的后台任务并回读最终状态。 | — | 插件 | ✅ 完成 |
 | 音频输入 | 当前模型声明 `audio_in` 时，通过原生媒体存储传入 `audio_url`。更换模型后按模型能力判断，提交时再次核对。 | — | 插件 | ✅ 完成 |
@@ -128,6 +141,8 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 | 音频输入 | Pi 仅能接收文本和图片。 | [RPC prompt](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/rpc-commands.md) 没有音频输入。1.10.0 的 pi-ai SDK UserMessage 也只有字符串或 TextContent、ImageContent 数组。 | 插件 | ❌ 未完成 |
 | 内嵌资源 | 图片可以直接发送，其他文件不能作为原生文件块附加。 | RPC、SDK 的用户消息类型都没有通用文件块。路径文本和让模型调用工具读文件无法保留同样的输入语义。 | 插件 | ❌ 未完成 |
 | 自定义扩展界面 `custom()` | 任意扩展绘制的 TUI 布局无法从 RPC 获取。 | [扩展 RPC 契约](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/rpc-extension-ui.md)中 `custom()` 返回 undefined。组件工厂依赖 Pi 自己的终端、主题与按键对象，没有序列化布局或交互回执。 | 插件与公共层 | ❌ 未完成 |
+| 全权限 | 以唯一选中项显示原生进程权限。没有其他权限档位可切换，扩展仍能要求审批。 | — | 插件与公共层 | ✅ 完成 |
+| Delete | 用 SDK 定位并核对原生会话 ID，优先将会话文件移到回收站，移入失败时直接删除文件。 | — | [插件](../runtime/agent-host/lib/agents/harnesses/pi/catalog.js) | ✅ 完成 |
 | 扩展文本组件与状态 | 显示 `setWidget` 和 `setStatus` 文本，按键更新或移除，另可查看标题及编辑器文本提示。不会覆盖正在编辑的草稿。 | — | 插件 | ✅ 完成 |
 | MCP | 通过扩展接口 `registerMcpServer` 注册 Host 授权的 stdio 服务。配置经专用管道传入，未写入用户目录。 | — | 插件 | ✅ 完成 |
 | `pua_mcp` | 模型可发现并调用 `pua_mcp` 工具，执行结果随下一次请求返回模型。 | — | 插件 | ✅ 完成 |
@@ -143,6 +158,8 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 |---|---|---|---|---|
 | Goal 预算写入 | 可查看目标自带的预算和用量。用户不能随 set 或 replace 设置预算。 | ACP 0.118.3 不转发 tokenBudget，实测传入 50 后仍显示 none。配套 CLI、原生 V1 和 V4 的目标处理器都没有传入预算。底层存储虽有该字段，当前发行包没有对应的外部操作。 | 插件 | ❌ 未完成 |
 | 独立 Host 之间的状态同步 | 跨设备可连接同一个会话所有者。两个各自运行 CLI 的独立 Host 没有同一会话的双向写入同步。 | [原生协议](https://github.com/zai-org/ZCode/blob/main/docs/zcode-protocol.md)规定远控仅连接已有 CLI，单个 CLI 持有权威投影。没有跨独立运行实例的复制、合并或冲突解决操作。按会话名称或本地 ID 合并会混淆不同主机的数据。 | 插件与公共层 | ❌ 未完成 |
+| Delete | npm 版 `zcode-acp-server` 0.118.3 在当前 Node 进程内解析原生 ID，通过 [V4 `deleteSession`](https://github.com/zai-org/ZCode/blob/main/docs/zcode-protocol.md) 软删除会话并同步桌面索引。未加载的会话先恢复，后台任务未结束时拒绝删除。指定 Bun、强制编译或转发给其他引擎时不启用该路径。 | — | [插件](../runtime/agent-host/lib/agents/harnesses/zcode/delete-service.js)与公共层 | ✅ 完成 |
+| 全权限 | 使用原生 `YOLO` 跳过工具权限提示，其他执行策略仍由 ZCode 控制。 | — | 插件与公共层 | ✅ 完成 |
 | Goal 控制及用量读取 | 按实际返回的 `snapshot.session.target` 读取目标 ID、状态、用量和预算。支持查看、设置、替换、暂停、继续与清除。 | — | 插件 | ✅ 完成 |
 | Goal 外部变更同步 | 打开会话、回合结束或定时刷新时读取最新目标，去重并丢弃过期结果。外部修改在下一次回读时显示。 | — | 插件 | ✅ 完成 |
 | 编辑历史消息及重试 | `/pua/revise` 已接入原生编辑和重试。服务需提供 `rewind`、回合状态与会话加载能力。当前独立 CLI 包不会显示该入口。 | — | 插件 | ✅ 完成 |
@@ -160,7 +177,7 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 |---|---|---|---|
 | ACP 认证状态 | 接收 `auth/status`、`auth/status_update` 并在共享连接上广播，支持通过 `/pua/session-details` 查看。 | 高 | ✅ 完成 |
 | ACP 统一退出 | 服务声明支持退出时提供操作，确认会话空闲并收到用户确认后执行，校验原生回执。 | 高 | ✅ 完成 |
-| 会话创建前配置 | `/pua/session-options` 可按原生选项在同一工作区新建会话。只提交用户改动的值，普通新建保留默认设置。 | 高 | ✅ 完成 |
+| 会话创建前配置 | `/pua/session-options` 可按原生选项在同一工作区新建会话。显式选择的权限优先于新会话默认档位，其他选项只提交改动的值。 | 高 | ✅ 完成 |
 | 请求级取消 | 双向 `$/cancel_request` 按请求 ID 清理待决审批和表单，其他请求保持不变。 | 高 | ✅ 完成 |
 | 跨客户端状态同步 | 同一 Host 上的客户端共享会话事件、队列和任务状态。外部修改在收到通知或重新读取后显示。 | 高 | ✅ 完成 |
 | 历史消息定位 | Host 分页读取尚未加载的历史，搜索结果可以直接打开命中回合。 | 高 | ✅ 完成 |
@@ -172,8 +189,9 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 | 协议与身份解耦 | 主协议、辅助接口及启动参数由插件选择。Linux、Android 和各客户端使用相同的插件 ID。 | — | ✅ 完成 |
 | 并发恢复与写入 | 同一原生会话的不同标识指向同一运行实例。普通恢复复用打开操作，改模式和重载按顺序执行，失败释放容量。 | — | ✅ 完成 |
 
-### 13 项缺口的边界
+### 14 项缺口的边界
 
+- **会话管理，1 项**。Linux DSH 缺少原生删除接口。
 - **仅有交互入口或私有实现，5 项**。AGY 改名、成果审阅写入、旁路问答和 Pi 自绘界面依赖原生界面。Claude 私有 MCP 的完整资源发现依赖 CLI 内部工具。这些版本没有把对应的独立控制交给外部会话客户端。
 - **没有对应的原生动作或输入类型，5 项**。Claude 没有独立的目标暂停和恢复，AGY 没有可单独操作的完整目标状态，DSH 和 Pi 没有原生音频输入，Pi 没有通用文件块。
 - **协议或存储语义不支持，3 项**。Codex 没有跨独立写入者的原子版本检查，ZCode 的外部目标操作没有预算参数，也没有独立 Host 双向复制功能。修改上游运行时、重写私有数据或新增一套独立同步机制会改变原生行为。
@@ -191,10 +209,13 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 
 ## 3. 验证与复查
 
+AGY 和 ZCode 的 Delete 已写入代码，尚未运行删除测试。下列既有测试结果不覆盖这两项改动。
+
 本节只记录检查是否做完。例如，双向音频已经实现，真实账号和 Android 真机通话仍需另行验证。
 
 | 检查项目 | 当前核查结论 | 核对结果 |
 |---|---|---|
+| 全权限 | Linux 上用八个内置 Harness 的空会话核对默认选择，七个可切换的 Harness 均完成降权与恢复。Android 内置驱动只做接口测试。 | ✅ 完成 |
 | ACP 实际握手 | AGY、OpenCode、Kimi、ZCode、DSH 共 5 个插件的初始化声明均与基线一致。Pi 另跑原生 RPC 集成测试。 | ✅ 完成 |
 | ACP 协议基线 | 48 个协议名称比对一致。 | ✅ 完成 |
 | Codex 协议基线 | 本机 Codex 0.180.0 导出的 314 个协议名称比对一致。 | ✅ 完成 |
