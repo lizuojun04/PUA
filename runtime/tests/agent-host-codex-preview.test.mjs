@@ -97,9 +97,15 @@ test('a dormant Codex branch reads parent pictures only before the native fork b
   assert.equal(await codexImage(branch,'excluded#1',home),undefined);
 });
 
-test('goal replay restores the original objective at its own turn, including an older page and late state', async t => {
-  const { codexHistory } = await import('../agent-host/lib/agents/codex-preview.js');
+test('Codex resume with a native API restores goals from CODEX_HOME across history pages', async t => {
+  const { HarnessRegistry } = await import('../agent-host/lib/agents/harness-registry.js');
   const home = await mkdtemp(join(tmpdir(), 'pua-goals-'));
+  const previous = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = home;
+  t.after(() => {
+    if (previous === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = previous;
+  });
   t.after(() => rm(home, { recursive: true, force: true }));
   const id = 'c8e85a8a-74e8-477a-ae5a-42b40ced7015';
   await mkdir(join(home, 'sessions'));
@@ -120,7 +126,8 @@ test('goal replay restores the original objective at its own turn, including an 
   assert.equal(preview.events[0].goal.objective, goal.objective);
   assert.equal((await largeCodexPreview(id, 2, home, preview.next)).events[0].text, 'Earlier');
   const start = time => ({ type: 'turn.start', origin: 'system', time: time * 1000 });
-  const replay = await codexHistory([start(20)], id, home);
+  const native = { call: () => assert.fail('Goal replay should read the local rollout') };
+  const replay = await new HarnessRegistry([]).history('codex', id, [start(20)], native);
   assert.deepEqual(replay.events, [start(20)]);
   const [snapshot] = replay.append([{ type: 'goal.change', operation: 'update', goal: { id: preview.events[0].goal.id } }]);
   assert.equal(snapshot.historical, true);

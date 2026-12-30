@@ -64,7 +64,7 @@ export const policy = {
     : undefined,
   stop: module => module?.closeAllCodexHubs?.(),
   image: (session, id) => /#\d+$/.test(id) ? codexImage(session, id) : undefined,
-  history: codexHistory,
+  history: (events, sessionId) => codexHistory(events, sessionId),
   preview: codexPreview, previewBeforeWake: true,
   matchesReply: (through, reply) => through.startsWith('codex-turn:') && reply.attemptId?.startsWith(through.slice(11) + '#'),
   forkAnchor: (user) => user?.anchor,
