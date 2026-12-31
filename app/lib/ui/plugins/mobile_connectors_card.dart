@@ -35,7 +35,7 @@ class MobileConnectorsCard extends ConsumerWidget {
     final value = ref.watch(mobileConnectorsProvider);
     final ops = ref.read(mobileConnectorsProvider.notifier);
     final add = search != null;
-    final access = add ? null : ref.watch(agentMcpAccessProvider).value;
+    final access = add ? null : ref.watch(agentMcpAccessProvider).value?.servers;
     final labels = {for (final a in ref.watch(knownAgentsProvider)) a.id: a.label};
     final rows = OfficialConnector.values
         .where(
@@ -131,7 +131,8 @@ class _Details extends ConsumerWidget {
     final grant = ref
         .watch(agentMcpAccessProvider)
         .value
-        ?.where((s) => s.source == 'official' && s.name == 'official_$id')
+        ?.servers
+        .where((s) => s.source == 'official' && s.name == 'official_$id')
         .firstOrNull;
     final account = item?.account;
     final tile = account == null

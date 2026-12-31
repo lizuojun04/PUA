@@ -527,7 +527,7 @@ async function access(app, name, cursor = {}) {
     }
     if (action === ':save') {
       await app.call('mcp-access-set', { name, version: row.version, agents: [...grants], shared });
-      return ui.notice('MCP access saved');
+      return ui.notice('MCP access saved · pua_mcp updated');
     }
     if (grants.has(action)) grants.delete(action);
     else grants.add(action);

@@ -128,7 +128,7 @@ void main() {
         brightness: Brightness.dark,
         overrides: [
           ...pluginOverrides(fakeHost(client)),
-          agentMcpAccessProvider.overrideWith((ref) async => [row]),
+          agentMcpAccessProvider.overrideWith((ref) async => AgentMcpOverview([row])),
           knownAgentsProvider.overrideWith(_Known.new),
           mobileConnectorsProvider.overrideWith(_Connectors.new),
         ],
@@ -264,6 +264,56 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('MCP policy is available without servers, requires Allow confirmation and reloads by instance', (
+    tester,
+  ) async {
+    usePhoneView(tester);
+    final carrier = FakePluginCarrier();
+    final client = DshClient.withCarrier(carrier);
+    addTearDown(client.close);
+    carrier.handlers['agentBackends/call'] = (args) => {'ok': true, 'result': {}};
+    final data = AgentMcpOverview.fromJson({
+      'servers': [],
+      'agentPolicy': 'ask',
+      'reloads': [
+        {'key': 'codex/a', 'instanceId': '1', 'backendId': 'codex', 'title': 'A', 'idle': true},
+        {'key': 'codex/b', 'instanceId': '2', 'backendId': 'codex', 'title': 'B', 'idle': false},
+      ],
+    });
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(body: ListView(children: const [AgentMcpAccessCard()])),
+        overrides: [
+          ...pluginOverrides(fakeHost(client)),
+          chatConnectionProvider.overrideWithValue(fakeHost(client)),
+          agentMcpAccessProvider.overrideWith((ref) async => data),
+          knownAgentsProvider.overrideWith(_Known.new),
+        ],
+      ),
+    );
+    await pumpFrames(tester);
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label));
+      await pumpFrames(tester);
+    }
+
+    expect(find.text('询问 · 逐次确认'), findsOneWidget);
+    await tap('Agent 授权策略');
+    await tap('允许 · 无需确认');
+    await tap('取消');
+    await tap('重新加载原生工具 · B');
+    expect(carrier.argsOf('agentBackends/call'), isEmpty);
+    await tap('Agent 授权策略');
+    await tap('允许 · 无需确认');
+    await tap('确认');
+    await tap('重新加载原生工具 · A');
+    await tap('确认');
+    expect(carrier.argsOf('agentBackends/call').map((args) => args['request']), [
+      {'op': 'mcp-policy-set', 'mode': 'allow'},
+      {'op': 'mcp-reload', 'key': 'codex/a', 'instanceId': '1'},
+    ]);
+  });
+
   test('grants send only server identity, version, selected backends and connection choice', () async {
     final carrier = FakePluginCarrier();
     final client = DshClient.withCarrier(carrier);
@@ -343,7 +393,7 @@ void main() {
         brightness: Brightness.dark,
         overrides: [
           ...pluginOverrides(fakeHost(client)),
-          agentMcpAccessProvider.overrideWith((ref) async => [row]),
+          agentMcpAccessProvider.overrideWith((ref) async => AgentMcpOverview([row])),
           knownAgentsProvider.overrideWith(_Known.new),
         ],
       ),
@@ -379,7 +429,7 @@ void main() {
         const Scaffold(body: AgentMcpAccessCard()),
         overrides: [
           agentMcpAccessProvider.overrideWith(
-            (ref) async => [
+            (ref) async => AgentMcpOverview([
               for (final name in ['xiaohongshu-mcp', 'weixin_search_mcp'])
                 AgentMcpAccess.fromJson({
                   'name': name,
@@ -387,7 +437,7 @@ void main() {
                   'version': 'v1',
                   'agents': ['agy'],
                 }),
-            ],
+            ]),
           ),
           knownAgentsProvider.overrideWith(_Known.new),
         ],
@@ -412,7 +462,7 @@ void main() {
         const Scaffold(body: SafeArea(child: AgentMcpAccessCard())),
         brightness: Brightness.dark,
         overrides: [
-          agentMcpAccessProvider.overrideWith((ref) async => [row]),
+          agentMcpAccessProvider.overrideWith((ref) async => AgentMcpOverview([row])),
           knownAgentsProvider.overrideWith(_Known.new),
         ],
       ),
@@ -445,7 +495,7 @@ void main() {
         testApp(
           const Scaffold(body: AgentMcpAccessCard()),
           overrides: [
-            agentMcpAccessProvider.overrideWith((ref) async => [server]),
+            agentMcpAccessProvider.overrideWith((ref) async => AgentMcpOverview([server])),
             knownAgentsProvider.overrideWith(_Known.new),
           ],
         ),

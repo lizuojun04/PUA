@@ -3,11 +3,15 @@ import { MCP_MANAGER } from './mcp-names.js';
 import { mcpFailure } from './mcp-access.js';
 
 export function managedResources(loan) {
-  const servers = loan.servers.filter(name => ![MCP_MANAGER, 'peers', 'phone'].includes(name));
-  if (!servers.length) return [];
+  const eligible = name => ![MCP_MANAGER, 'peers', 'phone'].includes(name);
+  if (!loan.granted && !loan.servers.some(eligible)) return [];
   const title = 'MCP resources';
-  const choose = () => ({ title, components: [select('server', 'Server', servers)],
-    actions: [action('resources', 'Resources'), action('templates', 'URI templates'), action('uri', 'Read URI')] });
+  const choose = async () => {
+    const servers = (loan.granted ? (await loan.granted()).map(s => s.name) : loan.servers).filter(eligible);
+    if (!servers.length) return { title, components: [text('Servers', 'No MCP resources granted.')] };
+    return { title, components: [select('server', 'Server', servers)],
+      actions: [action('resources', 'Resources'), action('templates', 'URI templates'), action('uri', 'Read URI')] };
+  };
   const back = action('servers', 'Choose server');
   const prompt = (server, uri = '') => ({ title, state: { server }, components: [
     text('Server', server), input('uri', 'Resource URI', uri),

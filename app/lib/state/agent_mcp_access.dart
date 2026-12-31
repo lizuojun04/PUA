@@ -49,26 +49,57 @@ class AgentMcpAccess {
   final ({String id, String label, bool enabled})? nativeAccess;
 }
 
-Future<List<AgentMcpAccess>> _request(DshClient client, String op, Map<String, Object?> args) async {
+class McpReload {
+  McpReload.fromJson(Map row)
+    : key = row['key'] as String,
+      instanceId = row['instanceId'] as String,
+      backendId = row['backendId'] as String,
+      title = row['title'] as String,
+      idle = row['idle'] as bool;
+
+  final String key, instanceId, backendId, title;
+  final bool idle;
+}
+
+class AgentMcpOverview {
+  const AgentMcpOverview(this.servers, {this.policy, this.reloads = const []});
+  AgentMcpOverview.fromJson(Map data)
+    : servers = (data['servers'] as List).cast<Map>().map(AgentMcpAccess.fromJson).toList(),
+      policy = data['agentPolicy'] as String?,
+      reloads = (data['reloads'] as List? ?? []).cast<Map>().map(McpReload.fromJson).toList();
+
+  final List<AgentMcpAccess> servers;
+  final String? policy;
+  final List<McpReload> reloads;
+}
+
+Future<Map> _request(DshClient client, String op, Map<String, Object?> args) async {
   final channel = client.openAgentChannel();
   try {
-    final reply = await channel.request(op, args) as Map;
-    return (reply['servers'] as List).cast<Map>().map(AgentMcpAccess.fromJson).toList();
+    return await channel.request(op, args) as Map;
   } finally {
     await channel.dispose();
   }
 }
 
-final agentMcpAccessProvider = FutureProvider.autoDispose<List<AgentMcpAccess>>((ref) {
+final agentMcpAccessProvider = FutureProvider.autoDispose<AgentMcpOverview?>((ref) async {
   final client = ref.watch(chatConnectionProvider)?.client;
-  if (client == null || !client.canReachAgentBackends) return const [];
+  if (client == null || !client.canReachAgentBackends) return null;
   if (ref.watch(activeConnectionProvider).value?.hasDsh == true) {
     ref.watch(mcpHostServersProvider);
     ref.watch(customMcpServersProvider);
   }
   ref.watch(hostConfigProvider);
-  return _request(client, 'mcp-access', {});
+  return AgentMcpOverview.fromJson(await _request(client, 'mcp-access', {}));
 }, retry: (_, _) => null);
+
+Future<void> setAgentMcpPolicy(DshClient client, String mode) async {
+  await _request(client, 'mcp-policy-set', {'mode': mode});
+}
+
+Future<void> reloadAgentMcp(DshClient client, McpReload session) async {
+  await _request(client, 'mcp-reload', {'key': session.key, 'instanceId': session.instanceId});
+}
 
 Future<void> saveAgentMcpAccess(DshClient client, AgentMcpAccess server, Set<String> agents, bool shared) async {
   await _request(client, 'mcp-access-set', {

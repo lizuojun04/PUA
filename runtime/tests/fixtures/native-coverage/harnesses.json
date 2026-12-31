@@ -17,6 +17,7 @@
       "event.claude/hook",
       "event.claude/plugin_install",
       "event.claude/active_goal",
+      "refreshMcp",
       "panels",
       "mcpTables",
       "mcpSources",

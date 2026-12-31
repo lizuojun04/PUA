@@ -1,4 +1,5 @@
 import { panels, hook, install, goal } from './operations.js';
+import { refreshMcp } from './settings.js';
 import { join } from 'node:path';
 import { expandTilde, readJsonQuiet } from '../../oauth-files.js';
 import { spawn } from 'node:child_process';
@@ -19,6 +20,7 @@ function locateClaude(root, located, version) {
 
 export const loginOptions = root => ({ fallbacks: { claude: () => bundledClaude(root()) } });
 export const policy = {
+  refreshMcp,
   fullAccess: {
     id: 'bypassPermissions', description: 'Bypass permission prompts',
     launch(args, full) {

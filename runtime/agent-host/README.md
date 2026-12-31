@@ -65,7 +65,7 @@ pua restore lab
 
 两侧栏默认收起。按 F2 或输入 `/sessions` 开关左侧会话栏，按 F3 或输入 `/details` 开关右侧详情栏。宽屏可同时展开，窄窗优先显示当前操作的侧栏。Tab 按左栏、主对话、右栏的顺序切换焦点，跳过已收起的栏目。Shift+Tab 反向切换，切换时保留草稿。侧栏使用 `j/k` 上下移动，`g/G` 跳到首尾，`h` 或 Esc 返回。按 `/` 搜索会话或筛选子菜单。输入框中可正常输入这些字符。
 
-F2 左栏依次显示主机、Hive、Menu、已安装的 Agent、工作目录、新对话和当前 Agent 的历史。Enter 选择 Agent，按 `l` 或点击登录方式打开该 Agent 的登录、模型渠道和启动参数。在主机行按 Enter 切换主机，按 `l` 管理主机。选当前主机可管理会话限制和运行中的会话，选 SSH 主机可切换 Keep Hive connected。Menu 分别管理 Agent、模型渠道、MCP、配置组合、窗口、偏好和维护。F3 直接显示 Info，包含用时、步数、文件变更、上下文用量和 Agent 配置。用 `j/k` 切换 Info 和 Trajectory，按 Enter 查看完整内容。`/resume` 仍可跨 Agent 查看按 Agent、路径、标题分列的会话。各窗口复用主机内存中的会话索引，后台刷新期间仍可操作。
+F2 左栏依次显示主机、Hive、Menu、已安装的 Agent、新对话和当前 Agent 的历史。选 New chat 或输入 `/new` 后依次选 Workspace、Model 和 Effort，没有选项的步骤会跳过。Enter 选择 Agent，按 `l` 或点击登录方式打开该 Agent 的登录、模型渠道和启动参数。在主机行按 Enter 或 `l` 切换主机。用 `/pua:hosts` 或 Settings → Manage hosts 管理主机。选当前主机可管理会话限制和运行中的会话，选 SSH 主机可切换 Keep Hive connected。Menu 分别管理 Agent、模型渠道、MCP、配置组合、窗口、偏好和维护。F3 直接显示 Info，包含用时、步数、文件变更、上下文用量和 Agent 配置。用 `j/k` 切换 Info 和 Trajectory，按 Enter 查看完整内容。`/resume` 仍可跨 Agent 查看按 Agent、路径、标题分列的会话。各窗口复用主机内存中的会话索引，后台刷新期间仍可操作。
 
 在 F2 的会话列表按 Enter 进入会话，按 `l` 或右方向键打开操作菜单，可重命名、置顶、分支、交给另一 Agent、归档或删除。交接后先检查草稿，再发送。Archived 中可取消归档。删除需要确认，Host 拒绝时会保留原会话。Ctrl+O 可将选中的会话放进新 tmux 窗口或分屏。
 
@@ -106,9 +106,9 @@ PUA_TUI_BIN="$PWD/runtime/pua-tui/target/debug/pua-tui" node --test runtime/test
 node runtime/agent-host/bin/pua.js
 ```
 
-F2 → 主机行 → `l` → Paired devices → Show pairing QR code 可让手机扫码配对。扫码会授权设备访问这台主机。按 Esc 退出可撤销未使用的邀请。
+`/pua:hosts` → Paired devices → Show pairing QR code 可让手机扫码配对。扫码会授权设备访问这台主机。按 Esc 退出可撤销未使用的邀请。
 
-F2 → Menu → MCP 可管理连接器和 MCP 服务。在 F2 选中会话，按 `l` → More → Session MCP servers 可查看、启停或重连 Agent 支持的服务。
+用 `/pua:mcp` 或 F2 → Menu → MCP 打开连接器和 MCP 管理。在 Servers and agent access 选择服务并为 Agent 授权，选 Save 后原会话即可通过 `pua_mcp` 调用。Agent grant policy 控制 `mcp_grant` 和 `mcp_revoke`，默认 Ask，逐次向用户确认。若需刷新原生工具列表，选 ↻ Reload 重新连接空闲会话。在 F2 选中会话，按 `l` → More → Session MCP servers 可查看、启停或重连 Agent 支持的服务。
 
 ## 跨主机状态
 

@@ -20,17 +20,47 @@ function resources(query) {
     .panel.action({ values: state.get(values.item) }));
 }
 
+const dynamic = new WeakMap();
+const managed = new WeakMap();
+
+async function replace(api, manual, host) {
+  const result = await api.setMcpServers({ ...manual, ...host });
+  const saved = data => Object.fromEntries(Object.entries(data).filter(([key]) => !Object.hasOwn(result.errors, key)));
+  dynamic.set(api, saved(manual));
+  managed.set(api, saved(host));
+  return result;
+}
+
+export async function refreshMcp(native, specs, previous, rows) {
+  const api = native?.query?.();
+  if (!api?.setMcpServers || !api.mcpServerStatus) return false;
+  const manual = dynamic.get(api) ?? {}, prior = managed.get(api) ?? {};
+  const fixed = name => previous.has(name) && !Object.hasOwn(prior, name);
+  for (const [name, revision] of previous) {
+    if (fixed(name) && !rows.some(row => row.name === name && row.revision === revision)) return false;
+  }
+  const active = await api.mcpServerStatus();
+  if (active.some(s => s.config?.type === 'sdk')) return false;
+  const host = Object.create(null);
+  for (const { name, command, args } of specs) {
+    if (fixed(name)) continue;
+    if (Object.hasOwn(manual, name) || (!Object.hasOwn(prior, name) && active.some(s => s.name === name))) return false;
+    host[name] = { type: 'stdio', command, args };
+  }
+  const { errors } = await replace(api, manual, host);
+  return !Object.keys(errors).length;
+}
+
 function servers(query, { idle, refresh }) {
   const title = 'Session MCP servers';
-  const dynamic = new WeakMap();
   const open = async () => {
     const api = query();
     const active = await api.mcpServerStatus();
-    const saved = dynamic.get(api) ?? new Set();
+    const saved = Object.keys(dynamic.get(api) ?? {});
     const components = [text('Scope', 'Replace the current session’s dynamic server set. Existing host and plugin entries cannot be redefined here.')];
     const actions = [];
     if (api.setMcpServers) {
-      components.push(text('Current dynamic servers', [...saved].join(', ') || 'None'));
+      components.push(text('Current dynamic servers', saved.join(', ') || 'None'));
       actions.push(action('edit','Replace dynamic servers'));
     }
     if (api.setMcpPermissionModeOverride && active.length) {
@@ -57,18 +87,17 @@ function servers(query, { idle, refresh }) {
     let data;
     try { data = JSON.parse(values.servers); } catch { return done('Invalid server JSON.'); }
     if (!data || typeof data !== 'object' || Array.isArray(data)) return done('Expected an object keyed by server name.');
-    const saved = dynamic.get(api) ?? new Set();
+    const saved = dynamic.get(api) ?? {}, host = managed.get(api) ?? {};
     const active = await api.mcpServerStatus();
     if (active.some(s => s.config?.type === 'sdk')) return done('In-process SDK servers would be disconnected. No change made.');
     for (const [name, config] of Object.entries(data)) {
-      if (!userMcpName(name) || (!saved.has(name) && active.some(s => s.name === name)))
+      if (!userMcpName(name) || Object.hasOwn(host, name) || (!Object.hasOwn(saved, name) && active.some(s => s.name === name)))
         return done('Invalid, reserved or already connected server name.');
       if (!config || !['stdio','http','sse'].includes(config.type ?? 'stdio') ||
           !(config.type === 'http' || config.type === 'sse' ? config.url : config.command))
         return done('Each server needs a stdio command or HTTP/SSE URL.');
     }
-    const { added, removed, errors } = await api.setMcpServers(data);
-    dynamic.set(api, new Set(Object.keys(data).filter(key => !Object.hasOwn(errors, key))));
+    const { added, removed, errors } = await replace(api, data, host);
     await refresh();
     return { title, components: [text('Added', added.join(', ') || 'None'), text('Removed', removed.join(', ') || 'None'),
       text('Failed', Object.keys(errors).join(', ') || 'None')] };

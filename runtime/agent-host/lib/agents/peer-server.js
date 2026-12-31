@@ -18,7 +18,7 @@ export class PeerServer {
     this.#dir = join(dataRoot, folder);
   }
 
-  async lend(access, backend) {
+  async lend(access, backend, approve) {
     this.#listening ??= (async () => {
       await rm(this.#dir, { recursive: true, force: true });
       await mkdir(this.#dir, { recursive: true, mode: 0o700 });
@@ -27,18 +27,20 @@ export class PeerServer {
       });
     })();
     const url = await this.#listening, token = randomBytes(24).toString('base64url'), caller = { lifetime: new AbortController() };
-    const mcp = await access?.lend(backend, caller.lifetime.signal);
+    const mcp = await access?.lend(backend, caller.lifetime.signal, approve);
     caller.mcp = mcp;
     const file = join(this.#dir, `${randomBytes(8).toString('hex')}.json`);
     await writeFile(file, JSON.stringify({ url, token }), { mode: 0o600, flag: 'wx' });
     this.#callers.set(token, caller);
+    const spec = (name, lazy) => ({
+      name, command: process.execPath, args: [SHARED_SCRIPT, file, name, ...(lazy ? ['--lazy'] : [])],
+    });
     return {
       mcp,
-      servers: (mcp?.servers ?? []).filter(name => name !== 'peers').map(name => {
-        const args = [SHARED_SCRIPT, file, name];
-        if (mcp.deferred?.has(name)) args.push('--lazy');
-        return { name, command: process.execPath, args };
-      }),
+      get servers() {
+        return (mcp?.servers ?? []).filter(name => name !== 'peers').map(name => spec(name, mcp.deferred.has(name)));
+      },
+      specs: rows => rows.filter(r => r.name !== 'peers').map(r => spec(r.name, r.source !== 'builtin')),
       end: () => {
         this.#callers.delete(token);
         caller.lifetime.abort(new Error('the session ended'));

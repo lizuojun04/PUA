@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { packageOf, preparePackage, launchSettings, removePackage } from './mcp-packages.js';
 import { LocalMcpServices, localEndpoint, profile } from './local-mcp.js';
 import { McpAccess, connectMcp, supported, mcpFailure } from '../agents/mcp-access.js';
+import { AgentError } from '../agents/errors.js';
 
 async function load(file) {
   try { return JSON.parse(await readFile(file, 'utf8')); }
@@ -71,6 +72,19 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
       close: () => lifetime.abort(),
     };
   });
+  const policyFile = join(dir, 'mcp-agent-policy.json');
+  const modes = ['off', 'ask', 'allow'];
+  const policy = await load(policyFile);
+  access.agentPolicy = { mode: modes.includes(policy.mode) ? policy.mode : 'ask', controller: new AbortController() };
+  access.setAgentPolicy = mode => access.mutate(async () => {
+    if (!modes.includes(mode)) throw new AgentError('mcp-invalid', 'Unknown MCP access policy');
+    if (access.agentPolicy.mode !== mode) {
+      await store(policyFile, { mode });
+      access.agentPolicy.controller.abort();
+      access.agentPolicy = { mode, controller: new AbortController() };
+    }
+    return { mode };
+  });
   access.refreshSources = catalogs => serialize(() => refreshSources(catalogs));
   access.prepare = row => {
     if (!own.some(item => item.service === row.service)) throw new Error('mcp-conflict');
@@ -94,7 +108,10 @@ export async function mobileCatalog({ dir, phone, anchor, web, connectors }) {
   };
   access.restore = restore;
   access.shutdown = () => services.close();
-  access.onChange = restore;
+  access.onChange = async () => {
+    await restore();
+    await access.changed?.();
+  };
   if (connectors) connectors.changed = name => {
     void access.release(name).then(access.onChange).catch(() => console.error('[agents] connector refresh failed'));
   };

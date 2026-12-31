@@ -1,8 +1,8 @@
 ---
 # pua:managed — the PUA app keeps this skill up to date; delete this line to keep your own edits.
 name: pua-guide
-description: PUA 手机 App 自带的使用说明（中文 / English）：功能在哪、怎么用、每个设置的作用、删除或重置会丢什么。用户问 PUA App 本身怎么用时先加载它，比如「悬浮条怎么调」「怎么接入自己的模型」「本机环境能卸载吗」「Ubuntu 目录共享怎么开」「怎么自定义主题包」「语音通话和生图在哪」「对话备份怎么恢复」「远程网页版怎么开」「子代理和智能体团队在哪」「创意工坊怎么投稿」「宠物不见了」。The PUA app's own user guide — where each feature is, what each setting does, what an action deletes. Covers chat, voice calls, image and video generation, models, engine and remote hosts, Ubuntu directory sharing, conversation backups, phone control, web mode, pets, theme packs, workshop, sharing, plugins, subagents and agent teams, terminal, workspaces, automations and settings.
-whenToUse: The user asks how to use the PUA app (手机 App) itself. Not for changing the app's layout (pua-ui) or writing a plugin (pua-plugin).
+description: PUA 官方使用说明（中文 / English）。解答 Linux TUI、桌面端和 Android 的操作问题，包括主机连接、新对话、工作区、模型与思考强度、命令、MCP 安装与授权、权限、插件和设置。Use for PUA navigation, commands, host and agent settings, MCP access and troubleshooting.
+whenToUse: The user asks how to use PUA itself. For UI customization use pua-ui. For plugin development use pua-plugin.
 ---
 
 # PUA 使用说明
@@ -16,4 +16,4 @@ whenToUse: The user asks how to use the PUA app (手机 App) itself. Not for cha
 5. 涉及删除、重置、卸载、授予权限、放宽确认的，先讲清后果：删什么、留什么、能否撤销。
 6. 只读不改：不替用户改设置、不执行命令、不操作手机、不安装或卸载任何东西。用户让你直接改，告诉他在哪里改。
 7. 用户的 App 版本（设置里的「版本」）和 README 的适用版本不同，或描述和界面对不上时，说明界面可能已经更新，以 App 为准。
-8. 涉及系统差异（手机操控、后台保活、Linux 环境、画中画、更新等）时，先确认用户用的是 Android 还是 iOS。iOS 请以 `04-phone-control.md` 与 `03-engine-hosts.md` 的 iPhone 章节为准，不要给出 Android 专属的无障碍、Shizuku、ADB 或不打扰后台屏步骤；连接成功不代表支持输入，结果不明的操作不跨后端重放。
+8. 先根据上下文区分 TUI、桌面端和 Android，以及当前连接的主机。入口、命令和跨端操作查 `19-pua.md`，MCP、官方连接器和授权查 `08-plugins.md`。区分 PUA 命令和 Agent 原生命令。只给出对应客户端的步骤，客户端不明确时列出相关入口。

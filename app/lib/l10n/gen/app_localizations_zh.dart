@@ -3998,7 +3998,34 @@ class L10nZh extends L10n {
   String get agentMcpAccess => 'MCP 访问权限';
 
   @override
-  String get agentMcpHint => '会话中安装的 MCP 默认仅限发起者使用。新增授权在新会话生效，撤销立即生效。';
+  String get agentMcpHint => '对话中安装的 MCP 默认仅限发起者使用。授权和撤销对 pua_mcp 立即生效。仅刷新原生工具列表时可能需要重新加载。';
+
+  @override
+  String get mcpAgentPolicy => 'Agent 授权策略';
+
+  @override
+  String get mcpPolicyOff => '关闭 · 仅用户可操作';
+
+  @override
+  String get mcpPolicyAsk => '询问 · 逐次确认';
+
+  @override
+  String get mcpPolicyAllow => '允许 · 无需确认';
+
+  @override
+  String get mcpPolicyScope => '适用于此 Host 所有工作区的 mcp_grant 和 mcp_revoke。';
+
+  @override
+  String get mcpPolicyWarning => '此 Host 上的任何 Agent 都可以自行授权给自己或其他 Agent，包括私有 MCP，也可以直接撤销授权。';
+
+  @override
+  String get mcpNativeReload => '重新加载原生工具';
+
+  @override
+  String get mcpReloadHint => '所有客户端将重新连接此对话，历史记录保留。pua_mcp 已应用最新授权。';
+
+  @override
+  String get mcpReloadBusy => '请先完成当前任务和待处理请求。';
 
   @override
   String get agentMcpShared => '共享服务进程';

@@ -101,13 +101,14 @@ export class McpAccess {
     await rename(tmp, this.#file);
   }
 
-  save({ name, version, agents, shared }, removeOriginal) {
+  save({ name, version, agents, shared }, removeOriginal, authorize) {
     const save = this.mutate(async () => {
       const row = (await this.list()).servers.find(item => item.name === name);
       if (!row?.available || row.version !== version) throw fail('conflict', 'Reload the MCP server before saving');
       if (!Array.isArray(agents) || !agents.every(id => typeof id === 'string' && id && !row.excludedAgents.includes(id)) ||
           typeof shared !== 'boolean') throw fail('invalid', 'Invalid MCP access settings');
       if (!row.shareable && shared) throw fail('invalid', 'This connector owns its connection');
+      authorize?.();
       const next = new Map(this.#grants);
       if (agents.length || row.origin) next.set(name, { revision: row.revision, agents: [...new Set(agents)], shared });
       else next.delete(name);
@@ -155,40 +156,43 @@ export class McpAccess {
     }
   }
 
-  async lend(backend, lifetime) {
+  agentIds = () => [];
+
+  async lend(backend, lifetime, approve) {
     await this.#load();
     const id = randomUUID();
     const allowed = new Map();
     const deferred = new Set();
-    if (this.#grants.size || this.managed) {
-      for (const row of (await this.#read()).values()) {
-        if (!this.#policy(row).agents.includes(backend)) continue;
+    const servers = [];
+    const attached = row => allowed.get(row.name) === row.revision;
+    const manager = this.manager?.(backend, approve, attached);
+    const permitted = row => !lifetime.aborted && !!row && (manager || attached(row)) && this.#policy(row).agents.includes(backend);
+    const granted = async () => (await this.list()).servers.filter(row => row.agents.includes(backend));
+    const update = rows => {
+      allowed.clear();
+      deferred.clear();
+      for (const row of rows) {
         allowed.set(row.name, row.revision);
-        if (this.manager && row.source !== 'builtin') deferred.add(row.name);
+        if (manager && row.source !== 'builtin') deferred.add(row.name);
       }
-    }
-    const servers = [...allowed.keys()];
-    const manager = this.manager?.(backend, (name, revision) => allowed.set(name, revision),
-      row => allowed.get(row.name) === row.revision);
-    if (manager) servers.push(MCP_MANAGER);
+      servers.splice(0, servers.length, ...allowed.keys());
+      if (manager) servers.push(MCP_MANAGER);
+    };
+    if (this.#grants.size || this.managed) update(await granted());
     if (servers.length) lifetime.addEventListener('abort', () => {
       void this.#release(slot => slot.owner === id);
     }, { once: true });
-    const loan = { servers, deferred, permits: async name => {
-      const row = (await this.#read()).get(name);
-      return !lifetime.aborted && row && allowed.get(name) === row.revision && this.#policy(row).agents.includes(backend);
-    }, request: async (name, method, params, signal) => {
+    const permits = async name => permitted((await this.#read()).get(name));
+    const request = async (name, method, params, signal) => {
       if (manager && name === MCP_MANAGER) {
         lifetime.throwIfAborted();
         return manager(method, params, AbortSignal.any([signal, lifetime]), async (server, op, input) => {
           if (server === MCP_MANAGER || server === 'peers' || server === 'phone') throw fail('denied', 'Invalid server');
-          return loan.request(server, op, input, signal);
+          return request(server, op, input, signal);
         });
       }
       const row = (await this.#read()).get(name);
-      if (lifetime.aborted || !row || allowed.get(name) !== row.revision || !this.#policy(row).agents.includes(backend)) {
-        throw fail('denied', 'MCP access revoked');
-      }
+      if (!permitted(row)) throw fail('denied', 'MCP access revoked');
       if (method === 'tools/catalog') {
         const known = this.#schemas.get(name);
         return { tools: known?.revision === row.revision ? known.tools : [] };
@@ -197,7 +201,9 @@ export class McpAccess {
       if (row.service) {
         generation = await this.prepare(row);
         signal.throwIfAborted();
-        if (!await loan.permits(name)) throw fail('denied', 'MCP access changed');
+        const current = (await this.#read()).get(name);
+        if (lifetime.aborted || current?.revision !== row.revision || !this.#policy(current).agents.includes(backend))
+          throw fail('denied', 'MCP access changed');
       }
       const owner = this.#policy(row).shared ? 'shared' : id;
       const key = owner + '/' + name;
@@ -249,8 +255,8 @@ export class McpAccess {
           slot.timer.unref();
         }
       }
-    } };
-    return loan;
+    };
+    return { servers, deferred, allowed, update, granted: manager && granted, permits, request };
   }
 
   async #release(match) {

@@ -1,0 +1,1 @@
+../../../../agent-host/lib/managed/mcp-delegation.js

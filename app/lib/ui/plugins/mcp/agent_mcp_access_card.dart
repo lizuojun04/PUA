@@ -21,6 +21,7 @@ import '../../theme/app_icons.dart';
 import '../../remote/agents_page.dart';
 import '../official_connectors.dart';
 import 'mcp_host_server_form_page.dart';
+import 'mcp_grant_controls.dart';
 import 'mcp_mark.dart';
 import 'local_mcp_service_page.dart';
 
@@ -51,7 +52,7 @@ Future<void> editAccess(BuildContext context, WidgetRef ref, AgentMcpAccess row)
 
 Future<void> editNewAccess(BuildContext context, WidgetRef ref, String name) async {
   try {
-    final rows = await ref.refresh(agentMcpAccessProvider.future);
+    final rows = (await ref.refresh(agentMcpAccessProvider.future))!.servers;
     final server = rows.where((s) => s.name == name && s.source == 'mobile').firstOrNull;
     if (context.mounted && server != null) await editAccess(context, ref, server);
   } catch (_) {
@@ -67,6 +68,7 @@ class AgentMcpAccessCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final access = ref.watch(agentMcpAccessProvider);
+    final overview = access.value;
     final labels = {for (final a in ref.watch(knownAgentsProvider)) a.id: a.label};
     if (access.hasError) {
       return Padding(
@@ -83,8 +85,8 @@ class AgentMcpAccessCard extends ConsumerWidget {
         ),
       );
     }
-    final servers = access.value?.where((s) => includeOfficial || s.source != 'official');
-    if (servers == null || servers.isEmpty) return const SizedBox.shrink();
+    final servers = overview?.servers.where((s) => includeOfficial || s.source != 'official');
+    if (servers == null || (servers.isEmpty && overview?.policy == null)) return const SizedBox.shrink();
 
     String summary(AgentMcpAccess row) {
       if (!row.available) return l10n.agentMcpUnsupported;
@@ -105,6 +107,7 @@ class AgentMcpAccessCard extends ConsumerWidget {
         ListPageCard(
           title: l10n.agentMcpAccess,
           children: [
+            if (overview?.policy != null) McpGrantControls(overview: overview!, labels: labels),
             for (final row in servers)
               ListPageRow(
                 icon: switch ((row.source, row.name)) {

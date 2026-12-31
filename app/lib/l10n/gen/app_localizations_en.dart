@@ -4127,7 +4127,36 @@ class L10nEn extends L10n {
 
   @override
   String get agentMcpHint =>
-      'MCPs installed in chat are private to the requesting agent. New grants apply to new sessions. Revocations take effect immediately.';
+      'New installs in chat are private to the requesting agent. Grants and revocations take effect immediately through pua_mcp. Reload only to refresh native tools.';
+
+  @override
+  String get mcpAgentPolicy => 'Agent grant policy';
+
+  @override
+  String get mcpPolicyOff => 'Off · Users only';
+
+  @override
+  String get mcpPolicyAsk => 'Ask · Confirm each request';
+
+  @override
+  String get mcpPolicyAllow => 'Allow · No confirmation';
+
+  @override
+  String get mcpPolicyScope => 'Controls mcp_grant and mcp_revoke across all workspaces on this Host.';
+
+  @override
+  String get mcpPolicyWarning =>
+      'Any agent on this Host can grant itself or others access to existing MCP servers, including private ones, or revoke access without asking.';
+
+  @override
+  String get mcpNativeReload => 'Reload native tools';
+
+  @override
+  String get mcpReloadHint =>
+      'Reconnect this conversation for all clients. History is preserved. Access through pua_mcp is already updated.';
+
+  @override
+  String get mcpReloadBusy => 'Finish pending work before reloading.';
 
   @override
   String get agentMcpShared => 'Share server process';

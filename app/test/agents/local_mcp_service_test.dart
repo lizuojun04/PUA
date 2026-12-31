@@ -60,7 +60,7 @@ void main() {
         brightness: Brightness.dark,
         overrides: [
           ...pluginOverrides(fakeHost(client)),
-          agentMcpAccessProvider.overrideWith((ref) async => [row]),
+          agentMcpAccessProvider.overrideWith((ref) async => AgentMcpOverview([row])),
           knownAgentsProvider.overrideWith(_Known.new),
           mobileRuntimeProvider.overrideWithValue(runtime),
         ],

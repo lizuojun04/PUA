@@ -19,7 +19,7 @@ export function trackMaintenance(backend, job, events) {
 }
 
 export function resting(live) {
-  return !live.modeReload && live.session.status === 'idle' && !live.activity.background && !live.commands.busy && !live.activeTurn && !live.cancellation &&
+  return !live.sessionReload && !live.refreshingMcp && live.session.status === 'idle' && !live.activity.background && !live.commands.busy && !live.activeTurn && !live.cancellation &&
     !live.queue.length && !live.nativePending && !live.asks.list().length && !live.pendingPermissions.size &&
     ![...live.submissions.values()].some(s => s.receipt.state === 'received');
 }
@@ -50,7 +50,8 @@ async function resume(live, current, receive, restore, mode) {
     let buffered = [];
     const off = next.subscribe(batch => buffered ? buffered.push(batch) : receive(live, batch));
     const history = await next.history();
-    if (mode && live.access) await applyMode({ access: live.access, session: next, processFull }, mode);
+    if (mode && (live.access || (live.sessionReload && next.capabilities.modes?.current() !== mode)))
+      await applyMode({ access: live.access, session: next, processFull }, mode);
     if (!current(live)) { off(); return await next.dispose(); }
     const last = history.reduce((max, event) => Math.max(max, event.seq ?? -Infinity), -Infinity);
     if (next.status === 'disposed') throw new Error('Agent exited during resume');
@@ -74,21 +75,25 @@ async function resume(live, current, receive, restore, mode) {
   }
 }
 
-export async function reloadMode(live, mode, { current, receive, restore, retire }) {
+export async function reloadSession(live, { current, receive, restore, retire }, mode) {
   requireResting([live]);
   const { models, effort } = live.session.capabilities;
-  const settings = { model: models?.current().model, effort: effort?.current() };
+  const settings = { model: live.route?.current ?? models?.current().model, effort: effort?.current() };
   const previous = currentMode(live);
   const open = next => resume(live, current, receive, () => restore(live, settings), next);
-  live.modeReload = true;
+  live.sessionReload = true;
   try {
     live.unsubscribe();
     live.unsubscribe = undefined;
     await live.session.dispose();
     try {
-      await open(mode);
+      await open(mode ?? previous);
     } catch (error) {
       if (!current(live)) throw error;
+      if (mode === undefined) {
+        await retire(live);
+        throw new AgentError('resume-failed', 'MCP reload failed: ' + cleanAgentDiagnostic(error.message));
+      }
       try { await open(previous); }
       catch (rollback) {
         await retire(live);
@@ -97,7 +102,7 @@ export async function reloadMode(live, mode, { current, receive, restore, retire
       throw new AgentError('permission-mode-failed', 'Could not switch permissions: ' + cleanAgentDiagnostic(error.message));
     }
   } finally {
-    live.modeReload = false;
+    live.sessionReload = false;
   }
 }
 

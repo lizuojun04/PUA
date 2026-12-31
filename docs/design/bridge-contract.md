@@ -485,8 +485,10 @@ Claude 和 Codex 自己排队：回合进行中收到的 `followup` / `steer` �
 | `subagent-history` | `{key,agentId,window?:{count,skipFromStart,sourceCursor?}}` | `{events,parentAgentId,uuids,hasOlder,skippedFromStart,sourceCursor?}` | `subagentHistory` |
 | `harness-usage` | `{key,detail?:'summary'\|'full'}` | `{weekly?,contextUsage?,allowances?}` | 缺失项表示未上报 |
 | `context` | `{key,detail?:'summary'\|'full'}` | `{used,max?,categories,sections?,files?,skills?,tools?}` | `context`（已有） |
-| `mcp-access` | `{}` | `{servers:[{name,source,dsh,available,revision,version,agents,shared,excludedAgents,shareable}]}` | DSH 桥或 Android 本机服务的 owner 通道 |
-| `mcp-access-set` | `{name,version,agents:string[],shared:boolean}` | 同 `mcp-access`，版本过期返回 `mcp-conflict` | DSH 桥或 Android 本机服务的 owner 通道 |
+| `mcp-access` | `{}` | `{servers:[{name,source,available,revision,version,agents,shared,excludedAgents,shareable}],agentPolicy?,reloads?:[{key,instanceId,backendId,title,idle}]}` | DSH 桥或 Android 本机服务的 owner 通道 |
+| `mcp-access-set` | `{name,version,agents:string[],shared:boolean}` | `{servers}`，版本过期返回 `mcp-conflict` | Host 管理通道 |
+| `mcp-policy-set` | `{mode}`，off、ask、allow | `{mode}` | Host 管理通道 |
+| `mcp-reload` | `{key,instanceId}` | `{}`，忙碌返回 `agent-busy`，实例失效返回 `not-live` | 重新连接指定空闲会话以刷新原生工具 |
 | `mcp-reconnect` | `{key,server}` | `{}` | `mcpReconnect`（Claude 按名重连；Codex 重载全部服务器） |
 | `mcp-toggle` | `{key,server,enabled:boolean}` | `{}` | `mcpToggle`（Claude） |
 | `rename` | `{key,title}` | `{}`；新标题由 `session.title` 事件报告 | `rename` |
@@ -640,8 +642,10 @@ id 由主机分配为 `custom-<uuid>`，重启后不变，不能用此接口改�
 | `mcp` | 通过 `name`、`settings` 添加独立服务器。删除时传入原 `revision` 并省略设置。名称冲突或旧版本写入会失败。 |
 | `handoff` | 将 `text` 写为本机私有、只读的会话副本，返回文件路径。用户确认发送前只填入草稿。 |
 
-读取 `mcp-access` 时通过适配器同步 DSH 的可共享服务器定义，保存在 `pua/agents/dsh-mcp.json`。独立定义在 `mobile-mcp.json`，授权在 `mcp-access.json`，文件权限为 0600。独立服务器和内建工具均对各 Agent 单独授权，包括 `dsh`。AgentHub 向各适配器提供带会话凭据的 MCP 代理命令。DSH 在会话内挂载客户端，关闭会话时销毁。手机操控沿用 Android 原生确认流程。内建 `peers` 控制跨 Agent 委托，默认关闭。授权决定能否调用工具，接收方按自身权限执行。撤销后拒绝后续调用。共享连接可复用服务登录状态。应用内的 Shell 使用同一系统身份，可读取共同工作区和会话文件，这些授权不提供操作系统级文件隔离。
+读取 `mcp-access` 时通过适配器同步可共享服务器定义，保存在 `adapter-mcp.json`。独立定义在 `mobile-mcp.json`，授权在 `mcp-access.json`，文件权限为 0600。独立服务器和内建工具均对各 Agent 单独授权，包括 `dsh`。AgentHub 向各适配器提供带会话凭据的 MCP 代理命令。DSH 在会话内挂载客户端，关闭会话时销毁。手机操控沿用 Android 原生确认流程。内建 `peers` 控制跨 Agent 委托，默认关闭。授权决定能否调用工具，接收方按自身权限执行。撤销后拒绝后续调用。共享连接可复用服务登录状态。应用内的 Shell 使用同一系统身份，可读取共同工作区和会话文件，这些授权不提供操作系统级文件隔离。
 
-`pua_mcp.mcp_list` 的 `manageable` 表示会话可否编辑定义，`access` 表示调用方式。会话可通过 `mcp_tools` 和 `mcp_call` 使用已挂载或本会话刚安装的服务，每次请求复核授权和定义版本。新增授权在新会话中生效，手机操控与跨 Agent 委托仍由专用工具处理。
+`pua_mcp.mcp_list` 的 `manageable` 表示会话可否编辑定义，`access` 表示调用方式。`attached` 标记当前版本是否已注册到原生工具列表。会话通过 `mcp_tools` 和 `mcp_call` 按最新授权和定义调用服务，撤销后拒绝后续调用。手机操控与跨 Agent 委托仍由专用工具处理。
+
+`mcp_grant` 和 `mcp_revoke` 接收 `{name,agents:string[]}`，目标 ID 来自当前 Host 注册表。只增删指定 Agent，保留共享策略，并在写入时校验原版本。Host 在 `mcp-agent-policy.json` 保存独立策略，默认 ask。用户在发起会话中逐次确认，拒绝、取消、会话结束或策略变化都会使旧请求失效。allow 允许 Agent 自行决定，off 禁止委托。只有客户端管理通道能修改此策略。
 
 Android 本机控制接口 `mcp-service` 用 `name` 与 `revision` 定位显式端口的 HTTP 回环服务。省略 `launch` 时仅查看端口及启动配置，传入 `null` 关闭托管，传入 `{command,cwd,args,env}` 保存用户确认的程序、目录、参数和环境并检测工具列表。启动配置与程序摘要保存在 `mobile-mcp.json`，只由本机控制接口管理。存在有效授权时在本机启动及请求时检查服务，按需启动，程序内容变化后需重新确认。取消全部授权或关闭托管会停止应用启动的进程。连接失败时不自动重放工具调用。

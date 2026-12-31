@@ -7,6 +7,12 @@ Tap the gear at the bottom of the chat list to open Settings; touch and hold it 
 
 Settings are grouped into six areas: AI, Capabilities, Appearance, General, Hosts, and Help and about. Rows that open a page show their current state on the right.
 
+## Agents and MCP
+
+On Android open Settings → Agents. On desktop open Agents from the sidebar. Choose Connectors & MCP, then Add MCP for installation or Manage for agent access. In the TUI use `/pua:mcp` → Servers and agent access. Save the grant to use it immediately through `pua_mcp` in the current chat.
+
+To create a chat in the TUI, choose F2 → New chat, then Workspace, Model and Effort. Steps without available choices are skipped.
+
 ## Search
 
 Tap **Search settings** at the top and type a name or everyday phrase in English or Chinese ("dark", "keep alive", "don't ask", "api key"). Renamed settings match their old names too. Tap a result to jump straight to that row; when nothing matches, you can send the question to the AI in a new chat.

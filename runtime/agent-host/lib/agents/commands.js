@@ -429,12 +429,27 @@ export function createAgentCommands(hub, {
     async 'mcp-access'() {
       if (!hub.mcpAccess) throw new AgentError('unsupported', 'MCP sharing is unavailable');
       await hub.refreshMcpSources?.();
-      return hub.mcpAccess.list();
+      const data = await hub.mcpAccess.list();
+      if (hub.mcpAccess.manager) {
+        data.agentPolicy = hub.mcpAccess.agentPolicy.mode;
+        data.reloads = hub.mcpReloads(data.servers);
+      }
+      return data;
+    },
+    async 'mcp-policy-set'(message) {
+      if (!hub.mcpAccess?.manager) throw new AgentError('unsupported', 'MCP management is unavailable');
+      const result = await hub.mcpAccess.setAgentPolicy(message.mode);
+      hub.state.changed(true);
+      return result;
+    },
+    async 'mcp-reload'(message) {
+      await hub.reloadMcp(str(message.key, 1024) ?? '', str(message.instanceId, 128));
+      return {};
     },
     async 'mcp-access-set'(message) {
       if (!hub.mcpAccess) throw new AgentError('unsupported', 'MCP sharing is unavailable');
       const saved = await hub.mcpAccess.save(message);
-      hub.state?.changed(true);
+      if (!hub.mcpAccess.changed) hub.state?.changed(true);
       return saved;
     },
     async 'mcp-reconnect'(message) {

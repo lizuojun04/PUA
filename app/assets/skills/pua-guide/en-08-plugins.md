@@ -1,5 +1,9 @@
 # Plugins
 
+To add MCP servers or grant access, see Connectors & MCP below. For an agent’s own plugins in the TUI, choose F2 → Menu → Agents → agent → Native plugins. On desktop open Agents in the sidebar. On Android open Settings → Agents. Select the agent and choose **Native plugins**. This entry appears only for agents that expose plugin management.
+
+## DSH plugin market
+
 Add abilities to DSH from the plugin market, and turn installed plugins on or off, change their settings or uninstall them. Plugins with a native UI appear above the composer, in the message menu and in panels.
 
 Plugins install on the current host. The top of the page says **Install to: This phone** or the host's name; check it before you go ahead. In Safe mode, over DSH Remote or when not connected, it says why instead.
@@ -35,7 +39,7 @@ If you’re asking AI in a chat on the Android local engine to make a native plu
 1. Tap the button and choose a `.tgz` file made with `npm pack`. The package’s `package.json` must declare `dsh.bundle`. ZIP files and folders aren’t supported. The limit is 32 MB compressed and 128 MB unpacked.
 2. Check the package name, version, and source. Tap **Install** only if you trust the package. The plugin code will run in the local engine on this phone. If a plugin with the same name is already installed, the import is rejected rather than overwriting it.
 
-This option isn’t available on iOS. When connected to a remote host, the app doesn’t upload plugin packages from your phone. If the host can access the file, you can install it there using DSH tools.
+When connected to a remote host, the app doesn’t upload plugin packages from your phone. If the host can access the file, you can install it there using DSH tools.
 
 ## Turn on or off, settings, update and uninstall
 
@@ -49,10 +53,26 @@ Over DSH Remote, plugins can only be turned on or off. To install or uninstall, 
 
 ## Connectors & MCP
 
-<!-- nav: commonSettings,hubPlugins -->
-`Settings › Plugins` · [Open](pua://open/plugins)
+Select the Host running the chat. It stores the MCP configuration and agent grants.
 
-Open **Connectors & MCP** from the **Installed** tab to view accounts signed in to official connectors (such as Feishu, DingTalk, or Notion) alongside MCP servers running on the current host (connected tool count, connecting, needs authorization, missing credentials, stopped, or failed). Use **More actions** to **Test connection** or **Restart** a server; turning official connectors themselves on or off stays under the **DSH official** plugin group.
+- In the TUI, type `/pua:mcp` or choose F2 → Menu → MCP. Under Servers and agent access, pick a service marked PUA, check the agent and select Save. To add a server, choose + Add MCP server → Online directory or enter the configuration manually.
+<!-- nav: desktopAgents -->
+- On desktop, open `Agents` in the sidebar.
+<!-- nav: commonSettings,agentsTitle -->
+- On Android, open `Settings › Agents`.
+
+<!-- nav: connectorsTitle,mcpManageAll -->
+On the Agents page, choose `Connectors & MCP › Manage`.
+
+On desktop and Android, choose a server in **MCP access**, check the agent and select **Save**. To add a server, switch to **Add MCP** on the same page. For **Official connectors**, select the connector under Manage, enable it, sign in and grant access. In the TUI choose Official connectors → connector → Agent access.
+
+Once a server is installed and granted, the current chat can use `pua_mcp` immediately. Ask the agent to use `mcp_list`, `mcp_tools` and `mcp_call`. Revocation blocks subsequent calls. If the native list needs refreshing, choose ↻ Reload or **Reload native tools** when the chat is idle. This reconnects the same chat and preserves its history. Dedicated tools such as phone control require the native list.
+
+To delegate an access change, specify the server, recipients and action. For example, “Use `pua_mcp` to grant Codex and Antigravity access to notes.” Both `mcp_grant` and `mcp_revoke` affect all workspaces on the current Host. Open **Agent grant policy** under Servers and agent access in the TUI or Manage on desktop and Android. Ask confirms each request by default. Off reserves changes for users. Allow lets any agent grant or revoke access without confirmation, including granting itself access to private servers. This setting is independent of Full Access.
+
+Process sharing only controls whether authorized chats reuse one instance. TUI entries marked Native come from a CLI. Confirming a move backs up the file, removes the original entry and grants the source agent access across all workspaces on this Host.
+
+You can ask an agent to “Use `pua_mcp` to check for this server, then search for and install it if missing.” `mcp_list` only lists servers granted to that agent. Check offline services before taking further action. For loopback HTTP endpoints, check **Local service** on that Host. Enter credentials only in PUA and keep them out of chat.
 
 ## Edit plugin settings in the app
 

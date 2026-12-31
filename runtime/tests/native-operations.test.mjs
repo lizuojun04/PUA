@@ -242,3 +242,35 @@ test('server queue surfaces an external change between update and readback witho
   assert.match(result.components.at(-1).value,/another writer/);
   assert.equal(f.calls.filter(([name])=>name==='thread/queue/update').length,1);
 });
+
+test('Claude updating managed tools preserves manual entries and never replaces SDK or startup entries', async () => {
+  const active = [], calls = [];
+  const api = { mcpServerStatus: () => active, setMcpServers(data) {
+    calls.push(data);
+    return { added: Object.keys(data), removed: [], errors: {} };
+  } };
+  const f = fixture(api, claude);
+  const edit = async servers => {
+    const panel = await f.open('session-mcp');
+    await panel.step('edit');
+    return panel.step('replace', { servers: JSON.stringify(servers) });
+  };
+  const manual = { local: { command: 'example' } };
+  const notes = { name: 'notes', command: 'relay', args: ['notes'] };
+  const refresh = (before = new Map(), rows = [notes]) => claude.refreshMcp({ query: () => api }, rows, before, rows);
+  await edit(manual);
+  calls.length = 0;
+  active.push({ name: 'sdk', config: { type: 'sdk' } });
+  assert.equal(await refresh(), false);
+  active.pop();
+  assert.equal(await refresh(new Map([['startup', 'v1']])), false);
+  assert.deepEqual(calls, []);
+  assert.equal(await refresh(), true);
+  const relay = { type: 'stdio', command: 'relay', args: ['notes'] };
+  assert.deepEqual(calls.pop(), { ...manual, notes: relay });
+  assert.match((await edit({ notes: { command: 'other' } })).notice, /reserved/);
+  await edit({});
+  assert.deepEqual(calls.pop(), { notes: relay });
+  assert.equal(await refresh(new Map([['notes','v1']]), []), true);
+  assert.deepEqual(calls.pop(), {});
+});

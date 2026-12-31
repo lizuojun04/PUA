@@ -50,7 +50,7 @@ createInterface({ input: process.stdin }).on('line', line => {
   if (method === 'initialize') {
     send({ id, result: { protocolVersion: params.protocolVersion, capabilities: name === MCP_MANAGER ? { tools: {} } : { tools: {}, resources: {} },
       ...(name === MCP_MANAGER && {
-        instructions: 'For searches or app tasks, prefer a matching MCP over phone UI automation. If no direct tool matches, use mcp_list to discover granted servers, then mcp_tools and mcp_call. Do not reinstall an offline server.',
+        instructions: 'Prefer a matching MCP over UI automation. Use mcp_list on the session Host, then mcp_tools and mcp_call. Grants work immediately. Use mcp_grant or mcp_revoke only on explicit user request. Never reinstall offline servers or edit CLI files to bypass access controls.',
       }),
       serverInfo: { name, version: '1.0' } } });
   } else if (managed && method === 'tools/list') {

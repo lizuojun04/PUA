@@ -62,15 +62,20 @@ async function setup(t) {
 test('installed HTTP tools: separate edit rights, current ACL, session snapshot and relay instructions', { skip: !anchor }, async t => {
   const { access, row, launch, address, dir, session } = await setup(t);
   try {
-    assert.equal((await call(session, 'mcp_tools')).code, 'mcp-offline');
+    const offline = await call(session, 'mcp_tools');
+    assert.equal(offline.code, 'mcp-offline');
+    assert.match(offline.next, /Do not reinstall.*Local service/);
     const earlier = await access.lend('codex', signal());
     await access.save({ ...await row(), agents: [actor, 'codex'], shared: false });
-    assert.equal((await call(earlier, 'mcp_list', {}))[0].access, 'new-session');
-    assert.equal((await call(earlier, 'mcp_tools')).code, 'mcp-denied');
+    const granted = (await call(earlier, 'mcp_list', {}))[0];
+    assert.equal(granted.access, 'granted');
+    assert.equal(granted.attached, false);
+    assert.equal((await call(earlier, 'mcp_tools')).code, 'mcp-offline');
     assert.equal((await call(await access.lend('claude', signal()), 'mcp_tools')).code, 'mcp-denied');
     const saved = await access.service({ ...address, launch });
     assert.deepEqual(saved, { enabled: true, status: 'online', count: 1 });
     const second = await access.lend(actor, signal());
+    assert.deepEqual(await call(earlier, 'mcp_call', { name, tool: 'probe' }), { env: 'ok' });
     assert.ok(second.servers.includes(name));
     assert.equal((await call(second, 'mcp_list', {}))[0].manageable, false);
     assert.equal((await call(second, 'mcp_tools')).tools[0].name, 'probe');
@@ -89,6 +94,7 @@ test('installed HTTP tools: separate edit rights, current ACL, session snapshot 
       } finally { await client.close(); loan.end(); }
     } finally { await relay.close(); }
     await access.save({ ...await row(), agents: [], shared: false });
+    assert.equal((await call(earlier, 'mcp_call', { name, tool: 'probe' })).code, 'mcp-denied');
     assert.equal((await call(second, 'mcp_call', { name, tool: 'probe' })).code, 'mcp-denied');
     assert.equal((await access.service(address)).online, false);
   } finally { await access.shutdown(); await rm(dir, { recursive: true, force: true }); }

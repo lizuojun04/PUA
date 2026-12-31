@@ -7433,8 +7433,62 @@ abstract class L10n {
   /// No description provided for @agentMcpHint.
   ///
   /// In zh, this message translates to:
-  /// **'会话中安装的 MCP 默认仅限发起者使用。新增授权在新会话生效，撤销立即生效。'**
+  /// **'对话中安装的 MCP 默认仅限发起者使用。授权和撤销对 pua_mcp 立即生效。仅刷新原生工具列表时可能需要重新加载。'**
   String get agentMcpHint;
+
+  /// No description provided for @mcpAgentPolicy.
+  ///
+  /// In zh, this message translates to:
+  /// **'Agent 授权策略'**
+  String get mcpAgentPolicy;
+
+  /// No description provided for @mcpPolicyOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭 · 仅用户可操作'**
+  String get mcpPolicyOff;
+
+  /// No description provided for @mcpPolicyAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'询问 · 逐次确认'**
+  String get mcpPolicyAsk;
+
+  /// No description provided for @mcpPolicyAllow.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许 · 无需确认'**
+  String get mcpPolicyAllow;
+
+  /// No description provided for @mcpPolicyScope.
+  ///
+  /// In zh, this message translates to:
+  /// **'适用于此 Host 所有工作区的 mcp_grant 和 mcp_revoke。'**
+  String get mcpPolicyScope;
+
+  /// No description provided for @mcpPolicyWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'此 Host 上的任何 Agent 都可以自行授权给自己或其他 Agent，包括私有 MCP，也可以直接撤销授权。'**
+  String get mcpPolicyWarning;
+
+  /// No description provided for @mcpNativeReload.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新加载原生工具'**
+  String get mcpNativeReload;
+
+  /// No description provided for @mcpReloadHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'所有客户端将重新连接此对话，历史记录保留。pua_mcp 已应用最新授权。'**
+  String get mcpReloadHint;
+
+  /// No description provided for @mcpReloadBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先完成当前任务和待处理请求。'**
+  String get mcpReloadBusy;
 
   /// No description provided for @agentMcpShared.
   ///

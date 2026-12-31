@@ -34,6 +34,22 @@ async function migrate(app, row) {
   return name;
 }
 
+const policies = [
+  ['off', 'Off', 'Only users can change access'],
+  ['ask', 'Ask', 'Confirm each agent request'],
+  ['allow', 'Allow', 'Agents can grant or revoke without confirmation'],
+];
+
+async function changePolicy(app, current) {
+  const mode = await app.ui.choose('Agent grant policy', policies.map(([id, label, hint]) =>
+    option((current === id ? '✓ ' : '  ') + label, id, hint)),
+  'Applies to mcp_grant and mcp_revoke across all workspaces on this Host.');
+  if (current === mode) return;
+  if (mode === 'allow') await app.ui.confirm('Allow automatic access changes?',
+    'Any agent on this Host can grant itself or others access to existing MCP servers, including private ones, or revoke access without confirmation.');
+  await app.call('mcp-policy-set', { mode });
+}
+
 export async function mcpServers(app, access) {
   const { ui } = app;
   const title = 'Servers and agent access';
@@ -53,9 +69,30 @@ export async function mcpServers(app, access) {
       scan.status === 'rejected' ? 'CLI scan failed' : !found.length && !rows.length && 'No native MCP servers found',
     ].filter(Boolean).join(' · ');
     const actions = [option('Rescan', ':rescan')];
+    const { agentPolicy, reloads = [] } = managed.value ?? {};
+    const controls = agentPolicy ? [
+      option('Agent grant policy', ':policy', policies.find(([id]) => id === agentPolicy)[1]),
+      ...reloads.map(session => option('↻ Reload · ' + session.title, session,
+        agent(app, session.backendId) + (session.idle ? ' · Native tools' : ' · Busy'))),
+    ] : [];
     if (sources.length) actions.unshift(option('Scan details', ':files', sources.length + ' files'));
-    const result = await ui.menu(title, grouped(rows, native, actions), async choice => {
+    const result = await ui.menu(title, grouped(rows, controls, native, actions), async choice => {
       if (choice === ':rescan') return choice;
+      if (choice === ':policy') {
+        await changePolicy(app, agentPolicy);
+        return ':rescan';
+      }
+      if (reloads.includes(choice)) {
+        if (!choice.idle) {
+          ui.notice('Finish pending work first. Access through pua_mcp is already updated.');
+          return ':rescan';
+        }
+        await ui.confirm('Reload native MCP tools?', choice.title +
+          '\nReconnect this conversation for all clients. History is preserved. Access through pua_mcp is already updated.');
+        await app.call('mcp-reload', { key: choice.key, instanceId: choice.instanceId });
+        ui.notice('Native tools reloaded');
+        return ':rescan';
+      }
       if (choice === ':files') {
         const table = [['Agent', 'Status', 'Count', 'Configuration file']];
         for (const [id, files] of Map.groupBy(sources, source => source.agent)) {

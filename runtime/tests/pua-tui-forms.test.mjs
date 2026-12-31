@@ -32,6 +32,17 @@ function fixture(call) {
   return { app, frames, current, answer, choose, back, change };
 }
 
+test('the MCP guidance opens PUA management even when the agent has a native /mcp command', async () => {
+  const { app, current, back } = fixture();
+  app.caps = { commands: [{ name: 'mcp' }] };
+  const run = app.input({ text: '/pua:mcp', ticket: 1 });
+  await tick();
+  assert.equal(current().title, 'Connectors and MCP');
+  assert.deepEqual(current().rows.map(row => row.label), ['Servers and agent access', '+ Add MCP server', 'Official connectors']);
+  await back();
+  await run;
+});
+
 test('remote Antigravity login opens and copies the original URL locally and submits to the same login', async t => {
   const { SSH_TTY, TMUX } = process.env;
   t.after(() => {
@@ -1135,5 +1146,36 @@ test('agent management follows Host capabilities, separates accounts from keys a
   assert.deepEqual(calls, []);
   await choose('Confirm');
   assert.deepEqual(calls, [{op:'auth',backend:'other',action:'logout',provider:'account'}]);
+  await run;
+});
+
+test('MCP policy warns before Allow and confirms native reload with the target session instance', async () => {
+  const requests = [];
+  const { app, current, choose, back } = fixture(async request => {
+    if (request.op === 'runtime') return {};
+    if (request.op === 'mcp-access') return { servers: [], agentPolicy: 'ask',
+      reloads: [{ key: 'codex/a', backendId: 'codex', title: 'A', instanceId: 'instance', idle: true }] };
+    requests.push(request);
+    return {};
+  });
+  const run = app.input({ text: '/pua:mcp', ticket: 1 });
+  await tick();
+  await choose('Servers and agent access');
+  await choose('Agent grant policy');
+  assert.ok(current().rows.some(r => r.label === '✓ Ask'));
+  await choose('  Allow');
+  await choose('Cancel');
+  assert.deepEqual(requests, []);
+  await choose('Agent grant policy');
+  await choose('  Allow');
+  await choose('Confirm');
+  await choose('↻ Reload · A');
+  await choose('Confirm');
+  assert.deepEqual(requests, [
+    { op: 'mcp-policy-set', mode: 'allow' },
+    { op: 'mcp-reload', key: 'codex/a', instanceId: 'instance' },
+  ]);
+  await back();
+  await back();
   await run;
 });

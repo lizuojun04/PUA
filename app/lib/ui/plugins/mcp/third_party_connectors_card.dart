@@ -21,7 +21,7 @@ class ThirdPartyConnectorsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final term = search.toLowerCase().replaceAll('_', '-');
-    final managed = ref.watch(agentMcpAccessProvider).value ?? const <AgentMcpAccess>[];
+    final managed = ref.watch(agentMcpAccessProvider).value?.servers ?? const <AgentMcpAccess>[];
     final rows = [
       if ('小红书 xhs rednote xiaohongshu-mcp'.contains(term) && !managed.any((s) => s.name == 'xiaohongshu-mcp'))
         _row(l10n.mcpXiaohongshu, 'xiaohongshu-mcp', l10n.mcpConnect, onConnect),

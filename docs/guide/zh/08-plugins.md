@@ -1,5 +1,9 @@
 # 插件
 
+MCP 服务的添加和授权见下方「连接器与 MCP」。管理 Agent 自带的插件时，TUI 选 F2 → Menu → Agents → 目标 Agent → Native plugins。桌面端从侧栏的「Agent」进入，Android 从「设置 → Agent」进入。选择目标 Agent 后点**原生插件**。只在目标 Agent 提供对应能力时显示这个入口。
+
+## DSH 插件市场
+
 从插件市场为 DSH 添加能力，管理已装插件的开关、设置和卸载。带原生界面的插件会出现在输入框上方、消息菜单和面板里。
 
 插件装在当前主机上。页面顶部写着**安装到：本机**或那台主机的名字，操作前先确认；在安全模式、经 DSH Remote 或没连上引擎时，这里会写明原因。
@@ -35,7 +39,7 @@
 1. 点按钮，选择用 `npm pack` 打包的 `.tgz` 文件。包的 `package.json` 必须声明 `dsh.bundle`；不支持 ZIP 或目录。压缩包最多 32 MB，解压后最多 128 MB。
 2. 核对包名、版本和来源，只在信任软件包时点**安装**。插件代码会在这台手机的本机引擎中运行。已装有同名插件时，导入会被拒绝，不会覆盖。
 
-iOS 没有这个入口。连接远程主机时，App 不会把手机里的插件包上传过去；如果远程主机能访问该文件，可以在那台主机上用 DSH 工具安装。
+连接远程主机时，App 不会把手机里的插件包上传过去；如果远程主机能访问该文件，可以在那台主机上用 DSH 工具安装。
 
 ## 开关、设置、更新与卸载
 
@@ -49,10 +53,26 @@ iOS 没有这个入口。连接远程主机时，App 不会把手机里的插件
 
 ## 连接器与 MCP
 
-<!-- nav: commonSettings,hubPlugins -->
-`设置 › 插件` · [打开](pua://open/plugins)
+先确认当前连接的是运行对话的主机。MCP 配置和 Agent 授权都保存在这台主机上。
 
-在**已安装**页签可打开**连接器与 MCP**，集中查看飞书、钉钉、Notion 等官方连接器的登录账号，以及当前主机上运行的 MCP 服务器状态（已连接及工具数、连接中、需要授权、缺少凭据、已停止或出错）。在更多操作中可对连接器或服务器执行**测试连接**或**重启**；官方连接器本身的启停开关仍在**DSH 官方**插件组中管理。
+- TUI 输入 `/pua:mcp` 或选 F2 → Menu → MCP。进入 Servers and agent access，选标有 PUA 的服务，勾选 Agent 后选 Save。添加服务选 + Add MCP server → Online directory，也可以手动填写配置。
+<!-- nav: desktopAgents -->
+- 桌面端从左侧栏打开 `Agent`。
+<!-- nav: commonSettings,agentsTitle -->
+- Android 打开 `设置 › Agent`。
+
+<!-- nav: connectorsTitle,mcpManageAll -->
+进入 Agent 页面后，选择 `连接器与 MCP › 管理`。
+
+在桌面端和 Android，打开**MCP 访问权限**中的服务，勾选 Agent 后点**保存**。要添加服务，在同一页切换到**添加 MCP**。使用**官方连接器**时，在管理页选择连接器，启用并登录，再授权。TUI 中对应的入口是 Official connectors → 连接器 → Agent access。
+
+安装并授权后，原对话可立即通过 `pua_mcp` 调用服务。请 Agent 依次使用 `mcp_list`、`mcp_tools` 和 `mcp_call`。撤销后，Host 会拒绝后续调用。原生工具列表可能需要单独刷新。若列表中出现 ↻ Reload 或**重新加载原生工具**，可以在任务结束后重新连接同一对话，保留历史。手机操控等专用工具需要在原生列表中可用。
+
+要委托 Agent 变更授权，请明确说出服务名称、目标 Agent 和要授予或撤销的权限。例如「用 `pua_mcp` 把 notes 授权给 Codex 和 Antigravity」。`mcp_grant` 和 `mcp_revoke` 影响当前主机上目标 Agent 的所有工作区。TUI 在 Servers and agent access 中选择 Agent grant policy，桌面端与 Android 在管理页打开**Agent 授权策略**。默认 Ask 逐次确认，Off 仅允许用户操作。Allow 允许任意 Agent 自行更改授权，包括为自己开通私有 MCP。此设置独立于 Agent 的全权限模式。
+
+共享进程只影响已授权对话是否复用同一实例。TUI 标为 Native 的条目来自原生 CLI。确认迁移会备份原文件、移除原条目，并将授权扩展到该主机上来源 Agent 的所有工作区。
+
+让 Agent 安装时，可以说「用 `pua_mcp` 检查是否已有这个服务，缺少时搜索并安装」。`mcp_list` 只列出当前 Agent 获得授权的服务。服务离线时先检查运行状态，本机回环地址的 HTTP 服务可检查**本机服务托管**。凭据只在 PUA 中填写，避免写入对话。
 
 ## 在 App 里编辑插件设置
 

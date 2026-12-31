@@ -38,7 +38,7 @@ Use `pua host link` only with trusted hosts for Hive status sharing. On first us
 
 ### Start work
 
-Press F2 to choose an agent, then select Workspace and New chat. Switching back to an agent in the same window and on the same host restores its last chat and draft. Use `/new` for a fresh chat. To resume an existing chat, select it in Recent and press Enter. A cyan spinner beside its title indicates that the chat is loading. Wait for its status icon to return before typing. You can also open Menu from F2.
+In F2, choose an agent and select New chat, or enter `/new`. Choose Workspace, Model and Effort in order. Steps without available choices are skipped. Esc goes back one step or cancels at Workspace. Switching back to an agent in the same window on the same host restores its last chat and draft. Select a chat in Recent and press Enter to resume it.
 
 | Task | Action |
 | --- | --- |
@@ -46,14 +46,14 @@ Press F2 to choose an agent, then select Workspace and New chat. Switching back 
 | Browse the F2 menu | Press Enter or `l` to open, `h` to go back one level and `/` to filter. Select Save to apply MCP access changes |
 | Manage a chat | Press l on a chat to rename, pin, fork, hand off or archive it |
 | Switch or manage hosts | Press Enter or `l` on the F2 host row to switch. Open `/hosts` or Settings → Manage hosts for management. Settings → Host name changes the current host’s name across clients. Clear it to use the system hostname. SSH aliases stay unchanged. Select the current host for session limits and live sessions. Keep Hive connected maintains a background SSH link until disconnected or the local Host restarts |
-| Check the current model | Open `/model`. The check mark shows the active model and the arrow follows the cursor |
+| Check or switch models | Open `/model`. A check mark shows the current model. The menu stays open after selection so you can choose Thinking effort when available or press Esc to return |
 | Switch chats | Alt+A chooses an agent. Ctrl+K switches chats. Ctrl+R browses history on this host |
 | Compose | Enter sends, Ctrl+J inserts a line break and Ctrl+S queues the next turn |
 | Move the cursor | Ctrl+B/F moves one character, Alt+B/F moves one word. Home moves to the start of the line. Ctrl+E or End moves to the end. With the default tmux prefix, press Ctrl+B twice to send it to PUA |
 | View shortcuts | Open `/help` for the shortcut and command tables. Use j/k to scroll or g/G to jump to the first or last row |
-| Choose a command | Type `/` and part of a command. Enter runs the highlighted command. Ctrl+L completes it so you can add arguments |
+| Choose a command | Type `/` and part of the command. The left column shows the source. Enter runs the selection and Ctrl+L completes it. Agent commands take precedence on name collisions. Use `/pua:mcp` or `/pua:new` to select PUA explicitly |
 | Manage a session | Press F2, highlight a session and press `l`. Choose Model & effort or Permission mode, or open More for usage, search and export. PUA asks before loading a saved session or switching prompts |
-| Adjust thinking effort | Use `/effort` or F2 → select a session → `l` → Model & effort → Thinking effort. A check mark precedes the current level. Available levels depend on the agent and model |
+| Adjust thinking effort | Use `/effort` or F2 → select a session → `l` → Model & effort → Thinking effort. A selected radio button marks the current level. Available levels depend on the agent and model |
 | Track progress and respond | F3 shows Info and Trajectory. Ctrl+T expands tool calls with syntax highlighting for shell commands. Ctrl+Y answers requests |
 | Reference a Codex skill | Type `$` at the start or after a space, select a skill and press Ctrl+L. Use `/` for commands. |
 | Read history | Press F1, then j/k for lines, b/f for pages, u/d for half pages, or gg/G for the start and end. F2 and F3 toggle the sidebars. Tab switches focus. Press F1 again or use q or Esc in the chat to return to the input |
@@ -66,7 +66,7 @@ Press F2 to choose an agent, then select Workspace and New chat. Switching back 
 | Attach images | Paste a clipboard image with Ctrl+V. Delete its highlighted `[Image #1]` marker to remove it. Previews wrap and follow the cursor. The TUI fits images to the session’s dimension and byte limits before sending |
 | Check weekly limits | The status bar and F3 → Info show the percentage remaining when the agent supplies weekly usage |
 | Close an idle session | In F2, select an open idle chat and press `l` → Close idle session. Confirming disconnects all clients from that chat. Saved history can be reopened |
-| Grant tool access | Menu → MCP. Choose a server, check the agents and select Save |
+| Grant tool access | F2 → Menu → MCP → Servers and agent access. Choose a PUA server, check the agent, select Save and use `pua_mcp` in the same chat. See [Connectors & MCP](08-plugins.md) |
 | Upload a local file | In F2, select a session and choose `l` → More → Upload a local file. Confirm the destination to insert its path in your draft |
 | See agent activity on connected hosts | F2 → Hive. Press `v` to cycle layouts |
 
@@ -80,7 +80,7 @@ In tmux, press Ctrl+B then c to create another window and run `pua` there. Ctrl+
 
 ### Installing agents and configuring channels
 
-From F2, open Menu → Agents. Select an agent and choose Install or Update package. After confirmation the page shows the stage, elapsed time and installer output. Downloads with a known size show a percentage. If an installer such as npm reports no total, the bar tracks completed stages alongside a spinner. Esc hides the page while the Host continues installing or uninstalling. If installation fails, scroll through the details with the arrow keys.
+From F2, open Menu → Agents. Select an agent and choose an available installation option such as Install latest or Install. For updates, choose Update package. After confirmation the page shows the stage, elapsed time and installer output. Downloads with a known size show a percentage. If an installer such as npm reports no total, the bar tracks completed stages alongside a spinner. Esc hides the page while the Host continues installing or uninstalling. If installation fails, scroll through the details with the arrow keys.
 
 An ↑ marks an available update. Choose Check for updates to refresh the list, then confirm the current and target versions. PUA uses one active version per agent. It can update its own packages and supported standalone installations. If prompted to use the original installer, update on the host and then choose Reload runtime.
 
@@ -92,7 +92,7 @@ In Choose models, move with the arrow keys and press Space or Enter to toggle a 
 
 Open Saved models to scroll through the complete table. For one agent, press `l` on its F2 row and choose Channel binding. In Assign to agent, press Enter to toggle each binding. Changes take effect immediately. Press `h` or Esc to go back.
 
-If a custom DSH channel has no declared effort levels, the status bar shows `effort n/a`. Type `/effort` in that session or open Advanced settings → DSH thinking effort in the channel editor. Choose the model and enable only levels supported by your provider. Saving a single level for the current model applies it immediately. If you save several, choose one. PUA reloads the same chat if necessary and displays the level confirmed by DSH. If the chat is busy or shared, wait for it to finish, disconnect the other windows and use `/effort` to apply a saved level.
+If a custom DSH channel has no declared effort levels, the status bar shows `effort n/a`. Type `/effort` in that session or open Advanced settings → Channel thinking effort in the channel editor. Choose the model and enable only levels supported by your provider. Saving a single level for the current model applies it immediately. If you save several, choose one. PUA reloads the same chat if necessary and displays the level confirmed by DSH. If the chat is busy or shared, wait for it to finish, disconnect the other windows and use `/effort` to apply a saved level.
 
 Choose Save or press Ctrl+S to submit. Validation errors keep the draft in place. Use Esc to leave forms, including MCP, background job and Hive forms. In menu lists, `h` or Esc takes you back with the selection and filter intact.
 
@@ -111,19 +111,19 @@ To continue the same PUA chat on desktop, terminal or phone, connect to the same
 ## Desktop GUI
 
 1. Open the host switcher at the top left and select this computer, or open Manage remote hosts to add an SSH host. On Linux, choose an alias such as `qh01` from `~/.ssh/config`, select OpenSSH, test and save. PUA deploys and starts the Host as needed.
-2. Choose an agent on the left. To sign in or change its launch arguments, select it under Settings → Agents. Arguments take effect when the host next starts the process.
+2. Choose an agent on the left. To sign in or change its launch arguments, open Agents in the sidebar and select the agent. Arguments take effect when the host next starts the process.
 3. Choose a project directory and create a chat, or open an existing chat on the left. Use the details panel to inspect context usage, activity and the workspace. Open a file in Files to preview it alongside the chat.
-4. Add services under Settings → Agents → Connectors & MCP, grant access per agent and open a new chat to use new grants.
+4. From the sidebar open Agents → Connectors & MCP. Use Add MCP to add services and Manage to grant agent access. Use new grants immediately through `pua_mcp`.
 5. Open Hive to check which agents are working or waiting for input. Manage persistent SSH connections in the host switcher.
 
-Open Settings → Agents and select the agent. The version section shows the installation source and lets you check for updates, confirm an update or reload the runtime on the selected host.
+Open Agents in the sidebar and select the agent. The version section shows the installation source and lets you check for updates, confirm an update or reload the runtime on the selected host.
 
 ## Phone
 
-Open Settings → Agents and select an agent to check for updates or reload its runtime. Check the selected host first. When connected to a computer or server, the update runs there.
+Open Settings → Agents and select an agent to check for updates or reload its runtime. Check the selected host first. When connected to a computer or server, the update runs there. To manage MCPs, open Settings → Agents → Connectors & MCP.
 
 - To connect directly to a server, add an SSH host from the host switcher at the top of the drawer. Use an address reachable from the phone, the port and username, and either a password or a private key. Verify the server fingerprint on first use. An alias like `qh01` usually only exists on your computer. If the server lacks Node, deploy from the desktop app or use the CLI archive above first.
-- To connect to a computer, open the phone pairing screen on that computer. You can also choose F2 → host row → `l` → Paired devices → Show pairing QR code in its TUI. Use the pairing scanner on your phone to scan the code on a computer you trust.
+- To connect to a computer, open the phone pairing screen on that computer. You can also choose `/pua:hosts` → Paired devices → Show pairing QR code in its TUI. Use the pairing scanner on your phone to scan the code on a computer you trust.
 - Check the selected host at the top of the drawer, select the agent and open the original chat. Follow replies, handle approvals or send more instructions. Long-press a chat to rename, pin or archive it. Remote work continues when you leave the app.
 
 For a task on `qh01`, open that chat under the same account on `qh01`. If it is missing, check the host, username, agent and archived chats. To recover an unsent terminal draft, return to the original tmux window.

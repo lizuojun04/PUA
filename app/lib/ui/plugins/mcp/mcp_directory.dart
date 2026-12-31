@@ -71,7 +71,9 @@ class _McpDirectoryState extends ConsumerState<McpDirectory> {
   }
 
   Future<void> _show(McpListing listing) async {
-    final names = {for (final row in ref.read(agentMcpAccessProvider).value ?? const <AgentMcpAccess>[]) row.name};
+    final names = {
+      for (final row in ref.read(agentMcpAccessProvider).value?.servers ?? const <AgentMcpAccess>[]) row.name,
+    };
     final result = await showAppSheet<String>(
       context,
       isScrollControlled: true,

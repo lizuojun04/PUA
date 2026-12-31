@@ -37,6 +37,7 @@ export class CommandRegistry {
   get busy() { return this.#pending.size > 0 || this.#reviews.busy || this.#panels.busy; }
 
   close() {
+    this.#sessionPanels = undefined;
     this.#panels.close();
     ++this.#revision;
     for (const controller of this.#pending.values()) controller.abort();

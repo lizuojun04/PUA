@@ -163,7 +163,7 @@ void main() {
         overrides: [
           ...pluginOverrides(HostConnection(client: client, isLocal: true, hasDsh: false)),
           mobileRuntimeProvider.overrideWithValue(mobile),
-          agentMcpAccessProvider.overrideWith((ref) async => []),
+          agentMcpAccessProvider.overrideWith((ref) async => AgentMcpOverview([])),
         ],
       ),
     );
@@ -224,7 +224,7 @@ void main() {
         overrides: [
           ...pluginOverrides(HostConnection(client: client, isLocal: true, hasDsh: false)),
           mobileRuntimeProvider.overrideWithValue(mobile),
-          agentMcpAccessProvider.overrideWith((ref) async => []),
+          agentMcpAccessProvider.overrideWith((ref) async => AgentMcpOverview([])),
         ],
       ),
     );
@@ -275,7 +275,7 @@ void main() {
         overrides: [
           ...pluginOverrides(HostConnection(client: client, isLocal: true)),
           mobileRuntimeProvider.overrideWithValue(mobile),
-          agentMcpAccessProvider.overrideWith((ref) async => []),
+          agentMcpAccessProvider.overrideWith((ref) async => AgentMcpOverview([])),
           customMcpManageableProvider.overrideWithValue(true),
           mcpDirectoryProvider.overrideWith((ref, q) async => (entries: <McpListing>[], next: null)),
         ],
@@ -310,7 +310,7 @@ void main() {
         overrides: [
           ...pluginOverrides(HostConnection(client: client, isLocal: true, hasDsh: false)),
           mobileRuntimeProvider.overrideWithValue(mobile),
-          agentMcpAccessProvider.overrideWith((ref) async => []),
+          agentMcpAccessProvider.overrideWith((ref) async => AgentMcpOverview([])),
           mcpDirectoryProvider.overrideWith((ref, q) async => (entries: <McpListing>[], next: null)),
         ],
       ),
@@ -361,7 +361,7 @@ void main() {
         overrides: [
           ...pluginOverrides(HostConnection(client: client, isLocal: true, hasDsh: false)),
           mobileRuntimeProvider.overrideWithValue(mobile),
-          agentMcpAccessProvider.overrideWith((ref) async => []),
+          agentMcpAccessProvider.overrideWith((ref) async => AgentMcpOverview([])),
           mcpDirectoryProvider.overrideWith((ref, q) async => (entries: <McpListing>[], next: null)),
         ],
       ),
@@ -402,7 +402,7 @@ void main() {
         overrides: [
           ...pluginOverrides(HostConnection(client: client, isLocal: true, hasDsh: false)),
           mobileRuntimeProvider.overrideWithValue(mobile),
-          agentMcpAccessProvider.overrideWith((ref) async => []),
+          agentMcpAccessProvider.overrideWith((ref) async => AgentMcpOverview([])),
           mcpDirectoryProvider.overrideWith((ref, q) async {
             queries.add(q);
             if (q.source == _packages) {

@@ -11,7 +11,8 @@ import { credentialsDir } from './pua-home.js';
 import { describeHarness, channelOptions } from './harness-policy.js';
 import { HostNetwork } from './network.js';
 import { applyMode, currentMode, full, modeEvent, modeId, sessionModes } from './session-modes.js';
-import { trackMaintenance, reloadMode, replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
+import { trackMaintenance, reloadSession, replaceSessions, requireResting, resting as sessionResting } from './harness-maintenance.js';
+import { McpApprovals, refreshNativeMcp, reloadChoices } from './session-mcp.js';
 import { HarnessUpdates, versionTarget } from './harness-updates.js';
 import { GatewaySessions } from './gateway-sessions.js';
 import { SessionCatalogs } from './session-catalogs.js';
@@ -255,6 +256,17 @@ export class AgentHub {
     this.#mcpServers = mcpServers;
     this.mcpAccess = mcpAccess;
     this.#registry = new HarnessRegistry(adapters, onExtensionChange);
+    if (mcpAccess?.manager) {
+      mcpAccess.agentIds = () => [...this.#registry.backends.keys()];
+      mcpAccess.changed = async () => {
+        const { servers } = await mcpAccess.list();
+        for (const live of this.#live.values()) {
+          live.nextMcp = servers;
+          this.#refreshNativeMcp(live);
+        }
+        this.state.changed(true);
+      };
+    }
     this.#peerDrivers = peers;
     if (peers) {
       if (mcpAccess) this.#peerServer = new PeerServer(dataRoot);
@@ -361,6 +373,22 @@ export class AgentHub {
     if (!this.mcpAccess?.refreshSources) return;
     const sources = this.#registry.all().filter(adapter => adapter.mcpCatalog);
     await this.mcpAccess.refreshSources(await Promise.all(sources.map(adapter => adapter.mcpCatalog())));
+  }
+
+  #refreshNativeMcp(live) {
+    refreshNativeMcp(live, this.#registry.policy(live.backendId).refreshMcp,
+      () => this.state.changed(true), error => this.#debug('MCP refresh: ' + cleanAgentDiagnostic(error.message)));
+  }
+
+  mcpReloads(servers) { return reloadChoices(this.#live.values(), servers); }
+
+  async reloadMcp(key, instanceId) {
+    const live = this.#require(key);
+    if (instanceId !== live.instanceId) throw new AgentError('not-live', 'Select the session again.');
+    if (!live.lent?.mcp) throw new AgentError('unsupported', 'This session has no Host MCP connection.');
+    this.#available(live.backendId);
+    await reloadSession(live, this.#recovery());
+    this.state.changed(true);
   }
 
   extensions() {
@@ -1735,8 +1763,14 @@ export class AgentHub {
     }
     const cwd = target.kind === 'create' ? target.cwd : target.cwd ?? process.cwd();
     const mcpKey = this.#mcpKeys.get(requestedKey) ?? randomUUID();
-    const own = await this.#mcpServers?.(cwd, mcpKey), lent = await this.#peerServer?.lend(this.mcpAccess, backendId);
-    const servers = lent ? [...own ?? [], ...lent.servers] : own;
+    let live;
+    const approvals = new McpApprovals(event => {
+      this.#trackPermissions(live, [event]);
+      this.#updateAsks(live, [event]);
+      this.#publish(live, [event]);
+    });
+    const own = await this.#mcpServers?.(cwd, mcpKey), lent = await this.#peerServer?.lend(this.mcpAccess, backendId,
+      (request, signal) => !!live && this.#live.get(live.key) === live && approvals.request(request, signal));
     await this.#cliPaths.all().catch(() => {});
     const envSnapshot = await this.#cliEnv.resolve().catch(() => undefined);
     const channel = viaGateway && this.#channels.resolveForBackend(backendId)?.channel;
@@ -1745,6 +1779,7 @@ export class AgentHub {
     const requested = modeId(access, mode ?? defaults?.mode);
     const targetMode = requested ?? (target.kind === 'create' && access ? full : undefined);
     const launch = async (next, snapshot, selected) => {
+      const servers = lent ? [...own ?? [], ...lent.servers] : own;
       const host = this.#host(backendId, cwd, 'en', servers, { envSnapshot: snapshot, mode: selected });
       const open = () => backend.open(next, host);
       const session = await (route ? route.open(open) : open());
@@ -1770,12 +1805,16 @@ export class AgentHub {
       return key;
     }
     const startedAt = Date.now();
-    const live = {
+    live = {
       created: target.kind === 'create',
       goalImages: this.#registry.policy(backendId).goalImages?.(envSnapshot?.env ?? this.#cliEnv.cachedEnv()),
       access, processFull,
       defaultMode: access && (async () => modeId(access, (await this.state.preferences()).defaults[backendId]?.mode) ?? full),
-      reopen: async (next, selected) => launch(next, await this.#cliEnv.resolve().catch(() => undefined), selected),
+      mcpApprovals: approvals,
+      reopen: async (next, selected) => {
+        if (lent?.mcp?.granted) lent.mcp.update(await lent.mcp.granted());
+        return launch(next, await this.#cliEnv.resolve().catch(() => undefined), selected);
+      },
       route, key, backendId, label: backend.descriptor?.label ?? backendId, session, viaGateway, feed: this.node.feed(`s/${key}`, { maxEntries: MAX_LOG + 1 }), awaited: 0, attaching: 0, retained: new Map(), settled: new Map(), lent, images: new Map(), submissions: new Map(), clients: new Set(), lastActive: startedAt, startedAt,
       staged: new StagedImages(), inputImages: new Map(), cost: new SessionCost(), asks: new Asks(() => this.hive?.look()),
       instructionFiles: new Map(),
@@ -2038,7 +2077,7 @@ export class AgentHub {
 
   async submit(key, input, placement = 'turn') {
     const live = this.#require(key);
-    if (live.modeReload) throw new AgentError('agent-busy', 'Wait for permissions to reload.');
+    if (live.sessionReload) throw new AgentError('agent-busy', 'Wait for the session to reload.');
     live.lastActive = Date.now();
     const fingerprint = createHash('sha256').update(JSON.stringify([placement, input.text, input.images, input.attachments, input.blocks])).digest('hex');
     const previous = live.submissions.get(input.clientMessageId);
@@ -2258,8 +2297,10 @@ export class AgentHub {
   }
 
   respondPermission(key, requestId, decision) {
-    const permissions = this.#capability(key, 'permissions', 'has no permission prompts'), live = this.#require(key);
+    const live = this.#require(key);
     if (live.settled.has(requestId)) return { already: live.settled.get(requestId) };
+    if (live.mcpApprovals.respond(requestId, decision)) return {};
+    const permissions = this.#capability(key, 'permissions', 'has no permission prompts');
     const request = live.pendingPermissions.get(requestId);
     if (decision.optionId && request && !request.options?.some(o => o.id === decision.optionId && o.kind === decision.kind))
       throw new AgentError('bad-request', 'The selected permission option was not offered');
@@ -2301,13 +2342,13 @@ export class AgentHub {
 
   async setMode(key, mode) {
     const live = this.#require(key);
-    if (live.modeReload) throw new AgentError('agent-busy', 'Wait for permissions to reload.');
+    if (live.sessionReload) throw new AgentError('agent-busy', 'Wait for the session to reload.');
     mode = modeId(live.access, mode);
     const option = sessionModes(live)?.options.find(o => o.id === mode);
     if (!option) throw new AgentError('unsupported', 'Mode not offered by this agent');
     if (option.reload) {
       this.#available(live.backendId);
-      await reloadMode(live, mode, this.#recovery());
+      await reloadSession(live, this.#recovery(), mode);
     } else {
       await applyMode(live, mode);
     }
@@ -2666,6 +2707,8 @@ export class AgentHub {
     }
     this.#trackPermissions(live, batch);
     const disposed = live.session.status === 'disposed' || batch.some(event => event.type === 'session.status' && event.status === 'disposed');
+    if (disposed || batch.some(e => !e.parentCallId && (e.type === 'turn.end' || e.type === 'session.reset')))
+      live.mcpApprovals.cancel();
     if (batch.length === 0 && !disposed) return;
     this.#updateTurns(live, batch);
     if (disposed) {
@@ -2694,7 +2737,10 @@ export class AgentHub {
       if (batch.some(event => CONTEXT_MOVES.has(event.type))) this.#readContext(live);
       if (!disposed && batch.some(e => e.type === 'turn.end' && !e.parentCallId)) this.#refreshUsage(live);
     }
-    if (!disposed) return this.#drain(live);
+    if (!disposed) {
+      if (live.nextMcp) this.#refreshNativeMcp(live);
+      return this.#drain(live);
+    }
     if (this.#live.get(live.key) === live) {
       this.#live.delete(live.key);
       this.#prunePinnedGatewayRoute(live.backendId);
@@ -2997,7 +3043,7 @@ export class AgentHub {
   }
 
   #idle(live) {
-    if (live.modeReload || this.#installing.has(live.backendId)) return false;
+    if (live.sessionReload || live.refreshingMcp || this.#installing.has(live.backendId)) return false;
     return !live.attaching && !live.clients.size && !live.feed.readers.size && Date.now() >= live.awaited &&
       (sessionResting(live) || live.session.status === 'disposed');
   }
