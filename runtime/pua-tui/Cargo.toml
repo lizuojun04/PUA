@@ -11,6 +11,7 @@ pt-reader = { git = "https://github.com/lizuojun04/pt-render.git", rev = "74c399
 lru = "0.12.5"
 rustix = { version = "0.38", features = ["event"] }
 ratatui = "0.29"
+pulldown-cmark = { version = "0.13", default-features = false }
 crossterm = "0.28"
 unicode-width = "=0.2.0"
 unicode-segmentation = "1"

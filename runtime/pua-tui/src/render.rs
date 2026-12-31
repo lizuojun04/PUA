@@ -206,6 +206,7 @@ impl State {
 
     fn draw_frame(&mut self, f: &mut Frame) {
         let rect = f.area();
+        self.panels.request_bar = Rect::default();
         self.hit.clear();
         self.placements.clear();
         if rect.height < 6 || rect.width < 20 {
@@ -281,8 +282,8 @@ impl State {
         if multi {
             let running = self.head["running"].as_u64().unwrap_or(0);
             let waiting = self.head["waiting"].as_u64().unwrap_or(0);
-            let (extra, home_counts) = if self.head["pending"].as_u64().unwrap_or(0) > 0 {
-                ("Ctrl+Y answer · Esc stop".to_string(), false)
+            let (extra, home_counts) = if !self.requests().is_empty() {
+                ("Esc stop".to_string(), false)
             } else if busy && self.head["steer"] == true {
                 ("Enter steer · Ctrl+S queue · Esc stop".into(), false)
             } else if busy {
@@ -409,10 +410,16 @@ impl State {
             );
         }
         let mut bottom = input.y - 1;
+        if !self.requests().is_empty() && bottom > 0 {
+            self.panels.request_bar = Rect::new(r.x, bottom - 1, r.width, 1);
+            bottom = self.draw_requests(f, self.panels.request_bar);
+            self.page = bottom.into();
+        }
         if !self.reading {
             bottom = crate::previews::draw(f, r, bottom, &self.draft.edit, &mut self.placements);
         }
         if bottom > 1
+            && self.requests().is_empty()
             && let Some(activity) = self.activity(r.width, accent)
         {
             bottom -= 1;

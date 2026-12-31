@@ -13,6 +13,7 @@ use ratatui::{
 };
 use serde_json::{Value, json};
 use unicode_width::UnicodeWidthStr;
+mod requests;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Side {
@@ -27,6 +28,8 @@ pub struct Panels {
     pub focus: Option<Side>,
     left: Panel,
     right: Panel,
+    pub request_bar: Rect,
+    request_titles: Vec<String>,
 }
 
 #[derive(Default)]
@@ -97,11 +100,12 @@ impl Panels {
 impl State {
     pub fn toggle_panel(&mut self, side: Side) {
         let focused = self.panels.focus == Some(side);
+        let waiting = !self.requests().is_empty();
         let panel = self.panels.panel(side);
         panel.open = !panel.open || (!focused && panel.area.is_empty());
         if panel.open {
             if side == Details {
-                panel.selected = 0;
+                panel.selected = if waiting { DETAILS.len() } else { 0 };
             }
             self.panels.focus = Some(side);
             if side == Sessions
@@ -132,7 +136,7 @@ impl State {
     fn panel_len(&self, side: Side) -> usize {
         match side {
             Sessions => self.recent.len(),
-            Details => DETAILS.len(),
+            Details => DETAILS.len() + self.requests().len(),
         }
     }
 
@@ -163,6 +167,7 @@ impl State {
                     self.open_recent(i, split);
                 }
             }
+            Details if i >= DETAILS.len() => self.open_request(i - DETAILS.len()),
             Details => {
                 self.out.push(json!({"action":"quick","name":DETAILS[i]}));
             }
@@ -274,6 +279,19 @@ impl State {
     }
 
     pub fn panel_mouse(&mut self, m: MouseEvent) -> bool {
+        if matches!(m.kind, Mouse::Down(crossterm::event::MouseButton::Left))
+            && self.panels.request_bar.contains((m.column, m.row).into())
+            && !self.requests().is_empty()
+        {
+            if m.column + 12 >= self.panels.request_bar.right()
+                && self.panels.request_bar.width >= 44
+            {
+                self.toggle_panel(Details);
+            } else {
+                self.open_request(0);
+            }
+            return true;
+        }
         for side in [Sessions, Details] {
             let n = self.panel_len(side);
             let panel = self.panels.panel(side);
@@ -290,6 +308,9 @@ impl State {
                 Mouse::Down(_) if side == Details => {
                     if y == 2 {
                         panel.selected = usize::from(m.column >= panel.area.x + 10);
+                    } else if let Some(&Some(index)) = panel.hits.get(usize::from(y)) {
+                        panel.selected = index;
+                        self.activate_panel(side, false);
                     }
                     self.panels.focus = Some(side);
                 }
@@ -457,13 +478,10 @@ impl State {
             f.render_widget(palette::hint_line(hint), row(a.height - 1));
             if side == Details {
                 p.page = 1;
+                p.hits.clear();
                 let trajectory = p.selected == 1;
-                self.details(
-                    f,
-                    Rect::new(a.x + dx, 2, a.width - 3, a.height - 3),
-                    trajectory,
-                    accent,
-                );
+                let area = Rect::new(a.x + dx, 2, a.width - 3, a.height - 3);
+                self.draw_details_panel(f, area, trajectory, accent);
                 continue;
             }
             if n == 0 {

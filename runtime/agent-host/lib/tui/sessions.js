@@ -3,7 +3,6 @@ import { button, choice, field, form, toggle } from './form.js';
 import { grouped, cancel, option } from './ui.js';
 import { read, update } from './config.js';
 import { previewImage } from './images.js';
-import { permissionOf } from '../agents/asks.js';
 
 export function target(s) {
   return {
@@ -212,79 +211,6 @@ async function fileOptions(app, { path, name }) {
       return true;
     },
   );
-}
-
-const questionTitle = 'Queued question';
-const questionLayout = { detailDivider: true, detailMarkdown: true };
-
-export async function respond(app) {
-  const { ui, log } = app;
-  const next = log.pending.entries().next().value;
-  if (!next) throw Error('No pending questions');
-  const [id, e] = next;
-  app.answering = id;
-  app.offered = e;
-  try {
-    if (e.type === 'permission.request') {
-      const p = permissionOf(e.request);
-      const decision = await ui.choose(
-        p.title,
-        p.options.map((o) => option(o.label, { kind: o.kind, optionId: o.id })),
-        p.text || JSON.stringify(e.request.input ?? {}),
-        { detailDivider: true },
-      );
-      await app.call('permission', { requestId: id, decision });
-    } else if (e.type === 'question.request') {
-      const answers = [];
-      const { questions } = e.request;
-      for (const [index, part] of questions.entries()) {
-        const progress = questions.length > 1 && `Question ${index + 1} of ${questions.length}`;
-        const detail = [...new Set([progress, part.header, part.question, part.detail, part.link?.url ?? part.link])]
-          .filter(Boolean)
-          .join('\n');
-        const picked = new Set();
-        const cursor = {};
-        let custom;
-        for (;;) {
-          const rows = (part.options || []).map((o) =>
-            option((picked.has(o.label) ? '✓ ' : '') + o.label, o.label, o.description),
-          );
-          const choices = grouped(
-            picked.size ? [option('Submit selection', false)] : part.optional ? [option('Skip', false)] : [],
-            rows,
-            !rows.length || !part.hideCustomInput ? [option('Type an answer', null)] : [],
-          );
-          const choice = await ui.choose(questionTitle, choices, detail, { cursor, ...questionLayout });
-          if (choice === false) break;
-          if (choice === null) {
-            try {
-              custom = await ui.prompt(questionTitle, '', {
-                detail,
-                ...questionLayout,
-                secret: !!part.secret,
-                referenceRows: rows.map(({ label, detail }) => ({ label, detail })),
-              });
-            } catch (e) {
-              if (e !== cancel) throw e;
-              continue;
-            }
-            break;
-          }
-          if (picked.has(choice)) picked.delete(choice);
-          else picked.add(choice);
-          if (!part.multiSelect) break;
-        }
-        answers.push({ id: part.id, selected: [...picked], custom });
-      }
-      await app.call('question', { requestId: id, answers: { answers } });
-    } else {
-      const text = await ui.prompt(questionTitle, '', { detail: e.question || e.text || e.title, ...questionLayout });
-      await app.call('ask-answer', { ask: id, text });
-    }
-    log.pending.delete(id);
-  } finally {
-    app.answering = undefined;
-  }
 }
 
 export async function handoff(app, arg, source = app) {

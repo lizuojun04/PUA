@@ -266,6 +266,7 @@ impl State {
                 h["id"].as_str().unwrap_or_default(),
                 h["cwd"].as_str().unwrap_or_default(),
             );
+            self.panels.sync_requests(&self.head, h);
             self.head = h.clone();
             self.sending = if v["head"]["sending"].is_array() {
                 serde_json::from_value(v["head"]["sending"].take())?
@@ -888,7 +889,11 @@ impl State {
                     m.edited(&mut self.out);
                 }
                 Esc | Char('c') if k.code == Esc || ctrl => {
-                    self.out.push(json!({"id":id,"cancel":true}))
+                    let mut answer = json!({"id":id,"cancel":true});
+                    if m.data["keepDraft"] == true && m.data["secret"] != true {
+                        answer["draft"] = json!(m.edit.text);
+                    }
+                    self.out.push(answer)
                 }
                 Enter => self.choose(false),
                 Char('o') if ctrl => self.choose(true),
@@ -927,7 +932,11 @@ impl State {
             if combo != "ctrl+a"
                 && let Some(name) = self.binding(combo)
             {
-                self.out.push(json!({"action":"quick","name":name}));
+                if name == "answer" && !self.requests().is_empty() {
+                    self.open_request(self.panels.selected_request());
+                } else {
+                    self.out.push(json!({"action":"quick","name":name}));
+                }
                 return;
             }
             match c {

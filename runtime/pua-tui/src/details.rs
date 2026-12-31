@@ -191,7 +191,7 @@ impl State {
         Some(Line::from(spans))
     }
 
-    pub fn details(&self, f: &mut Frame, area: Rect, trajectory: bool, accent: Color) {
+    pub fn details(&self, f: &mut Frame, area: Rect, trajectory: bool, accent: Color) -> u16 {
         let w = area.width;
         let mut y = area.top();
         let mut line = |l: Line| {
@@ -232,7 +232,7 @@ impl State {
                     clip(clean(&tool.text).replace('\n', " "), w - 2, false).into(),
                 ]));
             }
-            return;
+            return y;
         }
         let head = &self.head;
         let stats = &head["stats"];
@@ -371,5 +371,6 @@ impl State {
         if let Some(n) = head["diagnostics"].as_u64().filter(|n| *n > 0) {
             line(pair("Diagnostics", format!("{n} · Enter")));
         }
+        y
     }
 }

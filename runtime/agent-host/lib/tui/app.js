@@ -19,7 +19,8 @@ import { UI, cancel, option } from './ui.js';
 import { clientPlugins } from './plugins.js';
 import { read, save, update, pane, paneFile, exec } from './config.js';
 import { Transcript } from './transcript.js';
-import { mergeSessions, pickWorkspace, respond } from './sessions.js';
+import { mergeSessions, pickWorkspace } from './sessions.js';
+import { pendingRequests, respond, wasOffered } from './requests.js';
 import { sidebar, navigation } from './navigation.js';
 import { sessionOptions } from './session-options.js';
 import { refreshCatalog } from './catalog.js';
@@ -476,7 +477,7 @@ export class App extends SessionContext {
       title: log.title || this.recent.find(s => this.key && s.key === this.key)?.title || log.firstPrompt,
       status,
       activity: status === 'Working' ? log.activity : undefined,
-      pending: log.pending.size,
+      requests: pendingRequests(log),
       queued: log.queued.length,
       git: this.git,
       context: log.context ?? this.caps?.contextUsage,
@@ -533,10 +534,7 @@ export class App extends SessionContext {
     } finally {
       if (resuming) this.ui.send({ resuming: null });
     }
-    if (this.log.pending.size && !this.ui.active) {
-      this.offered = this.log.pending.values().next().value;
-      await respond(this);
-    }
+    if (this.log.pending.size && !this.ui.active) await respond(this);
   }
   async refreshCapabilities() {
     const { generation, caps } = this;
@@ -614,6 +612,8 @@ export class App extends SessionContext {
           if (initial) return fail(Error('Session ended before attach'));
           link.lastChats.delete(this.agent);
           this.log.outbox.clear();
+          this.log.pending.clear();
+          if (this.answering !== undefined) this.ui.dismiss();
           this.log.status = 'Closed';
           this.log.activeTurn = null;
           this.header();
@@ -665,7 +665,7 @@ export class App extends SessionContext {
         if (!before && this.log.firstPrompt) this.showRecent();
         if (initial || this.log.rows !== rows) this.header(undefined, this.log.rows);
         else this.header(edits);
-        if (this.answering && !this.log.pending.has(this.answering)) this.ui.dismiss();
+        if (this.answering !== undefined && !this.log.pending.has(this.answering)) this.ui.dismiss();
         if (!initial && this.log.pending.size && !this.working && !this.ui.active) this.offerAnswer();
         if (initial) {
           initial = false;
@@ -681,7 +681,8 @@ export class App extends SessionContext {
           this.log.outbox.clear();
           this.log.activeTurn = null;
           this.log.status = 'Reconnecting';
-          if (this.answering) this.ui.dismiss();
+          this.log.pending.clear();
+          if (this.answering !== undefined) this.ui.dismiss();
           this.header();
           this.ui.notice('Reconnecting to PUA Host…');
         }
@@ -793,8 +794,7 @@ export class App extends SessionContext {
   }
   offerAnswer() {
     const question = this.log.pending.values().next().value;
-    if (!question || question === this.offered) return;
-    this.offered = question;
+    if (!question || wasOffered(question)) return;
     void this.run(() => respond(this));
   }
   async run(work, ticket) {
@@ -914,6 +914,10 @@ export class App extends SessionContext {
       return this.ui.send({ notice: 'Operation pending', rejected: event.ticket });
     }
     await this.run(async () => {
+      if (event.action === 'answer') {
+        if (event.draft !== this.id) return;
+        return respond(this, event.requestId);
+      }
       if (event.action === 'promptAction') return promptAction(this, event);
       if (event.action === 'sessionOptions') return sessionOptions(this, event.value);
       if (event.action === 'recent') return openTarget(this, event.value, event.open);

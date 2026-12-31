@@ -1233,6 +1233,7 @@ dependencies = [
  "percent-encoding",
  "pt-reader",
  "pt-render",
+ "pulldown-cmark",
  "qrcode",
  "ratatui",
  "rustix 0.38.44",

@@ -34,13 +34,13 @@ export class UI {
     if (this.pending) this.send({ pending: false });
     this.pending = false;
   }
-  ask(spec) {
+  ask({ onCancel, ...spec }) {
     this.ready();
     if (this.active) this.active.reject(cancel);
     return new Promise((resolve, reject) => {
       const id = ++this.serial;
       if (!spec.editor && !spec.clipboard) this.visible = id;
-      this.active = { id, resolve, reject, review: spec.review };
+      this.active = { id, resolve, reject, review: spec.review, onCancel };
       this.send({ menu: { id, ...spec } });
     });
   }
@@ -57,8 +57,10 @@ export class UI {
     const pending = this.active;
     if (!pending || pending.id !== result.id) return;
     this.active = undefined;
-    if (result.cancel) pending.reject(cancel);
-    else pending.resolve(result);
+    if (result.cancel) {
+      pending.onCancel?.(result);
+      pending.reject(cancel);
+    } else pending.resolve(result);
   }
   async choose(title, rows, detail = '', { cursor, ...extras } = {}) {
     if (!rows.length) throw Error('No entries · ' + title);

@@ -11,6 +11,7 @@ export const defaultKeys = {
 const shortcuts = [
   ['Area', 'Keys', 'Action'],
   ['Panels', 'F2 / F3', 'Agents and sessions / details'],
+  ['', 'F3 · j/k · Enter', 'Select and open a pending question or approval'],
   ['', 'F1', 'Read conversation'],
   ['', 'Tab / Shift+Tab', 'Next / previous panel'],
   ['', 'Enter / l', 'Select / open options'],
