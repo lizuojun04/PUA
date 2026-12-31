@@ -40,7 +40,8 @@ console.log('package:' + id);
 if (process.env.EXTRA_OUTPUT) console.log(process.env.EXTRA_OUTPUT);
 for (const spec of packages) {
   const split = spec.lastIndexOf('@');
-  const pkg = spec.slice(0, split), version = spec.slice(split + 1);
+  const pkg = spec.slice(0, split), tag = spec.slice(split + 1);
+  const version = tag === 'latest' ? '9.0.0' : tag;
   if (process.env.SKIP_PACKAGE === pkg) continue;
   const dir = path.join(root, 'node', 'lib', 'node_modules', pkg);
   fs.mkdirSync(dir, {recursive:true});
@@ -125,13 +126,37 @@ async function fixture(body, options = {}) {
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
 
-test('missing Codex and Pi advertise their fixed installation versions', async () => {
+test('new installations default to latest and advertise verified releases separately', async () => {
   const { rows } = await fixture('console.log(JSON.stringify({rows:await hub.list()}));');
-  assert.equal(rows.find(row => row.id === 'codex').install.version, '0.177.4');
-  assert.equal(rows.find(row => row.id === 'pi').install.version, '1.10.0');
+  for (const [id, pin] of [['codex', '0.177.4'], ['pi', '1.10.0'], ['claude', '0.3.346'], ['agy', '1.6.6']]) {
+    const row = rows.find(row => row.id === id);
+    assert.equal(row.install.version, 'latest');
+    assert.equal(row.verifiedVersion, pin);
+    assert.equal(row.versioned, true);
+  }
 });
 
 for (const bridge of [false, true]) {
+  test(`${bridge ? 'bridge' : 'host'} rolls latest back to the Host pin without trusting a stale client`, async () => {
+    const commands = new URL('commands.js', bridge ? bridgeHubUrl : hubUrl).href;
+    const result = await fixture(`
+      const {createAgentCommands} = await import(${JSON.stringify(commands)});
+      const api = createAgentCommands(hub);
+      const row = async () => (await hub.list()).find(r => r.id === 'codex');
+      await api.install({backend:'codex'});
+      const latest = await row();
+      const rollback = version => api['backend-update']({backend:'codex', verified:true, version});
+      const stale = await rollback('0.1.0').catch(error => error.code);
+      const result = await rollback(latest.verifiedVersion);
+      console.log(JSON.stringify({latest, stale, result, after:await row()}));
+    `, { bridge, managed: true });
+    assert.equal(result.latest.version, '9.0.0');
+    assert.equal(result.stale, 'invalid-version');
+    assert.equal(result.result.ok, true);
+    assert.equal(result.after.version, result.latest.verifiedVersion);
+    assert.deepEqual(result.calls.flatMap(c => c.args.filter(a => a.startsWith('@openai/codex@'))),
+      ['@openai/codex@latest', '@openai/codex@0.177.4']);
+  });
   test(`${bridge ? 'bridge' : 'host'} installs and downgrades to the selected release through the command API`, { skip: process.platform !== 'linux' }, async () => {
     const commands = new URL('commands.js', bridge ? bridgeHubUrl : hubUrl).href;
     const result = await fixture(`
@@ -155,6 +180,26 @@ for (const bridge of [false, true]) {
   });
 }
 
+test('a managed npm launcher resolved to its JS entry retains version controls', async () => {
+  const url = new URL('harness-updates.js', hubUrl).href;
+  const { managed, external } = await fixture(`
+    const {versionTarget} = await import(${JSON.stringify(url)});
+    const dir = join(root, 'node/lib/node_modules/@earendil-works/pi-coding-agent');
+    fs.mkdirSync(dir, {recursive:true});
+    fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({name:'@earendil-works/pi-coding-agent',version:'1.12.0'}));
+    const entry = join(dir, 'cli.js');
+    fs.writeFileSync(entry, '');
+    fs.symlinkSync(entry, join(bin, 'pi'));
+    const locate = file => versionTarget({id:'pi',installed:true,executablePath:file},{},root,{});
+    const other = join(root, 'cli.js');
+    fs.writeFileSync(other, '');
+    console.log(JSON.stringify({managed:locate(entry),external:locate(other)}));
+  `, { managed:true });
+  assert.equal(managed.current, '1.12.0');
+  assert.equal(managed.spec.version, '1.10.0');
+  assert.equal(external, undefined);
+});
+
 test('per-backend installs coalesce requests and isolate progress while refreshing detection', async () => {
   const result = await fixture(`
     const before = await hub.list();
@@ -168,8 +213,8 @@ test('per-backend installs coalesce requests and isolate progress while refreshi
   const installs = result.calls.filter(call => call.args[0] === 'install');
   assert.equal(installs.length, 2);
   assert.ok(installs.every(call => call.args.includes('--global')));
-  assert.ok(installs.some(call => call.args.includes('@openai/codex@0.177.4')));
-  assert.ok(installs.some(call => call.args.includes('@earendil-works/pi-coding-agent@1.10.0')));
+  assert.ok(installs.some(call => call.args.includes('@openai/codex@latest')));
+  assert.ok(installs.some(call => call.args.includes('@earendil-works/pi-coding-agent@latest')));
   assert.ok(installs.every(call => !call.args.includes('--omit=optional')));
   assert.ok(result.a.some(e => e.text === 'package:codex'));
   assert.ok(result.b.some(e => e.text === 'package:codex'));
@@ -340,3 +385,43 @@ for (const bridge of [false, true]) {
     assert.deepEqual([r.installed, r.temp], [false, []]);
   });
 }
+
+test('Antigravity lists platform archives across pages and validates the selected archive before replacement', async t => {
+  const { HarnessUpdates } = await import('../agent-host/lib/agents/harness-updates.js');
+  const { distribution } = await import('../agent-host/lib/agents/harnesses/agy/driver.js');
+  const updates = new HarnessUpdates();
+  const dir = mkdtempSync(join(tmpdir(), 'agy-history-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const bytes = agyFixtureArchive();
+  const digest = 'sha256:' + createHash('sha256').update(bytes).digest('hex');
+  const asset = { name: 'agy_cli_linux_' + process.arch + '.tar.gz', digest };
+  const release = version => ({ tag_name: version, assets: [asset] });
+  let corrupt = true, requests = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (++requests === 1) return new Response('', { status: 403, headers: { 'x-ratelimit-remaining': '0' } });
+    if (url.includes('&page=1')) return Response.json([release('1.5.2'), { tag_name: '1.5.1', assets: [] }],
+      { headers: { Link: '<unused>; rel="next"' } });
+    if (url.includes('&page=2')) return Response.json([release('1.5.0')]);
+    assert.equal(url, 'https://github.com/google-antigravity/antigravity-cli/releases/download/1.5.0/' + asset.name);
+    return new Response(corrupt ? 'corrupt' : bytes);
+  });
+  const row = { id: 'agy', installed: false, install: { kind: 'agy-release' } };
+  const plan = v => updates.versions(row, {}, dir, {}, v);
+  await assert.rejects(plan(), { code: 'update-check-failed', message: /GitHub release limit/ });
+  assert.equal((await plan('1.6.6')).archive.version, '1.6.6');
+  const [a, b] = await Promise.all([plan(), plan()]);
+  assert.deepEqual(a.versions, ['1.5.2', '1.5.0']);
+  assert.deepEqual(a, b);
+  await assert.rejects(plan('1.5.1'), { code: 'invalid-version' });
+  const update = await plan('1.5.0');
+  assert.equal(requests, 3);
+  update.destination = dir;
+  const file = join(dir, 'agy');
+  writeFileSync(file, 'original');
+  const install = () => distribution.install({ update, signal: AbortSignal.timeout(10000) });
+  assert.equal((await install()).code, 1);
+  assert.equal(readFileSync(file, 'utf8'), 'original');
+  corrupt = false;
+  assert.equal((await install()).code, 0);
+  assert.equal(readFileSync(file, 'utf8'), AGY_BODY);
+});

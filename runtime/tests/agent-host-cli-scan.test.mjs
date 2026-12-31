@@ -390,7 +390,8 @@ for (const [name, Hub, commandsFactory, routesFactory] of [
     assert.equal(byId.claude.executablePath, '/opt/bin/claude');
     assert.equal(byId.claude.source, 'homebrew');
     assert.equal(byId.claude.offPath, true);
-    assert.deepEqual(byId.claude.install, { kind: 'claude-sdk', version: '0.9.9' });
+    assert.deepEqual(byId.claude.install, { kind: 'claude-sdk', version: 'latest' });
+    assert.equal(byId.claude.verifiedVersion, '0.9.9');
 
     assert.equal(byId.codex.status, 'checking');
     assert.equal(byId.codex.cliFound, true);

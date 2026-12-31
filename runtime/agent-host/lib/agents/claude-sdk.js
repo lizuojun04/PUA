@@ -46,7 +46,9 @@ export async function installClaudeSdk(dataRoot, version, { signal, onProgress }
   mkdirSync(dir, { recursive: true });
   if (!existsSync(join(dir, 'package.json'))) writeFileSync(join(dir, 'package.json'), '{"private":true}\n');
   const result = await installPackages([{ name: PACKAGE, version }], { directory: dir, signal, onProgress });
-  const ok = result.code === 0 && !signal?.aborted && installedManifest(dir)?.version === version;
+  const installed = installedManifest(dir);
+  const ok = result.code === 0 && !signal?.aborted && installed?.name === PACKAGE &&
+    (version === 'latest' ? !!installed.version : installed.version === version);
   if (signal?.aborted) result.tail.push('SDK installation was cancelled.');
   else if (result.code === 0 && !ok) result.tail.push(`Expected ${PACKAGE}@${version} was not installed.`);
   onProgress?.({ stage: ok ? 'complete' : 'failed', manager: result.manager?.name });

@@ -125,7 +125,8 @@ for (const base of [desktop, embedded]) {
       const rows = await hub.list({ only: [id, 'plugin:bad-manager'] });
       assert.deepEqual(rows.filter(b => b.id.startsWith('plugin:')).map(b => b.id), [id]);
       const row = rows.find(b => b.id === id);
-      assert.equal(row.install.version, '1.2.3');
+      assert.equal(row.install.version, 'latest');
+      assert.equal(row.verifiedVersion, '1.2.3');
       assert.equal(row.features.loginHint, 'clinic login');
       assert.deepEqual(row.features.defaultModes, ['audit']);
       assert.ok(row.features.installable && row.features.channelBinding && row.versioned);

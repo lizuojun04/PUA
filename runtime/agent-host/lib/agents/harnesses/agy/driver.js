@@ -1,4 +1,5 @@
 import { linkChallenge } from '../../login-process.js';
+import { AgentError } from '../../errors.js';
 import { managedPrefix } from '../../managed-prefix.js';
 import { createHash } from 'node:crypto';
 import { lstatSync, chmodSync, copyFileSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
@@ -41,7 +42,56 @@ async function download(url, signal) {
   return response;
 }
 
-async function installAgy({ signal, onProgress, destination = agyRelease.dir, expected }) {
+const repo = 'google-antigravity/antigravity-cli';
+const assetName = 'agy_cli_linux_' + process.arch + '.tar.gz';
+
+function archive(release) {
+  const version = release.tag_name;
+  if (release.draft || !/^\d+\.\d+\.\d+$/.test(version)) return;
+  const asset = release.assets.find(a => a.name === assetName);
+  const sha256 = /^sha256:([a-f0-9]{64})$/i.exec(asset?.digest)?.[1];
+  if (sha256) return { version, sha256 };
+}
+
+let catalog, expires;
+async function loadCatalog() {
+  const signal = AbortSignal.timeout(45000);
+  const releases = new Map();
+  for (let page = 1; ; page++) {
+    const url = 'https://api.github.com/repos/' + repo + '/releases?per_page=100&page=' + page;
+    const response = await fetch(url, { signal });
+    if (response.status === 429 || (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0'))
+      throw new AgentError('update-check-failed', 'GitHub release limit reached. Try later or install the verified version.');
+    if (!response.ok) throw Error();
+    for (const release of await response.json()) {
+      const asset = archive(release);
+      if (asset) releases.set(asset.version, asset);
+    }
+    if (!response.headers.get('link')?.includes('rel="next"')) break;
+  }
+  if (!releases.size) throw Error();
+  return releases;
+}
+
+async function versions(target, exact) {
+  const { spec, current } = target;
+  if (exact && exact === spec.version) return { ...target, archive: spec };
+  if (!catalog || Date.now() >= expires) {
+    expires = Date.now() + 60 * 60_000;
+    catalog = loadCatalog().catch(error => {
+      catalog = undefined;
+      if (error instanceof AgentError) throw error;
+      throw new AgentError('update-check-failed', 'Unable to read the Antigravity release catalog.');
+    });
+  }
+  const releases = await catalog;
+  if (!exact) return { current, versions: [...releases.keys()] };
+  const release = releases.get(exact);
+  if (!release) throw new AgentError('invalid-version', 'No verified download for this release.');
+  return { ...target, spec: { kind: spec.kind, version: exact }, archive: release };
+}
+
+async function installAgy({ signal, onProgress, destination = agyRelease.dir, expected, archive }) {
   const tail = [];
   const line = (text, bytes) => {
     tail.push(text);
@@ -50,15 +100,19 @@ async function installAgy({ signal, onProgress, destination = agyRelease.dir, ex
   onProgress?.({ stage: 'starting', manager: 'agy' });
   const dir = mkdtempSync(join(tmpdir(), 'dsh-agent-install-'));
   try {
-    const { version = 'latest', url, sha512 } = await (await download(`${agyRelease.manifests}/${agyRelease.platform}.json`, signal)).json();
+    const { version, url, sha512 } = archive
+      ? { version: archive.version, url: 'https://github.com/' + repo + '/releases/download/' + archive.version + '/' + assetName }
+      : await (await download(`${agyRelease.manifests}/${agyRelease.platform}.json`, signal)).json();
     if (expected && version !== expected) throw new Error('The agy release changed. Check for updates again.');
-    if (typeof url !== 'string' || !/^[0-9a-f]{128}$/i.test(sha512)) throw new Error('The agy release manifest has no download URL or SHA-512.');
+    const checksum = archive ? archive.sha256 : sha512;
+    if (typeof url !== 'string' || !(archive ? /^[0-9a-f]{64}$/i : /^[0-9a-f]{128}$/i).test(checksum))
+      throw new Error('The agy release manifest has no download URL or checksum.');
     const response = await download(url, signal);
     const total = Number(response.headers.get('content-length')) || 0;
     const size = received => `${Math.round(received / MB)}${total ? `/${Math.round(total / MB)}` : ''} MB`;
     line(`Downloading agy ${version} (${size(0)})`, { received: 0, total });
     const payload = join(dir, 'payload');
-    const hash = createHash('sha512');
+    const hash = createHash(archive ? 'sha256' : 'sha512');
     let received = 0, reported = 0;
     await pipeline(Readable.fromWeb(response.body), async function* (chunks) {
       for await (const chunk of chunks) {
@@ -71,7 +125,7 @@ async function installAgy({ signal, onProgress, destination = agyRelease.dir, ex
         yield chunk;
       }
     }, createWriteStream(payload), { signal });
-    if (hash.digest('hex') !== sha512.toLowerCase()) {
+    if (hash.digest('hex') !== checksum.toLowerCase()) {
       line('The download does not match the release checksum; nothing was installed.');
       return { code: 1, tail };
     }
@@ -104,8 +158,15 @@ async function installAgy({ signal, onProgress, destination = agyRelease.dir, ex
 
 export const distribution = {
   manager: 'agy', release: agyRelease,
-  spec: ({ kind }) => agyRelease.platform ? { kind, version: 'latest' } : undefined,
-  install: ({signal, onProgress, update}) => installAgy({ signal, onProgress, destination: update?.destination, expected: update?.spec.version }),
+  spec({ kind, version, sha256 }) {
+    if (!agyRelease.platform) return;
+    const digest = sha256[agyRelease.platform];
+    return digest ? { kind, version, sha256: digest } : { kind, version: 'latest' };
+  },
+  versions,
+  install: ({ signal, onProgress, update }) => installAgy({
+    signal, onProgress, destination: update?.destination, expected: update?.spec.version, archive: update?.archive,
+  }),
   uninstall({prefix}) {
     if (!prefix) return;
     const file = join(prefix, 'bin/agy');

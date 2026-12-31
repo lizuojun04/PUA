@@ -221,7 +221,7 @@ class _AgentsPageState extends ConsumerState<AgentsPage> {
               )
             : showInstallPill
             ? actionPill(
-                label: l10n.agentSettingsInstall,
+                label: backend.installVersion == 'latest' ? l10n.harnessInstallLatest : l10n.agentSettingsInstall,
                 primary: false,
                 onPressed: () => unawaited(installAgentWithNotice(context, ref, backend)),
               )

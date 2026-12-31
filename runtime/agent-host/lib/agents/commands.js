@@ -264,7 +264,9 @@ export function createAgentCommands(hub, {
     'backend-update'(message) {
       const backend = str(message.backend, 128), version = str(message.version, 100);
       if (!backend || !version) throw bad('backend and version required');
-      return hub.install(backend, progress => push({ op: 'install-progress', backend, requestId: message.id, ...progress }), message.exact === true ? 'version' : 'update', version);
+      if (message.verified === true && message.exact === true) throw bad('Choose verified or exact');
+      const kind = message.verified === true ? 'verified' : message.exact === true ? 'version' : 'update';
+      return hub.install(backend, progress => push({ op: 'install-progress', backend, requestId: message.id, ...progress }), kind, version);
     },
     'backend-reload'(message) {
       const backend = str(message.backend, 128);

@@ -664,6 +664,29 @@ test('model picker marks the Host model by id even with an effort action and an 
   await Promise.all([assert.rejects(again, e => e === cancel), back()]);
 });
 
+test('first install menu keeps latest, verified and user selected versions separate', async () => {
+  const agent = { id: 'sample', label: 'Sample', install: { version: 'latest' }, versioned: true, verifiedVersion: '1.2.0' };
+  const calls = [];
+  const { app, current, choose, back } = fixture(async m => {
+    calls.push(m);
+    return m.op === 'list' ? { backends: [agent] } : { ok: true };
+  });
+  app.agents = [agent];
+  app.showRecent = () => {};
+  const run = agents(app, agent.id);
+  assert.deepEqual(current().rows.map(r => r.label).slice(-3), [
+    'Install latest', 'Install verified · 1.2.0', 'Install specific version',
+  ]);
+  await choose('Install verified · 1.2.0');
+  assert.match(current().detail, /1\.2\.0/);
+  assert.equal(calls.length, 0);
+  await choose('Confirm');
+  assert.deepEqual(calls[0], { op: 'backend-update', backend: 'sample', version: '1.2.0', verified: true });
+  app.ui.answer({ id: app.ui.active.id });
+  await tick();
+  await Promise.all([assert.rejects(run, e => e === cancel), back()]);
+});
+
 test('standalone Codex offers release selection alongside updates and marks the installed version', async () => {
   const { app, current, choose, back } = fixture(async ({ op, backend }) => {
     assert.equal(op, 'backend-versions');

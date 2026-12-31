@@ -543,7 +543,7 @@ class _AgentRow extends ConsumerWidget {
           ? OutlinedButton(
               style: _small(theme),
               onPressed: () => unawaited(installAgentWithNotice(context, ref, backend)),
-              child: Text(l10n.agentSettingsInstall),
+              child: Text(backend.installVersion == 'latest' ? l10n.harnessInstallLatest : l10n.agentSettingsInstall),
             )
           : signIn
           ? OutlinedButton(

@@ -21,7 +21,12 @@
       "hint": "Install the Antigravity CLI (agy) and run `agy login`."
     },
     "install": {
-      "kind": "agy-release"
+      "kind": "agy-release",
+      "version": "1.6.6",
+      "sha256": {
+        "linux_amd64": "8a08c31c539213dea27050f72fc2cb040c22c98c7ad16a21d3c392b6fd76a163",
+        "linux_arm64": "5b29ea903b311672f3fc9cd36f53869a4cd8fe61cc31f4682394bf80425e9cdd"
+      }
     },
     "policy": {
       "managedLogin": true,

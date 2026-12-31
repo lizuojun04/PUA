@@ -539,6 +539,30 @@ void main() {
     expect((keyed.signInMissing, keyed.apiKey?.name, keyed.apiKey?.keyTail), (false, 'Kimi', null));
   });
 
+  test('verified and specific installs stay distinct across host snapshots and channel requests', () async {
+    final row = AgentBackendInfo.fromJson({
+      'id': 'sample',
+      'label': 'Sample',
+      'installed': false,
+      'install': {'version': 'latest'},
+      'verifiedVersion': '1.2.3',
+      'versioned': true,
+    });
+    final restored = AgentBackendInfo.fromJson(row.toSummaryJson());
+    expect(restored.installVersion, 'latest');
+    expect(restored.verifiedVersion, '1.2.3');
+    final socket = _Socket()..result = {'ok': true};
+    final channel = AgentChannel(() async => socket);
+    addTearDown(channel.dispose);
+    await channel.updateBackend(row.id, restored.verifiedVersion!, verified: true);
+    expect(socket.sent.last['verified'], true);
+    expect(socket.sent.last['version'], '1.2.3');
+    expect(socket.sent.last.containsKey('exact'), false);
+    await channel.updateBackend(row.id, '1.0.1', exact: true);
+    expect(socket.sent.last['exact'], true);
+    expect(socket.sent.last.containsKey('verified'), false);
+  });
+
   test('maintenance checks, single-version updates and runtime reload use the active host channel', () async {
     final socket = _Socket();
     final channel = AgentChannel(() async => socket);

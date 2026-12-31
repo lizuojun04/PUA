@@ -19,16 +19,25 @@ export function installDetails(backend, detail) {
   ].filter(Boolean).join('\n');
 }
 
-export async function maintenance(app, b, list, reload = false, exact = false) {
+export async function maintenance(app, b, list, action) {
   const { ui, link } = app;
+  const reload = action === 'reload', exact = action === 'version', verified = action === 'verified';
   let version;
-  if (exact) {
-    const { versions, current, latest } = await app.call('backend-versions', { backend: b.id });
-    if (link !== app.link) throw cancel;
-    version = await ui.choose('Install version · ' + b.label, versions.map(v =>
-      option((v === current ? '✓ ' : '  ') + v, v, v === latest ? 'Latest' : '')), current && 'Current · ' + current);
-    if (version === current) throw cancel;
-    await ui.confirm('Install ' + b.label + ' on ' + app.host + '?',
+  if (exact || verified) {
+    let current = b.installed ? link.updates?.get(b.id)?.current || b.version : undefined;
+    if (verified) {
+      version = b.verifiedVersion;
+    } else {
+      const releases = await app.call('backend-versions', { backend: b.id });
+      if (link !== app.link) throw cancel;
+      current = releases.current;
+      version = await ui.choose('Install version · ' + b.label, releases.versions.map(v =>
+        option((v === current ? '✓ ' : '  ') + v, v,
+          [v === releases.latest && 'Latest', v === b.verifiedVersion && 'Verified'].filter(Boolean).join(' · '))),
+        current && 'Current · ' + current);
+      if (version === current) throw cancel;
+    }
+    await ui.confirm((verified ? 'Install verified ' : 'Install ') + b.label + ' on ' + app.host + '?',
       installDetails(b, current ? current + ' → ' + version + '\nIdle sessions will reconnect. Finish active tasks first.' : version));
   } else if (!reload) {
     const { updates } = await app.call('backend-updates', { backend: b.id, refresh: true });
@@ -58,8 +67,8 @@ export async function maintenance(app, b, list, reload = false, exact = false) {
   if (link !== app.link) throw cancel;
   return installation(app, b.label,
     report => app.call(reload ? 'backend-reload' : 'backend-update',
-      { backend: b.id, ...(version && { version }), ...(exact && { exact }) }, report),
-    reload ? 'Reload' : exact ? 'Install' : 'Update',
+      { backend: b.id, ...(version && { version }), ...(exact && { exact }), ...(verified && { verified }) }, report),
+    reload ? 'Reload' : exact || verified ? 'Install' : 'Update',
     async () => {
       if (app.link !== link) return;
       link.updates?.delete(b.id);

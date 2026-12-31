@@ -72,6 +72,7 @@ class AgentBackendInfo {
     this.auth,
     this.version,
     this.versioned = false,
+    this.verifiedVersion,
     this.hint,
     this.stale = false,
     this.loginInSession = false,
@@ -106,6 +107,7 @@ class AgentBackendInfo {
       auth: asString(map['auth']),
       version: asString(map['version']),
       versioned: map['versioned'] == true,
+      verifiedVersion: asString(map['verifiedVersion']),
       hint: asString(map['hint']),
       stale: asBool(map['stale']) ?? false,
       loginInSession: asBool(map['loginInSession']) ?? false,
@@ -137,6 +139,7 @@ class AgentBackendInfo {
   final String? auth;
   final String? version;
   final bool versioned;
+  final String? verifiedVersion;
 
   final String? hint;
 
@@ -206,6 +209,7 @@ class AgentBackendInfo {
     'auth': ?auth,
     'version': ?version,
     if (versioned) 'versioned': true,
+    'verifiedVersion': ?verifiedVersion,
     'hint': ?hint,
     if (stale) 'stale': true,
     if (loginInSession) 'loginInSession': true,
@@ -1386,14 +1390,19 @@ class AgentChannel {
     );
   }
 
-  Future<AgentInstallResult> updateBackend(String backend, String version, {bool exact = false}) async =>
-      AgentInstallResult.fromJson(
-        await request('backend-update', {
-          'backend': backend,
-          'version': version,
-          if (exact) 'exact': true,
-        }, timeout: const Duration(minutes: 15)),
-      );
+  Future<AgentInstallResult> updateBackend(
+    String backend,
+    String version, {
+    bool exact = false,
+    bool verified = false,
+  }) async => AgentInstallResult.fromJson(
+    await request('backend-update', {
+      'backend': backend,
+      'version': version,
+      if (exact) 'exact': true,
+      if (verified) 'verified': true,
+    }, timeout: const Duration(minutes: 15)),
+  );
 
   Future<AgentInstallResult> reloadBackend(String backend) async => AgentInstallResult.fromJson(
     await request('backend-reload', {'backend': backend}, timeout: const Duration(minutes: 5)),

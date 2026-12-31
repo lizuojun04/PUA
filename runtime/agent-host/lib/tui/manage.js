@@ -112,7 +112,8 @@ function agentActions(b, app) {
   }
   if (features.supportsApiKey && b.enabled !== false) actions.keys = 'API keys';
   if (!features.bundled && b.enabled !== false) actions.args = 'Launch arguments';
-  if (b.install) maintenance.install = 'Install';
+  if (b.install) maintenance.install = b.install.version === 'latest' ? 'Install latest' : 'Install';
+  if (b.verifiedVersion) maintenance.verified = 'Install verified · ' + b.verifiedVersion;
   if (b.versioned) maintenance.version = 'Install specific version';
   if (availableAgent(b) && !features.bundled) {
     maintenance.check = 'Check for updates';
@@ -187,9 +188,9 @@ async function agentAction(app, b, list, choice) {
     case 'update':
     case 'check':
     case 'reload':
-      return maintenance(app, b, list, choice === 'reload');
     case 'version':
-      return maintenance(app, b, list, false, true);
+    case 'verified':
+      return maintenance(app, b, list, choice);
     case 'install':
     case 'uninstall': {
       const remove = choice === 'uninstall';

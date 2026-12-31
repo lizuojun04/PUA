@@ -41,6 +41,7 @@ Future<String?> installAgentBackend(
   String? version,
   bool reload = false,
   bool exact = false,
+  bool verified = false,
 }) async {
   final channel = client.openAgentChannel();
   final progress = channel.installProgress.listen((update) {
@@ -51,7 +52,7 @@ Future<String?> installAgentBackend(
     final result = reload
         ? await channel.reloadBackend(backend)
         : version != null
-        ? await channel.updateBackend(backend, version, exact: exact)
+        ? await channel.updateBackend(backend, version, exact: exact, verified: verified)
         : await channel.installBackend(backend);
     return result.ok ? null : (result.tail.isEmpty ? '' : result.tail.last);
   } finally {

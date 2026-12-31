@@ -69,7 +69,10 @@ Future<void> installAgentWithNotice(BuildContext context, WidgetRef ref, AgentBa
         content: Text(l10n.agentZcodeInstall),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(l10n.commonCancel)),
-          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(l10n.commonInstall)),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(backend.installVersion == 'latest' ? l10n.harnessInstallLatest : l10n.commonInstall),
+          ),
         ],
       ),
     );
@@ -349,7 +352,11 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                     ListPageRow(
                       key: const ValueKey('agent-install-component'),
                       icon: AppIcons.download,
-                      title: installing ? state : l10n.agentScanInstallComponent,
+                      title: installing
+                          ? state
+                          : backend.installVersion == 'latest'
+                          ? l10n.harnessInstallLatest
+                          : l10n.agentScanInstallComponent,
                       subtitle: installing && progress.isNotEmpty
                           ? progress
                           : l10n.agentScanNeedsComponentHint(backend.label),
@@ -365,7 +372,11 @@ class _AgentSettingsPageState extends ConsumerState<AgentSettingsPage> {
                   children: [
                     ListPageRow(
                       icon: AppIcons.download,
-                      title: installing ? state : l10n.agentSettingsInstall,
+                      title: installing
+                          ? state
+                          : backend.installVersion == 'latest'
+                          ? l10n.harnessInstallLatest
+                          : l10n.agentSettingsInstall,
                       subtitle: installing && progress.isNotEmpty ? progress : l10n.agentsInstallHint(backend.label),
                       trailing: installing ? const AgentRowSpinner() : null,
                       chevron: false,

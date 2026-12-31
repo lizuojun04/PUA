@@ -39,35 +39,44 @@ function targetOf(row, module, root, env) {
   const driver = distributionOf(id);
   if (driver?.installed) return driver.installed({root,spec});
   if (!file) return;
+  const plugin = bundledPlugins.get(id);
+  const command = plugin?.acp?.command ?? plugin?.policy?.command ?? basename(file);
   const managed = Boolean(!row.overridePath && installPrefix && uninstallPlan(id, root, installPrefix, module) &&
-    sameFile(file, join(installPrefix, 'bin', basename(file))));
+    sameFile(file, join(installPrefix, 'bin', command)));
   const current = (managed && spec?.packages && installedPackage(installPrefix, spec.packages[0].name)) || row.version;
   const base = { spec, current, file, managed };
   const target = driver?.target?.({ row, file, managed, env, base, sameFile });
   if (target) return target;
-  const packages = (spec ?? bundledPlugins.get(id)?.install)?.packages?.map(p => p.name);
+  const packages = (spec ?? plugin?.install)?.packages?.map(p => p.name);
   if (packages) return { ...base, packages, prefix: managed ? installPrefix : undefined };
 }
 
 export function versionTarget(row, module, root, env) {
   if (!row || row.overridePath || row.unknown) return;
   const spec = installationOf(row.id, module);
-  if (!spec || distributionOf(row.id)?.release) return;
+  if (!spec || spec.version === 'latest' || row.features?.bundled) return;
   if (!row.installed) {
     if (!row.install || row.install.kind === 'bundled') return;
-    return { spec, managed: true, packages: spec.packages?.map(p => p.name) ?? distributionOf(row.id).packages };
+    return { spec, managed: true, packages: spec.packages?.map(p => p.name) ?? distributionOf(row.id)?.packages };
   }
   const target = targetOf(row, module, root, env);
-  if (target?.managed || target?.standalone) return target;
+  if (target?.managed || target?.standalone || target?.destination) return target;
 }
 
 export class HarnessUpdates {
-  async versions(row, module, root, env, exact) {
+  async versions(row, module, root, env, exact, verified = false) {
     const target = versionTarget(row, module, root, env);
     if (!target) throw new AgentError('unsupported', 'This installation requires its original installer.');
-    const name = target.packages[0];
     const selectable = v => versionPattern.test(v) && !/-(?:linux|darwin|win32)-/.test(v);
-    if (exact !== undefined && !selectable(exact)) throw new AgentError('invalid-version', 'Expected an exact release version.');
+    if (exact !== undefined && (typeof exact !== 'string' || !selectable(exact))) throw new AgentError('invalid-version', 'Expected an exact release version.');
+    if (verified && (!exact || exact !== target.spec.version))
+      throw new AgentError('invalid-version', 'The verified version changed. Rescan agents.');
+    if (exact && exact === target.current && !verified)
+      throw new AgentError('invalid-version', 'No matching version change.');
+    const driver = distributionOf(row.id);
+    if (driver?.versions) return driver.versions(target, exact);
+    if (verified) return { ...target, env };
+    const name = target.packages[0];
     let metadata;
     try {
       const url = 'https://registry.npmjs.org/' + name.replace('/', '%2F') + (exact ? '/' + exact : '');
@@ -93,7 +102,7 @@ export class HarnessUpdates {
       versions.sort((a, b) => Number(a.includes('-')) - Number(b.includes('-')) || compareVersions(b, a));
       return { current: target.current, latest: metadata['dist-tags']?.latest, versions };
     }
-    if (metadata.version !== exact || target.current === exact) throw new AgentError('invalid-version', 'No matching version change.');
+    if (metadata.version !== exact) throw new AgentError('invalid-version', 'No matching version change.');
     const packages = target.spec.packages?.map((pkg, i) => ({
       name: pkg.name, version: i ? installedPackage(target.prefix, pkg.name) || pkg.version : exact,
     }));

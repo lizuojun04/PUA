@@ -639,7 +639,7 @@ export class AgentHub {
         ...(this.#registry.policy(backend.id).loginInSession === false ? { loginInSession: false } : {}),
         ...(uninstall && { uninstallTarget: uninstall.target }),
         ...((!enabled || detection?.installed) && { enabled }),
-        ...(install ? { install: { kind: install.kind, version: install.version } } : {}),
+        ...(install ? { install: { kind: install.kind, version: backend.distribution ? install.version : 'latest' } } : {}),
         ...(apiKey ? { apiKey } : {}),
         activeChannel,
         oauth,
@@ -649,7 +649,11 @@ export class AgentHub {
 
     const rows = await rowsPromise;
     for (const row of rows) {
-      if ((row.enabled !== false || row.install) && !row.features.bundled && versionTarget(row, module, this.#dataRoot, this.#cliEnv.cachedEnv())) row.versioned = true;
+      if (row.enabled === false && !row.install) continue;
+      const target = versionTarget(row, module, this.#dataRoot, this.#cliEnv.cachedEnv());
+      if (!target) continue;
+      row.versioned = true;
+      row.verifiedVersion = target.spec.version;
     }
     if (only?.length !== 0 && !fast) this.hive?.look();
     return { backends: rows };
@@ -1265,16 +1269,17 @@ export class AgentHub {
     };
     let row, update, sync;
     const policy = this.#registry.policy(id);
-    if (!network && !login && (job.kind === 'version' || job.kind === 'update' || reload || module.checkInstalledBeforeInstall || existsSync(this.#disabledFile(id)))) {
+    const choosingVersion = job.kind === 'version' || job.kind === 'verified';
+    if (!network && !login && (choosingVersion || job.kind === 'update' || reload || module.checkInstalledBeforeInstall || existsSync(this.#disabledFile(id)))) {
       const rows = await this.list({ only: [id], refresh: true });
       row = rows.find(item => item.id === id);
-      if (row?.enabled === false && !(row.install && (job.kind === 'install' || job.kind === 'version'))) this.#checkEnabled(id);
+      if (row?.enabled === false && !(row.install && (job.kind === 'install' || choosingVersion))) this.#checkEnabled(id);
       if (!row || ((job.kind === 'update' || reload) && !row.installed))
         throw new AgentError('update-unavailable', 'The selected installation changed.');
       const env = this.#cliEnv.cachedEnv();
       if (job.kind === 'install' && row.installed && !backend.distribution)
         throw new AgentError('update-unavailable', 'Already installed. Check for updates before updating.');
-      if (job.kind === 'version') update = await this.#updates.versions(row, module, this.#dataRoot, env, job.version);
+      if (choosingVersion) update = await this.#updates.versions(row, module, this.#dataRoot, env, job.version, job.kind === 'verified');
       if (job.kind === 'update') update = await this.#updates.plan(row, module, this.#dataRoot, env, job.version);
     }
     if (!network && policy.inspect) {

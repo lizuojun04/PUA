@@ -69,6 +69,12 @@ class _RecordedRemoval extends AgentInstalls {
   final calls = <String>[];
 
   @override
+  Future<String?> update(AgentBackendInfo backend, String version, {bool exact = false, bool verified = false}) async {
+    calls.add('${backend.id}/$version/$exact/$verified');
+    return null;
+  }
+
+  @override
   Future<String?> toggleBackend(AgentBackendInfo backend) async {
     calls.add('${backend.id}/${!backend.enabled!}');
     return null;
@@ -790,7 +796,8 @@ void main() {
             'label': 'OpenCode',
             'kind': 'acp',
             'installed': installed,
-            if (!installed) 'install': {'kind': 'npm-global', 'version': '1.19.6'},
+            if (!installed) 'install': {'kind': 'npm-global', 'version': 'latest'},
+            if (!installed) 'verifiedVersion': '1.19.6',
             if (!installed) 'versioned': true,
             'enabled': enabled,
             'features': {'logout': 'provider', 'loginHint': 'opencode auth login'},
@@ -815,8 +822,21 @@ void main() {
       await pumpFrames(tester);
       expect(find.byKey(const ValueKey('agent-logout')), enabled ? findsOneWidget : findsNothing);
       if (!installed) {
-        expect(find.text('安装'), findsOneWidget);
+        expect(find.text('安装最新版'), findsOneWidget);
+        expect(find.byKey(const ValueKey('agent-install-verified')), findsOneWidget);
+        expect(find.text('1.19.6'), findsOneWidget);
         expect(find.byKey(const ValueKey('agent-install-version')), findsOneWidget);
+        final verified = find.byKey(const ValueKey('agent-install-verified'));
+        await tester.ensureVisible(verified);
+        await pumpFrames(tester);
+        await tester.tap(verified);
+        await pumpFrames(tester);
+        expect(find.text('安装已验证版本 · OpenCode'), findsOneWidget);
+        expect(actions.calls, isEmpty);
+        await tester.tap(find.text('确认'));
+        await pumpFrames(tester);
+        expect(actions.calls, ['opencode/1.19.6/false/true']);
+        actions.calls.clear();
       }
       final toggle = find.byKey(const ValueKey('agent-external-toggle'));
       await tester.scrollUntilVisible(toggle, 220);

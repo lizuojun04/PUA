@@ -166,8 +166,9 @@ test('SDK install does not report a different installed version as success', asy
 });
 
 test('concurrent installs share one process and load the SDK without restarting', async () => {
-  const result = await installFixture({ hub: true });
+  const result = await installFixture({ hub: true, version: '0.4.0' });
   assert.equal(result.calls.length, 1);
+  assert.ok(result.calls[0].args.includes('@anthropic-ai/claude-agent-sdk@latest'));
   assert.equal(result.result.ok, true);
   assert.equal(result.before, false);
   assert.equal(result.after, true);

@@ -8,7 +8,7 @@ function workspace(path) {
   return path === home || path?.startsWith(home + '/') ? '~' + path.slice(home.length) : path;
 }
 
-const operations = { install: 'Installation', version: 'Version install', update: 'Update',
+const operations = { install: 'Installation', version: 'Version install', verified: 'Verified install', update: 'Update',
   reload: 'Reload', uninstall: 'Uninstall', login: 'Sign-in' };
 const label = id => {
   const plugin = bundledPlugins.get(id);

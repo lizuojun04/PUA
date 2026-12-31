@@ -7118,6 +7118,18 @@ abstract class L10n {
   /// **'请等待任务、审批和排队消息处理完毕，关闭该 Agent 的独立客户端后重试。'**
   String get harnessBusy;
 
+  /// No description provided for @harnessInstallLatest.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装最新版'**
+  String get harnessInstallLatest;
+
+  /// No description provided for @harnessInstallVerified.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装已验证版本'**
+  String get harnessInstallVerified;
+
   /// No description provided for @harnessVersion.
   ///
   /// In zh, this message translates to:

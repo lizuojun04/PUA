@@ -21,11 +21,14 @@ Future<void> confirmAgentMaintenance(
   AgentUpdateInfo? update,
   String? version,
   String? current,
+  bool verified = false,
 }) async {
   final connection = ref.read(chatConnectionProvider);
   if (connection == null) return;
   final l10n = context.l10n;
-  final title = version != null
+  final title = verified
+      ? l10n.harnessInstallVerified
+      : version != null
       ? l10n.harnessVersion
       : update == null
       ? l10n.harnessReload
@@ -52,7 +55,7 @@ Future<void> confirmAgentMaintenance(
   if (confirmed != true || !context.mounted || !identical(connection, ref.read(chatConnectionProvider))) return;
   final jobs = ref.read(agentInstallsProvider.notifier);
   final failure = await (version != null
-      ? jobs.update(backend, version, exact: true)
+      ? jobs.update(backend, version, exact: !verified, verified: verified)
       : update == null
       ? jobs.reload(backend)
       : jobs.update(backend, update.latest!));
@@ -181,6 +184,25 @@ class _AgentUpdateCardState extends ConsumerState<AgentUpdateCard> {
               ? l10n.harnessManaged
               : l10n.harnessExternal,
         ),
+        if (backend.verifiedVersion case final verified?)
+          ListPageRow(
+            key: const ValueKey('agent-install-verified'),
+            icon: AppIcons.download,
+            title: l10n.harnessInstallVerified,
+            value: verified,
+            onTap: busy
+                ? null
+                : () => unawaited(
+                    confirmAgentMaintenance(
+                      context,
+                      ref,
+                      backend,
+                      version: verified,
+                      current: info?.current ?? backend.version,
+                      verified: true,
+                    ),
+                  ),
+          ),
         if (backend.versioned)
           ListPageRow(
             key: const ValueKey('agent-install-version'),

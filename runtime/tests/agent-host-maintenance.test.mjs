@@ -172,6 +172,17 @@ test('Claude SDK hot update uses the actual import-only entry and checks the con
   assert.equal((await updates.check(...args)).info.available, false);
 });
 
+test('verified release restores the entire plugin package set and excludes bundled and overridden installs', async () => {
+  const updates = new HarnessUpdates();
+  const row = { id: 'zcode', installed: false, install: { kind: 'npm-global' } };
+  const plan = extra => updates.versions({ ...row, ...extra }, {}, '/unused', {}, '4.2.1-55', true);
+  assert.deepEqual((await plan()).spec.packages, [
+    { name: 'zcode-app-cli', version: '4.2.1-55' }, { name: 'zcode-acp-server', version: '0.118.3' },
+  ]);
+  await assert.rejects(plan({ features: { bundled: true } }), { code: 'unsupported' });
+  await assert.rejects(plan({ overridePath: '/external' }), { code: 'unsupported' });
+});
+
 test('version selection validates exact registry releases for first installs, upgrades and downgrades', async t => {
   const root = mkdtempSync(join(tmpdir(), 'pua-versions-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));

@@ -101,7 +101,8 @@ test('list reports every backend with its detection and the Claude SDK install o
   try {
     const rows = await hub.list({ locale: 'zh' });
     assert.deepEqual(rows.map(r => [r.id, r.kind, r.installed]), [['claude', 'native', false], ['codex', 'native', true], ['agy', 'acp', true]]);
-    assert.deepEqual(rows[0].install, { kind: 'claude-sdk', version: '0.3.287' });
+    assert.deepEqual(rows[0].install, { kind: 'claude-sdk', version: 'latest' });
+    assert.equal(rows[0].verifiedVersion, '0.3.287');
     assert.equal(rows[1].install, undefined);
   } finally { await cleanup(); }
 });

@@ -13,6 +13,11 @@ export function installationOf(id, module) {
   return {kind, version: packages[0].version, packages};
 }
 
+function latestInstallation(spec) {
+  const packages = spec.packages?.map(({ name }) => ({ name, version: 'latest' }));
+  return { ...spec, version: 'latest', packages };
+}
+
 async function verifyUntilStopped(verify, signal) {
   if (signal.aborted) return { installed: false };
   let stop;
@@ -25,7 +30,7 @@ async function verifyUntilStopped(verify, signal) {
 export async function installAgent(id, module, dataRoot, { signal: shutdown, installTimeoutMs = 10 * 60_000, onProgress, verify, update }) {
   const deadline = AbortSignal.timeout(installTimeoutMs);
   const signal = shutdown ? AbortSignal.any([shutdown, deadline]) : deadline;
-  const spec = update?.spec ?? installationOf(id, module);
+  const spec = update?.spec ?? latestInstallation(installationOf(id, module));
   const driver = distributionOf(id);
   const run = update?.standalone ? driver?.standalone : driver?.run;
   const context = { signal, onProgress, spec, update, dataRoot, verify: () => verifyUntilStopped(verify, signal) };

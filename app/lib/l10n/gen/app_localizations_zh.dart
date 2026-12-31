@@ -3828,6 +3828,12 @@ class L10nZh extends L10n {
   String get harnessBusy => '请等待任务、审批和排队消息处理完毕，关闭该 Agent 的独立客户端后重试。';
 
   @override
+  String get harnessInstallLatest => '安装最新版';
+
+  @override
+  String get harnessInstallVerified => '安装已验证版本';
+
+  @override
   String get harnessVersion => '安装指定版本';
 
   @override

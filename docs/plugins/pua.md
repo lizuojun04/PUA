@@ -47,7 +47,7 @@ pua plugins reload
 }
 ```
 
-可选的 `harness.install` 接受 `{"kind":"npm-global","packages":[{"name":"lab-agent","version":"1.2.3"}]}`。只填写实际可安装的包和确定的版本。用 `defaultModes` 声明模式列表，`loginHint` 给出登录提示。
+可选的 `harness.install` 接受 `{"kind":"npm-global","packages":[{"name":"lab-agent","version":"1.2.3"}]}`。首次安装默认使用各包的 npm `latest` 标签。清单中的版本号用于「安装已验证版本」，请填写一起验证过的确切版本。指定版本安装只切换第一个主包，辅助包保留已安装版本，首次安装使用清单值。用 `defaultModes` 声明模式列表，`loginHint` 给出登录提示。
 
 自有协议使用 `harness.entry` 指定 `adapter.mjs`，注册为 `plugin:<id>`。导出 `create({id, name, root})`，返回包含原样的 `id`、`descriptor.label`、`detect` 和 `open` 的适配器。示例演示了订阅、提交和销毁。可导出 `policy` 提供命令、用量等能力，或导出 `auth` 处理认证。ACP 包也可加入口文件提供钩子，仍由 Host 创建 ACP 连接。参见[双端契约测试](../../runtime/tests/pua-plugins.test.mjs)。
 

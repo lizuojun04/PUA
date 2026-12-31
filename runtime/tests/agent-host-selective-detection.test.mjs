@@ -64,7 +64,8 @@ for (const [name, Hub, commands, routes] of [
     const checked = await f.commands.list({});
     assert.deepEqual(f.calls.map(call => call.id), ['claude', 'codex', 'agy']);
     assert.equal(checked.backends[0].installed, false);
-    assert.deepEqual(checked.backends[0].install, { kind: 'claude-sdk', version: 'fixture-version' });
+    assert.deepEqual(checked.backends[0].install, { kind: 'claude-sdk', version: 'latest' });
+    assert.equal(checked.backends[0].verifiedVersion, 'fixture-version');
     assert.equal(checked.backends[0].unknown, undefined);
     assert.equal(checked.backends[2].resumable, true);
   });
