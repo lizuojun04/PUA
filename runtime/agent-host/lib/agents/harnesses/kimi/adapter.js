@@ -2,6 +2,7 @@ import { nativePlugins } from './plugins.js';
 import { panels, taskMonitor } from './tasks.js';
 import { join } from 'node:path';
 export const policy = {
+  textOnlyCommands: ['compact', 'status', 'usage', 'mcp', 'tasks', 'help'],
   fullAccess: { id: 'auto', description: 'Auto · Approve sensitive operations. Explicit denials still apply.' },
   defaultModes: ['default', 'plan', 'yolo'],
   nativePlugins, panels, acpExtension: taskMonitor,

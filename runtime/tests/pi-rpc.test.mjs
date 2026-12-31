@@ -39,7 +39,8 @@ test('Pi RPC executes the Host MCP server and forks the chosen reply through the
       await rm(home,{recursive:true,force:true});
     });
     const { AgentHub } = await import('../agent-host/lib/agents/hub.js');
-    let seen = false, count = 0;
+    let seen = false, receivedImage = false, count = 0;
+    const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQrgDAAxOwIE7x6DkQAAAABJRU5ErkJggg==';
     const server = createServer(async (req,res) => {
       let body = '';
       for await (const b of req) body += b;
@@ -48,6 +49,7 @@ test('Pi RPC executes the Host MCP server and forks the chosen reply through the
       const call = {index:0,id:'call_lab',type:'function',function:{name:'codemode',
         arguments:JSON.stringify({code:'return await tools.mcp__pua_mcp__ping_lab({})'})}};
       seen ||= body.includes('pua-lab-success');
+      receivedImage ||= body.includes('Inspect the drawing') && body.includes(base64);
       const chunk = first ? {tool_calls:[call]} : {content:'reply'};
       for (const [delta,finish_reason] of [[{role:'assistant',...chunk},null],[{},first ? 'tool_calls' : 'stop']])
         res.write('data: '+JSON.stringify({id:'a',object:'chat.completion.chunk',created:1,model:'lab',
@@ -59,11 +61,14 @@ test('Pi RPC executes the Host MCP server and forks the chosen reply through the
     await mkdir(agent,{recursive:true});
     await writeFile(join(agent,'models.json'), JSON.stringify({providers:{local:{
       baseUrl:'http://127.0.0.1:'+server.address().port+'/v1',api:'openai-completions',
-      apiKey:'fixture',models:[{id:'lab',name:'lab'}]}}}));
+      apiKey:'fixture',models:[{id:'lab',name:'lab',input:['text','image']}]}}}));
     await writeFile(join(agent,'settings.json'),JSON.stringify({defaultProvider:'local',defaultModel:'lab'}));
+    await mkdir(join(agent,'prompts'));
+    await writeFile(join(agent,'prompts','look.md'),'Inspect $ARGUMENTS');
     await mkdir(join(agent,'extensions'));
     await writeFile(join(agent,'extensions','sample.js'),`
       export default function(pi) {
+        pi.registerCommand('text-only', {description:'Only text', handler:async () => {}});
         pi.on('session_start', (_event, ctx) => {
           ctx.ui.setStatus('lab', 'ready');
           ctx.ui.setWidget('ref', ['old']);
@@ -91,7 +96,7 @@ test('Pi RPC executes the Host MCP server and forks the chosen reply through the
       const caps = await hub.capabilities(key);
       assert.equal(caps.models.current, 'local/lab');
       assert.ok(caps.steer && caps.rename);
-      const done = Promise.withResolvers();
+      let done = Promise.withResolvers();
       hub.attach(key,({events=[]}) => {
         if (events.some(e => e.type === 'turn.end')) done.resolve();
       });
@@ -99,6 +104,14 @@ test('Pi RPC executes the Host MCP server and forks the chosen reply through the
       await hub.submit(key,{text:'first question',clientMessageId:'1'});
       await done.promise;
       assert.ok(seen);
+      const images = [{mediaType:'image/png',base64}];
+      const refused = await hub.submit(key,{text:'/text-only hi',clientMessageId:'reject',images});
+      assert.equal(refused.code,'command-input');
+      done = Promise.withResolvers();
+      const accepted = await hub.submit(key,{text:'/look the drawing',clientMessageId:'photo',images});
+      assert.ok(accepted.accepted,accepted.reason);
+      await done.promise;
+      assert.ok(receivedImage);
       const {panel} = await hub.submit(key,{text:'/pua/session',clientMessageId:'stats'});
       const {ticket,schema} = await hub.panel(key,panel);
       assert.ok(schema.components.some(component => component.type === 'table'));

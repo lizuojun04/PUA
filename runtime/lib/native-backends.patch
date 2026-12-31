@@ -714,7 +714,7 @@ index dfa317213..a526d9116 100644
 +  })
 +  try {
 +    extra = await host.acp?.capabilities?.({ init, sessionId, emit, releaseFor, whileIdle, commands: () => commands, service: connection.service ?? dedicated?.service, env: snapshotLaunchEnv(launch.env), state: stateSnapshot, readPage, reload,
-+      agentModes: () => config.modes,
++      cwd, agentModes: () => config.modes, agentModel: () => config.model, agentEffort: () => config.effort?.current(),
 +      running: value => { external = value; setStatus(value ? 'running' : 'idle') },
 +      request: (method, params, signal) => connection.request(method, { ...params, sessionId }, undefined, undefined, signal) })
 +  } catch (error) {
@@ -1180,6 +1180,14 @@ index b1b72fcf7..3c032efb7 100644
        ...store.sessionStoreCapabilities(),
 -      sideQuery,
        ...store.renameCapability(),
+@@ -785,5 +774,6 @@ export async function openClaudeSession(input: ClaudeSessionDeps): Promise<Agent
+       const content = images.length === 0 && texts.length <= 1
+         ? texts[0] ?? input.text
+-        : [...texts.map(text => ({ type: 'text' as const, text })), ...images]
++        : input.text.trimStart().startsWith('/') ? [...images, ...texts.map(text => ({ type: 'text' as const, text }))]
++          : [...texts.map(text => ({ type: 'text' as const, text })), ...images]
+       const priority = priorityOf(placement, translator.turnOpen)
+       translator.registerInput(input.clientMessageId, input.text, placement, staged)
 diff --git a/src/backends/claude/translate/core.ts b/src/backends/claude/translate/core.ts
 index 3a9e65b23..34d759ac6 100644
 --- a/src/backends/claude/translate/core.ts

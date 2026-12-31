@@ -526,11 +526,12 @@ export class App extends SessionContext {
   }
   async open(target, outbox) {
     const { key, session, agent, host } = target;
-    if (session || key) this.ui.send({ resuming: { key, session, agent, host } });
+    const resuming = (session || key) && !target.fresh;
+    if (resuming) this.ui.send({ resuming: { key, session, agent, host } });
     try {
       await this.attach(target, outbox);
     } finally {
-      if (session || key) this.ui.send({ resuming: null });
+      if (resuming) this.ui.send({ resuming: null });
     }
     if (this.log.pending.size && !this.ui.active) {
       this.offered = this.log.pending.values().next().value;
@@ -565,7 +566,7 @@ export class App extends SessionContext {
     const defaults = backend === this.agent && !sessionId && !key ? this.defaults : {};
     let request;
     if (key) {
-      request = { op: 'watch', key, deferCatalog: true };
+      request = { op: 'watch', key, deferCatalog: !target.fresh };
     } else {
       const cwd = target.cwd || (sessionId ? undefined : await pickWorkspace(this));
       if (defaults.channel !== undefined && defaults.channel !== (this.current?.activeChannel?.id ?? null)) {
@@ -759,8 +760,9 @@ export class App extends SessionContext {
       submittedTo = this.id;
       const result = await this.call('submit', { placement, input: { clientMessageId, text, images, attachments } });
       if (!result.accepted) throw Error(result.reason || 'Input was declined');
-      if (result.review || result.panel) {
+      if (result.completed || result.review || result.panel) {
         outbox.delete(clientMessageId);
+        if (selected) this.removeImages(this.id, selected.map(img => img.id));
         this.header();
         return result.panel ? { panel: result.panel } : result.review;
       }
@@ -926,10 +928,6 @@ export class App extends SessionContext {
         return this.command(event.name, event.arg);
       }
       const { text, queue, imageIds } = event;
-      if (imageIds?.length) {
-        await this.send(text, queue, imageIds, event.imageOffsets);
-        return this.ui.send({ accepted: event.ticket });
-      }
       const match = text.match(/^\/(\S+)\s*([\s\S]*)$/);
       if (match) {
         const explicit = match[1].startsWith('pua:');
@@ -941,11 +939,11 @@ export class App extends SessionContext {
           if (generation !== this.generation) throw Error('Session changed while resolving the command.');
           if (existing === this.caps.commands) this.caps.commands = catalog.commands;
         }
-        if (Object.hasOwn(commands, name) && (explicit || !this.caps?.commands?.some(c => c.name === name))) {
+        if (!imageIds?.length && Object.hasOwn(commands, name) && (explicit || !this.caps?.commands?.some(c => c.name === name))) {
           this.ui.send({ accepted: event.ticket });
           return this.command(name, match[2]);
         }
-        const review = await this.send(text, queue, imageIds);
+        const review = await this.send(text, queue, imageIds, event.imageOffsets);
         this.ui.send({ accepted: event.ticket });
         if (review) {
           try {
@@ -955,13 +953,13 @@ export class App extends SessionContext {
           catch (e) { if (e !== cancel) this.ui.notice(e.message); }
         }
       } else {
-        if (text.startsWith('!')) {
+        if (!imageIds?.length && text.startsWith('!')) {
           const cwd = this.cwd || (await pickWorkspace(this));
           const out = await this.call('shell', { cwd, text: text.slice(1) });
           this.ui.send({ accepted: event.ticket });
           return this.ui.view('Shell · ' + cwd, out, 'code:txt');
         }
-        await this.send(text, queue, imageIds);
+        await this.send(text, queue, imageIds, event.imageOffsets);
         this.ui.send({ accepted: event.ticket });
       }
     }, event.ticket);

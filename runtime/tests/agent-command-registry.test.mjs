@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { Transcript } from '../agent-host/lib/tui/transcript.js';
+
+const picture = { mediaType: 'image/png', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQrgDAAxOwIE7x6DkQAAAABJRU5ErkJggg==' };
 
 async function temporary(t) {
   const dir = await mkdtemp(join(tmpdir(), 'pua-command-'));
@@ -61,6 +63,49 @@ for (const root of ['agent-host', 'bridge/pua-bridge']) {
     }
     return { step, initial: await step() };
   }
+
+  test(root + ' image goal uses durable native references, UTF-8 offsets and one submission, and cleans up on failure', async t => {
+    const { goalImages } = await import('../' + root + '/lib/agents/harnesses/codex/goal-images.js');
+    const home = await temporary(t);
+    const objectives = [];
+    const goals = { set: objective => objectives.push(objective) };
+    const { hub, key, sent } = await fixture(t, { images: {}, goals }, { goalImages: () => goalImages({ CODEX_HOME: home }) });
+    const input = { text: '/goal 实现  并检查', clientMessageId: 'one',
+      images: [{ ...picture, mark: [Buffer.byteLength('/goal 实现 '), 1] }] };
+    assert.equal((await hub.submit(key, input)).accepted, true);
+    await hub.submit(key, input);
+    assert.equal(objectives.length, 1);
+    const path = /^实现 image file: (.+\.png) 并检查$/.exec(objectives[0])[1];
+    assert.equal((await stat(path)).mode & 0o777, 0o600);
+    const send = text => hub.submit(key, { text, clientMessageId: randomUUID(), images: [picture] });
+    await send('/pua:goal 参考图');
+    assert.match(objectives[1], /^参考图\n\nReferenced image files:\n- \[Image #1\]: /);
+    await send('/goal ' + '图'.repeat(4000));
+    const file = /at (.+goal-objective.md) before/.exec(objectives[2])[1];
+    assert.match(await readFile(file, 'utf8'), /image-1\.png/);
+    for (const name of ['/goal clear','/pua:goal pause','/model']) assert.equal((await send(name)).code,'command-input');
+    goals.set = () => { throw Error('Refused goal'); };
+    assert.equal((await send('/goal denied')).reason, 'Refused goal');
+    assert.equal((await readdir(join(home, 'attachments'))).length, 3);
+    assert.deepEqual(sent, []);
+    await hub.close(key);
+    assert.equal((await readFile(path)).toString('base64'), picture.base64);
+  });
+
+  test(root + ' native commands take priority over app shortcuts for pictures, text-only goal APIs decline them', async t => {
+    const f = await fixture(t, { images: {}, goals: { set: assert.fail }, commands: { list: () =>
+      [{ name: 'goal' }, { name: 'model' }, { name: 'extension', aliases: ['ex'], acceptsImages: false }] } });
+    const calls = [];
+    f.session.submit = async input => {
+      calls.push([input.text, Buffer.from(await input.images[0].read()).toString('base64')]);
+      return { accepted: true };
+    };
+    const send = text => f.hub.submit(f.key, { text, clientMessageId: randomUUID(), images: [picture] });
+    for (const name of ['/goal foo','/model bar']) assert.equal((await send(name)).accepted, true);
+    for (const name of ['/extension','/ex']) assert.match((await send(name)).reason, /does not accept images/);
+    assert.deepEqual(calls, [['/goal foo',picture.base64], ['/model bar',picture.base64]]);
+    assert.match((await send('/pua:goal foo')).reason, /text-only/);
+  });
 
   test(root + ' rewind previews only current parent anchors and withdraw uses the selected pending ID', async t => {
     const calls = [];

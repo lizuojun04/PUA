@@ -34,7 +34,6 @@ export function sidebar(app) {
         const health = b.status === 'degraded' ? 'Retrying · ' + via : undefined;
         return ['agent', b.label, progress || b.maintenance || health || (available ? '↑ ' : '') + via, b.id];
       }),
-    ['workspace', 'Workspace', 'Choose folder'],
     ['new', 'New chat', app.current?.label],
     [
       'resume',

@@ -9,6 +9,7 @@ export { sessionTools } from '../agents/command-actions.js';
 
 export function offered(app, name) {
   const caps = app.caps;
+  if (!app.key && app.agent && ['model', 'effort', 'permissions'].includes(name)) return true;
   if (name === 'fork' || name === 'rename') return !!caps?.actions?.includes(name);
   if (!caps) return !['init', 'compact', 'goal', 'account', 'configure'].includes(name);
   switch (name) {

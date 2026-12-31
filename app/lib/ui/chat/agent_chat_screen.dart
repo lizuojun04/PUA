@@ -739,12 +739,7 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
       _focus.requestFocus();
       return;
     }
-    if (command.kind == SlashCommandKind.app) {
-      _input.clear();
-      _runOwn(command.name);
-      return;
-    }
-    if (command.takesInput) {
+    if (_drafts.isNotEmpty || (command.kind != SlashCommandKind.app && command.takesInput)) {
       final text = '/${command.name} ';
       _input.value = TextEditingValue(
         text: text,
@@ -754,6 +749,10 @@ class _AgentChatScreenState extends ConsumerState<AgentChatScreen> with WidgetsB
       return;
     }
     _input.clear();
+    if (command.kind == SlashCommandKind.app) {
+      _runOwn(command.name);
+      return;
+    }
     unawaited(_controller.send('/${command.name}'));
   }
 

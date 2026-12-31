@@ -18806,7 +18806,7 @@ async function openClaudeSession(input) {
       if (auth.reconnecting !== void 0 && !auth.reconnectDeferred) await auth.reconnecting.catch(() => void 0);
       if (disposing || run.inbox.closed) throw new Error(claudeText("claude-session-closed"));
       const texts3 = (input2.blocks ?? [{ type: "text", text: input2.text }]).flatMap((block) => block.type === "text" && typeof block.text === "string" && block.text !== "" ? [block.text] : []);
-      const content = images.length === 0 && texts3.length <= 1 ? texts3[0] ?? input2.text : [...texts3.map((text2) => ({ type: "text", text: text2 })), ...images];
+      const content = images.length === 0 && texts3.length <= 1 ? texts3[0] ?? input2.text : input2.text.trimStart().startsWith("/") ? [...images, ...texts3.map((text2) => ({ type: "text", text: text2 }))] : [...texts3.map((text2) => ({ type: "text", text: text2 })), ...images];
       const priority = priorityOf(placement, translator.turnOpen);
       translator.registerInput(input2.clientMessageId, input2.text, placement, staged);
       const message = {
@@ -24432,6 +24432,8 @@ function createCodexCommands(deps) {
       }
       const name = match[1].toLowerCase();
       const args = match[2] ?? "";
+      if (input.images?.length && (name !== "plan" || args.trim() === "off"))
+        return { accepted: false, reason: "/" + name + " does not accept images with these arguments.", dropped: true, command: true };
       const tier = (await deps.serviceTiers()).find(t => t.name === name);
       if (tier) {
         if (deps.busy()) return { accepted: false, reason: codexText("codex-command-idle"), dropped: true, command: true };
@@ -24467,7 +24469,7 @@ function createCodexCommands(deps) {
           }
           await deps.setPlan();
           const prompt = arg === "on" ? "" : args;
-          if (prompt.trim() === "") {
+          if (prompt.trim() === "" && !input.images?.length) {
             claim(input);
             return { accepted: true };
           }
@@ -28692,7 +28694,10 @@ async function openAcpSession(backendId, launch, target, host, discovery) {
       state: stateSnapshot,
       readPage,
       reload,
+      cwd,
       agentModes: () => config.modes,
+      agentModel: () => config.model,
+      agentEffort: () => config.effort?.current(),
       running: (value) => {
         external = value;
         setStatus(value ? "running" : "idle");

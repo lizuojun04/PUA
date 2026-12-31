@@ -83,13 +83,13 @@ test('F2 settings change the selected live session without attaching or changing
     assert.equal(request.key, 'codex/b');
     if (request.op === 'capabilities') return caps;
   };
-  const choices = ['model', 'two', 'model', null, 'high', 'permissions', 'read-only'];
+  const choices = ['model', 'two', null, 'high', 'permissions', 'read-only'];
   app.ui.choose = async (title, options) => {
     const next = choices.shift();
     assert.ok(options.some(row => row.value === next), title);
     return next;
   };
-  for (let i = 0; i < 3; i++) await sessionOptions(app, target);
+  for (let i = 0; i < 2; i++) await sessionOptions(app, target);
   assert.deepEqual(calls.filter(c => c.op !== 'capabilities'), [
     { op: 'model', key: 'codex/b', model: 'two' },
     { op: 'effort', key: 'codex/b', effort: 'high' },
@@ -492,7 +492,7 @@ function switchingWindow() {
   return { app, frames, calls, connection, drop };
 }
 
-test('F2, Alt+A and /agent restore the last visited conversation per host and agent, /new resets it', async () => {
+test('F2, Alt+A and /agent restore the last visited conversation per host and agent, a blank slate resets it', async () => {
   const { app, connection, calls } = switchingWindow();
   const select = arg => app.input({ action: 'quick', name: 'agent', arg });
   await app.open({ key: 'codex/two' });
@@ -506,7 +506,7 @@ test('F2, Alt+A and /agent restore the last visited conversation per host and ag
   await select();
   assert.equal(app.key, 'agy/b');
   assert.ok(!calls.some(m => m.op === 'open'));
-  await app.input({ text: '/new', ticket: 2 });
+  app.newChat(app.agent);
   await select('codex');
   assert.equal(app.key, 'codex/one');
   await select('agy');

@@ -67,7 +67,7 @@ export class UI {
       const found = rows.findIndex((row) => identity(row) === anchor);
       position.selected = found < 0 ? Math.min(position.selected, rows.length - 1) : found;
     }
-    const { index, open, filter, value } = await this.ask({
+    const { index, open, filter, value, shortcut } = await this.ask({
       title,
       detail,
       rows: extras.hive ? rows : rows.map(({ label, detail, group }) => ({ label, detail, group })),
@@ -79,6 +79,7 @@ export class UI {
       return value;
     }
     if (cursor) Object.assign(cursor, { selected: index, value: filter, anchor: identity(rows[index]) });
+    if (extras.folderShortcuts && shortcut) return { value: rows[index].value, shortcut };
     return extras.allowOpen ? { value: rows[index].value, open } : rows[index].value;
   }
   async menu(title, rows, visit, detail = '', cursor = {}, settings = {}) {

@@ -6,6 +6,7 @@ import { defaultKeys, help } from './help.js';
 import { availableAgent, english, effortLabel, permissionOption, nativeCommandHint } from './labels.js';
 import { hostNetwork } from './network.js';
 import { applyChannelEffort } from './channel-effort.js';
+import { startChat } from './new-chat.js';
 import { form, field } from './form.js';
 import { offered, sessionTool, sessionTools } from './session-tools.js';
 import { changeSession, sessionOptions } from './session-options.js';
@@ -153,9 +154,17 @@ async function preference(app, key) {
   Object.assign(settings, patch);
 }
 async function tune(app, name, arg) {
-  const { ui } = app;
   if (!app.key) await app.open({ agent: app.agent || (await app.pickAgent()), cwd: app.cwd });
-  const caps = await app.call('capabilities');
+  let caps = await app.call('capabilities');
+  for (;;) {
+    const stay = await tuneMenu(app, name, arg, caps);
+    if (stay !== true || name !== 'model') return stay;
+    caps = app.caps;
+  }
+}
+
+async function tuneMenu(app, name, arg, caps) {
+  const { ui } = app;
   const kind = name === 'permissions' ? 'mode' : name;
   const options = kind === 'effort' ? caps.effort?.levels : caps[kind + 's']?.options;
   if (kind === 'effort' && !options?.length) {
@@ -214,6 +223,10 @@ async function tune(app, name, arg) {
     app.caps = await app.call('capabilities');
     if (kind === 'model') app.log.model = app.caps.models?.current || choice;
     if (kind === 'effort' || kind === 'model') app.log.metrics.effort = app.caps.effort?.current;
+    if (kind === 'model' && !arg) {
+      app.header();
+      return true;
+    }
   }
 }
 export async function command(app, name, arg) {
@@ -252,7 +265,7 @@ export async function command(app, name, arg) {
     case 'keys':
       return preference(app, name);
     case 'new':
-      return app.newChat(arg ? app.agentId(arg) : app.agent);
+      return startChat(app, arg ? app.agentId(arg) : app.agent || await app.pickAgent());
     case 'agent':
       return app.switchAgent(arg ? app.agentId(arg) : await app.pickAgent());
     case 'resume':

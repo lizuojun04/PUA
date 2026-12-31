@@ -613,7 +613,7 @@ fn tab_cycles_chat_and_every_open_sidebar_without_sending() {
 #[test]
 fn session_colors_survive_focus_and_separators_are_not_clickable() {
     let mut s = home();
-    let controls: Vec<_> = ["host", "menu", "agent", "workspace", "new", "resume"]
+    let controls: Vec<_> = ["host", "menu", "agent", "new", "resume"]
         .iter()
         .map(|a| json!({"title":a,"value":{"action":a}}))
         .collect();
@@ -624,9 +624,9 @@ fn session_colors_survive_focus_and_separators_are_not_clickable() {
     s.receive(json!({"recent":list})).unwrap();
     press(&mut s, F(2));
     let buf = screen(&mut s, 152, 34);
-    assert!((1..37).all(|x| buf[(x, 11)].symbol() == " "));
-    for y in [4, 6, 9, 11] {
-        if y != 11 {
+    assert!((1..37).all(|x| buf[(x, 10)].symbol() == " "));
+    for y in [4, 6, 8, 10] {
+        if y != 10 {
             assert_eq!(buf[(2, y)].symbol(), "─");
             assert_eq!(buf[(2, y)].fg, crate::palette::OVERLAY1);
         }
@@ -649,7 +649,7 @@ fn session_colors_survive_focus_and_separators_are_not_clickable() {
     .into_iter()
     .enumerate()
     {
-        let y = 12 + i as u16 * 2;
+        let y = 11 + i as u16 * 2;
         assert_eq!(buf[(3, y)].symbol(), icon);
         let icon_color = if icon == "󰸳" {
             Color::from_u32(0x14e4ff)

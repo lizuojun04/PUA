@@ -3,6 +3,7 @@ import { InteractionPanels } from './interaction-panels.js';
 import { isDeepStrictEqual } from 'node:util';
 import { ArtifactReview } from './artifact-review.js';
 import { AgentError } from './errors.js';
+import { commands } from './command-actions.js';
 
 const slash = /^\/(\S+)(?:\s+([\s\S]*))?$/u;
 const nameOf = name => name.replace(/^\//, '');
@@ -57,7 +58,8 @@ export class CommandRegistry {
         ...(description && { description }), ...(argumentHint && { argumentHint }),
         ...(active !== undefined && { active }), ...(enabled === false && { enabled, disabledReason }),
         ...((execute || review || panel) && { execution: 'host' }), ...(review && { panel: 'review' }), ...(panel && { panel: 'form' }) };
-      entries.set(name, { info, execute, review, panel });
+      const textOnly = row.acceptsImages === false || this.#policy.textOnlyCommands?.includes(aliasOf ?? name);
+      entries.set(name, { info, execute, review, panel, textOnly });
       return true;
     };
     this.#sessionPanels ??= sessionPanels(this.#live, this.#policy, () => this.discover(true), this.#submit);
@@ -132,7 +134,7 @@ export class CommandRegistry {
     return this.#reviews.request(entry.review, message);
   }
 
-  async dispatch(input) {
+  async dispatch(input, images) {
     const match = slash.exec(input.text.trim());
     if (!match) return;
     const name = match[1];
@@ -141,15 +143,33 @@ export class CommandRegistry {
       catch (error) { if (!this.#entries.has(name)) throw error; }
     }
     const entry = this.#entries.get(name);
+    if (images?.length && (name === 'pua:goal' || (name === 'goal' && !entry))) {
+      const { session, goalImages } = this.#live;
+      const goals = session.capabilities.goals;
+      if (!goals?.set) return rejected('unsupported', 'This session does not support setting a goal.');
+      if (!goalImages) return rejected('command-input', 'This agent accepts text-only goals. Send images in a separate message.');
+      const objective = match[2] ?? '';
+      if (/^(get|clear|cancel|pause|resume|edit|set|replace|next)$/i.test(objective) || /^(replace|next)\s/.test(objective))
+        return rejected('command-input', 'Attach images to a goal description. Goal controls only accept text.');
+      const prefix = Buffer.byteLength(input.text.slice(0, input.text.trimEnd().length - objective.length));
+      const length = Buffer.byteLength(objective);
+      const marks = input.images.map(({ mark }) => mark == null ? null : Math.max(0, Math.min(length, mark[0] - prefix)));
+      await goalImages(goals, objective, images, marks);
+      return { accepted: true, command: true, completed: true };
+    }
+    if (images?.length && !entry && Object.hasOwn(commands, name.replace(/^pua:/, '')))
+      return rejected('command-input', '/' + name + ' does not accept images.');
     if (!entry && name.includes('/')) return;
     if (!entry || name.startsWith('$')) return rejected('unknown-command', 'Unknown agent command /' + name + '. Refresh the command list or enter a message without the leading slash.');
     const { info, execute } = entry;
     if (info.enabled === false) return rejected('command-disabled', info.disabledReason || 'This command is not available.');
+    if (input.images?.length && entry.textOnly)
+      return rejected('command-input', '/' + name + ' does not accept images.');
     const command = info.aliasOf ?? name;
     const args = match[2] ?? '';
     if (entry.panel) {
-      if (input.images?.length) return rejected('command-input', 'This command does not accept attachments.');
-      return { accepted: true, command: true, panel: this.#panels.open(name, entry.panel, args) };
+      if (input.images?.length && !entry.panel.acceptsImages) return rejected('command-input', 'This command does not accept attachments.');
+      return { accepted: true, command: true, panel: this.#panels.open(name, entry.panel, args, images) };
     }
     if (entry.review) {
       if (input.images?.length || (args && !/^[1-9]\d*$/.test(args))) return rejected('command-input', 'Choose an artifact by number.');

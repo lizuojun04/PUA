@@ -212,7 +212,8 @@ function piSession(id,child,spec,cwd,host) {
       native: {rpc:call, widgets}, steer:true, steerImages:true, models,
       images: { limits:{mediaTypes:['image/jpeg','image/png','image/webp','image/gif']} },
       questions: { respond:answer,cancel:id => answer(id) },
-      commands: { list:async () => (await call('get_commands')).commands.map(({name,description}) => ({name,description})) },
+      commands: { list:async () => (await call('get_commands')).commands.map(({name,description,source}) =>
+        ({name,description,...(source === 'extension' && {acceptsImages:false})})) },
       compact: { async run() {
         emit({type:'compaction.start',trigger:'manual'});
         try {

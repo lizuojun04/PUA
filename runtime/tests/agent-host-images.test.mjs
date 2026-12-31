@@ -227,10 +227,15 @@ for (const image of [true, false, undefined]) {
   rl.on('line', line => {
     const m = JSON.parse(line);
     if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: ${JSON.stringify(image === undefined ? {} : { promptCapabilities: { image } })} } });
-    if (m.method === 'session/new') return send({ id: m.id, result: { sessionId: 'picture' } });
+    if (m.method === 'session/new') {
+      send({ method: 'session/update', params: { sessionId: 'picture', update: {
+        sessionUpdate: 'available_commands_update', availableCommands: [{name:'browser',description:'Browse'}] } } });
+      return send({ id: m.id, result: { sessionId: 'picture' } });
+    }
     if (m.method === 'session/prompt') {
       const images = m.params.prompt.filter(block => block.type === 'image');
       if (images.length === 1) return send({ id: m.id, error: { code: -32602, message: 'Provider refused the image' } });
+      if (m.params.prompt[0]?.text !== '/browser look') return send({ id: m.id, error: { code: -32602, message: 'missing command' } });
       if (images.length !== 2 || images.some(image => image.data !== ${JSON.stringify(PNG)} || image.mimeType !== 'image/png')) return send({ id: m.id, error: { code: -32602, message: 'wrong image bytes' } });
       send({ method: 'session/update', params: { sessionId: 'picture', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'image received' } } } });
       return send({ id: m.id, result: { stopReason: 'end_turn' } });
@@ -247,7 +252,7 @@ for (const image of [true, false, undefined]) {
     const key = await hub.start({ backendId: 'image', target: { kind: 'create', cwd: directory } });
     if (!image) {
       assert.equal((await hub.capabilities(key)).images,null);
-      await assert.rejects(hub.submit(key,{text:'look', clientMessageId:'refuse',images:[wireImage()]}),/does not accept images/);
+      await assert.rejects(hub.submit(key,{text:'/browser look', clientMessageId:'refuse',images:[wireImage()]}),/does not accept images/);
       return;
     }
     let settle;
@@ -256,7 +261,7 @@ for (const image of [true, false, undefined]) {
     hub.attach(key, message => {
       if (message.events?.some(event => event.type === 'turn.end')) settle(true);
     });
-    const receipt = await hub.submit(key, { text: 'look', clientMessageId: 'image-1', images: Array.from({ length: 2 }, () => wireImage()) });
+    const receipt = await hub.submit(key, { text: '/browser look', clientMessageId: 'image-1', images: Array.from({ length: 2 }, () => wireImage()) });
     assert.equal(receipt.accepted, true);
     try { assert.equal(await ended, true); } finally { clearTimeout(timer); }
     const events = hub.attach(key, () => {}).events;

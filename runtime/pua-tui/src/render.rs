@@ -806,13 +806,27 @@ impl State {
         } else {
             palette::SAPPHIRE
         };
-        let block = Block::bordered()
+        let mut block = Block::bordered()
             .border_type(ratatui::widgets::BorderType::Rounded)
             .title(Span::styled(
                 format!(" {title} "),
                 Style::new().fg(accent).bold(),
             ))
             .border_style(Style::new().fg(border));
+        if let Some(step) = m.data["chatStep"].as_u64() {
+            let mut parts = Vec::new();
+            if w > 47 {
+                for n in 1..=3 {
+                    parts.push(if n <= step {
+                        " ━━".fg(accent)
+                    } else {
+                        " ──".fg(palette::OVERLAY1)
+                    });
+                }
+            }
+            parts.push(format!(" {step}/3 ").fg(accent));
+            block = block.title(Line::from(parts).right_aligned());
+        }
         f.render_widget(block, rect);
         let r = rect.inner(Margin::new(2, 1));
         self.page = (r.height - 1) as usize;
@@ -855,6 +869,10 @@ impl State {
             }
         } else if m.detail_page > 0 {
             "PgUp/PgDn text   Enter select   Esc back"
+        } else if m.vim
+            && let Some(hint) = m.data["hint"].as_str()
+        {
+            hint
         } else if m.vim && full {
             "j/k scroll   h back"
         } else if m.vim && m.data["sessionOptions"] == true {
@@ -964,6 +982,20 @@ impl State {
             accent,
             !m.vim,
         );
+        if m.vim
+            && m.edit.text.is_empty()
+            && let Some(label) = m.data["placeholder"].as_str()
+        {
+            line(
+                f,
+                r,
+                info,
+                Line::from(vec![
+                    "  ".fg(accent),
+                    label.to_owned().fg(palette::OVERLAY1),
+                ]),
+            );
+        }
         if !input {
             let count = (r.height - info - 2) as usize;
             self.page = count;

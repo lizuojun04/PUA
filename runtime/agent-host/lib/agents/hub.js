@@ -1772,6 +1772,7 @@ export class AgentHub {
     const startedAt = Date.now();
     const live = {
       created: target.kind === 'create',
+      goalImages: this.#registry.policy(backendId).goalImages?.(envSnapshot?.env ?? this.#cliEnv.cachedEnv()),
       access, processFull,
       defaultMode: access && (async () => modeId(access, (await this.state.preferences()).defaults[backendId]?.mode) ?? full),
       reopen: async (next, selected) => launch(next, await this.#cliEnv.resolve().catch(() => undefined), selected),
@@ -2085,7 +2086,7 @@ export class AgentHub {
       await this.#network?.ready();
       if (input.text.trimStart().startsWith('/')) {
         input = { ...input };
-        const command = await live.commands.dispatch(input);
+        const command = await live.commands.dispatch(input, images);
         if (command) return command;
       }
       if (images.length > 0) staged = await live.staged.stage(images);
@@ -2546,8 +2547,10 @@ export class AgentHub {
     return result;
   }
 
-  async releaseIdle(key, instanceId) {
+  async releaseIdle(key, instanceId, ifUnused = false) {
+    if (ifUnused && !this.#live.has(key)) return;
     const live = this.#require(key);
+    if (ifUnused && (live.instanceId !== instanceId || live.clients.size || live.feed.readers.size || live.attaching || live.submissions.size)) return;
     if (live.instanceId !== instanceId)
       throw new AgentError('not-live', 'This session has been reopened. Select it again.');
     this.#available(live.backendId);

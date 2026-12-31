@@ -90,13 +90,16 @@ async function start(api, signal, cwd) {
       ...Array.from(deltas.values(), v => ({ type:'markdown', label:'Reply', text:v })), ...fields.components],
       actions: fields.actions };
   }
-  async function act(id, values, request) {
+  async function act(id, values, request, images = []) {
     if (lost) return view();
     if (id === 'ask' && !turnId) {
       const { prompt } = values;
-      messages.push(text('You', prompt));
+      const input = images.map(({ bytes, mediaType }) => ({ type: 'image', url: 'data:' + mediaType + ';base64,' + bytes.toString('base64') }));
+      if (prompt) input.push({ type: 'text', text: prompt, text_elements: [] });
+      const label = images.map((_, i) => '[Image #' + (i + 1) + ']').join(' ');
+      messages.push(text('You', [prompt, label].filter(Boolean).join(' ')));
       const { turn } = await api.call('turn/start', { threadId, clientUserMessageId: randomUUID(),
-        input: [{ type: 'text', text: prompt, text_elements: [] }] });
+        input });
       if (turn.status === 'inProgress' && completed !== turn.id) turnId = turn.id;
       if (closed) {
         await interrupt();
@@ -123,12 +126,13 @@ async function start(api, signal, cwd) {
 }
 
 export function sideConversation(api) {
-  async function send({ signal, state, action, values, cwd }) {
+  async function send({ signal, state, action, values, cwd, images }) {
     const act = state?.act || await start(api, signal, cwd);
-    return act(action, values, state?.request);
+    return act(action, values, state?.request, images);
   }
   return { name: 'side', aliases: ['btw'], description: title, argumentHint: '[question]', panel: {
-    open: ({ args, signal, cwd }) => args ? send({ signal, cwd, action: 'ask', values: { prompt: args } }) :
+    acceptsImages: true,
+    open: ({ args, signal, cwd, images }) => args || images?.length ? send({ signal, cwd, images, action: 'ask', values: { prompt: args } }) :
       { title, components: [question()], actions: [ask] },
     action: send,
   } };

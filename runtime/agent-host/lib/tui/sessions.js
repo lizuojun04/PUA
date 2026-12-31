@@ -72,16 +72,23 @@ export function mergeSessions(live, saved, includeArchived = false) {
     .filter((s) => includeArchived || !s.archived)
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || time(b) - time(a));
 }
-export async function pickWorkspace(app) {
+export function compactPath(path, home) {
+  return path === home ? '~' : path.startsWith(home + '/') ? '~' + path.slice(home.length) : path;
+}
+
+export async function pickWorkspace(app, setup) {
   const { ui, link } = app;
-  const cursor = {};
+  const cursor = setup?.cursor ?? {};
   for (;;) {
     const { recent, pins, base } = await link.call({ op: 'preferences' });
-    const rows = [...new Set([...pins, ...recent, link.info.home])].map((p) =>
-      option(pins.includes(p) ? '★ ' + p : p, p, p === base ? 'Default' : ''),
-    );
+    const rows = [...new Set([...pins, ...recent, base, link.info.home].filter(Boolean))].map(p => {
+      const label = setup ? compactPath(p, link.info.home) : p;
+      const hint = p === base ? 'Default' : setup && p === recent[0] ? 'Most recent' : '';
+      return option((pins.includes(p) ? '★ ' : '') + label, p, hint);
+    });
+    if (setup) cursor.selected ??= Math.max(0, rows.findIndex(r => r.value === (base || recent[0])));
     const selected = await ui.menu(
-      'Workspace · ' + app.host,
+      setup ? 'New chat · Workspace' : 'Workspace · ' + app.host,
       grouped(
         rows,
         [
@@ -89,9 +96,17 @@ export async function pickWorkspace(app) {
           option('Enter a path', ':manual'),
           option('Use shell directory', link.info.shell, link.info.shell),
         ],
-        [option('Pin / unpin', ':pin'), option('Set default', ':base')],
+        setup ? [] : [option('Pin / unpin', ':pin'), option('Set default', ':base')],
       ),
       async (pick) => {
+        if (pick.shortcut) {
+          const folder = pick.value;
+          if (!folder.startsWith(':')) {
+            link.preferences = await link.call({ op: 'preferences', changes: pick.shortcut === 'p'
+              ? { folder, pinned: !pins.includes(folder) } : { base: base === folder ? null : folder } });
+          }
+          return;
+        }
         if (pick === ':browse') return browse(app, true);
         if (pick === ':manual') return app.path(await ui.prompt('Workspace path', '~/', { complete: true }));
         if (pick === ':base' || pick === ':pin') {
@@ -105,8 +120,10 @@ export async function pickWorkspace(app) {
         }
         return app.path(pick);
       },
-      '',
+      setup?.detail ?? '',
       cursor,
+      setup && { folderShortcuts: true, chatStep: 1, detailDivider: true, placeholder: 'Filter folders',
+        hint: 'j/k move   Enter next   Esc cancel   / filter   p pin   d default' },
     );
     if (selected) return selected;
   }

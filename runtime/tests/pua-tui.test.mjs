@@ -1467,6 +1467,31 @@ test('weekly allowance uses only the seven-day window and expires without invent
   assert.equal(limits([{ name: 'seven_day', utilization: 1, resetsAt: Date.now() - 1 }]), undefined);
 });
 
+test('slash images survive refusal and open the native panel without leaving an outbox row', async () => {
+  const frames = [], calls = [];
+  const app = new App(v => frames.push(v));
+  app.link = { alias:'box', call:async request => { calls.push(request); return {closed:true}; } };
+  app.agent = 'codex';
+  app.caps = { images:imageLimits() };
+  app.key = 'chat';
+  app.addImage('one',Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'));
+  const imageIds = [frames[0].attachImage.id];
+  app.call = async (op, {input}) => {
+    assert.equal(op, 'submit');
+    assert.equal(input.images.length, 1);
+    return input.text === '/model' ? {accepted:false,reason:'Text only'} :
+      {accepted:true,command:true,panel:{command:'btw',ticket:'t'}};
+  };
+  await app.input({ticket:1,text:'/model',imageIds});
+  assert.ok(frames.some(f => f.rejected === 1));
+  assert.equal(app.images.get(app.id).length, 1);
+  await app.input({ticket:2,text:'/btw inspect',imageIds});
+  assert.ok(frames.some(f => f.accepted === 2));
+  assert.equal(calls[0].command, 'btw');
+  assert.equal(app.log.outbox.size, 0);
+  assert.ok(!app.images.get(app.id)?.length);
+});
+
 test('deleting or reordering image marks changes the actual submit payload', async () => {
   const frames = [];
   const app = new App((v) => frames.push(v));

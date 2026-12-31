@@ -92,9 +92,9 @@ export class InteractionPanels {
     this.#pending.set(task.ticket, task);
   }
 
-  open(command, plugin, args) {
+  open(command, plugin, args, images) {
     const ticket = randomUUID();
-    this.#keep({ command, ticket, plugin, args, abort: new AbortController() });
+    this.#keep({ command, ticket, plugin, args, images, abort: new AbortController() });
     return { command, ticket, instanceId: this.#live.instanceId };
   }
 
@@ -136,8 +136,10 @@ export class InteractionPanels {
     try {
       const { session, backendId } = this.#live;
       const context = { args: task.args, backendId, sessionId: session.ref.sessionId, cwd: session.cwd, signal: AbortSignal.any([this.#stop.signal, task.abort.signal]) };
+      if (task.images?.length) context.images = task.images;
       const result = action === undefined ? await plugin.open(context)
         : await plugin.action({ ...context, state: task.state, action, values: fields });
+      task.images = undefined;
       if (this.#pending.get(ticket) !== task) throw stale();
       if (result?.closed === true) {
         this.#release(task);

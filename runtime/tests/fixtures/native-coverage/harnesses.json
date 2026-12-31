@@ -44,6 +44,7 @@
       "event.plan",
       "event.review.start",
       "event.review.result",
+      "goalImages",
       "panels",
       "mcpTables",
       "mcpRemove",

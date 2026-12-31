@@ -7,8 +7,10 @@ import { sharedCodex, daemonEnv } from '../../codex-runtime.js';
 import { inspectCodex } from '../../codex-maintenance.js';
 import { codexHistory, codexImage, codexPreview } from '../../codex-preview.js';
 import { catalog } from './plugins.js';
+import { goalImages } from './goal-images.js';
 
 export const policy = {
+  goalImages,
   fullAccess: { id: 'full-access', description: 'Disable sandbox and approvals' },
   panels,
   queueOwner: 'adapter',

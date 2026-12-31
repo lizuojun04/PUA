@@ -91,6 +91,58 @@ test('Kimi hands off idle sessions to KAP and resumes the same ACP history', {
   assert.deepEqual((await hub.sessions('kimi')).map(s => s.title).sort(),['A title','my branch']);
 });
 
+for (const [backendId, bin, command] of [['opencode',process.env.OPENCODE_TEST_BIN,'look'],['kimi',process.env.KIMI_TEST_BIN,'write-goal']])
+test(backendId + ' /' + command + ' retains the picture and streams the reply to the same ACP turn', {
+  skip:!bin, timeout:60000,
+}, async t => {
+  const requests = [];
+  const server = createServer(async (req,res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    requests.push(JSON.parse(body));
+    res.writeHead(200,{'content-type':'text/event-stream'});
+    for (const [delta,finish_reason] of [[{role:'assistant',content:'image reply'},null],[{},'stop']])
+      res.write('data: '+JSON.stringify({id:'a',object:'chat.completion.chunk',created:1,model:'vision',
+        choices:[{index:0,delta,finish_reason}]})+'\n\n');
+    res.end('data: [DONE]\n\n');
+  }).listen(0,'127.0.0.1');
+  t.after(() => server.close());
+  await once(server,'listening');
+  const baseURL = 'http://127.0.0.1:'+server.address().port+'/v1';
+  const {hub,home} = await isolated(t,bin,backendId === 'kimi' ? {
+    KIMI_MODEL_PROVIDER_TYPE:'openai', KIMI_MODEL_NAME:'vision', KIMI_MODEL_API_KEY:'fixture',
+    KIMI_MODEL_CAPABILITIES:'image_in', KIMI_MODEL_BASE_URL:baseURL,
+  } : {
+    OPENCODE_DISABLE_AUTOUPDATE:'true', OPENCODE_DISABLE_MODELS_FETCH:'true',
+    OPENCODE_CONFIG_CONTENT: JSON.stringify({
+      model:'mock/vision', enabled_providers:['mock'], command:{look:{template:'Inspect $ARGUMENTS'}},
+      provider:{mock:{npm:'@ai-sdk/openai-compatible',options:{baseURL,apiKey:'fixture'},
+        models:{vision:{name:'Vision',attachment:true,modalities:{input:['text','image'],output:['text']}}}}},
+    }),
+  });
+  const key = await hub.start({backendId,target:{kind:'create',cwd:home}});
+  for (let i=0;i<40 && !(await hub.capabilities(key)).commands.some(c => c.name===command);i++) await wait(50);
+  const events = [], end = Promise.withResolvers();
+  hub.attach(key,frame => {
+    events.push(...(frame.events ?? []));
+    if (frame.events?.some(event => event.type === 'turn.end')) end.resolve();
+  });
+  const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQrgDAAxOwIE7x6DkQAAAABJRU5ErkJggg==';
+  const images = [{mediaType:'image/png',base64}];
+  if (backendId === 'kimi') {
+    const rejected = await hub.submit(key,{text:'/status',clientMessageId:'no-image',images});
+    assert.equal(rejected.code,'command-input');
+  }
+  const text = backendId === 'kimi' ? '/write-goal Inspect this' : '/look this';
+  const reply = await hub.submit(key,{text,clientMessageId:'picture',images});
+  assert.ok(reply.accepted,reply.reason);
+  await end.promise;
+  assert.equal(events.filter(e => e.type === 'turn.start').length, 1);
+  assert.ok(requests.some(({messages}) => messages.some(row => row.role === 'user' &&
+    JSON.stringify(row.content).includes('Inspect this') && JSON.stringify(row.content).includes(base64))), JSON.stringify(events).slice(-750));
+  assert.ok(events.some(e => e.type==='assistant.message' && JSON.stringify(e).includes('image reply')),JSON.stringify(events).slice(-750));
+});
+
 test('OpenCode uses its ACP process for native HTTP session management', {
   skip:!process.env.OPENCODE_TEST_BIN, timeout:60000,
 }, async t => {

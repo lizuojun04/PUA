@@ -345,7 +345,6 @@ impl State {
                 "host" => (Some("".fg(palette::SAPPHIRE)), Some(palette::SAPPHIRE)),
                 "hive" => (Some("".fg(palette::MINT)), None),
                 "menu" => (Some("".fg(palette::AQUA)), None),
-                "workspace" => (Some("".fg(palette::MINT)), None),
                 "new" => (Some("".fg(accent)), None),
                 "resume" => (Some("".fg(palette::SAPPHIRE)), None),
                 "archives" => (Some("".fg(palette::SUBTEXT0)), None),
@@ -401,7 +400,7 @@ impl State {
                 .filter(|&i| {
                     let action = &self.recent[i]["value"]["action"];
                     (action == "agent" && self.recent[i - 1]["value"]["action"] != "agent")
-                        || action == "workspace"
+                        || action == "new"
                         || action == "resume"
                 })
                 .collect();

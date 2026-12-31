@@ -654,6 +654,14 @@ test('model picker marks the Host model by id even with an effort action and an 
   assert.equal(current().rows[1].detail, '');
   assert.equal(current().rows[2].detail, 'Coding');
   await choose('  First');
+  assert.equal(current().title, 'model');
+  assert.equal(current().rows[current().selected].label, '✓ First');
+  await choose('  Thinking effort');
+  assert.equal(current().title, 'effort');
+  await back();
+  assert.equal(current().title, 'model');
+  await choose('  Thinking effort');
+  await choose(' High');
   await run;
   assert.equal(model, 'first');
   model = 'unlisted';
@@ -662,6 +670,63 @@ test('model picker marks the Host model by id even with an effort action and an 
   assert.equal(current().detail, 'Current model: unlisted');
   assert.ok(current().rows.every(r => !r.label.includes('✓')));
   await Promise.all([assert.rejects(again, e => e === cancel), back()]);
+});
+
+for (const via of ['new', '/new']) test(via + ' keeps the previous chat until workspace, model and model-specific effort are confirmed', async () => {
+  const calls = [];
+  let model = 'first';
+  const caps = () => ({
+    models: { current: model, options: ['first', 'second'] },
+    effort: { current: 'low', levels: ['low', model === 'first' ? 'medium' : 'high'] },
+  });
+  const { app, current, choose, answer, back } = fixture(async m => {
+    calls.push(m);
+    switch (m.op) {
+      case 'preferences': return { pins: ['/pinned'], recent: ['/home/me/src'] };
+      case 'path': return m.cwd;
+      case 'open': return { key: 'candidate', cwd: m.target.cwd, instanceId: 'v', capabilities: caps() };
+      case 'model': model = m.model; return {};
+      case 'capabilities': return caps();
+      case 'effort': case 'release-idle': return {};
+      default: throw Error(m.op);
+    }
+  });
+  app.link.info = { home: '/home/me', shell: '/tmp' };
+  app.key = 'prior';
+  app.open = async target => { app.key = target.key; };
+  app.header = () => {};
+  const start = () => app.input(via === 'new' ? { action: 'quick', name: via } : { text: via, ticket: 1 });
+  let run = start();
+  await tick();
+  assert.equal(current().chatStep, 1);
+  assert.equal(current().selected, 1);
+  await answer({ index: 1, shortcut: 'p' });
+  assert.deepEqual(calls.at(-2).changes, { folder: '/home/me/src', pinned: true });
+  await choose('~/src');
+  assert.equal(current().chatStep, 2);
+  await choose('  second');
+  assert.equal(current().chatStep, 3);
+  assert.ok(current().rows.some(r => r.label === '  High'));
+  assert.equal(app.key, 'prior');
+  await back();
+  assert.equal(current().rows[current().selected].label, '✓ second');
+  await back();
+  await choose('~/src');
+  assert.equal(calls.filter(c => c.op === 'open').length, 1);
+  await back();
+  await back();
+  await run;
+  assert.equal(app.key, 'prior');
+  assert.deepEqual(calls.at(-1), { op: 'release-idle', key: 'candidate', instanceId: 'v', ifUnused: true });
+  run = start();
+  await tick();
+  await choose('~/src');
+  await choose('✓ second');
+  await choose('  High');
+  await run;
+  assert.equal(app.key, 'candidate');
+  assert.deepEqual(calls.at(-1), { op: 'effort', key: 'candidate', effort: 'high' });
+  assert.equal(calls.some(c => c.op === 'submit'), false);
 });
 
 test('first install menu keeps latest, verified and user selected versions separate', async () => {

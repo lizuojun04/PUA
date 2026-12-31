@@ -785,6 +785,12 @@ impl State {
             && !ctrl
         {
             k.code = match k.code {
+                Char(c @ ('p' | 'd')) if m.data["folderShortcuts"] == true => {
+                    if let Some(&index) = m.matches.get(m.select) {
+                        self.out.push(json!({"id":m.data["id"],"index":index,"shortcut":c,"filter":m.edit.text}));
+                    }
+                    return;
+                }
                 Char('v') if m.data["hive"].is_object() => {
                     self.out
                         .push(json!({"action":"hiveLayout", "menu":m.data["id"]}));

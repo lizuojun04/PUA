@@ -129,7 +129,21 @@ const hook = registerHooks({
     const loaded = next(url, context);
     if (url !== entry) return loaded;
     hook.deregister();
-    const source = loaded.source.toString();
+    const skillsOnly = new URL(import.meta.url).searchParams.has('skills');
+    const skill = 'if (intent.kind === "skill") return this.driveSkillActivation(intent.skillName, intent.args);';
+    const source = loaded.source.toString().replace(skill, `
+      if (intent.kind === "skill" && blocks.some(block => block.type === "image")) {
+        const input = await this.preparePromptContent(blocks);
+        if (!input) return { stopReason: "cancelled" };
+        this.assertNoActiveTurn();
+        const promptId = randomUUID();
+        const launch = () => this.agent.promptWithSkills({
+          input, promptId, skills: [{ name: intent.skillName, args: intent.args }]
+        });
+        return ${skillsOnly ? 'this.driveLaunch(launch())' : 'this.driveLaunch(promptId, launch)'};
+      }
+      ${skill}`);
+    if (skillsOnly) return { ...loaded, source };
     const marker = 'resolveServer(server);';
     if (!source.includes(marker) || !source.includes('IAgentGoalService')) return loaded;
     globalThis[Symbol.for(channel)] = connect;

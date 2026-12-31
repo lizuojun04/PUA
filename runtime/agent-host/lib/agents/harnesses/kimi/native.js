@@ -15,9 +15,13 @@ export function nativeSession() {
     const manifest = join(dirname(entry), '..', 'package.json');
     if (!existsSync(manifest)) return launch;
     const { name, version } = JSON.parse(readFileSync(manifest, 'utf8'));
-    if (name !== '@moonshot-ai/kimi-code' || version !== '2.11.1') return launch;
-    const loader = new URL('./services.js', import.meta.url).href;
-    return { ...launch, command: process.execPath, args: ['--import', loader, entry, ...launch.args], ipc(proc) {
+    if (name !== '@moonshot-ai/kimi-code' || !['2.10.1', '2.11.1'].includes(version)) return launch;
+    const loader = new URL('./services.js', import.meta.url);
+    if (version === '2.10.1') {
+      loader.search = 'skills';
+      return { ...launch, command: process.execPath, args: ['--import', loader.href, entry, ...launch.args] };
+    }
+    return { ...launch, command: process.execPath, args: ['--import', loader.href, entry, ...launch.args], ipc(proc) {
       ready = false;
       child = proc;
       proc.on('message', ({ channel, id, error, result }) => {

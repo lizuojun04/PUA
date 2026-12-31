@@ -83,7 +83,9 @@ export function withLaunchOptions(bundle) {
           return deps.submit(input, placement, wire);
         }`, '        default: return void 0;'],
     ['      switch (name) {\n        case "review": {',
-      `      const tier = (await deps.serviceTiers()).find(t => t.name === name);
+      `      if (input.images?.length && (name !== "plan" || args.trim() === "off"))
+        return { accepted: false, reason: "/" + name + " does not accept images with these arguments.", dropped: true, command: true };
+      const tier = (await deps.serviceTiers()).find(t => t.name === name);
       if (tier) {
         if (deps.busy()) return { accepted: false, reason: codexText("codex-command-idle"), dropped: true, command: true };
         const value = args.trim().toLowerCase();
@@ -96,6 +98,7 @@ export function withLaunchOptions(bundle) {
       }
       switch (name) {
         case "review": {`],
+    ['          if (prompt.trim() === "") {\n            claim(input);', '          if (prompt.trim() === "" && !input.images?.length) {\n            claim(input);'],
     ['    capability: { list },\n    changed,', '    capability: { list, refresh: () => { skills = void 0; return list(); } },\n    changed,'],
     ['args: ["app-server", ...launch.args]', 'args: [...host.launchArgs ?? [], "app-server", ...launch.args]'],
     ['function probeCodexVersion(executable, env = process.env) {',

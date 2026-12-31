@@ -1,6 +1,53 @@
 import { sessionManagement } from './management.js';
 import { action, panel, select, text } from '../../session-panels.js';
 
+// https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/acp/service.ts#L545-L564
+export function imageCommands() {
+  let receive;
+  return {
+    observe(update) {
+      if (update?.sessionUpdate === 'agent_message_chunk') receive?.(update.messageId, update.content.text);
+    },
+    submit(context, blocks) {
+      return imageCommand(context, blocks, handler => { receive = handler; });
+    },
+  };
+}
+
+function imageCommand(context, blocks, listen) {
+  if (!blocks.some(block => block.type === 'image')) return;
+  const text = blocks.filter(block => block.type === 'text').map(block => block.text).join('').trim();
+  const [name, ...args] = text.split(/\s+/);
+  if (!name.startsWith('/') || !context.commands().some(item => item.name === name.slice(1))) return;
+  const { service, sessionId, cwd } = context;
+  if (!service) return Promise.reject(new Error('Image commands require the OpenCode session service.'));
+  const parts = blocks.filter(block => block.type === 'image').map(({ mimeType, data }) =>
+    ({ type: 'file', mime: mimeType, url: 'data:' + mimeType + ';base64,' + data }));
+  const path = '/session/' + encodeURIComponent(sessionId) + '/command?directory=' + encodeURIComponent(cwd);
+  // HTTP can finish before ACP emits the last text delta for the same reply.
+  const seen = new Map();
+  const ready = Promise.withResolvers();
+  let last;
+  listen((id, text) => {
+    if (!text) return;
+    seen.set(id, (seen.get(id) ?? 0) + text.length);
+    if (last?.id === id && seen.get(id) >= last.length) ready.resolve();
+  });
+  return service.call(path, {
+    command: name.slice(1), arguments: args.join(' '), parts,
+    model: context.agentModel(), variant: context.agentEffort(), agent: context.agentModes()?.current(),
+  }).then(async ({ info, parts }) => {
+    if (info.error) throw new Error(info.error.data?.message || info.error.name);
+    const length = parts.filter(p => p.type === 'text' && !p.ignored && !p.synthetic).reduce((n,p) => n + p.text.length, 0);
+    if (length > (seen.get(info.id) ?? 0)) {
+      last = { id: info.id, length };
+      const timer = setTimeout(() => ready.reject(new Error('OpenCode did not deliver the command reply over ACP.')), 10000);
+      try { await ready.promise; } finally { clearTimeout(timer); }
+    }
+    return { stopReason: 'end_turn' };
+  }).finally(() => listen(undefined));
+}
+
 export function controls(service, id, emit, whileIdle) {
   const path = '/session/' + encodeURIComponent(id);
   const request = (suffix, body, method, signal) => service.call(path + suffix, body,

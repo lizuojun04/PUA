@@ -12,6 +12,9 @@ import { policy as codex } from '../agent-host/lib/agents/harnesses/codex/adapte
 import { policy as claude } from '../agent-host/lib/agents/harnesses/claude/adapter.js';
 import { CommandRegistry } from '../agent-host/lib/agents/command-registry.js';
 
+const image = { mediaType: 'image/png', bytes: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQrgDAAxOwIE7x6DkQAAAABJRU5ErkJggg==','base64') };
+const images = [{ id: 'i', mediaType: image.mediaType, read: async () => image.bytes }];
+
 async function fixture(t, handle) {
   const cwd = await mkdtemp(join(tmpdir(), 'pua-native-'));
   const server = createServer(handle).listen(0, '127.0.0.1');
@@ -61,7 +64,7 @@ wire_api="responses"
     await api.call('thread/inject_items',{threadId:api.threadId,items:[
       {type:'message',role:'user',content:[{type:'input_text',text:'PARENT'}]},
     ]});
-    const {panel} = await registry.dispatch({text:'/btw FIRST'});
+    const {panel} = await registry.dispatch({text:'/btw FIRST', images:[{}]}, [image]);
     async function poll(view) {
       for (let i=0; i<100 && view.schema.actions.some(a=>a.id==='refresh'); i++) {
         await wait(50);
@@ -72,6 +75,7 @@ wire_api="responses"
     const one = await poll(await registry.panel(panel));
     assert.match(requests[0], /Side conversation boundary\./);
     assert.match(requests[0], /PARENT/);
+    assert.match(requests[0], /data:image\/png;base64,/);
     assert.ok(one.schema.components.some(c => c.text === 'answer1'));
     const two = await poll(await registry.panel({...panel,ticket:one.ticket,action:'ask',values:{prompt:'SECOND'}}));
     assert.match(requests[1], /FIRST/);
@@ -80,6 +84,19 @@ wire_api="responses"
     await registry.panel({...panel,ticket:two.ticket,close:true});
     const result = await api.call('thread/read',{threadId:api.threadId,includeTurns:true});
     assert.doesNotMatch(JSON.stringify(result.thread.turns), /FIRST|SECOND|answer1|answer2/);
+    for (const text of ['/diff', '/review', '/usage', '/plan off']) {
+      const receipt = await session.submit({ clientMessageId: crypto.randomUUID(), text, images }, 'turn');
+      assert.equal(receipt.accepted, false, text);
+      assert.match(receipt.reason, /does not accept images/);
+    }
+    for (const text of ['/plan', '/plan 按图设计']) {
+      const count = requests.length;
+      const receipt = await session.submit({ clientMessageId: crypto.randomUUID(), text, images }, 'turn');
+      assert.equal(receipt.accepted, true);
+      for (let i = 0; i < 150 && (requests.length === count || session.status !== 'idle'); ++i) await wait(40);
+      assert.equal(requests.length, count + 1);
+      assert.match(requests.at(-1), /data:image\/png;base64,/);
+    }
   } finally {
     registry.close();
     await session.dispose();
@@ -91,8 +108,12 @@ test('Claude CLI and SDK process goal, focus, diagnosis, color and reload in an 
   skip: !process.env.PUA_TEST_CLAUDE_SDK, timeout: 30000,
 }, async t => {
   const calls = [];
-  const { cwd, env, base } = await fixture(t, (req,res) => {
+  const prompts = [];
+  const { cwd, env, base } = await fixture(t, async (req,res) => {
     calls.push(req.url.split('?')[0]);
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    if (req.url.startsWith('/v1/messages?') || req.url === '/v1/messages') prompts.push(JSON.parse(body).messages);
     res.writeHead(400).end();
   });
   const sdk = pathToFileURL(process.env.PUA_TEST_CLAUDE_SDK);
@@ -143,6 +164,15 @@ test('Claude CLI and SDK process goal, focus, diagnosis, color and reload in an 
     assert.deepEqual(await change(goals.get), next);
     assert.equal((await change(goals.clear)).operation,'clear');
     assert.equal((await change(goals.get)).operation,'clear');
+    const attached = async text => {
+      const input = { text, images, clientMessageId: crypto.randomUUID() };
+      assert.equal(await registry.dispatch(input, [image]), undefined);
+      return session.submit(input, 'turn');
+    };
+    assert.match(await turn(() => attached('/goal Look at picture')), /Goal set: Look at picture/);
+    assert.equal((await change(goals.get)).goal.objective, 'Look at picture');
+    assert.ok(prompts.some(messages => messages.some(m => Array.isArray(m.content) &&
+      m.content.some(c => c.type === 'image') && m.content.some(c => c.text?.includes('<command-name>/goal</command-name>')))));
   } finally {
     registry.close();
     await session.dispose();

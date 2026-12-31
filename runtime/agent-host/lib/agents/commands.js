@@ -308,7 +308,7 @@ export function createAgentCommands(hub, {
     async 'release-idle'(message) {
       const key = str(message.key, 1024), instanceId = str(message.instanceId, 128);
       if (!key || !instanceId) throw bad('key and instanceId are required');
-      await hub.releaseIdle(key, instanceId);
+      await hub.releaseIdle(key, instanceId, message.ifUnused === true);
       return {};
     },
     async close(message) {
