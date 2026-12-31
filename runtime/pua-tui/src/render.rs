@@ -261,6 +261,10 @@ impl State {
     fn content(&mut self, f: &mut Frame, r: Rect, accent: Color) {
         let has_sidebar = r != f.area();
         let r = r.inner(Margin::new(2, 0));
+        if self.reading && self.head["session"] == true {
+            self.conversation(f, r, r.height - 1, accent, false);
+            return;
+        }
         self.page = r.height.saturating_sub(6) as usize;
         let h = |k: &str| string(&self.head[k]);
         let busy = h("status") == "Working";
@@ -355,11 +359,8 @@ impl State {
             view
         });
         let edit = paste_view.as_ref().unwrap_or(&self.draft.edit);
-        let input_height = if self.reading {
-            1
-        } else {
-            (edit.layout((r.width - 3) as usize, false).0.len() as u16).clamp(1, r.height / 3)
-        };
+        let input_height =
+            { (edit.layout((r.width - 3) as usize, false).0.len() as u16).clamp(1, r.height / 3) };
         let input = Rect::new(r.x, end - input_height - 1, r.width, input_height);
         line(
             f,
@@ -373,41 +374,39 @@ impl State {
             end - 1,
             Line::from("─".repeat(r.width.into())).dark_gray(),
         );
-        if !self.reading {
-            if edit.text.is_empty() {
-                let shortcut = |key: &'static str| key.fg(palette::AQUA).bold();
-                line(
-                    f,
-                    r,
-                    input.y,
-                    Line::from(vec![
-                        "  Ask anything, ".gray(),
-                        shortcut("@"),
-                        " file, ".gray(),
-                        shortcut("$"),
-                        " skill, ".gray(),
-                        shortcut("!"),
-                        " shell or ".gray(),
-                        shortcut("/"),
-                        " commands".gray(),
-                    ]),
-                );
-            }
-            let cursor = editor(
+        if edit.text.is_empty() {
+            let shortcut = |key: &'static str| key.fg(palette::AQUA).bold();
+            line(
                 f,
-                input,
-                edit,
-                false,
-                "› ",
-                accent,
-                self.panels.focus.is_none() && self.pasting.is_none() && self.interrupt.is_none(),
+                r,
+                input.y,
+                Line::from(vec![
+                    "  Ask anything, ".gray(),
+                    shortcut("@"),
+                    " file, ".gray(),
+                    shortcut("$"),
+                    " skill, ".gray(),
+                    shortcut("!"),
+                    " shell or ".gray(),
+                    shortcut("/"),
+                    " commands".gray(),
+                ]),
             );
-            if let Some(start) = self.pasting {
-                f.render_widget(
-                    crate::attachments::marker(sessions::resume_frame(start).into()),
-                    Rect::new(cursor.x, cursor.y, 1, 1),
-                );
-            }
+        }
+        let cursor = editor(
+            f,
+            input,
+            edit,
+            false,
+            "› ",
+            accent,
+            self.panels.focus.is_none() && self.pasting.is_none() && self.interrupt.is_none(),
+        );
+        if let Some(start) = self.pasting {
+            f.render_widget(
+                crate::attachments::marker(sessions::resume_frame(start).into()),
+                Rect::new(cursor.x, cursor.y, 1, 1),
+            );
         }
         let mut bottom = input.y - 1;
         if !self.reading {
@@ -481,130 +480,7 @@ impl State {
             }
         }
         if self.head["session"] == true {
-            let fixed = usize::from(bottom > 6);
-            let height = (bottom as usize).saturating_sub(fixed);
-            if !showing {
-                self.page = height;
-            }
-            let (len, start) = loop {
-                let len = self.transcript.layout(
-                    &mut self.rows,
-                    self.head["cwd"].as_str().unwrap_or_default(),
-                    r.width.into(),
-                    self.expanded,
-                    busy || self.head["status"] == "Waiting",
-                    &mut self.draft.scroll,
-                );
-                self.max_scroll = len.saturating_sub(height);
-                if height > 0
-                    && let Some(row) = self.reveal_command.take()
-                    && self.draft.scroll.is_none()
-                    && row + 1 == self.rows.len()
-                {
-                    let prior = height >= 5 && row > 0 && self.rows[row - 1].kind == "completion";
-                    let first = row - usize::from(prior);
-                    self.draft.scroll = self
-                        .transcript
-                        .row_start(first)
-                        .filter(|&i| i < self.max_scroll);
-                }
-                let limit = if self.reading {
-                    len.saturating_sub(1)
-                } else {
-                    self.max_scroll
-                };
-                let start = self.draft.scroll.unwrap_or(self.max_scroll).min(limit);
-                if !self.restore_diagrams(start, height) {
-                    break (len, start);
-                }
-            };
-            if fixed > 0 {
-                let title = string(&self.head["title"]);
-                line(
-                    f,
-                    r,
-                    0,
-                    Line::from(vec![
-                        "PUA  ".fg(accent).bold(),
-                        title.bold(),
-                        if self.fetching_history {
-                            "   ↑ Loading earlier messages…".fg(palette::SUBTEXT0)
-                        } else if self.draft.scroll.is_some() {
-                            "   ↑ reading · Esc to follow".fg(palette::READING_HINT)
-                        } else {
-                            "".into()
-                        },
-                    ]),
-                );
-            }
-            self.trim_diagrams(Some(start..start + height));
-            if self.expanded {
-                for (row, _) in self.transcript.visible_rows(start, height) {
-                    let item = &mut self.rows[row];
-                    if let Some(instance) = &item.detail_ref
-                        && !item.detail_requested
-                    {
-                        item.detail_requested = true;
-                        self.out.push(serde_json::json!({
-                            "action": "toolDetail", "draft": self.head["id"],
-                            "row": row, "instance": instance
-                        }));
-                    }
-                }
-            }
-            for (i, index) in (start..len).take(height).enumerate() {
-                self.transcript.paint_line(
-                    f,
-                    Rect::new(r.x, r.y + (fixed + i) as u16, r.width, 1),
-                    &mut self.rows,
-                    index,
-                );
-            }
-            let viewport = Rect::new(r.x, r.y + fixed as u16, r.width, height as u16);
-            self.draw_history_images(f, viewport, start);
-            self.draw_diagrams(f, viewport, start);
-            if self.reading {
-                self.draft.scroll = Some(start);
-                let progress = match self.transcript.block_status() {
-                    Some((index, count)) => format!("Block {index}/{count}"),
-                    None => format!("{}/{}", (start + 1).min(len), len),
-                };
-                let keys = if !self.transcript.has_blocks() && !self.transcript.media.is_empty() {
-                    [
-                        "[/] prompt · Enter actions · c reply · C prompt · i images · m preview · b/f page · q back",
-                        "[/] prompt · Enter actions · m preview · b/f page · q back",
-                        "[/] · Enter · m preview · b/f · q back",
-                        "m preview · q back",
-                    ]
-                } else if !self.transcript.has_blocks() {
-                    [
-                        "[/] prompt · Enter actions · c reply · C prompt · i images · b/f page · q back",
-                        "b/f page · [/] prompt · Enter actions · q back",
-                        "[/] · Enter actions · b/f · q back",
-                        "[/] · Enter · q back",
-                    ]
-                } else if !self.transcript.media.is_empty() {
-                    [
-                        "[/] prompt · Enter actions · c reply · C prompt · i images · {/} block · y code · m preview · b/f page · q back",
-                        "[/] prompt · {/} block · y code · Enter actions · m preview · b/f page · q back",
-                        "[/] · {/} · y code · m preview · b/f page · q back",
-                        "{/} · y code · m preview · q back",
-                    ]
-                } else {
-                    [
-                        "[/] prompt · Enter actions · c reply · C prompt · i images · {/} block · y code · b/f page · q back",
-                        "b/f page · [/] prompt · {/} block · y code · Enter actions · q back",
-                        "[/] · {/} block · y code · b/f page · q back",
-                        "[/] · {/} block · y code · q back",
-                    ]
-                }
-                .into_iter()
-                .find(|keys| progress.len() + 2 + keys.width() <= usize::from(r.width))
-                .unwrap_or("q back");
-                let mut read_bar = vec![progress.fg(accent).bold(), "  ".into()];
-                read_bar.extend(palette::hint_spans(keys));
-                line(f, r, input.y, Line::from(read_bar));
-            }
+            self.conversation(f, r, bottom, accent, showing);
         } else {
             self.max_scroll = 0;
             let mut y = 0;
@@ -676,6 +552,108 @@ impl State {
                 };
                 line(f, r, y, palette::hint_line(text));
             }
+        }
+    }
+
+    fn conversation(&mut self, f: &mut Frame, r: Rect, bottom: u16, accent: Color, showing: bool) {
+        let fixed = usize::from(bottom > 6);
+        let height = (bottom as usize).saturating_sub(fixed);
+        if !showing {
+            self.page = height;
+        }
+        let (len, start) = loop {
+            let len = self.transcript.layout(
+                &mut self.rows,
+                self.head["cwd"].as_str().unwrap_or_default(),
+                r.width.into(),
+                self.expanded,
+                self.head["status"] == "Working" || self.head["status"] == "Waiting",
+                &mut self.draft.scroll,
+            );
+            self.max_scroll = len.saturating_sub(height);
+            if height > 0
+                && let Some(row) = self.reveal_command.take()
+                && self.draft.scroll.is_none()
+                && row + 1 == self.rows.len()
+            {
+                let prior = height >= 5 && row > 0 && self.rows[row - 1].kind == "completion";
+                let first = row - usize::from(prior);
+                self.draft.scroll = self
+                    .transcript
+                    .row_start(first)
+                    .filter(|&i| i < self.max_scroll);
+            }
+            let limit = if self.reading {
+                len.saturating_sub(1)
+            } else {
+                self.max_scroll
+            };
+            let mut start = self.draft.scroll.unwrap_or(self.max_scroll).min(limit);
+            if self.reading && self.transcript.selection.active() && height > 0 {
+                start = self.transcript.selection.scroll(start, height, 0, false);
+            }
+            if !self.restore_diagrams(start, height) {
+                break (len, start);
+            }
+        };
+        if fixed > 0 {
+            let title = string(&self.head["title"]);
+            line(
+                f,
+                r,
+                0,
+                Line::from(vec![
+                    "PUA  ".fg(accent).bold(),
+                    if self.reading && !self.notice.is_empty() {
+                        self.notice.clone().fg(palette::PEACH)
+                    } else {
+                        title.bold()
+                    },
+                    if self.fetching_history {
+                        "   ↑ Loading earlier messages…".fg(palette::SUBTEXT0)
+                    } else if self.draft.scroll.is_some() && !self.reading {
+                        "   ↑ reading · Esc to follow".fg(palette::READING_HINT)
+                    } else {
+                        "".into()
+                    },
+                ]),
+            );
+        }
+        self.trim_diagrams(Some(start..start + height));
+        if self.expanded {
+            for (row, _) in self.transcript.visible_rows(start, height) {
+                let item = &mut self.rows[row];
+                if let Some(instance) = &item.detail_ref
+                    && !item.detail_requested
+                {
+                    item.detail_requested = true;
+                    self.out.push(serde_json::json!({
+                        "action": "toolDetail", "draft": self.head["id"],
+                        "row": row, "instance": instance
+                    }));
+                }
+            }
+        }
+        for (i, index) in (start..len).take(height).enumerate() {
+            self.transcript.paint_line(
+                f,
+                Rect::new(r.x, r.y + (fixed + i) as u16, r.width, 1),
+                &mut self.rows,
+                index,
+            );
+        }
+        let viewport = Rect::new(r.x, r.y + fixed as u16, r.width, height as u16);
+        self.draw_history_images(f, viewport, start);
+        self.draw_diagrams(f, viewport, start);
+        if self.reading {
+            self.draft.scroll = Some(start);
+            self.transcript.selection.paint(f, viewport, start);
+            line(
+                f,
+                r,
+                r.height - 1,
+                self.read_bar(r.width, start, len, accent),
+            );
         }
     }
 

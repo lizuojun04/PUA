@@ -1,3 +1,4 @@
+mod blocks;
 use crate::rich::Row;
 use ratatui::prelude::*;
 use unicode_width::UnicodeWidthStr;
@@ -25,19 +26,6 @@ impl Entry {
         match *self {
             Self::Text(row, _) | Self::ToolGap(row) | Self::Tools { first: row, .. } => row,
         }
-    }
-}
-
-struct Block {
-    id: (usize, usize),
-    source: std::sync::Arc<str>,
-    start: usize,
-    end: usize,
-}
-
-impl Block {
-    fn contains(&self, top: usize) -> bool {
-        (self.start..self.end).contains(&top)
     }
 }
 
@@ -106,9 +94,9 @@ pub struct Transcript {
     live_group: Option<usize>,
     lines: Vec<Entry>,
     prompts: Vec<usize>,
-    blocks: Vec<Block>,
+    pub selection: blocks::Selection,
     pub media: Vec<Media>,
-    selected: Option<usize>,
+
     pub tmux: bool,
 }
 
@@ -121,82 +109,31 @@ impl Transcript {
         self.pin = None;
         self.width = 0;
         self.prompts.clear();
-        self.blocks.clear();
+        self.selection = Default::default();
         self.media.clear();
-        self.clear_block();
-    }
-
-    pub fn has_blocks(&self) -> bool {
-        !self.blocks.is_empty()
-    }
-
-    pub fn clear_block(&mut self) {
-        self.selected = None;
-    }
-
-    pub fn step_block(&mut self, top: usize, next: bool) -> Option<usize> {
-        let index = match (self.selected, next) {
-            (Some(i), true) => i + 1,
-            (Some(i), false) => i.checked_sub(1)?,
-            (None, true) => self.blocks.partition_point(|b| b.end <= top),
-            (None, false) => self
-                .blocks
-                .partition_point(|b| b.start <= top)
-                .checked_sub(1)?,
-        };
-        let start = self.blocks.get(index)?.start;
-        self.selected = Some(index);
-        Some(start)
-    }
-
-    pub fn follow_scroll(&mut self, top: usize) {
-        self.selected = self.selected.filter(|&i| self.blocks[i].contains(top));
-    }
-
-    pub fn copy_target(&self, top: usize, page: usize) -> Result<&str, &'static str> {
-        if let Some(i) = self.selected
-            && self.blocks[i].contains(top)
-        {
-            return Ok(&self.blocks[i].source);
-        }
-        let end = self
-            .prompt(top, true)
-            .unwrap_or(self.lines.len())
-            .min(top + page);
-        let i = self.blocks.partition_point(|b| b.end <= top);
-        if self.blocks.get(i).is_none_or(|b| b.start >= end) {
-            return Err("No visible code block in this reply");
-        }
-        if self.blocks.get(i + 1).is_some_and(|b| b.start < end) {
-            return Err("Select a code block with { or }");
-        }
-        Ok(&self.blocks[i].source)
-    }
-
-    pub fn block_status(&self) -> Option<(usize, usize)> {
-        self.selected.map(|i| (i + 1, self.blocks.len()))
     }
 
     pub fn media_at(&self, top: usize, page: usize) -> Option<usize> {
         if self.media.is_empty() {
             return None;
         }
-        if let Some(selected) = self.selected {
-            let block = &self.blocks[selected];
-            let first = self.media.partition_point(|m| m.row < block.id.0);
-            if let Some(offset) = self.media[first..]
+        if let Some((row, lines)) = self.selection.current() {
+            let row = row + self.prepended;
+            let first = self.media.partition_point(|m| m.row < row);
+            return self.media[first..]
                 .iter()
-                .take_while(|m| m.row == block.id.0)
-                .position(|m| m.start < block.end && m.end > block.start)
-            {
-                return Some(first + offset);
-            }
+                .take_while(|m| m.row == row)
+                .position(|m| m.start < lines.end && m.end > lines.start)
+                .map(|offset| first + offset);
         }
         let split = self.prompts.partition_point(|&p| p <= top);
         let start = self.prompts[..split].last().copied().unwrap_or(0);
         let next = self.prompts.get(split).copied().unwrap_or(self.lines.len());
         // Only the nearest nonempty message on each side can win.
-        let row = self.lines.get(top).map_or(usize::MAX, Entry::row);
+        let row = self
+            .lines
+            .get(top)
+            .map_or(usize::MAX, |e| e.row() + self.prepended);
         let before = self.media.partition_point(|m| m.row < row);
         let after = self.media.partition_point(|m| m.row <= row);
         let first = self.media[..before].last().map_or(before, |m| {
@@ -231,9 +168,18 @@ impl Transcript {
         let end = self.prompts.partition_point(|&line| line <= top);
         let line = *self.prompts[..end].last()?;
         match self.lines[line] {
-            Entry::Text(row, _) => Some(row),
+            Entry::Text(row, _) => Some(row + self.prepended),
             _ => None,
         }
+    }
+
+    // Input can arrive after the rows changed but before the next frame.
+    pub fn selected_row(&self) -> Option<usize> {
+        Some(self.selection.current()?.0 + self.prepended)
+    }
+
+    pub fn copy_selection(&self, rows: &[Row]) -> String {
+        self.selection.copy(&rows[self.prepended..])
     }
 
     pub fn row_start(&self, row: usize) -> Option<usize> {
@@ -277,7 +223,11 @@ impl Transcript {
         reading: &mut Option<usize>,
     ) -> usize {
         if self.width == 0 {
-            self.renderer = self.renderer.clone().with_preview_key("F1 m");
+            self.renderer = self
+                .renderer
+                .clone()
+                .with_preview_key("F1 m")
+                .with_block_map();
         }
         if self.cwd != cwd {
             self.cwd = cwd.to_owned();
@@ -317,22 +267,9 @@ impl Transcript {
             self.lines.truncate(keep);
             self.prompts
                 .truncate(self.prompts.partition_point(|&line| line < keep));
-            let focus = self.selected.take().map(|i| {
-                let b = &self.blocks[i];
-                (
-                    (b.id.0 + added, b.id.1),
-                    reading.unwrap_or(0).saturating_sub(b.start),
-                )
-            });
-            self.blocks
-                .truncate(self.blocks.partition_point(|b| b.id.0 < i));
+            let focus = self.selection.rebuild(i, added);
             self.media
                 .truncate(self.media.partition_point(|m| m.row < i));
-            if let Some((id, _)) = focus
-                && id.0 < i
-            {
-                self.selected = Some(self.blocks.partition_point(|b| b.id < id));
-            }
             while i < rows.len() {
                 if !expanded && rows[i].is_activity() {
                     let first = i;
@@ -408,25 +345,11 @@ impl Transcript {
                 if let Some(doc) = &row.doc {
                     Media::collect(&mut self.media, i, base, doc);
                 }
-                for (n, snippet) in row.snippets().iter().enumerate() {
-                    let start = base + snippet.lines.start;
-                    let end = base + snippet.lines.end;
-                    if let Some((id, offset)) = focus
-                        && id == (i, n)
-                    {
-                        self.selected = Some(self.blocks.len());
-                        *reading = Some((start + offset).min(end - 1));
-                    }
-                    self.blocks.push(Block {
-                        id: (i, n),
-                        source: snippet.source.clone(),
-                        start,
-                        end,
-                    });
-                }
+                self.selection.push(i, row, self.lines.len(), height);
                 self.lines.extend((0..height).map(|j| Entry::Text(i, j)));
                 i += 1;
             }
+            self.selection.finish(self.lines.len(), focus);
         }
         self.pin = reading.and_then(|index| {
             let Entry::Text(i, offset) = *self.lines.get(index)? else {
@@ -462,9 +385,6 @@ impl Transcript {
     pub fn paint_line(&self, f: &mut Frame, area: Rect, rows: &mut [Row], index: usize) {
         if let Entry::Text(i, j) = self.lines[index]
             && let Some(line) = rows[i].content(j)
-            && self
-                .selected
-                .is_none_or(|n| !self.blocks[n].contains(index))
         {
             f.render_widget(line, area);
         } else {
@@ -473,24 +393,7 @@ impl Transcript {
     }
     pub fn line(&self, rows: &mut [Row], index: usize) -> Line<'static> {
         match self.lines[index] {
-            Entry::Text(i, j) => {
-                let mut line = rows[i].transcript_line(self.width, self.expanded, j);
-                if let Some(n) = self.selected
-                    && self.blocks[n].contains(index)
-                {
-                    let block = &self.blocks[n];
-                    if index == block.start || index + 1 == block.end {
-                        line.style.fg = Some(crate::palette::SKY);
-                    } else {
-                        for span in &mut line.spans {
-                            if span.style.fg == Some(crate::palette::OVERLAY1) {
-                                span.style.fg = Some(crate::palette::SKY);
-                            }
-                        }
-                    }
-                }
-                line
-            }
+            Entry::Text(i, j) => rows[i].transcript_line(self.width, self.expanded, j),
             Entry::Tools { first, count } => Row::tool_summary(&rows[first..first + count]),
             Entry::ToolGap(_) => Line::default(),
         }

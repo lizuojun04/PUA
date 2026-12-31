@@ -905,10 +905,10 @@ fn history_keeps_the_panels_styles_and_draft_but_only_expands_tools_on_request()
     press(&mut s, F(4));
     assert!(!s.reading);
     press(&mut s, F(1));
-    assert!(rows(&screen(&mut s, 160, 34)).contains("b/f page"));
+    assert!(rows(&screen(&mut s, 160, 34)).contains("READ"));
     press(&mut s, Char('b'));
     assert!(!rows(&screen(&mut s, 160, 34)).contains("question-49"));
-    press(&mut s, Char('g'));
+    press(&mut s, Home);
     let buf = screen(&mut s, 160, 34);
     let top = rows(&buf);
     for label in [
@@ -1376,7 +1376,7 @@ fn reading_is_local_and_jumps_to_the_top_edge_even_for_the_last_short_turn() {
         press(&mut s, Char(c));
         assert_eq!(s.draft.scroll, Some(top - offset));
     }
-    press(&mut s, Char('g'));
+    press(&mut s, Home);
     for i in 1..10 {
         press(&mut s, Char(']'));
         let text = rows(&screen(&mut s, 110, 20));
@@ -1694,7 +1694,7 @@ fn reader_can_toggle_and_navigate_both_panels_without_losing_its_place() {
     s.event(Event::Paste("saved draft".into()));
     screen(&mut s, 134, 24);
     press(&mut s, F(1));
-    press(&mut s, Char('g'));
+    press(&mut s, Home);
     press(&mut s, Char(']'));
     press(&mut s, F(2));
     assert_eq!(s.panels.focus, Some(Side::Sessions));
@@ -1702,7 +1702,7 @@ fn reader_can_toggle_and_navigate_both_panels_without_losing_its_place() {
     press(&mut s, F(3));
     assert_eq!(s.panels.focus, Some(Side::Details));
     let both = rows(&screen(&mut s, 134, 24));
-    assert!(both.contains("F2 Agents") && both.contains("F3 Details") && both.contains("b/f page"));
+    assert!(both.contains("F2 Agents") && both.contains("F3 Details") && both.contains("READ"));
     assert!(both.lines().nth(2).unwrap().contains("ask-1 "));
     press(&mut s, Tab);
     assert_eq!(s.panels.focus, Some(Side::Sessions));
@@ -2727,23 +2727,26 @@ fn prompt_actions_keep_draft_and_replace_lost_images_at_their_original_offsets()
     assert_eq!(s.draft.edit.image_offsets(), vec![3, 3]);
     assert_eq!(s.draft.edit.prompt(), "前后");
     press(&mut s, F(1));
-    press(&mut s, Char('g'));
+    press(&mut s, Home);
     let bar = screen(&mut s, 110, 32);
-    assert!(rows(&bar).contains("c reply · C prompt"));
-    assert_shortcut(&bar, "C prompt");
-    for width in [110, 83, 53, 40, 30, 20] {
-        assert_shortcut(&screen(&mut s, width, 32), "q back");
+    for hint in ["i block", "v visual", "c reply"] {
+        assert_shortcut(&bar, hint);
     }
+    for width in [110, 83, 53, 40, 30, 20] {
+        assert!(rows(&screen(&mut s, width, 32)).contains("READ"));
+    }
+    press(&mut s, Char('v'));
+    press(&mut s, Char('v'));
     for (key, choice) in [
         (Enter, json!(null)),
-        (Char('C'), json!("prompt")),
-        (Char('i'), json!("images")),
+        (Char('y'), json!("prompt")),
+        (Char('m'), json!("images")),
     ] {
         press(&mut s, key);
-        assert_eq!(
-            s.out.pop(),
-            Some(json!({"action":"promptAction","draft":"chat","prompt":0,"choice":choice}))
-        );
+        let event = s.out.pop().unwrap();
+        assert_eq!(event["action"], "promptAction");
+        assert_eq!(event["prompt"], 0);
+        assert_eq!(event["choice"], choice);
     }
     assert!(s.reading);
     assert_eq!(s.draft.edit.prompt(), "前后");
@@ -2831,130 +2834,7 @@ fn folded_history_only_requests_visible_tool_details_once_per_expansion() {
     );
 }
 
-#[test]
-fn block_navigation_follows_prompts_and_copies_unwrapped_source() {
-    let mut s = home();
-    let source = "if ready:\n\tprint('中文 and a long string which wraps at narrow widths')  \n\n";
-    s.receive(json!({"head":{"session":true,"id":"blocks"},"commands":[],"rows":[
-        {"kind":"user","text":"one"},
-        {"kind":"assistant","text":format!("> hello\n\n```python linenums\n{source}```\n\n> ~~~bash\n> echo hi\n> ~~~")},
-        {"kind":"user","text":"two"},
-        {"kind":"assistant","text":"no fenced code, only `inline`"},
-        {"kind":"user","text":"three"},
-        {"kind":"assistant","text":"~~~zsh\nlast\n~~~"}
-    ]})).unwrap();
-    screen(&mut s, 108, 18);
-    press(&mut s, F(1));
-    press(&mut s, Char('{'));
-    let buf = screen(&mut s, 108, 18);
-    assert!(rows(&buf).contains("Block 3/3"));
-    assert_shortcut(&buf, "{/} block");
-    assert_shortcut(&buf, "y code");
-    press(&mut s, Char('y'));
-    assert_eq!(s.out.pop().unwrap()["text"], "last\n");
-    press(&mut s, Char('['));
-    press(&mut s, Char('['));
-    press(&mut s, Char('y'));
-    assert!(
-        s.out.is_empty(),
-        "must not take the visible block from the next reply"
-    );
-    press(&mut s, Char('['));
-    screen(&mut s, 108, 28);
-    press(&mut s, Char('y'));
-    assert!(s.out.is_empty() && s.notice.contains("Select"));
-    press(&mut s, Char('}'));
-    let narrow = screen(&mut s, 34, 18);
-    assert!(rows(&narrow).contains("Block 1/3"));
-    assert_eq!(narrow[(2, 1)].fg, crate::palette::SKY);
-    assert_eq!(narrow[(5, 1)].fg, Color::from_u32(0xffbc03));
-    press(&mut s, Char('y'));
-    assert_eq!(
-        s.out.pop().unwrap(),
-        json!({"action":"copyBlock","draft":"blocks","text":source})
-    );
-    press(&mut s, Char('}'));
-    let buf = screen(&mut s, 88, 20);
-    assert!(rows(&buf).lines().nth(1).unwrap().contains(" bash"));
-    press(&mut s, Char('y'));
-    assert_eq!(s.out.pop().unwrap()["text"], "echo hi\n");
-    press(&mut s, Char('c'));
-    assert_eq!(s.out.pop().unwrap()["prompt"], 0);
-    press(&mut s, Char(']'));
-    press(&mut s, Char(']'));
-    press(&mut s, Char('y'));
-    assert_eq!(s.out.pop().unwrap()["text"], "last\n");
-    press(&mut s, Char('q'));
-    assert!(s.transcript.block_status().is_none());
-}
-
-#[test]
-fn scrolling_drops_offscreen_selection_but_keeps_the_current_tall_block() {
-    let mut s = home();
-    let first = "early\n".repeat(45);
-    s.receive(
-        json!({"head":{"session":true,"id":"scroll"},"commands":[],"rows":[
-            {"kind":"user","text":"earlier prompt"},
-            {"kind":"assistant","text":format!("~~~\n{first}~~~")},
-            {"kind":"user","text":"latest prompt"},
-            {"kind":"assistant","text":"~~~\nlatest\n~~~"}
-        ]}),
-    )
-    .unwrap();
-    screen(&mut s, 82, 16);
-    press(&mut s, F(1));
-    press(&mut s, Char('{'));
-    press(&mut s, PageUp);
-    screen(&mut s, 82, 16);
-    assert!(s.transcript.block_status().is_none());
-    press(&mut s, Char('y'));
-    assert_eq!(s.out.pop().unwrap()["text"], first);
-    press(&mut s, Char('}'));
-    press(&mut s, Char('f'));
-    press(&mut s, Char('d'));
-    assert_eq!(s.transcript.block_status(), Some((1, 2)));
-    press(&mut s, Char('y'));
-    assert_eq!(s.out.pop().unwrap()["text"], first);
-    press(&mut s, End);
-    assert!(s.transcript.block_status().is_none());
-    press(&mut s, Char('{'));
-    press(&mut s, Char('y'));
-    assert_eq!(s.out.pop().unwrap()["text"], "latest\n");
-    s.receive(json!({"head":{"session":true,"id":"another"},"commands":[],"rows":[]}))
-        .unwrap();
-    assert!(s.transcript.block_status().is_none());
-}
-
-#[test]
-fn block_copy_matches_the_painted_frame_during_streaming_and_reflow() {
-    let mut s = home();
-    s.receive(
-        json!({"head":{"session":true,"id":"stream"},"commands":[],"rows":[
-            {"kind":"user","text":"ask"},
-            {"kind":"assistant","text":"~~~bash\necho first"}
-        ]}),
-    )
-    .unwrap();
-    screen(&mut s, 95, 20);
-    press(&mut s, F(1));
-    press(&mut s, Char('}'));
-    let first = screen(&mut s, 95, 20);
-    assert!(rows(&first).contains(" bash"));
-    assert_eq!(first[(5, 1)].fg, Color::from_u32(0x89e051));
-    s.receive(json!({"edits":[[1,{"kind":"assistant","text":"~~~bash\necho second\n~~~"}]]}))
-        .unwrap();
-    press(&mut s, Char('y'));
-    assert_eq!(s.out.pop().unwrap()["text"], "echo first");
-    let second = screen(&mut s, 60, 20);
-    assert!(rows(&second).contains("echo second"));
-    press(&mut s, Char('y'));
-    assert_eq!(s.out.pop().unwrap()["text"], "echo second\n");
-    s.receive(json!({"edits":[[1,{"kind":"assistant","text":"no more code"}]]}))
-        .unwrap();
-    screen(&mut s, 60, 20);
-    press(&mut s, Char('y'));
-    assert!(s.transcript.block_status().is_none() && s.out.is_empty());
-}
+mod reader;
 
 #[test]
 fn online_directory_uses_host_results_and_esc_clears_before_leaving() {
@@ -3078,12 +2958,15 @@ fn older_history_is_requested_once_and_keeps_the_reading_anchor() {
     assert!(page.replace(' ', "").contains("验证历史"), "{page}");
     assert!(!page.contains("\ncomplete"));
     assert_eq!(s.transcript.prompt_row(s.draft.scroll.unwrap()), Some(0));
-    press(&mut s, Char('C'));
+    press(&mut s, Char('v'));
+    press(&mut s, Char('y'));
     assert!(
         s.out
             .iter()
             .any(|m| m["action"] == "promptAction" && m["prompt"] == 0)
     );
+    press(&mut s, F(1));
+    press(&mut s, F(1));
     press(&mut s, Home);
     assert_eq!(
         s.out

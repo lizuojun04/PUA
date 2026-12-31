@@ -3,7 +3,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 pub use pt_render::layout::{
     Lines, clean, code, framed_block, half_blocks, text_tables, wrap, wrap_indented,
 };
-use pt_render::{Diagram, Document, Renderer, Snippet};
+use pt_render::{Diagram, Document, Renderer};
 use ratatui::{prelude::*, style::Stylize};
 use serde::Deserialize;
 #[cfg(test)]
@@ -156,9 +156,6 @@ impl Row {
 
     pub fn diagrams(&self) -> &[Diagram] {
         self.doc.as_deref().map_or(&[], Document::media)
-    }
-    pub fn snippets(&self) -> &[Snippet] {
-        self.doc.as_deref().map_or(&[], Document::snippets)
     }
     pub fn prefix(&self) -> usize {
         self.prefix

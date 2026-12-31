@@ -162,6 +162,7 @@ pub struct State {
     pub max_scroll: usize,
     pub expanded: bool,
     pub reading: bool,
+    pub read_keys: crate::reading::Prefix,
     pub reveal_command: Option<usize>,
     pub notice: String,
     pub placements: Vec<crate::graphics::Placement>,
@@ -248,7 +249,8 @@ impl State {
                 self.visual.reset();
             }
             if !self.head.is_null() && h["id"] != self.head["id"] {
-                self.transcript.clear_block();
+                self.transcript.selection.clear();
+                self.read_keys = Default::default();
                 self.reading = false;
                 self.skill_dismissed = false;
                 let id = string(&self.head["id"]);

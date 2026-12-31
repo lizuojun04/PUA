@@ -885,7 +885,7 @@ export class App extends SessionContext {
       if (event.draft !== this.id) return;
       this.mediaCopy?.abort();
       if (event.action === 'copy') return copyReply(this, event.prompt);
-      const label = event.action === 'copyBlock' ? 'code block' : 'LaTeX';
+      const label = event.selection ? 'selection' : event.action === 'copyBlock' ? 'code block' : 'LaTeX';
       return this.ui.notice(await copyText(this.ui, event.text, label));
     }
     if (event.action === 'stop') return this.stop(event.target).catch((e) => this.ui.notice(e.message));

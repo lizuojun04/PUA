@@ -51,8 +51,10 @@ fn closed_fences_and_graphics_share_order_while_inline_html_stays_in_the_reply()
         .unwrap();
     screen(&mut s, 94, 54);
     assert_eq!(s.transcript.media.len(), 6);
-    press(&mut s, Char('}'));
-    press(&mut s, Char('}'));
+    press(&mut s, Home);
+    for c in "v3j".chars() {
+        press(&mut s, Char(c));
+    }
     press(&mut s, Char('m'));
     assert!(rendered(&mut s, 94).contains("HTML 3/6"));
 }

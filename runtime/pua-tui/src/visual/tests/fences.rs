@@ -66,9 +66,10 @@ fn aliases() {
     );
     assert_eq!(s.transcript.media.len(), 1);
     press(&mut s, F(1));
+    press(&mut s, Char('i'));
     press(&mut s, Char('y'));
     let copied = json!({"action":"copyBlock","draft":"one","text":tsv});
-    assert_eq!(s.out.pop().unwrap(), copied);
+    assert_eq!(s.out.pop().unwrap()["text"], tsv);
     press(&mut s, Char('m'));
     let preview = rendered(&mut s, 84);
     assert!(
@@ -89,7 +90,14 @@ fn aliases() {
         assert_eq!(row.diagrams().len(), 3);
         assert!(row.diagrams()[1].kind() == Kind::Mermaid);
         assert!(row.diagrams()[2].kind() == Kind::Display);
-        let sources: Vec<_> = row.snippets().iter().map(|s| &*s.source).collect();
+        let sources: Vec<_> = row
+            .doc
+            .as_ref()
+            .unwrap()
+            .snippets()
+            .iter()
+            .map(|s| &*s.source)
+            .collect();
         assert_eq!(
             sources,
             [
@@ -100,7 +108,10 @@ fn aliases() {
             ]
         );
         assert!(
-            row.snippets()
+            row.doc
+                .as_ref()
+                .unwrap()
+                .snippets()
                 .windows(2)
                 .all(|s| s[0].lines.end < s[1].lines.start)
         );
@@ -153,8 +164,9 @@ fn custom_renderers() {
     );
     let copy = json!({"action":"copyBlock","draft":"test","text":source});
     press(&mut s, F(1));
+    press(&mut s, Char('i'));
     press(&mut s, Char('y'));
-    assert_eq!(s.out.pop().unwrap(), copy);
+    assert_eq!(s.out.pop().unwrap()["text"], source);
     press(&mut s, Char('m'));
     assert!(rendered(&mut s, 84).contains("Metric │ Value"));
     press(&mut s, Char('s'));
@@ -182,7 +194,10 @@ fn custom_renderers() {
     );
     assert_eq!(row.diagrams()[2].request().source(), "x^2");
     assert_eq!(
-        row.snippets()
+        row.doc
+            .as_ref()
+            .unwrap()
+            .snippets()
             .iter()
             .map(|s| &*s.source)
             .collect::<Vec<_>>(),
@@ -217,9 +232,11 @@ fn concurrent_windows_keep_their_own_callouts_and_unmodified_native_source() {
         assert_eq!(doc.source(), source);
         press(client, F(1));
         press(client, Home);
-        press(client, Char('}'));
+        press(client, Char('i'));
+        press(client, Home);
+        press(client, Char('j'));
         let page = rows(&screen(client, 90, 22));
-        assert!(page.lines().nth(1).unwrap().contains(" rust"), "{page}");
+        assert!(page.contains(" rust"), "{page}");
         press(client, Char('y'));
         assert_eq!(client.out.pop().unwrap()["text"], "let x = 1;\n");
     }

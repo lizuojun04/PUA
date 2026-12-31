@@ -811,15 +811,25 @@ fn code_navigation_uses_final_positions_after_lists_and_diagrams_expand() {
     populate(&mut s, Mode::Kitty, 650, 510);
     screen(&mut s, 90, 30);
     press(&mut s, F(1));
-    press(&mut s, Char('g'));
-    press(&mut s, Char('}'));
+    press(&mut s, Home);
+    for c in "vv2j".chars() {
+        press(&mut s, Char(c));
+    }
     let frame = screen(&mut s, 90, 30);
-    assert!(rows(&frame).lines().nth(1).unwrap().contains("▋ ╭─  rust"));
+    assert!(
+        rows(&frame)
+            .lines()
+            .any(|l| l.starts_with("") && l.contains("▋ ╭─  rust"))
+    );
     press(&mut s, Char('y'));
     assert_eq!(s.out.pop().unwrap()["text"], "let x = 1;\n");
-    press(&mut s, Char('}'));
+    press(&mut s, Char('j'));
     let frame = screen(&mut s, 72, 30);
-    assert!(rows(&frame).lines().nth(1).unwrap().contains("╭─ 󰈙 text"));
+    assert!(
+        rows(&frame)
+            .lines()
+            .any(|l| l.starts_with("") && l.contains("╭─ 󰈙 text"))
+    );
     press(&mut s, Char('y'));
     assert_eq!(s.out.pop().unwrap()["text"], "text\n");
 }
