@@ -14,6 +14,17 @@ import { mkdir, writeFile } from 'node:fs/promises';
 
 const signal = () => new AbortController().signal;
 
+test('Linux connector packages and the bundled Android engine use the same DSH release for shared patches', async () => {
+  const read = name => readFile(new URL(name, import.meta.url), 'utf8');
+  const { dependencies } = JSON.parse(await read('../../tooling/desktop/linux/mcp/package.json'));
+  const { harness } = JSON.parse(await read('../agent-host/lib/agents/harnesses/dsh/plugin.json'));
+  const version = harness.install.packages.find(pkg => pkg.name === '@deepseek-ai/dsh').version;
+  assert.ok((await read('../build-runtime.sh')).includes('DSH_VERSION:-' + version + '}'));
+  for (const name of ['@deepseek-ai/dsh-cli-account', '@deepseek-ai/dsh-mcp-client']) {
+    assert.equal(dependencies[name], version, name);
+  }
+});
+
 function fixture(registry) {
   const accounts = new Map(), cli = new Map(), mcp = new Map(), executed = [];
   registry[Symbol.for('pua.official.cli')] = cli;
