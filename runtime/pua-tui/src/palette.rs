@@ -91,6 +91,8 @@ fn is_key_token(tok: &str, next: Option<&str>) -> bool {
             | "h/l"
             | "hjkl"
             | "p/n"
+            | "p"
+            | "d"
             | "a"
             | "r"
             | "R"

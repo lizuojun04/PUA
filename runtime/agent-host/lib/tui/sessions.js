@@ -82,9 +82,10 @@ export async function pickWorkspace(app, setup) {
   for (;;) {
     const { recent, pins, base } = await link.call({ op: 'preferences' });
     const rows = [...new Set([...pins, ...recent, base, link.info.home].filter(Boolean))].map(p => {
-      const label = setup ? compactPath(p, link.info.home) : p;
-      const hint = p === base ? 'Default' : setup && p === recent[0] ? 'Most recent' : '';
-      return option((pins.includes(p) ? '★ ' : '') + label, p, hint);
+      const pinned = pins.includes(p);
+      if (!setup) return option((pinned ? '★ ' : '') + p, p, p === base ? 'Default' : '');
+      const hint = p === base ? 'Default' : pinned ? 'Pinned' : recent.includes(p) ? 'Recent' : 'Home';
+      return { ...option(compactPath(p, link.info.home), p, hint), chatIcon: pinned ? 'pin' : 'folder' };
     });
     if (setup) cursor.selected ??= Math.max(0, rows.findIndex(r => r.value === (base || recent[0])));
     const selected = await ui.menu(
@@ -92,9 +93,9 @@ export async function pickWorkspace(app, setup) {
       grouped(
         rows,
         [
-          option('Browse directories', ':browse'),
-          option('Enter a path', ':manual'),
-          option('Use shell directory', link.info.shell, link.info.shell),
+          { ...option('Browse directories', ':browse'), chatIcon: 'browse' },
+          { ...option('Enter a path', ':manual'), chatIcon: 'edit' },
+          { ...option('Use shell directory', link.info.shell, setup ? compactPath(link.info.shell, link.info.home) : link.info.shell), chatIcon: 'shell' },
         ],
         setup ? [] : [option('Pin / unpin', ':pin'), option('Set default', ':base')],
       ),
@@ -120,10 +121,10 @@ export async function pickWorkspace(app, setup) {
         }
         return app.path(pick);
       },
-      setup?.detail ?? '',
+      '',
       cursor,
-      setup && { folderShortcuts: true, chatStep: 1, detailDivider: true, placeholder: 'Filter folders',
-        hint: 'j/k move   Enter next   Esc cancel   / filter   p pin   d default' },
+      setup && { folderShortcuts: true, chatStep: 1, chatContext: setup.context, detailDivider: true, placeholder: 'Filter folders',
+        hint: 'j/k move    Enter next    Esc cancel    / filter    p pin    d default' },
     );
     if (selected) return selected;
   }

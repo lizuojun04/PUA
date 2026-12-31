@@ -3,32 +3,32 @@ import { cancel, option } from './ui.js';
 import { effortLabel, english } from './labels.js';
 import { applyChannelEffort } from './channel-effort.js';
 
-function choose(ui, step, detail, options, current) {
+function choose(ui, step, chatContext, options, current, defaultEffort) {
   const model = step === 2;
   const rows = options.map(o => {
     const id = o.id ?? o.model ?? o;
     const label = english(o.label) || english(o.name) || id;
-    return option(model ? label : effortLabel(id, label), id, english(o.description));
+    const description = english(o.description);
+    const detail = id === defaultEffort ? ['Default', description].filter(Boolean).join(' · ') : description;
+    return option(model ? label : effortLabel(id, label), id, detail);
   });
   let selected = rows.findIndex(row => row.value === current);
   if (selected < 0) {
     rows.unshift(option(current || 'Provider default', current));
     selected = 0;
   }
-  rows[selected].label = '✓ ' + rows[selected].label;
-  for (const [i, row] of rows.entries()) if (i !== selected) row.label = '  ' + row.label;
-  return ui.choose(model ? 'New chat · Model' : 'New chat · Effort', rows, detail, {
-    chatStep: step, detailDivider: true, selected, placeholder: model ? 'Filter models' : 'Filter levels',
-    hint: 'j/k move   Enter ' + (model ? 'next' : 'start chat') + '   Esc back   / filter',
+  return ui.choose(model ? 'New chat · Model' : 'New chat · Effort', rows, '', {
+    chatStep: step, chatContext, detailDivider: true, selected, placeholder: model ? 'Filter models' : undefined,
+    hint: model ? 'j/k move    Enter next    Esc back    / filter' : 'j/k move    Enter start chat    Esc back',
   });
 }
 
-async function pickSettings(app, agent, candidate, detail) {
+async function pickSettings(app, agent, candidate, context) {
   const { key } = candidate;
   for (;;) {
     let { models } = candidate.capabilities;
     if (models?.options.length) {
-      const choice = await choose(app.ui, 2, detail, models.options, models.current);
+      const choice = await choose(app.ui, 2, context, models.options, models.current);
       if (choice !== models.current) {
         await app.call('model', { key, model: choice });
         candidate.capabilities = await app.call('capabilities', { key });
@@ -48,8 +48,9 @@ async function pickSettings(app, agent, candidate, detail) {
     }
     if (!levels?.length) return;
     try {
-      const current = effort?.current ?? '';
-      const choice = await choose(app.ui, 3, label ? detail + '  ›  ' + label : detail, levels, current);
+      const defaultEffort = effort?.defaultEffort;
+      const current = effort?.current ?? (levels.some(level => (level.id ?? level) === defaultEffort) ? defaultEffort : '');
+      const choice = await choose(app.ui, 3, { ...context, model: label }, levels, current, defaultEffort);
       if (choice !== current) {
         if (channelId) return { channelId, levels, choice };
         await app.call('effort', { key, effort: choice });
@@ -63,7 +64,7 @@ async function pickSettings(app, agent, candidate, detail) {
 
 export async function startChat(app, backend) {
   const agent = app.agents.find(a => a.id === backend);
-  const detail = '  ' + app.host + ' · ' + agent.label;
+  const context = { host: app.host, agent: agent.label };
   const cursor = {};
   let candidate;
   async function release() {
@@ -74,14 +75,14 @@ export async function startChat(app, backend) {
   }
   try {
     for (;;) {
-      const cwd = await pickWorkspace(app, { detail, cursor });
+      const cwd = await pickWorkspace(app, { context, cursor });
       if (candidate?.cwd !== cwd) {
         await release();
         candidate = await app.call('open', { backend, feed: true, target: { kind: 'create', cwd } });
       }
       let channel;
       try {
-        channel = await pickSettings(app, agent, candidate, detail + '  ›    ' + compactPath(cwd, app.link.info.home));
+        channel = await pickSettings(app, agent, candidate, { ...context, workspace: compactPath(cwd, app.link.info.home) });
       } catch (error) {
         if (error === cancel) continue;
         throw error;

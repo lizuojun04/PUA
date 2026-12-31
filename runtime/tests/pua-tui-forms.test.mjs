@@ -677,7 +677,7 @@ for (const via of ['new', '/new']) test(via + ' keeps the previous chat until wo
   let model = 'first';
   const caps = () => ({
     models: { current: model, options: ['first', 'second'] },
-    effort: { current: 'low', levels: ['low', model === 'first' ? 'medium' : 'high'] },
+    effort: { current: 'low', defaultEffort: 'high', levels: ['low', model === 'first' ? 'medium' : 'high'] },
   });
   const { app, current, choose, answer, back } = fixture(async m => {
     calls.push(m);
@@ -691,7 +691,7 @@ for (const via of ['new', '/new']) test(via + ' keeps the previous chat until wo
       default: throw Error(m.op);
     }
   });
-  app.link.info = { home: '/home/me', shell: '/tmp' };
+  app.link.info = { home: '/home/me', shell: '/home/me/src' };
   app.key = 'prior';
   app.open = async target => { app.key = target.key; };
   app.header = () => {};
@@ -699,17 +699,26 @@ for (const via of ['new', '/new']) test(via + ' keeps the previous chat until wo
   let run = start();
   await tick();
   assert.equal(current().chatStep, 1);
+  const context = { host: 'lab', agent: 'Codex' };
+  assert.deepEqual(current().chatContext, context);
+  assert.deepEqual(current().rows.map(r => [r.chatIcon, r.detail]), [
+    ['pin', 'Pinned'], ['folder', 'Recent'], ['folder', 'Home'],
+    ['browse', ''], ['edit', ''], ['shell', '~/src'],
+  ]);
   assert.equal(current().selected, 1);
   await answer({ index: 1, shortcut: 'p' });
   assert.deepEqual(calls.at(-2).changes, { folder: '/home/me/src', pinned: true });
   await choose('~/src');
   assert.equal(current().chatStep, 2);
-  await choose('  second');
+  assert.deepEqual(current().chatContext, { ...context, workspace: '~/src' });
+  await choose('second');
   assert.equal(current().chatStep, 3);
-  assert.ok(current().rows.some(r => r.label === '  High'));
+  assert.deepEqual(current().chatContext, { ...context, workspace: '~/src', model: 'second' });
+  assert.equal(current().rows[current().selected].label, 'Low');
+  assert.ok(current().rows.some(r => r.label === 'High' && r.detail === 'Default'));
   assert.equal(app.key, 'prior');
   await back();
-  assert.equal(current().rows[current().selected].label, '✓ second');
+  assert.equal(current().rows[current().selected].label, 'second');
   await back();
   await choose('~/src');
   assert.equal(calls.filter(c => c.op === 'open').length, 1);
@@ -721,12 +730,38 @@ for (const via of ['new', '/new']) test(via + ' keeps the previous chat until wo
   run = start();
   await tick();
   await choose('~/src');
-  await choose('✓ second');
-  await choose('  High');
+  await choose('second');
+  await choose('High');
   await run;
   assert.equal(app.key, 'candidate');
   assert.deepEqual(calls.at(-1), { op: 'effort', key: 'candidate', effort: 'high' });
   assert.equal(calls.some(c => c.op === 'submit'), false);
+});
+
+test('new chat follows a reported default without writing an effort override and leaves unknown defaults implicit', async () => {
+  const effort = { current: null, levels: [{ id: 'low' }, { id: 'high' }] };
+  const { app, current, choose } = fixture(async m => {
+    if (m.op === 'preferences') return { pins: [], recent: [] };
+    if (m.op === 'path') return m.cwd;
+    if (m.op === 'open') return { key: 'candidate', cwd: m.target.cwd, capabilities: { effort } };
+    assert.fail(m.op);
+  });
+  app.link.info = { home: '/home/me', shell: '/home/me' };
+  app.header = () => {};
+  app.open = async target => { app.key = target.key; };
+  for (const [defaultEffort, label] of [[undefined, 'Provider default'], ['high', 'High']]) {
+    effort.defaultEffort = defaultEffort;
+    app.key = 'prior';
+    const run = app.input({ action: 'quick', name: 'new' });
+    await tick();
+    await choose('~');
+    const { rows, selected } = current();
+    assert.equal(rows[selected].label, label);
+    assert.equal(rows[selected].detail, defaultEffort ? 'Default' : '');
+    await choose(label);
+    await run;
+    assert.equal(app.key, 'candidate');
+  }
 });
 
 test('first install menu keeps latest, verified and user selected versions separate', async () => {

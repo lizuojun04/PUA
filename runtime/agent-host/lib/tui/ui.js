@@ -70,7 +70,7 @@ export class UI {
     const { index, open, filter, value, shortcut } = await this.ask({
       title,
       detail,
-      rows: extras.hive ? rows : rows.map(({ label, detail, group }) => ({ label, detail, group })),
+      rows: extras.hive ? rows : rows.map(({ label, detail, group, chatIcon }) => ({ label, detail, group, chatIcon })),
       ...position,
       ...extras,
     });

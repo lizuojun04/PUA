@@ -485,6 +485,91 @@ fn menu_keys_cycle_through_visible_items_only() {
 }
 
 #[test]
+fn new_chat_steps_show_progress_context_and_the_visible_choice() {
+    use crate::palette::{GREEN, SKY, TABLE_RULE};
+    let mut state = home();
+    for (step, stage, colors) in [
+        (1, "Workspace", [SKY, TABLE_RULE, TABLE_RULE]),
+        (2, "Model", [GREEN, SKY, TABLE_RULE]),
+        (3, "Effort", [GREEN, GREEN, SKY]),
+    ] {
+        let mut menu = json!({
+            "id":step, "chatStep":step, "title":format!("New chat · {stage}"),
+            "chatContext":{"host":"lab","agent":"Test"}, "detailDivider":true, "selected":1,
+            "rows":[{"label":"~/src","chatIcon":"pin","detail":"Pinned"},
+                    {"label":"~/project","chatIcon":"folder","detail":"Recent"}],
+            "placeholder":"Filter folders","hint":"p pin    d default"
+        });
+        if step >= 2 {
+            menu["chatContext"]["workspace"] = json!("~/project");
+            menu["rows"] = json!([{"label":"One"},{"label":"Two"}]);
+            menu["placeholder"] = json!("Filter models");
+        }
+        if step == 3 {
+            menu["chatContext"]["model"] = json!("Two");
+            menu["rows"] = json!([{"label":"Low"},{"label":"High","detail":"Default"}]);
+            menu["placeholder"] = json!(null);
+            menu["hint"] = json!("j/k move    Enter start chat    Esc back");
+        }
+        state.receive(json!({"menu":menu})).unwrap();
+        let buffer = screen(&mut state, 106, 20);
+        let text = rows(&buffer);
+        let bars: Vec<_> = buffer
+            .content
+            .iter()
+            .filter(|c| c.symbol() == "━")
+            .map(|c| c.fg)
+            .collect();
+        assert_eq!(
+            bars,
+            colors.into_iter().flat_map(|c| [c, c]).collect::<Vec<_>>(),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!("{step}/3")) && text.contains("lab  ·  Test"),
+            "{text}"
+        );
+        match step {
+            1 => {
+                assert!(
+                    text.contains("  ~/src") && text.contains("›   ~/project"),
+                    "{text}"
+                );
+                assert_shortcut(&buffer, "p pin");
+                assert_shortcut(&buffer, "d default");
+            }
+            2 => assert!(
+                text.contains("Filter models") && text.contains("›   Two"),
+                "{text}"
+            ),
+            _ => {
+                assert!(
+                    text.contains("  ~/project   ›   Two") && text.contains("Default"),
+                    "{text}"
+                );
+                assert!(!text.contains('') && text.contains("›   High"), "{text}");
+                assert_shortcut(&buffer, "Enter start chat");
+                press(&mut state, Up);
+                let narrow = rows(&screen(&mut state, 30, 8));
+                assert!(
+                    narrow.contains("Effort")
+                        && narrow.contains("3/3")
+                        && narrow.contains("›   Low"),
+                    "{narrow}"
+                );
+                press(&mut state, Char('/'));
+                press(&mut state, Char('h'));
+                let filtered = rows(&screen(&mut state, 96, 15));
+                assert!(
+                    filtered.contains(" h") && filtered.contains("›   High"),
+                    "{filtered}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn model_menu_keeps_current_marker_and_description_prefix() {
     let mut state = home();
     state.receive(json!({"menu":{"id":1,"title":"Model","selected":1,"rows":[

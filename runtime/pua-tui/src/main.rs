@@ -11,6 +11,7 @@ mod history;
 mod hive;
 mod image_input;
 mod interrupt;
+mod new_chat;
 mod palette;
 mod panel_rows;
 mod panels;

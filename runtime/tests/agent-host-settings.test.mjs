@@ -65,6 +65,23 @@ for (const [name, path] of [['host', '../agent-host/lib/agents/'], ['bridge', '.
     const commands = createAgentCommands(hub);
     return message => runAgentCommand(commands, message);
   };
+  test(`${name}: expose the current model's native effort default independently of a user override`, async t => {
+    const capabilities = {
+      models: { current: () => ({ model: 'm' }), list: async () => [{ id: 'm' }] },
+      effort: {
+        levels: () => [{ id: 'low' }, { id: 'high' }],
+        forModel: ref => ({ defaultEffort: ref.model === 'm' ? 'high' : undefined }),
+        current: () => 'low',
+      },
+    };
+    const { hub } = fixture(t, AgentHub, commandOf, { capabilities });
+    const key = await open(hub);
+    const { effort } = await hub.capabilities(key);
+    assert.equal(effort.defaultEffort, 'high');
+    assert.equal(effort.current, 'low');
+    delete capabilities.effort.forModel;
+    assert.equal(Object.hasOwn((await hub.capabilities(key)).effort, 'defaultEffort'), false);
+  });
   test(`${name}: automatic Host handover requires no readers, work or pending feed attachment`, async t => {
     const { hub, sessions } = fixture(t, AgentHub, commandOf, { status: 'idle' });
     const key = await open(hub);

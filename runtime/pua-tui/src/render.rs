@@ -1,6 +1,6 @@
 use crate::{
     editor::Edit,
-    palette, rich, sessions,
+    new_chat, palette, rich, sessions,
     state::{State, string},
 };
 use ratatui::{prelude::*, widgets::Block};
@@ -728,6 +728,8 @@ impl State {
             a.width.min(96)
         };
         let width = usize::from(w - 4);
+        let step = m.data["chatStep"].as_u64();
+        let hide_search = step == Some(3) && m.vim && m.edit.text.is_empty();
         if m.detail.0 != width {
             let detail = m.data["detail"].as_str().unwrap_or_default();
             let content = if m.data["detailMarkdown"] == true {
@@ -744,7 +746,9 @@ impl State {
             } else {
                 Vec::new()
             };
-            if m.data["detailMarkdown"] == true {
+            if step.is_some() {
+                lines = new_chat::context(&m.data["chatContext"], width, accent);
+            } else if m.data["detailMarkdown"] == true {
                 lines.extend(
                     self.transcript
                         .renderer
@@ -795,7 +799,7 @@ impl State {
         } else if let Some(lines) = &grid {
             (lines.len() + actions + detail.len() + separators + 6).min(32)
         } else {
-            (actions.min(19) + detail.len() + separators + 5).max(7)
+            (actions.min(19) + detail.len() + separators + 5 - usize::from(hide_search)).max(7)
         };
         let h = height.min(usize::from(a.height)) as u16;
         let rect = Rect::new((a.width - w) / 2, (a.height - h) / 2, w, h);
@@ -806,31 +810,21 @@ impl State {
         } else {
             palette::SAPPHIRE
         };
-        let mut block = Block::bordered()
-            .border_type(ratatui::widgets::BorderType::Rounded)
-            .title(Span::styled(
-                format!(" {title} "),
-                Style::new().fg(accent).bold(),
-            ))
-            .border_style(Style::new().fg(border));
-        if let Some(step) = m.data["chatStep"].as_u64() {
-            let mut parts = Vec::new();
-            if w > 47 {
-                for n in 1..=3 {
-                    parts.push(if n <= step {
-                        " ━━".fg(accent)
-                    } else {
-                        " ──".fg(palette::OVERLAY1)
-                    });
-                }
-            }
-            parts.push(format!(" {step}/3 ").fg(accent));
-            block = block.title(Line::from(parts).right_aligned());
-        }
+        let block = if let Some(step) = step {
+            new_chat::frame(&title, step, w, accent)
+        } else {
+            Block::bordered()
+                .border_type(ratatui::widgets::BorderType::Rounded)
+                .title(Span::styled(
+                    format!(" {title} "),
+                    Style::new().fg(accent).bold(),
+                ))
+                .border_style(Style::new().fg(border))
+        };
         f.render_widget(block, rect);
         let r = rect.inner(Margin::new(2, 1));
         self.page = (r.height - 1) as usize;
-        let available = usize::from(r.height - 2);
+        let available = usize::from(r.height - 2 + u16::from(hide_search));
         let reserved = actions.min(4).min(available / 2);
         let detail_divider = detail_divider && available > reserved + 1;
         let text_rows = available - reserved - usize::from(detail_divider);
@@ -931,12 +925,17 @@ impl State {
         for (i, text) in detail.iter().skip(m.scroll).take(info.into()).enumerate() {
             line(f, r, i as u16, text.clone());
         }
+        let rule = if step.is_some() {
+            palette::TABLE_RULE
+        } else {
+            Color::DarkGray
+        };
         if detail_divider {
             line(
                 f,
                 r,
                 info,
-                Line::from("─".repeat(r.width as usize)).dark_gray(),
+                Line::from("─".repeat(r.width as usize)).fg(rule),
             );
             info += 1;
         }
@@ -973,15 +972,6 @@ impl State {
         }
         let input = m.data["input"] == true;
         let height = if input { r.height - info - 1 } else { 1 };
-        editor(
-            f,
-            Rect::new(r.x, r.y + info, r.width, height),
-            &m.edit,
-            m.data["secret"] == true,
-            if input { "› " } else { " " },
-            accent,
-            !m.vim,
-        );
         if m.vim
             && m.edit.text.is_empty()
             && let Some(label) = m.data["placeholder"].as_str()
@@ -995,9 +985,20 @@ impl State {
                     label.to_owned().fg(palette::OVERLAY1),
                 ]),
             );
+        } else if !hide_search {
+            editor(
+                f,
+                Rect::new(r.x, r.y + info, r.width, height),
+                &m.edit,
+                m.data["secret"] == true,
+                if input { "› " } else { " " },
+                accent,
+                !m.vim,
+            );
         }
         if !input {
-            let count = (r.height - info - 2) as usize;
+            let first = info + u16::from(!hide_search);
+            let count = (r.height - first - 1) as usize;
             self.page = count;
             if search && m.data["loading"] == true && rows.is_empty() && count > 0 {
                 return line(f, r, info + 1, Line::from("  Searching…").gray());
@@ -1028,7 +1029,7 @@ impl State {
                 }
                 offset -= 1;
             }
-            let mut y = r.y + info + 1;
+            let mut y = r.y + first;
             for (i, &index) in m.matches.iter().enumerate().skip(offset) {
                 let split = i > offset && divider(i);
                 if y + u16::from(split) >= r.bottom() - 1 {
@@ -1036,7 +1037,7 @@ impl State {
                 }
                 if split {
                     f.render_widget(
-                        "─".repeat(r.width as usize).dark_gray(),
+                        "─".repeat(r.width as usize).fg(rule),
                         Rect::new(r.x, y, r.width, 1),
                     );
                     y += 1;
@@ -1044,15 +1045,19 @@ impl State {
                 let entry = &rows[index];
                 let row = Rect::new(r.x, y, r.width, 1);
                 y += 1;
-                choice(
-                    &self.icons,
-                    f,
-                    row,
-                    (&string(&entry["label"]), &string(&entry["detail"])),
-                    None,
-                    i == m.select,
-                    accent,
-                );
+                if step.is_some() {
+                    new_chat::row(f, row, entry, i == m.select, accent);
+                } else {
+                    choice(
+                        &self.icons,
+                        f,
+                        row,
+                        (&string(&entry["label"]), &string(&entry["detail"])),
+                        None,
+                        i == m.select,
+                        accent,
+                    );
+                }
                 self.hit.push((row, i));
             }
         }

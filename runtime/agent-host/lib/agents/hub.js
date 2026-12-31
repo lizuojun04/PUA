@@ -1954,6 +1954,7 @@ export class AgentHub {
     ]);
     const modes = sessionModes(live);
     const delivery = this.#registry.delivery(live.backendId, capabilities);
+    const model = live.route ? undefined : capabilities.models?.current();
     return {
       ...(live.older && { olderHistory: true }),
       ...(pending && { catalogPending: true }),
@@ -1973,13 +1974,17 @@ export class AgentHub {
       audio: !!capabilities.audio, embeddedContext: !!capabilities.embeddedContext,
       additionalDirectories: !!capabilities.additionalDirectories,
       models: live.route ? { current: live.route.current, options: live.route.options } : capabilities.models === undefined ? null : {
-        current: capabilities.models.current().model,
+        current: model.model,
         options: modelOptions,
       },
       modes,
       configuration: capabilities.configuration?.list(),
       inventorySections: capabilities.inventorySections,
-      effort: capabilities.effort === undefined ? null : { current: capabilities.effort.current() ?? null, levels: capabilities.effort.levels().map(levelOf) },
+      effort: capabilities.effort === undefined ? null : {
+        current: capabilities.effort.current() ?? null,
+        levels: capabilities.effort.levels().map(levelOf),
+        ...optional('defaultEffort', model ? capabilities.effort.forModel?.(model)?.defaultEffort : undefined),
+      },
       ...this.#usage(live),
       commands,
       auth: capabilities.auth === undefined ? null : { login: typeof capabilities.auth.login === 'function' },
