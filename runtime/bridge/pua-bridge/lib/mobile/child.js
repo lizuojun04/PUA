@@ -1,6 +1,7 @@
 import { goalOperation } from '../agents/harnesses/dsh/goals.js';
 import { permissionSnapshot, setPermissionPreset, watchPermissions } from '../agents/harnesses/dsh/permissions.js';
-import { createSessionDeletion } from '../session-deletion.js';
+import { deleteSession } from '../agents/harnesses/dsh/deletion.js';
+import { AgentError } from '../agents/errors.js';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { mcpEntries } from '../agents/dsh-mcp-source.js';
@@ -101,6 +102,13 @@ function sessionDispatcher(ctx, send) {
     if (live.delete(id)) emit(id, status('disposed'));
   });
 
+  ctx.on('workspace/session-stop', async ({ sessionIds }) => {
+    for (const sessionId of sessionIds) {
+      const item = live.get(sessionId);
+      if (item) await item.handle.dispose();
+    }
+  });
+
   function hold(event, kind) {
     ctx.on(event, (request, next) => {
       const { agent, signal, toolName, callId, reason, questions } = request;
@@ -125,7 +133,7 @@ function sessionDispatcher(ctx, send) {
         ] };
         emit(sessionId, status('requires-action'), { type: kind + '.request', request: { requestId, ...detail } });
       });
-    }, true);
+    }, { prepend: true });
   }
   hold('approval/request', 'permission');
   hold('user-questions/request', 'question');
@@ -133,7 +141,7 @@ function sessionDispatcher(ctx, send) {
   async function dispatch(msg) {
     const { sessionId, op } = msg;
     if (op === 'catalog') return [...mcpEntries(ctx).values()].map(row => row.available ? row : { ...row, settings: null });
-    if (op === 'delete') return createSessionDeletion(ctx, {}).remove(sessionId);
+    if (op === 'delete') return deleteSession(ctx, sessionId);
     if (op === 'list') {
       const { items } = await controller().list({}, AbortSignal.timeout(14000));
       return items.filter(row => row.origin !== 'subagent' && (!msg.cwd || row.cwd === msg.cwd)).map(row => ({
@@ -243,7 +251,8 @@ export function mountMobileChild(ctx) {
     if (!msg?.id) return;
     dispatch(msg).then(result => send({ op: 'response', id: msg.id, result }),
       error => {
-        send({ op: 'response', id: msg.id, error: 'dsh-' + msg.op });
+        send({ op: 'response', id: msg.id, error: error instanceof AgentError
+          ? { code: error.code, message: error.message } : 'dsh-' + msg.op });
       });
   }
   process.on('message', receive);

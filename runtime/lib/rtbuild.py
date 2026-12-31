@@ -392,9 +392,6 @@ def dsh_patch_inputs(pins, directory, names, target, version):
         inputs["patches"].append({"name": name,
             "sha256": hashlib.sha256(open(os.path.join(directory, name), "rb").read()).hexdigest(),
             "pins": pins["patches"][name][version]})
-    if "dsh-session-persistence-jsonl.diff" in names:
-        source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "session-deletion", "core.mjs")
-        inputs["sessionDeletionSha256"] = hashlib.sha256(open(source, "rb").read()).hexdigest()
     encoded = json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()
     return inputs, hashlib.sha256(encoded).hexdigest()
 
@@ -494,14 +491,6 @@ def cmd_patch_dsh(args):
             f.write("\n")
         os.replace(pins_path + ".tmp", pins_path)
         print("recorded pins for DSH %s in %s" % (args.dsh_version, pins_path))
-    if "dsh-session-persistence-jsonl.diff" in applied:
-        source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "session-deletion", "core.mjs")
-        target = os.path.join(args.prefix, "node_modules", "@deepseek-ai", "dsh-session-persistence-jsonl", "lib", "pua-deletion.mjs")
-        tmp = target + ".dsh-app-patch"
-        with open(source, "rb") as src, open(tmp, "wb") as dst:
-            dst.write(src.read())
-        os.chmod(tmp, 0o644)
-        os.replace(tmp, target)
     if args.out:
         with open(args.out, "w") as f:
             json.dump(applied, f)

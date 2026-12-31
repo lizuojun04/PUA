@@ -166,7 +166,7 @@ try {
         { id: 'fs-sandbox', config: { cwd: workspace } },
         { id: 'tool-executor-native', disabled: mode !== 'native' },
         { id: 'tool-executor-ptc', disabled: mode !== 'ptc' },
-        { id: 'ptc-runtime', config: { executionMode: 'per-call' } });
+        { id: 'ptc-runtime', config: { executionMode: 'persistent-in-memory' } });
       const patchFile = join(directory, 'test.patch.json');
       await writeFile(patchFile, JSON.stringify(patch));
       const env = Object.fromEntries(['PATH', 'LANG', 'LC_ALL', 'TMPDIR'].filter(key => process.env[key]).map(key => [key, process.env[key]]));

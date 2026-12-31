@@ -144,7 +144,7 @@ test('settings catalog and Remote codecs retain exact minimum encoding through L
   const { ModelController } = await import(pathToFileURL(resolve(prefix,
     'node_modules/@deepseek-ai/dsh-api-settings-controller/lib/index.js')));
   const catalog = await ModelController.prototype.catalog.call({ ctx: {
-    llm: ctx.llm, agentDefaultModel: { currentSelection: () => ({ provider, model: 'claude-opus-5-5' }) },
+    get: name => ctx.get(name), llm: ctx.llm, agentDefaultModel: { currentSelection: () => ({ provider, model: 'claude-opus-5-5' }) },
   } });
   assert.deepEqual(catalog.failures, []);
   const models = catalog.groups.find(group => group.id === provider).models;

@@ -55,32 +55,6 @@ test('a nonempty shared drain includes later input in order without duplicate pe
   assert.equal(f.adapter.requests.length, 0);
 });
 
-test('an existing mutation owner can flush when a cold empty drain gains input outside its lease', { timeout: 20000 }, async t => {
-  const f = await fixture(t), { agent } = await f.create();
-  const writer = f.ctx.sessionPersistence.tracker.writers.get(agent.id);
-  assert.equal(writer.state.materialized, false);
-  const entered = Promise.withResolvers(), release = Promise.withResolvers();
-  f.cleanup.push(() => release.resolve());
-  const owner = f.ctx.sessionPersistence.dshGoDeletion.withMutation(async () => {
-    entered.resolve(); await release.promise;
-    await f.ctx.sessions.flush(agent.session);
-  });
-  const ownerOutcome = owner.then(() => ({ ok: true }), error => ({ error }));
-  await entered.promise;
-  const outside = writer.drainLive();
-  const outsideOutcome = outside.then(() => ({ ok: true }), error => ({ error }));
-  agent.inbox.append('next-turn', message('cold-append-after-empty-drain'));
-  for (let turn = 0; turn < 12 && writer.buffered.length !== 0; turn++) await Promise.resolve();
-  const waiting = { materialized: writer.state.materialized, buffered: writer.buffered.length, shared: !!writer.draining };
-  release.resolve();
-  const outcomes = await Promise.all([ownerOutcome, outsideOutcome]);
-  t.diagnostic(JSON.stringify({ beforeOwnerRelease: waiting, outcomes: outcomes.map(value => value.error?.name ?? 'ok') }));
-  assert.deepEqual(outcomes, [{ ok: true }, { ok: true }]);
-  assert.deepEqual(waiting, { materialized: false, buffered: 1, shared: false });
-  assert.deepEqual(await f.storedEvents(), events(agent));
-  assert.equal(f.adapter.requests.length, 0);
-});
-
 for (const kind of ['error', 'abort']) test(`shared drain preserves the original ${kind} and its buffered input until explicit retry`, async t => {
   const f = await writerFixture(t);
   const failure = Error(`Synthetic ${kind} from the storage boundary`);

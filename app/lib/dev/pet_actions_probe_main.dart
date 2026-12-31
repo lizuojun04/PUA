@@ -238,7 +238,7 @@ class PetActionsProbe {
     );
     handle('session/prompt', (_) => {'ok': true});
     handle(
-      'session/page',
+      'session/events',
       (_) => {
         'ok': true,
         'value': {'records': <Object?>[], 'hasMore': false},

@@ -83,7 +83,8 @@
       "history",
       "usage",
       "invalidateUsage",
-      "launch"
+      "launch",
+      "sessionDeletion"
     ],
     "pi": [
       "piRpc",
@@ -110,7 +111,8 @@
       "account",
       "detectOAuth",
       "modelId",
-      "launch"
+      "launch",
+      "sessionDeletion"
     ],
     "kimi": [
       "kimi acp",
@@ -146,11 +148,12 @@
       "panels",
       "acpExtension",
       "mcpTables",
-      "mcpSources"
+      "mcpSources",
+      "sessionDeletion"
     ],
     "dsh": [
       "dsh --profile acp",
-      "@deepseek-ai/dsh@0.3.0-rc.4",
+      "@deepseek-ai/dsh@0.4.0-rc.2",
       "plugin.list",
       "plugin.install",
       "plugin.uninstall",
@@ -164,7 +167,8 @@
       "summaries",
       "history",
       "acpExtension",
-      "forkAnchor"
+      "forkAnchor",
+      "sessionDeletion"
     ]
   },
   "markers": {
@@ -203,6 +207,7 @@
       "turn_index"
     ],
     "dsh": [
+      "deleteSession",
       "sessionEvent",
       "observeSession",
       "source.data.fork",

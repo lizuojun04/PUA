@@ -566,7 +566,7 @@ class DshClient {
     TurnWindow? turnWindow,
   }) async {
     final value = asMapOrEmpty(
-      await rpc.call('session/page', {
+      await rpc.call('session/events', {
         'request': {
           'address': sessionAddressOf(sessionId),
           'throughSeq': throughSeq,

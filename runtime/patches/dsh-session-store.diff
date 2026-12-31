@@ -1,7 +1,6 @@
 # Reject unknown core append types before sequence assignment and publication; upstream lacks this admission check (session-event-admission.test.mjs).
 # Index repeated developer tool additions within one message; upstream repeats header filter/find scans (developer-header-cost.test.mjs).
-# Session deletion: Fence store entry; upstream cannot observe pending deletion (session-deletion-inbox).
-# Reject unknown core append types before publication and preserve deletion admission.
+# Reject unknown core append types before publication.
 # Resolve repeated developer tool additions by name within one message; keep historical headers and exact errors.
 # Match rc.1 codec head rules before native system writes so readable headless v4 logs stay readable; session-system-head.test.mjs.
 --- a/node_modules/@deepseek-ai/dsh-session-store/lib/index.js
@@ -66,7 +65,7 @@
  			const plans = events.map((event, index) => planSurfaceEvent(this._state, event, SessionSeq(this.baseSeq + this.log.length + index), this.log, this.baseSeq, this.projections, events));
  			return () => {
  				for (const plan of plans) applySurfacePlan(this._state, plan);
-@@ -556,9 +576,27 @@
+@@ -547,9 +567,27 @@
  		} else {
  			const { message, headerSeq } = event.data;
  			const declaredBy = headerSeq === void 0 ? void 0 : headerAt(this.headers, headerSeq);
@@ -95,7 +94,7 @@
  				if (id === void 0) throw new Error(`tool history: missing definition for ${block.toolName}`);
  				return [id];
  			});
-@@ -873,6 +911,7 @@
+@@ -864,6 +902,7 @@
  }
  /** Copy live append inputs before sequence assignment. */
  function snapshotAppend(type, data, opts, subject) {
@@ -103,11 +102,3 @@
  	const surfaceOp = opts?.surfaceOp;
  	const sourceEventSeqs = opts?.sourceEventSeqs;
  	const dataSnapshot = snapshotJsonValue(data);
-@@ -1273,6 +1312,7 @@
- 	}
- 	enter(session) {
- 		const id = session.id;
-+		this.ctx.get("sessionPersistence")?.dshGoDeletion?.assertAdmit(id);
- 		const carrier = scopeTarget(session, scopeOf(this.ctx));
- 		if (this.store.has(id)) throw new Error(`session "${id}" already exists`);
- 		if (attachments.get(session) != null) throw new Error(`session "${id}" is already attached to a store`);

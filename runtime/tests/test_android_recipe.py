@@ -11,7 +11,7 @@ RUNTIME = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("android_recipe", RUNTIME / "lib/android_recipe.py")
 recipe = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(recipe)
-VERSION = "0.3.0-rc.2"
+VERSION = "0.4.0-rc.2"
 
 
 class AndroidRecipe(unittest.TestCase):
@@ -19,12 +19,12 @@ class AndroidRecipe(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.runtime = Path(self.temporary.name)
-        for directory in ("lib", "patches", "bridge", "boot", "direct", "session-deletion"):
+        for directory in ("lib", "patches", "bridge", "boot", "direct"):
             (self.runtime / directory).mkdir(parents=True, exist_ok=True)
         for name in ("lib/rtbuild.py", "lib/android_recipe.py"):
             shutil.copyfile(RUNTIME / name, self.runtime / name)
         (self.runtime / "build-runtime.sh").write_text("build input\n")
-        (self.runtime / "session-deletion/core.mjs").write_text("export const version = 1;\n")
+
         self.names = ["common.diff", "extension.diff"]
         for name in self.names:
             (self.runtime / "patches" / name).write_text("# " + name + "\n")
@@ -75,7 +75,7 @@ class AndroidRecipe(unittest.TestCase):
 
     def test_common_extension_seam_and_helper_changes_rebuild_android(self):
         for name in ("patches/common.diff", "patches/extension.diff",
-                     "session-deletion/core.mjs", "lib/android_recipe.py", "build-runtime.sh"):
+                     "lib/android_recipe.py", "build-runtime.sh"):
             with self.subTest(name=name):
                 before = self.inputs()
                 file = self.runtime / name

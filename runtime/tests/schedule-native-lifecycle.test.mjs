@@ -136,26 +136,3 @@ test('a borrowed controller provider remains alive through real delivery persist
   assert.equal(f.providerClosed(), true);
   assert.equal((await f.schedule.history({ id: task.id, limit: 10 })).records.length, 1);
 });
-
-for (const subject of ['actor', 'target']) test(`a real ${subject} tombstone committed during consent prevents the reviewed task from being saved`, { timeout: 10000 }, async t => {
-  const f = await fixture(t), targetId = f.id + '-target';
-  const targetOwner = await f.ctx.agents.create({ sessionId: targetId, meta: { cwd: f.root },
-    agentOptions: { provider: 'schedule-fixture', model: 'deterministic' } });
-  try {
-    await f.ctx.sessions.flush(f.agent.session);
-    await f.ctx.sessions.flush(targetOwner.agent.session);
-    const q = pending(f), request = f.request(); request.target.sessionId = targetId;
-    const creating = f.schedule.create(request, f.id, signal());
-    const outcome = creating.then(value => ({ value }), error => ({ error }));
-    await awaitQuestion(q, creating);
-    const id = subject === 'actor' ? f.id : targetId;
-    await f.ctx.sessionPersistence.dshGoDeletion.delete(id, {
-      inspectTasks: item => f.schedule.dshGoInspectDeletion(item),
-      dispose: async item => { await (item === f.id ? f.owner : targetOwner).dispose(); },
-    });
-    assert.equal(f.ctx.sessionPersistence.dshGoDeletion.deleted(id), true);
-    q.approve();
-    assert.equal((await outcome).error?.name, 'SessionPersistenceNotFoundError');
-    assert.deepEqual(await f.stored(), []);
-  } finally { await targetOwner.dispose(); }
-});

@@ -317,7 +317,7 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
     const state = lookup(context.agent);
     if (state) {
       state.enabled = context.toolStep
-        ? ctx.tools.registered('mcp__phone__screen', context.agent) !== undefined
+        ? ctx.tools.getRegistration('mcp__phone__screen', context.agent) !== undefined
         : context.toolSet?.view(context.agent).has('mcp__phone__screen') === true;
       if (state.enabled) {
         try {

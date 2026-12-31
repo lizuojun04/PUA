@@ -342,7 +342,7 @@ void main() {
     final connection = DshConnection(Uri.parse('http://127.0.0.1:${server.port}'));
     final carrier = DshHttpCarrier(connection);
     addTearDown(carrier.close);
-    final result = await carrier.call('session/page', const {});
+    final result = await carrier.call('session/events', const {});
     expect(result, isA<RpcOk>());
     expect(((result as RpcOk).value! as Map)['blob'], largeText);
   });

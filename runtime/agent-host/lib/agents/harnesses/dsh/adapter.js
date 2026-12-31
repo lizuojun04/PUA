@@ -1,4 +1,4 @@
-import { controls } from './controls.js';
+import { controls, sessionDeletion } from './controls.js';
 import { replayDsh } from './history.js';
 import { join } from 'node:path';
 import { dshHistory } from '../../dsh-history.js';
@@ -21,6 +21,7 @@ export const policy = {
   ...permissions,
   modeCommand: 'permissions',
   acpExtension: controls,
+  sessionDeletion,
   forkAnchor: (_, reply) => /^\d+$/.test(reply.anchor) ? { seq: Number(reply.anchor) } : { turn: reply.turn },
   nativePlugins: {
     prefix: ['plugin', '--profile', 'acp'],

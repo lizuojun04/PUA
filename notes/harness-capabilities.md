@@ -1,6 +1,6 @@
 # PUA Harness 能力接入核对
 
-8 个 Harness 共 102 项，公共契约 13 项，合计 **115 项，❌ 未完成 14 项，✅ 完成 101 项**。第三节单独记录验证进度，不计入功能统计。
+8 个 Harness 共 102 项，公共契约 13 项，合计 **115 项，❌ 未完成 13 项，✅ 完成 102 项**。第三节单独记录验证进度，不计入功能统计。
 
 **会话管理**　Delete 按原生删除语义核算，区分软删除、移入回收站和永久删除。单纯归档或隐藏 PUA 列表项不计为删除。DSH 的 Linux 和 Android 驱动分开核算。八个内置 Harness 的新会话默认使用各自支持的最高授权档位 `Full Access`，手动指定和用户保存的默认档位优先。旧会话按原生状态恢复。标有 `↻ Reload` 的选项会重载当前空闲会话。免审批不代表解除沙箱或获得系统管理员权限。
 
@@ -16,7 +16,7 @@
 | [Claude Agent](https://code.claude.com/docs/en/agent-sdk/typescript) | Agent SDK | 使用 SDK 的 Query、会话和设置接口，CLI 管理登录及原生插件。根据实际命令和 SDK 方法提供会话控制，另用 CLI 执行安装诊断。 |
 | [Antigravity](https://antigravity.google/docs/ide/extensions/acp/) | 官方 ACP | 同连接发送插话，按 AIR 扩展指定分叉锚点。原生 CLI 负责插件和终端专属操作。 |
 | [OpenCode](https://opencode.ai/docs/build/api) | ACP | 同一进程的鉴权 HTTP 和事件流提供管理与工作区信息。独立 CLI 负责插件操作。 |
-| [DSH](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/api/session-controller/README.md) | Linux 使用 ACP，Android 内置驱动直接使用原生服务 | Linux 在启动的 DSH 进程中通过 Cordis 控制会话。两个驱动共用目标操作。 |
+| [DSH](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/api/session-controller/README.md) | Linux 使用 ACP，Android 内置驱动直接使用原生服务 | Linux 在启动的 DSH 进程中通过 Cordis 控制会话。两个驱动共用目标操作和原生工作区删除接口。 |
 | [Kimi Code](https://moonshotai.github.io/kimi-code/en/reference/kimi-acp.html) | ACP | 2.11.1 的 npm 版在 ACP 子进程内复用原生目标、任务及媒体服务。改名和分叉在空闲时交接给 KAP。 |
 | [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/rpc-commands.md) | 原生 RPC | 同版本 SDK 的 SessionManager 读取会话和创建分支，扩展接口注册 MCP，CLI 管理登录和插件。 |
 | [ZCode](https://github.com/zai-org/ZCode/blob/main/docs/zcode-protocol.md) | ZCode ACP Server | 用原生扩展读取目标、任务和用量，按命令公告处理改名与压缩。配套 CLI 负责登录和插件。 |
@@ -106,10 +106,10 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 
 | 功能 | 当前核查结论 | 未完成原因 | 实现范围 | 核对结果 |
 |---|---|---|---|---|
-| Linux 音频输入 | 可以上传文件，但不能将音频直接作为给模型的音频内容块。 | 0.3.0-rc.4 的 ACP 拒绝 audio，原生 User 内容定义支持文本、图片和文件，附件服务只创建文件句柄。没有原生音频输入类型。 | 插件 | ❌ 未完成 |
-| Delete（Linux） | 0.3.0-rc.4 的 ACP 和会话控制器均未提供删除动作。PUA 不提供仅隐藏条目的替代操作。 | [SQLite 存储](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-persistence-sqlite/README.md)的分叉共享历史段，[JSONL 存储](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/session/session-persistence-jsonl/README.md)也没有原生删除接口。 | 插件 | ❌ 未完成 |
+| Linux 音频输入 | 可以上传文件，但不能将音频直接作为给模型的音频内容块。 | 0.4.0-rc.2 的 ACP 拒绝 audio，原生 User 内容定义支持文本、图片和文件，附件服务只创建文件句柄。没有原生音频输入类型。 | 插件 | ❌ 未完成 |
+| Delete（Linux） | DSH 0.4 的[工作区服务](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/workspace/workspace/README.zh.md#删除会话)按 ID 永久删除 JSONL 会话。无需恢复历史，普通分叉保留，独立进程占用时拒绝。SQLite 存储不提供该能力。 | — | [DSH 插件](../runtime/agent-host/lib/agents/harnesses/dsh/deletion.js) | ✅ 完成 |
 | 全权限 | Linux 与内置驱动均使用[原生权限预设](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/client/ui-permission-presets/README.md) `danger-full-access`，核对原生回执。 | — | 插件与公共层 | ✅ 完成 |
-| Delete（Android 内置） | 内置驱动通过安全删除服务核对活动任务、关联会话及写入占用。必要的引擎补丁缺失时拒绝删除。Android 连接 Linux 时按 Linux Host 的能力执行。 | — | [内置驱动](../runtime/bridge/pua-bridge/lib/session-deletion.js) | ✅ 完成 |
+| Delete（Android 内置） | 与 Linux 共用 DSH 插件和原生工作区删除接口。连接远端时使用会话所属 Host 的能力。 | — | [内置驱动](../runtime/bridge/pua-bridge/lib/mobile/child.js) | ✅ 完成 |
 | 内嵌文件资源 | Linux 通过同进程附件服务登记内容，再交给原生 followup 或 steer。Android 内置驱动上传文件并传递原生 receiptId。 | — | 插件与内置驱动 | ✅ 完成 |
 | Linux 改名 | 通过同进程的 `sessionTitle.rename` 修改原生会话标题，重新打开后可读取新标题。 | — | 插件 | ✅ 完成 |
 | Linux 分叉 | 用 `sessionQuery` 定位事件，调用 `data.fork` 和 `agents.createFromData` 创建可重新打开的原生分支。 | — | 插件 | ✅ 完成 |
@@ -189,9 +189,8 @@ Host 向各客户端只发布当前连接可执行的能力。外部 CLI 自主�
 | 协议与身份解耦 | 主协议、辅助接口及启动参数由插件选择。Linux、Android 和各客户端使用相同的插件 ID。 | — | ✅ 完成 |
 | 并发恢复与写入 | 同一原生会话的不同标识指向同一运行实例。普通恢复复用打开操作，改模式和重载按顺序执行，失败释放容量。 | — | ✅ 完成 |
 
-### 14 项缺口的边界
+### 13 项缺口的边界
 
-- **会话管理，1 项**。Linux DSH 缺少原生删除接口。
 - **仅有交互入口或私有实现，5 项**。AGY 改名、成果审阅写入、旁路问答和 Pi 自绘界面依赖原生界面。Claude 私有 MCP 的完整资源发现依赖 CLI 内部工具。这些版本没有把对应的独立控制交给外部会话客户端。
 - **没有对应的原生动作或输入类型，5 项**。Claude 没有独立的目标暂停和恢复，AGY 没有可单独操作的完整目标状态，DSH 和 Pi 没有原生音频输入，Pi 没有通用文件块。
 - **协议或存储语义不支持，3 项**。Codex 没有跨独立写入者的原子版本检查，ZCode 的外部目标操作没有预算参数，也没有独立 Host 双向复制功能。修改上游运行时、重写私有数据或新增一套独立同步机制会改变原生行为。
@@ -232,9 +231,9 @@ AGY 已在本机和 qh01 使用测试会话验证删除，OpenCode 已在隔离�
 
 [能力门禁](../runtime/lib/check-native-coverage.mjs)的执行条件见[插件文档](../docs/plugins/pua.md#核对原生能力变化)。只运行离线基线检查不会执行真实握手或行为测试。接口名称一致也不能证明账号权限、实时回调和恢复流程均可用。
 
-- 原生范围包括 Codex 0.180.0、Claude SDK 0.3.346、qh01 上的 AGY 1.6.6、OpenCode 1.19.6、Kimi Code 2.11.1、Pi 1.10.0、DSH 0.3.0-rc.4 和 zcode-acp-server 0.118.3。Codex 本机探测使用 0.180.0，默认安装清单为 0.177.4。安装版本、动作及握手列表见[插件基线](../runtime/tests/fixtures/native-coverage/harnesses.json)。
+- 原生范围包括 Codex 0.180.0、Claude SDK 0.3.346、qh01 上的 AGY 1.6.6、OpenCode 1.19.6、Kimi Code 2.11.1、Pi 1.10.0、DSH 0.4.0-rc.2 和 zcode-acp-server 0.118.3。Codex 本机探测使用 0.180.0，默认安装清单为 0.177.4。安装版本、动作及握手列表见[插件基线](../runtime/tests/fixtures/native-coverage/harnesses.json)。
 - [面板与写入](../runtime/tests/native-operations.test.mjs)、[委托与请求取消](../runtime/tests/acp-protocol.test.mjs)、[服务和事件](../runtime/tests/native-adapters.test.mjs)、[媒体与任务](../runtime/tests/native-media.test.mjs)、[Flutter 两档宽度](../app/test/agents/interaction_panel_test.dart)分别验证不同层。
-- [原生接入测试](../runtime/tests/transport-live.test.mjs)覆盖 Kimi 交接、改名、分叉和目标状态，OpenCode 改名、归档、恢复、删除和会话面板。[Pi RPC](../runtime/tests/pi-rpc.test.mjs)覆盖工具调用、统计面板和恢复。[DSH 与 AGY](../runtime/tests/harness-driver.test.mjs)覆盖真实 DSH 服务、模拟重叠请求与分叉锚点。Kimi、DSH 和 Pi 的模型响应来自本地测试服务，运行的是实际 CLI。Kimi 测试校验了音频载荷、后台输出、停止回执和恢复后启动的回合。DSH 测试校验了文件投递和取消，另用 [Android 内置驱动测试](../runtime/tests/mobile-dsh-backend.test.mjs)在 Linux 上验证文件上传。OpenCode 的撤销与恢复另用临时原生会话实测，未实际发布分享。
+- [原生接入测试](../runtime/tests/transport-live.test.mjs)覆盖 Kimi 交接、改名、分叉和目标状态，OpenCode 改名、归档、恢复、删除和会话面板。[Pi RPC](../runtime/tests/pi-rpc.test.mjs)覆盖工具调用、统计面板和恢复。[DSH 与 AGY](../runtime/tests/harness-driver.test.mjs)覆盖真实 DSH 服务、模拟重叠请求与分叉锚点。Kimi、DSH 和 Pi 的模型响应来自本地测试服务，运行的是实际 CLI。Kimi 测试校验了音频载荷、后台输出、停止回执和恢复后启动的回合。DSH 测试校验了文件投递、取消、跨进程占用、空闲与冷会话删除以及分叉保留，另用 [Android 内置驱动测试](../runtime/tests/mobile-dsh-backend.test.mjs)在 Linux 上验证文件上传与删除。OpenCode 的撤销与恢复另用临时原生会话实测，未实际发布分享。
 - qh01 上已登录的 AGY 实测公布 `/browser` 和 `/goal`，并验证了插话和分叉。ZCode 在隔离环境中实测改名、获取授权链接及目标的查看、设置、暂停、恢复、替换和清除。OpenCode 分享及取消分享使用模拟服务验证，未发布真实会话。
 - Codex 和 Claude 面板另有原生操作测试。Codex 语音使用模拟音频验证双向传输，真实服务在缺少 API Key 时返回鉴权错误。Pi 的 `pua_mcp` 测试使用本地测试工具，验证了工具发现、调用及模型收到结果的全过程。
 - 全量 Node 测试通过 3,868 项，跳过 Windows 和可选性能基准 2 项。包含真实 Codex Daemon、tmux 和 TUI 图片测试。Dart 客户端通过 1,123 项，跳过 32 项。插件 SDK 通过 135 项，跳过 12 项。DSH 补丁测试运行 33 项，跳过 1 项。

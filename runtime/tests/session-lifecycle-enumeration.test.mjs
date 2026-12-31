@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import {syncBuiltinESMExports} from 'node:module';
 import {tmpdir} from 'node:os';
-import {join,resolve,sep} from 'node:path';
+import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 const prefix=process.env.DSH_TEST_PREFIX??process.env.DSH_PREFIX;
 const options={skip:!prefix&&'prepared DSH prefix required'};
@@ -18,44 +17,29 @@ async function fixture(t){
  await fs.mkdir(cwd);const contexts=[];
  t.after(async()=>{for(const ctx of contexts.reverse())await ctx.fiber.dispose();await fs.rm(root,{recursive:true,force:true})});
  async function context(){const ctx=new Context();contexts.push(ctx);await jsonl.apply(ctx,{root:store,compression:'zstd'});return ctx}
- const writer=await context(),ids=['.ordinary','.retired-valid',...Array.from({length:10},(_,i)=>`session-${i}`)],files=new Map();
+ const writer=await context(),ids=['.ordinary','.retired-valid',...Array.from({length:10},(_,i)=>`session-${i}`)];
  for(const id of ids){
   const h=await writer.sessionPersistence.create(buildSessionHeader(id,{cwd}));
   await h.append([
    {type:'turn/start',seq:0,time:1,data:{turn:1}},
    {type:'turn/end',seq:1,time:2,data:{turn:1,reason:{kind:'completed'}}},
   ]);await h.close();
-  files.set(id,(await writer.sessionPersistence.stat(id)).location.path);
  }
  await writer.fiber.dispose();contexts.splice(contexts.indexOf(writer),1);
- return{store,control:join(store,'.pua-lifecycle'),ids,files,context};
+ return{ids,context};
 }
-test('public list preserves sessions without enumerating the reserved lifecycle tree',options,async t=>{
- const f=await fixture(t),ctx=await f.context();
- assert((await fs.readdir(f.control)).length>0,'actual writer/mutation control artifacts exist');
- const visited=[],original=fs.readdir;
- const mock=t.mock.method(fs,'readdir',async function(path,...args){
-  if(typeof path==='string'&&(path===f.control||path.startsWith(f.control+sep)))visited.push(path.slice(f.store.length));
-  return Reflect.apply(original,this,[path,...args]);
- });
- syncBuiltinESMExports();
- try{
-  const ids=(await ctx.sessionPersistence.list()).map(row=>row.header.id).sort();
-  assert.deepEqual(ids,[...f.ids].sort());
-  t.diagnostic(JSON.stringify({sessions:ids.length,lifecycleEnumerationReads:visited.length,visited}));
-  assert.equal(visited.length,0,'owned lifecycle directories are control state, not session-generation candidates');
- }finally{mock.mock.restore();syncBuiltinESMExports()}
-});
-test('a real deletion marker still hides an owned leftover log and rejects ID reuse',options,async t=>{
- const f=await fixture(t),ctx=await f.context(),id='session-0',file=f.files.get(id),saved=await fs.readFile(file);
- await ctx.sessionPersistence.dshGoDeletion.delete(id,{validate:async()=>{},dispose:async()=>{},inspectTasks:async()=>false,cleanup:async()=>{}});
- assert.equal(ctx.sessionPersistence.dshGoDeletion.deleted(id),true);
- await fs.writeFile(file,saved);
- const ids=(await ctx.sessionPersistence.list()).map(row=>row.header.id).sort();
- assert.deepEqual(ids,f.ids.filter(value=>value!==id).sort());
- const {buildSessionHeader}=await api();
- await assert.rejects(ctx.sessionPersistence.create(buildSessionHeader(id)),error=>error.name==='SessionPersistenceNotFoundError');
- assert.deepEqual(await fs.readFile(file),saved);
+test('native deletion cannot reserve another writer and removes only the requested session after release', options, async t => {
+  const f = await fixture(t), owner = await f.context(), contender = await f.context();
+  const id = 'session-0', persistence = contender.sessionPersistence;
+  const handle = await owner.sessionPersistence.open(id, 'write');
+  try {
+    await assert.rejects(persistence.reserveDeletion(id), { name: 'SessionAlreadyOwnedError' });
+    assert.deepEqual((await persistence.list()).map(row => row.header.id).sort(), [...f.ids].sort());
+  } finally { await handle.close(); }
+  const reservation = await persistence.reserveDeletion(id);
+  try { await reservation.delete(); } finally { await reservation.release(); }
+  const fresh = await f.context();
+  assert.deepEqual((await fresh.sessionPersistence.list()).map(row => row.header.id).sort(), f.ids.filter(v => v !== id).sort());
 });
 test('writer identity and artifact ownership still exclude a second real context',options,async t=>{
  const f=await fixture(t),owner=await f.context(),contender=await f.context();

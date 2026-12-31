@@ -56,7 +56,11 @@ export async function fixture(t, { persisted = true } = {}) {
   await mount('dsh-agent-loop', {});
   const own = async pending => { const owner = await pending; owners.add(owner); return owner; };
   return { ctx, root, id, adapter, cleanup,
-    create: (options = {}) => own(ctx.agents.create({ sessionId: id, agentOptions: selection, ...options })),
+    async create({ sessionId = id, agentOptions = selection, seed, meta, ...options } = {}) {
+      if (!seed) return own(ctx.agents.create({ sessionId, agentOptions, meta, ...options }));
+      const data = await ctx.sessionData.create(sessionId, meta ?? {}, { seed, ...options });
+      return own(ctx.agents.createFromData(data, { agentOptions, signal: options.signal }));
+    },
     resume: (sessionId = id, options = {}) => own(ctx.agents.resume({ resumeSessionId: sessionId, agentOptions: selection, ...options })),
     async retire(owner) { owners.delete(owner); await owner.dispose(); },
     async seed(sessionId, seed, meta = {}) {

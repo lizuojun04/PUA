@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -34,7 +34,7 @@ async function fixture(t, broker = { open: async () => { throw new Error('Unexpe
   const [{ Context, symbols }, { default: Registry }, { SubprocessRuntime }, ssh] = await Promise.all([
     load('cordis'), load('dsh-exec-host'), load('dsh-subprocess'), load('dsh-exec-host-ssh'),
   ]);
-  assert.equal(JSON.parse(await readFile(require.resolve('@deepseek-ai/dsh-exec-host-ssh/package.json'), 'utf8')).version, '0.3.0-rc.2');
+  assert.equal(JSON.parse(await readFile(require.resolve('@deepseek-ai/dsh-exec-host-ssh/package.json'), 'utf8')).version, '0.4.0-rc.2');
   const root = await mkdtemp(join(tmpdir(), 'app-exec-provider-'));
   const previousHome = process.env.DSH_HOME;
   process.env.DSH_HOME = join(root, 'dsh-state');
@@ -81,7 +81,7 @@ function controlledChannel() {
 
 function spec(command, options = {}) {
   return { argv: [APP_SSH, '-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
-    '-o', 'UserKnownHostsFile="/unused"', '--', appSshAlias(saved.id), command],
+    '-o', 'UserKnownHostsFile="/unused"', '-o', 'ConnectTimeout=5', '--', appSshAlias(saved.id), command],
   cwd: '/unused', graceMs: 100, stdio: { stdin: 'pipe', stdout: 'pipe', stderr: { maxBytes: 16 } }, ...options };
 }
 
@@ -194,7 +194,7 @@ integration('removing a saved host closes its in-flight official bootstrap and p
   await f.manager.syncHosts([saved]);
   const connection = f.ctx.execHosts.capabilities(f.ctx.execHosts.handle(`app-ssh-${saved.id}`), { signal: signal() });
   connection.catch(() => {});
-  await entered.promise;
+  await Promise.race([entered.promise, connection]);
   await f.manager.syncHosts([]);
   await assert.rejects(connection);
   assert.equal(remote.closeCount, 1);
@@ -212,7 +212,7 @@ integration('renaming a saved host preserves its active channel and updates the 
   let settled = false;
   const connection = f.ctx.execHosts.capabilities(f.ctx.execHosts.handle(`app-ssh-${saved.id}`), { signal: signal() });
   connection.then(() => { settled = true; }, () => { settled = true; });
-  await entered.promise;
+  await Promise.race([entered.promise, connection]);
   const renamed = { ...saved, name: '新的电脑名称' };
   await f.manager.syncHosts([renamed]);
   assert.equal(remote.closeCount, 0, 'a metadata-only rename must not close the active App channel');
@@ -287,7 +287,7 @@ integration('official option selects and browses the App host, then the publishe
     status() {},
     async open(id, command) {
       assert.equal(id, saved.id); commands.push(command);
-      if (command.startsWith('system=$(uname -s)')) return completedChannel('Linux\nx86_64\n');
+      if (command.includes('system=$(uname -s)')) return completedChannel('Linux\nx86_64\n');
       if (command.startsWith("'sh' '-c' ") && command.includes("'dsh-node-installer' 'cached' ")) {
         return completedChannel(process.execPath + '\n');
       }
@@ -299,7 +299,7 @@ integration('official option selects and browses the App host, then the publishe
         return completedChannel(JSON.stringify({ status: 'existing', daemonPath, nodeVersion: process.versions.node,
           platform: process.platform, arch: process.arch, version: metadata.version,
           protocol: metadata.protocol, capabilities: metadata.capabilities, digest,
-          ripgrep: { path: join(target, 'unavailable-rg'), digest: null, writable: false } }));
+          ripgrep: { path: join(target, 'unavailable-rg'), digest: null, writable: false, onPath: null } }));
       }
       assert.ok(command.startsWith('exec '), 'only the official final launch reaches the local shell');
       assert.ok(command.includes('Execution daemon changed after bootstrap'));
@@ -331,23 +331,21 @@ integration('official option selects and browses the App host, then the publishe
     'dsh-tools', 'dsh-tool-registry-native']) await mount(name);
   await mount('dsh-fs-local', { cwd: f.root });
   await mount('dsh-working-directory', { defaultDirectory: f.root });
-  await mount('dsh-tool-exec-host');
-  await mount('dsh-client-ui-exec-host');
-  const [{ buildSessionHeader }, { Session }] = await Promise.all([f.load('dsh-session'), f.load('dsh-session-store')]);
-  const data = await f.ctx.sessionData.create(buildSessionHeader(randomUUID(), { cwd: f.root }));
-  const session = Session.fromData(data, { mode: 'create' });
+  await mount('dsh-exec-host-policy', {});
+  await mount('dsh-client-ui-exec-host', { workspaces: join(f.root, 'workspaces') });
   const stop = signal();
-  assert.deepEqual((await f.ctx.execHostOption.state(session, stop)).hosts, []);
+  const hosts = f.ctx.execHostOption.watchHosts(stop);
+  t.after(() => hosts.return());
+  assert.deepEqual((await hosts.next()).value, []);
   await f.manager.syncHosts([saved]);
   const handle = `app-ssh-${saved.id}`;
-  assert.deepEqual((await f.ctx.execHostOption.state(session, stop)).hosts, [{ handle, displayName: saved.name }]);
+  assert.deepEqual((await hosts.next()).value, [{ handle, displayName: saved.name }]);
   const listing = await f.ctx.execHostOption.listDirectories(handle, target, stop);
   assert.equal(listing.path, target);
   assert.deepEqual(listing.directories.map(entry => entry.name), ['child']);
-  await f.ctx.execHostOption.setSelection(session, handle, listing.path, stop);
-  const selected = (await f.ctx.execHostOption.state(session, stop)).selection;
-  assert.deepEqual(selected, { host: handle, cwd: target });
-  assert.equal(session.seq, 1);
+  const workspace = await f.ctx.execHostOption.createWorkspace(handle, listing.path, stop);
+  assert.ok(workspace.path);
+  const selected = { host: handle, cwd: listing.path };
   const { z } = f.require('zod');
   const run = f.ctx.execHosts.define((args, env) => env.exec([args.node, '-e', 'process.stdout.write(process.cwd())'], { cwd: args.cwd }),
     { result: z.object({ exitCode: z.number().nullable(), stdout: z.string(), stderr: z.string() }) });
@@ -358,7 +356,6 @@ integration('official option selects and browses the App host, then the publishe
   assert.equal(commands.length, 4);
   assert.equal(children.length, 1);
   await f.manager.syncHosts([]);
-  assert.deepEqual((await f.ctx.execHostOption.state(session, stop)).hosts, []);
+  assert.deepEqual((await hosts.next()).value, []);
   assert.ok(children.every(child => child.exitCode !== null || child.signalCode !== null));
-  await data.close();
 });

@@ -101,18 +101,12 @@ test('deletion between the corpus read and fallback observation produces no stal
     const result = await original(...args); listed.release(); await proceed.promise; return result;
   });
   const result = reader.list.list(); await listed.promise;
-  await writer.ctx.sessionPersistence.dshGoDeletion.delete(f.id, {
-    cleanup: id => writer.ctx.sessionProjectionCache.dshGoForget(id),
-  });
+  await rm(f.cacheFile(f.id));
+  const reservation = await writer.ctx.sessionPersistence.reserveDeletion(f.id);
+  try { await reservation.delete(); } finally { await reservation.release(); }
   proceed.release();
   assert.deepEqual(await result, []);
   await writeFile(f.cacheFile(f.id), staleCheckpoint);
-  await reader.ctx.sessionProjectionCache.refresh(f.id);
-  assert.equal(reader.ctx.sessionProjectionCache.checkpointRowsForHeader(owner.agent.session.header), undefined);
-  const { record } = JSON.parse(staleCheckpoint);
-  assert.equal(reader.ctx.sessionProjectionCache.recordFor(f.id, record.identity), undefined);
-  await reader.ctx.sessionProjectionCache.put(f.id, record.identity, record.rows);
-  assert.deepEqual(await readFile(f.cacheFile(f.id)), staleCheckpoint, 'guarded cache writes stay inert');
   assert.deepEqual(await reader.list.list(), []);
 });
 

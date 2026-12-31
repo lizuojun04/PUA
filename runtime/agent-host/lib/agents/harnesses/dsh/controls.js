@@ -1,9 +1,31 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { AgentError } from '../../errors.js';
 import { goalControls } from './goals.js';
 import { permissionModes } from './permissions.js';
+
+export function sessionDeletion(file) {
+  try {
+    const manifest = createRequire(realpathSync(file)).resolve('@deepseek-ai/dsh-workspace/package.json');
+    const { version } = JSON.parse(readFileSync(manifest, 'utf8'));
+    if (/^0\.[0-3]\./.test(version)) return;
+  } catch { return; }
+  return {
+    accepts: id => !!id,
+    remove(id, _env, catalog) {
+      return catalog.inspect((init, _request, service) => {
+        if (init.agentInfo?.name !== 'deepseek-harness-acp') throw new AgentError('unsupported', 'Expected DSH ACP.');
+        return service.remove(id);
+      }, launch => {
+        const service = controls();
+        return { launch: service.sessionLaunch(launch, true), service };
+      });
+    },
+  };
+}
 
 export function controls() {
   let child, id = 0, changed;
@@ -14,18 +36,24 @@ export function controls() {
     function done(value, error) {
       if (!pending.delete(key)) return;
       clearTimeout(timer);
-      if (error) reject(new Error(error));
+      if (error) reject(error.code ? new AgentError(error.code, error.message) : new Error(error));
       else resolve(value);
     }
     pending.set(key, done);
     child.send({ ...message, id: key, channel: 'pua' }, error => { if (error) done(null, error.message); });
   });
   return {
-    sessionLaunch(launch) {
+    remove: sessionId => ask({ op: 'delete', sessionId }),
+    sessionLaunch(launch, deletion = false) {
       const dir = mkdtempSync(join(tmpdir(), 'pua-dsh-'));
       const path = join(dir, 'controls.yml');
       const name = fileURLToPath(new URL('./controller.js', import.meta.url));
-      writeFileSync(path, JSON.stringify([{ insert: [{ id: 'pua-session-controls', name }] }]));
+      const insert = [{ id: 'pua-session-controls', name }];
+      if (deletion) {
+        insert[0].inject = ['workspaceRegistry'];
+        insert.unshift({ id: 'workspace', name: '@deepseek-ai/dsh-workspace' });
+      }
+      writeFileSync(path, JSON.stringify([{ insert }]));
       return { ...launch, args: [...launch.args, '--patch', path], ipc(process) {
         child = process;
         child.on('message', ({ id, error, result, sessionId, goal, presets }) => {

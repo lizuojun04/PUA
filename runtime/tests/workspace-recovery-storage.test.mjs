@@ -106,21 +106,3 @@ test('existing broken rescue medium fails explicitly without fallback or replace
   assert.equal(await readFile(join(f.root, `${recoveryName}.json`), 'utf8'), broken);
   assert.equal(await readFile(join(f.root, 'workspace.json'), 'utf8'), original);
 });
-
-for (const name of ['workspace', recoveryName]) {
-  test(`${name} preserves existing deletion fence before durable publication and reopen`, async t => {
-    const f = await fixture(t, '0');
-    f.backend.dshGoDeletion = () => ({ deleted: id => id === 'deleted-session' });
-    const descriptor = { ...descriptorOf(workspaceDomainSpec), name };
-    const unit = await f.backend.kv.open(descriptor);
-    await unit.putRecord('workspaces', 'workspace-a', { path: '/retained', title: 'Retained', sessionIds: ['deleted-session', 'live-session'], createdAt: '2026-11-05', updatedAt: '2026-11-05' });
-    await unit.setGlobal({ ...empty, workspaceIds: ['workspace-a'], archivedSessionIds: ['deleted-session'], pinnedSessionIds: ['deleted-session', 'live-session'] });
-    await unit.close();
-    const reopened = await f.backend.kv.open(descriptor);
-    const snapshot = await reopened.loadAll();
-    assert.deepEqual(snapshot.tables.workspaces['workspace-a'].sessionIds, ['live-session']);
-    assert.deepEqual(snapshot.global.archivedSessionIds, []);
-    assert.deepEqual(snapshot.global.pinnedSessionIds, ['live-session']);
-    await reopened.close();
-  });
-}

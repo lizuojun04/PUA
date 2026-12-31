@@ -13,7 +13,11 @@ for (const origin of [undefined, 'side']) for (const reasoningEffort of [undefin
     let reads = 0;
     const selected = { ...configured, ...(reasoningEffort === undefined ? {} : { reasoningEffort }) };
     live.ctx.agentDefaultModel.currentSelection = () => { reads++; return { ...selected }; };
-    const result = await live.controller.fork({ sessionId: f.id, ...(origin === undefined ? {} : { origin }) });
+    const result = origin === 'side'
+      ? await live.controller.forkSession(f.id, () => ({
+          cut: { kind: 'latest-completed-turn' }, meta: { origin, parentSession: f.id },
+        }))
+      : await live.controller.fork({ sessionId: f.id });
     const child = live.ctx.agents.get(result.sessionId);
     assert.ok(child);
     assert.notEqual(child.id, source.id);
@@ -40,7 +44,11 @@ for (const origin of [undefined, 'side']) test(`fork ${origin ?? 'ordinary'} pre
   await live.submit('recorded-source'); await live.agent.whenIdle();
   live.ctx.agentDefaultModel.currentSelection = () => ({ ...selection, reasoningEffort: 'max' });
   const before = events(live.agent);
-  const result = await live.controller.fork({ sessionId: f.id, ...(origin === undefined ? {} : { origin }) });
+  const result = origin === 'side'
+      ? await live.controller.forkSession(f.id, () => ({
+          cut: { kind: 'latest-completed-turn' }, meta: { origin, parentSession: f.id },
+        }))
+      : await live.controller.fork({ sessionId: f.id });
   assert.deepEqual(live.ctx.agents.get(result.sessionId).model.current(), selection, 'logged model state has precedence over route fallback');
   assert.deepEqual(events(live.agent), before);
 });

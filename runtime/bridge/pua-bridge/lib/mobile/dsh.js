@@ -1,3 +1,4 @@
+import { AgentError } from '../agents/errors.js';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
@@ -74,7 +75,8 @@ export class DshEngine {
       const done = ({ result, error }) => {
         clearTimeout(timer);
         this.#pending.delete(id);
-        if (error) reject(new Error(typeof error === 'string' ? error : 'dsh-' + message.op));
+        if (error?.code) reject(new AgentError(error.code, error.message));
+        else if (error) reject(new Error(typeof error === 'string' ? error : 'dsh-' + message.op));
         else resolve(result);
       };
       const timeout = { open: 120000, prompt: 65000, close: 30000 }[message.op] ?? 15000;

@@ -1,5 +1,5 @@
 # Normalize each nonempty query once: upstream lowercases per candidate; file-reference-query-cost.test.mjs.
-# Retired providers release searches and tolerate already-disposed prompts: upstream recreates caches after await; file-reference-owner-dispose.test.mjs.
+# Tolerate already-disposed prompt fibers; file-reference-owner-dispose.test.mjs.
 # Reject retired Agent scopes after working-directory access listeners finish; file-reference-agent-retire.test.mjs.
 # Scan hidden path segments without per-candidate arrays: upstream splits indexed paths on every query; file-reference-hidden-paths.test.mjs.
 # Score basenames by offset: upstream slices every candidate name; file-reference-basename-match.test.mjs.
@@ -8,20 +8,20 @@
 # Filter hidden paths while ranking instead of copying the full index; file-reference-filter-allocation.test.mjs.
 --- a/node_modules/@deepseek-ai/dsh-file-reference-local/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-file-reference-local/lib/index.js
-@@ -82,7 +82,8 @@
+@@ -202,7 +202,8 @@
  			const fragment = slash < 0 ? "" : query.slice(slash + 1);
  			return this.listDirectory(directory, fragment, signal);
  		}
 -		return rankCandidates((await this.indexFor(signal)).filter((candidate) => visibleForGlobalQuery(candidate.path, query)), query, this.config.maxResults);
 +		const indexed = await this.indexFor(signal);
-+		return rankCandidates(indexed, query, this.config.maxResults, !query.startsWith("."));
++		return rankCandidates(indexed, query, this.config.maxResults, !query.startsWith(".") && !query.includes("/."));
  	}
  	/**
  	* Mark the index stale so a later bare query observes a fresh tree.
-@@ -239,32 +240,41 @@
- 		return [];
+@@ -274,32 +275,41 @@
+ 		}, AbortSignal.any([signal, this.lifetime.signal])), fragment, this.config.maxResults);
  	}
- }
+ };
 -function visibleForGlobalQuery(path, query) {
 -	if (query.startsWith(".") || query.includes("/.")) return true;
 -	return !path.split("/").some((segment) => segment.startsWith("."));
@@ -79,15 +79,7 @@
  	const subsequence = subsequenceScore(path, needle);
  	return subsequence === void 0 ? void 0 : 300 + subsequence + directoryBonus;
  }
-@@ -323,6 +333,7 @@
- 		excludedDirectories: z.array(z.string()).default([...DEFAULT_FILE_SEARCH_EXCLUDED_DIRECTORIES])
- 	});
- 	config;
-+	disposed = false;
- 	searches = /* @__PURE__ */ new Map();
- 	promptFibers = /* @__PURE__ */ new Map();
- 	promptDisposals = /* @__PURE__ */ new Set();
-@@ -352,7 +363,7 @@
+@@ -398,7 +408,7 @@
  			const fiber = this.promptFibers.get(agent);
  			if (fiber === void 0) return;
  			this.promptFibers.delete(agent);
@@ -96,22 +88,26 @@
  				ctx.logger.warn(`file-reference-local: prompt cleanup failed: ${error instanceof Error ? error.message : String(error)}`);
  			});
  			this.promptDisposals.add(task);
-@@ -375,6 +386,7 @@
- 			if (agent !== void 0) this.searches.get(agent)?.search.invalidate();
- 		});
- 		ctx.effect(() => async () => {
-+			this.disposed = true;
- 			for (const { search } of this.searches.values()) search.dispose();
- 			this.searches.clear();
- 			const promptFibers = [...this.promptFibers.values()];
-@@ -384,6 +396,10 @@
- 	}
+@@ -462,14 +472,18 @@
+ 	*   the agent's directory or execution host changed, the agent was disposed, or the plugin unloaded.
+ 	*/
  	async list(agent, query, signal) {
- 		const cwd = await this.ctx.workingDirectory.ensure(agent, signal);
-+		// The provider can retire while working-directory inspection is pending.
-+		if (this.disposed) return [];
-+		// Access listeners may finish after this Agent scope has retired.
+-		let host = this.ctx.workingDirectory.host(agent.session);
++		const directory = this.ctx.workingDirectory;
++		let host = directory.host(agent.session);
+ 		if (host === void 0) {
+-			await this.ctx.workingDirectory.ensure(agent, signal);
++			await directory.ensure(agent, signal);
++			signal.throwIfAborted();
++			agent.ctx.fiber.assertActive();
+ 			if (this.unloaded) return [];
+-			host = this.ctx.workingDirectory.host(agent.session);
++			host = directory.host(agent.session);
+ 		}
+ 		signal.throwIfAborted();
+-		const cwd = host === void 0 ? this.ctx.workingDirectory.get(agent.session) : host.cwd;
++		const cwd = host === void 0 ? directory.get(agent.session) : host.cwd;
 +		agent.ctx.fiber.assertActive();
  		let cached = this.searches.get(agent);
- 		if (cached?.cwd !== cwd) {
+ 		if (cached?.cwd !== cwd || cached.host !== host?.id) {
  			cached?.search.dispose();

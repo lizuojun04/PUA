@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
+import { AgentError } from '../../errors.js';
+import { deleteSession } from './deletion.js';
 import { sessionEvent } from '../../dsh-events.js';
 import { goalOperation } from './goals.js';
 import { permissionSnapshot, setPermissionPreset, watchPermissions } from './permissions.js';
@@ -30,6 +32,7 @@ export function apply(ctx) {
   const fileTurns = new Map();
   async function run(message) {
     const { sessionId, op } = message;
+    if (op === 'delete') return deleteSession(ctx, sessionId);
     const agent = ctx.get('agents').get(sessionId);
     if (!agent) throw new Error('Session closed');
     const title = ctx.get('sessionTitle');
@@ -93,7 +96,9 @@ export function apply(ctx) {
     if (op === 'prompt') fileTurns.set(sessionId, { id: request.requestId });
     run(request).finally(() => {
       if (op === 'prompt') fileTurns.delete(sessionId);
-    }).then(result => send({ id, result }), () => send({ id, error: 'DSH rejected ' + op }));
+    }).then(result => send({ id, result }), error => send({
+      id, error: error instanceof AgentError ? { code: error.code, message: error.message } : 'DSH rejected ' + op,
+    }));
   };
   ctx.on('session/event', (session, event) => {
     if (event.type === 'goal/change') send({ sessionId: session.id, goal: event.data });

@@ -93,11 +93,12 @@ export function createAppSshSubprocessPlugin(SubprocessRuntime, { host, broker, 
       }
       const separator = args.indexOf('--');
       const options = args.slice(1, separator);
-      if (program !== APP_SSH || args[0] !== '-T' || separator !== 7 || args.length !== 10
+      if (program !== APP_SSH || args[0] !== '-T' || separator !== 9 || args.length !== 12
         || args[separator + 1] !== alias || !args[separator + 2] || args[separator + 2].includes('\0')
         || options[0] !== '-o' || options[1] !== 'BatchMode=yes'
         || options[2] !== '-o' || options[3] !== 'StrictHostKeyChecking=yes'
-        || options[4] !== '-o' || !options[5].startsWith('UserKnownHostsFile=')) {
+        || options[4] !== '-o' || !options[5].startsWith('UserKnownHostsFile=')
+        || options[6] !== '-o' || !/^ConnectTimeout=\d+$/.test(options[7])) {
         throw failure('EXEC_HOST_SSH_CHANNEL_CLOSED');
       }
       const command = args[separator + 2];

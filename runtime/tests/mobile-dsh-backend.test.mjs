@@ -146,6 +146,8 @@ test('native DSH opens, streams, cancels, previews, resumes, forks and deletes t
   const forkLog = hub.attach(fork,()=>{}).events;
   assert.deepEqual(forkLog.filter(e => e.type === 'user.message').map(e => e.text),['hello','another prompt']);
   assert.equal(forkLog.filter(e => e.type === 'assistant.message').length,2);
+  const original = (await hub.sessions('dsh')).find(s => s.id === sessionId);
+  assert.ok(original.actions.includes('delete'));
   await hub.organize('dsh',sessionId,{action:'delete'});
   assert.ok(!(await hub.sessions('dsh')).some(s => s.id === sessionId));
   assert.equal((await hub.sessions('dsh')).filter(s => s.id === row.id).length,1);

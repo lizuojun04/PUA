@@ -91,11 +91,16 @@ test('DSH ACP and its in-process Cordis controller share one writable session', 
   t.after(() => { release.resolve(); model.close(); });
   const args = resolveDshArgs(['--profile', 'acp'], cwd, { name: 'Local', models: ['lab'],
     endpoints: { openai: 'http://127.0.0.1:' + model.address().port + '/v1' } });
-  const hub = new AgentHub({ dataRoot: cwd, load: async () => ({ ...vendor, ACP_PRESETS: [{
+  const load = async () => ({ ...vendor, ACP_PRESETS: [{
     key: 'dsh', label: 'DSH', command: join(process.env.DSH_PREFIX, 'node_modules/.bin/dsh'), args,
     env: { HOME: cwd, DSH_HOME: join(cwd,'.dsh'), PUA_DSH_API_KEY: 'test-only' },
-  }] }) });
-  t.after(() => hub.dispose());
+  }] });
+  const createHub = (dataRoot) => {
+    const host = new AgentHub({ dataRoot, load });
+    t.after(() => host.dispose());
+    return host;
+  };
+  const hub = createHub(cwd);
   const key = await hub.start({ backendId: 'dsh', target: { kind: 'create', cwd } });
   const { events, finished } = attach(hub,key);
   await hub.rename(key,'Source');
@@ -104,6 +109,7 @@ test('DSH ACP and its in-process Cordis controller share one writable session', 
     {kind:'file',name:'native-file.txt',mediaType:'text/plain',base64:Buffer.from('hello').toString('base64')},
   ]});
   await gate.promise;
+  await assert.rejects(hub.organize('dsh', key.slice(4), { action: 'delete' }), { code: 'session-active' });
   const result = await hub.submit(key, input('second instruction'), 'steer');
   assert.equal(result.accepted, true);
   release.resolve();
@@ -128,4 +134,22 @@ test('DSH ACP and its in-process Cordis controller share one writable session', 
   await cancel.finished;
   assert.equal(cancel.events.findLast(e => e.type === 'turn.end').reason.kind, 'interrupted');
   await hub.rename(key,'Recovered');
+  const remove = id => hub.organize('dsh', id, { action: 'delete' });
+  const source = key.slice(4);
+  const other = createHub(join(cwd, 'other'));
+  await other.list({ only: ['dsh'] });
+  assert.ok((await other.sessions('dsh')).some(row => row.id === source));
+  await assert.rejects(other.organize('dsh', source, { action: 'delete' }), { code: 'writer-held' });
+  assert.ok((await other.sessions('dsh')).some(row => row.id === source));
+  assert.equal((await remove(source)).deleted, true);
+  await hub.close(next);
+  const rows = await hub.sessions('dsh');
+  assert.ok(!rows.some(row => row.id === source));
+  assert.ok(rows.find(row => row.id === child.id)?.actions.includes('delete'));
+  assert.equal((await remove(child.id)).deleted, true);
+  await assert.rejects(remove(child.id), { code: 'session-deleted' });
+  await assert.rejects(remove(randomUUID()), { code: 'not-found' });
+  const fresh = createHub(join(cwd, 'fresh'));
+  await fresh.list({ only: ['dsh'] });
+  assert.deepEqual(await fresh.sessions('dsh'), []);
 });

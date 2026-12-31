@@ -1,58 +1,17 @@
+import { canDeleteSession, deleteSession } from './agents/harnesses/dsh/deletion.js';
+
 const ROOT = "/pua/v1/sessions";
 const STATUS = { "session-active": 409, "session-related": 409, "writer-held": 409,
   "not-found": 404, unavailable: 503, failed: 500 };
 const errorBody = (code, message) => ({ error: { code, message } });
 
-export function sessionDeletionUnavailable(req) {
-  try {
-    const path = new URL(req.url ?? "/", "http://pua.invalid").pathname;
-    if (path === `${ROOT}/deletion` || path === `${ROOT}/delete`)
-      return errorBody("unavailable", "Safe session deletion is unavailable.");
-  } catch {}
-}
-
 export function createSessionDeletion(ctx, { readBody, send }) {
-  const seam = async () => {
-    const persistence = ctx.get("sessionPersistence");
-    const lifecycle = ctx.get("agentLoop");
-    const cache = ctx.get("sessionProjectionCache");
-    const query = ctx.get("sessionQuery");
-    const schedule = ctx.get("schedule");
-    const workspace = ctx.get("workspaceRegistry");
-    if (persistence?.dshGoDeletion?.version !== 2
-      || typeof lifecycle?.dshGoValidateForDeletion !== "function" || typeof lifecycle?.dshGoDisposeForDeletion !== "function"
-      || cache?.dshGoDeletionVersion !== 1 || query?.dshGoDeletionVersion !== 1
-      || schedule?.dshGoDeletionVersion !== 1 || workspace?.dshGoDeletionVersion !== 1) return;
-    try { if (!await schedule.dshGoCanDelete()) return; } catch { return; }
-    return { persistence, lifecycle, cache, query, schedule, workspace };
-  };
-  const hooks = (services) => ({
-    validate: async (sessionId, options) => {
-      await services.lifecycle.dshGoValidateForDeletion(sessionId, options);
-      const activity = await ctx.waterfall("workspace/session-activity", { sessionId }, () => Promise.resolve([]));
-      if (activity.length) throw Object.assign(new Error("Session has active work."), { code: "session-active" });
-    },
-    dispose: async (sessionId, { cascade = false } = {}) => {
-      await services.lifecycle.dshGoDisposeForDeletion(sessionId, { cascade });
-    },
-    inspectTasks: (sessionId) => services.schedule.dshGoInspectDeletion(sessionId),
-    cleanup: async (sessionId) => {
-      await services.cache.dshGoForget(sessionId);
-      await services.query.dshGoForget(sessionId);
-      await services.workspace.dshGoForget(sessionId);
-    },
-  });
   return {
-    async remove(sessionId) {
-      const services = await seam();
-      if (!services) throw new Error('unavailable');
-      await services.persistence.dshGoDeletion.delete(sessionId, hooks(services));
-    },
     async handle(req, res, path) {
       if (path !== `${ROOT}/deletion` && path !== `${ROOT}/delete`) return false;
       if (path === `${ROOT}/deletion`) {
         if (req.method !== "GET") send(res, 405, errorBody("unavailable", "Use GET."));
-        else send(res, 200, { supported: await seam() !== undefined, version: 1 });
+        else send(res, 200, { supported: canDeleteSession(ctx), version: 1 });
         return true;
       }
       if (req.method !== "POST") {
@@ -60,10 +19,9 @@ export function createSessionDeletion(ctx, { readBody, send }) {
         send(res, 405, errorBody("unavailable", "Use POST."));
         return true;
       }
-      const services = await seam();
-      if (services === undefined) {
+      if (!canDeleteSession(ctx)) {
         req.resume();
-        send(res, 503, errorBody("unavailable", "Safe session deletion is not installed on this host."));
+        send(res, 503, errorBody("unavailable", "This DSH storage backend does not support deletion."));
         return true;
       }
       if (String(req.headers["content-type"]).split(";", 1)[0].trim().toLowerCase() !== "application/json") {
@@ -84,16 +42,12 @@ export function createSessionDeletion(ctx, { readBody, send }) {
         return true;
       }
       try {
-        await services.persistence.dshGoDeletion.delete(id, hooks(services));
+        await deleteSession(ctx, id);
         send(res, 200, { deleted: true, sessionId: id });
       } catch (error) {
-        const code = Object.hasOwn(STATUS, error?.code) ? error.code
-          : error?.name === "SessionAlreadyOwnedError" ? "writer-held" : "failed";
-        const messages = { "session-active": "Session has active work.", "session-related": "Session has related scheduled tasks.",
-          "writer-held": "Session is owned by another writer. Try again after it closes.", "not-found": "Session was not found.",
-          unavailable: "Safe session deletion is unavailable.", failed: "Session deletion failed. Retry to finish cleanup." };
-        ctx.logger?.warn?.(`session deletion: ${code}`);
-        send(res, STATUS[code], errorBody(code, messages[code]));
+        const code = Object.hasOwn(STATUS, error?.code) ? error.code : "failed";
+        const message = code === "failed" ? "DSH could not confirm deletion. Refresh the session list." : error.message;
+        send(res, STATUS[code], errorBody(code, message));
       }
       return true;
     },

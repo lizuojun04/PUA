@@ -67,6 +67,7 @@ function commands(defaults, { resolveCallConfig, requireModel } = {}) {
   const logs = [];
   const agent = { id: 'session-fixture', model: { select: value => selected.push(value) } };
   const ctx = {
+    effect() {},
     agentDefaultModel: defaults,
     llm: { resolveCallConfig: resolveCallConfig ?? (async value => value) },
     logger: { warn: (...args) => logs.push(args), error: (...args) => logs.push(args) },

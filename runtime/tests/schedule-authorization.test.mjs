@@ -23,9 +23,7 @@ function fixture({ answer = granted, provider = true, resolveError = false, dele
   const writes = [];
   const controls = [];
   const agent = { id: 'synthetic-session', options: {}, session: { id: 'synthetic-session', header: { delegationDepth: delegated ? 1 : 0 } } };
-  let inMutation = false;
   const questions = { async ask(request) {
-    assert.equal(inMutation, false, 'human interaction must not hold the mutation/deletion queue');
     assert.equal(request.agent, host ? undefined : agent);
     requests.push(request);
     return answer(request);
@@ -44,10 +42,7 @@ function fixture({ answer = granted, provider = true, resolveError = false, dele
       controls.push('resolve');
       return resolveError ? { error: Error('Synthetic missing session') } : { agent };
     } },
-    sessionPersistence: { stat: async () => ({ header: { delegationDepth: 0 } }), dshGoDeletion: {
-      assertAdmit() {},
-      async withMutation(work) { assert.equal(inMutation, false); inMutation = true; try { return await work(); } finally { inMutation = false; } },
-    } },
+    sessionPersistence: { stat: async () => ({ header: { delegationDepth: 0 } }) },
     approval: { request() { throw Error('Generic approval must not be used'); }, effectivePolicy: () => 'never' },
   };
   const service = Object.create(ScheduleService.prototype);

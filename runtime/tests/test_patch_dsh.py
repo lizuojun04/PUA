@@ -424,36 +424,6 @@ class PatchDsh(unittest.TestCase):
         self.assertIn("series", result.stdout)
         self.assertEqual(read(self.target), ORIGINAL)
 
-    def test_deletion_module_is_copied_with_its_package_and_fingerprinted(self):
-        self.check_deletion_module("dsh-session-persistence-jsonl.diff")
-
-    def check_deletion_module(self, name):
-        Path(self.patches, name).parent.mkdir(parents=True, exist_ok=True)
-        Path(self.patches, "guard.diff").rename(Path(self.patches, name))
-        self.write_series([name])
-        self.write_pins({"schema": 2, "patches": {}})
-        runtime = Path(self.tmp.name, "runtime")
-        source = runtime / "session-deletion/core.mjs"
-        source.parent.mkdir(parents=True)
-        (runtime / "lib").mkdir()
-        source.write_bytes(b"export const fixture = 1;\n")
-        package = Path(self.prefix, "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib")
-        package.mkdir(parents=True)
-        args = SimpleNamespace(prefix=self.prefix, patches=self.patches, target="android",
-                               dsh_version="0.3.0-rc.2", record=True, out=None, target_report=None)
-        with mock.patch.object(rtbuild, "__file__", str(runtime / "lib/rtbuild.py")):
-            rtbuild.cmd_patch_dsh(args)
-            self.assertEqual((package / "pua-deletion.mjs").read_bytes(), source.read_bytes())
-            pins = load(Path(self.patches, "pins.json"))
-            inputs, first = rtbuild.dsh_patch_inputs(pins, self.patches, [name], "android", args.dsh_version)
-            self.assertEqual(inputs["sessionDeletionSha256"], hashlib.sha256(source.read_bytes()).hexdigest())
-            source.write_bytes(b"export const fixture = 2;\n")
-            _, second = rtbuild.dsh_patch_inputs(pins, self.patches, [name], "android", args.dsh_version)
-            self.assertNotEqual(first, second)
-            args.record = False
-            rtbuild.cmd_patch_dsh(args)
-            self.assertEqual((package / "pua-deletion.mjs").read_bytes(), source.read_bytes())
-
     def test_record_refuses_ambiguous_or_missing_context(self):
         with open(self.target, "w", newline="\n") as f:
             f.write(ORIGINAL + ORIGINAL)
@@ -489,8 +459,8 @@ class PatchDsh(unittest.TestCase):
         name = "dsh-util-file-operations.diff"
         rel = "node_modules/@deepseek-ai/dsh-util-file-operations/lib/index.js"
         pins = load(os.path.join(shipped, "pins.json"))
-        pin = pins["patches"][name]["0.3.0-rc.2"][rel]
-        for path in pins["patches"][name]["0.3.0-rc.2"]:
+        pin = pins["patches"][name]["0.4.0-rc.2"][rel]
+        for path in pins["patches"][name]["0.4.0-rc.2"]:
             target_file = Path(self.prefix, path)
             target_file.parent.mkdir(parents=True, exist_ok=True)
             source_rel = Path(path).relative_to("node_modules/@deepseek-ai/dsh-util-file-operations/lib")
@@ -509,15 +479,15 @@ class PatchDsh(unittest.TestCase):
             json.dump({"schema": 2, "targetSets": {"android": [name], "android": [name]},
                        "patches": {name: pins["patches"][name]}}, out)
 
-        result = self.run_cli("--target", "android", "--dsh-version", "0.3.0-rc.2")
+        result = self.run_cli("--target", "android", "--dsh-version", "0.4.0-rc.2")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(sha(read(target)), pin["after"])
-        again = self.run_cli("--target", "android", "--dsh-version", "0.3.0-rc.2")
+        again = self.run_cli("--target", "android", "--dsh-version", "0.4.0-rc.2")
         self.assertEqual(again.returncode, 0, again.stdout)
         self.assertIn("already patched", again.stdout)
         with open(target, "wb") as out:
             out.write(original + b"// upstream drift\n")
-        changed = self.run_cli("--target", "android", "--dsh-version", "0.3.0-rc.2")
+        changed = self.run_cli("--target", "android", "--dsh-version", "0.4.0-rc.2")
         self.assertNotEqual(changed.returncode, 0)
         self.assertIn("differs from the vetted", changed.stdout)
         with open(target, "rb") as source:

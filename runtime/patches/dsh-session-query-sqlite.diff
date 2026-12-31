@@ -1,7 +1,6 @@
 # Reuse immutable live fingerprints and omit unused cold hashes; upstream still reclones and reencodes full histories (session-*-fingerprint).
 # Count documents and highlighted matches without full-size arrays or replacement strings; retain exact Unicode ranking (sqlite-*-count).
 # Bound snippet character storage to the returned window and retry failed initialization only on a later call (search-snippet-window, query-open-retry).
-# Session deletion: Remove search rows and fence reconciliation; upstream has no delete operation (session-deletion-route, live).
 # Reuse successful immutable live observations only while their index row and persistence flag agree; avoid rebuilding unused documents without retaining them (session-live-documents.test.mjs).
 --- a/node_modules/@deepseek-ai/dsh-session-query-sqlite/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-session-query-sqlite/lib/index.js
@@ -127,31 +126,7 @@
  		try {
  			await waitWithAbort(this._ready, signal);
  		} catch (error) {
-@@ -645,21 +663,38 @@
- 			release();
- 		}
- 	}
-+	async dshGoForget(id) {
-+		super.dshGoForget(id);
-+		if (this._ready !== void 0) await this._ready;
-+		if (this._db === void 0) return;
-+		this._db.exec("BEGIN IMMEDIATE");
-+		try {
-+			this._deleteSession("persisted", id);
-+			this._deleteSession("live", id);
-+			this._db.prepare("UPDATE search_state SET global_generation = global_generation + 1 WHERE singleton = 1").run();
-+			this._db.exec("COMMIT");
-+			this._globalGeneration += 1;
-+		} catch (error) { this._db.exec("ROLLBACK"); throw error; }
-+	}
- 	async _reconcile(signal) {
-+		const seam = this._persistenceBinding.service?.dshGoDeletion;
-+		return seam === void 0 ? this.dshGoReconcile(signal) : seam.withMutation(() => this.dshGoReconcile(signal));
-+	}
-+	async dshGoReconcile(signal) {
- 		assertNotAborted(signal);
- 		const db = this._requireDb();
- 		const persistedRows = db.prepare("SELECT id, revision, generation FROM persisted_sessions").all();
+@@ -652,14 +670,14 @@
  		const liveRows = db.prepare("SELECT id, fingerprint, persisted, generation FROM temp.live_sessions").all();
  		const persistedById = new Map(persistedRows.map((row) => [row.id, row]));
  		const liveById = new Map(liveRows.map((row) => [row.id, row]));
@@ -168,7 +143,7 @@
  		});
  		const liveDeletes = liveRows.filter((row) => !observation.live.has(row.id));
  		const pointerChanged = this._lastPersistenceIdentity !== void 0 && this._lastPersistenceIdentity !== observation.persistenceBinding.identity;
-@@ -706,7 +741,7 @@
+@@ -706,7 +724,7 @@
  		this._lastPersistenceIdentity = observation.persistenceBinding.identity;
  		return observation.persistenceBinding;
  	}
@@ -177,7 +152,7 @@
  		for (let attempt = 0; attempt < STABLE_OBSERVATION_ATTEMPTS; attempt += 1) {
  			assertNotAborted(signal);
  			const persistenceBinding = this._persistenceBinding;
-@@ -742,7 +777,7 @@
+@@ -742,7 +760,7 @@
  			}
  			const live = /* @__PURE__ */ new Map();
  			for (const session of this.ctx.sessions.list()) {
@@ -186,7 +161,7 @@
  				const durable = persisted.get(session.id);
  				if (durable !== void 0) assertSessionHeadersCompatible(observed.header, durable.header);
  				live.set(session.id, observed);
-@@ -783,7 +818,7 @@
+@@ -783,7 +801,7 @@
      `);
  		for (const document of entry.documents) {
  			const text = sanitizeFtsText(document.text);
@@ -195,7 +170,7 @@
  		}
  	}
  	_replaceLiveSession(entry, generation, persisted) {
-@@ -800,7 +835,7 @@
+@@ -800,7 +818,7 @@
      `);
  		for (const document of entry.documents) {
  			const text = sanitizeFtsText(document.text);
@@ -204,7 +179,7 @@
  		}
  	}
  	_querySessions(request, offset, persistenceBinding) {
-@@ -923,6 +958,20 @@
+@@ -923,6 +941,20 @@
  		header.agentPreset ?? null
  	];
  }
@@ -225,7 +200,7 @@
  function selectedDocumentsSql() {
  	return { sql: `WITH candidates AS (
        SELECT
-@@ -941,6 +990,7 @@
+@@ -941,6 +973,7 @@
          CAST(pd.time AS INTEGER) AS time,
          pd.surface AS surface,
          highlight(persisted_docs, 0, ?, ?) AS marked_text,
@@ -233,7 +208,7 @@
          CAST(pd.codepoint_length AS INTEGER) AS document_length
        FROM persisted_docs AS pd
        JOIN persisted_sessions AS ps ON ps.id = pd.session_id
-@@ -964,16 +1014,14 @@
+@@ -964,16 +997,14 @@
          CAST(ld.time AS INTEGER) AS time,
          ld.surface AS surface,
          highlight(live_docs, 0, ?, ?) AS marked_text,
@@ -252,7 +227,7 @@
        FROM candidates
      )` };
  }
-@@ -989,12 +1037,31 @@
+@@ -989,12 +1020,31 @@
  		"﷐",
  		"﷑",
  		expression,
@@ -288,7 +263,7 @@
  }
  function observeSession(header, inheritedEventCount, events) {
  	const detachedHeader = structuredClone(header);
-@@ -1002,12 +1069,7 @@
+@@ -1002,12 +1052,7 @@
  	return {
  		header: detachedHeader,
  		inheritedEventCount,
